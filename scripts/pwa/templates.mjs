@@ -249,7 +249,12 @@ describe("manifest", () => {
 
 export const HOME = `import { InstallHint } from "@barrelsgd/pwa-kit/components/install-hint";
 
-/** The first screen. Replace it with the app's own. */
+/**
+ * The first screen. Replace it with the app's own. The install hint shows from
+ * the third visit; once the app has a first useful moment (a first sale, a
+ * first booking), call markInstallValue("__NAME__") there and drop afterVisits
+ * (packages/pwa-kit/AGENTS.md, "Install hint").
+ */
 export function Home() {
   return (
     <main className="pwa-screen flex min-h-dvh flex-col gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
@@ -257,7 +262,7 @@ export function Home() {
         <h1 className="text-2xl font-semibold tracking-tight">__TITLE__</h1>
         <p className="text-pwa-muted text-base">This app is being built.</p>
       </header>
-      <InstallHint title="Install __TITLE__" />
+      <InstallHint afterVisits={3} appId="__NAME__" title="Install __TITLE__" />
     </main>
   );
 }

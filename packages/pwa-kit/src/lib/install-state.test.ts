@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  dismissInstallHint,
+  INSTALL_FIRST_SNOOZE_DAYS,
+  INSTALL_REPEAT_SNOOZE_DAYS,
+  INSTALL_VISIT_GAP_MINUTES,
+  installHintDue,
+  installStateKey,
+  markInstallValue,
+  recordInstallVisit,
+  subscribeInstallState,
+} from "./install-state";
+
+const APP = "bus";
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
+const START = Date.UTC(2026, 11, 5, 12);
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("a moment of value", () => {
+  it("is not due before one, and due after", () => {
+    expect(installHintDue(APP, START)).toBe(false);
+    markInstallValue(APP);
+    expect(installHintDue(APP, START)).toBe(true);
+  });
+
+  it("writes once and tells listeners once, however often it is marked", () => {
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    const listener = vi.fn();
+    const stop = subscribeInstallState(listener);
+
+    markInstallValue(APP);
+    markInstallValue(APP);
+    markInstallValue(APP);
+
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("stops telling a listener that unsubscribed", () => {
+    const listener = vi.fn();
+    subscribeInstallState(listener)();
+    markInstallValue(APP);
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("visits", () => {
+  it("is due from the visit the app asks for", () => {
+    recordInstallVisit(APP, START);
+    recordInstallVisit(APP, START + DAY);
+    expect(installHintDue(APP, START + DAY, 3)).toBe(false);
+    recordInstallVisit(APP, START + 2 * DAY);
+    expect(installHintDue(APP, START + 2 * DAY, 3)).toBe(true);
+    // Visits alone never make a hint due that did not ask for the rule.
+    expect(installHintDue(APP, START + 2 * DAY)).toBe(false);
+  });
+
+  it("counts openings inside the gap as one visit, and the next after it", () => {
+    const gap = INSTALL_VISIT_GAP_MINUTES * MINUTE;
+    recordInstallVisit(APP, START);
+    recordInstallVisit(APP, START + gap - 1);
+    expect(installHintDue(APP, START + gap - 1, 2)).toBe(false);
+    recordInstallVisit(APP, START + gap);
+    expect(installHintDue(APP, START + gap, 2)).toBe(true);
+  });
+
+  it("counts a visit when the phone's clock has gone backwards", () => {
+    recordInstallVisit(APP, START);
+    recordInstallVisit(APP, START - DAY);
+    expect(installHintDue(APP, START - DAY, 2)).toBe(true);
+  });
+});
+
+describe("Not now", () => {
+  it("snoozes for the first length, then for the longer one", () => {
+    markInstallValue(APP);
+
+    dismissInstallHint(APP, START);
+    const firstEnd = START + INSTALL_FIRST_SNOOZE_DAYS * DAY;
+    expect(installHintDue(APP, firstEnd - 1)).toBe(false);
+    expect(installHintDue(APP, firstEnd)).toBe(true);
+
+    dismissInstallHint(APP, firstEnd);
+    const secondEnd = firstEnd + INSTALL_REPEAT_SNOOZE_DAYS * DAY;
+    expect(installHintDue(APP, secondEnd - 1)).toBe(false);
+    expect(installHintDue(APP, secondEnd)).toBe(true);
+
+    // A third "Not now" is as long as the second.
+    dismissInstallHint(APP, secondEnd);
+    const thirdEnd = secondEnd + INSTALL_REPEAT_SNOOZE_DAYS * DAY;
+    expect(installHintDue(APP, thirdEnd - 1)).toBe(false);
+    expect(installHintDue(APP, thirdEnd)).toBe(true);
+  });
+});
+
+describe("what is stored", () => {
+  it("holds a yes or no, two counts and two times, and nothing else", () => {
+    recordInstallVisit(APP, START);
+    markInstallValue(APP);
+    dismissInstallHint(APP, START);
+
+    expect(
+      JSON.parse(localStorage.getItem(installStateKey(APP)) ?? "")
+    ).toEqual({
+      dismissals: 1,
+      lastVisitAt: START,
+      snoozedUntil: START + INSTALL_FIRST_SNOOZE_DAYS * DAY,
+      valued: true,
+      visits: 1,
+    });
+  });
+
+  it.each([
+    ["text that is not JSON", "{not json"],
+    ["a value that is not an object", "7"],
+    ["null", "null"],
+    [
+      "fields of the wrong kind",
+      '{"valued":"yes","visits":-2,"dismissals":1.5,"snoozedUntil":"soon"}',
+    ],
+  ])("treats %s as a browser that has seen nothing", (_name, stored) => {
+    localStorage.setItem(installStateKey(APP), stored);
+    expect(installHintDue(APP, START, 1)).toBe(false);
+    markInstallValue(APP);
+    expect(installHintDue(APP, START)).toBe(true);
+  });
+});
+
+describe("a browser that refuses storage", () => {
+  it("never throws and is never due", () => {
+    const refuse = () => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    };
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(refuse);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(refuse);
+    const listener = vi.fn();
+    const stop = subscribeInstallState(listener);
+
+    expect(() => {
+      markInstallValue(APP);
+      recordInstallVisit(APP, START);
+      dismissInstallHint(APP, START);
+    }).not.toThrow();
+    expect(installHintDue(APP, START, 1)).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+    stop();
+  });
+});

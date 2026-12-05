@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,6 +11,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GateConsole } from "@/components/gate-console";
+import { PairingWelcome } from "@/components/pairing-screens";
+import { INSTALL_APP_ID } from "@/lib/install-id";
 import { type ScanAnswer, submitScan } from "@/lib/scan-api";
 import { API_ORIGIN, OFFLINE_LIST, SECRET, SUMMARY } from "@/test/fixtures";
 
@@ -24,6 +27,8 @@ vi.mock("@/lib/scan-api", async (importOriginal) => {
   };
 });
 
+import { takeInstallPrompt } from "@barrelsgd/pwa-kit/lib/install-prompt";
+import { installStateKey } from "@barrelsgd/pwa-kit/lib/install-state";
 import Dexie from "dexie";
 import {
   readOfflineList,
@@ -81,6 +86,8 @@ const listMock = vi.mocked(readOfflineList);
 const sendMock = vi.mocked(sendOfflineAdmissions);
 
 beforeEach(async () => {
+  // An admitted ticket marks this phone for the install hint; start each test clean.
+  localStorage.clear();
   await Dexie.delete("printix-offline");
   submitMock.mockReset();
   readMock.mockReset();
@@ -92,6 +99,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  // A browser install prompt left waiting by one test must not reach the next.
+  takeInstallPrompt();
   vi.restoreAllMocks();
 });
 
@@ -239,6 +248,80 @@ describe("checking a ticket", () => {
     expect(onUnpair).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Unpair this phone" }));
     await waitFor(() => expect(onUnpair).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("install hint", () => {
+  const INSTALL_REGION = { name: "Install the scanner" };
+
+  /** Chrome offers its install prompt. Returns the prompt, to count its calls. */
+  function browserOffersInstall() {
+    const prompt = vi.fn(async () => undefined);
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event("beforeinstallprompt"), { prompt })
+      );
+    });
+    return prompt;
+  }
+
+  it("is not on the pairing screen, nor on the scanning screen before a ticket is admitted", async () => {
+    browserOffersInstall();
+    const welcome = render(<PairingWelcome badLink={false} />);
+    expect(screen.getByText("Pair this phone")).toBeInTheDocument();
+    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
+    welcome.unmount();
+
+    renderConsole();
+    await screen.findByRole("heading", { name: SUMMARY.event.name });
+    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
+    expect(localStorage.getItem(installStateKey(INSTALL_APP_ID))).toBeNull();
+  });
+
+  it("offers to install after the first admitted ticket, below the scan controls", async () => {
+    const prompt = browserOffersInstall();
+    answerWith({
+      kind: "checked",
+      result: { outcome: "admitted", printed_number: "042" },
+    });
+    renderConsole();
+    checkTyped("042");
+
+    const hint = await screen.findByRole("region", INSTALL_REGION);
+    expect(hint).toHaveTextContent(
+      "Add the scanner to your home screen to open it in one tap."
+    );
+    // In the page's footer, after Type a number: it covers no scan control.
+    expect(hint.closest("footer")).not.toBeNull();
+    const buttons = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(buttons.indexOf("Install")).toBeGreaterThan(
+      buttons.indexOf("Type a number")
+    );
+
+    fireEvent.click(within(hint).getByRole("button", { name: "Install" }));
+    expect(prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays away after a ticket that was refused", async () => {
+    browserOffersInstall();
+    answerWith({
+      kind: "checked",
+      result: {
+        outcome: "already_admitted",
+        admitted_at: "2026-12-26T19:42:00Z",
+        admitted_gate: "Main gate",
+      },
+    });
+    renderConsole();
+    checkTyped("042");
+
+    await screen.findByRole("heading", { name: "Already admitted" });
+    expect(
+      screen.queryByRole("region", { ...INSTALL_REGION, hidden: true })
+    ).toBeNull();
+    expect(localStorage.getItem(installStateKey(INSTALL_APP_ID))).toBeNull();
   });
 });
 

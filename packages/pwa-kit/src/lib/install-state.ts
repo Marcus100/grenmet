@@ -1,0 +1,198 @@
+/**
+ * When the install hint may show. Kept per browser and per app in
+ * `localStorage`, under one key per app: whether the app has given the person
+ * something yet (a sale, a booking, a scan), how many visits it has had, and
+ * how long a "Not now" hides the hint.
+ *
+ * Nothing personal is stored: a yes or no, two counts and two times.
+ *
+ * A browser that refuses storage (blocked site data, some private modes) never
+ * shows the hint: with nowhere to keep a "Not now", it would come back on
+ * every page. Nothing here throws.
+ */
+
+/** The first "Not now" hides the hint for this many days. */
+export const INSTALL_FIRST_SNOOZE_DAYS = 14;
+/** Every later "Not now" hides it for this many days. */
+export const INSTALL_REPEAT_SNOOZE_DAYS = 90;
+/** Openings closer together than this are one visit, so a reload is not a new visit. */
+export const INSTALL_VISIT_GAP_MINUTES = 30;
+
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+const KEY_PREFIX = "pwa-kit.install.";
+
+interface InstallState {
+  /** How many times the person has said "Not now". */
+  readonly dismissals: number;
+  /** When the last visit was counted. */
+  readonly lastVisitAt: number | null;
+  /** The hint stays hidden until this time. */
+  readonly snoozedUntil: number | null;
+  /** The app has given the person something. */
+  readonly valued: boolean;
+  /** Visits counted so far. */
+  readonly visits: number;
+}
+
+const FRESH: InstallState = {
+  dismissals: 0,
+  lastVisitAt: null,
+  snoozedUntil: null,
+  valued: false,
+  visits: 0,
+};
+
+/** The `localStorage` key that holds one app's state. */
+export function installStateKey(appId: string): string {
+  return `${KEY_PREFIX}${appId}`;
+}
+
+function count(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0
+    ? value
+    : 0;
+}
+
+function time(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** Stored text as state. Anything unreadable counts as a browser that has seen nothing. */
+function parse(text: string | null): InstallState {
+  if (text === null) {
+    return FRESH;
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return FRESH;
+  }
+  if (typeof raw !== "object" || raw === null) {
+    return FRESH;
+  }
+  const fields = raw as Record<string, unknown>;
+  return {
+    dismissals: count(fields.dismissals),
+    lastVisitAt: time(fields.lastVisitAt),
+    snoozedUntil: time(fields.snoozedUntil),
+    valued: fields.valued === true,
+    visits: count(fields.visits),
+  };
+}
+
+/** One app's state, or null where this browser refuses storage. */
+function read(appId: string): InstallState | null {
+  try {
+    return parse(globalThis.localStorage.getItem(installStateKey(appId)));
+  } catch {
+    return null;
+  }
+}
+
+/** False when the browser would not keep it. */
+function save(appId: string, state: InstallState): boolean {
+  try {
+    globalThis.localStorage.setItem(
+      installStateKey(appId),
+      JSON.stringify(state)
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const listeners = new Set<() => void>();
+
+function changed(): void {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+/** Calls back whenever any app's state changes on this page. Returns the unsubscribe. */
+export function subscribeInstallState(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Records that the app has just given the person something: the first sale,
+ * the first booking, the first good scan. From then on the hint may show.
+ * Safe to call every time; only the first call writes.
+ */
+export function markInstallValue(appId: string): void {
+  const state = read(appId);
+  if (state === null || state.valued) {
+    return;
+  }
+  if (save(appId, { ...state, valued: true })) {
+    changed();
+  }
+}
+
+/**
+ * Counts one visit, for hints that show from the third visit on. Openings
+ * within INSTALL_VISIT_GAP_MINUTES of the last counted one are the same visit.
+ */
+export function recordInstallVisit(appId: string, now: number): void {
+  const state = read(appId);
+  if (state === null) {
+    return;
+  }
+  const sinceLast = state.lastVisitAt === null ? null : now - state.lastVisitAt;
+  // A clock that went backwards (negative) counts as a new visit, so the
+  // count cannot get stuck behind a time in the future.
+  if (
+    sinceLast !== null &&
+    sinceLast >= 0 &&
+    sinceLast < INSTALL_VISIT_GAP_MINUTES * MINUTE_MS
+  ) {
+    return;
+  }
+  if (save(appId, { ...state, lastVisitAt: now, visits: state.visits + 1 })) {
+    changed();
+  }
+}
+
+/**
+ * Records a "Not now": the first hides the hint for INSTALL_FIRST_SNOOZE_DAYS,
+ * every later one for INSTALL_REPEAT_SNOOZE_DAYS.
+ */
+export function dismissInstallHint(appId: string, now: number): void {
+  const state = read(appId);
+  if (state === null) {
+    return;
+  }
+  const dismissals = state.dismissals + 1;
+  const days =
+    dismissals === 1 ? INSTALL_FIRST_SNOOZE_DAYS : INSTALL_REPEAT_SNOOZE_DAYS;
+  if (
+    save(appId, { ...state, dismissals, snoozedUntil: now + days * DAY_MS })
+  ) {
+    changed();
+  }
+}
+
+/**
+ * Whether the hint may show now: the app has given something (or has had
+ * `afterVisits` visits, when that rule is used) and no "Not now" is still
+ * running. Always false where the browser refuses storage.
+ */
+export function installHintDue(
+  appId: string,
+  now: number,
+  afterVisits?: number
+): boolean {
+  const state = read(appId);
+  if (state === null) {
+    return false;
+  }
+  const earned =
+    state.valued || (afterVisits !== undefined && state.visits >= afterVisits);
+  return earned && (state.snoozedUntil === null || now >= state.snoozedUntil);
+}

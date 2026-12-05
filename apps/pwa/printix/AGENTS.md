@@ -42,8 +42,12 @@ in `public/icons/` are placeholders until Printix supplies artwork.
 - Shared phone-app parts come from `packages/pwa-kit` (read its `AGENTS.md`):
   the barcode camera and reader, sounds (started on the tap that starts the
   camera; admitted plays the kit's success signal, refused its failure
-  signal), vibration where the phone allows it, wake lock, the install guide
-  and the bottom sheet. The kit's colours (`--color-pwa-*`) are mapped to the
+  signal), vibration where the phone allows it, wake lock, the install hint
+  and the bottom sheet. The install hint is on the scanning screen's footer
+  (under "Type a number"), not the pairing screen, and shows only after the
+  first admitted ticket on this phone (`markInstallValue` in `showVerdict`,
+  `src/lib/install-id.ts`, #2585; it keeps `pwa-kit.install.printix` in
+  `localStorage`). The kit's colours (`--color-pwa-*`) are mapped to the
   Printix palette in `src/styles/app.css`. A change to a kit part changes
   every phone app: run the kit's tests as well as this app's.
 - `src/lib/scan-gate.ts`: one ticket in view is submitted once.

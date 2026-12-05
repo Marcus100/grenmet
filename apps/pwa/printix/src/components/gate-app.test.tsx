@@ -26,7 +26,7 @@ import { readSummary } from "@/lib/scan-api";
 
 const readSummaryMock = vi.mocked(readSummary);
 
-// jsdom has no matchMedia; the install hint on the welcome screen asks it.
+// jsdom has no matchMedia; the install hint on the scanning screen asks it.
 Object.defineProperty(window, "matchMedia", {
   configurable: true,
   writable: true,

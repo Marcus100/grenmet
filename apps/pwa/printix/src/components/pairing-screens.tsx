@@ -1,4 +1,3 @@
-import { InstallHint } from "@barrelsgd/pwa-kit/components/install-hint";
 import type { PairingProblem } from "@/lib/scan-api";
 import { PAIRING_COPY } from "@/lib/scan-outcome";
 
@@ -42,8 +41,6 @@ export function PairingWelcome({ badLink }: { readonly badLink: boolean }) {
           that gate until it is revoked.
         </p>
       </section>
-
-      <InstallHint title="Install the scanner" />
     </main>
   );
 }
