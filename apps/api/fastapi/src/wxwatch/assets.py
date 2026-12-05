@@ -2,6 +2,7 @@
 
 import hashlib
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import SpooledTemporaryFile
 from uuid import UUID
@@ -80,7 +81,19 @@ def chunks(stream: SpooledTemporaryFile[bytes]) -> Iterator[bytes]:
         stream.close()
 
 
-async def deliver(session: AsyncSession, asset_id: UUID) -> StreamingResponse:
+@dataclass(frozen=True)
+class VerifiedAsset:
+    """What the database knows about an asset: enough to serve it with no session."""
+
+    id: UUID
+    sha256: str
+    byte_size: int
+    #: Verified replicas as (backend key, object key), in the order they are tried.
+    replicas: tuple[tuple[str, str], ...]
+
+
+async def find(session: AsyncSession, asset_id: UUID) -> VerifiedAsset:
+    """All the database work of a delivery; ``deliver`` needs no session after it."""
     asset = (
         (
             await session.execute(
@@ -105,20 +118,28 @@ async def deliver(session: AsyncSession, asset_id: UUID) -> StreamingResponse:
         .mappings()
         .all()
     )
+    return VerifiedAsset(
+        id=asset_id,
+        sha256=asset["sha256"],
+        byte_size=asset["byte_size"],
+        replicas=tuple(
+            (replica["backend_key"], replica["object_key"]) for replica in replicas
+        ),
+    )
+
+
+async def deliver(asset: VerifiedAsset) -> StreamingResponse:
+    """Stream the first replica that still matches its checksum (503 when none does)."""
     roots = dict(wxwatch_settings.LOCAL_ASSET_ROOTS)
     if wxwatch_settings.LOCAL_IMAGES_DIR is not None:
         roots["local-primary"] = wxwatch_settings.LOCAL_IMAGES_DIR
-    for replica in replicas:
-        root = roots.get(replica["backend_key"])
+    for backend_key, object_key in asset.replicas:
+        root = roots.get(backend_key)
         if root is None:
             continue
         try:
             stream, mime = await run_in_threadpool(
-                snapshot,
-                root,
-                replica["object_key"],
-                asset["sha256"],
-                asset["byte_size"],
+                snapshot, root, object_key, asset.sha256, asset.byte_size
             )
         except OSError, ReplicaUnavailableError:
             continue
@@ -131,8 +152,8 @@ async def deliver(session: AsyncSession, asset_id: UUID) -> StreamingResponse:
                 "Cache-Control": "private, no-store",
                 "X-Content-Type-Options": "nosniff",
                 "Content-Security-Policy": "sandbox; default-src 'none'",
-                "Content-Length": str(asset["byte_size"]),
-                "Content-Disposition": f'{disposition}; filename="{asset_id}"',
+                "Content-Length": str(asset.byte_size),
+                "Content-Disposition": f'{disposition}; filename="{asset.id}"',
             },
         )
     raise AppException("No verified asset replica is currently available", 503)
