@@ -16,9 +16,13 @@ from typing import Annotated
 from fastapi import Depends, Header
 from fastapi.security import HTTPAuthorizationCredentials
 
+from src.auth.app_dependencies import unauthorized
 from src.commerce.constants import (
     CATALOGUE_MANAGE_KEY,
+    CATALOGUE_READ_KEY,
+    COMMERCE_APPS,
     SALES_VOID_KEY,
+    SALESBUS_APP,
     SELL_KEY,
     SETTINGS_MANAGE_KEY,
     SHOPKEEPER_APP,
@@ -46,20 +50,20 @@ async def get_commerce_org_context(
             alias=ORGANISATION_HEADER,
             description=(
                 "Id of the organisation the request acts for. The caller must be "
-                "an active member, signed in with an account or the Shop Keeper app."
+                "an active member, signed in with an account, Shop Keeper or Salesbus."
             ),
         ),
     ] = None,
 ) -> AsyncGenerator[OrgContext]:
-    """``get_org_context`` that also admits a Shop Keeper app session (ADR-0063).
+    """``get_org_context`` that also admits a Shop Keeper or Salesbus app session (ADR-0063).
 
-    An app session is refused unless the organisation is entitled to the Shop Keeper
+    An app session is refused unless the organisation is entitled to that
     app as well as to commerce (checked after membership, so outsiders learn nothing).
     Any other app's token stays 401 (``resolve_org_caller``). Account sessions behave
     as before.
     """
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
-    user, token_app = await resolve_org_caller(session, credentials, SHOPKEEPER_APP)
+    user, token_app = await resolve_org_caller(session, credentials, COMMERCE_APPS)
     context = await resolve_org_context(session, user, organisation)
     if token_app is not None:
         await service.require_app_enabled(
@@ -71,24 +75,33 @@ async def get_commerce_org_context(
 
 
 def require_commerce_permission(
-    permission_key: str,
+    *permission_keys: str, apps: frozenset[str]
 ) -> Callable[..., Awaitable[OrgContext]]:
-    if not grants.is_product_key(permission_key):
-        raise ValueError(f"Not an organisation-bound key: {permission_key}")
+    """Admits a member holding any of ``permission_keys``.
+
+    ``apps`` is required and default-deny: the app sessions allowed on the route.
+    An account session always passes this check; an app session whose app is not in
+    ``apps`` is 401 even if the person holds the key (ADR-0063)."""
+    if not permission_keys:
+        raise ValueError("At least one permission key is needed")
+    for key in permission_keys:
+        if not grants.is_product_key(key):
+            raise ValueError(f"Not an organisation-bound key: {key}")
 
     async def dependency(
         session: SessionDep,
         context: Annotated[OrgContext, Depends(get_commerce_org_context)],
     ) -> OrgContext:
-        if not await grants.has_org_permission(
-            session, membership=context.membership, permission_key=permission_key
-        ):
+        if context.session_app is not None and context.session_app not in apps:
+            raise unauthorized("This sign-in is limited to another app")
+        held = await grants.effective_keys(session, membership=context.membership)
+        if not held.intersection(permission_keys):
             logger.warning(
                 "Organisation permission denied",
                 extra={
                     "user_id": str(context.user.id),
                     "organisation_id": context.organisation_id,
-                    "permission_key": permission_key,
+                    "permission_key": permission_keys[0],
                 },
             )
             raise OrganisationPermissionError()
@@ -97,13 +110,27 @@ def require_commerce_permission(
     return dependency
 
 
-CommerceSeller = Annotated[OrgContext, Depends(require_commerce_permission(SELL_KEY))]
+_SHOP = frozenset({SHOPKEEPER_APP})
+_VAN = frozenset({SALESBUS_APP})
+
+CommerceSeller = Annotated[
+    OrgContext, Depends(require_commerce_permission(SELL_KEY, apps=_SHOP))
+]
+#: Product, price and unit reads: the till and the van driver both need them.
+CommerceCatalogueReader = Annotated[
+    OrgContext,
+    Depends(
+        require_commerce_permission(SELL_KEY, CATALOGUE_READ_KEY, apps=_SHOP | _VAN)
+    ),
+]
 CommerceCatalogueManager = Annotated[
-    OrgContext, Depends(require_commerce_permission(CATALOGUE_MANAGE_KEY))
+    OrgContext,
+    Depends(require_commerce_permission(CATALOGUE_MANAGE_KEY, apps=_SHOP)),
 ]
 CommerceSettingsManager = Annotated[
-    OrgContext, Depends(require_commerce_permission(SETTINGS_MANAGE_KEY))
+    OrgContext,
+    Depends(require_commerce_permission(SETTINGS_MANAGE_KEY, apps=_SHOP)),
 ]
 CommerceSaleVoider = Annotated[
-    OrgContext, Depends(require_commerce_permission(SALES_VOID_KEY))
+    OrgContext, Depends(require_commerce_permission(SALES_VOID_KEY, apps=_SHOP))
 ]
