@@ -4,7 +4,7 @@
  */
 
 /**
- * @description Body returned when the API cannot serve requests because its database is unavailable or its schema is out of date.
+ * @description Body returned when the API cannot serve requests: its database is unavailable, its schema is out of date, or its bot check configuration is incomplete ("Not ready", with no setting named).
  * @type object
  */
 export type ReadinessUnavailable = {

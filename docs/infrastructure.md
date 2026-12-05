@@ -84,7 +84,7 @@ FastAPI exposes two implemented probes:
 | Probe | URL | Expected response | Meaning |
 | --- | --- | --- | --- |
 | Liveness | `/api/v1/utils/health-check/` | JSON `true` | Process is running |
-| Readiness | `/api/v1/utils/ready/` | `{"status":"ready"}` | App can reach Postgres |
+| Readiness | `/api/v1/utils/ready/` | `{"status":"ready"}` | App can reach Postgres and the bot check is configured (required in production, #2665). `"bot_check_emergency_off":true` in the answer means production runs with that requirement switched off |
 
 Environment URLs:
 

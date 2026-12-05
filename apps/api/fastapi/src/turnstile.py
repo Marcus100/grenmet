@@ -38,7 +38,9 @@ from enum import Enum
 from typing import Protocol
 
 import httpx
+import sentry_sdk
 from fastapi import Request, status
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src import provider_health
@@ -66,11 +68,24 @@ class TurnstileSettings(BaseSettings):
     # Events ticket claim only (#2349); verifies with TURNSTILE_SECRET_KEY and
     # pairs with the events app's NEXT_PUBLIC_TURNSTILE_SITE_KEY. False: no check.
     EVENTS_TURNSTILE_ENABLED: bool = False
-    # Production emergency override (#2665): true lets production report ready with
-    # the bot check off or a secret missing. Logged as a warning on every start.
+    # Production emergency switch (#2665): exactly ``true`` lets production deploy
+    # and report ready with the bot check off or a secret missing. It changes nothing
+    # else: forms stay checked while TURNSTILE_ENABLED is true. Logged as an error
+    # on every start while it is on.
     TURNSTILE_EMERGENCY_OFF: bool = False
     # Comma-separated hostnames an Events claim token may have been solved on.
     EVENTS_TURNSTILE_HOSTNAMES: str = "events.barrels.gd,events.staging.barrels.gd"
+
+    @field_validator("TURNSTILE_EMERGENCY_OFF", mode="before")
+    @classmethod
+    def _emergency_off_is_exactly_true(cls, value: object) -> bool:
+        """Only the exact word ``true`` switches the requirement off.
+
+        Any other value ("True", "1", "yes", a typo, stray spaces) leaves the
+        production requirement in force instead of failing the start: a mistyped
+        emergency switch must never waive the bot check. render-env.py refuses
+        such values before a deploy."""
+        return value is True or value == "true"
 
     @property
     def events_turnstile_hostnames(self) -> frozenset[str]:
@@ -111,7 +126,8 @@ def production_requirement_gaps(environment: str) -> list[str]:
     Production must run with ``TURNSTILE_ENABLED`` true and both
     ``TURNSTILE_SECRET_KEY`` and ``AUTH_TURNSTILE_SECRET_KEY`` set. Other
     environments, and production with ``TURNSTILE_EMERGENCY_OFF`` true, have no
-    requirement. Names only, never values."""
+    requirement. Names only, never values; readiness uses them to decide and puts
+    them in neither its answer nor its log."""
     if environment != "production" or turnstile_settings.TURNSTILE_EMERGENCY_OFF:
         return []
     reasons: list[str] = []
@@ -124,13 +140,33 @@ def production_requirement_gaps(environment: str) -> list[str]:
     return reasons
 
 
-def warn_if_emergency_off() -> bool:
-    """Startup: log a warning while the emergency override is on. True when logged."""
+def emergency_off_in_use(environment: str) -> bool:
+    """True while production runs with the bot-check requirement switched off.
+
+    The switch has no effect outside production, so it is not "in use" there."""
+    return environment == "production" and turnstile_settings.TURNSTILE_EMERGENCY_OFF
+
+
+EMERGENCY_OFF_MESSAGE = (
+    "The bot check emergency switch is on: production deploys and reports ready "
+    "without the Turnstile bot check. Switch it off as soon as the emergency is over."
+)
+
+
+def report_emergency_off() -> bool:
+    """Startup: alert while the emergency switch is on. True when reported.
+
+    An error log line (operators) and a Sentry event with one fingerprint, so
+    every start while the switch is on lands on the same Sentry issue. The
+    message is a constant: no setting value and nothing derived from a secret."""
     if not turnstile_settings.TURNSTILE_EMERGENCY_OFF:
         return False
-    logger.warning(
-        "TURNSTILE_EMERGENCY_OFF is true: production readiness does not require the "
-        "Turnstile bot check. Turn it off as soon as the emergency is over."
+    logger.error(EMERGENCY_OFF_MESSAGE)
+    sentry_sdk.capture_message(
+        EMERGENCY_OFF_MESSAGE,
+        level="error",
+        tags={"bot_check": "emergency-off"},
+        fingerprint=["bot-check-emergency-off"],
     )
     return True
 

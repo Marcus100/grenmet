@@ -11,7 +11,7 @@ import type {
 } from "../models/UtilsReady.js";
 
 /**
- * @description Readiness probe; returns 200 if the app can reach the database and every enabled Turnstile switch has its secret, 503 otherwise.
+ * @description Readiness probe; returns 200 if the app can reach the database and the bot check is configured (every enabled Turnstile switch has its secret; in production the bot check must be on with both secrets), 503 otherwise. The 200 body carries `bot_check_emergency_off: true` only while production runs with that requirement switched off.
  * @summary Readiness
  * {@link /api/v1/utils/ready/}
  */

@@ -17,6 +17,10 @@ const NEWSLETTER_DIGEST_FROM_VARS =
   /^\s+NEWSLETTER_DIGEST_ENABLED: \$\{\{ vars\.NEWSLETTER_DIGEST_ENABLED \}\}$/mu;
 const SELF_SIGNUP_FROM_VARS =
   /^\s+BOOKINGS_SELF_SIGNUP_ENABLED: \$\{\{ vars\.BOOKINGS_SELF_SIGNUP_ENABLED \}\}$/mu;
+const EMERGENCY_OFF_FROM_VARS =
+  /^\s+TURNSTILE_EMERGENCY_OFF: \$\{\{ vars\.TURNSTILE_EMERGENCY_OFF \}\}$/mu;
+const EMERGENCY_OFF_IN_COMPOSE =
+  /^TURNSTILE_EMERGENCY_OFF: \$\{TURNSTILE_EMERGENCY_OFF:-false\}$/u;
 const EVENTS_TURNSTILE_FROM_VARS =
   /^\s+EVENTS_TURNSTILE_ENABLED: \$\{\{ vars\.EVENTS_TURNSTILE_ENABLED \}\}$/mu;
 const BILLING_LIVE_FROM_VARS =
@@ -29,6 +33,12 @@ const BILLING_LIVE_IN_COMPOSE =
 
 // A well-formed (not real) htpasswd bcrypt line, as `htpasswd -nbB` prints it.
 const HTPASSWD_ENTRY = (user) => `${user}:$2y$05$${"a".repeat(53)}`;
+
+const BOT_CHECK_ON = {
+  TURNSTILE_ENABLED: "true",
+  TURNSTILE_SECRET_KEY: "turnstile-test-secret-01",
+  AUTH_TURNSTILE_SECRET_KEY: "auth-turnstile-test-secret-01",
+};
 
 function fixture(directory) {
   const env = {
@@ -65,6 +75,9 @@ function fixture(directory) {
     env[key] = `test-only-configuration-value-32-characters-${key}`;
   env.STAGING_BASIC_AUTH_USERS = HTPASSWD_ENTRY("reviewer");
   env.ADMINER_BASIC_AUTH_USERS = HTPASSWD_ENTRY("dba");
+  // Production refuses to render without the bot check (#2665); staging ignores it.
+  Object.assign(env, BOT_CHECK_ON);
+  env.TURNSTILE_EMERGENCY_OFF = undefined;
   const lines = [
     "FASTAPI_DB_USER=app_runtime",
     "ENVIRONMENT=staging",
@@ -1617,6 +1630,197 @@ test("the Events Turnstile switch refuses anything but true or false", () => {
 test("deploy.yml passes the Events Turnstile switch from the GitHub environment", () => {
   const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
   assert.match(workflow, EVENTS_TURNSTILE_FROM_VARS);
+});
+
+const EMERGENCY_OFF_LINE = (output) =>
+  GENERATED_LINE(output, "TURNSTILE_EMERGENCY_OFF");
+const BOT_CHECK_REFUSED = "production needs the bot check: ";
+const EMERGENCY_WARNING = "::warning title=Bot check emergency switch on::";
+
+test("the bot check emergency switch renders true only for true, false when unset or empty", () => {
+  for (const environment of ["staging", "production"]) {
+    for (const [value, expected] of [
+      [undefined, "false"],
+      ["", "false"],
+      ["false", "false"],
+      ["true", "true"],
+    ]) {
+      const { result, output } = renderFor(environment, {
+        TURNSTILE_EMERGENCY_OFF: value,
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(
+        EMERGENCY_OFF_LINE(output),
+        `TURNSTILE_EMERGENCY_OFF="${expected}"`,
+        `${environment} ${String(value)}`
+      );
+    }
+  }
+});
+
+test("the bot check emergency switch refuses anything but true or false", () => {
+  for (const environment of ["staging", "production"]) {
+    for (const value of [
+      "False ",
+      "ture",
+      "0",
+      "1",
+      "yes",
+      "on",
+      "TRUE",
+      "True",
+      " true",
+      "true ",
+      "DO-NOT-ECHO",
+    ]) {
+      // Production here has every bot check setting missing: an odd value must
+      // be refused as an odd value, never read as "the switch is on".
+      const { result } = renderFor(environment, {
+        TURNSTILE_ENABLED: undefined,
+        TURNSTILE_SECRET_KEY: undefined,
+        AUTH_TURNSTILE_SECRET_KEY: undefined,
+        TURNSTILE_EMERGENCY_OFF: value,
+      });
+      assert.notEqual(result.status, 0, `${environment} ${value}`);
+      assert.ok(
+        result.stderr.includes("TURNSTILE_EMERGENCY_OFF must be true or false"),
+        result.stderr
+      );
+      assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
+    }
+  }
+});
+
+test("production renders with the bot check on and both secrets, without a warning", () => {
+  const { result, output } = renderFor("production");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    GENERATED_LINE(output, "TURNSTILE_ENABLED"),
+    'TURNSTILE_ENABLED="true"'
+  );
+  assert.equal(EMERGENCY_OFF_LINE(output), 'TURNSTILE_EMERGENCY_OFF="false"');
+  assert.equal(result.stderr.includes(EMERGENCY_WARNING), false);
+});
+
+test("production refuses to render without the bot check, naming every gap and no value", () => {
+  for (const [change, gaps] of [
+    [{ TURNSTILE_ENABLED: undefined }, ["TURNSTILE_ENABLED must be true"]],
+    [{ TURNSTILE_ENABLED: "" }, ["TURNSTILE_ENABLED must be true"]],
+    [{ TURNSTILE_ENABLED: "false" }, ["TURNSTILE_ENABLED must be true"]],
+    // The plain word only: a typo must not pass the render and fail in the container.
+    [{ TURNSTILE_ENABLED: "ture" }, ["TURNSTILE_ENABLED must be true"]],
+    [{ TURNSTILE_ENABLED: "True" }, ["TURNSTILE_ENABLED must be true"]],
+    [{ TURNSTILE_ENABLED: "1" }, ["TURNSTILE_ENABLED must be true"]],
+    [{ TURNSTILE_SECRET_KEY: undefined }, ["TURNSTILE_SECRET_KEY is required"]],
+    [{ TURNSTILE_SECRET_KEY: "   " }, ["TURNSTILE_SECRET_KEY is required"]],
+    [
+      { AUTH_TURNSTILE_SECRET_KEY: "" },
+      ["AUTH_TURNSTILE_SECRET_KEY is required"],
+    ],
+    [
+      { AUTH_TURNSTILE_SECRET_KEY: " \t" },
+      ["AUTH_TURNSTILE_SECRET_KEY is required"],
+    ],
+    // Two gaps at once: both are named.
+    [
+      { TURNSTILE_ENABLED: "false", AUTH_TURNSTILE_SECRET_KEY: undefined },
+      [
+        "TURNSTILE_ENABLED must be true",
+        "AUTH_TURNSTILE_SECRET_KEY is required",
+      ],
+    ],
+    // Nothing set.
+    [
+      {
+        TURNSTILE_ENABLED: undefined,
+        TURNSTILE_SECRET_KEY: undefined,
+        AUTH_TURNSTILE_SECRET_KEY: undefined,
+      },
+      [
+        "TURNSTILE_ENABLED must be true",
+        "TURNSTILE_SECRET_KEY is required",
+        "AUTH_TURNSTILE_SECRET_KEY is required",
+      ],
+    ],
+  ]) {
+    for (const off of [undefined, "", "false"]) {
+      const { result, output } = renderFor("production", {
+        TURNSTILE_SECRET_KEY: "turnstile-secret-DO-NOT-ECHO",
+        AUTH_TURNSTILE_SECRET_KEY: "auth-secret-DO-NOT-ECHO",
+        ...change,
+        TURNSTILE_EMERGENCY_OFF: off,
+      });
+      const label = `${JSON.stringify(change)} ${String(off)}`;
+      assert.notEqual(result.status, 0, label);
+      // Nothing is written, so core.sh stops before any container is replaced.
+      assert.equal(output, "", label);
+      assert.ok(
+        result.stderr.includes(
+          `${BOT_CHECK_REFUSED}${gaps.join("; ")} (emergency only: TURNSTILE_EMERGENCY_OFF=true)`
+        ),
+        result.stderr
+      );
+      assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
+    }
+  }
+});
+
+test("the emergency switch lets production render without the bot check, and warns", () => {
+  for (const change of [
+    { TURNSTILE_ENABLED: "false" },
+    { TURNSTILE_SECRET_KEY: undefined },
+    { AUTH_TURNSTILE_SECRET_KEY: undefined },
+    {
+      TURNSTILE_ENABLED: undefined,
+      TURNSTILE_SECRET_KEY: undefined,
+      AUTH_TURNSTILE_SECRET_KEY: undefined,
+    },
+    // On with nothing missing still warns: the switch must not be left behind.
+    {},
+  ]) {
+    const { result, output } = renderFor("production", {
+      TURNSTILE_SECRET_KEY: "turnstile-secret-DO-NOT-ECHO",
+      AUTH_TURNSTILE_SECRET_KEY: "auth-secret-DO-NOT-ECHO",
+      ...change,
+      TURNSTILE_EMERGENCY_OFF: "true",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(EMERGENCY_OFF_LINE(output), 'TURNSTILE_EMERGENCY_OFF="true"');
+    assert.ok(result.stderr.includes(EMERGENCY_WARNING), result.stderr);
+    assert.equal(result.stderr.includes("DO-NOT-ECHO"), false);
+  }
+});
+
+test("staging renders without the bot check and never warns about the switch", () => {
+  for (const off of [undefined, "false", "true"]) {
+    const { result, output } = renderFor("staging", {
+      TURNSTILE_ENABLED: undefined,
+      TURNSTILE_SECRET_KEY: undefined,
+      AUTH_TURNSTILE_SECRET_KEY: undefined,
+      TURNSTILE_EMERGENCY_OFF: off,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      GENERATED_LINE(output, "TURNSTILE_ENABLED"),
+      'TURNSTILE_ENABLED=""'
+    );
+    assert.equal(result.stderr.includes(EMERGENCY_WARNING), false);
+    assert.equal(result.stderr.includes(BOT_CHECK_REFUSED), false);
+  }
+});
+
+test("deploy.yml and compose pass the emergency switch to the API only, off by default", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  assert.match(workflow, EMERGENCY_OFF_FROM_VARS);
+  const compose = readFileSync(
+    "infra/docker/docker-compose.deploy.yml",
+    "utf8"
+  );
+  const passes = compose.match(/^\s+TURNSTILE_EMERGENCY_OFF: .*$/gmu) ?? [];
+  assert.equal(passes.length, 1, passes.join("\n"));
+  assert.match(passes[0].trim(), EMERGENCY_OFF_IN_COMPOSE);
+  const api = compose.split(SERVICE_START).find((s) => s.startsWith("  api:"));
+  assert.ok(api?.includes("TURNSTILE_EMERGENCY_OFF:"), "api service");
 });
 
 test("the Events Turnstile hostnames are optional and kept as clean hostnames", () => {

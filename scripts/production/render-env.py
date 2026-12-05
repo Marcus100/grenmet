@@ -315,6 +315,44 @@ def require_distinct_secrets(values, environment):
         claim("PAYSLIP_HMAC_KEYS", item.partition(":")[2])
 
 
+def bot_check(environment, values, deployment_environment):
+    """Production must deploy with the Turnstile bot check fully configured (#2665).
+
+    The first of two layers: this render runs before any container is replaced, so
+    a refusal leaves the running release untouched. The API's readiness probe is
+    the second layer. TURNSTILE_EMERGENCY_OFF=true is the only way past it, for an
+    emergency such as a Cloudflare widget fault; it does not switch any form's
+    check off. Staging has no requirement. Messages name settings, never values.
+    """
+    emergency_off = environment.get("TURNSTILE_EMERGENCY_OFF", "")
+    if emergency_off not in {"", "true", "false"}:
+        raise ValueError("TURNSTILE_EMERGENCY_OFF must be true or false")
+    emergency_off = "true" if emergency_off == "true" else "false"
+    if deployment_environment == "production":
+        gaps = []
+        # The API reads the switch as a boolean; only the plain word is accepted
+        # here so that a typo cannot pass the render and then fail in the container.
+        if values.get("TURNSTILE_ENABLED", "") != "true":
+            gaps.append("TURNSTILE_ENABLED must be true")
+        for name in ("TURNSTILE_SECRET_KEY", "AUTH_TURNSTILE_SECRET_KEY"):
+            if not values.get(name, "").strip():
+                gaps.append(f"{name} is required")
+        if gaps and emergency_off != "true":
+            raise ValueError(
+                "production needs the bot check: "
+                + "; ".join(gaps)
+                + " (emergency only: TURNSTILE_EMERGENCY_OFF=true)"
+            )
+        if emergency_off == "true":
+            print(
+                "::warning title=Bot check emergency switch on::TURNSTILE_EMERGENCY_OFF=true:"
+                " production deploys and reports ready without the bot check requirement."
+                " Remove the variable as soon as the emergency is over.",
+                file=sys.stderr,
+            )
+    return {"TURNSTILE_EMERGENCY_OFF": emergency_off}
+
+
 def render(config, environment, notices=None):
     required = REQUIRED_SECRETS
     values = {}
@@ -486,6 +524,7 @@ def render(config, environment, notices=None):
     deployment_environment = config.get("ENVIRONMENT")
     if deployment_environment not in {"staging", "production"}:
         raise ValueError("ENVIRONMENT must be staging or production")
+    values.update(bot_check(environment, values, deployment_environment))
     storage, legacy_used = app_storage(environment, deployment_environment)
     values.update(storage)
     if legacy_used and notices is not None:

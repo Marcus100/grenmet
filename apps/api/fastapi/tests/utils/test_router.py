@@ -143,32 +143,90 @@ async def test_ready_production_with_bot_check_on_is_ok(
     assert response.status_code == 200
 
 
+_SETTING_NAMES = (
+    "TURNSTILE_ENABLED",
+    "TURNSTILE_SECRET_KEY",
+    "AUTH_TURNSTILE_SECRET_KEY",
+    "TURNSTILE_EMERGENCY_OFF",
+)
+
+
 @pytest.mark.parametrize(
-    ("enabled", "secret", "auth_secret", "reason"),
+    ("enabled", "secret", "auth_secret", "reasons"),
     [
-        (False, _SECRET, _AUTH_SECRET, "production needs TURNSTILE_ENABLED=true"),
-        (True, None, _AUTH_SECRET, "production needs TURNSTILE_SECRET_KEY"),
-        (True, "  ", _AUTH_SECRET, "production needs TURNSTILE_SECRET_KEY"),
-        (True, _SECRET, None, "production needs AUTH_TURNSTILE_SECRET_KEY"),
+        (False, _SECRET, _AUTH_SECRET, ["production needs TURNSTILE_ENABLED=true"]),
+        (True, None, _AUTH_SECRET, ["production needs TURNSTILE_SECRET_KEY"]),
+        (True, "  ", _AUTH_SECRET, ["production needs TURNSTILE_SECRET_KEY"]),
+        (True, _SECRET, None, ["production needs AUTH_TURNSTILE_SECRET_KEY"]),
+        (True, _SECRET, " \t", ["production needs AUTH_TURNSTILE_SECRET_KEY"]),
+        # Two gaps at once: both are found.
+        (
+            False,
+            _SECRET,
+            None,
+            [
+                "production needs TURNSTILE_ENABLED=true",
+                "production needs AUTH_TURNSTILE_SECRET_KEY",
+            ],
+        ),
+        # Everything missing.
+        (
+            False,
+            None,
+            None,
+            [
+                "production needs TURNSTILE_ENABLED=true",
+                "production needs TURNSTILE_SECRET_KEY",
+                "production needs AUTH_TURNSTILE_SECRET_KEY",
+            ],
+        ),
+    ],
+    ids=[
+        "switch-off",
+        "no-secret",
+        "blank-secret",
+        "no-sign-in-secret",
+        "blank-sign-in-secret",
+        "two-gaps",
+        "nothing-set",
     ],
 )
-async def test_ready_production_without_bot_check_is_503(
+async def test_ready_production_without_bot_check_is_a_generic_503(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
     enabled: bool,
     secret: str | None,
     auth_secret: str | None,
-    reason: str,
+    reasons: list[str],
 ) -> None:
+    from src import turnstile
+
     _production(monkeypatch, enabled=enabled, secret=secret, auth_secret=auth_secret)
+    assert turnstile.production_requirement_gaps("production") == reasons
+    with caplog.at_level("WARNING", logger="src.utils.router"):
+        response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.status_code == 503
+    # Anonymous probe: a generic answer and a constant log line, no setting named.
+    assert response.json() == {"detail": "Not ready"}
+    assert "bot check configuration incomplete" in caplog.text
+    for name in (*_SETTING_NAMES, "test-secret-01"):
+        assert name not in response.text
+        assert name not in caplog.text
+
+
+async def test_ready_enabled_switch_without_secret_is_a_generic_503(
+    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Outside production too, a missing secret is not named to anonymous callers."""
+    _production(monkeypatch, enabled=True, secret=None, auth_secret=None)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
     response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
     assert response.status_code == 503
-    detail = response.json()["detail"]
-    assert reason in detail
-    assert "test-secret-01" not in detail
+    assert response.json() == {"detail": "Not ready"}
 
 
-async def test_ready_production_emergency_off_is_ok(
+async def test_ready_production_emergency_off_is_ok_and_flagged(
     async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _production(
@@ -176,28 +234,123 @@ async def test_ready_production_emergency_off_is_ok(
     )
     response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
     assert response.status_code == 200
+    # A plain flag: no setting name and no secret in the answer.
+    assert response.json() == {"status": "ready", "bot_check_emergency_off": True}
+    for name in _SETTING_NAMES:
+        assert name not in response.text
+
+
+async def test_ready_emergency_off_does_not_excuse_an_enabled_switch_without_secret(
+    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The switch waives the production requirement only: forms that are switched
+    on still need their secret, so that gap still fails readiness."""
+    _production(
+        monkeypatch, enabled=True, secret=None, auth_secret=None, emergency_off=True
+    )
+    response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Not ready"}
+
+
+async def test_ready_production_without_the_switch_has_no_flag(
+    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _production(monkeypatch)
+    response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.json() == {"status": "ready"}
 
 
 @pytest.mark.parametrize("environment", ["local", "staging"])
+@pytest.mark.parametrize("emergency_off", [False, True])
 async def test_ready_outside_production_needs_no_bot_check(
     async_client: httpx.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
     environment: str,
+    emergency_off: bool,
 ) -> None:
-    _production(monkeypatch, enabled=False, secret=None, auth_secret=None)
+    _production(
+        monkeypatch,
+        enabled=False,
+        secret=None,
+        auth_secret=None,
+        emergency_off=emergency_off,
+    )
     monkeypatch.setattr(settings, "ENVIRONMENT", environment)
     response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
     assert response.status_code == 200
+    # The switch does nothing outside production, so it is never flagged there.
+    assert response.json() == {"status": "ready"}
 
 
-def test_emergency_off_warns_on_start(
+def _load_emergency_off(monkeypatch: pytest.MonkeyPatch, value: str | None) -> bool:
+    """TURNSTILE_EMERGENCY_OFF as the settings class reads it from the environment."""
+    from src.turnstile import TurnstileSettings
+
+    if value is None:
+        monkeypatch.delenv("TURNSTILE_EMERGENCY_OFF", raising=False)
+    else:
+        monkeypatch.setenv("TURNSTILE_EMERGENCY_OFF", value)
+    return TurnstileSettings(_env_file=None).TURNSTILE_EMERGENCY_OFF
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        "",
+        "false",
+        "False ",
+        "ture",
+        "0",
+        "1",
+        "yes",
+        "on",
+        "True",
+        "TRUE",
+        " true",
+        "true ",
+    ],
+)
+def test_only_the_exact_word_true_switches_the_requirement_off(
+    monkeypatch: pytest.MonkeyPatch, value: str | None
+) -> None:
+    """An odd value never waives the bot check, and never stops the API starting."""
+    assert _load_emergency_off(monkeypatch, value) is False
+
+
+def test_the_exact_word_true_switches_the_requirement_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert _load_emergency_off(monkeypatch, "true") is True
+
+
+def test_emergency_off_is_reported_as_an_error_on_start(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     from src import turnstile
 
     monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_EMERGENCY_OFF", False)
-    assert turnstile.warn_if_emergency_off() is False
+    with (
+        patch("src.turnstile.sentry_sdk.capture_message") as capture,
+        caplog.at_level("WARNING", logger="src.turnstile"),
+    ):
+        assert turnstile.report_emergency_off() is False
+    capture.assert_not_called()
+    assert caplog.records == []
+
     monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_EMERGENCY_OFF", True)
-    with caplog.at_level("WARNING", logger="src.turnstile"):
-        assert turnstile.warn_if_emergency_off() is True
-    assert "TURNSTILE_EMERGENCY_OFF" in caplog.text
+    with (
+        patch("src.turnstile.sentry_sdk.capture_message") as capture,
+        caplog.at_level("WARNING", logger="src.turnstile"),
+    ):
+        assert turnstile.report_emergency_off() is True
+    # Error level, so Sentry reports it; one fingerprint keeps it on one issue.
+    assert [record.levelname for record in caplog.records] == ["ERROR"]
+    assert caplog.records[0].getMessage() == turnstile.EMERGENCY_OFF_MESSAGE
+    capture.assert_called_once()
+    assert capture.call_args.args == (turnstile.EMERGENCY_OFF_MESSAGE,)
+    assert capture.call_args.kwargs["level"] == "error"
+    assert capture.call_args.kwargs["fingerprint"] == ["bot-check-emergency-off"]
+    for name in _SETTING_NAMES:
+        assert name not in turnstile.EMERGENCY_OFF_MESSAGE

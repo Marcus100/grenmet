@@ -7,7 +7,7 @@ import type { ReadinessUnavailable } from "./ReadinessUnavailable.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type UtilsReadyStatus200 = {
-  [key: string]: string;
+  [key: string]: string | boolean;
 };
 
 /**
@@ -17,7 +17,7 @@ export type UtilsReadyStatus200 = {
 export type UtilsReadyStatus422 = ValidationErrorResponse;
 
 /**
- * @description Body returned when the API cannot serve requests because its database is unavailable or its schema is out of date.
+ * @description Body returned when the API cannot serve requests: its database is unavailable, its schema is out of date, or its bot check configuration is incomplete ("Not ready", with no setting named).
  * @type object
  */
 export type UtilsReadyStatus503 = ReadinessUnavailable;
