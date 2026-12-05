@@ -281,6 +281,10 @@ probe runner and reports to the shared Sentry projects (`SENTRY_DSN_ADMIN`, rend
 from the environment's DSN secret). Babydoll (`babydoll.barrels.gd`), Commit
 (`commit.barrels.gd`) and the Printix scanner (`scan.barrels.gd`) are Cloudflare
 Pages sites without Sentry, in the service catalogue and covered by the probe runner only.
+Shop Keeper and Salesbus are in the catalogue with their staging and production
+addresses and `deployment: pending`, so the probe runner skips them until each host
+is live ([launch steps](../deployment.md#launch-steps-owner)); their staging hosts are
+on Cloudflare Pages and are never sent the staging edge credential.
 
 **Adding a monitor (nothing is waiting to be created; done 1 Dec 2026):** all
 ten free-plan slots are in use, and paused monitors count too. First free a
