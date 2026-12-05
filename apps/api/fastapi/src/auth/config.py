@@ -99,6 +99,8 @@ class AuthConfig(BaseSettings):
     # Shop Keeper till app (ADR-0063): browser-only, no client secret, email-code
     # sign-in, 12-hour session cap. Its own pages, never single sign-on.
     SHOPKEEPER_APP_URL: str = "https://shopkeeper.barrels.gd"
+    # Salesbus van-sales app (ADR-0063, #2670): the same kind of app as Shop Keeper.
+    SALESBUS_APP_URL: str = "https://salesbus.barrels.gd"
     # One-time codes by SMS/WhatsApp. "disabled" until a provider is chosen
     # (every message costs money); "console" logs codes for local development.
     PHONE_OTP_PROVIDER: Literal["disabled", "console"] = "disabled"

@@ -62,6 +62,12 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         # Safety (ADR-0069). Officers work cases; managers also accept risk,
         # verify actions, close cases and set the risk grid.
         "safety-officer": frozenset({"safety.cases.read", "safety.cases.write"}),
+        # Salesbus (ADR-0063, #2670). A driver works only their own run and reads
+        # the product list; route set-up, sales, voids, catalogue writes and
+        # settings stay with owners and admins. Never a default or self-service grant.
+        "commerce-van-driver": frozenset(
+            {"commerce.vans.drive", "commerce.catalogue.read"}
+        ),
         "safety-manager": frozenset(
             {
                 "safety.cases.read",
@@ -112,6 +118,10 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "safety-officer": (
             "Safety officer",
             "Report and work safety cases, assess risk and manage corrective actions.",
+        ),
+        "commerce-van-driver": (
+            "Van driver",
+            "Start and work your own van run, record stop visits and read the product list.",
         ),
         "safety-manager": (
             "Safety manager",

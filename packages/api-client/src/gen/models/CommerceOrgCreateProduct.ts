@@ -10,7 +10,7 @@ import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type CommerceOrgCreateProductHeaders = {
   /**
-   * @description Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.
+   * @description Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.
    */
   "X-Barrels-Organisation"?: string | null;
   /**

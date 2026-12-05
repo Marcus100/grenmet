@@ -24,6 +24,7 @@ from src.commerce.constants import (
 )
 from src.commerce.dependencies import (
     CommerceCatalogueManager,
+    CommerceCatalogueReader,
     CommerceSaleVoider,
     CommerceSeller,
     CommerceSettingsManager,
@@ -93,7 +94,7 @@ def _price_public(price: Price) -> schemas.PricePublic:
     responses=READ_ERRORS,
 )
 async def list_products(
-    *, session: SessionDep, org: CommerceSeller, pagination: PaginationDep
+    *, session: SessionDep, org: CommerceCatalogueReader, pagination: PaginationDep
 ) -> Any:
     rows, total = await service.list_products(
         session, organisation_id=org.organisation_id, page=pagination
@@ -158,7 +159,7 @@ async def create_product(
     responses=READ_ERRORS,
 )
 async def get_product(
-    *, session: SessionDep, org: CommerceSeller, product_id: uuid.UUID
+    *, session: SessionDep, org: CommerceCatalogueReader, product_id: uuid.UUID
 ) -> Any:
     row = await service.get_product(
         session, organisation_id=org.organisation_id, product_id=product_id
@@ -227,7 +228,7 @@ async def add_price(
 async def list_prices(
     *,
     session: SessionDep,
-    org: CommerceSeller,
+    org: CommerceCatalogueReader,
     product_id: uuid.UUID,
     pagination: PaginationDep,
 ) -> Any:
@@ -416,7 +417,7 @@ async def add_unit(
 async def list_units(
     *,
     session: SessionDep,
-    org: CommerceSeller,
+    org: CommerceCatalogueReader,
     product_id: uuid.UUID,
     pagination: PaginationDep,
 ) -> Any:

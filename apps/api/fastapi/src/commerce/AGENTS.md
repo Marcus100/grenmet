@@ -38,10 +38,11 @@
 
 ## Salesbus MVP (#2669)
 - Own files in `salesbus/` (models, schemas, service, router, constants); mount `commerce.salesbus`, prefix `/commerce/org/salesbus`. Tables `commerce.salesbus_route`, `_route_stop`, `_run`, `_visit`, `_visit_line`, all with `organisation_id`.
-- Key `commerce.vans.manage` (organisation-bound) guards every Salesbus route; drivers and office share it. Account sessions only (no `salesbus` app session yet).
+- Keys (organisation-bound): `commerce.vans.manage` is the office (create routes, see every run); `commerce.vans.drive` is the driver (start and work runs assigned to them: `driver_user_id`, others are 404, starting another driver's run is 409). Owners and admins hold both. Role bundle `commerce-van-driver` = drive + `commerce.catalogue.read` (product, price and unit reads), granted by an owner or admin (`commerce.team.manage`); never default or self-service.
 - A stop names an `org.contact` of the same organisation or is free text (`label` always kept). One run per route per Grenada date (`POST /runs` again returns it, 200). One visit per stop per run (409).
 - Visits: client `id`; same body (SHA-256 of the canonical body plus run) returns the stored visit (200), different body or an ID used elsewhere is `id_reused`. Arrival must be within 12 hours of the run's local date (422). Lines copy `units_per_unit` from the unit.
 - `GET /runs/{id}/summary` is computed in SQL from the visits; `sales_total_minor` equals the sum of every line. No stock movement yet (ledger is not built).
+- App sessions are default-deny per route (#2670): `require_commerce_permission(*keys, apps=...)` needs an explicit `apps` set (account sessions always pass). `shopkeeper` reaches the till, catalogue, settings and product reads; `salesbus` only `/commerce/me/organisations`, product/price/unit reads (`CommerceCatalogueReader`) and the Salesbus routes. A new route must pick its apps. Both need the app's role (`app.<key>.access`) and an organisation entitled to that app. Tests: `test_salesbus_session.py`. App: `apps/pwa/salesbus`.
 - Tests: `test_salesbus.py`, `test_salesbus_tenancy.py` (own `OPERATIONS` inventory; `test_tenancy.py` skips the Salesbus prefix).
 
 ## Invariants

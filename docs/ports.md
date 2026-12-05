@@ -69,7 +69,7 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3017 | `@barrelsgd/web-business` | Reserved |
 | 3020 | `@barrelsgd/web-developers` (`developers.barrels.gd`) | Reserved (platform) |
 | 3021 | `@barrelsgd/web-status` (`status.barrels.gd`) | Reserved (platform) |
-| 3030 | `@barrelsgd/web-salesbus` (point of sale; ADR-0063 brings back the `salesbus` host for `apps/pwa/salesbus`; `sales` stays retired) | Reserved (product) |
+| 3030 | `@barrelsgd/pwa-salesbus` (Salesbus PWA, `apps/pwa/salesbus`) | Built, dev only; not deployed |
 | 3031 | `@barrelsgd/web-tickets` | Reserved (product) |
 | 3032 | `@barrelsgd/web-passport` | Reserved (product) |
 | 3033 | `@barrelsgd/web-pay` | Reserved (product) |
@@ -166,7 +166,7 @@ The table above is what Compose routes today. `scripts/ci/check-ports.mjs`
 fails when its hostnames disagree with the ``Host(`<label>.${BASE_DOMAIN}`)``
 rules in `infra/docker/docker-compose.deploy.yml`.
 
-Any other `*.barrels.gd` or `*.staging.barrels.gd` name (`hr`, `salesbus`,
+Any other `*.barrels.gd` or `*.staging.barrels.gd` name (`hr`,
 `janitor`, `developers`, the retired names, unknown names) no longer reaches
 Traefik: since 30 Nov 2026 the Cloudflare "Unbuilt and unknown hosts" redirect
 rule answers it with a 302 to `https://barrels.gd/` at the edge, except
@@ -204,6 +204,7 @@ the Status says so.
 | `hr.barrels.gd` | Barrels HR: separate multi-organisation app, organisation in the path (`hr.barrels.gd/<orgSlug>/...`) | 3016 | Scaffolded (`apps/web/hr`), not deployed. HR screens stay in gaa-admin until they move. Redirects to the homepage at the Cloudflare edge (302) until it launches; `hr` and `hr.staging` join the redirect rule's allowlist then (`docs/deployment.md`, "hr.barrels.gd 403 (resolved)") |
 | `shop.barrels.gd` | Shopkeeping: the merchant-facing shop and stores app | 3008 | Reserved; redirects to the homepage until built (#1657) |
 | `shopkeeper.barrels.gd` | Shop Keeper: the till app for shops (ADR-0063), browser-only, `apps/pwa/shopkeeper` | 3043 | Built, dev only; not deployed. Redirects to the homepage at the Cloudflare edge until the owner adds the Pages project, DNS record and allowlist entry |
+| `salesbus.barrels.gd` | Salesbus: the van-sales app (ADR-0063, ADR-0073), browser-only, `apps/pwa/salesbus` | 3030 | Built, dev only; not deployed. Redirects to the homepage at the Cloudflare edge until the owner adds the Pages project, DNS record and allowlist entry |
 | `education.barrels.gd` | Sector product (Education cluster) | 3035 | Reserved; building is gated on validated demand |
 | `automotive.barrels.gd` | Sector product (Automotive cluster) | 3036 | Reserved; building is gated on validated demand |
 | `delivery.barrels.gd` | Sector product (Mobility cluster) | 3037 | Reserved; building is gated on validated demand |
@@ -227,9 +228,9 @@ the Status says so.
   products stay on `barrels.gd`: no per-sector domains.
 - **Salesbus:** the `salesbus` host was retired by ADR-0043. ADR-0063 (21 Nov
   2026) brings it back for the Salesbus app (`apps/pwa/salesbus`, port 3030) by
-  owner exception; `sales` stays retired. The host moves out of the retired
-  table when the app is built. Until then `salesbus.barrels.gd` and its
-  staging host redirect to the homepage at the Cloudflare edge (302; #1657).
+  owner exception; `sales` stays retired. The host is out of the retired
+  table now that the app is built. Until the Pages project, DNS record and
+  allowlist entry exist, `salesbus.barrels.gd` and its staging host redirect to the homepage at the Cloudflare edge (302; #1657).
 
 - **Audience/control:** `auth` (Barrels ID); `admin` (Barrels staff and
   superuser console, port 3012); `gms` (Met office staff portal, port 3001).
@@ -270,7 +271,7 @@ Old CORS lists in `infra/docker/.env.*.example` still name some of them.
 | `gmsadmin.*` | `gms.*` (Met office staff portal) | Retired |
 | `gaa-admin.*` | `gms.*` | Retired |
 | `wxwatch.*`, `wxproducts.*` | modules inside gaa-admin | Retired |
-| `salesbus.*`, `sales.*` | modules inside gaa-admin; ADR-0063 brings `salesbus` back for the Salesbus app (port 3030) when it is built; `sales` stays retired | Retired |
+| `sales.*` | module inside gaa-admin; ADR-0063 brought `salesbus` back as its own app (port 3030), `sales` stays retired | Retired |
 | `hurricane.*` | docs (redirect-only during the rename) | Retired |
 | `spice.*` | retired Spice weather app | Retired |
 | `proxy.*` | retired Hono weather-data proxy (port 4000 range) | Retired |
@@ -301,9 +302,9 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
 - **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, developers.
-- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
+- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor.
 - **Reserved sector products (not built):** education, automotive, delivery, bus, park, taxi, homegrown, shopkeeping.
-- **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, salesbus, sales, hurricane, spice, proxy, grenmet.
+- **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, sales, hurricane, spice, proxy, grenmet.
 - **Brand and generic words:** www, barrels, gaa, passport, rewards, contacts, business, tickets, studio, org, me, public, embed, widget, manage, booking, settings, new, search, about, reminders, waitlist.
 
 ## APIs
