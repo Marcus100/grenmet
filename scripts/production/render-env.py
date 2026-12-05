@@ -507,6 +507,12 @@ def render(config, environment, notices=None):
     ):
         raise ValueError("NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS must contain comma-separated domain names")
     values["NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS"] = ",".join(domains)
+    # Cloudflare's published Turnstile test keys (1x/2x/3x, zeros, two capital
+    # letters) pass or fail every token; staging runs on them, production never (#2635).
+    if deployment_environment == "production":
+        for key in ["TURNSTILE_SECRET_KEY", "AUTH_TURNSTILE_SECRET_KEY", "NEXT_PUBLIC_TURNSTILE_SITE_KEY", "NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY"]:
+            if re.fullmatch(r"[123]x0+[A-Z]{2}", (values.get(key) or environment.get(key) or "").strip()):
+                raise ValueError(f"{key} is a Cloudflare Turnstile test key; production needs the real key")
     values["SENTRY_RELEASE"] = tag.removeprefix("sha-")
     values.update(TAG=f"{deployment_environment}-{tag}", WEB_TAG=f"{deployment_environment}-{tag}")
     for keys in [

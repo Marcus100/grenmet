@@ -111,3 +111,22 @@ async def test_ready_unexpected_exception_still_propagates(
         pytest.raises(ValueError, match="bug"),
     ):
         await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+
+
+async def test_ready_test_turnstile_secret_in_production_is_503(
+    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Production never runs on a Cloudflare test secret: it passes every token."""
+    from src import turnstile
+
+    monkeypatch.setattr(turnstile.settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(
+        turnstile.turnstile_settings,
+        "AUTH_TURNSTILE_SECRET_KEY",
+        "1x0000000000000000000000000000000AA",
+    )
+    response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert "AUTH_TURNSTILE_SECRET_KEY" in detail
+    assert "1x0" not in detail

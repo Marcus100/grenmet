@@ -313,3 +313,53 @@ async def test_a_timeout_is_unreachable(monkeypatch: pytest.MonkeyPatch) -> None
     _use(monkeypatch, slow)
     outcome = await turnstile._siteverify("tok", None, "s3cret")
     assert outcome is turnstile.TurnstileOutcome.UNREACHABLE
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "1x0000000000000000000000000000000AA",
+        "2x0000000000000000000000000000000AA",
+        "3x0000000000000000000000000000000AA",
+        "1x00000000000000000000AA",
+        "1x00000000000000000000BB",
+        "2x00000000000000000000AB",
+        "3x00000000000000000000FF",
+    ],
+)
+def test_cloudflare_test_keys_are_recognised(value: str) -> None:
+    assert turnstile.is_test_key(value)
+
+
+@pytest.mark.parametrize(
+    "value", [None, "", "0x4AAAAAAAturnstile-fixture", "4x00000000000000000000AA"]
+)
+def test_other_keys_are_not_test_keys(value: str | None) -> None:
+    assert not turnstile.is_test_key(value)
+
+
+@pytest.mark.parametrize("name", ["TURNSTILE_SECRET_KEY", "AUTH_TURNSTILE_SECRET_KEY"])
+def test_test_secret_in_production_is_reported(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setattr(turnstile.settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(turnstile.turnstile_settings, "TURNSTILE_SECRET_KEY", None)
+    monkeypatch.setattr(turnstile.turnstile_settings, "AUTH_TURNSTILE_SECRET_KEY", None)
+    monkeypatch.setattr(
+        turnstile.turnstile_settings, name, "1x0000000000000000000000000000000AA"
+    )
+    assert turnstile.production_test_key_settings() == [
+        f"{name} is a Cloudflare test key"
+    ]
+
+
+def test_test_secret_outside_production_is_allowed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(turnstile.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        turnstile.turnstile_settings,
+        "TURNSTILE_SECRET_KEY",
+        "1x0000000000000000000000000000000AA",
+    )
+    assert turnstile.production_test_key_settings() == []
