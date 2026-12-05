@@ -23,6 +23,8 @@ const START = "POST /api/v1/auth/apps/shopkeeper/email-code/start";
 const VERIFY = "POST /api/v1/auth/apps/shopkeeper/email-code/verify";
 const ORGS = "GET /api/v1/commerce/me/organisations";
 const PRODUCTS = "GET /api/v1/commerce/org/products";
+const FAVOURITES = "GET /api/v1/commerce/org/favourites";
+const SETTINGS = "GET /api/v1/commerce/org/settings";
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
 
 const HARBOUR_SHOP = /Harbour Shop/u;
@@ -31,6 +33,11 @@ const SHOP = {
   id: "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d",
   name: "Harbour Shop",
   role: "owner",
+};
+const SETTINGS_BODY = {
+  vat_registered: false,
+  standard_rate_bp: 1500,
+  vat_registration_number: null,
 };
 const PRODUCT_PAGE = {
   data: [
@@ -79,13 +86,15 @@ describe("Shop Keeper screens", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("signs in with an emailed code, picks a business and lists its products", async () => {
+  it("signs in with an emailed code, picks a business and opens the till with its favourites", async () => {
     const spy = routeFetch({
       [START]: () => json(200, { ok: true }),
       [VERIFY]: () =>
         json(200, loginBody({ email: EMAIL, sessionToken: "s-1" })),
       [ORGS]: () => json(200, [SHOP]),
       [PRODUCTS]: () => json(200, PRODUCT_PAGE),
+      [FAVOURITES]: () => json(200, PRODUCT_PAGE),
+      [SETTINGS]: () => json(200, SETTINGS_BODY),
     });
     render(<ShopApp />);
 
@@ -114,6 +123,8 @@ describe("Shop Keeper screens", () => {
         json(200, loginBody({ email: EMAIL, sessionToken: "s-2" })),
       [ORGS]: () => json(200, [SHOP]),
       [PRODUCTS]: () => json(200, PRODUCT_PAGE),
+      [FAVOURITES]: () => json(200, PRODUCT_PAGE),
+      [SETTINGS]: () => json(200, SETTINGS_BODY),
     });
     render(<ShopApp />);
     fireEvent.change(await screen.findByLabelText("Email"), {
@@ -141,6 +152,8 @@ describe("Shop Keeper screens", () => {
         json(200, loginBody({ email: EMAIL, sessionToken: "s-4" })),
       [ORGS]: () => json(200, [SHOP]),
       [PRODUCTS]: () => json(200, PRODUCT_PAGE),
+      [FAVOURITES]: () => json(200, PRODUCT_PAGE),
+      [SETTINGS]: () => json(200, SETTINGS_BODY),
     });
     render(<ShopApp />);
 

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { BusinessPicker } from "@/components/business-picker";
-import { ProductList } from "@/components/product-list";
 import { SignInScreen } from "@/components/sign-in-screen";
+import { Till } from "@/components/till";
 import { env } from "@/env";
 import type { Problem } from "@/lib/problems";
 import {
@@ -11,12 +11,7 @@ import {
   type EndReason,
   ShopSession,
 } from "@/lib/session";
-import {
-  type BusinessChoice,
-  listBusinesses,
-  listProducts,
-  type ProductChoice,
-} from "@/lib/shop-api";
+import { type BusinessChoice, listBusinesses } from "@/lib/shop-api";
 
 /** What the one screen on the phone shows. Only one is ever on screen. */
 type Screen =
@@ -28,12 +23,7 @@ type Screen =
       readonly businesses: BusinessChoice[] | null;
       readonly problem: Problem | null;
     }
-  | {
-      readonly name: "products";
-      readonly business: BusinessChoice;
-      readonly products: ProductChoice[] | null;
-      readonly problem: Problem | null;
-    };
+  | { readonly name: "till"; readonly business: BusinessChoice };
 
 const ENDED_NOTICE: Record<EndReason, string> = {
   expired: "Your Shop Keeper session has ended. Sign in again.",
@@ -41,7 +31,7 @@ const ENDED_NOTICE: Record<EndReason, string> = {
 };
 
 /**
- * Shop Keeper's first screens: sign in, pick a business, read its products.
+ * Shop Keeper: sign in, pick a business, then the till (sell, receipt, today).
  * Session state lives in this tab only (sessionStorage); nothing is stored in
  * localStorage or IndexedDB (docs/design/shopkeeper.md).
  */
@@ -73,12 +63,12 @@ export function ShopApp() {
     return stop;
   }, []);
 
-  async function pickBusiness(business: BusinessChoice) {
+  function pickBusiness(business: BusinessChoice) {
     if (!session) {
       return;
     }
     session.chooseBusiness(business.id);
-    await openProducts(session, business, setScreen);
+    setScreen({ name: "till", business });
   }
 
   async function signOut() {
@@ -89,10 +79,10 @@ export function ShopApp() {
   }
 
   return (
-    <main className="pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <main className="pwa-screen mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(6rem,calc(5rem+env(safe-area-inset-bottom)))]">
       <header className="flex items-center justify-between gap-3">
         <p className="text-lg font-semibold">Shop Keeper</p>
-        {screen.name === "businesses" || screen.name === "products" ? (
+        {screen.name === "businesses" || screen.name === "till" ? (
           <button
             className="text-pwa-accent min-h-11 font-semibold"
             onClick={signOut}
@@ -127,35 +117,21 @@ export function ShopApp() {
       {screen.name === "businesses" && session ? (
         <BusinessPicker
           businesses={screen.businesses}
-          onPick={(business) => void pickBusiness(business)}
+          onPick={pickBusiness}
           onRetry={() => void openBusinesses(session, setScreen, false)}
           problem={screen.problem}
         />
       ) : null}
 
-      {screen.name === "products" && session ? (
-        <>
-          <div className="flex flex-col gap-1">
-            <p className="text-pwa-muted text-sm">Business</p>
-            <p className="text-lg font-semibold break-words">
-              {screen.business.name}
-            </p>
-            <button
-              className="text-pwa-accent min-h-11 self-start font-semibold"
-              onClick={() => void openBusinesses(session, setScreen, false)}
-              type="button"
-            >
-              Switch business
-            </button>
-          </div>
-          <ProductList
-            onRetry={() =>
-              void openProducts(session, screen.business, setScreen)
-            }
-            problem={screen.problem}
-            products={screen.products}
-          />
-        </>
+      {screen.name === "till" && session ? (
+        <Till
+          business={screen.business}
+          key={screen.business.id}
+          onSwitchBusiness={() =>
+            void openBusinesses(session, setScreen, false)
+          }
+          session={session}
+        />
       ) : null}
     </main>
   );
@@ -189,36 +165,8 @@ async function openBusinesses(
   const chosen = resume ? session.chosenBusiness() : null;
   const business = outcome.value.find((row) => row.id === chosen);
   if (business) {
-    await openProducts(session, business, setScreen);
+    setScreen({ name: "till", business });
     return;
   }
   setScreen({ name: "businesses", businesses: outcome.value, problem: null });
-}
-
-async function openProducts(
-  session: ShopSession,
-  business: BusinessChoice,
-  setScreen: Setter
-): Promise<void> {
-  setScreen({ name: "products", business, products: null, problem: null });
-  const outcome = await listProducts(session, business.id);
-  if (!outcome.ok) {
-    if (outcome.problem.kind === "session-ended") {
-      setScreen({ name: "sign-in", notice: ENDED_NOTICE.expired });
-      return;
-    }
-    setScreen({
-      name: "products",
-      business,
-      products: null,
-      problem: outcome.problem,
-    });
-    return;
-  }
-  setScreen({
-    name: "products",
-    business,
-    products: outcome.value,
-    problem: null,
-  });
 }
