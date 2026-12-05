@@ -283,7 +283,7 @@ async def test_reset_password(
         session=db_async,
         user_create=UserCreate(
             email=email,
-            username=f"reset_{random_lower_string()}",
+            username=f"reset_{random_lower_string()[:12]}",
             password="oldpassword1",
             first_name="Reset",
             last_name="Test",
@@ -321,7 +321,7 @@ async def test_recovery_reply_is_the_same_when_mail_fails(
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"recover_{random_lower_string()}",
+            username=f"recover_{random_lower_string()[:12]}",
             password="oldpassword1",
             first_name="Recover",
             last_name="Test",

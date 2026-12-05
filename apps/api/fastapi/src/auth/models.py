@@ -60,11 +60,18 @@ class User(Base):
         CheckConstraint(
             "cms_access IN ('none', 'writer', 'publisher')", name="ck_user_cms_access"
         ),
+        # Usernames are unique ignoring case (#2680).
+        Index("uq_user_username_lower", text("lower(username)"), unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     username: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    # Null until the person picks their own name (#2680); every sign-up and every
+    # account that existed before the feature starts null, so each gets one free choice.
+    username_chosen_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # Changes made after the first choice; one self-serve change is allowed.
+    username_change_count: Mapped[int] = mapped_column(default=0, server_default="0")
     title: Mapped[Title | None] = mapped_column(
         ENUM(Title, name="title", create_type=False), nullable=True
     )
@@ -325,6 +332,38 @@ class AppConnection(Base):
     connected_at: Mapped[datetime] = mapped_column(default=utc_now)
     removed_at: Mapped[datetime | None] = mapped_column(nullable=True)
     source: Mapped[str] = mapped_column(String(20))
+
+
+class HeldUsername(Base):
+    """An old username kept out of circulation for 90 days after a change (#2680).
+
+    ``username_lower`` is the lower-cased name. A row past ``held_until`` is ignored and
+    replaced the next time that name is held.
+    """
+
+    __tablename__ = "held_username"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    username_lower: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    held_until: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class UsernameRename(Base):
+    """The original username of an account the migration renamed because it clashed with
+    another ignoring case (#2680). Kept so the rename can be reversed."""
+
+    __tablename__ = "username_rename"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    original_username: Mapped[str] = mapped_column(String(255))
+    renamed_to: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
 class RolePermissionLink(Base):

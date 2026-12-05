@@ -2,7 +2,10 @@ import type { AccountProfilePublic } from "@barrelsgd/api-client";
 import type { Route } from "next";
 import { PROFILE_PHOTO_HREF } from "@/lib/account-sections";
 
-export type ChecklistKey = "email" | "name" | "phone" | "photo";
+export type ChecklistKey = "email" | "name" | "phone" | "photo" | "username";
+
+/** Where the person stands with their username; the API decides. */
+export type UsernameState = "first" | "fix" | "locked";
 
 export interface ChecklistItem {
   /**
@@ -32,14 +35,15 @@ export function fullName(profile: AccountProfilePublic): string {
  */
 export function profileChecklist(
   profile: AccountProfilePublic,
-  hasPhoto: boolean | null
+  hasPhoto: boolean | null,
+  usernameState?: UsernameState | null
 ): ChecklistItem[] {
   const nameDone = !profile.name_is_placeholder;
   const phoneDone = Boolean(profile.phone);
   let photoValue = "Add a photo so people recognise you.";
   if (hasPhoto) photoValue = "Photo added";
   if (hasPhoto === null) photoValue = "We could not check your photo just now.";
-  return [
+  const items: ChecklistItem[] = [
     {
       action: null,
       done: true,
@@ -82,6 +86,26 @@ export function profileChecklist(
       value: photoValue,
     },
   ];
+  // Left out while the state is unknown (not read yet); a failed read is not "to do".
+  if (usernameState) {
+    const chosen = usernameState !== "first";
+    items.splice(1, 0, {
+      action:
+        usernameState === "locked"
+          ? null
+          : {
+              href: "/profile/username",
+              label: chosen ? "Fix username" : "Choose your username",
+            },
+      done: chosen,
+      key: "username",
+      title: "Your username",
+      value: chosen
+        ? "Username chosen"
+        : "Pick the username people will know you by. You can change it once.",
+    });
+  }
+  return items;
 }
 
 /** True when no row is left to do. A photo that could not be checked is not done. */

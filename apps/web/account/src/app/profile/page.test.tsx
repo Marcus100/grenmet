@@ -84,10 +84,28 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
+const USERNAME_STATUS = (state: "first" | "fix" | "locked") =>
+  HttpResponse.json({
+    can_change: state !== "locked",
+    change_allowed_until: null,
+    state,
+    suggestions: [],
+    username: "kezia",
+  });
+
 function serve(
-  replies: { photo?: Response; profile?: Response; user?: Response } = {}
+  replies: {
+    photo?: Response;
+    profile?: Response;
+    user?: Response;
+    username?: Response;
+  } = {}
 ): void {
   server.use(
+    http.get(
+      `${API}/auth/users/me/username`,
+      () => replies.username ?? USERNAME_STATUS("locked")
+    ),
     http.get(
       `${API}/auth/users/me/profile`,
       () => replies.profile ?? HttpResponse.json(PROFILE)
@@ -290,5 +308,32 @@ describe("PersonalInfoPage", () => {
 
     expect(screen.getByText(STAFF_NOTE)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Staff access" })).toBeNull();
+  });
+});
+
+describe("PersonalInfoPage username row", () => {
+  it("offers the free first choice", async () => {
+    serve({ username: USERNAME_STATUS("first") });
+
+    render(await PersonalInfoPage());
+
+    expect(
+      within(detail("Username")).getByRole("link", {
+        name: "Choose your username",
+      })
+    ).toHaveAttribute("href", "/profile/username");
+  });
+
+  it("offers the one fix, and nothing once it is locked", async () => {
+    serve({ username: USERNAME_STATUS("fix") });
+    render(await PersonalInfoPage());
+    expect(
+      within(detail("Username")).getByRole("link", { name: "Change username" })
+    ).toHaveAttribute("href", "/profile/username");
+    cleanup();
+
+    serve({ username: USERNAME_STATUS("locked") });
+    render(await PersonalInfoPage());
+    expect(within(detail("Username")).queryByRole("link")).toBeNull();
   });
 });

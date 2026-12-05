@@ -31,7 +31,7 @@ async def new_account(client, headers):
         headers=headers,
         json={
             "email": f"{key}@example.com",
-            "username": key,
+            "username": f"u{key[:12]}",
             "first_name": "Staff",
             "last_name": "Member",
         },

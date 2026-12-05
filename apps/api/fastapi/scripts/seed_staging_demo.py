@@ -247,7 +247,8 @@ async def _user(session: AsyncSession, key: str) -> User:
         session=session,
         user_create=UserCreate(
             email=email,
-            username=f"demo_{key}",
+            # Letters, digits and underscores only, and no reserved word (#2680).
+            username="demo_" + key.replace("-", "_").replace("moderator", "modr"),
             # Random and thrown away: nobody can sign in as a demo account.
             password=secrets.token_urlsafe(24),
             first_name=first,
