@@ -3,7 +3,9 @@
 
 Checks are unauthenticated, except that staging web hosts sit behind Traefik
 basic auth: there the edge credential (STAGING_PROBE_CREDENTIALS, user:password)
-is sent. The staging API and every production host never receive it.
+is sent. The staging API, every production host and every host that the
+staging Traefik does not serve (a Cloudflare Pages app, for example) never
+receive it.
 """
 
 import argparse
@@ -30,7 +32,15 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def request_headers(service, environment):
     headers = {"User-Agent": "Barrels-Availability/1"}
     credentials = os.environ.get("STAGING_PROBE_CREDENTIALS", "")
-    if environment == "staging" and service["id"] != "api" and credentials:
+    # Only the staging Traefik asks for the edge credential. A staging host on
+    # another platform (a Cloudflare Pages app) is public and is never sent it.
+    behind_traefik = service.get("platform") == "digitalocean"
+    if (
+        environment == "staging"
+        and service["id"] != "api"
+        and behind_traefik
+        and credentials
+    ):
         token = base64.b64encode(credentials.encode()).decode("ascii")
         headers["Authorization"] = f"Basic {token}"
     return headers
