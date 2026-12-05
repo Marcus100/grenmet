@@ -48,6 +48,10 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
         "user.manage",
         "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser",
     ),
+    PermissionDef(
+        "user.username.change",
+        "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)",
+    ),
     # Admin console (ADR-0070). Held through the console-* roles; superusers pass
     # everywhere. The new admin-zone people route honours user.read.all only while
     # the admin-console-roles flag is on. The existing keys the console roles also

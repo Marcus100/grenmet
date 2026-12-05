@@ -16,12 +16,12 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from src.auth import modern_service, otp, placeholders, service
+from src.auth import modern_service, otp, placeholders, service, usernames
 from src.auth.account_security import (
     record_factor_failure,
     record_security,
@@ -167,17 +167,19 @@ async def _verify_code(
 
 
 async def _unique_username(session: AsyncSession, email: str) -> str:
-    base = "".join(ch for ch in email.split("@", 1)[0].lower() if ch.isalnum())[:40]
-    base = base or "member"
-    if base == placeholders.PLACEHOLDER_PREFIX.rstrip("-"):
-        # "deleted-<hex>" is the reserved placeholder form (src/auth/placeholders.py).
+    """A starting name that already follows the username format (#2680): the person
+    chooses their own later, once, on the account page."""
+    base = "".join(ch for ch in email.split("@", 1)[0].lower() if ch.isalnum())[:20]
+    if not base or not base[0].isalpha() or usernames.is_reserved(base):
         base = "member"
     for _ in range(5):
-        candidate = f"{base}-{secrets.token_hex(3)}"
-        taken = await session.scalar(select(User.id).where(User.username == candidate))
+        candidate = f"{base}_{secrets.token_hex(3)}"
+        taken = await session.scalar(
+            select(User.id).where(func.lower(User.username) == candidate)
+        )
         if taken is None:
             return candidate
-    return f"member-{uuid.uuid4().hex[:12]}"
+    return f"member_{uuid.uuid4().hex[:12]}"
 
 
 async def _create_member(

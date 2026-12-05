@@ -41,6 +41,8 @@ export { adminPersonRoleLinkSchema } from "./adminPersonRoleLinkSchema.js";
 export { adminRoleHolderGrantSchema } from "./adminRoleHolderGrantSchema.js";
 export { adminRoleHolderSchema } from "./adminRoleHolderSchema.js";
 export { adminRolePublicSchema } from "./adminRolePublicSchema.js";
+export { adminUsernameChangeSchema } from "./adminUsernameChangeSchema.js";
+export { adminUsernameResultSchema } from "./adminUsernameResultSchema.js";
 export { admissionCreateSchema } from "./admissionCreateSchema.js";
 export { admissionPublicSchema } from "./admissionPublicSchema.js";
 export { ageingBucketPublicSchema } from "./ageingBucketPublicSchema.js";
@@ -197,6 +199,19 @@ export {
   authAdminActivateAccountStatus409Schema,
   authAdminActivateAccountStatus422Schema,
 } from "./authAdminActivateAccountSchema.js";
+export {
+  authAdminChangeUsernameBodySchema,
+  authAdminChangeUsernameErrorSchema,
+  authAdminChangeUsernamePathSchema,
+  authAdminChangeUsernamePathUserIdSchema,
+  authAdminChangeUsernameResponseSchema,
+  authAdminChangeUsernameStatus200Schema,
+  authAdminChangeUsernameStatus401Schema,
+  authAdminChangeUsernameStatus403Schema,
+  authAdminChangeUsernameStatus404Schema,
+  authAdminChangeUsernameStatus409Schema,
+  authAdminChangeUsernameStatus422Schema,
+} from "./authAdminChangeUsernameSchema.js";
 export {
   authAdminCreateRoleBodySchema,
   authAdminCreateRoleErrorSchema,
@@ -549,6 +564,17 @@ export {
   authBrowserSessionStatus422Schema,
 } from "./authBrowserSessionSchema.js";
 export {
+  authChooseMyUsernameBodySchema,
+  authChooseMyUsernameErrorSchema,
+  authChooseMyUsernameResponseSchema,
+  authChooseMyUsernameStatus200Schema,
+  authChooseMyUsernameStatus401Schema,
+  authChooseMyUsernameStatus403Schema,
+  authChooseMyUsernameStatus409Schema,
+  authChooseMyUsernameStatus422Schema,
+  authChooseMyUsernameStatus429Schema,
+} from "./authChooseMyUsernameSchema.js";
+export {
   authConfirmActivationBodySchema,
   authConfirmActivationErrorSchema,
   authConfirmActivationResponseSchema,
@@ -726,6 +752,14 @@ export {
   authGetMyProfileStatus403Schema,
   authGetMyProfileStatus422Schema,
 } from "./authGetMyProfileSchema.js";
+export {
+  authGetMyUsernameErrorSchema,
+  authGetMyUsernameResponseSchema,
+  authGetMyUsernameStatus200Schema,
+  authGetMyUsernameStatus401Schema,
+  authGetMyUsernameStatus403Schema,
+  authGetMyUsernameStatus422Schema,
+} from "./authGetMyUsernameSchema.js";
 export {
   authGetOnboardingStatusErrorSchema,
   authGetOnboardingStatusPathSchema,
@@ -12363,6 +12397,9 @@ export { uploadRequestSchema } from "./uploadRequestSchema.js";
 export { uploadTicketSchema } from "./uploadTicketSchema.js";
 export { userCreateSchema } from "./userCreateSchema.js";
 export { userDeleteMeSchema } from "./userDeleteMeSchema.js";
+export { usernameChooseSchema } from "./usernameChooseSchema.js";
+export { usernameStatusPropertiesStateEnumSchema } from "./usernameStatusPropertiesStateEnumSchema.js";
+export { usernameStatusSchema } from "./usernameStatusSchema.js";
 export { userProfilePublicSchema } from "./userProfilePublicSchema.js";
 export { userProfileUpdateMeSchema } from "./userProfileUpdateMeSchema.js";
 export { userPublicSchema } from "./userPublicSchema.js";

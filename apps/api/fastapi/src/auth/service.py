@@ -7,7 +7,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as SQLAlchemySession
 
-from src.auth import breached_passwords, placeholders
+from src.auth import breached_passwords, placeholders, usernames
 from src.auth.account_security import record_factor_failure, verify_factor
 from src.auth.assignments import (
     audit_assignment,
@@ -192,6 +192,12 @@ async def update_user(
     """Update user with optional password hashing."""
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
     user_data = user_in.model_dump(exclude_unset=True)
+    if user_data.get("username") not in (None, db_user.username):
+        # A change goes through the audited route, which holds the old name (#2680).
+        raise AppException(
+            "Change a username with PATCH /auth/admin/people/{user_id}/username.", 400
+        )
+    user_data.pop("username", None)
     if user_data.get("is_active") is False or user_data.get("is_superuser") is False:
         # Deactivating or demoting the last active superuser is refused (#1481). The
         # route already runs demote_superuser for demotion; this covers direct callers.
@@ -259,6 +265,11 @@ async def update_user_me(
     user_data = user_in.model_dump(
         exclude_unset=True, exclude={"current_password", "email_code"}
     )
+    # The username follows the choice rules (format, window, held names), not a plain
+    # field write (#2680). Checked first so a refused name changes nothing else.
+    new_username = user_data.pop("username", None)
+    if new_username is not None:
+        usernames.check_rules(usernames.normalise(new_username))
     if changes_email:
         old_email = current_user.email
         await ensure_email_change_allowed(session=session, user=current_user)
@@ -274,6 +285,8 @@ async def update_user_me(
     session.add(current_user)
     await session.commit()
     await session.refresh(current_user)
+    if new_username is not None:
+        await usernames.choose_own(session=session, user=current_user, raw=new_username)
     return current_user
 
 

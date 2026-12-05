@@ -39,6 +39,11 @@ export {
   useAuthAdminActivateAccount,
 } from "./useAuthAdminActivateAccount.js";
 export {
+  authAdminChangeUsernameMutationKey,
+  authAdminChangeUsernameMutationOptions,
+  useAuthAdminChangeUsername,
+} from "./useAuthAdminChangeUsername.js";
+export {
   authAdminCreateRoleMutationKey,
   authAdminCreateRoleMutationOptions,
   useAuthAdminCreateRole,
@@ -179,6 +184,11 @@ export {
   useAuthBrowserSession,
 } from "./useAuthBrowserSession.js";
 export {
+  authChooseMyUsernameMutationKey,
+  authChooseMyUsernameMutationOptions,
+  useAuthChooseMyUsername,
+} from "./useAuthChooseMyUsername.js";
+export {
   authConfirmActivationMutationKey,
   authConfirmActivationMutationOptions,
   useAuthConfirmActivation,
@@ -278,6 +288,11 @@ export {
   authGetMyProfileQueryOptions,
   useAuthGetMyProfile,
 } from "./useAuthGetMyProfile.js";
+export {
+  authGetMyUsernameQueryKey,
+  authGetMyUsernameQueryOptions,
+  useAuthGetMyUsername,
+} from "./useAuthGetMyUsername.js";
 export {
   authGetOnboardingStatusQueryKey,
   authGetOnboardingStatusQueryOptions,

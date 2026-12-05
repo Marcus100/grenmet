@@ -9,7 +9,7 @@ import uuid
 from datetime import timedelta
 from urllib.parse import urlencode
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
@@ -92,7 +92,8 @@ async def create_account(
     placeholders.require_usable_identity(email=body.email, username=body.username)
     if await session.scalar(
         select(User.id).where(
-            (User.email == body.email) | (User.username == body.username)
+            (User.email == body.email)
+            | (func.lower(User.username) == body.username.strip().lower())
         )
     ):
         raise AppException("An account already uses that email or username", 409)

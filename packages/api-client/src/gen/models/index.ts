@@ -48,6 +48,8 @@ export type { AdminPersonRoleLink } from "./AdminPersonRoleLink.js";
 export type { AdminRoleHolder } from "./AdminRoleHolder.js";
 export type { AdminRoleHolderGrant } from "./AdminRoleHolderGrant.js";
 export type { AdminRolePublic } from "./AdminRolePublic.js";
+export type { AdminUsernameChange } from "./AdminUsernameChange.js";
+export type { AdminUsernameResult } from "./AdminUsernameResult.js";
 export type { AdmissionCreate } from "./AdmissionCreate.js";
 export type { AdmissionPublic } from "./AdmissionPublic.js";
 export type { AgeingBucket } from "./AgeingBucket.js";
@@ -200,6 +202,19 @@ export type {
   AuthAdminActivateAccountStatus409,
   AuthAdminActivateAccountStatus422,
 } from "./AuthAdminActivateAccount.js";
+export type {
+  AuthAdminChangeUsernameBody,
+  AuthAdminChangeUsernameOptions,
+  AuthAdminChangeUsernamePath,
+  AuthAdminChangeUsernameResponse,
+  AuthAdminChangeUsernameResponses,
+  AuthAdminChangeUsernameStatus200,
+  AuthAdminChangeUsernameStatus401,
+  AuthAdminChangeUsernameStatus403,
+  AuthAdminChangeUsernameStatus404,
+  AuthAdminChangeUsernameStatus409,
+  AuthAdminChangeUsernameStatus422,
+} from "./AuthAdminChangeUsername.js";
 export type {
   AuthAdminCreateRoleBody,
   AuthAdminCreateRoleOptions,
@@ -545,6 +560,18 @@ export type {
   AuthBrowserSessionStatus422,
 } from "./AuthBrowserSession.js";
 export type {
+  AuthChooseMyUsernameBody,
+  AuthChooseMyUsernameOptions,
+  AuthChooseMyUsernameResponse,
+  AuthChooseMyUsernameResponses,
+  AuthChooseMyUsernameStatus200,
+  AuthChooseMyUsernameStatus401,
+  AuthChooseMyUsernameStatus403,
+  AuthChooseMyUsernameStatus409,
+  AuthChooseMyUsernameStatus422,
+  AuthChooseMyUsernameStatus429,
+} from "./AuthChooseMyUsername.js";
+export type {
   AuthConfirmActivationBody,
   AuthConfirmActivationOptions,
   AuthConfirmActivationResponse,
@@ -737,6 +764,15 @@ export type {
   AuthGetMyProfileStatus403,
   AuthGetMyProfileStatus422,
 } from "./AuthGetMyProfile.js";
+export type {
+  AuthGetMyUsernameOptions,
+  AuthGetMyUsernameResponse,
+  AuthGetMyUsernameResponses,
+  AuthGetMyUsernameStatus200,
+  AuthGetMyUsernameStatus401,
+  AuthGetMyUsernameStatus403,
+  AuthGetMyUsernameStatus422,
+} from "./AuthGetMyUsername.js";
 export type {
   AuthGetOnboardingStatusOptions,
   AuthGetOnboardingStatusPath,
@@ -12332,6 +12368,10 @@ export type { UploadRequest } from "./UploadRequest.js";
 export type { UploadTicket } from "./UploadTicket.js";
 export type { UserCreate } from "./UserCreate.js";
 export type { UserDeleteMe } from "./UserDeleteMe.js";
+export type { UsernameChoose } from "./UsernameChoose.js";
+export type { UsernameStatus } from "./UsernameStatus.js";
+export type { UsernameStatusPropertiesStateEnum } from "./UsernameStatusPropertiesStateEnum.js";
+export { usernameStatusPropertiesStateEnum } from "./UsernameStatusPropertiesStateEnum.js";
 export type { UserProfilePublic } from "./UserProfilePublic.js";
 export type { UserProfileUpdateMe } from "./UserProfileUpdateMe.js";
 export type { UserPublic } from "./UserPublic.js";

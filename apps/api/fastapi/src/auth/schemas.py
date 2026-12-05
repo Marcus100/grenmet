@@ -1,7 +1,13 @@
 import uuid
 from typing import Annotated, Literal
 
-from pydantic import ConfigDict, EmailStr, Field, field_validator
+from pydantic import (
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 from src.models import BaseModel, UtcDateTime
 from src.utils.phone import normalise_phone
@@ -130,6 +136,50 @@ class AccountProfilePublic(BaseModel):
     name_is_placeholder: bool
     #: The contact number (E.164), or null. Not the sign-in number.
     phone: str | None = None
+
+
+class UsernameStatus(BaseModel):
+    """Where the signed-in person stands with their username (#2680). The server
+    decides every field; the web app only mirrors it."""
+
+    username: str
+    #: ``first``: the free first choice is still open. ``fix``: one change is left,
+    #: until ``change_allowed_until``. ``locked``: only Barrels support can change it.
+    state: Literal["first", "fix", "locked"]
+    can_change: bool
+    #: End of the 14-day window while ``state`` is ``fix``; otherwise null.
+    change_allowed_until: UtcDateTime | None = None
+    #: Free names built from the person's name, for the first choice (empty otherwise).
+    suggestions: list[str]
+
+
+class UsernameChoose(BaseModel):
+    #: Trimmed and lower-cased by the server, then checked: 3 to 30 characters, lowercase
+    #: letters, numbers, dots and underscores, starting with a letter, no two dots in a row.
+    username: str = Field(min_length=1, max_length=64)
+
+
+class AdminUsernameChange(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    #: Why support is changing it; stored in the audit entry only (3 to 500 characters).
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)
+    ]
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _clean_reason(cls, value: object) -> object:
+        if isinstance(value, str):
+            return clean_reason(value)
+        return value
+
+
+class AdminUsernameResult(BaseModel):
+    user_id: uuid.UUID
+    username: str
+    previous_username: str
+    #: The old name stays out of circulation until this time (90 days).
+    previous_held_until: UtcDateTime
 
 
 class UpdatePassword(BaseModel):

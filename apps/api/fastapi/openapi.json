@@ -1147,6 +1147,156 @@
         ]
       }
     },
+    "/api/v1/auth/users/me/username": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Get my username and whether I can still change it",
+        "description": "The signed-in person's own username, where they stand (`first`: the free first choice is open; `fix`: one change is left until `change_allowed_until`, 14 days after the first choice; `locked`: only Barrels support can change it) and, for the first choice, up to five free suggestions built from their name. Accepts an account token or the account app's session.",
+        "operationId": "authGetMyUsername",
+        "responses": {
+          "200": {
+            "description": "Username state returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsernameStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Choose my username",
+        "description": "Save the signed-in person's own username. The first choice is free; one change is allowed within 14 days of it; after that only Barrels support can change it. The name is trimmed and lower-cased, then must be 3 to 30 characters of letters, numbers, dots and underscores, start with a letter, have no two dots in a row and not be a reserved word. It must be unique ignoring case and not held (an old username is held for 90 days). Accepts an account token or the account app's session.",
+        "operationId": "authChooseMyUsername",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsernameChoose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Username saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsernameStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The name breaks the format or is reserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The username is locked; contact Barrels support",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The name is taken or held",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authchoosemyusername"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/users/me/email-change/code": {
       "post": {
         "tags": [
@@ -3852,6 +4002,105 @@
           },
           "404": {
             "description": "Person not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/admin/people/{user_id}/username": {
+      "patch": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "Change a person's username (support)",
+        "description": "Barrels support changes a username once the person's own window has passed (or any time they need it). Needs the `user.username.change` permission and a fresh step-up sign-in. The new name follows the same rules as a self-serve choice and is unique ignoring case; the old name is held for 90 days. A reason (3 to 500 characters) is required and goes in the audit entry only.",
+        "operationId": "authAdminChangeUsername",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUsernameChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUsernameResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The name breaks the format or is reserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing user.username.change, or a fresh step-up is needed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The name is taken or held, or unchanged",
             "content": {
               "application/json": {
                 "schema": {
@@ -91753,6 +92002,58 @@
         "title": "AdminRolePublic",
         "description": "A role definition with what the roles screen shows beside it."
       },
+      "AdminUsernameChange": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "reason"
+        ],
+        "title": "AdminUsernameChange"
+      },
+      "AdminUsernameResult": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "previous_username": {
+            "type": "string",
+            "title": "Previous Username"
+          },
+          "previous_held_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Previous Held Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "previous_username",
+          "previous_held_until"
+        ],
+        "title": "AdminUsernameResult"
+      },
       "AdmissionCreate": {
         "properties": {
           "code": {
@@ -153547,6 +153848,64 @@
         "type": "object",
         "title": "UserUpdateMe"
       },
+      "UsernameChoose": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "title": "UsernameChoose"
+      },
+      "UsernameStatus": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "state": {
+            "$ref": "#/components/schemas/UsernameStatusPropertiesStateEnum"
+          },
+          "can_change": {
+            "type": "boolean",
+            "title": "Can Change"
+          },
+          "change_allowed_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Allowed Until"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "state",
+          "can_change",
+          "suggestions"
+        ],
+        "title": "UsernameStatus",
+        "description": "Where the signed-in person stands with their username (#2680). The server\ndecides every field; the web app only mirrors it."
+      },
       "ValidationErrorItem": {
         "properties": {
           "type": {
@@ -156854,6 +157213,14 @@
           "merged",
           "out_of_area",
           "duplicate"
+        ]
+      },
+      "UsernameStatusPropertiesStateEnum": {
+        "type": "string",
+        "enum": [
+          "first",
+          "fix",
+          "locked"
         ]
       },
       "VerificationCaseOwnerPropertiesRoleEnum": {

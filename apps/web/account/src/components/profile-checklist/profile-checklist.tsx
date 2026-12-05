@@ -5,12 +5,15 @@ import {
   type ChecklistItem,
   isChecklistComplete,
   profileChecklist,
+  type UsernameState,
 } from "@/lib/profile-checklist";
 
 interface ProfileChecklistProps {
   /** Null when the photo could not be checked. */
   hasPhoto: boolean | null;
   profile: AccountProfilePublic;
+  /** Null or left out when the username could not be read. */
+  usernameState?: UsernameState | null;
 }
 
 const ACTION_LINK =
@@ -65,13 +68,17 @@ function ChecklistRow({ item }: { item: ChecklistItem }) {
 }
 
 /**
- * "Finish your profile": four rows (email, name, phone, photo), each with one
+ * "Finish your profile": five rows (email, username, name, phone, photo), each with one
  * action, and a line saying how many are done. It is for the home page and
  * shows only while something is left to do: a complete profile renders nothing
  * (#2476). Every value can still be changed on the "Personal info" page.
  */
-export function ProfileChecklist({ hasPhoto, profile }: ProfileChecklistProps) {
-  const items = profileChecklist(profile, hasPhoto);
+export function ProfileChecklist({
+  hasPhoto,
+  profile,
+  usernameState,
+}: ProfileChecklistProps) {
+  const items = profileChecklist(profile, hasPhoto, usernameState);
   if (isChecklistComplete(items)) return null;
   const done = items.filter((item) => item.done).length;
   return (

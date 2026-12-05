@@ -1,0 +1,543 @@
+"""People choose their own username, and it is hard to change (#2680)."""
+
+import uuid
+from datetime import timedelta
+
+import httpx
+import pytest
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.audit.models import AuditEntry
+from src.auth import usernames
+from src.auth.models import HeldUsername, User, UserRoleLink
+from src.auth.permissions import ALL_PERMISSION_KEYS
+from src.exceptions import AppException
+from src.utils.datetime import utc_now
+from tests.factories import make_role_with_permission, make_user
+from tests.organisations.support import headers_for
+
+ME = "/api/v1/auth/users/me/username"
+KEY = "user.username.change"
+
+
+def _admin_url(user: User) -> str:
+    return f"/api/v1/auth/admin/people/{user.id}/username"
+
+
+async def _choose(client: httpx.AsyncClient, user: User, name: str) -> httpx.Response:
+    return await client.put(ME, headers=headers_for(user), json={"username": name})
+
+
+async def _support_agent(db: AsyncSession) -> User:
+    agent = await make_user(db)
+    role, _ = await make_role_with_permission(db, KEY)
+    db.add(UserRoleLink(user_id=agent.id, role_id=role.id))
+    await db.commit()
+    return agent
+
+
+# Rules ------------------------------------------------------------------------
+
+
+def test_the_permission_key_is_in_the_catalogue() -> None:
+    assert KEY in ALL_PERMISSION_KEYS
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["abc", "ada.lovelace", "ada_l", "a1b2c3", "k" * 30, "a.b.c", "a__b", "a._b"],
+)
+def test_good_names_pass(name: str) -> None:
+    usernames.check_rules(name)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "ab",
+        "k" * 31,
+        "1abc",
+        ".abc",
+        "_abc",
+        "a..b",
+        "has space",
+        "dash-name",
+        "Upper",
+        "ünï",
+        "emoji😀name",
+        "name@host",
+        "deleted-0123456789abcdef",
+    ],
+)
+def test_bad_names_are_refused(name: str) -> None:
+    with pytest.raises(AppException) as refused:
+        usernames.check_rules(name)
+    assert refused.value.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "name", ["admin", "support", "barrels", "weather", "root", "system", "ad.min"]
+)
+def test_reserved_words_are_refused(name: str) -> None:
+    with pytest.raises(AppException) as refused:
+        usernames.check_rules(name)
+    assert refused.value.status_code == 422
+
+
+# Choosing ---------------------------------------------------------------------
+
+
+async def test_an_existing_account_has_one_free_choice_and_suggestions(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    user.first_name, user.last_name = "Ada", "Lovelace"
+    await db_async.commit()
+
+    status = await async_client.get(ME, headers=headers_for(user))
+
+    assert status.status_code == 200, status.text
+    body = status.json()
+    assert body["state"] == "first"
+    assert body["can_change"] is True
+    assert body["username"] == user.username
+    assert body["suggestions"][0] == "ada.lovelace"
+    assert 0 < len(body["suggestions"]) <= 5
+    for name in body["suggestions"]:
+        usernames.check_rules(name)
+
+
+async def test_suggestions_skip_names_that_are_taken_or_held(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    other = await make_user(db_async)
+    other.username = "Ada.Lovelace"
+    user = await make_user(db_async)
+    user.first_name, user.last_name = "Ada", "Lovelace"
+    db_async.add(
+        HeldUsername(
+            username_lower="adalovelace",
+            user_id=other.id,
+            held_until=utc_now() + timedelta(days=5),
+        )
+    )
+    await db_async.commit()
+
+    body = (await async_client.get(ME, headers=headers_for(user))).json()
+
+    assert "ada.lovelace" not in body["suggestions"]
+    assert "adalovelace" not in body["suggestions"]
+    assert body["suggestions"]
+
+
+async def test_the_first_choice_is_saved_normalised_and_audited(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    old = user.username
+    user_id = user.id
+
+    saved = await _choose(async_client, user, "  Ada.Lovelace ")
+
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert body["username"] == "ada.lovelace"
+    assert body["state"] == "fix"
+    assert body["can_change"] is True
+    assert body["change_allowed_until"] is not None
+    assert body["suggestions"] == []
+    entry = await db_async.scalar(
+        select(AuditEntry).where(
+            AuditEntry.record_type == "username",
+            AuditEntry.entity_id == str(user_id),
+        )
+    )
+    assert entry is not None
+    assert entry.action == "username_chosen"
+    assert entry.actor_user_id == user_id
+    change = next(c for c in entry.changes if c["field"] == "username")
+    assert (change["old"], change["new"]) == (old, "ada.lovelace")
+
+
+@pytest.mark.parametrize(
+    ("name", "code"),
+    [
+        ("ab", 422),
+        ("1ada", 422),
+        ("ada..l", 422),
+        ("ada-l", 422),
+        ("k" * 31, 422),
+        ("admin", 422),
+        ("Support", 422),
+        ("deleted-abc", 422),
+    ],
+)
+async def test_a_bad_choice_is_refused_and_changes_nothing(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, name: str, code: int
+) -> None:
+    user = await make_user(db_async)
+    old = user.username
+
+    refused = await _choose(async_client, user, name)
+
+    assert refused.status_code == code, refused.text
+    await db_async.refresh(user)
+    assert user.username == old
+    assert user.username_chosen_at is None
+
+
+async def test_a_name_that_differs_only_in_case_is_taken(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    other = await make_user(db_async)
+    other.username = "Kezia.M"
+    await db_async.commit()
+    user = await make_user(db_async)
+
+    clash = await _choose(async_client, user, "kezia.m")
+
+    assert clash.status_code == 409, clash.text
+
+
+async def test_the_database_refuses_two_names_that_differ_only_in_case(
+    db_async: AsyncSession,
+) -> None:
+    first = await make_user(db_async)
+    second = await make_user(db_async)
+    first.username = "Same.Name"
+    await db_async.commit()
+    second.username = "same.name"
+    with pytest.raises(IntegrityError):
+        await db_async.commit()
+    await db_async.rollback()
+
+
+async def test_keeping_the_current_name_confirms_the_first_choice(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    user.username = "keeper"
+    await db_async.commit()
+
+    saved = await _choose(async_client, user, "keeper")
+
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["state"] == "fix"
+    held = await db_async.scalar(select(HeldUsername))
+    assert held is None
+
+
+# Changing ---------------------------------------------------------------------
+
+
+async def test_one_fix_is_allowed_inside_the_window_then_the_name_is_locked(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+
+    assert (await _choose(async_client, user, "ada.l")).status_code == 200
+    fixed = await _choose(async_client, user, "ada.lovelace")
+    assert fixed.status_code == 200, fixed.text
+    assert fixed.json()["state"] == "locked"
+    assert fixed.json()["can_change"] is False
+
+    third = await _choose(async_client, user, "ada.love")
+    assert third.status_code == 403, third.text
+    await db_async.refresh(user)
+    assert user.username == "ada.lovelace"
+    assert user.username_change_count == 1
+    status = await async_client.get(ME, headers=headers_for(user))
+    assert status.json()["state"] == "locked"
+    assert status.json()["suggestions"] == []
+
+
+async def test_the_window_closes_after_14_days(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    assert (await _choose(async_client, user, "ada.l")).status_code == 200
+    await db_async.refresh(user)
+    user.username_chosen_at = utc_now() - timedelta(days=14, minutes=1)
+    await db_async.commit()
+
+    late = await _choose(async_client, user, "ada.lovelace")
+
+    assert late.status_code == 403, late.text
+    status = await async_client.get(ME, headers=headers_for(user))
+    assert status.json()["state"] == "locked"
+
+
+async def test_the_window_is_still_open_on_day_13(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    assert (await _choose(async_client, user, "ada.l")).status_code == 200
+    await db_async.refresh(user)
+    user.username_chosen_at = utc_now() - timedelta(days=13)
+    await db_async.commit()
+
+    assert (await _choose(async_client, user, "ada.lovelace")).status_code == 200
+
+
+async def test_an_old_name_is_held_for_90_days(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner = await make_user(db_async)
+    other = await make_user(db_async)
+    owner.username = old = "old.handle"
+    await db_async.commit()
+    assert (await _choose(async_client, owner, "ada.l")).status_code == 200
+
+    held = await db_async.scalar(
+        select(HeldUsername).where(HeldUsername.username_lower == old.lower())
+    )
+    assert held is not None
+    assert timedelta(days=89) < held.held_until - utc_now() <= timedelta(days=90)
+    other_id = other.id
+    other.username = "someone.else"
+    await db_async.commit()
+    other = await db_async.get(User, other_id)
+    assert other is not None
+
+    squatter = await _choose(async_client, other, old)
+    assert squatter.status_code == 409, squatter.text
+
+    held.held_until = utc_now() - timedelta(seconds=1)
+    await db_async.commit()
+    released = await _choose(async_client, other, old)
+    assert released.status_code == 200, released.text
+
+
+async def test_a_person_can_go_back_to_their_own_held_name(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    user.username = "first.pick"
+    await db_async.commit()
+    assert (await _choose(async_client, user, "second.pick")).status_code == 200
+
+    back = await _choose(async_client, user, "first.pick")
+
+    assert back.status_code == 200, back.text
+    assert back.json()["state"] == "locked"
+
+
+async def test_the_legacy_profile_route_follows_the_same_rules(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    me = "/api/v1/auth/users/me"
+
+    reserved = await async_client.patch(
+        me, headers=headers_for(user), json={"username": "admin"}
+    )
+    assert reserved.status_code == 422, reserved.text
+
+    ok = await async_client.patch(
+        me, headers=headers_for(user), json={"username": "Legacy.Route"}
+    )
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["username"] == "legacy.route"
+
+    again = await async_client.patch(
+        me, headers=headers_for(user), json={"username": "legacy.fix"}
+    )
+    assert again.status_code == 200, again.text
+    third = await async_client.patch(
+        me, headers=headers_for(user), json={"username": "legacy.third"}
+    )
+    assert third.status_code == 403, third.text
+
+
+# Support (admin) --------------------------------------------------------------
+
+
+async def test_support_changes_a_locked_name_with_a_reason_and_an_audit_entry(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    agent = await _support_agent(db_async)
+    target = await make_user(db_async)
+    assert (await _choose(async_client, target, "ada.l")).status_code == 200
+    assert (await _choose(async_client, target, "ada.lo")).status_code == 200
+    assert (await _choose(async_client, target, "ada.lov")).status_code == 403
+    agent_id, target_id = agent.id, target.id
+
+    changed = await async_client.patch(
+        _admin_url(target),
+        headers=headers_for(agent),
+        json={"username": "Ada.Lovelace", "reason": "Asked in the help desk"},
+    )
+
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["username"] == "ada.lovelace"
+    assert changed.json()["previous_username"] == "ada.lo"
+    await db_async.refresh(target)
+    assert target.username == "ada.lovelace"
+    assert target.username_change_count == 2
+    held = await db_async.scalar(
+        select(HeldUsername).where(HeldUsername.username_lower == "ada.lo")
+    )
+    assert held is not None
+    entry = await db_async.scalar(
+        select(AuditEntry).where(
+            AuditEntry.action == "username_admin",
+            AuditEntry.entity_id == str(target_id),
+        )
+    )
+    assert entry is not None
+    assert entry.actor_user_id == agent_id
+    fields = {change["field"]: change for change in entry.changes}
+    assert fields["username"]["old"] == "ada.lo"
+    assert fields["username"]["new"] == "ada.lovelace"
+    assert fields["reason"]["sensitive"] is True
+    # The person stays locked: support's change is not a free choice.
+    status = await async_client.get(ME, headers=headers_for(target))
+    assert status.json()["state"] == "locked"
+
+
+async def test_support_change_needs_the_permission(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    ordinary = await make_user(db_async)
+    target = await make_user(db_async)
+    old = target.username
+
+    refused = await async_client.patch(
+        _admin_url(target),
+        headers=headers_for(ordinary),
+        json={"username": "taken.over", "reason": "No right to do this"},
+    )
+
+    assert refused.status_code == 403, refused.text
+    await db_async.refresh(target)
+    assert target.username == old
+
+
+async def test_support_change_validates_name_and_reason_and_clashes(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    agent = await _support_agent(db_async)
+    target = await make_user(db_async)
+    other = await make_user(db_async)
+    other.username = "Held.Elsewhere"
+    await db_async.commit()
+    url = _admin_url(target)
+    headers = headers_for(agent)
+
+    for body, code in (
+        ({"username": "admin", "reason": "Because I can"}, 422),
+        ({"username": "bad name", "reason": "Because I can"}, 422),
+        ({"username": "fine.name", "reason": "x"}, 422),
+        ({"username": "held.elsewhere", "reason": "Case clash"}, 409),
+    ):
+        response = await async_client.patch(url, headers=headers, json=body)
+        assert response.status_code == code, (body, response.text)
+    missing = await async_client.patch(
+        f"/api/v1/auth/admin/people/{uuid.UUID(int=0)}/username",
+        headers=headers,
+        json={"username": "fine.name", "reason": "No such person"},
+    )
+    assert missing.status_code == 404
+
+
+async def test_a_superuser_holds_the_key_too(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    admin = await make_user(db_async, superuser=True)
+    target = await make_user(db_async)
+
+    changed = await async_client.patch(
+        _admin_url(target),
+        headers=headers_for(admin),
+        json={"username": "by.superuser", "reason": "Support request"},
+    )
+
+    assert changed.status_code == 200, changed.text
+
+
+@pytest.mark.real_step_up
+async def test_support_change_needs_a_fresh_step_up(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    agent = await _support_agent(db_async)
+    target = await make_user(db_async)
+    old = target.username
+
+    refused = await async_client.patch(
+        _admin_url(target),
+        headers=headers_for(agent),
+        json={"username": "no.step.up", "reason": "Without stepping up"},
+    )
+
+    assert refused.status_code == 403, refused.text
+    await db_async.refresh(target)
+    assert target.username == old
+
+
+async def test_the_legacy_admin_update_cannot_rename_a_person(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    admin = await make_user(db_async, superuser=True)
+    target = await make_user(db_async)
+    old = target.username
+
+    refused = await async_client.patch(
+        f"/api/v1/auth/users/{target.id}",
+        headers=headers_for(admin),
+        json={"username": "sneaky.rename"},
+    )
+
+    assert refused.status_code == 400, refused.text
+    await db_async.refresh(target)
+    assert target.username == old
+
+
+# Cross-user access ------------------------------------------------------------
+
+
+async def test_nobody_can_change_or_read_another_persons_username(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    mallory = await make_user(db_async)
+    victim = await make_user(db_async)
+    victim_name = victim.username
+    victim_id = victim.id
+
+    by_admin_route = await async_client.patch(
+        _admin_url(victim),
+        headers=headers_for(mallory),
+        json={"username": "mallory.owns", "reason": "Trying it on"},
+    )
+    by_users_route = await async_client.patch(
+        f"/api/v1/auth/users/{victim_id}",
+        headers=headers_for(mallory),
+        json={"username": "mallory.owns"},
+    )
+    own = await _choose(async_client, mallory, "mallory.me")
+    anonymous = await async_client.put(ME, json={"username": "no.token"})
+
+    assert by_admin_route.status_code == 403
+    assert by_users_route.status_code == 403
+    assert own.status_code == 200
+    assert own.json()["username"] == "mallory.me"
+    assert anonymous.status_code == 401
+    victim = await db_async.get(User, victim_id)
+    assert victim is not None
+    await db_async.refresh(victim)
+    assert victim.username == victim_name
+    assert victim.username_chosen_at is None
+    assert (await async_client.get(ME, headers=headers_for(victim))).json()[
+        "username"
+    ] == victim_name
+
+
+async def test_new_sign_ups_get_a_name_that_follows_the_rules(
+    db_async: AsyncSession,
+) -> None:
+    from src.auth import app_service
+
+    for email in ("Kezia.M@example.com", "1234@example.com", "admin@example.com"):
+        name = await app_service._unique_username(db_async, email)
+        usernames.check_rules(name)

@@ -18,8 +18,9 @@ import {
   PRIVACY_NOTE,
   type SecuritySummary,
 } from "@/lib/account-sections";
+import { getMyUsernameStatus } from "@/lib/account-username-api";
 import { authPageUrl } from "@/lib/auth-links";
-import { fullName } from "@/lib/profile-checklist";
+import { fullName, type UsernameState } from "@/lib/profile-checklist";
 import { getMyProfilePhotoOnce } from "@/lib/profile-photo-api";
 import { profilePhotoSrc } from "@/lib/profile-photo-src";
 import { reportError } from "@/lib/report-error";
@@ -44,6 +45,7 @@ interface HomeReads {
   photoUnavailable: boolean;
   profile: AccountProfilePublic | null;
   security: SecuritySummary | null;
+  usernameState: UsernameState | null;
 }
 
 /**
@@ -51,11 +53,13 @@ interface HomeReads {
  * hide the rest. The address is shown as unconfirmed only when the API says so.
  */
 async function readHome(accessToken: string): Promise<HomeReads> {
-  const [profileRead, photoRead, securityRead] = await Promise.allSettled([
-    getMyProfile(accessToken),
-    getMyProfilePhotoOnce(accessToken),
-    loadSecurity(),
-  ]);
+  const [profileRead, photoRead, securityRead, usernameRead] =
+    await Promise.allSettled([
+      getMyProfile(accessToken),
+      getMyProfilePhotoOnce(accessToken),
+      loadSecurity(),
+      getMyUsernameStatus(accessToken),
+    ]);
 
   if (profileRead.status === "rejected") {
     reportError(profileRead.reason, "account-profile");
@@ -65,6 +69,9 @@ async function readHome(accessToken: string): Promise<HomeReads> {
   }
   if (securityRead.status === "rejected") {
     reportError(securityRead.reason, "account-notices");
+  }
+  if (usernameRead.status === "rejected") {
+    reportError(usernameRead.reason, "account-username");
   }
 
   return {
@@ -81,6 +88,8 @@ async function readHome(accessToken: string): Promise<HomeReads> {
             totpEnabled: securityRead.value.totp_enabled,
           }
         : null,
+    usernameState:
+      usernameRead.status === "fulfilled" ? usernameRead.value.state : null,
   };
 }
 
@@ -158,6 +167,7 @@ export default async function AccountHomePage() {
           <ProfileChecklist
             hasPhoto={photoUnavailable ? null : photo !== null}
             profile={profile}
+            usernameState={reads.usernameState}
           />
         ) : null}
 
