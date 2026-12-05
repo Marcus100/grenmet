@@ -18,10 +18,14 @@ What happens to each kind of row, in one transaction, with both tables locked:
   account page. This can rename an account whose name had no whitespace, when an
   older account's trimmed name equals it, and that account may have chosen its
   name: ``COUNT`` shows how many (``suffixed_accounts_that_had_chosen_a_name``).
-* A name another account holds: if the trimmed name is a live hold of another account
-  (``held_username``, not yet past ``held_until``), the account gets the same suffix
-  and is "not yet chosen". The running application refuses a name another account
-  holds, so the trim does not hand one over, and the holder keeps the hold.
+* A name another account holds (a ``held_username`` row of a different account, not
+  yet past ``held_until``): the older of the two accounts wins, by the same order
+  as a clash (``created_at``, then ``id``). If the account being trimmed is older, it
+  keeps the trimmed name and the other account's hold row is left as it is: the
+  application already refuses the holder, because the name is taken. So registering
+  a look-alike and renaming away cannot take the name from its older owner. If the
+  holder is older, the account being trimmed gets the suffix and is "not yet
+  chosen". The account's own hold and an expired hold change nothing.
 * A name that is only whitespace becomes ``member_1a2b3c4d`` (the sign-up fallback
   form), also "not yet chosen".
 * Every changed account gets a ``username_rename`` row (original name, new name), as
@@ -113,14 +117,31 @@ HELD_TRIMMED = sa.func.btrim(HELD.c.username_lower, SPACES, type_=sa.Text)
 #: ``placeholders.is_placeholder_username``: trimmed, lower-cased, starts ``deleted-``.
 PLACEHOLDER = sa.func.starts_with(sa.func.lower(TRIMMED), "deleted-", type_=sa.Boolean)
 
+HOLDER = ACCOUNT.alias("holder")
 #: The account's name changes and its trimmed form is a live hold of another account.
-HELD_ELSEWHERE = sa.and_(
-    ACCOUNT.c.username != TRIMMED,
-    sa.exists().where(
+#: ``older`` picks the holds of accounts created before this one (``created_at``, then
+#: ``id``, the order of the clash rule), or of those created after it.
+LIVE_HOLD_OF_ANOTHER = (
+    sa.select(sa.literal(1))
+    .select_from(HELD.join(HOLDER, HOLDER.c.id == HELD.c.user_id))
+    .where(
         HELD_TRIMMED == sa.func.lower(TRIMMED),
         HELD.c.user_id != ACCOUNT.c.id,
         HELD.c.held_until > sa.func.timezone("UTC", sa.func.now()),
-    ),
+    )
+)
+HOLDER_IS_OLDER = sa.tuple_(HOLDER.c.created_at, HOLDER.c.id) < sa.tuple_(
+    ACCOUNT.c.created_at, ACCOUNT.c.id
+)
+#: An older account holds the name: this account gets the suffix.
+HELD_BY_OLDER = sa.and_(
+    ACCOUNT.c.username != TRIMMED,
+    LIVE_HOLD_OF_ANOTHER.where(HOLDER_IS_OLDER).correlate(ACCOUNT).exists(),
+)
+#: Only newer accounts hold the name: this account keeps it. Counted, never acted on.
+HELD_BY_NEWER = sa.and_(
+    ACCOUNT.c.username != TRIMMED,
+    LIVE_HOLD_OF_ANOTHER.where(sa.not_(HOLDER_IS_OLDER)).correlate(ACCOUNT).exists(),
 )
 
 RANKED = (
@@ -129,7 +150,8 @@ RANKED = (
         ACCOUNT.c.username,
         ACCOUNT.c.username_chosen_at,
         TRIMMED.label("trimmed"),
-        HELD_ELSEWHERE.label("held_elsewhere"),
+        HELD_BY_OLDER.label("held_by_older"),
+        HELD_BY_NEWER.label("held_by_newer"),
         sa.func.substr(
             sa.func.replace(sa.cast(ACCOUNT.c.id, sa.Text), "-", ""),
             1,
@@ -147,7 +169,7 @@ RANKED = (
     .subquery("ranked")
 )
 #: The new name of every account that is not a placeholder. ``renamed`` marks the
-#: accounts that get a suffix: the later ones of a clash, a name another account
+#: accounts that get a suffix: the later ones of a clash, a name an older account
 #: holds, and whitespace-only names.
 PLAN = sa.select(
     RANKED.c.id,
@@ -155,15 +177,16 @@ PLAN = sa.select(
     sa.case(
         (RANKED.c.trimmed == "", sa.literal("member_", sa.Text) + RANKED.c.suffix),
         (
-            sa.or_(RANKED.c.place > 1, RANKED.c.held_elsewhere),
+            sa.or_(RANKED.c.place > 1, RANKED.c.held_by_older),
             sa.func.left(RANKED.c.trimmed, 240, type_=sa.Text) + "_" + RANKED.c.suffix,
         ),
         else_=RANKED.c.trimmed,
     ).label("new_name"),
-    sa.or_(RANKED.c.trimmed == "", RANKED.c.place > 1, RANKED.c.held_elsewhere).label(
+    sa.or_(RANKED.c.trimmed == "", RANKED.c.place > 1, RANKED.c.held_by_older).label(
         "renamed"
     ),
-    RANKED.c.held_elsewhere,
+    RANKED.c.held_by_older,
+    RANKED.c.held_by_newer,
     RANKED.c.username_chosen_at.is_not(None).label("had_chosen"),
 ).subquery("plan")
 #: Held rows in the order they are kept when two become the same name.
@@ -198,7 +221,7 @@ REMAINING_CLASHES = sa.select(sa.func.count()).select_from(
     .subquery("shared")
 )
 
-#: Read-only. Run it on staging and production before the release: it returns eight
+#: Read-only. Run it on staging and production before the release: it returns nine
 #: numbers and no names. ``placeholders_with_outer_whitespace`` and
 #: ``names_that_would_still_clash`` must be 0. ``suffixed_accounts_that_had_chosen_a_name``
 #: is how many people who chose a name would lose it to an older account. The pull
@@ -221,9 +244,14 @@ COUNT = sa.select(
     .label("suffixed_accounts_that_had_chosen_a_name"),
     sa.select(sa.func.count())
     .select_from(PLAN)
-    .where(PLAN.c.held_elsewhere)
+    .where(PLAN.c.held_by_newer, sa.not_(PLAN.c.renamed))
     .scalar_subquery()
-    .label("suffixed_accounts_whose_name_another_account_holds"),
+    .label("accounts_that_keep_a_name_a_newer_account_holds"),
+    sa.select(sa.func.count())
+    .select_from(PLAN)
+    .where(PLAN.c.held_by_older)
+    .scalar_subquery()
+    .label("accounts_suffixed_because_an_older_account_holds_the_name"),
     UNTRIMMED_PLACEHOLDERS.scalar_subquery().label(
         "placeholders_with_outer_whitespace"
     ),

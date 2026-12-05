@@ -41,7 +41,8 @@ COUNT_COLUMNS = (
     "accounts_trimmed",
     "accounts_given_a_suffix",
     "suffixed_accounts_that_had_chosen_a_name",
-    "suffixed_accounts_whose_name_another_account_holds",
+    "accounts_that_keep_a_name_a_newer_account_holds",
+    "accounts_suffixed_because_an_older_account_holds_the_name",
     "placeholders_with_outer_whitespace",
     "names_that_would_still_clash",
     "held_names_with_outer_whitespace",
@@ -301,7 +302,8 @@ def test_names_are_trimmed_and_a_clash_keeps_the_older_account(
         "accounts_given_a_suffix": 6,
         # ``chosen_newer``: the owner sees this number before the release.
         "suffixed_accounts_that_had_chosen_a_name": 1,
-        "suffixed_accounts_whose_name_another_account_holds": 0,
+        "accounts_that_keep_a_name_a_newer_account_holds": 0,
+        "accounts_suffixed_because_an_older_account_holds_the_name": 0,
         "placeholders_with_outer_whitespace": 0,
         "names_that_would_still_clash": 0,
         "held_names_with_outer_whitespace": 0,
@@ -372,7 +374,7 @@ def test_the_count_runs_as_plain_sql_and_names_nobody(rehearsal: Rehearsal) -> N
 
     assert tuple(result.keys()) == COUNT_COLUMNS
     # Two trimmed, one suffixed, and that one had chosen its name.
-    assert result.all() == [(2, 1, 1, 0, 0, 0, 1, 0)]
+    assert result.all() == [(2, 1, 1, 0, 0, 0, 0, 1, 0)]
     assert "%" not in statement
     assert all(ord(char) < 128 for char in statement)
     for word in ("INSERT", "UPDATE", "DELETE", "ALTER", "LOCK"):
@@ -470,48 +472,79 @@ def test_two_suffixes_that_are_the_same_stop_the_upgrade(rehearsal: Rehearsal) -
     assert _renames(connection) == {}
 
 
-def test_a_name_another_account_holds_is_not_handed_over(rehearsal: Rehearsal) -> None:
+def test_a_held_name_goes_to_the_older_account(rehearsal: Rehearsal) -> None:
     connection, migration, ids = rehearsal
-    held_live, holder, held_expired, own_hold, spaced_hold, capital = ids[:6]
-    # The runtime refuses a name another account holds; the trim must not grant it.
-    _name(connection, held_live, "alice ")
-    _hold(connection, "alice", holder, days=30)
-    # A hold that ran out blocks nobody.
-    _name(connection, held_expired, "carol ")
-    _hold(connection, "carol", holder, days=-1)
+    owner, squatter, late, early_holder, own_hold, lapsed, lapsed_holder = ids[:7]
+    # The squatter: a newer account took ``alice`` beside the older ``alice `` and
+    # renamed away. Its 90-day hold does not take the name from the older account.
+    _name(connection, owner, "alice ", days_old=10)
+    _name(connection, squatter, "moved.on", days_old=2)
+    _hold(connection, "alice", squatter, days=80)
+    # The reverse: the holder is the older account, so the newer legacy row yields.
+    # The held name itself is untrimmed and the account's has capitals.
+    _name(connection, late, " Bob", days_old=2)
+    _name(connection, early_holder, "early.holder", days_old=10)
+    _hold(connection, "bob ", early_holder, days=5)
     # A person's own hold is theirs to take back.
-    _name(connection, own_hold, "erin ")
+    _name(connection, own_hold, "erin ", days_old=2)
     _hold(connection, "erin", own_hold, days=30)
-    # The held name itself may be the untrimmed one, and the account's may have capitals.
-    _name(connection, spaced_hold, " fay")
-    _hold(connection, "fay ", holder, days=5)
-    _name(connection, capital, "Hal ")
-    _hold(connection, "hal", holder, days=5)
+    # A hold that ran out blocks nobody, even an older account's.
+    _name(connection, lapsed, "carol ", days_old=2)
+    _name(connection, lapsed_holder, "lapsed.holder", days_old=10)
+    _hold(connection, "carol", lapsed_holder, days=-1)
+    # The same age: the lower id is the older account, as in the clash rule.
+    same_moment = datetime(2026, 1, 1)
+    low_a, high_a = sorted(ids[7:9])
+    low_b, high_b = sorted(ids[9:11])
+    for user_id, name in (
+        (low_a, "tie.kept "),
+        (high_a, "holder.a"),
+        (low_b, "holder.b"),
+        (high_b, "tie.lost "),
+    ):
+        connection.execute(
+            update(User)
+            .where(User.id == user_id)
+            .values(username=name, created_at=same_moment)
+        )
+    _hold(connection, "tie.kept", high_a, days=5)
+    _hold(connection, "tie.lost", low_b, days=5)
     counted = _count(rehearsal)
-    assert counted["suffixed_accounts_whose_name_another_account_holds"] == 3
-    assert counted["accounts_given_a_suffix"] == 3
-    assert counted["accounts_trimmed"] == 2
+    assert counted["accounts_that_keep_a_name_a_newer_account_holds"] == 2
+    assert counted["accounts_suffixed_because_an_older_account_holds_the_name"] == 2
+    assert counted["accounts_given_a_suffix"] == 2
+    assert counted["accounts_trimmed"] == 4
+    assert counted["names_that_would_still_clash"] == 0
 
     migration.upgrade()
 
-    assert _names(
-        connection, [held_live, held_expired, own_hold, spaced_hold, capital]
-    ) == {
-        held_live: f"alice_{_suffix(held_live)}",
-        held_expired: "carol",
+    changed = [owner, late, own_hold, lapsed, low_a, high_b]
+    assert _names(connection, changed) == {
+        owner: "alice",
+        late: f"Bob_{_suffix(late)}",
         own_hold: "erin",
-        spaced_hold: f"fay_{_suffix(spaced_hold)}",
-        capital: f"Hal_{_suffix(capital)}",
+        lapsed: "carol",
+        low_a: "tie.kept",
+        high_b: f"tie.lost_{_suffix(high_b)}",
     }
-    # Every hold is still its owner's.
+    # Every hold row is still its owner's, the squatter's included: the application
+    # refuses the squatter anyway, because the name is taken.
     assert _held(connection) == {
-        ("alice", holder),
-        ("carol", holder),
+        ("alice", squatter),
+        ("bob", early_holder),
         ("erin", own_hold),
-        ("fay", holder),
-        ("hal", holder),
+        ("carol", lapsed_holder),
+        ("tie.kept", high_a),
+        ("tie.lost", low_b),
     }
-    assert set(_renames(connection)) == set(ids[:6]) - {holder}
+    assert set(_renames(connection)) == set(changed)
+    chosen = {
+        row.id: row.username_chosen_at
+        for row in connection.execute(
+            select(User.id, User.username_chosen_at).where(User.id.in_(changed))
+        )
+    }
+    assert all(moment is None for moment in chosen.values())
 
 
 def test_the_log_rows_of_deleted_accounts_are_removed(rehearsal: Rehearsal) -> None:

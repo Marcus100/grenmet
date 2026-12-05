@@ -1071,6 +1071,43 @@ async def test_a_held_name_is_stored_trimmed(db_async: AsyncSession) -> None:
     assert held == {"old.name"}
 
 
+async def test_a_rename_replaces_another_accounts_leftover_hold_on_the_old_name(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    # After the #2693 trim an older account can have the name a newer account still
+    # holds (the newer one took the look-alike and renamed away). The hold is written
+    # by name, so when the owner moves on, its hold replaces the leftover row.
+    owner, squatter = await make_user(db_async), await make_user(db_async)
+    owner_id, squatter_id = owner.id, squatter.id
+    owner.username = "alice"
+    leftover_until = utc_now() + timedelta(days=10)
+    db_async.add(
+        HeldUsername(
+            username_lower="alice", user_id=squatter_id, held_until=leftover_until
+        )
+    )
+    await db_async.commit()
+
+    # While the owner has the name, the holder cannot take it back.
+    refused = await _choose(async_client, squatter, "alice")
+    moved = await _choose(async_client, owner, "alice.again")
+
+    assert refused.status_code == 409, refused.text
+    assert moved.status_code == 200, moved.text
+    rows = (
+        await db_async.execute(
+            select(HeldUsername.user_id, HeldUsername.held_until).where(
+                HeldUsername.username_lower == "alice"
+            )
+        )
+    ).all()
+    assert len(rows) == 1
+    assert rows[0].user_id == owner_id
+    assert rows[0].held_until > leftover_until + timedelta(days=70)
+    # The name is the owner's to take back, and nobody else's.
+    assert (await _choose(async_client, squatter, "alice")).status_code == 409
+
+
 async def test_the_sync_create_path_stores_the_trimmed_name(
     db_async: AsyncSession,
 ) -> None:
