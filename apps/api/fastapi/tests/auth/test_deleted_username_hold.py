@@ -145,34 +145,53 @@ async def test_suggestions_and_sign_up_names_skip_a_deleted_name(
 # The 90 days --------------------------------------------------------------------
 
 
-def test_the_hold_ends_at_the_first_midnight_after_90_days() -> None:
+def test_the_hold_ends_on_the_monday_after_90_days() -> None:
+    # Saturday 5 Dec 2026 + 90 days is Friday 5 Mar 2027; the Monday after is 8 Mar.
     deleted_at = datetime(2026, 12, 5, 14, 30, 12)
 
     until = usernames.deleted_hold_until(deleted_at)
 
-    assert until == datetime(2027, 3, 6)
-    assert timedelta(days=90) < until - deleted_at <= timedelta(days=91)
-    # A deletion at midnight exactly still gets a whole day on top, never less than 90.
-    assert usernames.deleted_hold_until(datetime(2026, 12, 5)) == datetime(2027, 3, 6)
+    assert until == datetime(2027, 3, 8)
+    # Every deletion in the same seven days shares the expiry: only that window shows.
+    window = [datetime(2026, 12, 1), datetime(2026, 12, 7, 23, 59, 59)]
+    assert {usernames.deleted_hold_until(moment) for moment in window} == {until}
+    assert usernames.deleted_hold_until(datetime(2026, 11, 30, 23, 59, 59)) == (
+        datetime(2027, 3, 1)
+    )
+    assert usernames.deleted_hold_until(datetime(2026, 12, 8)) == datetime(2027, 3, 15)
 
 
-async def test_the_name_is_refused_for_90_days_and_free_on_day_91(
+@pytest.mark.parametrize("offset_hours", range(0, 24 * 7, 5))
+def test_the_hold_is_never_shorter_than_90_days_or_longer_than_97(
+    offset_hours: int,
+) -> None:
+    deleted_at = datetime(2026, 12, 5, 0, 0, 1) + timedelta(hours=offset_hours)
+
+    until = usernames.deleted_hold_until(deleted_at)
+
+    assert until.weekday() == 0
+    assert until.time() == datetime.min.time()
+    assert timedelta(days=90) < until - deleted_at <= timedelta(days=97)
+
+
+async def test_the_name_is_refused_for_90_days_and_free_after_the_expiry(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     deleted_at = utc_now()
     await _delete(db_async, await _named(db_async, "gone.person"))
+    until = (await _hold(db_async, "gone.person")).held_until
+    assert timedelta(days=90) < until - deleted_at <= timedelta(days=97)
     asker = await make_user(db_async)
 
-    for day in (1, 89, 90):
-        later = deleted_at + timedelta(days=day)
+    moments = [deleted_at + timedelta(days=day) for day in (1, 89, 90)]
+    for later in [*moments, until - timedelta(seconds=1)]:
         monkeypatch.setattr(usernames, "utc_now", lambda later=later: later)
         refused = await _choose(async_client, asker, "gone.person")
-        assert refused.status_code == 409, f"day {day}: {refused.text}"
+        assert refused.status_code == 409, f"{later}: {refused.text}"
 
-    day_91 = deleted_at + timedelta(days=91, seconds=1)
-    monkeypatch.setattr(usernames, "utc_now", lambda: day_91)
+    monkeypatch.setattr(usernames, "utc_now", lambda: until)
     freed = await _choose(async_client, asker, "gone.person")
 
     assert freed.status_code == 200, freed.text
@@ -223,9 +242,10 @@ async def test_the_stored_row_carries_no_reference_to_the_deleted_account(
     assert name_hash != hashlib.sha256(b"gone.person").hexdigest()
     assert name_hash != hashlib.sha256(b"username:gone.person").hexdigest()
     assert len(name_hash) == 64
-    # A whole UTC day, so it does not match the time of the deletion's audit row.
+    # A Monday at midnight: the row shows the week of the deletion, not its time.
     assert held_until.time() == datetime.min.time()
-    assert timedelta(days=90) < held_until - before <= timedelta(days=91)
+    assert held_until.weekday() == 0
+    assert timedelta(days=90) < held_until - before <= timedelta(days=97)
 
 
 def test_the_hash_is_keyed_and_ignores_case() -> None:
@@ -412,3 +432,107 @@ async def test_concurrent_deletion_and_claims_never_hand_the_name_over(
         person = await db_async.get(User, claimer)
         assert person is not None
         assert person.username not in names
+
+
+async def test_a_rename_in_flight_finishes_before_the_deletion_reads_the_names(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await _named(db_async, "before.rename")
+    user_id = user.id
+    renamed = asyncio.Event()
+    may_commit = asyncio.Event()
+    real_commit = usernames._commit
+
+    async def slow_commit(session: AsyncSession, person: User) -> None:
+        # The rename holds the account row lock, uncommitted, until the test lets go.
+        renamed.set()
+        await may_commit.wait()
+        await real_commit(session, person)
+
+    monkeypatch.setattr(usernames, "_commit", slow_commit)
+
+    async def rename() -> None:
+        async with async_session_factory() as session:
+            person = await session.get(User, user_id)
+            assert person is not None
+            await usernames.choose_own(session=session, user=person, raw="after.rename")
+
+    async def remove() -> None:
+        async with async_session_factory() as session:
+            person = await session.get(User, user_id)
+            assert person is not None
+            await service.delete_user(session=session, user=person)
+
+    renaming = asyncio.create_task(rename())
+    await renamed.wait()
+    deleting = asyncio.create_task(remove())
+    await asyncio.sleep(0.5)
+    # The deletion waits for the rename's row lock; it has not read the old name.
+    assert not deleting.done()
+    may_commit.set()
+    await asyncio.gather(renaming, deleting)
+
+    db_async.expire_all()
+    gone = await db_async.get(User, user_id)
+    assert gone is not None
+    assert placeholders.is_placeholder_username(gone.username)
+    # Both names are held, and no row is left that names the deleted account.
+    for name in ("before.rename", "after.rename"):
+        assert await db_async.get(DeletedUsernameHold, hash_username(name))
+    assert (
+        await db_async.scalar(
+            select(HeldUsername).where(HeldUsername.user_id == user_id)
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize("path", ["own", "support"])
+async def test_a_rename_that_waited_for_the_deletion_is_refused(
+    db_async: AsyncSession, path: str
+) -> None:
+    user = await _named(db_async, "about.to.go")
+    user_id = user.id
+    agent_id = (await make_user(db_async)).id
+
+    async def rename() -> None:
+        async with async_session_factory() as session:
+            # Read before the deletion commits, as a request already in flight is.
+            person = await session.get(User, user_id)
+            agent = await session.get(User, agent_id)
+            assert person is not None
+            assert agent is not None
+            assert person.username == "about.to.go"
+            waiting.set()
+            if path == "own":
+                await usernames.choose_own(session=session, user=person, raw="too.late")
+            else:
+                await usernames.admin_change(
+                    session=session,
+                    actor=agent,
+                    user=person,
+                    raw="too.late",
+                    reason="asked for it",
+                )
+
+    waiting = asyncio.Event()
+    async with async_session_factory() as deleting:
+        person = await deleting.get(User, user_id)
+        assert person is not None
+        await usernames.lock_for_deletion(deleting, person)
+        renaming = asyncio.create_task(rename())
+        await waiting.wait()
+        await asyncio.sleep(0.5)
+        assert not renaming.done()
+        await service.delete_user(session=deleting, user=person)
+
+    with pytest.raises(AppException) as refused:
+        await renaming
+
+    assert refused.value.status_code == 409
+    assert refused.value.message == usernames.DELETED_MESSAGE
+    db_async.expire_all()
+    gone = await db_async.get(User, user_id)
+    assert gone is not None
+    assert placeholders.is_placeholder_username(gone.username)
+    assert await db_async.get(DeletedUsernameHold, hash_username("too.late")) is None

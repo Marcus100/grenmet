@@ -11,13 +11,16 @@ Rules (owner decision, 4 Dec 2026):
   can change it, through an audited route.
 * An old name is held for 90 days so nobody else can take it (``held_username``).
 * A deleted account's name, and the names it still held, stay unavailable to everyone
-  for 90 days from the deletion (#2685). Only a keyed hash and an expiry rounded up
-  to the end of a UTC day are kept (``deleted_username_hold``): no user id, no name.
-  The refusal is the ordinary "isn't available" 409. The daily retention purge
-  removes expired holds of both kinds.
+  for 90 days from the deletion (#2685). Only a keyed hash and an expiry are kept
+  (``deleted_username_hold``): no user id, no name. The expiry is the Monday
+  (00:00 UTC) after the 90 days, so the hold lasts 90 to 97 days and the row shows
+  the seven-day window of the deletion, not its day or time. The refusal is the ordinary "isn't
+  available" 409. The daily retention purge removes expired holds of both kinds.
+  Limit: the audit rows of earlier username changes still name the account (#2692).
 
-Invariants: ``choose_own`` and ``admin_change`` lock the account row and re-read the
-state; ``require_creatable`` guards every create path (only the first-superuser seed
+Invariants: ``choose_own`` and ``admin_change`` lock the account row, re-read the
+state and refuse a deleted account; account deletion takes the same row lock
+(``lock_for_deletion``) before it reads the names; ``require_creatable`` guards every create path (only the first-superuser seed
 passes ``bootstrap=True``); the support route (``user.username.change`` plus step-up)
 refuses the caller's own account and a superuser unless the caller is one; audit rows
 mark the names sensitive; ``update_user`` and ``PATCH /auth/users/me`` refuse a rename.
@@ -169,6 +172,7 @@ FORMAT_MESSAGE = (
     "underscores. It starts with a letter and has no two dots in a row."
 )
 UNAVAILABLE_MESSAGE = "That username isn't available. Choose another."
+DELETED_MESSAGE = "That account has been deleted."
 
 
 def normalise(raw: str) -> str:
@@ -341,11 +345,12 @@ async def _hold_old_name(
 
 
 def deleted_hold_until(now: datetime) -> datetime:
-    """90 days from ``now``, rounded up to the next UTC midnight. The whole-day value
-    cannot be matched to the time of one deletion in the audit trail; the hold lasts
-    between 90 and 91 days."""
+    """The first Monday, 00:00 UTC, after ``now`` plus 90 days: the hold lasts more
+    than 90 and at most 97 days. Week granularity on purpose: an exact expiry would
+    equal the time of the deletion's audit row plus 90 days and point at the account.
+    The row still shows which seven-day window the deletion fell in."""
     end = now + timedelta(days=HOLD_DAYS)
-    return datetime(end.year, end.month, end.day) + timedelta(days=1)
+    return datetime(end.year, end.month, end.day) + timedelta(days=7 - end.weekday())
 
 
 async def hold_for_deleted_account(
@@ -353,8 +358,8 @@ async def hold_for_deleted_account(
 ) -> None:
     """Keep a deleted account's names unavailable for 90 days (#2685).
 
-    Call inside the deletion's transaction, before the username becomes the
-    placeholder. The current name and every name the account still holds get a fresh
+    Call inside the deletion's transaction, after ``lock_for_deletion`` and before
+    the username becomes the placeholder. The current name and every name the account still holds get a fresh
     90 days from the deletion (the stricter of that and the old hold's own expiry),
     as rows that carry no user id and no readable name. The account's
     ``held_username`` rows are removed, so nothing links those names to it.
@@ -436,6 +441,19 @@ async def _lock(session: AsyncSession, user: User) -> None:
     )
 
 
+async def lock_for_deletion(session: AsyncSession, user: User) -> None:
+    """The row lock ``choose_own`` and ``admin_change`` take, for account deletion
+    (#2685): a rename in flight finishes first and its new name and new hold are
+    then read, and a rename that arrives later waits and is refused."""
+    await _lock(session, user)
+
+
+def _refuse_deleted(user: User) -> None:
+    """After the lock: the account may have been deleted while this request waited."""
+    if placeholders.is_placeholder_username(user.username):
+        raise AppException(DELETED_MESSAGE, 409)
+
+
 async def require_creatable(
     session: AsyncSession, raw: str, *, bootstrap: bool = False
 ) -> str:
@@ -457,6 +475,7 @@ async def choose_own(*, session: AsyncSession, user: User, raw: str) -> User:
     name = normalise(raw)
     check_rules(name)
     await _lock(session, user)
+    _refuse_deleted(user)
     now = utc_now()
     state = change_state(user, now=now)
     if state.state == "locked":
@@ -488,9 +507,9 @@ async def admin_change(
     """Support's change: no window, always counted, audited with the reason."""
     name = normalise(raw)
     check_rules(name)
-    if placeholders.is_placeholder_username(user.username):
-        raise AppException("That account has been deleted.", 409)
+    _refuse_deleted(user)
     await _lock(session, user)
+    _refuse_deleted(user)
     now = utc_now()
     old = user.username
     if name == old:

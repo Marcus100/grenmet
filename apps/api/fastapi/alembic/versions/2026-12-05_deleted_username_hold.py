@@ -1,8 +1,8 @@
 """A deleted account's username stays unavailable for 90 days (#2685).
 
 Additive: one new table, ``deleted_username_hold``. It holds a keyed hash of the
-lower-cased name and an expiry, and nothing that points at the deleted account (no
-user id, no name, no creation time).
+lower-cased name and an expiry with week granularity (a Monday, 00:00 UTC): no user
+id, no name, no creation time. The expiry shows the seven-day window of the deletion.
 
 Revision ID: deletednamehold20261205
 Revises: usernamechoice20261204

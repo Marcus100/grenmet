@@ -356,10 +356,12 @@ class DeletedUsernameHold(Base):
     """A username kept out of circulation for 90 days after its account was deleted
     (#2685).
 
-    Nothing here points at the deleted person: no user id, no name, no creation time.
-    ``name_hash`` is ``utils.email_hash.hash_username`` (keyed HMAC-SHA256 of the
-    lower-cased name) and ``held_until`` is rounded up to the end of a UTC day, so it
-    does not match the time of the deletion's audit row.
+    The row has no user id, no name and no creation time. ``name_hash`` is
+    ``utils.email_hash.hash_username`` (keyed HMAC-SHA256 of the lower-cased name).
+    ``held_until`` has week granularity (``usernames.deleted_hold_until``: a Monday,
+    00:00 UTC), so it shows the seven-day window of the deletion, not its day or time. What a
+    copy of the database with and without the key reveals: docs/security.md,
+    Data retention.
     """
 
     __tablename__ = "deleted_username_hold"

@@ -655,6 +655,11 @@ async def delete_user(
     from src.auth import superuser_invitation
 
     await superuser_invitation.guard_last_superuser(session, target=user)
+    # The account row, locked as a username change locks it (#2685), so a rename in
+    # flight finishes before the names are read and a later one is refused. Lock
+    # order: account advisory lock, rosters in id order, then rows (this one). A
+    # username change takes only this row lock, so the two cannot deadlock.
+    await usernames.lock_for_deletion(session, user)
     user_id = user.id
     actor_id = (actor or user).id
     now = utc_now()
