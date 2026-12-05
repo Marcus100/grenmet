@@ -99,7 +99,7 @@ agent instructions. Nothing here relaxes a root rule.
     heavy slot. Check with a short `gh pr checks <num>` instead.
   - A test that fails at random goes on the quarantine list with an issue
     (`docs/testing.md`, Flaky tests), not into a re-run loop.
-- With `CI_PATH_SELECTION=on`, a skipped job on a `dev` PR is intended when the
+- With `CI_PATH_SELECTION=on` (or a docs-only diff under the default `shadow`), a skipped job on a `dev` PR is intended when the
   path map did not select it (`scripts/ci/select-checks.mjs`); the `ci:full` label runs every check.
 - Promotion to staging is automatic (owner, 2-3 Dec 2026): `promote-staging.yml`
   opens and merges the `dev → staging` PR at the daily cuts, 09:00 and 17:00

@@ -16,7 +16,14 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, status
 
-from src.auth import app_service, breached_passwords, email_change, service, step_up
+from src.auth import (
+    app_service,
+    breached_passwords,
+    email_change,
+    service,
+    step_up,
+    usernames,
+)
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import require_recent_sign_in
 from src.auth.app_schemas import AppEmailCodeStart
@@ -36,6 +43,8 @@ from src.auth.schemas import (
     UpdatePassword,
     UserCreate,
     UserDeleteMe,
+    UsernameChoose,
+    UsernameStatus,
     UserPublic,
     UserRegister,
     UserUpdate,
@@ -268,6 +277,88 @@ async def update_my_profile(
         session=session, user=current_user, profile_in=profile_in
     )
     return _account_profile(user)
+
+
+async def _username_status(session: SessionDep, user: User) -> UsernameStatus:
+    state = usernames.change_state(user)
+    return UsernameStatus(
+        username=user.username,
+        state=state.state,
+        can_change=state.state != "locked",
+        change_allowed_until=state.change_allowed_until,
+        suggestions=(
+            await usernames.suggestions(session, user) if state.state == "first" else []
+        ),
+    )
+
+
+@router.get(
+    "/me/username",
+    response_model=UsernameStatus,
+    summary="Get my username and whether I can still change it",
+    description=(
+        "The signed-in person's own username, where they stand (`first`: the free "
+        "first choice is open; `fix`: one change is left until `change_allowed_until`, "
+        "14 days after the first choice; `locked`: only Barrels support can change "
+        "it) and, for the first choice, up to five free suggestions built from their "
+        "name. Accepts an account token or the account app's session."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_200_OK: {"description": "Username state returned"},
+    },
+)
+async def read_my_username(*, session: SessionDep, current_user: OwnAccountUser) -> Any:
+    return await _username_status(session, current_user)
+
+
+@router.put(
+    "/me/username",
+    response_model=UsernameStatus,
+    summary="Choose my username",
+    description=(
+        "Save the signed-in person's own username. The first choice is free; one "
+        "change is allowed within 14 days of it; after that only Barrels support can "
+        "change it. The name is trimmed and lower-cased, then must be 3 to 30 "
+        "characters of letters, numbers, dots and underscores, start with a letter, "
+        "have no two dots in a row and not be a reserved word. It must be unique "
+        "ignoring case and not held (an old username is held for 90 days). "
+        "Accepts an account token or the account app's session."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_200_OK: {"description": "Username saved"},
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "The username is locked; contact Barrels support",
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The name is taken or held",
+        },
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "model": ApiError,
+            "description": "The name breaks the format or is reserved",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many attempts; try again later",
+        },
+    },
+)
+@limiter.limit("10/minute", key_func=account_address)
+async def choose_my_username(
+    *,
+    request: Request,
+    session: SessionDep,
+    body: UsernameChoose,
+    current_user: RateLimitedOwnAccountUser,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    user = await usernames.choose_own(
+        session=session, user=current_user, raw=body.username
+    )
+    return await _username_status(session, user)
 
 
 @router.post(

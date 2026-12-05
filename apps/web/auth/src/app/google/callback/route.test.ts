@@ -28,7 +28,7 @@ import { GET } from "./route";
 
 // The sentence the API sends. The API test pins it on the API side.
 const NO_ACCOUNT_DETAIL =
-  "Ask your administrator to activate your staff account first.";
+  "No active Barrels account is available for that Google email.";
 
 const CALLBACK = "http://0.0.0.0:3000/google/callback?code=code&state=state";
 
@@ -69,19 +69,82 @@ it("redirects Google completion to the public auth host", async () => {
   expectBindingCleared();
 });
 
-it("sends a cancelled or expired attempt to the styled failure page, unreported", async () => {
+it("sends a missing browser cookie to the expired page, unreported", async () => {
   mockCookies.get.mockReturnValue(undefined);
-  const response = await GET(
-    new NextRequest("http://0.0.0.0:3000/google/callback?code=code")
-  );
+  const response = await GET(new NextRequest(CALLBACK));
   const target = redirectTarget(response);
   expect(target.origin + target.pathname).toBe(
     "https://auth.staging.barrels.gd/google/sign-in-failed"
   );
-  expect(target.searchParams.get("reason")).toBe("failed");
+  expect(target.searchParams.get("reason")).toBe("expired");
   expect(googleComplete).not.toHaveBeenCalled();
   expect(reportError).not.toHaveBeenCalled();
   expectBindingCleared();
+});
+
+it("sends access_denied to the cancelled page, even without the cookie", async () => {
+  mockCookies.get.mockReturnValue(undefined);
+  const response = await GET(
+    new NextRequest(
+      "http://0.0.0.0:3000/google/callback?error=access_denied&state=state"
+    )
+  );
+  expect(redirectTarget(response).searchParams.get("reason")).toBe("cancelled");
+  expect(googleComplete).not.toHaveBeenCalled();
+  expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
+});
+
+it("sends a callback with no code to the cancelled page", async () => {
+  const response = await GET(
+    new NextRequest("http://0.0.0.0:3000/google/callback?state=state")
+  );
+  expect(redirectTarget(response).searchParams.get("reason")).toBe("cancelled");
+  expect(googleComplete).not.toHaveBeenCalled();
+});
+
+it("sends a callback with no state to the generic page", async () => {
+  const response = await GET(
+    new NextRequest("http://0.0.0.0:3000/google/callback?code=code")
+  );
+  expect(redirectTarget(response).searchParams.get("reason")).toBe("failed");
+});
+
+it.each([
+  [
+    403,
+    "Use verified email/password; Google must manage this email domain.",
+    "domain",
+  ],
+  [
+    403,
+    "Google email does not match this account. Verify the current email first.",
+    "mismatch",
+  ],
+  [400, "Google sign-in browser mismatch", "expired"],
+  [400, "Link expired or already used. Request a new link.", "expired"],
+  [429, "Too many sign-ups. Try again later.", "failed"],
+  [400, "Google sign-in failed. Start again.", "failed"],
+  [400, "Google identity could not be verified", "failed"],
+])("maps API %i %s to %s, unreported", async (status, detail, reason) => {
+  vi.mocked(googleComplete).mockRejectedValueOnce(apiError(status, detail));
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(redirectTarget(response).searchParams.get("reason")).toBe(reason);
+  expect(reportError).not.toHaveBeenCalled();
+  expectBindingCleared();
+});
+
+it("logs one line with the reason only", async () => {
+  const info = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  vi.mocked(googleComplete).mockRejectedValueOnce(
+    apiError(403, NO_ACCOUNT_DETAIL)
+  );
+  await GET(new NextRequest(`${CALLBACK}&error=access_denied_x`));
+  const lines = info.mock.calls
+    .map(([line]) => String(line))
+    .filter((line) => line.startsWith("auth-google"));
+  info.mockRestore();
+  expect(lines).toEqual(["auth-google sign-in failed reason=no-account\n"]);
 });
 
 it("tells a person with no matching account apart, and does not report it", async () => {
@@ -92,29 +155,6 @@ it("tells a person with no matching account apart, and does not report it", asyn
   const target = redirectTarget(response);
   expect(target.pathname).toBe("/google/sign-in-failed");
   expect(target.searchParams.get("reason")).toBe("no-account");
-  expect(reportError).not.toHaveBeenCalled();
-  expectBindingCleared();
-});
-
-it("treats another 403 as a generic failure, not as no account", async () => {
-  vi.mocked(googleComplete).mockRejectedValueOnce(
-    apiError(
-      403,
-      "Use verified email/password; Google must manage this email domain."
-    )
-  );
-  const response = await GET(new NextRequest(CALLBACK));
-  expect(redirectTarget(response).searchParams.get("reason")).toBe("failed");
-  expect(reportError).not.toHaveBeenCalled();
-  expectBindingCleared();
-});
-
-it("treats an API 400 (for example a browser mismatch) as a generic failure, unreported", async () => {
-  vi.mocked(googleComplete).mockRejectedValueOnce(
-    apiError(400, "Google sign-in browser mismatch")
-  );
-  const response = await GET(new NextRequest(CALLBACK));
-  expect(redirectTarget(response).searchParams.get("reason")).toBe("failed");
   expect(reportError).not.toHaveBeenCalled();
   expectBindingCleared();
 });

@@ -125,7 +125,12 @@ export function funnelSettings(
   ) {
     return null;
   }
-  const key = read("NEXT_PUBLIC_FUNNEL_ANALYTICS_KEY")?.trim() ?? "";
+  // The production values are named NEXT_PUBLIC_POSTHOG_KEY and _HOST (#2637);
+  // the FUNNEL_ANALYTICS names, when set, take precedence.
+  const key =
+    read("NEXT_PUBLIC_FUNNEL_ANALYTICS_KEY")?.trim() ||
+    read("NEXT_PUBLIC_POSTHOG_KEY")?.trim() ||
+    "";
   if (!KEY_PATTERN.test(key)) {
     return null;
   }
@@ -136,7 +141,9 @@ export function funnelSettings(
     return null;
   }
   const host = (
-    read("NEXT_PUBLIC_FUNNEL_ANALYTICS_HOST")?.trim() || POSTHOG_INGEST_HOSTS[0]
+    read("NEXT_PUBLIC_FUNNEL_ANALYTICS_HOST")?.trim() ||
+    read("NEXT_PUBLIC_POSTHOG_HOST")?.trim() ||
+    POSTHOG_INGEST_HOSTS[0]
   ).replace(TRAILING_SLASHES, "");
   if (!(POSTHOG_INGEST_HOSTS as readonly string[]).includes(host)) {
     return null;

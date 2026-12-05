@@ -53,3 +53,10 @@ class AppOpenAlreadyQueuedError(AppException):
             "before requesting another.",
             status.HTTP_409_CONFLICT,
         )
+
+
+class MailingListNotFoundError(AppException):
+    """The admin read of one list: the key is not a known mailing list."""
+
+    def __init__(self) -> None:
+        super().__init__("That mailing list does not exist.", status.HTTP_404_NOT_FOUND)

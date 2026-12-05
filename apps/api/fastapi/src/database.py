@@ -218,4 +218,4 @@ async def init_db_async(session: AsyncSession) -> None:
             last_name="User",
             is_superuser=True,
         )
-        await service.create_user(session=session, user_create=user_in)
+        await service.create_user(session=session, user_create=user_in, bootstrap=True)

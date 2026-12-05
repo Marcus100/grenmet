@@ -34,7 +34,7 @@ async def test_publish_snapshots_full_assignments(db_async: AsyncSession) -> Non
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"pub_{random_lower_string()}",
+            username=f"pub_{random_lower_string()[:12]}",
             password="password123",
             first_name="Roster",
             last_name="Manager",

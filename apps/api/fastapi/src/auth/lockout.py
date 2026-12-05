@@ -249,6 +249,14 @@ email_code_ip_limit = LoginLockout(
     window_seconds=3600,
     prefix="codeip",
 )
+# New accounts created through Google (#2513): ten per client address per hour.
+google_signup_ip_limit = LoginLockout(
+    redis_url=worker_settings.REDIS_URL,
+    max_attempts=10,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="googlesignup",
+)
 # Password setup links (/auth/password/setup): the same mailbox rule as codes.
 password_setup_send_limit = LoginLockout(
     redis_url=worker_settings.REDIS_URL,

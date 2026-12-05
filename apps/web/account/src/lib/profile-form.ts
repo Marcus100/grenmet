@@ -63,6 +63,18 @@ export type NameFormState = ProfileFormState<(typeof NAME_FIELDS)[number]>;
 export const PHONE_FIELDS = ["phone"] as const;
 export type PhoneFormState = ProfileFormState<(typeof PHONE_FIELDS)[number]>;
 
+export const USERNAME_FIELDS = ["username"] as const;
+export type UsernameFormState = ProfileFormState<
+  (typeof USERNAME_FIELDS)[number]
+>;
+
+/** What the person must understand before the first save (#2680). */
+export const USERNAME_WARNING =
+  "Choose carefully. You can change your username once, within 14 days. After that only Barrels support can change it, and your old username stays reserved for 90 days.";
+
+export const USERNAME_RULES =
+  "3 to 30 characters: lowercase letters, numbers, dots and underscores. It starts with a letter.";
+
 /** The same sentence the API gives for a number it cannot read. */
 export const PHONE_HELP =
   "Enter the phone number with its country code, for example +1 473 440 1234";
@@ -71,5 +83,6 @@ export const PHONE_HELP =
 export const SAVED_NOTICES: Readonly<Record<string, string>> = {
   name: "Name saved.",
   phone: "Phone number saved.",
+  username: "Username saved.",
   "phone-removed": "Phone number removed.",
 };

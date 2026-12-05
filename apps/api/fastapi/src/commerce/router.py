@@ -7,21 +7,24 @@ schemas, rules in ``service.py``.
 """
 
 import uuid
+from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Path, Response, status
+from fastapi import APIRouter, Path, Query, Response, status
 
 from src import idempotency
-from src.commerce import schemas, service
+from src.commerce import sales, schemas, service
 from src.commerce.constants import (
     BARCODE_MAX_LENGTH,
     BARCODE_MIN_LENGTH,
     BARCODE_PATTERN,
     BaseUnit,
     Currency,
+    SaleKind,
 )
 from src.commerce.dependencies import (
     CommerceCatalogueManager,
+    CommerceSaleVoider,
     CommerceSeller,
     CommerceSettingsManager,
 )
@@ -29,6 +32,7 @@ from src.commerce.models import Price, ProductUnit
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.pagination import PaginatedResponse, PaginationDep
+from src.utils.timezones import local_today
 
 router = APIRouter(prefix="/commerce/org", tags=["commerce"])
 
@@ -504,3 +508,205 @@ async def save_settings(
     )
     await session.commit()
     return _vat_public(settings)
+
+
+def _receipt_public(receipt: sales.Receipt) -> schemas.SalePublic:
+    sale = receipt.sale
+    return schemas.SalePublic(
+        id=sale.id,
+        receipt_number=sale.receipt_number,
+        kind=SaleKind(sale.kind),
+        voids_sale_id=sale.voids_sale_id,
+        voided_by_sale_id=receipt.voided_by_sale_id,
+        currency=Currency(sale.currency),
+        total_minor=sale.total_minor,
+        vat_minor=sale.vat_minor,
+        tendered_minor=sale.tendered_minor,
+        change_minor=sale.change_minor,
+        recorded_by=sale.created_by,
+        void_reason=sale.void_reason,
+        sold_at=sale.sold_at,
+        lines=[
+            schemas.SaleLinePublic(
+                line_number=line.line_number,
+                product_id=line.product_id,
+                product_unit_id=line.product_unit_id,
+                description=line.description,
+                quantity=line.quantity,
+                unit_price_minor=line.unit_price_minor,
+                catalogue_price_minor=line.catalogue_price_minor,
+                line_total_minor=line.line_total_minor,
+                vat_rate_bp=line.vat_rate_bp,
+                vat_minor=line.vat_minor,
+            )
+            for line in receipt.lines
+        ],
+    )
+
+
+REPLAY_RESPONSE: dict[int | str, dict[str, Any]] = {
+    status.HTTP_200_OK: {
+        "description": (
+            "The client ID was already used with the same body: the stored receipt "
+            "is returned (replay)."
+        )
+    },
+}
+
+
+@router.post(
+    "/sales",
+    response_model=schemas.SalePublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Record sale",
+    description=(
+        "Records a completed cash sale and returns its receipt, numbered in the "
+        "organisation's receipt sequence. The client ID makes a repeat safe: the "
+        "same ID and body return the stored receipt (200); a different body is "
+        "refused (409 id_reused). The cash given must cover the total, at most 10 "
+        "million XCD. Each line's VAT rate must match the rate derived from the "
+        "VAT settings (400 otherwise). Stock is not moved yet (#2515)."
+    ),
+    operation_id="commerceOrgCreateSale",
+    responses={**WRITE_ERRORS, **REPLAY_RESPONSE},
+)
+async def create_sale(
+    *,
+    session: SessionDep,
+    response: Response,
+    org: CommerceSeller,
+    idempotency_key: idempotency.RequiredIdempotencyKey,
+    payload: schemas.SaleCreate,
+) -> Any:
+    async def handler() -> idempotency.HandlerResult:
+        receipt, created = await sales.create_sale(
+            session,
+            organisation_id=org.organisation_id,
+            actor_id=org.user.id,
+            payload=payload,
+        )
+        code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+        return code, _receipt_public(receipt).model_dump(mode="json")
+
+    result = await idempotency.run_idempotent(
+        session,
+        scope="commerce.sale-create",
+        organisation_id=org.organisation_id,
+        key=idempotency_key,
+        request_body=payload.model_dump(mode="json"),
+        handler=handler,
+    )
+    await session.commit()
+    response.status_code = result.status_code
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    return result.body
+
+
+@router.get(
+    "/sales",
+    response_model=schemas.SaleDayPublic,
+    status_code=status.HTTP_200_OK,
+    summary="List a day's sales",
+    description=(
+        "The receipts of one Grenada calendar day (default today), newest first, "
+        "with the day's net total: voids subtract."
+    ),
+    operation_id="commerceOrgListSales",
+    responses={**AUTHENTICATED, **BAD_REQUEST},
+)
+async def list_sales(
+    *,
+    session: SessionDep,
+    org: CommerceSeller,
+    pagination: PaginationDep,
+    day: Annotated[
+        date | None,
+        Query(alias="date", description="Grenada calendar day; default today."),
+    ] = None,
+) -> Any:
+    result = await sales.list_day(
+        session,
+        organisation_id=org.organisation_id,
+        day=day or local_today(),
+        page=pagination,
+    )
+    return schemas.SaleDayPublic(
+        date=result.day,
+        sale_count=result.sale_count,
+        void_count=result.void_count,
+        total_minor=result.total_minor,
+        vat_minor=result.vat_minor,
+        data=[_receipt_public(receipt) for receipt in result.receipts],
+        count=result.count,
+        page=pagination.page,
+        size=pagination.size,
+    )
+
+
+@router.get(
+    "/sales/{sale_id}",
+    response_model=schemas.SalePublic,
+    status_code=status.HTTP_200_OK,
+    summary="Get receipt",
+    description="One sale or void of the organisation, with its lines.",
+    operation_id="commerceOrgGetSale",
+    responses=READ_ERRORS,
+)
+async def get_sale(
+    *, session: SessionDep, org: CommerceSeller, sale_id: uuid.UUID
+) -> Any:
+    receipt = await sales.get_receipt(
+        session, organisation_id=org.organisation_id, sale_id=sale_id
+    )
+    return _receipt_public(receipt)
+
+
+@router.post(
+    "/sales/{sale_id}/voids",
+    response_model=schemas.SalePublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Void sale",
+    description=(
+        "Reverses a sale with a void: a new receipt with every line negated, "
+        "handing back the sale total, with an optional short reason. The void is "
+        "dated when it is made. The sale itself is never changed, and is voided at "
+        "most once (409). A void cannot be voided. The client ID makes a repeat "
+        "safe, as for a sale."
+    ),
+    operation_id="commerceOrgVoidSale",
+    responses={**WRITE_ERRORS, **REPLAY_RESPONSE},
+)
+async def void_sale(
+    *,
+    session: SessionDep,
+    response: Response,
+    org: CommerceSaleVoider,
+    sale_id: uuid.UUID,
+    idempotency_key: idempotency.RequiredIdempotencyKey,
+    payload: schemas.SaleVoidCreate,
+) -> Any:
+    async def handler() -> idempotency.HandlerResult:
+        receipt, created = await sales.void_sale(
+            session,
+            organisation_id=org.organisation_id,
+            actor_id=org.user.id,
+            sale_id=sale_id,
+            payload=payload,
+        )
+        code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+        return code, _receipt_public(receipt).model_dump(mode="json")
+
+    result = await idempotency.run_idempotent(
+        session,
+        scope="commerce.sale-void",
+        organisation_id=org.organisation_id,
+        key=idempotency_key,
+        request_body={"sale_id": str(sale_id), **payload.model_dump(mode="json")},
+        handler=handler,
+    )
+    await session.commit()
+    response.status_code = result.status_code
+    if result.replayed:
+        response.headers["Idempotency-Replayed"] = "true"
+    return result.body

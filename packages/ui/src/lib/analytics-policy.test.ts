@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeEvent } from "./analytics-policy";
+import { configForOrigin, sanitizeEvent } from "./analytics-policy";
 
 describe("gms counts-only events", () => {
   it("accepts units_switched with metric or imperial only", () => {
@@ -31,5 +31,22 @@ describe("gms counts-only events", () => {
       sanitizeEvent("elections", "units_switched", { to: "metric" })
     ).toBeNull();
     expect(sanitizeEvent("mbia", "newsletter_signup_submitted", {})).toBeNull();
+  });
+});
+
+describe("GA4 release from NEXT_PUBLIC_RELEASE (#2637)", () => {
+  it("attaches the deployed release instead of unknown", () => {
+    expect(
+      configForOrigin("gms", "https://weather.barrels.gd", "v1.19.0")?.release
+    ).toBe("v1.19.0");
+  });
+
+  it("falls back to unknown when no release is set", () => {
+    expect(
+      configForOrigin("gms", "https://weather.barrels.gd", "  ")?.release
+    ).toBe("unknown");
+    expect(configForOrigin("gms", "https://weather.barrels.gd")?.release).toBe(
+      "unknown"
+    );
   });
 });

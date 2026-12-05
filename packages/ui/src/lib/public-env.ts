@@ -23,6 +23,10 @@ export const PUBLIC_ENV_KEYS = [
   "NEXT_PUBLIC_FUNNEL_ANALYTICS_KEY",
   "NEXT_PUBLIC_FUNNEL_ANALYTICS_HOST",
   "NEXT_PUBLIC_FUNNEL_ANALYTICS_ENABLED",
+  // The production PostHog project key and host (#2637). Public by design; the
+  // funnel module falls back to them when the FUNNEL_ANALYTICS names are unset.
+  "NEXT_PUBLIC_POSTHOG_KEY",
+  "NEXT_PUBLIC_POSTHOG_HOST",
 ] as const;
 
 export type PublicEnvKey = (typeof PUBLIC_ENV_KEYS)[number];

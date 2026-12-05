@@ -31,7 +31,11 @@ const PUBLIC_APPS = new Set([
 ]);
 export function configForOrigin(
   app: string,
-  origin: string
+  origin: string,
+  // The deployed release (NEXT_PUBLIC_RELEASE, #2637). Passed in by the caller:
+  // this file is also copied into the static barrels.gd build, which has no
+  // public-env module, so it must stay import-free apart from the catalogue.
+  runtimeRelease?: string
 ): AnalyticsConfig | null {
   const service = catalogue.services.find((entry) => entry.id === app);
   if (!(service?.publicAnalytics && PUBLIC_APPS.has(app))) return null;
@@ -53,7 +57,7 @@ export function configForOrigin(
       app: app as PublicApp,
       environment: environment as Environment,
       origin,
-      release: entry.release ?? "unknown",
+      release: runtimeRelease?.trim() || entry.release || "unknown",
       ga4: mapping.ga4,
       posthog: mapping.posthog,
     };

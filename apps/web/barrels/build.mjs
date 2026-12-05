@@ -57,6 +57,14 @@ if (!notify)
     "NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty; Notify me forms are not built, and the coming-soon cards link to the newsletter instead.",
     "BuildWarning"
   );
+// The status page names a Notify me app from this map (#2645), id to catalogue
+// name, so it never shows a raw query value.
+writeFileSync(
+  new URL("app-names.mjs", output),
+  `export const APP_NAMES = ${JSON.stringify(
+    Object.fromEntries(appCatalogue.apps.map(({ id, name }) => [id, name]))
+  )};\n`
+);
 partials.store = renderStore(appCatalogue, launcherTiles(), { notify });
 const publicUrls = [];
 const indexablePages = [];
