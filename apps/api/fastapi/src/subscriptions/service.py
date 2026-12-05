@@ -154,8 +154,14 @@ async def site_url_for(session: AsyncSession, list_key: str | None) -> str:
 
 
 async def _status_url(session: AsyncSession, list_key: str | None, result: str) -> str:
+    """The site's status page. A notify-me list also names its kind and app id
+    (``list=app-open&app=<id>``) so the page can name the app (#2645)."""
     base = await site_url_for(session, list_key)
-    return f"{base}/subscribe/status?{urlencode({'result': result})}"
+    query = {"result": result}
+    app_id = app_waitlist.app_id_for(list_key) if list_key else None
+    if app_id is not None:
+        query |= {"list": "app-open", "app": app_id}
+    return f"{base}/subscribe/status?{urlencode(query)}"
 
 
 # ── Subscribe ────────────────────────────────────────────────────────────────

@@ -14,8 +14,10 @@ import {
   NOTIFY_SUCCESS,
   notifyResultText,
   notifyRoute,
+  statusPageText,
   withToken,
 } from "./form-logic.mjs";
+import { APP_NAMES } from "./app-names.mjs";
 import { TURNSTILE_SITE_KEY } from "./turnstile-config.mjs";
 
 // Production API. Local preview talks to a locally running FastAPI.
@@ -55,16 +57,6 @@ const CONTACT_SUCCESS =
   "Thanks. Your message has been sent. We will reply to the email address you gave.";
 const SUBSCRIBE_SUCCESS =
   "If this address can be subscribed, we have sent a confirmation email. Follow the link in it to finish.";
-
-// Result values set by the API's confirm and unsubscribe redirects.
-const STATUS_TEXT = {
-  confirmed:
-    "Thanks. Your subscription is confirmed. You will hear from us by email.",
-  unsubscribed:
-    "You have been unsubscribed. You will not receive more email from this list.",
-  invalid:
-    "This link is invalid or has expired. Subscribe again to get a new link.",
-};
 
 // The default result line: a 202 shows the API's message (or the fallback),
 // any other status shows its fixed sentence.
@@ -296,9 +288,15 @@ if (newsletterForm)
 
 const statusText = document.getElementById("status-text");
 if (statusText) {
-  const result = new URLSearchParams(location.search).get("result");
-  if (result && Object.hasOwn(STATUS_TEXT, result))
-    statusText.textContent = STATUS_TEXT[result];
+  const status = statusPageText(
+    new URLSearchParams(location.search),
+    APP_NAMES
+  );
+  if (status) {
+    statusText.textContent = status.text;
+    const eyebrow = document.getElementById("status-eyebrow");
+    if (eyebrow) eyebrow.textContent = status.eyebrow;
+  }
 }
 
 // Notify me (#2495): each coming-soon card's link toggles its inline form. The

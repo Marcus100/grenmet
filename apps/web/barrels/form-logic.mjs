@@ -15,6 +15,37 @@ const RESULT_TEXT = {
 };
 const FAILED_TEXT = "We could not send this right now. Please try again later.";
 
+// Status page lines, by the `result` the API's confirm and unsubscribe
+// redirects set.
+export const STATUS_TEXT = {
+  confirmed:
+    "Thanks. Your subscription is confirmed. You will hear from us by email.",
+  unsubscribed:
+    "You have been unsubscribed. You will not receive more email from this list.",
+  invalid:
+    "This link is invalid or has expired. Subscribe again to get a new link.",
+};
+
+// The status page wording for a redirect's query (#2645). A confirmed Notify me
+// sign-up (`list=app-open&app=<id>`) names the app, but only an id found in
+// `appNames` (built from the shared catalogue): the raw value is never shown.
+// Anything else keeps the newsletter wording. Returns null for an unknown result.
+export function statusPageText(params, appNames) {
+  const result = params.get("result");
+  if (!(result && Object.hasOwn(STATUS_TEXT, result))) return null;
+  const app = params.get("app");
+  const name =
+    params.get("list") === "app-open" && app && Object.hasOwn(appNames, app)
+      ? appNames[app]
+      : null;
+  if (result === "confirmed" && name)
+    return {
+      eyebrow: "Notify me",
+      text: `You're on the list for ${name}. We'll email you once, when it opens.`,
+    };
+  return { eyebrow: "Newsletter", text: STATUS_TEXT[result] };
+}
+
 // The notify route for one coming-soon app. The app id goes in the path, and
 // the address never does: it is posted in the JSON body only.
 export function notifyRoute(apiOrigin, appId) {
