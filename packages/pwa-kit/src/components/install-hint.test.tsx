@@ -385,7 +385,7 @@ describe("iPhone and iPad", () => {
   });
 });
 
-describe("an app that must be installed before it is set up", () => {
+describe("an app that offers installing before it is set up", () => {
   function showFromFirstLoad() {
     return render(<InstallHint appId={APP} fromFirstLoad title={TITLE} />);
   }
@@ -542,6 +542,29 @@ describe("where the focus goes when the hint closes", () => {
 
     expect(hint()).toBeNull();
     expect(today).toHaveFocus();
+  });
+
+  it("passes over controls that are not displayed or not visible", () => {
+    markInstallValue(APP);
+    browserOffersInstall();
+    render(
+      <>
+        <button type="button">New sale</button>
+        <div style={{ display: "none" }}>
+          <button type="button">Inside a closed panel</button>
+        </div>
+        <button style={{ visibility: "hidden" }} type="button">
+          Not visible
+        </button>
+        <InstallHint appId={APP} title={TITLE} />
+      </>
+    );
+    const notNow = screen.getByRole("button", { name: "Not now" });
+    notNow.focus();
+
+    fireEvent.click(notNow);
+
+    expect(screen.getByRole("button", { name: "New sale" })).toHaveFocus();
   });
 
   it("is not moved to a later control when nothing comes before the hint", () => {

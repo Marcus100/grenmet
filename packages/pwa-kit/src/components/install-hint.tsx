@@ -54,17 +54,36 @@ function handFocusBack(box: HTMLElement | null): void {
   if (box === null || !box.contains(document.activeElement)) {
     return;
   }
-  let previous: HTMLElement | null = null;
+  const before: HTMLElement[] = [];
   // Document order: stop at the hint's own first control.
   for (const control of document.querySelectorAll<HTMLElement>(FOCUSABLE)) {
     if (box.contains(control)) {
       break;
     }
-    if (control.closest(OUT_OF_REACH) === null) {
-      previous = control;
+    before.push(control);
+  }
+  // Nearest first; a control nobody can see or reach is passed over.
+  before.reverse().find(isShown)?.focus();
+}
+
+/** False for a control that is hidden, inert, or inside something not displayed. */
+function isShown(control: HTMLElement): boolean {
+  if (
+    control.closest(OUT_OF_REACH) !== null ||
+    getComputedStyle(control).visibility === "hidden"
+  ) {
+    return false;
+  }
+  for (
+    let node: HTMLElement | null = control;
+    node !== null;
+    node = node.parentElement
+  ) {
+    if (getComputedStyle(node).display === "none") {
+      return false;
     }
   }
-  previous?.focus();
+  return true;
 }
 
 interface Phone {
@@ -84,10 +103,10 @@ interface InstallHintProps {
   readonly benefit?: string;
   /**
    * Show from the very first load, with no moment of value. Only for an app
-   * that has to be installed before it is set up (the Printix scanner: on
-   * iPhone the Home Screen app does not share Safari's storage, so it must be
-   * installed before it is paired). "Not now" and its snooze still apply.
-   * Every other app leaves this out.
+   * whose one safe place to offer installing is before it is set up (the
+   * Printix scanner offers it on its pairing screen, because nothing may
+   * appear on its scanning screen at a live gate). "Not now" and its snooze
+   * still apply. Every other app leaves this out.
    */
   readonly fromFirstLoad?: boolean;
   /** The box's heading and label, such as "Install the scanner". */

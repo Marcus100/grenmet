@@ -15,6 +15,12 @@
 export const INSTALL_FIRST_SNOOZE_DAYS = 14;
 /** Every later "Not now" hides it for this many days. */
 export const INSTALL_REPEAT_SNOOZE_DAYS = 90;
+/**
+ * How far past the longest snooze a snooze's end may lie before it is taken
+ * for the work of a wrong clock. The margin keeps an ordinary correction (a
+ * few seconds, a time zone, a day) from clearing a real 90-day "Not now".
+ */
+export const INSTALL_CLOCK_MARGIN_DAYS = 7;
 /** Openings closer together than this are one visit, so a reload is not a new visit. */
 export const INSTALL_VISIT_GAP_MINUTES = 30;
 
@@ -198,17 +204,21 @@ export function dismissInstallHint(appId: string, now: number): void {
 }
 
 /**
- * Whether a "Not now" is still running. A snooze can never have longer left
- * than the longest one there is, so one that ends further away than that was
- * set while the phone's clock was wrong (far ahead, since corrected) and
- * counts as over. Otherwise one bad clock could hide the hint for years.
+ * Whether a "Not now" is still running. A snooze never has more left than the
+ * longest one there is. One that ends later than that plus
+ * INSTALL_CLOCK_MARGIN_DAYS was set while the phone's clock was far ahead
+ * (since corrected) and counts as over; otherwise one bad clock could hide
+ * the hint for years. Inside the margin the snooze is kept, so a small
+ * correction backwards just after a "Not now" does not bring the hint back.
  */
 function snoozed(state: InstallState, now: number): boolean {
   if (state.snoozedUntil === null) {
     return false;
   }
   const left = state.snoozedUntil - now;
-  return left > 0 && left <= INSTALL_REPEAT_SNOOZE_DAYS * DAY_MS;
+  const longest =
+    (INSTALL_REPEAT_SNOOZE_DAYS + INSTALL_CLOCK_MARGIN_DAYS) * DAY_MS;
+  return left > 0 && left <= longest;
 }
 
 /**

@@ -261,6 +261,9 @@ describe("install hint", () => {
   const IPHONE =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
 
+  const IPAD =
+    "Mozilla/5.0 (iPad; CPU OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+
   /** Chrome offers its install prompt, as it does on Android and desktop. */
   function onAndroidWithInstallReady() {
     act(() => {
@@ -274,6 +277,10 @@ describe("install hint", () => {
 
   function onIphone() {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPHONE);
+  }
+
+  function onIpad() {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPAD);
   }
 
   function noInstallCard() {
@@ -292,6 +299,7 @@ describe("install hint", () => {
       onAndroidWithInstallReady,
     ],
     ["iPhone", onIphone],
+    ["iPad", onIpad],
   ])(
     "shows no install card at the gate on %s, before, during or after an admitted ticket",
     async (_name, platform) => {
@@ -328,6 +336,7 @@ describe("install hint", () => {
       onAndroidWithInstallReady,
     ],
     ["iPhone", onIphone],
+    ["iPad", onIpad],
   ])(
     "shows no install card at the gate on %s, even in a browser already marked for the hint",
     async (_name, platform) => {

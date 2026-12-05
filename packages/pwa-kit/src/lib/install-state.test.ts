@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   dismissInstallHint,
+  INSTALL_CLOCK_MARGIN_DAYS,
   INSTALL_FIRST_SNOOZE_DAYS,
   INSTALL_REPEAT_SNOOZE_DAYS,
   INSTALL_VISIT_GAP_MINUTES,
@@ -104,7 +105,17 @@ describe("Not now", () => {
 });
 
 describe("a wrong clock at Not now", () => {
-  it("treats a snooze that ends further off than the longest snooze as over", () => {
+  const LONGEST = INSTALL_REPEAT_SNOOZE_DAYS * DAY;
+  const MARGIN = INSTALL_CLOCK_MARGIN_DAYS * DAY;
+
+  /** Two "Not now"s at the same moment: the second is the 90-day one. */
+  function longSnoozeAt(when: number) {
+    markInstallValue(APP);
+    dismissInstallHint(APP, when);
+    dismissInstallHint(APP, when);
+  }
+
+  it("clears a snooze set with the clock five years ahead, once it is corrected", () => {
     markInstallValue(APP);
     const farAhead = START + 5 * 365 * DAY;
     dismissInstallHint(APP, farAhead);
@@ -115,14 +126,29 @@ describe("a wrong clock at Not now", () => {
     expect(installHintDue(APP, START)).toBe(true);
   });
 
-  it("keeps a snooze with exactly the longest length left", () => {
-    markInstallValue(APP);
-    dismissInstallHint(APP, START);
-    dismissInstallHint(APP, START);
+  it("keeps a 90-day snooze when the clock goes back a few seconds", () => {
+    longSnoozeAt(START);
+    expect(installHintDue(APP, START - 5 * 1000)).toBe(false);
+  });
 
-    expect(installHintDue(APP, START)).toBe(false);
-    // One millisecond further off than any real snooze: ignored.
-    expect(installHintDue(APP, START - 1)).toBe(true);
+  it("keeps a 90-day snooze when the clock goes back a day", () => {
+    longSnoozeAt(START);
+    expect(installHintDue(APP, START - DAY)).toBe(false);
+    // And it still ends when it should.
+    expect(installHintDue(APP, START + LONGEST - 1)).toBe(false);
+    expect(installHintDue(APP, START + LONGEST)).toBe(true);
+  });
+
+  it("draws the line at the longest snooze plus the margin, to the millisecond", () => {
+    longSnoozeAt(START);
+    // Exactly 90 days plus 7 left: kept.
+    expect(installHintDue(APP, START - MARGIN)).toBe(false);
+    // One millisecond more than that: the clock was wrong, so it is over.
+    expect(installHintDue(APP, START - MARGIN - 1)).toBe(true);
+  });
+
+  it("allows 7 days of margin", () => {
+    expect(INSTALL_CLOCK_MARGIN_DAYS).toBe(7);
   });
 
   it("holds a snooze set while the clock was behind, for no longer than its length", () => {

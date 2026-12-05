@@ -9,19 +9,16 @@ const PAGE =
 const BUTTON =
   "bg-px-green text-px-ink focus-visible:outline-px-paper min-h-14 hover:opacity-90 w-full rounded-2xl text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] transition-transform duration-150 ease-out motion-reduce:transition-none motion-reduce:active:scale-100";
 
-/**
- * On iPhone and iPad the Home Screen app and Safari keep their data apart, so
- * a pairing (and any admissions not yet sent) made in Safari never reaches
- * the installed app. The scanner must be installed before it is paired.
- */
-const INSTALL_FIRST_ON_IPHONE =
-  "On iPhone and iPad, add the scanner to your Home Screen before you pair, then pair in the Home Screen app. A pairing made in Safari does not carry over.";
 const INSTALL_BENEFIT =
   "Add the scanner to your home screen to open it in one tap.";
 
 /** Shown before any pairing: how a phone gets paired. */
 export function PairingWelcome({ badLink }: { readonly badLink: boolean }) {
-  // The app runs in the browser only, so the phone can be asked while drawing.
+  // An installed iPhone or iPad app cannot be paired. Pairing is by opening
+  // the pairing link, which the camera opens in Safari; the Home Screen app
+  // keeps its own storage, always starts at "/", and has nowhere to type or
+  // paste a code. So the scanner never offers to install on iPhone or iPad.
+  // (The app runs in the browser only, so the phone can be asked here.)
   const ios = isIos(navigator.userAgent, navigator.maxTouchPoints);
   return (
     <main className={PAGE}>
@@ -58,19 +55,21 @@ export function PairingWelcome({ badLink }: { readonly badLink: boolean }) {
       </section>
 
       {/*
-        The scanner's only install offer, and it is here on purpose: before
-        pairing, and never on the scanning screen, where a card appearing
-        mid-gate would move the controls (and on iPhone would lead to an
-        unpaired app). So it shows from the first load, not after a scan.
+        The scanner's only install offer, for Android and desktop Chrome, and
+        it is here on purpose: before pairing, and never on the scanning
+        screen, where a card appearing mid-gate would move the controls. So
+        it shows from the first load, not after a scan.
       */}
-      <div className="mt-auto">
-        <InstallHint
-          appId={INSTALL_APP_ID}
-          benefit={ios ? INSTALL_FIRST_ON_IPHONE : INSTALL_BENEFIT}
-          fromFirstLoad
-          title="Install the scanner"
-        />
-      </div>
+      {ios ? null : (
+        <div className="mt-auto">
+          <InstallHint
+            appId={INSTALL_APP_ID}
+            benefit={INSTALL_BENEFIT}
+            fromFirstLoad
+            title="Install the scanner"
+          />
+        </div>
+      )}
     </main>
   );
 }

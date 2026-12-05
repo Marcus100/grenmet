@@ -12,16 +12,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PairingWelcome } from "@/components/pairing-screens";
 
 const INSTALL_CARD = { name: "Install the scanner" };
-const INSTALL_FIRST = /add the scanner to your Home Screen before you pair/u;
-const SAFARI_DOES_NOT_CARRY = /A pairing made in Safari does not carry over/u;
 const ONE_TAP = "Add the scanner to your home screen to open it in one tap.";
+const HOME_SCREEN = /Home Screen/iu;
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+const IPAD =
+  "Mozilla/5.0 (iPad; CPU OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
 const IPAD_AS_MAC =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
 
 function onIphone() {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPHONE);
+}
+
+function onIpad() {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPAD);
+}
+
+/** iPadOS reports itself as a Mac; the touch screen gives it away. */
+function onIpadAsMac() {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPAD_AS_MAC);
+  // jsdom has no maxTouchPoints of its own; afterEach removes this one.
+  Object.defineProperty(navigator, "maxTouchPoints", {
+    configurable: true,
+    value: 5,
+  });
 }
 
 /** Chrome offers its install prompt. Returns the prompt, to count its calls. */
@@ -50,56 +65,56 @@ afterEach(() => {
   cleanup();
   // A browser install prompt left waiting by one test must not reach the next.
   takeInstallPrompt();
-  // Set by the iPad test; jsdom has none of its own.
   Reflect.deleteProperty(navigator, "maxTouchPoints");
   vi.restoreAllMocks();
 });
 
-describe("the install card on the pairing screen", () => {
-  it("shows on iPhone before pairing, with the steps and the reason to install first", () => {
+describe("the pairing screen on iPhone and iPad", () => {
+  // An installed iPhone or iPad app cannot be paired (no way to hand it the
+  // pairing link, nowhere to type a code), so installing is never offered.
+  it.each([
+    ["iPhone", onIphone],
+    ["iPad", onIpad],
+    ["an iPad that reports itself as a Mac", onIpadAsMac],
+  ])("shows no install card on %s", (_name, platform) => {
+    platform();
+    render(<PairingWelcome badLink={false} />);
+
+    expect(screen.queryByRole("region", INSTALL_CARD)).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("listitem")).toBeNull();
+    expect(screen.queryByText(HOME_SCREEN)).toBeNull();
+    // How to pair is still there.
+    expect(screen.getByText("Pair this phone")).toBeInTheDocument();
+    // Nothing is kept for a hint that never shows.
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("shows no install card on iPhone even if a browser prompt were to arrive", () => {
     onIphone();
     render(<PairingWelcome badLink={false} />);
-
-    const card = screen.getByRole("region", INSTALL_CARD);
-    expect(card).toHaveTextContent(INSTALL_FIRST);
-    expect(card).toHaveTextContent(SAFARI_DOES_NOT_CARRY);
-    const steps = within(card).getAllByRole("listitem");
-    expect(steps[0]).toHaveTextContent("Tap Share in your browser.");
-    expect(steps[1]).toHaveTextContent("Then tap Add to Home Screen.");
-    expect(within(card).queryByRole("button", { name: "Install" })).toBeNull();
-    // How to pair is still on the page, above the card.
-    expect(screen.getByText("Pair this phone")).toBeInTheDocument();
+    browserOffersInstall();
+    expect(screen.queryByRole("region", INSTALL_CARD)).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
+});
 
-  it("shows on an iPad that reports itself as a Mac", () => {
-    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPAD_AS_MAC);
-    // jsdom has no maxTouchPoints; an iPad has a touch screen.
-    Object.defineProperty(navigator, "maxTouchPoints", {
-      configurable: true,
-      value: 5,
-    });
-    render(<PairingWelcome badLink={false} />);
-
-    expect(screen.getByRole("region", INSTALL_CARD)).toHaveTextContent(
-      INSTALL_FIRST
-    );
-  });
-
-  it("offers one-tap install on Android once the browser has offered it", () => {
+describe("the install card on the pairing screen, Android and desktop Chrome", () => {
+  it("offers one-tap install once the browser has offered it", () => {
     const prompt = browserOffersInstall();
     render(<PairingWelcome badLink={false} />);
 
     const card = screen.getByRole("region", INSTALL_CARD);
     expect(card).toHaveTextContent(ONE_TAP);
-    // The iPhone advice is for iPhone only.
-    expect(card).not.toHaveTextContent(INSTALL_FIRST);
     expect(within(card).queryAllByRole("listitem")).toHaveLength(0);
+    // How to pair is still on the page, above the card.
+    expect(screen.getByText("Pair this phone")).toBeInTheDocument();
 
     fireEvent.click(within(card).getByRole("button", { name: "Install" }));
     expect(prompt).toHaveBeenCalledTimes(1);
   });
 
-  it("shows nothing on Android while the browser has not offered to install", () => {
+  it("shows nothing while the browser has not offered to install", () => {
     render(<PairingWelcome badLink={false} />);
     expect(screen.queryByRole("region", INSTALL_CARD)).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
@@ -109,30 +124,21 @@ describe("the install card on the pairing screen", () => {
     expect(screen.getByRole("region", INSTALL_CARD)).toBeVisible();
   });
 
-  it.each([
-    ["iPhone", onIphone],
-    ["Android", browserOffersInstall],
-  ])(
-    "goes away with Not now on %s and stays away on the next opening",
-    (_name, platform) => {
-      platform();
-      const first = render(<PairingWelcome badLink={false} />);
-      fireEvent.click(screen.getByRole("button", { name: "Not now" }));
-      expect(screen.queryByRole("region", INSTALL_CARD)).toBeNull();
-      first.unmount();
+  it("goes away with Not now and stays away on the next opening", () => {
+    browserOffersInstall();
+    const first = render(<PairingWelcome badLink={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(screen.queryByRole("region", INSTALL_CARD)).toBeNull();
+    first.unmount();
 
-      render(<PairingWelcome badLink={false} />);
-      expect(screen.queryByRole("region", INSTALL_CARD)).toBeNull();
-      expect(screen.getByText("Pair this phone")).toBeInTheDocument();
-    }
-  );
+    render(<PairingWelcome badLink={false} />);
+    expect(screen.queryByRole("region", INSTALL_CARD)).toBeNull();
+    expect(screen.getByText("Pair this phone")).toBeInTheDocument();
+  });
 
-  it.each([
-    ["iPhone", onIphone],
-    ["Android", browserOffersInstall],
-  ])("shows nothing in the installed app on %s", (_name, platform) => {
+  it("shows nothing in the installed app", () => {
     standalone(true);
-    platform();
+    browserOffersInstall();
     render(<PairingWelcome badLink={false} />);
     expect(screen.queryByRole("region", INSTALL_CARD)).toBeNull();
   });
