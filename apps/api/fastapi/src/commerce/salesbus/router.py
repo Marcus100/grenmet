@@ -1,44 +1,63 @@
 """Salesbus organisation routes: /api/v1/commerce/org/salesbus/... (ADR-0025 org zone).
 
-Acts for the organisation in ``X-Barrels-Organisation`` and needs the
-organisation-bound key ``commerce.vans.manage``. Creating a route takes an
+Acts for the organisation in ``X-Barrels-Organisation``. Route set-up needs
+``commerce.vans.manage`` (the office); the run routes take it or
+``commerce.vans.drive`` (a driver, who only sees and writes runs assigned to them). Creating a route takes an
 ``Idempotency-Key`` (ADR-0026); starting a run and recording a visit are
 idempotent by themselves (one run per route and date; the visit's client ID).
 """
 
 import uuid
+from dataclasses import dataclass
 from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from src import idempotency
-from src.auth.app_dependencies import unauthorized
 from src.commerce.constants import SALESBUS_APP, Currency
 from src.commerce.dependencies import require_commerce_permission
 from src.commerce.salesbus import schemas, service
-from src.commerce.salesbus.constants import VANS_MANAGE_KEY, VisitOutcome
+from src.commerce.salesbus.constants import (
+    VANS_DRIVE_KEY,
+    VANS_MANAGE_KEY,
+    VisitOutcome,
+)
 from src.commerce.salesbus.models import SalesbusRouteStop
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 from src.pagination import PaginatedResponse, PaginationDep
 
 router = APIRouter(prefix="/commerce/org/salesbus", tags=["commerce"])
 
-_vans_manager = require_commerce_permission(VANS_MANAGE_KEY)
+_VAN_APP = frozenset({SALESBUS_APP})
+_office = require_commerce_permission(VANS_MANAGE_KEY, apps=_VAN_APP)
+_van_staff = require_commerce_permission(VANS_MANAGE_KEY, VANS_DRIVE_KEY, apps=_VAN_APP)
+
+#: Office: route set-up. Account sessions and Salesbus app sessions only.
+VanManager = Annotated[OrgContext, Depends(_office)]
 
 
-async def _van_manager(
-    org: Annotated[OrgContext, Depends(_vans_manager)],
-) -> OrgContext:
-    """Account sessions and Salesbus app sessions only: a Shop Keeper token is refused."""
-    if org.session_app is not None and org.session_app != SALESBUS_APP:
-        raise unauthorized("This sign-in is limited to another app")
-    return org
+@dataclass(frozen=True)
+class VanStaff:
+    """The caller of a run route. ``driver_id`` is set for a driver without the
+    office key: every run read and write is then limited to runs assigned to them."""
+
+    org: OrgContext
+    driver_id: uuid.UUID | None
 
 
-VanManager = Annotated[OrgContext, Depends(_van_manager)]
+async def _van_caller(
+    session: SessionDep, org: Annotated[OrgContext, Depends(_van_staff)]
+) -> VanStaff:
+    held = await grants.effective_keys(session, membership=org.membership)
+    office = VANS_MANAGE_KEY in held
+    return VanStaff(org=org, driver_id=None if office else org.user.id)
+
+
+VanWorker = Annotated[VanStaff, Depends(_van_caller)]
 
 READ_ERRORS = {**AUTHENTICATED, **NOT_FOUND}
 WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
@@ -153,10 +172,10 @@ async def create_route(
     responses=READ_ERRORS,
 )
 async def list_routes(
-    *, session: SessionDep, org: VanManager, pagination: PaginationDep
+    *, session: SessionDep, caller: VanWorker, pagination: PaginationDep
 ) -> Any:
     rows, total = await service.list_routes(
-        session, organisation_id=org.organisation_id, page=pagination
+        session, organisation_id=caller.org.organisation_id, page=pagination
     )
     return PaginatedResponse(
         data=[_route_public(row) for row in rows],
@@ -185,14 +204,15 @@ async def start_run(
     *,
     session: SessionDep,
     response: Response,
-    org: VanManager,
+    caller: VanWorker,
     payload: schemas.SalesbusRunStart,
 ) -> Any:
     row, created = await service.start_run(
         session,
-        organisation_id=org.organisation_id,
-        actor_id=org.user.id,
+        organisation_id=caller.org.organisation_id,
+        actor_id=caller.org.user.id,
         route_id=payload.route_id,
+        own_runs_only=caller.driver_id is not None,
     )
     body = _run_public(row)
     await session.commit()
@@ -212,7 +232,7 @@ async def start_run(
 async def list_runs(
     *,
     session: SessionDep,
-    org: VanManager,
+    caller: VanWorker,
     pagination: PaginationDep,
     run_date: Annotated[
         date | None, Query(description="Only runs on this date.")
@@ -220,9 +240,10 @@ async def list_runs(
 ) -> Any:
     rows, total = await service.list_runs(
         session,
-        organisation_id=org.organisation_id,
+        organisation_id=caller.org.organisation_id,
         run_date=run_date,
         page=pagination,
+        driver_id=caller.driver_id,
     )
     return PaginatedResponse(
         data=[_run_public(row) for row in rows],
@@ -241,9 +262,12 @@ async def list_runs(
     operation_id="commerceOrgGetSalesbusRun",
     responses=READ_ERRORS,
 )
-async def get_run(*, session: SessionDep, org: VanManager, run_id: uuid.UUID) -> Any:
+async def get_run(*, session: SessionDep, caller: VanWorker, run_id: uuid.UUID) -> Any:
     row = await service.get_run(
-        session, organisation_id=org.organisation_id, run_id=run_id
+        session,
+        organisation_id=caller.org.organisation_id,
+        run_id=run_id,
+        driver_id=caller.driver_id,
     )
     return _run_public(row)
 
@@ -274,16 +298,17 @@ async def record_visit(
     *,
     session: SessionDep,
     response: Response,
-    org: VanManager,
+    caller: VanWorker,
     run_id: uuid.UUID,
     payload: schemas.SalesbusVisitCreate,
 ) -> Any:
     row, created = await service.record_visit(
         session,
-        organisation_id=org.organisation_id,
-        actor_id=org.user.id,
+        organisation_id=caller.org.organisation_id,
+        actor_id=caller.org.user.id,
         run_id=run_id,
         payload=payload,
+        driver_id=caller.driver_id,
     )
     body = _visit_public(row)
     await session.commit()
@@ -301,10 +326,13 @@ async def record_visit(
     responses=READ_ERRORS,
 )
 async def list_visits(
-    *, session: SessionDep, org: VanManager, run_id: uuid.UUID
+    *, session: SessionDep, caller: VanWorker, run_id: uuid.UUID
 ) -> Any:
     rows = await service.list_visits(
-        session, organisation_id=org.organisation_id, run_id=run_id
+        session,
+        organisation_id=caller.org.organisation_id,
+        run_id=run_id,
+        driver_id=caller.driver_id,
     )
     return [_visit_public(row) for row in rows]
 
@@ -322,10 +350,13 @@ async def list_visits(
     responses=READ_ERRORS,
 )
 async def get_summary(
-    *, session: SessionDep, org: VanManager, run_id: uuid.UUID
+    *, session: SessionDep, caller: VanWorker, run_id: uuid.UUID
 ) -> Any:
     summary = await service.run_summary(
-        session, organisation_id=org.organisation_id, run_id=run_id
+        session,
+        organisation_id=caller.org.organisation_id,
+        run_id=run_id,
+        driver_id=caller.driver_id,
     )
     return schemas.SalesbusRunSummary(
         run_id=summary.run.id,
