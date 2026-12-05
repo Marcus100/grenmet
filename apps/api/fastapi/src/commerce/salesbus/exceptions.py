@@ -23,6 +23,16 @@ class RunNotFoundError(AppException):
         super().__init__("Run not found", status.HTTP_404_NOT_FOUND)
 
 
+class RunTakenError(AppException):
+    """A driver tried to open a run another driver already started."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Another driver has started today's run of this route",
+            status.HTTP_409_CONFLICT,
+        )
+
+
 class StopNotFoundError(AppException):
     """The stop is not on this run's route (or belongs to someone else)."""
 

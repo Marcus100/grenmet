@@ -2,9 +2,13 @@
 
 from enum import Enum
 
-#: Organisation-bound (ADR-0063, decision 2.2). Covers routes, runs, visits and the
-#: end-of-day summary; drivers and the office hold the same key in the MVP.
+#: Organisation-bound (ADR-0063, decision 2.2). The office key: sets up routes and
+#: sees every run, visit and summary of the organisation.
 VANS_MANAGE_KEY = "commerce.vans.manage"
+#: The driver's key (role bundle ``commerce-van-driver``): starts and works runs assigned
+#: to the holder, records visits and reads that run's visits and summary. Owners and
+#: admins hold both keys implicitly.
+VANS_DRIVE_KEY = "commerce.vans.drive"
 
 ROUTE_NAME_MAX_LENGTH = 120
 STOP_LABEL_MAX_LENGTH = 120

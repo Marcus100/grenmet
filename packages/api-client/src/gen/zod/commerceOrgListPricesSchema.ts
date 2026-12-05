@@ -30,7 +30,7 @@ export const commerceOrgListPricesHeaderXBarrelsOrganisationSchema = z
   .union([z.string(), z.null()])
   .optional()
   .describe(
-    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+    "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
   );
 
 export const commerceOrgListPricesStatus200Schema =
@@ -89,6 +89,6 @@ export const commerceOrgListPricesHeadersSchema = z.object({
     .union([z.string(), z.null()])
     .optional()
     .describe(
-      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+      "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
     ),
 });
