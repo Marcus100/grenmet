@@ -8,7 +8,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, status
 
-from src.auth import service, step_up
+from src.auth import admin_service, service, step_up
 from src.auth.constants import ERROR_ROLE_NOT_FOUND
 from src.auth.dependencies import get_current_active_superuser
 from src.auth.schemas import RoleCreate, RolePublic, RoleUpdate
@@ -100,7 +100,10 @@ async def create_role(
     await step_up.require_step_up_for_console_roles(
         session, current_user, token, role_names=[role_in.name]
     )
-    return await service.create_role(session=session, role_in=role_in)
+    # The admin service writes the role_create audit entry in the same transaction
+    # (#2580), so this route is audited like ``/auth/admin/roles``.
+    role_id = await admin_service.create_role(session, current_user, role_in)
+    return await service.get_role(session=session, role_id=role_id)
 
 
 @router.patch(
@@ -132,10 +135,10 @@ async def update_role(
         role_ids=[role_id],
         role_names=[role_in.name],
     )
-    role = await service.get_role(session=session, role_id=role_id)
-    if not role:
-        raise NotFoundError(ERROR_ROLE_NOT_FOUND)
-    return await service.update_role(session=session, db_role=role, role_in=role_in)
+    # 404 for an unknown id and the role_update audit entry come from the admin
+    # service, in one transaction with the change (#2580).
+    await admin_service.update_role(session, current_user, role_id, role_in)
+    return await service.get_role(session=session, role_id=role_id)
 
 
 @router.delete(
@@ -166,8 +169,6 @@ async def delete_role(
     await step_up.require_step_up_for_console_roles(
         session, current_user, token, role_ids=[role_id]
     )
-    role = await service.get_role(session=session, role_id=role_id)
-    if not role:
-        raise NotFoundError(ERROR_ROLE_NOT_FOUND)
-    # service.delete_role runs the same guard as the admin route (#2512).
-    await service.delete_role(session=session, db_role=role)
+    # Same guard (#2512) and same role_delete audit entry as the admin route, in
+    # one transaction with the delete (#2580).
+    await admin_service.delete_role(session, current_user, role_id)

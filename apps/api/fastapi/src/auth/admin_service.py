@@ -234,7 +234,13 @@ async def delete_role(session: AsyncSession, actor: User, role_id: uuid.UUID) ->
     if role is None:
         raise NotFoundError(ERROR_ROLE_NOT_FOUND)
     await ensure_role_deletable(session, role_id)
-    name = role.name
+    # Enough to rebuild the role definition from the entry (#2580); no holders,
+    # because a role that anyone still holds is refused above.
+    removed: dict[str, tuple[object, object]] = {
+        "name": (role.name, None),
+        "description": (role.description, None),
+        "permission_keys": (sorted(p.key for p in role.permissions), None),
+    }
     role.permissions.clear()
     await session.flush()
     await session.delete(role)
@@ -244,7 +250,7 @@ async def delete_role(session: AsyncSession, actor: User, role_id: uuid.UUID) ->
         actor,
         action="role_delete",
         entity_id=str(role_id),
-        changes={"name": (name, None)},
+        changes=removed,
     )
     await session.commit()
 
