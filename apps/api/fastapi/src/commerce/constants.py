@@ -14,12 +14,21 @@ SHOPKEEPER_APP = "shopkeeper"
 SELL_KEY = "commerce.sell"
 CATALOGUE_MANAGE_KEY = "commerce.catalogue.manage"
 SETTINGS_MANAGE_KEY = "commerce.settings.manage"
+#: Voiding a sale (recording its reversal). Selling uses ``SELL_KEY``.
+SALES_VOID_KEY = "commerce.sales.void"
 
 #: Money is an integer count of minor units (cents). The ceiling is 100 million
 #: XCD, far above any single price, and keeps the value inside a BIGINT check.
 MAX_AMOUNT_MINOR = 10_000_000_000
 
 PRODUCT_NAME_MAX_LENGTH = 120
+
+#: A sale (ADR-0063 section 4, MVP cut in #2667): at most this many lines, each at
+#: most this quantity. The sale total must stay within ``MAX_AMOUNT_MINOR``.
+MAX_SALE_LINES = 100
+MAX_LINE_QUANTITY = 10_000
+#: Text printed on a receipt line: the product and unit name, or a custom amount's label.
+LINE_DESCRIPTION_MAX_LENGTH = 200
 
 UNIT_NAME_MAX_LENGTH = 60
 #: Base units in one unit of a product (a case of 24 singles is 24).
@@ -50,3 +59,10 @@ class BaseUnit(str, Enum):
     GRAM = "g"
     LITRE = "l"
     MILLILITRE = "ml"
+
+
+class SaleKind(str, Enum):
+    """A sale, or the void that reverses one (a reversal sale, never an edit)."""
+
+    SALE = "sale"
+    VOID = "void"

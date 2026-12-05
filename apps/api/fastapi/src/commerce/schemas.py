@@ -1,7 +1,7 @@
 """API shapes for commerce (never the ORM models; ADR-0025, src/commerce/AGENTS.md)."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 
 from pydantic import (
@@ -10,20 +10,25 @@ from pydantic import (
     StrictInt,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 from src.commerce.constants import (
     BARCODE_PATTERN,
     DEFAULT_STANDARD_RATE_BP,
     FAVOURITE_POSITION_MAX,
+    LINE_DESCRIPTION_MAX_LENGTH,
     MAX_AMOUNT_MINOR,
+    MAX_LINE_QUANTITY,
     MAX_RATE_BP,
+    MAX_SALE_LINES,
     MAX_UNITS_PER_UNIT,
     PRODUCT_NAME_MAX_LENGTH,
     REGISTRATION_NUMBER_MAX_LENGTH,
     UNIT_NAME_MAX_LENGTH,
     BaseUnit,
     Currency,
+    SaleKind,
 )
 from src.models import BaseModel, UtcDateTime
 from src.organisations.models import MembershipRole
@@ -177,3 +182,102 @@ class CommerceMyOrganisation(BaseModel):
 class BarcodeLookupPublic(BaseModel):
     product: ProductPublic
     unit: ProductUnitPublic
+
+
+AmountMinor = Annotated[StrictInt, Field(ge=0, le=MAX_AMOUNT_MINOR)]
+LineDescription = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=LINE_DESCRIPTION_MAX_LENGTH
+    ),
+]
+
+
+class SaleLineCreate(BaseModel):
+    """A product unit, or a custom amount with a description (exactly one of the two).
+
+    ``unit_price_minor`` is the VAT-inclusive price charged for one unit, and
+    ``vat_rate_bp`` the rate in force at the till. The receipt shows VAT only when
+    the organisation is registered and the product is not zero-rated.
+    """
+
+    product_unit_id: uuid.UUID | None = None
+    description: LineDescription | None = None
+    quantity: Annotated[StrictInt, Field(ge=1, le=MAX_LINE_QUANTITY)]
+    unit_price_minor: AmountMinor
+    vat_rate_bp: Annotated[StrictInt, Field(ge=0, le=MAX_RATE_BP)]
+
+    @model_validator(mode="after")
+    def _unit_or_description(self) -> SaleLineCreate:
+        if (self.product_unit_id is None) == (self.description is None):
+            raise ValueError(
+                "give either product_unit_id or description (a custom amount)"
+            )
+        return self
+
+
+class SaleCreate(BaseModel):
+    """A completed cash sale. ``id`` is the client's ID: a retry with the same body
+    returns the stored sale (200); a different body is refused (409 id_reused)."""
+
+    id: uuid.UUID
+    lines: Annotated[
+        list[SaleLineCreate], Field(min_length=1, max_length=MAX_SALE_LINES)
+    ]
+    #: Cash given. Must cover the total; the change is worked out by the server.
+    tendered_minor: AmountMinor
+
+
+class SaleVoidCreate(BaseModel):
+    """The client's ID for the void (a reversal sale), so a retry voids once."""
+
+    id: uuid.UUID
+
+
+class SaleLinePublic(BaseModel):
+    line_number: int
+    product_id: uuid.UUID | None
+    product_unit_id: uuid.UUID | None
+    description: str
+    #: Negative on a void's lines.
+    quantity: int
+    unit_price_minor: int
+    line_total_minor: int
+    vat_rate_bp: int
+    vat_minor: int
+
+
+class SalePublic(BaseModel):
+    """A receipt. A void carries negative amounts and names the sale it reverses."""
+
+    id: uuid.UUID
+    receipt_number: int
+    kind: SaleKind
+    voids_sale_id: uuid.UUID | None
+    #: The void that reversed this sale, if any.
+    voided_by_sale_id: uuid.UUID | None
+    currency: Currency
+    total_minor: int
+    vat_minor: int
+    tendered_minor: int
+    change_minor: int
+    sold_at: UtcDateTime
+    lines: list[SaleLinePublic]
+
+
+class SaleDayPublic(BaseModel):
+    """One Grenada calendar day of sales: a page of receipts and the day's totals.
+
+    ``total_minor`` is the net takings of the whole day (voids subtract), not of
+    the page.
+    """
+
+    date: date
+    sale_count: int
+    void_count: int
+    total_minor: int
+    vat_minor: int
+    data: list[SalePublic]
+    count: int
+    page: int
+    size: int
