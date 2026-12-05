@@ -19,9 +19,16 @@ import {
   type SalePublic,
   salePublicSchema,
 } from "@barrelsgd/api-client";
-import type { Cart, VatRule } from "@/lib/cart";
-import { toSaleBody } from "@/lib/cart";
-import { failed, invalidResponse, type Outcome } from "@/lib/problems";
+import type { VatRule } from "@/lib/cart";
+import {
+  failed,
+  invalidResponse,
+  isHttpError,
+  type Outcome,
+  type Problem,
+  problemOf,
+} from "@/lib/problems";
+import type { SaleBody } from "@/lib/sale-attempt";
 import type { ShopSession } from "@/lib/session";
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -201,43 +208,66 @@ export async function loadUnits(
   }
 }
 
-/** Records a cash sale. The same `saleId` is safe to send again. */
+/**
+ * What a sale attempt came to. Only an allow-listed HTTP refusal is "refused"
+ * (nothing was recorded); everything else leaves the sale possibly recorded.
+ */
+export type SaleOutcome =
+  | { readonly kind: "recorded"; readonly receipt: Receipt }
+  | { readonly kind: "refused"; readonly problem: Problem }
+  /** 409: the id already exists on the server. */
+  | { readonly kind: "exists" }
+  /** A 2xx whose body failed the schema: the sale was recorded but cannot be shown. */
+  | { readonly kind: "unreadable" }
+  /** Transport error, timeout, 5xx, 408 and anything else after the request left. */
+  | { readonly kind: "unknown"; readonly problem: Problem };
+
+/** HTTP statuses that mean the server refused the sale and recorded nothing. */
+const REFUSED_STATUSES = new Set([400, 401, 403, 404, 422, 429]);
+
+/** Records a cash sale from a stored body. The same body is safe to send again. */
 export async function recordSale(
   session: ShopSession,
   businessId: string,
-  input: {
-    readonly cart: Cart;
-    readonly saleId: string;
-    readonly tenderedMinor: number;
-    readonly vat: VatRule;
-  }
-): Promise<Outcome<Receipt>> {
+  body: SaleBody
+): Promise<SaleOutcome> {
   try {
     const data = await session.call(
       async () =>
         (
           await commerceOrgCreateSale({
-            body: toSaleBody(
-              input.cart,
-              input.vat,
-              input.saleId,
-              input.tenderedMinor
-            ),
+            body,
             headers: {
               ...organisation(businessId),
-              "Idempotency-Key": input.saleId,
+              "Idempotency-Key": body.id,
             },
             signal: signal(),
           })
         ).data
     );
     const parsed = salePublicSchema.safeParse(data);
-    if (!parsed.success) {
-      throw invalidResponse();
-    }
-    return { ok: true, value: parsed.data };
+    return parsed.success
+      ? { kind: "recorded", receipt: parsed.data }
+      : { kind: "unreadable" };
   } catch (error) {
-    return failed(error, "shopkeeper-sale", "till");
+    if (isHttpError(error)) {
+      if (error.status === 409) {
+        return { kind: "exists" };
+      }
+      if (REFUSED_STATUSES.has(error.status)) {
+        return {
+          kind: "refused",
+          problem: problemOf(error, "shopkeeper-sale", "till"),
+        };
+      }
+    }
+    if (error instanceof Error && error.name === "SessionEndedError") {
+      return { kind: "refused", problem: { kind: "session-ended" } };
+    }
+    return {
+      kind: "unknown",
+      problem: problemOf(error, "shopkeeper-sale", "till"),
+    };
   }
 }
 

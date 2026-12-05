@@ -29,6 +29,8 @@ const MILK_TILE = /^Milk 1L\s*XCD/u;
 const SETTLE_FIRST = /Settle the sale in progress first/u;
 const BREAD_TILE = /^Bread\s*XCD/u;
 const BOX_UNIT = /box/u;
+const CHECK_TODAY = /Check Today/u;
+const MAY_BE_RECORDED = /may already be recorded/u;
 const EACH_UNIT = /each/u;
 const SIX_PACK = /six-pack/u;
 const CHARGE_MILK = /Charge XCD 12.50/u;
@@ -55,6 +57,8 @@ const SHOP = {
   name: "Harbour Shop",
   role: "owner" as const,
 };
+const USER_ID = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
+const ATTEMPT_KEY = `shopkeeper.sale.${USER_ID}.${SHOP.id}`;
 const MILK_ID = "9f1e2d3c-4b5a-4698-8a7b-6c5d4e3f2a1b";
 const BREAD_ID = "8e0d1c2b-3a49-4587-9a6b-5c4d3e2f1a0b";
 const NOPRICE_ID = "7d6c5b4a-3948-4857-8a6b-1c2d3e4f5a6b";
@@ -181,12 +185,17 @@ function catalogueRoutes(favourites = [MILK, BREAD]) {
   };
 }
 
-function openTill() {
+function openTill(onPending?: (pending: boolean) => void) {
   const session = new ShopSession({ origin: ORIGIN, storage: null });
   session.adopt(parseLogin(loginBody({})));
   const onSwitch = vi.fn();
   const view = render(
-    <Till business={SHOP} onSwitchBusiness={onSwitch} session={session} />
+    <Till
+      business={SHOP}
+      onPending={onPending}
+      onSwitchBusiness={onSwitch}
+      session={session}
+    />
   );
   return { onSwitch, unmount: view.unmount };
 }
@@ -1131,9 +1140,7 @@ describe("a sale that may exist survives leaving the screen", () => {
     await startSale();
     await screen.findByRole("alert");
     // Only this tab's sessionStorage holds it.
-    expect(
-      window.sessionStorage.getItem(`shopkeeper.sale.${SHOP.id}`)
-    ).not.toBeNull();
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
     expect(window.localStorage.length).toBe(0);
 
     // A reload: everything in memory is gone, a new till opens.
@@ -1151,9 +1158,7 @@ describe("a sale that may exist survives leaving the screen", () => {
     const sent = await ids(spy);
     expect(sent).toHaveLength(2);
     expect(sent[0]).toBe(sent[1]);
-    expect(
-      window.sessionStorage.getItem(`shopkeeper.sale.${SHOP.id}`)
-    ).toBeNull();
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
   });
 
   it("forgets the sale when the cashier cancels it", async () => {
@@ -1170,9 +1175,7 @@ describe("a sale that may exist survives leaving the screen", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Yes, cancel this sale" })
     );
-    expect(
-      window.sessionStorage.getItem(`shopkeeper.sale.${SHOP.id}`)
-    ).toBeNull();
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
     expect(
       await screen.findByRole("button", { name: "Switch business" })
     ).toBeEnabled();
@@ -1229,5 +1232,200 @@ describe("the unit picker", () => {
       within(breadPicker).getByRole("button", { name: "Cancel" })
     );
     expect(screen.getByRole("button", { name: BREAD_TILE })).toHaveFocus();
+  });
+});
+
+describe("what counts as a definite refusal", () => {
+  async function pay() {
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+  }
+
+  it("treats a 2xx with an unreadable body as recorded and asks for a check of Today", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [DAY]: () => json(200, dayBody([], 0)),
+      [SALES]: () => json(201, { not: "a receipt" }),
+    });
+    openTill();
+    await pay();
+
+    expect(await screen.findByText(CHECK_TODAY)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Complete sale" })).toBeNull();
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Switch business" })
+    ).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open Today" }));
+    await screen.findByText("No sales yet today.");
+    await tap("Sell");
+    // Still waiting for the cashier to confirm; the basket is not emptied yet.
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "I have checked: start a new sale",
+      })
+    );
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
+    expect(await screen.findByText(NOTHING_IN_THE_BASKET_YET)).toBeVisible();
+  });
+
+  it("keeps a sale locked after a 408 and re-sends the same id", async () => {
+    let attempts = 0;
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => {
+        attempts += 1;
+        return attempts === 1
+          ? json(408, { detail: "timeout" })
+          : json(200, receipt());
+      },
+    });
+    openTill();
+    await pay();
+    expect(await screen.findByRole("alert")).toHaveTextContent(MAY_BE_RECORDED);
+    expect(screen.getByLabelText("Cash given (XCD)")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText("Sale recorded.");
+    const sent = await Promise.all(
+      spy.mock.calls
+        .filter(([r]) => r.method === "POST" && r.url.endsWith("/sales"))
+        .map(([r]) =>
+          r
+            .clone()
+            .json()
+            .then((body) => body.id)
+        )
+    );
+    expect(sent[0]).toBe(sent[1]);
+  });
+
+  it("says the sale already exists after a 409 and offers Today", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => json(409, { detail: "id_reused" }),
+    });
+    openTill();
+    await pay();
+    expect(
+      await screen.findByText("This sale already exists. Check Today.")
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Open Today" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Switch business" })
+    ).toBeDisabled();
+  });
+
+  it("re-sends the same body when the VAT setting changed in between", async () => {
+    let vatOn = true;
+    let attempts = 0;
+    const spy = routeFetch({
+      ...catalogueRoutes(),
+      [SETTINGS]: () =>
+        json(200, {
+          vat_registered: vatOn,
+          standard_rate_bp: 1500,
+          vat_registration_number: null,
+        }),
+      [SALES]: () => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw new TypeError("Failed to fetch");
+        }
+        return json(200, receipt());
+      },
+    });
+    const first = openTill();
+    await pay();
+    await screen.findByRole("alert");
+    first.unmount();
+    vatOn = false;
+    openTill();
+    await screen.findByLabelText("Cash given (XCD)");
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText("Sale recorded.");
+    const bodies = await Promise.all(
+      spy.mock.calls
+        .filter(([r]) => r.method === "POST" && r.url.endsWith("/sales"))
+        .map(([r]) => r.clone().text())
+    );
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).toBe(bodies[1]);
+    expect(JSON.parse(bodies[1] ?? "{}").lines[0].vat_rate_bp).toBe(1500);
+  });
+
+  it("tells the app a sale is pending, so sign-out waits", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    const onPending = vi.fn();
+    openTill(onPending);
+    await pay();
+    await screen.findByRole("alert");
+    expect(onPending).toHaveBeenLastCalledWith(true);
+  });
+
+  it("keeps the lock in memory when sessionStorage refuses a write", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    openTill();
+    await pay();
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText("Cash given (XCD)")).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Switch business" })
+    ).toBeDisabled();
+  });
+});
+
+describe("a stored sale", () => {
+  it("is not restored for another person and is dropped when it is not valid", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    const first = openTill();
+    await tap(MILK_1L);
+    await tap(CHARGE);
+    fireEvent.click(await screen.findByRole("button", { name: EXACT }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByRole("alert");
+    const stored = window.sessionStorage.getItem(ATTEMPT_KEY) ?? "";
+    first.unmount();
+
+    // Another person's key: this cashier sees nothing of it.
+    window.sessionStorage.clear();
+    window.sessionStorage.setItem(
+      `shopkeeper.sale.00000000-0000-4000-8000-000000000000.${SHOP.id}`,
+      stored
+    );
+    const second = openTill();
+    expect(await screen.findByText("Favourites")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Switch business" })
+    ).toBeEnabled();
+    second.unmount();
+
+    // A stored sale that breaks the server's limits is removed, not restored.
+    const broken = JSON.parse(stored);
+    broken.body.lines[0].quantity = 0;
+    window.sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify(broken));
+    openTill();
+    expect(await screen.findByText("Favourites")).toBeVisible();
+    expect(window.sessionStorage.getItem(ATTEMPT_KEY)).toBeNull();
   });
 });

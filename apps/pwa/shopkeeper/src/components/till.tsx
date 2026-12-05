@@ -2,11 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ReceiptView } from "@/components/receipt-view";
-import {
-  isAmbiguous,
-  type SaleState,
-  SellScreen,
-} from "@/components/sell-screen";
+import { type SaleState, SellScreen } from "@/components/sell-screen";
 import { TodayScreen } from "@/components/today-screen";
 import { ALERT, BUTTON } from "@/components/ui";
 import { type Cart, toSaleBody } from "@/lib/cart";
@@ -28,6 +24,8 @@ type View =
 
 interface TillProps {
   readonly business: BusinessChoice;
+  /** Told whenever a sale may exist, so sign-out can wait too. */
+  readonly onPending?: (pending: boolean) => void;
   readonly onSwitchBusiness: () => void;
   readonly session: ShopSession;
 }
@@ -36,13 +34,19 @@ interface TillProps {
  * The till for one business: Sell and Today, a receipt after each sale. The
  * basket and the sale in flight live here, so switching tabs loses neither.
  */
-export function Till({ business, onSwitchBusiness, session }: TillProps) {
+export function Till({
+  business,
+  onPending,
+  onSwitchBusiness,
+  session,
+}: TillProps) {
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   // A sale that may already exist is restored from this tab's sessionStorage, so
   // switching business or reloading cannot mint a second id for it.
   const [slot] = useState(
-    () => new AttemptSlot(browserSessionStorage(), business.id)
+    () =>
+      new AttemptSlot(browserSessionStorage(), session.userId(), business.id)
   );
   const [cart, setCart] = useState<Cart>(() =>
     slot.current?.ambiguous ? slot.current.cart : []
@@ -51,6 +55,7 @@ export function Till({ business, onSwitchBusiness, session }: TillProps) {
   const [sale, setSale] = useState<SaleState>(() => ({
     ambiguous: slot.current?.ambiguous === true,
     busy: false,
+    notice: null,
     problem: null,
   }));
   // One send at a time, whatever React has rendered yet. The send lives here, not in
@@ -63,46 +68,71 @@ export function Till({ business, onSwitchBusiness, session }: TillProps) {
     }
     sending.current = true;
     const { vat } = catalogue;
-    // An attempt left by a lost answer keeps its id (the cash and basket are locked,
-    // and the server refuses a different body under the same id).
+    // An attempt left by a possibly-recorded sale keeps its exact body, id, prices
+    // and VAT rates; the cash and basket are locked.
     const attempt = slot.current ?? {
-      id: crypto.randomUUID(),
-      signature: JSON.stringify(toSaleBody(cart, vat, "", tenderedMinor)),
       ambiguous: true,
-      cashText,
+      body: toSaleBody(cart, vat, crypto.randomUUID(), tenderedMinor),
       cart,
+      cashText,
     };
     // Marked as possibly recorded BEFORE the request leaves, until a definite answer.
     attempt.ambiguous = true;
     slot.current = attempt;
-    setSale({ ambiguous: true, busy: true, problem: null });
-    const outcome = await recordSale(session, business.id, {
-      cart: attempt.cart,
-      saleId: attempt.id,
-      tenderedMinor,
-      vat,
-    });
+    setSale({ ambiguous: true, busy: true, notice: null, problem: null });
+    const outcome = await recordSale(session, business.id, attempt.body);
     sending.current = false;
-    if (outcome.ok) {
-      slot.current = null;
-      setCart([]);
-      setSale({ ambiguous: false, busy: false, problem: null });
-      setView({ name: "receipt", receipt: outcome.value });
-      return;
+    switch (outcome.kind) {
+      case "recorded":
+        slot.current = null;
+        setCart([]);
+        setSale({ ambiguous: false, busy: false, notice: null, problem: null });
+        setView({ name: "receipt", receipt: outcome.receipt });
+        return;
+      case "refused":
+        // An allow-listed refusal: nothing was recorded, so the next try is a new sale.
+        slot.current = null;
+        setSale({
+          ambiguous: false,
+          busy: false,
+          notice: null,
+          problem: outcome.problem,
+        });
+        return;
+      case "exists":
+      case "unreadable":
+        setSale({
+          ambiguous: true,
+          busy: false,
+          notice: outcome.kind === "exists" ? "exists" : "recorded",
+          problem: null,
+        });
+        return;
+      default:
+        setSale({
+          ambiguous: true,
+          busy: false,
+          notice: null,
+          problem: outcome.problem,
+        });
     }
-    if (isAmbiguous(outcome.problem)) {
-      setSale({ ambiguous: true, busy: false, problem: outcome.problem });
-      return;
-    }
-    // A definite refusal: nothing was recorded, so the next try is a new sale.
-    slot.current = null;
-    setSale({ ambiguous: false, busy: false, problem: outcome.problem });
   }
 
   function cancelSale() {
     slot.current = null;
-    setSale({ ambiguous: false, busy: false, problem: null });
+    setSale({ ambiguous: false, busy: false, notice: null, problem: null });
   }
+
+  /** The cashier has checked Today: forget the sale and empty the basket. */
+  function confirmRecorded() {
+    cancelSale();
+    setCart([]);
+  }
+
+  useEffect(() => {
+    onPending?.(sale.ambiguous);
+    return () => onPending?.(false);
+  }, [sale.ambiguous, onPending]);
 
   const load = useCallback(async () => {
     setProblem(null);
@@ -136,8 +166,8 @@ export function Till({ business, onSwitchBusiness, session }: TillProps) {
         </button>
         {sale.ambiguous ? (
           <p className="text-pwa-muted text-sm">
-            Settle the sale in progress first: finish it or cancel it on the
-            Sell tab.
+            Settle the sale in progress first (finish it or cancel it on the
+            Sell tab) before switching business or signing out.
           </p>
         ) : null}
       </div>
@@ -189,6 +219,8 @@ export function Till({ business, onSwitchBusiness, session }: TillProps) {
           initialCash={slot.current?.cashText ?? ""}
           onCancelSale={cancelSale}
           onCart={setCart}
+          onConfirmRecorded={confirmRecorded}
+          onOpenToday={() => setView({ name: "today" })}
           onSubmit={(tendered, cashText) => void submitSale(tendered, cashText)}
           sale={sale}
           session={session}

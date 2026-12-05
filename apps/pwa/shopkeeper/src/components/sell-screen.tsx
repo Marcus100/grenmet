@@ -36,6 +36,8 @@ export interface SaleState {
   /** True from the moment the sale is sent until a definite answer: the sale may exist. */
   readonly ambiguous: boolean;
   readonly busy: boolean;
+  /** The sale exists on the server but cannot be shown: the cashier checks Today, then confirms. */
+  readonly notice: "exists" | "recorded" | null;
   readonly problem: Problem | null;
 }
 
@@ -47,18 +49,16 @@ interface SellScreenProps {
   readonly initialCash: string;
   readonly onCancelSale: () => void;
   readonly onCart: (next: Cart) => void;
+  readonly onConfirmRecorded: () => void;
+  readonly onOpenToday: () => void;
   readonly onSubmit: (tenderedMinor: number, cashText: string) => void;
   readonly sale: SaleState;
   readonly session: ShopSession;
 }
 
-/** The words for a failed sale. A lost answer says what a second tap does. */
-export function isAmbiguous(problem: Problem): boolean {
-  return problem.kind === "no-signal" || problem.kind === "unavailable";
-}
-
-function saleProblemMessage(problem: Problem): string {
-  if (isAmbiguous(problem)) {
+/** The words for a failed sale. While it may exist, a second tap re-sends the same sale. */
+function saleProblemMessage(problem: Problem, mayExist: boolean): string {
+  if (mayExist) {
     return "The answer did not arrive. The sale may already be recorded. Tap Complete sale again: it will not charge twice.";
   }
   return problemMessage(problem);
@@ -95,7 +95,9 @@ export function SellScreen({
   catalogue,
   initialCash,
   onCancelSale,
+  onConfirmRecorded,
   onCart,
+  onOpenToday,
   onSubmit,
   sale,
   session,
@@ -192,6 +194,11 @@ export function SellScreen({
           onCancelSale();
           setPaying(false);
         }}
+        onConfirmRecorded={() => {
+          onConfirmRecorded();
+          setPaying(false);
+        }}
+        onOpenToday={onOpenToday}
         onSubmit={onSubmit}
         sale={sale}
       />
@@ -527,6 +534,8 @@ interface PayPanelProps {
   readonly initialCash: string;
   readonly onBack: () => void;
   readonly onCancelSale: () => void;
+  readonly onConfirmRecorded: () => void;
+  readonly onOpenToday: () => void;
   readonly onSubmit: (tenderedMinor: number, cashText: string) => void;
   readonly sale: SaleState;
 }
@@ -537,6 +546,8 @@ function PayPanel({
   initialCash,
   onBack,
   onCancelSale,
+  onConfirmRecorded,
+  onOpenToday,
   onSubmit,
   sale,
 }: PayPanelProps) {
@@ -558,6 +569,35 @@ function PayPanel({
   function cancelSale() {
     setCancelling(false);
     onCancelSale();
+  }
+
+  if (sale.notice) {
+    return (
+      <section aria-labelledby="pay-title" className="flex flex-col gap-4">
+        <h2 className="text-2xl font-semibold tracking-tight" id="pay-title">
+          Sale recorded
+        </h2>
+        <p className={NOTICE} role="status">
+          {sale.notice === "exists"
+            ? "This sale already exists. Check Today."
+            : "This sale was recorded. Check Today."}
+        </p>
+        <button
+          className={`${BUTTON} w-full`}
+          onClick={onOpenToday}
+          type="button"
+        >
+          Open Today
+        </button>
+        <button
+          className={`${BUTTON_QUIET} w-full`}
+          onClick={onConfirmRecorded}
+          type="button"
+        >
+          I have checked: start a new sale
+        </button>
+      </section>
+    );
   }
 
   return (
@@ -596,7 +636,7 @@ function PayPanel({
       </p>
       {problem ? (
         <p className={ALERT} role="alert">
-          {saleProblemMessage(problem)}
+          {saleProblemMessage(problem, locked)}
         </p>
       ) : null}
       <button

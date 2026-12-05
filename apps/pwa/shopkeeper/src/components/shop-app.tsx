@@ -40,6 +40,8 @@ export function ShopApp() {
   // session is read only after mount, so no stored value reaches the server render.
   const [screen, setScreen] = useState<Screen>({ name: "checking" });
   const [session, setSession] = useState<ShopSession | null>(null);
+  // True while a sale may exist on the server: signing out waits until it is settled.
+  const [salePending, setSalePending] = useState(false);
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -84,7 +86,8 @@ export function ShopApp() {
         <p className="text-lg font-semibold">Shop Keeper</p>
         {screen.name === "businesses" || screen.name === "till" ? (
           <button
-            className="text-pwa-accent min-h-11 font-semibold"
+            className="text-pwa-accent min-h-11 font-semibold disabled:opacity-60"
+            disabled={salePending}
             onClick={signOut}
             type="button"
           >
@@ -127,6 +130,7 @@ export function ShopApp() {
         <Till
           business={screen.business}
           key={screen.business.id}
+          onPending={setSalePending}
           onSwitchBusiness={() =>
             void openBusinesses(session, setScreen, false)
           }

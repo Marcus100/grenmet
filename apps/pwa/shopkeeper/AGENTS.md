@@ -36,14 +36,18 @@ steps). Lane spec: `docs/design/shopkeeper.md` (Plain brand). Decision record:
     sent per line exactly as the server derives it (`vatRateBp`).
   - **No double sale:** a sale has a client id (also sent as `Idempotency-Key`), one send at a time
     (a ref guard in `Till`, which owns the send so a tab switch cannot lose its answer; a success
-    that lands on Today opens the receipt). The attempt (id, basket, cash, `ambiguous` flag,
-    `src/lib/sale-attempt.ts`) is marked possibly-recorded BEFORE the request leaves and cleared only
-    on a definite answer (success, or a 4xx refusal). It is kept in this tab's `sessionStorage` under
-    `shopkeeper.sale.<business id>`, so a tab switch, **Switch business** or a full reload restores
-    the same locked cash step (cash, quick amounts and basket locked, Complete sale re-sends the
-    same id; "Cancel this sale" asks the cashier to check Today first). While an attempt is
-    possibly-recorded, Switch business is disabled with a "settle the sale first" note. Sign-out does
-    not clear it (the sale may exist): the next sign-in to that business in this tab finds it.
+    that lands on Today opens the receipt). The attempt (the exact request body with its id, prices
+    and VAT rates, the basket, the cash text, an `ambiguous` flag; `src/lib/sale-attempt.ts`) is marked
+    possibly-recorded BEFORE the request leaves and re-sent byte-identical, whatever settings change.
+    Only an allow-list of real refusals (400, 401, 403, 404, 422, 429) clears it. Everything else
+    stays locked: transport errors, timeouts, 5xx, 408, 425, 3xx; a 409 ("already exists") and a 2xx
+    whose body fails the schema ("This sale was recorded. Check Today.") offer Open Today and clear the
+    basket only after the cashier confirms. The attempt lives in this tab's `sessionStorage` under
+    `shopkeeper.sale.<user id>.<business id>`, validated on restore with the generated `saleCreateSchema`
+    plus basket limits (invalid: key removed). A tab switch, a reload or a lost write to storage keeps
+    the same locked cash step (cash, quick amounts and basket locked, Complete sale re-sends the same
+    body; "Cancel this sale" asks the cashier to check Today first). While an attempt may exist,
+    **Switch business** and **Sign out** are disabled with a "settle the sale first" note.
   - **Receipt** (`receipt-view.tsx`): shows the server's receipt as sent; "Share receipt" uses
     the system share sheet only where `navigator.share` exists.
   - **Today** (`today-screen.tsx`): net takings and counts from `GET /commerce/org/sales`

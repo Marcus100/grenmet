@@ -72,6 +72,7 @@ export class ShopSession {
   private token: string | null;
   private access: AccessToken | null = null;
   private email: string | null = null;
+  private user: string | null = null;
   private pending: Promise<void> | null = null;
   /** Set when a refresh answer was lost; cleared on a good answer or sign-out. */
   private refreshMayBeLost = false;
@@ -129,6 +130,11 @@ export class ShopSession {
     }
   }
 
+  /** The signed-in person's id, known once a sign-in or refresh answered. */
+  userId(): string | null {
+    return this.user;
+  }
+
   chooseBusiness(organisationId: string): void {
     try {
       this.storage?.setItem(BUSINESS_STORAGE_KEY, organisationId);
@@ -145,6 +151,7 @@ export class ShopSession {
       expiresAt: Date.parse(login.access_token_expires_at),
     };
     this.email = login.user.email;
+    this.user = login.user.id;
     this.refreshMayBeLost = false;
     try {
       this.storage?.setItem(SESSION_STORAGE_KEY, login.session_token);
@@ -276,6 +283,7 @@ export class ShopSession {
     this.token = null;
     this.access = null;
     this.email = null;
+    this.user = null;
     this.pending = null;
     this.refreshMayBeLost = false;
     try {
