@@ -9,15 +9,19 @@ Rules (owner decision, 4 Dec 2026):
 * The first choice is free. One self-serve change is allowed within 14 days of the
   first choice; after that only an administrator holding ``user.username.change``
   can change it, through an audited route.
-* An old name is held for 90 days so nobody else can take it (``held_username``,
-  deleted with the account).
+* An old name is held for 90 days so nobody else can take it (``held_username``).
+* A deleted account's name, and the names it still held, stay unavailable to everyone
+  for 90 days from the deletion (#2685). Only a keyed hash and an expiry rounded up
+  to the end of a UTC day are kept (``deleted_username_hold``): no user id, no name.
+  The refusal is the ordinary "isn't available" 409. The daily retention purge
+  removes expired holds of both kinds.
 
 Invariants: ``choose_own`` and ``admin_change`` lock the account row and re-read the
 state; ``require_creatable`` guards every create path (only the first-superuser seed
 passes ``bootstrap=True``); the support route (``user.username.change`` plus step-up)
 refuses the caller's own account and a superuser unless the caller is one; audit rows
 mark the names sensitive; ``update_user`` and ``PATCH /auth/users/me`` refuse a rename.
-Tests: ``tests/auth/test_usernames.py``.
+Tests: ``tests/auth/test_usernames.py``, ``tests/auth/test_deleted_username_hold.py``.
 
 Accounts that exist already, and every new sign-up, have ``username_chosen_at`` null:
 they keep their name and have one free choice. The server decides; the web app only
@@ -39,9 +43,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit
 from src.auth import placeholders
-from src.auth.models import HeldUsername, User
+from src.auth.models import DeletedUsernameHold, HeldUsername, User
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
+from src.utils.email_hash import hash_username
 
 MIN_LENGTH = 3
 MAX_LENGTH = 30
@@ -258,15 +263,37 @@ async def _held_by_other(
     return set(rows)
 
 
+async def _held_after_deletion(
+    session: AsyncSession, names: set[str], *, now: datetime
+) -> set[str]:
+    """Names a deleted account left behind (#2685). Held from everyone: the row has no
+    owner, so not even a new account with the deleted person's email gets it back."""
+    by_hash = {hash_username(name): name for name in names}
+    rows = await session.scalars(
+        select(DeletedUsernameHold.name_hash).where(
+            DeletedUsernameHold.name_hash.in_(by_hash),
+            DeletedUsernameHold.held_until > now,
+        )
+    )
+    return {by_hash[name_hash] for name_hash in rows}
+
+
 async def unavailable_names(
     session: AsyncSession, names: set[str], *, user_id: uuid.UUID, now: datetime
 ) -> set[str]:
-    """The subset of ``names`` (lower-case) another account uses or is holding."""
+    """The subset of ``names`` (lower-case) another account uses or is holding, or a
+    deleted account left behind.
+
+    The order matters. A deletion moves a name from the account (and its held names)
+    to ``deleted_username_hold`` in one transaction, and each query here sees what is
+    committed when it runs. Reading the deleted holds last means a deletion that
+    commits between the queries is still seen: the name is never free in between.
+    """
     if not names:
         return set()
-    return await _taken_by_other(session, names, user_id=user_id) | (
-        await _held_by_other(session, names, user_id=user_id, now=now)
-    )
+    taken = await _taken_by_other(session, names, user_id=user_id)
+    held = await _held_by_other(session, names, user_id=user_id, now=now)
+    return taken | held | await _held_after_deletion(session, names, now=now)
 
 
 async def _require_available(
@@ -309,6 +336,56 @@ async def _hold_old_name(
         .on_conflict_do_update(
             index_elements=["username_lower"],
             set_={"user_id": user_id, "held_until": held_until, "created_at": now},
+        )
+    )
+
+
+def deleted_hold_until(now: datetime) -> datetime:
+    """90 days from ``now``, rounded up to the next UTC midnight. The whole-day value
+    cannot be matched to the time of one deletion in the audit trail; the hold lasts
+    between 90 and 91 days."""
+    end = now + timedelta(days=HOLD_DAYS)
+    return datetime(end.year, end.month, end.day) + timedelta(days=1)
+
+
+async def hold_for_deleted_account(
+    session: AsyncSession, *, user: User, now: datetime
+) -> None:
+    """Keep a deleted account's names unavailable for 90 days (#2685).
+
+    Call inside the deletion's transaction, before the username becomes the
+    placeholder. The current name and every name the account still holds get a fresh
+    90 days from the deletion (the stricter of that and the old hold's own expiry),
+    as rows that carry no user id and no readable name. The account's
+    ``held_username`` rows are removed, so nothing links those names to it.
+    """
+    released = await session.execute(
+        delete(HeldUsername)
+        .where(HeldUsername.user_id == user.id)
+        .returning(HeldUsername.username_lower, HeldUsername.held_until)
+    )
+    names = {name for name, held_until in released.all() if held_until > now}
+    names.add(user.username.lower())
+    names = {name for name in names if not placeholders.is_placeholder_username(name)}
+    if not names:
+        return
+    held_until = deleted_hold_until(now)
+    statement = pg_insert(DeletedUsernameHold).values(
+        [
+            {"name_hash": name_hash, "held_until": held_until}
+            # Sorted, so two deletions writing the same rows lock them in one order.
+            for name_hash in sorted(hash_username(name) for name in names)
+        ]
+    )
+    # An expired row for the same name may remain until the purge: keep the later date.
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=["name_hash"],
+            set_={
+                "held_until": func.greatest(
+                    DeletedUsernameHold.held_until, statement.excluded.held_until
+                )
+            },
         )
     )
 
