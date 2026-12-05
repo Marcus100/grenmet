@@ -58,13 +58,35 @@ test("db keeps at least 512m and its OOM protection", () => {
   assert.match(db, /oom_score_adj: -900/u);
 });
 
-test("Node web apps cap their heap below the container limit", () => {
+test("Node web apps and the CMS cap their heap at most 75% of the limit", () => {
+  const checked = [];
   for (const [name, body] of services()) {
-    if (!name.startsWith("web-") || name === "web-cms") {
+    if (!(name.startsWith("web-") || name === "cms-migrate")) {
       continue;
     }
     const heap = HEAP.exec(body);
     assert.ok(heap, `${name} has no NODE_OPTIONS heap cap`);
-    assert.ok(Number(heap[1]) < limitMiB(body), `${name} heap >= limit`);
+    const limit = limitMiB(body);
+    assert.ok(
+      Number(heap[1]) * 4 <= limit * 3,
+      `${name} heap ${heap[1]} MiB is over 75% of its ${limit} MiB limit`
+    );
+    checked.push(name);
   }
+  assert.ok(checked.includes("web-cms"), "web-cms heap not checked");
+  assert.ok(checked.includes("cms-migrate"), "cms-migrate heap not checked");
+});
+
+test("cms-migrate gets a larger heap than web-cms", () => {
+  const all = services();
+  const heapOf = (name) => Number(HEAP.exec(all.get(name))[1]);
+  assert.equal(heapOf("cms-migrate"), 384);
+  assert.equal(heapOf("web-cms"), 256);
+});
+
+test("redis caps memory without evicting queue data", () => {
+  const redis = services().get("redis");
+  assert.match(redis, /--maxmemory 96mb/u);
+  assert.match(redis, /--maxmemory-policy noeviction/u);
+  assert.match(redis, /--appendonly yes/u);
 });

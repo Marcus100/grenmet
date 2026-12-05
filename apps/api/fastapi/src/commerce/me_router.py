@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends
 from fastapi.security import HTTPAuthorizationCredentials
 
 from src.commerce import schemas, service
-from src.commerce.constants import SHOPKEEPER_APP
+from src.commerce.constants import COMMERCE_APPS
 from src.dependencies import SessionDep, TokenDep
 from src.openapi_responses import AUTHENTICATED
 from src.organisations.dependencies import resolve_org_caller
@@ -25,13 +25,13 @@ router = APIRouter(prefix="/commerce/me", tags=["commerce"])
 @dataclass(frozen=True)
 class ShopCaller:
     user_id: uuid.UUID
-    #: ``shopkeeper`` for an app session, ``None`` for an account session.
+    #: ``shopkeeper`` or ``salesbus`` for an app session, ``None`` for an account session.
     app_key: str | None
 
 
 async def _shop_caller(session: SessionDep, token: TokenDep) -> ShopCaller:
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
-    user, app_key = await resolve_org_caller(session, credentials, SHOPKEEPER_APP)
+    user, app_key = await resolve_org_caller(session, credentials, COMMERCE_APPS)
     return ShopCaller(user_id=user.id, app_key=app_key)
 
 

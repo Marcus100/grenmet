@@ -221,6 +221,8 @@ function SaleDetail({
     slot.current ? { ...IDLE_VOID, locked: true, checking: true } : IDLE_VOID
   );
   const working = useRef(false);
+  // Why the server refused the void (403 or 409), shown once a check has answered.
+  const refusal = useRef<Problem | null>(null);
   // The parent passes a new function each render; the checks must not re-run for that.
   const finished = useRef(onVoided);
   finished.current = onVoided;
@@ -247,7 +249,7 @@ function SaleDetail({
       slot.current = null;
       finished.current();
     } else if (outcome.kind === "ok") {
-      setState({ ...IDLE_VOID, absent: true });
+      setState({ ...IDLE_VOID, absent: true, problem: refusal.current });
     } else if (outcome.kind === "http" && outcome.status === 404) {
       slot.current = null;
       setState({ ...IDLE_VOID, problem: { kind: "not-found" } });
@@ -289,6 +291,11 @@ function SaleDetail({
       voidId: slot.current.voidId,
     });
     working.current = false;
+    refusal.current =
+      outcome.kind === "http" &&
+      (outcome.status === 403 || outcome.status === 409)
+        ? outcome.problem
+        : null;
     if (outcome.kind === "ok") {
       slot.current = null;
       finished.current();
@@ -309,6 +316,7 @@ function SaleDetail({
 
   function forget() {
     slot.current = null;
+    refusal.current = null;
     setLeaving(false);
     setConfirming(false);
     setState(IDLE_VOID);

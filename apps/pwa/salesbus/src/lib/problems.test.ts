@@ -1,0 +1,94 @@
+// @vitest-environment jsdom
+
+import { ERROR_REPORT_EVENT } from "@barrelsgd/pwa-kit/lib/report-error";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { invalidResponse, problemMessage, problemOf } from "@/lib/problems";
+
+function httpError(status: number, retryAfter?: string): Error {
+  const error = new Error("http");
+  error.name = "ResponseError";
+  Object.assign(error, {
+    status,
+    response: new Response(null, {
+      status,
+      headers: retryAfter ? { "Retry-After": retryAfter } : {},
+    }),
+  });
+  return error;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("problemOf", () => {
+  it("maps each status to one plain kind", () => {
+    expect(problemOf(httpError(400), "t")).toEqual({ kind: "wrong-code" });
+    expect(problemOf(httpError(401), "t")).toEqual({ kind: "session-ended" });
+    expect(problemOf(httpError(403), "t")).toEqual({ kind: "forbidden" });
+    expect(problemOf(httpError(404), "t")).toEqual({ kind: "not-found" });
+    expect(problemOf(httpError(409), "t")).toEqual({ kind: "conflict" });
+    expect(problemOf(httpError(422), "t")).toEqual({ kind: "invalid" });
+  });
+
+  it("reads Retry-After, bounded, with a default", () => {
+    expect(problemOf(httpError(429, "30"), "t")).toEqual({
+      kind: "rate-limited",
+      retryAfterSeconds: 30,
+    });
+    expect(problemOf(httpError(429), "t")).toEqual({
+      kind: "rate-limited",
+      retryAfterSeconds: 60,
+    });
+    expect(problemOf(httpError(429, "99999"), "t")).toEqual({
+      kind: "rate-limited",
+      retryAfterSeconds: 3600,
+    });
+  });
+
+  it("treats no answer as no signal", () => {
+    expect(problemOf(new TypeError("fetch failed"), "t")).toEqual({
+      kind: "no-signal",
+    });
+  });
+
+  it("reports an unexpected error and shows a plain failure", () => {
+    const seen: unknown[] = [];
+    const listener = (event: Event) => seen.push(event);
+    window.addEventListener(ERROR_REPORT_EVENT, listener);
+    try {
+      expect(problemOf(new Error("boom"), "salesbus-test")).toEqual({
+        kind: "failed",
+      });
+      expect(seen).toHaveLength(1);
+    } finally {
+      window.removeEventListener(ERROR_REPORT_EVENT, listener);
+    }
+  });
+
+  it("does not report a response that did not match the schema", () => {
+    const seen: unknown[] = [];
+    const listener = (event: Event) => seen.push(event);
+    window.addEventListener(ERROR_REPORT_EVENT, listener);
+    try {
+      expect(problemOf(invalidResponse(), "t")).toEqual({ kind: "failed" });
+      expect(seen).toHaveLength(0);
+    } finally {
+      window.removeEventListener(ERROR_REPORT_EVENT, listener);
+    }
+  });
+});
+
+describe("problemMessage", () => {
+  it("states the wait in seconds for a rate limit", () => {
+    expect(
+      problemMessage({ kind: "rate-limited", retryAfterSeconds: 45 })
+    ).toBe("Too many tries. Try again in 45 seconds.");
+  });
+
+  it("never shows a raw error", () => {
+    expect(problemMessage({ kind: "failed" })).toBe(
+      "Something went wrong. Try again."
+    );
+  });
+});

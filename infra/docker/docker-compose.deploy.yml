@@ -269,6 +269,9 @@ services:
       # Shop Keeper till app (ADR-0063, browser-only): shopkeeper.barrels.gd in
       # production, shopkeeper.staging.barrels.gd on staging.
       SHOPKEEPER_APP_URL: https://shopkeeper.${BASE_DOMAIN}
+      # Salesbus van-sales app (ADR-0063, #2670): salesbus.barrels.gd in production,
+      # salesbus.staging.barrels.gd on staging.
+      SALESBUS_APP_URL: https://salesbus.${BASE_DOMAIN}
       RESEND_API_KEY: ${RESEND_API_KEY}
       # Optional integrations (2026-10-18); empty values fall back to defaults.
       MBIA_CONTACT_RECIPIENT: ${MBIA_CONTACT_RECIPIENT:-}
@@ -381,7 +384,7 @@ services:
     mem_limit: 128m
     mem_reservation: 32m
     restart: always
-    command: redis-server --appendonly yes --appendfsync everysec --save 60 1 --loglevel warning
+    command: redis-server --appendonly yes --appendfsync everysec --save 60 1 --loglevel warning --maxmemory 96mb --maxmemory-policy noeviction
     volumes:
       - redis-data:/data
     healthcheck:
@@ -569,9 +572,9 @@ services:
     mem_limit: 512m
     restart: "no"
     environment: &cms-environment
-      # Heap cap below mem_limit so Node fails with a clear heap error, not a kernel kill.
-      # Shared with web-cms (384m limit), so the cap fits both.
-      NODE_OPTIONS: --max-old-space-size=256
+      # Heap cap at 75% of mem_limit so Node fails with a clear heap error, not a kernel kill.
+      # Migrations need more heap than the server; web-cms overrides this to 256.
+      NODE_OPTIONS: --max-old-space-size=384
       # Public settings read at run time (issue #1019): one image serves every environment.
       # Shared with web-cms through the cms-environment anchor.
       NEXT_PUBLIC_SITE_URL: https://cms.${BASE_DOMAIN}
@@ -608,7 +611,12 @@ services:
     mem_limit: 384m
     mem_reservation: 160m
     restart: always
-    environment: *cms-environment
+    environment:
+      <<: *cms-environment
+      # Heap cap below mem_limit (384m) so Node fails with a clear heap error, not a kernel kill.
+      NODE_OPTIONS: --max-old-space-size=256
+      # Repeated from the anchor so the internal-API guardrail sees it on web-cms.
+      AUTH_API_URL: http://api:8000
     volumes:
       - cms-media:/app/media
     depends_on:
@@ -683,7 +691,7 @@ services:
       # lands back in it instead of on this app's home page. Each one must match its
       # entry in the api service. scripts/production/auth-return-origins.test.mjs
       # checks the two lists agree. EXTRA_RETURN_HOSTS, if set, must start with a comma.
-      AUTH_ALLOWED_RETURN_HOSTS: https://account.${BASE_DOMAIN},https://admin.${BASE_DOMAIN},https://bookings.${BASE_DOMAIN},https://cap.${BASE_DOMAIN},https://cms.${BASE_DOMAIN},https://gmsdash.${BASE_DOMAIN},https://scan.${BASE_DOMAIN},https://shopkeeper.${BASE_DOMAIN}${EXTRA_RETURN_HOSTS:-}
+      AUTH_ALLOWED_RETURN_HOSTS: https://account.${BASE_DOMAIN},https://admin.${BASE_DOMAIN},https://bookings.${BASE_DOMAIN},https://cap.${BASE_DOMAIN},https://cms.${BASE_DOMAIN},https://gmsdash.${BASE_DOMAIN},https://scan.${BASE_DOMAIN},https://shopkeeper.${BASE_DOMAIN},https://salesbus.${BASE_DOMAIN}${EXTRA_RETURN_HOSTS:-}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.web-auth${ROUTER_SUFFIX}.rule=Host(`auth.${BASE_DOMAIN}`)"
@@ -807,7 +815,7 @@ services:
   web-docs:
     logging: *bounded-logging
     image: ghcr.io/${GHCR_OWNER}/barrelsgd-web-docs:${WEB_TAG}
-    mem_limit: 128m
+    mem_limit: 160m
     mem_reservation: 16m
     restart: always
     healthcheck:

@@ -31,6 +31,7 @@ from src.commerce.salesbus.exceptions import (
     RouteNameTakenError,
     RouteNotFoundError,
     RunNotFoundError,
+    RunTakenError,
     StopAlreadyVisitedError,
     StopNotFoundError,
 )
@@ -258,11 +259,13 @@ async def start_run(
     organisation_id: str,
     actor_id: uuid.UUID,
     route_id: uuid.UUID,
+    own_runs_only: bool = False,
 ) -> tuple[RunRow, bool]:
     """Starts today's run of a route. Returns ``(run, created)``.
 
     A route has one run per Grenada date: starting it again returns that run
-    (``created`` False), whoever started it.
+    (``created`` False), whoever started it. With ``own_runs_only`` (a driver
+    without the office key) another driver's run is ``RunTakenError``, not shown.
     """
     await _get_route(session, organisation_id=organisation_id, route_id=route_id)
     today = local_today(GRENADA)
@@ -299,27 +302,42 @@ async def start_run(
             return await _run_row(
                 session, organisation_id=organisation_id, run=run
             ), True
+    if own_runs_only and existing.driver_user_id != actor_id:
+        raise RunTakenError()
     return await _run_row(session, organisation_id=organisation_id, run=existing), False
 
 
 async def _get_run(
-    session: AsyncSession, *, organisation_id: str, run_id: uuid.UUID
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    run_id: uuid.UUID,
+    driver_id: uuid.UUID | None = None,
 ) -> SalesbusRun:
-    run = await session.scalar(
-        select(SalesbusRun).where(
-            SalesbusRun.id == run_id,
-            SalesbusRun.organisation_id == organisation_id,
-        )
-    )
+    """The run, or 404. With ``driver_id`` (a driver without the office key) only a
+    run assigned to that person is found; another driver's run is a 404 too."""
+    conditions = [
+        SalesbusRun.id == run_id,
+        SalesbusRun.organisation_id == organisation_id,
+    ]
+    if driver_id is not None:
+        conditions.append(SalesbusRun.driver_user_id == driver_id)
+    run = await session.scalar(select(SalesbusRun).where(*conditions))
     if run is None:
         raise RunNotFoundError()
     return run
 
 
 async def get_run(
-    session: AsyncSession, *, organisation_id: str, run_id: uuid.UUID
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    run_id: uuid.UUID,
+    driver_id: uuid.UUID | None = None,
 ) -> RunRow:
-    run = await _get_run(session, organisation_id=organisation_id, run_id=run_id)
+    run = await _get_run(
+        session, organisation_id=organisation_id, run_id=run_id, driver_id=driver_id
+    )
     return await _run_row(session, organisation_id=organisation_id, run=run)
 
 
@@ -329,11 +347,14 @@ async def list_runs(
     organisation_id: str,
     run_date: date | None,
     page: PaginationParams,
+    driver_id: uuid.UUID | None = None,
 ) -> tuple[list[RunRow], int]:
     """Runs newest date first, each with its route, stops and visited stops."""
     conditions = [SalesbusRun.organisation_id == organisation_id]
     if run_date is not None:
         conditions.append(SalesbusRun.run_date == run_date)
+    if driver_id is not None:
+        conditions.append(SalesbusRun.driver_user_id == driver_id)
     total = await session.scalar(select(func.count()).where(*conditions)) or 0
     rows = (
         await session.execute(
@@ -463,13 +484,16 @@ async def record_visit(
     actor_id: uuid.UUID,
     run_id: uuid.UUID,
     payload: schemas.SalesbusVisitCreate,
+    driver_id: uuid.UUID | None = None,
 ) -> tuple[VisitRow, bool]:
     """Records a visit. Returns ``(visit, created)``; ``created`` is False on a repeat.
 
     The same client ID with the same body (and run) returns the stored visit. A
     different body, or an ID used anywhere else, is ``id_reused`` without saying which.
     """
-    run = await _get_run(session, organisation_id=organisation_id, run_id=run_id)
+    run = await _get_run(
+        session, organisation_id=organisation_id, run_id=run_id, driver_id=driver_id
+    )
     request_hash = _request_hash(run_id, payload)
     existing = await session.scalar(
         select(SalesbusVisit).where(
@@ -561,9 +585,15 @@ async def record_visit(
 
 
 async def list_visits(
-    session: AsyncSession, *, organisation_id: str, run_id: uuid.UUID
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    run_id: uuid.UUID,
+    driver_id: uuid.UUID | None = None,
 ) -> list[VisitRow]:
-    await _get_run(session, organisation_id=organisation_id, run_id=run_id)
+    await _get_run(
+        session, organisation_id=organisation_id, run_id=run_id, driver_id=driver_id
+    )
     visits = list(
         (
             await session.scalars(
@@ -595,10 +625,16 @@ async def list_visits(
 
 
 async def run_summary(
-    session: AsyncSession, *, organisation_id: str, run_id: uuid.UUID
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    run_id: uuid.UUID,
+    driver_id: uuid.UUID | None = None,
 ) -> RunSummary:
     """Totals of a run, computed in SQL from its visits and lines."""
-    run = await _get_run(session, organisation_id=organisation_id, run_id=run_id)
+    run = await _get_run(
+        session, organisation_id=organisation_id, run_id=run_id, driver_id=driver_id
+    )
     stops_total = (
         await session.scalar(
             select(func.count()).where(

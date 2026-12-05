@@ -86,6 +86,7 @@ export const APP_AUTH_KEYS: Readonly<Partial<Record<PublicAppId, string>>> = {
   printix: "printix",
   bookings: "bookings",
   "shop-keeper": "shopkeeper",
+  salesbus: "salesbus",
   weather: "weather",
   hr: "hr",
   account: "account",

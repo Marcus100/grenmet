@@ -1,0 +1,22 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// The driver's day on a phone, with the API answered by the test (page.route), so
+// it needs no backend. The dev server is started with a local API address (plain
+// http is allowed on this machine only; src/env.ts). A running server on :3030 is
+// reused unless CI.
+const API = "http://localhost:3099";
+
+export default defineConfig({
+  testDir: "./e2e",
+  timeout: 120_000,
+  expect: { timeout: 15_000 },
+  use: { baseURL: "http://localhost:3030", trace: "off" },
+  webServer: {
+    command: "pnpm dev",
+    url: "http://localhost:3030",
+    env: { NEXT_PUBLIC_API_URL: API },
+    reuseExistingServer: !process.env.CI,
+    timeout: 180_000,
+  },
+  projects: [{ name: "phone", use: { ...devices["Pixel 7"] } }],
+});

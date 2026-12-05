@@ -88674,10 +88674,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -88759,10 +88759,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           },
           {
             "name": "Idempotency-Key",
@@ -88905,10 +88905,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -89000,10 +89000,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "requestBody": {
@@ -89107,10 +89107,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           },
           {
             "name": "Idempotency-Key",
@@ -89279,10 +89279,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -89376,10 +89376,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "requestBody": {
@@ -89481,10 +89481,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -89596,10 +89596,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -89693,10 +89693,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           },
           {
             "name": "Idempotency-Key",
@@ -89868,10 +89868,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -89967,10 +89967,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -90054,10 +90054,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -90139,10 +90139,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "requestBody": {
@@ -90236,10 +90236,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           },
           {
             "name": "Idempotency-Key",
@@ -90420,10 +90420,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -90517,10 +90517,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -90614,10 +90614,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           },
           {
             "name": "Idempotency-Key",
@@ -90814,10 +90814,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           },
           {
             "name": "Idempotency-Key",
@@ -90976,10 +90976,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -91063,10 +91063,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "requestBody": {
@@ -91228,10 +91228,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -91325,10 +91325,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -91422,10 +91422,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "requestBody": {
@@ -91550,10 +91550,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
@@ -91651,10 +91651,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the Shop Keeper app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account, Shop Keeper or Salesbus."
           }
         ],
         "responses": {
