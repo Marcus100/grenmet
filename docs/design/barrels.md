@@ -103,3 +103,12 @@ Below 22.5rem (360 px) the second row uses the 14 px body size so its three
 links share one row. From 36rem the header is the usual single row. Below
 640 px the page starts 16 px under the header (the desktop top padding is three
 heading lines) and the hero's eyebrow, heading and lead sit 12 px apart.
+
+**Phone store page (#2695).** Below 640 px sections sit one 32 px step apart
+(72 px from 640 px), and the featured card is a compact row at the app-row
+padding (16 px): the app tile on the left, the app's name and summary on the
+right, then the action, 44 px tall, on its own line. The headline ("Know before
+you step outside") is not drawn on phones; it stays in the page for screen
+readers. With the cookie card open, a 390 by 844 px screen shows the page
+heading and the whole featured card. From 640 px the featured card is the full
+card: tile, name, headline, summary, action.

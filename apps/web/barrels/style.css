@@ -625,6 +625,10 @@ body:has(.privacy-open:not([hidden])) {
   main {
     padding-top: var(--line-height-caption);
   }
+  /* Sections follow one 32px step apart instead of two heading lines. */
+  .section {
+    margin-top: var(--line-height-heading-base);
+  }
   /* The hero's lines sit one gap apart instead of a gap plus two margins. */
   .hero {
     gap: var(--font-size-caption);
@@ -954,5 +958,37 @@ body:has(.privacy-open:not([hidden])) {
   }
   .soon-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* Phones, below 640px (#2695): the featured card is a compact row, so a whole
+   app card fits the first screen. The tile sits left of the app's name and
+   summary, with the action beneath, at the app-row padding. The headline stays
+   in the page for screen readers but is not drawn. It follows the store rules
+   above so it wins at equal specificity. */
+@media not all and (min-width: 640px) {
+  .featured-card {
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 var(--line-height-caption);
+    padding: var(--line-height-caption);
+  }
+  .featured-card .app-tile {
+    grid-row: span 2;
+  }
+  .featured-card h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+  .featured-card .actions {
+    grid-column: 1 / -1;
+    margin-top: var(--font-size-caption);
+  }
+  .featured-card .button-link {
+    min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
+    padding-block: var(--font-size-micro);
   }
 }

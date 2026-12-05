@@ -521,6 +521,7 @@ test("unknown paths get a real not-found page, not the homepage", () => {
 // The store home is built from the shared app catalogue (#2475).
 const {
   EMPTY_MESSAGE,
+  FEATURED,
   NOTIFY_HREF,
   SELF_ID,
   assertStoreCatalogue,
@@ -2265,6 +2266,77 @@ test("phones drop the empty band under the header and the hero's doubled gaps", 
       tokens
     ),
     0
+  );
+});
+
+test("phones space sections one 32px step apart", () => {
+  const tokens = read("tokens.css");
+  const rules = cssRules(read("style.css"));
+  const wide = pixels(declarations(rules, ".section")["margin-top"], tokens);
+  const phone = pixels(
+    declarations(mediaRules(rules, PHONE), ".section")["margin-top"],
+    tokens
+  );
+  assert.ok(phone < wide, `${phone}px on phones, ${wide}px from 640px`);
+  assert.ok(phone >= 24 && phone <= 36, `${phone}px is the 32px step`);
+});
+
+// Featured card on phones (#2695): a compact row (tile, name and summary,
+// then the action) so a whole app card fits the first screen.
+const HEADLINE_TAG = /<h3>([^<]+)<\/h3>/u;
+
+test("the featured card is a compact row on phones and unchanged from 640px", () => {
+  const tokens = read("tokens.css");
+  const rules = cssRules(read("style.css"));
+  const phone = mediaRules(rules, PHONE);
+  const card = declarations(phone, ".featured-card");
+  assert.ok(
+    card["grid-template-columns"].startsWith("auto ") &&
+      card["grid-template-columns"].endsWith("1fr)"),
+    "a tile column at the tile's width, then the text column"
+  );
+  // The app-row padding (its block padding), not the wide card's.
+  assert.equal(
+    pixels(card.padding, tokens),
+    pixels(declarations(rules, ".app-row").padding.split(" ")[0], tokens)
+  );
+  assert.ok(
+    pixels(card.padding, tokens) <
+      pixels(declarations(rules, ".featured-card").padding, tokens),
+    "the wide card keeps its larger padding"
+  );
+  assert.equal(
+    declarations(phone, ".featured-card .app-tile")["grid-row"],
+    "span 2",
+    "the tile sits beside the name and the summary"
+  );
+  assert.equal(
+    declarations(phone, ".featured-card .actions")["grid-column"],
+    "1 / -1",
+    "the action takes its own row"
+  );
+  assert.ok(
+    pixels(
+      declarations(phone, ".featured-card .button-link")["min-height"],
+      tokens
+    ) >= TOUCH_TARGET_PX,
+    "the action is a 44px target"
+  );
+  // The headline is clipped, not removed: screen readers still read it, and
+  // its size is not changed.
+  const headline = declarations(phone, ".featured-card h3");
+  assert.ok(headline["clip-path"], "the headline is clipped on phones");
+  assert.equal(headline.position, "absolute");
+  assert.ok(!("display" in headline), "the headline is not removed");
+  assert.ok(!("font-size" in headline), "the headline keeps its size");
+  // Same content and link in the page at every width.
+  const featured = read("index.html").match(FEATURED_CARD)?.[0];
+  assert.equal(featured.match(HEADLINE_TAG)?.[1], FEATURED.headline);
+  assert.ok(featured.includes('<p class="eyebrow">Weather</p>'));
+  assert.ok(
+    featured.includes(
+      '<a class="button-link" href="https://weather.barrels.gd">Open Weather</a>'
+    )
   );
 });
 
