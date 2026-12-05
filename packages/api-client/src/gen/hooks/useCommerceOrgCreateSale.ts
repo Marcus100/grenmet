@@ -58,7 +58,7 @@ export function commerceOrgCreateSaleMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Records a completed cash sale and returns its receipt, numbered in the organisation's receipt sequence. The client ID makes a repeat safe: the same ID and body return the stored receipt (200); a different body is refused (409 id_reused). The cash given must cover the total. Stock is not moved yet (#2515).
+ * @description Records a completed cash sale and returns its receipt, numbered in the organisation's receipt sequence. The client ID makes a repeat safe: the same ID and body return the stored receipt (200); a different body is refused (409 id_reused). The cash given must cover the total, at most 10 million XCD. Each line's VAT rate must match the rate derived from the VAT settings (400 otherwise). Stock is not moved yet (#2515).
  * @summary Record sale
  * {@link /api/v1/commerce/org/sales}
  */

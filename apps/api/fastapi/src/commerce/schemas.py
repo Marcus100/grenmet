@@ -21,11 +21,13 @@ from src.commerce.constants import (
     MAX_AMOUNT_MINOR,
     MAX_LINE_QUANTITY,
     MAX_RATE_BP,
+    MAX_SALE_AMOUNT_MINOR,
     MAX_SALE_LINES,
     MAX_UNITS_PER_UNIT,
     PRODUCT_NAME_MAX_LENGTH,
     REGISTRATION_NUMBER_MAX_LENGTH,
     UNIT_NAME_MAX_LENGTH,
+    VOID_REASON_MAX_LENGTH,
     BaseUnit,
     Currency,
     SaleKind,
@@ -185,6 +187,7 @@ class BarcodeLookupPublic(BaseModel):
 
 
 AmountMinor = Annotated[StrictInt, Field(ge=0, le=MAX_AMOUNT_MINOR)]
+SaleAmountMinor = Annotated[StrictInt, Field(ge=0, le=MAX_SALE_AMOUNT_MINOR)]
 LineDescription = Annotated[
     str,
     StringConstraints(
@@ -196,15 +199,17 @@ LineDescription = Annotated[
 class SaleLineCreate(BaseModel):
     """A product unit, or a custom amount with a description (exactly one of the two).
 
-    ``unit_price_minor`` is the VAT-inclusive price charged for one unit, and
-    ``vat_rate_bp`` the rate in force at the till. The receipt shows VAT only when
-    the organisation is registered and the product is not zero-rated.
+    ``unit_price_minor`` is the VAT-inclusive price charged for one unit; the till
+    may override the catalogue price (MVP), and the receipt keeps both.
+    ``vat_rate_bp`` must equal the rate the server derives: 0 unless the
+    organisation is VAT registered, 0 for a zero-rated product, otherwise the
+    standard rate. A different rate is refused (400).
     """
 
     product_unit_id: uuid.UUID | None = None
     description: LineDescription | None = None
     quantity: Annotated[StrictInt, Field(ge=1, le=MAX_LINE_QUANTITY)]
-    unit_price_minor: AmountMinor
+    unit_price_minor: SaleAmountMinor
     vat_rate_bp: Annotated[StrictInt, Field(ge=0, le=MAX_RATE_BP)]
 
     @model_validator(mode="after")
@@ -225,13 +230,22 @@ class SaleCreate(BaseModel):
         list[SaleLineCreate], Field(min_length=1, max_length=MAX_SALE_LINES)
     ]
     #: Cash given. Must cover the total; the change is worked out by the server.
-    tendered_minor: AmountMinor
+    tendered_minor: SaleAmountMinor
 
 
 class SaleVoidCreate(BaseModel):
     """The client's ID for the void (a reversal sale), so a retry voids once."""
 
     id: uuid.UUID
+    reason: (
+        Annotated[
+            str,
+            StringConstraints(
+                strip_whitespace=True, min_length=1, max_length=VOID_REASON_MAX_LENGTH
+            ),
+        ]
+        | None
+    ) = None
 
 
 class SaleLinePublic(BaseModel):
@@ -242,6 +256,9 @@ class SaleLinePublic(BaseModel):
     #: Negative on a void's lines.
     quantity: int
     unit_price_minor: int
+    #: The product's catalogue price when sold (NULL for a custom amount or an
+    #: unpriced product). Differs from ``unit_price_minor`` when the till overrode it.
+    catalogue_price_minor: int | None
     line_total_minor: int
     vat_rate_bp: int
     vat_minor: int
@@ -261,6 +278,10 @@ class SalePublic(BaseModel):
     vat_minor: int
     tendered_minor: int
     change_minor: int
+    #: Who recorded it: the seller for a sale, the person who voided for a void.
+    recorded_by: uuid.UUID | None
+    #: The reason given for a void (NULL on a sale).
+    void_reason: str | None
     sold_at: UtcDateTime
     lines: list[SaleLinePublic]
 

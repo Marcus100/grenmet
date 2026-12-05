@@ -4,7 +4,9 @@ Additive only: three new tables in the ``commerce`` schema. ``receipt_counter``
 holds each organisation's last receipt number. ``sale`` and ``sale_line`` are
 append-only, as ``commerce.price``: a trigger refuses UPDATE, and refuses DELETE
 unless the owning organisation is gone (erasure cascade). A void is a new
-``sale`` row that reverses another, never an edit. No existing table changes.
+``sale`` row that reverses another, never an edit; trigger ``sale_void_matches``
+refuses a void whose original is missing, is itself a void, or whose total is
+not the exact negative of the original's. No existing table changes.
 
 Revision ID: commercesales20261204
 Revises: appconnections20261204
@@ -20,7 +22,7 @@ branch_labels = None
 depends_on = None
 
 SCHEMA = "commerce"
-MAX_AMOUNT = 10_000_000_000
+MAX_AMOUNT = 1_000_000_000
 MAX_QUANTITY = 10_000
 
 APPEND_ONLY = """
@@ -39,6 +41,31 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER {table}_append_only
   BEFORE UPDATE OR DELETE ON commerce.{table}
   FOR EACH ROW EXECUTE FUNCTION commerce.{table}_is_append_only();
+"""
+
+VOID_MATCHES = """
+CREATE FUNCTION commerce.sale_void_matches() RETURNS trigger AS $$
+DECLARE
+  original commerce.sale%ROWTYPE;
+BEGIN
+  IF NEW.kind <> 'void' THEN
+    RETURN NEW;
+  END IF;
+  SELECT * INTO original FROM commerce.sale
+    WHERE id = NEW.voids_sale_id AND organisation_id = NEW.organisation_id;
+  IF NOT FOUND OR original.kind <> 'sale' THEN
+    RAISE EXCEPTION 'commerce.sale: a void must reverse a sale of its organisation';
+  END IF;
+  IF NEW.total_minor <> -original.total_minor
+     OR NEW.vat_minor <> -original.vat_minor THEN
+    RAISE EXCEPTION 'commerce.sale: a void must negate the sale total exactly';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER sale_void_matches
+  BEFORE INSERT ON commerce.sale
+  FOR EACH ROW EXECUTE FUNCTION commerce.sale_void_matches();
 """
 
 
@@ -71,6 +98,7 @@ def upgrade() -> None:
         sa.Column("vat_minor", sa.BigInteger(), nullable=False),
         sa.Column("tendered_minor", sa.BigInteger(), nullable=False),
         sa.Column("change_minor", sa.BigInteger(), nullable=False),
+        sa.Column("void_reason", sa.String(length=200), nullable=True),
         sa.Column("request_hash", sa.String(length=64), nullable=False),
         sa.Column("sold_at", sa.DateTime(), nullable=False),
         sa.Column("created_by", sa.Uuid(), nullable=True),
@@ -84,7 +112,7 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "(kind = 'sale' AND voids_sale_id IS NULL"
             f" AND total_minor >= 0 AND total_minor <= {MAX_AMOUNT}"
-            " AND tendered_minor >= total_minor)"
+            " AND tendered_minor >= total_minor AND void_reason IS NULL)"
             " OR (kind = 'void' AND voids_sale_id IS NOT NULL"
             f" AND total_minor <= 0 AND total_minor >= -{MAX_AMOUNT}"
             " AND tendered_minor = 0)",
@@ -138,6 +166,7 @@ def upgrade() -> None:
         sa.Column("description", sa.String(length=200), nullable=False),
         sa.Column("quantity", sa.Integer(), nullable=False),
         sa.Column("unit_price_minor", sa.BigInteger(), nullable=False),
+        sa.Column("catalogue_price_minor", sa.BigInteger(), nullable=True),
         sa.Column("line_total_minor", sa.BigInteger(), nullable=False),
         sa.Column("vat_rate_bp", sa.Integer(), nullable=False),
         sa.Column("vat_minor", sa.BigInteger(), nullable=False),
@@ -188,9 +217,12 @@ def upgrade() -> None:
     )
     op.execute(APPEND_ONLY.format(table="sale"))
     op.execute(APPEND_ONLY.format(table="sale_line"))
+    op.execute(VOID_MATCHES)
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER sale_void_matches ON commerce.sale")
+    op.execute("DROP FUNCTION commerce.sale_void_matches()")
     for table in ("sale_line", "sale"):
         op.execute(f"DROP TRIGGER {table}_append_only ON commerce.{table}")
         op.execute(f"DROP FUNCTION commerce.{table}_is_append_only()")

@@ -35,6 +35,8 @@ export type SalePublic = {
   vat_minor: number;
   tendered_minor: number;
   change_minor: number;
+  recorded_by: string | null;
+  void_reason: string | null;
   /**
    * @description
    * Format: `date-time`

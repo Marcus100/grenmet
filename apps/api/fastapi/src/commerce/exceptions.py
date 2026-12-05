@@ -89,6 +89,16 @@ class SaleTotalTooLargeError(AppException):
         )
 
 
+class SaleVatRateMismatchError(AppException):
+    """The till's VAT rate differs from the one the server derives from settings."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "A sale line's VAT rate does not match the organisation's VAT settings",
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+
 class SaleAlreadyVoidedError(AppException):
     def __init__(self) -> None:
         super().__init__("This sale is already voided", status.HTTP_409_CONFLICT)

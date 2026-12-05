@@ -28,10 +28,12 @@ from src.commerce.constants import (
     MAX_AMOUNT_MINOR,
     MAX_LINE_QUANTITY,
     MAX_RATE_BP,
+    MAX_SALE_AMOUNT_MINOR,
     MAX_UNITS_PER_UNIT,
     PRODUCT_NAME_MAX_LENGTH,
     REGISTRATION_NUMBER_MAX_LENGTH,
     UNIT_NAME_MAX_LENGTH,
+    VOID_REASON_MAX_LENGTH,
     BaseUnit,
     Currency,
     SaleKind,
@@ -204,10 +206,10 @@ class Sale(Base):
         ),
         CheckConstraint(
             "(kind = 'sale' AND voids_sale_id IS NULL"
-            f" AND total_minor >= 0 AND total_minor <= {MAX_AMOUNT_MINOR}"
-            " AND tendered_minor >= total_minor)"
+            f" AND total_minor >= 0 AND total_minor <= {MAX_SALE_AMOUNT_MINOR}"
+            " AND tendered_minor >= total_minor AND void_reason IS NULL)"
             " OR (kind = 'void' AND voids_sale_id IS NOT NULL"
-            f" AND total_minor <= 0 AND total_minor >= -{MAX_AMOUNT_MINOR}"
+            f" AND total_minor <= 0 AND total_minor >= -{MAX_SALE_AMOUNT_MINOR}"
             " AND tendered_minor = 0)",
             name="kind_amounts",
         ),
@@ -215,7 +217,7 @@ class Sale(Base):
             "change_minor = tendered_minor - total_minor", name="change_matches"
         ),
         CheckConstraint(
-            f"tendered_minor >= 0 AND tendered_minor <= {MAX_AMOUNT_MINOR}",
+            f"tendered_minor >= 0 AND tendered_minor <= {MAX_SALE_AMOUNT_MINOR}",
             name="tendered_range",
         ),
         CheckConstraint("receipt_number >= 1", name="receipt_number_range"),
@@ -247,7 +249,11 @@ class Sale(Base):
     #: SHA-256 of the canonical request, so a repeat of the client ID with a
     #: different body is told apart from a retry.
     request_hash: Mapped[str] = mapped_column(String(64))
+    #: Optional reason for a void; always NULL on a sale.
+    void_reason: Mapped[str | None] = mapped_column(String(VOID_REASON_MAX_LENGTH))
+    #: When the sale was made; a void is dated when it is made, not on the sale's day.
     sold_at: Mapped[datetime]
+    #: Who recorded the row: the seller, or for a void the person who voided.
     created_by: Mapped[uuid.UUID | None]
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
@@ -269,7 +275,7 @@ class SaleLine(Base):
             name="quantity_range",
         ),
         CheckConstraint(
-            f"unit_price_minor >= 0 AND unit_price_minor <= {MAX_AMOUNT_MINOR}",
+            f"unit_price_minor >= 0 AND unit_price_minor <= {MAX_SALE_AMOUNT_MINOR}",
             name="unit_price_range",
         ),
         CheckConstraint(
@@ -296,6 +302,8 @@ class SaleLine(Base):
     #: Negative on a void's lines.
     quantity: Mapped[int] = mapped_column(Integer)
     unit_price_minor: Mapped[int] = mapped_column(BigInteger)
+    #: The catalogue price in force when sold; NULL for a custom amount or no price.
+    catalogue_price_minor: Mapped[int | None] = mapped_column(BigInteger)
     line_total_minor: Mapped[int] = mapped_column(BigInteger)
     #: The rate in force when sold (basis points); the VAT shown follows settings.
     vat_rate_bp: Mapped[int] = mapped_column(Integer)

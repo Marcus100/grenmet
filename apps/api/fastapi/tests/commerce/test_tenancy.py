@@ -143,7 +143,7 @@ async def _victim_product(
                     "product_unit_id": unit.json()["id"],
                     "quantity": 2,
                     "unit_price_minor": 350,
-                    "vat_rate_bp": 1500,
+                    "vat_rate_bp": 0,
                 }
             ],
             "tendered_minor": 1000,

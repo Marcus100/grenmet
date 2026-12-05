@@ -17,7 +17,7 @@ import json
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -26,7 +26,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.commerce import schemas, service
-from src.commerce.constants import MAX_AMOUNT_MINOR, Currency, SaleKind
+from src.commerce.constants import MAX_SALE_AMOUNT_MINOR, Currency, SaleKind
 from src.commerce.exceptions import (
     ClientIdReusedError,
     SaleAlreadyVoidedError,
@@ -35,10 +35,18 @@ from src.commerce.exceptions import (
     SaleTenderTooSmallError,
     SaleTotalTooLargeError,
     SaleUnitNotFoundError,
+    SaleVatRateMismatchError,
     VoidNotVoidableError,
 )
-from src.commerce.models import Product, ProductUnit, ReceiptCounter, Sale, SaleLine
-from src.commerce.vat import receipt_vat_minor
+from src.commerce.models import (
+    Price,
+    Product,
+    ProductUnit,
+    ReceiptCounter,
+    Sale,
+    SaleLine,
+)
+from src.commerce.vat import line_vat_minor
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc
@@ -73,6 +81,40 @@ class SaleDay:
 def _request_hash(body: dict[str, Any]) -> str:
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def derived_vat_rate_bp(settings: service.VatSettings, product: Product | None) -> int:
+    """The VAT rate a line must carry: never the till's choice.
+
+    0 unless the organisation is VAT registered, 0 for a zero-rated product,
+    otherwise the organisation's standard rate. Custom amounts are standard-rated.
+    """
+    if not settings.vat_registered or (product is not None and product.zero_rated):
+        return 0
+    return settings.standard_rate_bp
+
+
+async def _catalogue_prices(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    product_ids: set[uuid.UUID],
+    now: datetime,
+) -> dict[uuid.UUID, int]:
+    """The price in force at ``now`` for each product that has one (one query)."""
+    if not product_ids:
+        return {}
+    rows = await session.execute(
+        select(Price.product_id, Price.amount_minor)
+        .where(
+            Price.organisation_id == organisation_id,
+            Price.product_id.in_(product_ids),
+            Price.effective_from <= now,
+        )
+        .distinct(Price.product_id)
+        .order_by(Price.product_id, Price.effective_from.desc())
+    )
+    return dict(rows.tuples().all())
 
 
 async def _next_receipt_number(session: AsyncSession, organisation_id: str) -> int:
@@ -186,17 +228,27 @@ async def create_sale(
         if set(units) != unit_ids:
             raise SaleUnitNotFoundError()
 
+    now = utc_now()
+    catalogue = await _catalogue_prices(
+        session,
+        organisation_id=organisation_id,
+        product_ids={product.id for _, product in units.values()},
+        now=now,
+    )
     settings = await service.get_settings(session, organisation_id=organisation_id)
     lines: list[SaleLine] = []
     for number, item in enumerate(payload.lines, start=1):
         line_total = item.quantity * item.unit_price_minor
-        if line_total > MAX_AMOUNT_MINOR:
+        if line_total > MAX_SALE_AMOUNT_MINOR:
             raise SaleTotalTooLargeError()
         product: Product | None = None
         description = item.description
         if item.product_unit_id is not None:
             unit, product = units[item.product_unit_id]
             description = f"{product.name} ({unit.name})"
+        rate = derived_vat_rate_bp(settings, product)
+        if item.vat_rate_bp != rate:
+            raise SaleVatRateMismatchError()
         lines.append(
             SaleLine(
                 id=uuid.uuid4(),
@@ -207,23 +259,20 @@ async def create_sale(
                 description=description or "",
                 quantity=item.quantity,
                 unit_price_minor=item.unit_price_minor,
-                line_total_minor=line_total,
-                vat_rate_bp=item.vat_rate_bp,
-                vat_minor=receipt_vat_minor(
-                    line_total,
-                    item.vat_rate_bp,
-                    vat_registered=settings.vat_registered,
-                    zero_rated=product is not None and product.zero_rated,
+                catalogue_price_minor=(
+                    None if product is None else catalogue.get(product.id)
                 ),
+                line_total_minor=line_total,
+                vat_rate_bp=rate,
+                vat_minor=line_vat_minor(line_total, rate),
             )
         )
     total = sum(line.line_total_minor for line in lines)
-    if total > MAX_AMOUNT_MINOR:
+    if total > MAX_SALE_AMOUNT_MINOR:
         raise SaleTotalTooLargeError()
     if payload.tendered_minor < total:
         raise SaleTenderTooSmallError()
 
-    now = utc_now()
     sale = Sale(
         id=payload.id,
         organisation_id=organisation_id,
@@ -234,6 +283,7 @@ async def create_sale(
         vat_minor=sum(line.vat_minor for line in lines),
         tendered_minor=payload.tendered_minor,
         change_minor=payload.tendered_minor - total,
+        void_reason=None,
         request_hash=digest,
         sold_at=now,
         created_by=actor_id,
@@ -261,7 +311,11 @@ async def void_sale(
 ) -> tuple[Receipt, bool]:
     """Records a void: a reversal sale with every line negated. A sale voids once."""
     digest = _request_hash(
-        {"kind": SaleKind.VOID.value, "sale_id": str(sale_id), "id": str(payload.id)}
+        {
+            "kind": SaleKind.VOID.value,
+            "sale_id": str(sale_id),
+            **payload.model_dump(mode="json"),
+        }
     )
     replay = await _replay(
         session, organisation_id=organisation_id, sale_id=payload.id, digest=digest
@@ -287,6 +341,7 @@ async def void_sale(
             description=line.description,
             quantity=-line.quantity,
             unit_price_minor=line.unit_price_minor,
+            catalogue_price_minor=line.catalogue_price_minor,
             line_total_minor=-line.line_total_minor,
             vat_rate_bp=line.vat_rate_bp,
             vat_minor=-line.vat_minor,
@@ -305,6 +360,7 @@ async def void_sale(
         vat_minor=-original.sale.vat_minor,
         tendered_minor=0,
         change_minor=-total,
+        void_reason=payload.reason,
         request_hash=digest,
         sold_at=now,
         created_by=actor_id,

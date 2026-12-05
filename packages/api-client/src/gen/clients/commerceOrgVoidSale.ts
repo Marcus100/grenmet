@@ -11,7 +11,7 @@ import type {
 } from "../models/CommerceOrgVoidSale.js";
 
 /**
- * @description Reverses a sale with a void: a new receipt with every line negated, handing back the sale total. The sale itself is never changed, and is voided at most once (409). A void cannot be voided. The client ID makes a repeat safe, as for a sale.
+ * @description Reverses a sale with a void: a new receipt with every line negated, handing back the sale total, with an optional short reason. The void is dated when it is made. The sale itself is never changed, and is voided at most once (409). A void cannot be voided. The client ID makes a repeat safe, as for a sale.
  * @summary Void sale
  * {@link /api/v1/commerce/org/sales/:sale_id/voids}
  */

@@ -10,7 +10,7 @@ export const saleCreateSchema = z
   .object({
     id: z.uuid(),
     lines: z.array(saleLineCreateSchema).min(1).max(100),
-    tendered_minor: z.int().min(0).max(10000000000),
+    tendered_minor: z.int().min(0).max(1000000000),
   })
   .describe(
     "A completed cash sale. ``id`` is the client's ID: a retry with the same body\nreturns the stored sale (200); a different body is refused (409 id_reused)."

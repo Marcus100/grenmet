@@ -523,6 +523,8 @@ def _receipt_public(receipt: sales.Receipt) -> schemas.SalePublic:
         vat_minor=sale.vat_minor,
         tendered_minor=sale.tendered_minor,
         change_minor=sale.change_minor,
+        recorded_by=sale.created_by,
+        void_reason=sale.void_reason,
         sold_at=sale.sold_at,
         lines=[
             schemas.SaleLinePublic(
@@ -532,6 +534,7 @@ def _receipt_public(receipt: sales.Receipt) -> schemas.SalePublic:
                 description=line.description,
                 quantity=line.quantity,
                 unit_price_minor=line.unit_price_minor,
+                catalogue_price_minor=line.catalogue_price_minor,
                 line_total_minor=line.line_total_minor,
                 vat_rate_bp=line.vat_rate_bp,
                 vat_minor=line.vat_minor,
@@ -560,8 +563,9 @@ REPLAY_RESPONSE: dict[int | str, dict[str, Any]] = {
         "Records a completed cash sale and returns its receipt, numbered in the "
         "organisation's receipt sequence. The client ID makes a repeat safe: the "
         "same ID and body return the stored receipt (200); a different body is "
-        "refused (409 id_reused). The cash given must cover the total. Stock is "
-        "not moved yet (#2515)."
+        "refused (409 id_reused). The cash given must cover the total, at most 10 "
+        "million XCD. Each line's VAT rate must match the rate derived from the "
+        "VAT settings (400 otherwise). Stock is not moved yet (#2515)."
     ),
     operation_id="commerceOrgCreateSale",
     responses={**WRITE_ERRORS, **REPLAY_RESPONSE},
@@ -665,9 +669,10 @@ async def get_sale(
     summary="Void sale",
     description=(
         "Reverses a sale with a void: a new receipt with every line negated, "
-        "handing back the sale total. The sale itself is never changed, and is "
-        "voided at most once (409). A void cannot be voided. The client ID makes a "
-        "repeat safe, as for a sale."
+        "handing back the sale total, with an optional short reason. The void is "
+        "dated when it is made. The sale itself is never changed, and is voided at "
+        "most once (409). A void cannot be voided. The client ID makes a repeat "
+        "safe, as for a sale."
     ),
     operation_id="commerceOrgVoidSale",
     responses={**WRITE_ERRORS, **REPLAY_RESPONSE},

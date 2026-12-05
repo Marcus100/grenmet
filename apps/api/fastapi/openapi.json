@@ -89948,7 +89948,7 @@
           "commerce"
         ],
         "summary": "Record sale",
-        "description": "Records a completed cash sale and returns its receipt, numbered in the organisation's receipt sequence. The client ID makes a repeat safe: the same ID and body return the stored receipt (200); a different body is refused (409 id_reused). The cash given must cover the total. Stock is not moved yet (#2515).",
+        "description": "Records a completed cash sale and returns its receipt, numbered in the organisation's receipt sequence. The client ID makes a repeat safe: the same ID and body return the stored receipt (200); a different body is refused (409 id_reused). The cash given must cover the total, at most 10 million XCD. Each line's VAT rate must match the rate derived from the VAT settings (400 otherwise). Stock is not moved yet (#2515).",
         "operationId": "commerceOrgCreateSale",
         "security": [
           {
@@ -90316,7 +90316,7 @@
           "commerce"
         ],
         "summary": "Void sale",
-        "description": "Reverses a sale with a void: a new receipt with every line negated, handing back the sale total. The sale itself is never changed, and is voided at most once (409). A void cannot be voided. The client ID makes a repeat safe, as for a sale.",
+        "description": "Reverses a sale with a void: a new receipt with every line negated, handing back the sale total, with an optional short reason. The void is dated when it is made. The sale itself is never changed, and is voided at most once (409). A void cannot be voided. The client ID makes a repeat safe, as for a sale.",
         "operationId": "commerceOrgVoidSale",
         "security": [
           {
@@ -141800,7 +141800,7 @@
           },
           "tendered_minor": {
             "type": "integer",
-            "maximum": 10000000000.0,
+            "maximum": 1000000000.0,
             "minimum": 0.0,
             "title": "Tendered Minor"
           }
@@ -141916,7 +141916,7 @@
           },
           "unit_price_minor": {
             "type": "integer",
-            "maximum": 10000000000.0,
+            "maximum": 1000000000.0,
             "minimum": 0.0,
             "title": "Unit Price Minor"
           },
@@ -141934,7 +141934,7 @@
           "vat_rate_bp"
         ],
         "title": "SaleLineCreate",
-        "description": "A product unit, or a custom amount with a description (exactly one of the two).\n\n``unit_price_minor`` is the VAT-inclusive price charged for one unit, and\n``vat_rate_bp`` the rate in force at the till. The receipt shows VAT only when\nthe organisation is registered and the product is not zero-rated."
+        "description": "A product unit, or a custom amount with a description (exactly one of the two).\n\n``unit_price_minor`` is the VAT-inclusive price charged for one unit; the till\nmay override the catalogue price (MVP), and the receipt keeps both.\n``vat_rate_bp`` must equal the rate the server derives: 0 unless the\norganisation is VAT registered, 0 for a zero-rated product, otherwise the\nstandard rate. A different rate is refused (400)."
       },
       "SaleLinePublic": {
         "properties": {
@@ -141978,6 +141978,17 @@
             "type": "integer",
             "title": "Unit Price Minor"
           },
+          "catalogue_price_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalogue Price Minor"
+          },
           "line_total_minor": {
             "type": "integer",
             "title": "Line Total Minor"
@@ -141999,6 +142010,7 @@
           "description",
           "quantity",
           "unit_price_minor",
+          "catalogue_price_minor",
           "line_total_minor",
           "vat_rate_bp",
           "vat_minor"
@@ -142062,6 +142074,29 @@
             "type": "integer",
             "title": "Change Minor"
           },
+          "recorded_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By"
+          },
+          "void_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Void Reason"
+          },
           "sold_at": {
             "type": "string",
             "format": "date-time",
@@ -142087,6 +142122,8 @@
           "vat_minor",
           "tendered_minor",
           "change_minor",
+          "recorded_by",
+          "void_reason",
           "sold_at",
           "lines"
         ],
@@ -142099,6 +142136,19 @@
             "type": "string",
             "format": "uuid",
             "title": "Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           }
         },
         "type": "object",

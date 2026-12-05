@@ -15,7 +15,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.commerce.models import Sale, SaleLine
+from src.commerce.models import ProductUnit, Sale, SaleLine
 from src.organisations.models import PlatformOrganisation
 from src.utils.timezones import local_today
 from tests.commerce.support import (
@@ -45,7 +45,9 @@ async def _unit(
     return unit_id
 
 
-def _sale_body(unit_id: str, sale_id: str | None = None) -> dict[str, Any]:
+def _sale_body(
+    unit_id: str, sale_id: str | None = None, rate: int = 0
+) -> dict[str, Any]:
     return {
         "id": sale_id or str(uuid.uuid4()),
         "lines": [
@@ -53,13 +55,13 @@ def _sale_body(unit_id: str, sale_id: str | None = None) -> dict[str, Any]:
                 "product_unit_id": unit_id,
                 "quantity": 3,
                 "unit_price_minor": 1250,
-                "vat_rate_bp": 1500,
+                "vat_rate_bp": rate,
             },
             {
                 "description": "Ice",
                 "quantity": 1,
                 "unit_price_minor": 500,
-                "vat_rate_bp": 1500,
+                "vat_rate_bp": rate,
             },
         ],
         "tendered_minor": 5000,
@@ -272,12 +274,19 @@ async def test_vat_shows_only_when_registered_and_tender_must_cover_the_total(
         SETTINGS_URL, headers=org_headers(owner, org), json={"vat_registered": True}
     )
     assert saved.status_code == 200
-    receipt = (await _sell(async_client, owner, org, _sale_body(unit_id))).json()
+    # Registered now: the rate the till sent before (0) is refused.
+    stale = await _sell(async_client, owner, org, _sale_body(unit_id))
+    assert stale.status_code == 400
+    assert "VAT rate" in stale.json()["detail"]
+    resp = await _sell(async_client, owner, org, _sale_body(unit_id, rate=1500))
+    assert resp.status_code == 201, resp.text
+    receipt = resp.json()
+    assert [line["vat_rate_bp"] for line in receipt["lines"]] == [1500, 1500]
     # round(3750 x 0.15 / 1.15) = 489; round(500 x 0.15 / 1.15) = 65.
     assert [line["vat_minor"] for line in receipt["lines"]] == [489, 65]
     assert receipt["vat_minor"] == 554
 
-    short = {**_sale_body(unit_id), "tendered_minor": 4249}
+    short = {**_sale_body(unit_id, rate=1500), "tendered_minor": 4249}
     resp = await _sell(async_client, owner, org, short)
     assert resp.status_code == 400
 
@@ -362,3 +371,150 @@ async def test_sales_and_lines_are_append_only_but_erasure_cascades(
         .where(SaleLine.organisation_id == org.id)
     )
     assert left == 0
+
+
+async def test_vat_rate_is_derived_from_settings_and_zero_rating(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner, org = await entitled_org(db_async, "Derived Vat")
+    unit_id = await _unit(async_client, owner, org)
+    # Not registered: any rate other than 0 is refused, even the standard one.
+    refused = await _sell(async_client, owner, org, _sale_body(unit_id, rate=1500))
+    assert refused.status_code == 400
+    await async_client.put(
+        SETTINGS_URL,
+        headers=org_headers(owner, org),
+        json={"vat_registered": True, "standard_rate_bp": 1000},
+    )
+    wrong = await _sell(async_client, owner, org, _sale_body(unit_id, rate=1500))
+    assert wrong.status_code == 400
+    product_id = await _product_of(db_async, unit_id)
+    await async_client.patch(
+        f"{PRODUCTS_URL}/{product_id}",
+        headers=org_headers(owner, org),
+        json={"zero_rated": True},
+    )
+    body = _sale_body(unit_id, rate=1000)
+    body["lines"][0]["vat_rate_bp"] = 0  # the zero-rated product
+    resp = await _sell(async_client, owner, org, body)
+    assert resp.status_code == 201, resp.text
+    lines = resp.json()["lines"]
+    assert [(line["vat_rate_bp"], line["vat_minor"] > 0) for line in lines] == [
+        (0, False),
+        (1000, True),
+    ]
+
+
+async def _product_of(db: AsyncSession, unit_id: str) -> str:
+    product_id = await db.scalar(
+        select(ProductUnit.product_id).where(ProductUnit.id == uuid.UUID(unit_id))
+    )
+    return str(product_id)
+
+
+async def test_an_overridden_price_keeps_the_catalogue_price_visible(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner, org = await entitled_org(db_async, "Override Shop")
+    unit_id = await _unit(async_client, owner, org)
+    product_id = await _product_of(db_async, unit_id)
+    priced = await async_client.post(
+        f"{PRODUCTS_URL}/{product_id}/prices",
+        headers=org_headers(owner, org, **{"Idempotency-Key": "override-price"}),
+        json={"amount_minor": 1400},
+    )
+    assert priced.status_code == 201, priced.text
+    receipt = (await _sell(async_client, owner, org, _sale_body(unit_id))).json()
+    unit_line, custom_line = receipt["lines"]
+    assert unit_line["unit_price_minor"] == 1250
+    assert unit_line["catalogue_price_minor"] == 1400
+    assert custom_line["catalogue_price_minor"] is None
+
+
+@pytest.mark.parametrize(
+    ("price", "quantity", "tendered", "status"),
+    [
+        (1_000_000_000, 1, 1_000_000_000, 201),
+        (1_000_000_001, 1, 1_000_000_000, 422),
+        (500_000_001, 2, 1_000_000_000, 400),
+        (1, 1, 1_000_000_001, 422),
+    ],
+)
+async def test_a_sale_is_capped_at_ten_million_xcd(
+    price: int,
+    quantity: int,
+    tendered: int,
+    status: int,
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+) -> None:
+    owner, org = await entitled_org(db_async, "Cap Shop")
+    body = {
+        "id": str(uuid.uuid4()),
+        "lines": [
+            {
+                "description": "Big",
+                "quantity": quantity,
+                "unit_price_minor": price,
+                "vat_rate_bp": 0,
+            }
+        ],
+        "tendered_minor": tendered,
+    }
+    resp = await _sell(async_client, owner, org, body)
+    assert resp.status_code == status, resp.text
+
+
+async def test_a_void_records_who_voided_and_why(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner, org = await entitled_org(db_async, "Reason Shop")
+    unit_id = await _unit(async_client, owner, org)
+    sale = (await _sell(async_client, owner, org, _sale_body(unit_id))).json()
+    assert sale["recorded_by"] == str(owner.id)
+    assert sale["void_reason"] is None
+    resp = await async_client.post(
+        f"{SALES_URL}/{sale['id']}/voids",
+        headers=org_headers(owner, org, **{"Idempotency-Key": "void-reason"}),
+        json={"id": str(uuid.uuid4()), "reason": "Wrong item"},
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["void_reason"] == "Wrong item"
+    assert resp.json()["recorded_by"] == str(owner.id)
+
+
+async def test_the_database_refuses_a_void_that_does_not_negate_a_sale(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner, org = await entitled_org(db_async, "Trigger Shop")
+    unit_id = await _unit(async_client, owner, org)
+    sale = (await _sell(async_client, owner, org, _sale_body(unit_id))).json()
+    void_id = str(uuid.uuid4())
+    assert (
+        await _void(async_client, owner, org, sale["id"], void_id)
+    ).status_code == 201
+    insert = text(
+        "INSERT INTO commerce.sale (id, organisation_id, receipt_number, kind,"
+        " voids_sale_id, currency, total_minor, vat_minor, tendered_minor,"
+        " change_minor, request_hash, sold_at, created_at) VALUES (:id, :org,"
+        " :number, 'void', :original, 'XCD', :total, 0, 0, :change, 'x', now(),"
+        " now())"
+    )
+    cases = [
+        (sale["id"], -1, 99),  # not the exact negative of the sale
+        (void_id, 0, 98),  # a void of a void
+    ]
+    for original, total, number in cases:
+        with pytest.raises(DBAPIError, match="a void must"):
+            async with db_async.begin_nested():
+                await db_async.execute(
+                    insert,
+                    {
+                        "id": uuid.uuid4(),
+                        "org": org.id,
+                        "number": number,
+                        "original": original,
+                        "total": total,
+                        "change": -total,
+                    },
+                )

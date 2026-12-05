@@ -20,7 +20,7 @@ export type SaleCreate = {
   lines: SaleLineCreate[];
   /**
    * @minimum 0
-   * @maximum 10000000000
+   * @maximum 1000000000
    * @type integer
    */
   tendered_minor: number;

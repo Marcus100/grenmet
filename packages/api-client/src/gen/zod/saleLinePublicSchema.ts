@@ -12,6 +12,7 @@ export const saleLinePublicSchema = z.object({
   description: z.string(),
   quantity: z.int(),
   unit_price_minor: z.int(),
+  catalogue_price_minor: z.union([z.int(), z.null()]),
   line_total_minor: z.int(),
   vat_rate_bp: z.int(),
   vat_minor: z.int(),

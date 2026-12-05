@@ -10,6 +10,7 @@ export type SaleLinePublic = {
   description: string;
   quantity: number;
   unit_price_minor: number;
+  catalogue_price_minor: number | null;
   line_total_minor: number;
   vat_rate_bp: number;
   vat_minor: number;

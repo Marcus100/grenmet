@@ -24,6 +24,8 @@ export const salePublicSchema = z
     vat_minor: z.int(),
     tendered_minor: z.int(),
     change_minor: z.int(),
+    recorded_by: z.union([z.uuid(), z.null()]),
+    void_reason: z.union([z.string(), z.null()]),
     sold_at: z.iso.datetime(),
     lines: z.array(saleLinePublicSchema),
   })

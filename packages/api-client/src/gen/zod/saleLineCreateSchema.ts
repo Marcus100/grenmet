@@ -10,9 +10,9 @@ export const saleLineCreateSchema = z
     product_unit_id: z.union([z.uuid(), z.null()]).optional(),
     description: z.union([z.string().min(1).max(200), z.null()]).optional(),
     quantity: z.int().min(1).max(10000),
-    unit_price_minor: z.int().min(0).max(10000000000),
+    unit_price_minor: z.int().min(0).max(1000000000),
     vat_rate_bp: z.int().min(0).max(10000),
   })
   .describe(
-    "A product unit, or a custom amount with a description (exactly one of the two).\n\n``unit_price_minor`` is the VAT-inclusive price charged for one unit, and\n``vat_rate_bp`` the rate in force at the till. The receipt shows VAT only when\nthe organisation is registered and the product is not zero-rated."
+    "A product unit, or a custom amount with a description (exactly one of the two).\n\n``unit_price_minor`` is the VAT-inclusive price charged for one unit; the till\nmay override the catalogue price (MVP), and the receipt keeps both.\n``vat_rate_bp`` must equal the rate the server derives: 0 unless the\norganisation is VAT registered, 0 for a zero-rated product, otherwise the\nstandard rate. A different rate is refused (400)."
   );

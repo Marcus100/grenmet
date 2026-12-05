@@ -14,4 +14,5 @@ export type SaleVoidCreate = {
    * @type string
    */
   id: string;
+  reason?: string | null;
 };

@@ -24,11 +24,16 @@ MAX_AMOUNT_MINOR = 10_000_000_000
 PRODUCT_NAME_MAX_LENGTH = 120
 
 #: A sale (ADR-0063 section 4, MVP cut in #2667): at most this many lines, each at
-#: most this quantity. The sale total must stay within ``MAX_AMOUNT_MINOR``.
+#: most this quantity.
 MAX_SALE_LINES = 100
 MAX_LINE_QUANTITY = 10_000
 #: Text printed on a receipt line: the product and unit name, or a custom amount's label.
 LINE_DESCRIPTION_MAX_LENGTH = 200
+#: Ceiling of one sale's total, one line's total and the cash given: 10 million XCD.
+#: Lower than ``MAX_AMOUNT_MINOR`` (a price), so a typo cannot record an absurd sale.
+MAX_SALE_AMOUNT_MINOR = 1_000_000_000
+#: A void may carry a short reason ("wrong item", "customer changed mind").
+VOID_REASON_MAX_LENGTH = 200
 
 UNIT_NAME_MAX_LENGTH = 60
 #: Base units in one unit of a product (a case of 24 singles is 24).

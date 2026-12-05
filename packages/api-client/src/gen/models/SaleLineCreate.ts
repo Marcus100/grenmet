@@ -6,9 +6,11 @@
 /**
  * @description A product unit, or a custom amount with a description (exactly one of the two).
  *
- * ``unit_price_minor`` is the VAT-inclusive price charged for one unit, and
- * ``vat_rate_bp`` the rate in force at the till. The receipt shows VAT only when
- * the organisation is registered and the product is not zero-rated.
+ * ``unit_price_minor`` is the VAT-inclusive price charged for one unit; the till
+ * may override the catalogue price (MVP), and the receipt keeps both.
+ * ``vat_rate_bp`` must equal the rate the server derives: 0 unless the
+ * organisation is VAT registered, 0 for a zero-rated product, otherwise the
+ * standard rate. A different rate is refused (400).
  * @type object
  */
 export type SaleLineCreate = {
@@ -22,7 +24,7 @@ export type SaleLineCreate = {
   quantity: number;
   /**
    * @minimum 0
-   * @maximum 10000000000
+   * @maximum 1000000000
    * @type integer
    */
   unit_price_minor: number;
