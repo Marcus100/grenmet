@@ -163,6 +163,8 @@ Every PR, in this order:
    unmergeable for seven and a half hours because nothing reported a problem
    (#1990). A run never ends leaving an open PR nobody was told about.
 
+Steps 1 to 3 in one command each: `node scripts/agents/land.mjs <num>` prints one verdict (`READY`, `WAIT`, `BLOCKED`, `OWNER-MERGE`) and `--merge` does the pinned merge on `READY`; `node scripts/agents/attest.mjs <num> --reviewer <name> --reviewed-head <sha>` writes the `Security review:` line for a reviewed head (skills `land` and `attest`).
+
 ### Review layers
 
 Each layer checks something the others miss, and every result lives on GitHub,
