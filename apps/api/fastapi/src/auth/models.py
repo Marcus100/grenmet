@@ -22,6 +22,16 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from src.orm import Base
 from src.utils.datetime import utc_now
 
+#: Every character ``str.strip()`` removes (``usernames.normalise``), as one PostgreSQL
+#: string: ``btrim(x)`` alone removes U+0020 only. A stored username or held name may
+#: not start or end with one (#2693). The trimming migration carries its own copy;
+#: ``tests/auth/test_trim_usernames_migration.py`` keeps the two and Python equal.
+USERNAME_WHITESPACE = (
+    r"E'\t\n\x0B\f\r\x1C\x1D\x1E\x1F \u0085\u00A0\u1680"
+    r"\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A"
+    r"\u2028\u2029\u202F\u205F\u3000'"
+)
+
 
 class RoleAssignmentScope(str, Enum):
     SELF = "SELF"
@@ -60,11 +70,24 @@ class User(Base):
         CheckConstraint(
             "cms_access IN ('none', 'writer', 'publisher')", name="ck_user_cms_access"
         ),
+        # Usernames are unique ignoring case (#2680).
+        Index("uq_user_username_lower", text("lower(username)"), unique=True),
+        # No outer whitespace (#2693): a candidate is trimmed before it is compared,
+        # so an untrimmed stored name would let a look-alike be chosen.
+        CheckConstraint(
+            f"username = btrim(username, {USERNAME_WHITESPACE})",
+            name="ck_user_username_trimmed",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     username: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    # Null until the person picks their own name (#2680); every sign-up and every
+    # account that existed before the feature starts null, so each gets one free choice.
+    username_chosen_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # Changes made after the first choice; one self-serve change is allowed.
+    username_change_count: Mapped[int] = mapped_column(default=0, server_default="0")
     title: Mapped[Title | None] = mapped_column(
         ENUM(Title, name="title", create_type=False), nullable=True
     )
@@ -325,6 +348,64 @@ class AppConnection(Base):
     connected_at: Mapped[datetime] = mapped_column(default=utc_now)
     removed_at: Mapped[datetime | None] = mapped_column(nullable=True)
     source: Mapped[str] = mapped_column(String(20))
+
+
+class HeldUsername(Base):
+    """An old username kept out of circulation for 90 days after a change (#2680).
+
+    ``username_lower`` is the trimmed, lower-cased name (``usernames.normalise``); the
+    database refuses outer whitespace (#2693). A row past ``held_until`` is ignored and
+    replaced the next time that name is held.
+    """
+
+    __tablename__ = "held_username"
+    __table_args__ = (
+        CheckConstraint(
+            f"username_lower = btrim(username_lower, {USERNAME_WHITESPACE})",
+            name="ck_held_username_trimmed",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    username_lower: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    held_until: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class DeletedUsernameHold(Base):
+    """A username kept out of circulation for 90 days after its account was deleted
+    (#2685).
+
+    The row has no user id, no name and no creation time. ``name_hash`` is
+    ``utils.email_hash.hash_username`` (keyed HMAC-SHA256 of the lower-cased name).
+    ``held_until`` has week granularity (``usernames.deleted_hold_until``: a Monday,
+    00:00 UTC), so it shows the seven-day window of the deletion, not its day or time. What a
+    copy of the database with and without the key reveals: docs/security.md,
+    Data retention.
+    """
+
+    __tablename__ = "deleted_username_hold"
+
+    name_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    held_until: Mapped[datetime]
+
+
+class UsernameRename(Base):
+    """The original username of an account a migration renamed: it clashed with another
+    ignoring case (#2680), or it had outer whitespace (#2693, trimmed, with a suffix on
+    a clash). Kept so the #2680 rename can be reversed; account deletion removes it."""
+
+    __tablename__ = "username_rename"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    original_username: Mapped[str] = mapped_column(String(255))
+    renamed_to: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
 class RolePermissionLink(Base):

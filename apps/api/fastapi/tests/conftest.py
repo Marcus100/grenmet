@@ -268,6 +268,8 @@ _APPEND_ONLY = (
     ("hr.pay_deduction_line", "pay_deduction_line_locked"),
     ("hr.payslip", "payslip_append_only"),
     ("commerce.price", "price_append_only"),
+    ("commerce.sale", "sale_append_only"),
+    ("commerce.sale_line", "sale_line_append_only"),
 )
 _clear_sql: str | None = None
 

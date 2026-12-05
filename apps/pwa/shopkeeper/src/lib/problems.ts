@@ -14,6 +14,10 @@ export type Problem =
   | { readonly kind: "wrong-code" }
   | { readonly kind: "forbidden" }
   | { readonly kind: "not-found" }
+  | { readonly kind: "refused" }
+  | { readonly kind: "conflict" }
+  | { readonly kind: "unavailable" }
+  | { readonly kind: "no-unit" }
   | { readonly kind: "session-ended" }
   | { readonly kind: "no-signal" }
   | { readonly kind: "failed" };
@@ -80,11 +84,21 @@ function retryAfterSeconds(response: Response): number {
  * Maps any thrown value to a Problem. An unexpected error is also reported, so
  * the screen can show a plain fallback without losing the error.
  */
-export function problemOf(error: unknown, area: string): Problem {
+export function problemOf(
+  error: unknown,
+  area: string,
+  context: "sign-in" | "till" = "sign-in"
+): Problem {
   if (isHttpError(error)) {
     switch (error.status) {
       case 400:
-        return { kind: "wrong-code" };
+        return context === "till"
+          ? { kind: "refused" }
+          : { kind: "wrong-code" };
+      case 409:
+        return { kind: "conflict" };
+      case 422:
+        return { kind: "refused" };
       case 401:
         return { kind: "session-ended" };
       case 403:
@@ -98,6 +112,9 @@ export function problemOf(error: unknown, area: string): Problem {
         };
       default:
         break;
+    }
+    if (error.status >= 500 && context === "till") {
+      return { kind: "unavailable" };
     }
   }
   if (hasName(error, ["SessionEndedError"])) {
@@ -118,9 +135,10 @@ export function problemOf(error: unknown, area: string): Problem {
 /** Wraps a failed call as an Outcome, reporting only what is unexpected. */
 export function failed(
   error: unknown,
-  area: string
+  area: string,
+  context: "sign-in" | "till" = "sign-in"
 ): { ok: false; problem: Problem } {
-  return { ok: false, problem: problemOf(error, area) };
+  return { ok: false, problem: problemOf(error, area, context) };
 }
 
 /** The sentence a person reads for a problem. */
@@ -134,6 +152,14 @@ export function problemMessage(problem: Problem): string {
       return "Your role does not allow this. Ask the business owner.";
     case "not-found":
       return "That business or list is not available.";
+    case "refused":
+      return "The service refused this. Check the amounts and try again.";
+    case "conflict":
+      return "This sale was already changed. Open Today to see where it stands.";
+    case "unavailable":
+      return "Something went wrong. Try again.";
+    case "no-unit":
+      return "This product has no unit set up, so it cannot be sold here. Ask the owner.";
     case "session-ended":
       return "Your Shop Keeper session has ended. Sign in again.";
     case "no-signal":

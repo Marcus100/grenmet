@@ -128,6 +128,9 @@ jobs:
           BOOKINGS_SELF_SIGNUP_ENABLED: ${{ vars.BOOKINGS_SELF_SIGNUP_ENABLED }}
           # Turnstile on the Events ticket claim (#2349). Unset is off.
           EVENTS_TURNSTILE_ENABLED: ${{ vars.EVENTS_TURNSTILE_ENABLED }}
+          # Production emergency switch (#2665): true lets production deploy and report
+          # ready without the bot check requirement. Unset is off; remove it afterwards.
+          TURNSTILE_EMERGENCY_OFF: ${{ vars.TURNSTILE_EMERGENCY_OFF }}
           TELEMETRY_WORKER_HEARTBEAT_URL: ${{ secrets.WORKER_HEARTBEAT_URL }}
           # Cloudflare proxy edge (docs/operations/cloudflare-proxy.md). Unset is off.
           CLOUDFLARE_PROXY_ENABLED: ${{ vars.CLOUDFLARE_PROXY_ENABLED }}
@@ -230,6 +233,10 @@ jobs:
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           # Public widget key, read by the web apps at run time (issue #1019).
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          # PostHog funnels (#2637), read at run time by bookings, events and account.
+          # Production-only by policy: staging hosts never send, so a staging value is harmless.
+          NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
+          NEXT_PUBLIC_POSTHOG_HOST: ${{ vars.NEXT_PUBLIC_POSTHOG_HOST }}
           # Sign-in code start (#959): its own widget pair; unset leaves the check off.
           AUTH_TURNSTILE_SECRET_KEY: ${{ secrets.AUTH_TURNSTILE_SECRET_KEY }}
           NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY }}

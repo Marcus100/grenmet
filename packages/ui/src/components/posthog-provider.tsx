@@ -21,6 +21,7 @@ import {
   startAnalytics,
   stopAnalytics,
 } from "../lib/analytics-runtime";
+import { readPublicEnv } from "../lib/public-env";
 import { Button } from "./ui/button";
 
 export { filterAnalyticsEvent } from "../lib/analytics-runtime";
@@ -73,7 +74,11 @@ function PublicAnalytics({
       setPreference(value);
       setOpen(
         readSavedConsent() === null &&
-          configForOrigin(app, location.origin) !== null
+          configForOrigin(
+            app,
+            location.origin,
+            readPublicEnv("NEXT_PUBLIC_RELEASE")
+          ) !== null
       );
       if (value !== "accepted") stopAnalytics();
       setReady(true);
@@ -91,7 +96,11 @@ function PublicAnalytics({
   }, [app]);
   useEffect(() => {
     let active = true;
-    const config = configForOrigin(app, location.origin);
+    const config = configForOrigin(
+      app,
+      location.origin,
+      readPublicEnv("NEXT_PUBLIC_RELEASE")
+    );
     if (preference === "accepted" && config)
       startAnalytics(config).then(() => {
         if (!(active && pathname)) return;
@@ -136,7 +145,13 @@ function PublicAnalytics({
     setPreference(readConsent());
     setOpen(false);
   }
-  const config = ready ? configForOrigin(app, location.origin) : null;
+  const config = ready
+    ? configForOrigin(
+        app,
+        location.origin,
+        readPublicEnv("NEXT_PUBLIC_RELEASE")
+      )
+    : null;
   // Nothing optional can run here, so there is nothing to ask about.
   if (!config) return null;
   const optedOut = browserOptOut();

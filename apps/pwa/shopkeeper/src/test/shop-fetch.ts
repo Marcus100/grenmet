@@ -27,7 +27,13 @@ export function json(
 export function routeFetch(routes: Routes) {
   const spy = vi.fn((request: Request) => {
     const key = `${request.method} ${new URL(request.url).pathname}`;
-    const handler = routes[key];
+    // A key ending in "/*" answers any path under that prefix (ids made by the app).
+    const handler =
+      routes[key] ??
+      Object.entries(routes).find(
+        ([pattern]) =>
+          pattern.endsWith("/*") && key.startsWith(pattern.slice(0, -1))
+      )?.[1];
     if (!handler) {
       return new Response(`no route for ${key}`, { status: 599 });
     }

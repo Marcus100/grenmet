@@ -19,6 +19,7 @@ from src.storage.exceptions import (
     InvalidImagePathError,
     ObjectStorageNotConfiguredError,
 )
+from src.streaming import release_before_streaming
 from src.wxwatch.exceptions import ImageNotFoundError
 
 from .config import wxwatch_settings
@@ -139,6 +140,8 @@ async def image(image_id: int, session: ImageSession) -> Response:
         ),
         {"id": image_id, "source": SOURCE},
     )
+    # The lookup is done; the archive connection does not wait for the download (#2599).
+    await release_before_streaming(session)
     if not path:
         raise ImageNotFoundError()
     if not _SAFE_PATH.fullmatch(path) or any(

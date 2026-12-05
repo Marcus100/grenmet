@@ -99,7 +99,7 @@ agent instructions. Nothing here relaxes a root rule.
     heavy slot. Check with a short `gh pr checks <num>` instead.
   - A test that fails at random goes on the quarantine list with an issue
     (`docs/testing.md`, Flaky tests), not into a re-run loop.
-- With `CI_PATH_SELECTION=on`, a skipped job on a `dev` PR is intended when the
+- With `CI_PATH_SELECTION=on` (or a docs-only diff under the default `shadow`), a skipped job on a `dev` PR is intended when the
   path map did not select it (`scripts/ci/select-checks.mjs`); the `ci:full` label runs every check.
 - Promotion to staging is automatic (owner, 2-3 Dec 2026): `promote-staging.yml`
   opens and merges the `dev → staging` PR at the daily cuts, 09:00 and 17:00
@@ -162,6 +162,8 @@ Every PR, in this order:
    routine PRs went green within minutes on 27 November and sat open and
    unmergeable for seven and a half hours because nothing reported a problem
    (#1990). A run never ends leaving an open PR nobody was told about.
+
+`node scripts/agents/land.mjs <num> --gate` reads steps 0 to 3 for one PR: a verdict (`READY`, `WAIT`, `BLOCKED`, `OWNER-MERGE`) from the head, CI and the `Security review:` line, then the review gate's result on a `Gate:` line. `--merge` runs that gate itself and merges, pinned to the head, only when the verdict is `READY` and the gate passes or fails solely on the two exceptions this page states (the advisory cross-family record; agent-rules files reported as exit 3). `node scripts/agents/attest.mjs <num> --reviewer <name> --reviewed-head <sha>` writes the `Security review:` line for a reviewed head (skills `land` and `attest`).
 
 ### Review layers
 

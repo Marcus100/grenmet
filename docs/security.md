@@ -157,14 +157,21 @@ Changing the date rebuilds that layer (issue #1142).
 - `bump <YYYY-MM-DD> [alpine|debian|all]`: moves the dates forward, never back.
 - `plan <image>=<trivy.json> ...`: applies the exception policy, then lists the
   Dockerfiles that a bump fixes (blocked OS package findings) and the findings
-  that need a person (language packages).
+  that need a person (language packages). It also lists Debian version floors:
+  for each blocked package, the first fixed version Trivy reports.
+- `floors <plan.json>`: raises the `dpkg --compare-versions … ge` floors in the
+  API Dockerfile to those versions (never lowers one) and names packages that
+  have no floor line yet (issue #2622).
 - `targets tags <tag>...` or `targets digests "<repo@sha256:…>..."`: the
   registry images to scan, each with its exception scope, as a workflow matrix.
 
 `.github/workflows/image-scan-daily.yml` scans the `dev`, `staging` and
 `latest` tag of every release image daily from the registry
 (`scan-image` with `source: remote`). When only OS packages block, it bumps the
-patch date and opens a fix pull request into `dev`. It does this with the
+patch date, raises the version floors and opens a fix pull request into `dev`,
+or adds a commit to the open `agent/image-patch-*` pull request. It then
+comments on the open `factory-landed` issue so the owner's phone gets an alert
+(issue #2622). It does this with the
 GitHub App named by the repository variable `IMAGE_FIX_APP_ID`, whose private
 key is in the secret `IMAGE_FIX_APP_PRIVATE_KEY`. Without the App, or for
 language package findings, the job fails and lists what to fix.
@@ -173,21 +180,32 @@ digest that has become vulnerable since its build cannot reach staging.
 
 How the fix job limits the App:
 
-- The App is granted Contents and Pull requests write and nothing else. It must
+- The App is granted Contents, Pull requests and Issues write and nothing else
+  (Issues is only for the `factory-landed` alert comment). It must
   **not** have the Workflows permission (it could then rewrite workflow files),
   and it must **not** be a bypass actor on any ruleset, so its pull requests
   need the same checks and review as any other.
 - The workflow requests a token limited to those two permissions
-  (`permission-contents`, `permission-pull-requests`), whatever else the
+  (`permission-contents`, `permission-pull-requests`, `permission-issues`), whatever else the
   installation allows.
-- Scripts from the `dev` checkout (`image-patch-dates.mjs`,
-  `check-vulnerabilities.mjs`) run only in steps with no token. The token
-  exists in the last step only, which runs `git push` and `gh pr create` and no
-  repository script. Checkouts do not persist credentials.
+- The `fix` job holds no write token. It runs `image-patch-dates.mjs` and
+  `check-vulnerabilities.mjs` only from a pristine `dev` checkout, which edits
+  a second checkout through `IMAGE_PATCH_ROOT`; no script from a fix branch
+  ever runs. It hands over a patch artifact (release Dockerfiles only) and
+  outputs that the `publish` job validates against strict patterns.
+- The `publish` job runs `git` and `gh` only, sets `core.hooksPath=/dev/null`,
+  applies the patch, and creates the App token in its last steps. Checkouts do
+  not persist credentials. Scanner text in the pull request body sits in a
+  fenced block with backticks, tildes and angle brackets removed.
 - It bumps dates only when a `dev` image is blocked by OS packages. A blocked
   `staging` or `latest` tag with a clean `dev` is fixed by the next promotion
-  and opens no pull request. It opens none while an `agent/image-patch-*` pull
-  request is still open.
+  and opens no pull request. An open `agent/image-patch-*` pull request gets a
+  fast-forward commit instead of a second pull request only when it is from
+  this repository (not a fork), its author is the App named by the repository
+  variable `IMAGE_FIX_APP_SLUG`, and it changes release Dockerfiles only;
+  otherwise a fresh pull request is opened.
+- Floors are refused when the fixed version has another epoch than the
+  installed one or is not newer than it.
 - The scan jobs check out `main`, so exceptions come from
   `.github/security/vulnerability-exceptions.json` on `main`. An exception added
   on `dev` applies to this scan only after promotion, so the daily run can stay
@@ -432,6 +450,8 @@ counts only, never addresses or message text.
 | `organisation.invitation`, `auth.superuser_invitation` | Open invitations addressed to a deleted account are deleted with it. Superuser invitations that ended are deleted after 90 days. |
 | `email_suppression` | Stores only `email_hash`; kept so a bounced or complaining address is never mailed again. |
 | `org.contact` | Plaintext address, name and phone kept while the organisation serves the person. Erasure (`contacts` service, organisation admin) blanks them, revokes consent and keeps `email_hash` plus `erased_at` as a tombstone. It also keeps `erased_account_hash` (#2235): a keyed HMAC-SHA256 (the server key, `EMAIL_HASH_PEPPER`, over `account:<account id>`) of the Barrels account the contact was linked to. It is not the account id and cannot be reversed without the key. Why: an order keeps the account link after erasure, and the link is what identifies the buyer on organiser reads; the hash lets those reads keep hiding an erased buyer after the account changes its email. No automatic purge yet; the organisation decides. |
+| `deleted_username_hold` (username of a deleted account) | Account deletion keeps the account's username, and any earlier names it still held, unavailable to everyone for 90 days (owner decision, 5 Dec 2026, #2685). The row holds only `hash_username` (HMAC-SHA256 of the lower-cased name, keyed by `EMAIL_HASH_PEPPER`, with a `username:` prefix) and an expiry: no user id, no name, no creation time. The expiry has week granularity: the first Monday 00:00 UTC after the 90 days, so the hold lasts 90 to 97 days. What a copy of the database shows: without the pepper, how many names are held and in which seven-day window each deletion fell, not the names; rows that share a window cannot be told apart, and a window with one deletion can be matched to its `account_deletion` audit row, which yields only an opaque hash. With the pepper as well, a guessed name can be tested against the table (which is what refusing the name requires), and in a window with one deletion a confirmed guess names that account. The opt-in full erase on deletion does not remove the hold; the hash stays until its expiry. The name is free again from the expiry (compared in SQL); the daily purge then deletes the row, and expired `held_username` rows with it. Rotating or losing the pepper frees the held names early. Known limit (#2692): the audit rows of the person's earlier username changes (`record_type="username"`) keep the old and new names in plain text under the account id, marked sensitive; deletion and the purge do not redact them, so that link between the anonymised account and its names remains. |
+| `username_rename` (log of a username a migration changed) | One row per account whose username a migration changed: the case clashes of #2680, and #2693, which trimmed whitespace from the start and end of older usernames and held names (the older account of a clash keeps the name, the other gets a suffix from its id and a free choice). The row holds the account id, the original name and the new one, in plain text, so the #2680 downgrade can restore a name. Account deletion deletes the account's row (#2693, both deletion routes). The daily purge deletes the row of any anonymised account that still has one (a deletion by the previous release while a deploy rolled). The #2693 migration deleted the rows of accounts anonymised before it (those whose username is the `deleted-` placeholder). The row of a living account is kept: there is no purge and no expiry. Since #2693 the database refuses a username or held name that starts or ends with whitespace (every character Python's `str.strip()` removes), so a stored name always equals the trimmed form a claim is compared with. |
 | `user_image` profile photo | Kept while the account exists; the person or HR can remove it at any time. Deleting the account deletes the row and the stored files. Uploads carry no EXIF or GPS metadata. |
 | `page_feedback` comments | Comment nulled after 24 months; the row stays so helpful / not helpful counts do not change. |
 | `bookings.customer.staff_notes` (the business's private notes about a customer) | Free text that can hold health detail (allergies). Kept while the business serves the person; staff can clear it at any time. Every saved version is kept in `bookings.customer_note_version` with who saved it (owner decision, 28 Nov 2026); erasing the contact clears the notes and deletes every version with the contact's own details. Signed-in members only: never an API key, a public page, a booking read, an email or a log line. No automatic purge; the business decides. |
@@ -459,7 +479,7 @@ partial on barrels.gd. Copy is marked for owner review.
 
 ## Account deletion (anonymisation)
 
-**Account deletion is anonymisation (ADR-0058 section 7, #1375):** `service.delete_user` (used by `DELETE /auth/users/me` and `DELETE /auth/users/{id}`) never removes the `user` row, since 90+ foreign keys reference it with no cascade. It deactivates the account, replaces the personal fields (`_anonymise_fields`: placeholder email and username on `example.com`, a non-matching password hash, no phone, no authenticator, no recovery codes), and revokes sessions, Google sign-ins, remembered devices and API keys (`app_service.revoke_access_material`). It removes role links, ends live role assignments, marks memberships `removed` and revokes their grants, deletes challenges, the photo row, notifications and notification preferences, revokes the staff credential and cancels open redemption codes (`rewards.service.cancel_open_redemptions`). It unlinks business contacts (ADR-0058). HR records, the ledger and audit keep their rows and point at the anonymous id. HR personal details follow the owner's per-field rule: emergency contact, phone, gender and nationality are always cleared; date of birth and the address are kept for a person who has or had an employment record (6 years after employment ends, provisional pending GAA; clean-up tracked separately) and deleted otherwise. It writes an `account_deletion` audit row with no personal value, naming the actor (the superuser on the admin route, the account itself on self-deletion, also after the redemption reversal). A replay on an already-anonymised account (`is_anonymised`, strict: inactive, the fixed `ANONYMISED_PASSWORD_MARKER` in `hashed_password` and the placeholder email and username; a person cannot set any of them; `verify_password` answers False for it without raising) returns without a second pass or audit row; an account someone else deactivated with a placeholder email still gets the full deletion. The placeholder form (`src/auth/placeholders.py`: `deleted-<token>@example.com`, username `deleted-…`) is refused on every write that sets an email or username (sign-up, `update_user_me`, `update_user`, `create_user`, activation `create_account`). `rewards.confirm_redemption` refuses a code whose account is inactive. Self-deletion is refused with 403 while any employment record has not ended (`require_no_live_employment`: end date null or today or later, whatever the status, so an INACTIVE record with no end date blocks; owner decision 14 Nov 2026); the superuser route is unchanged. A former employee can still do it: the account app's role (`account-member`, `policy.ACCOUNT_APP_ROLE`) is not a staff role, so ending employment never ends it, as an assignment of any scope or as a plain link (`access.effective_roles`, `eligibility.eligible_user_ids_for_app`, `assignments.end_assignments_for_employment`), and the skipped Join grant on the account app ignores employment (#2361). Every other role still ends with employment. Tests: `tests/auth/test_account_app.py`. Not scrubbed, by design or pending: the business's own contact record (email, phone, name), events social tables with a plain `user_id` (no foreign key). Tests: `tests/auth/test_account_anonymisation.py`, `tests/auth/test_account_lifecycle.py::test_account_with_rewards_history_can_be_deleted`.
+**Account deletion is anonymisation (ADR-0058 section 7, #1375):** `service.delete_user` (used by `DELETE /auth/users/me` and `DELETE /auth/users/{id}`) never removes the `user` row, since 90+ foreign keys reference it with no cascade. It deactivates the account, replaces the personal fields (`_anonymise_fields`: placeholder email and username on `example.com`, a non-matching password hash, no phone, no authenticator, no recovery codes), and revokes sessions, Google sign-ins, remembered devices and API keys (`app_service.revoke_access_material`). It removes role links, ends live role assignments, marks memberships `removed` and revokes their grants, deletes challenges, the photo row, notifications and notification preferences, revokes the staff credential and cancels open redemption codes (`rewards.service.cancel_open_redemptions`). It unlinks business contacts (ADR-0058). The username and the names the account still held stay unavailable to everyone for 90 to 97 days as keyed hashes with no user id (`usernames.hold_for_deleted_account`, #2685); what the rows reveal, and the username audit rows that deletion does not redact (#2692), are under Data retention. HR records, the ledger and audit keep their rows and point at the anonymous id. HR personal details follow the owner's per-field rule: emergency contact, phone, gender and nationality are always cleared; date of birth and the address are kept for a person who has or had an employment record (6 years after employment ends, provisional pending GAA; clean-up tracked separately) and deleted otherwise. It writes an `account_deletion` audit row with no personal value, naming the actor (the superuser on the admin route, the account itself on self-deletion, also after the redemption reversal). A replay on an already-anonymised account (`is_anonymised`, strict: inactive, the fixed `ANONYMISED_PASSWORD_MARKER` in `hashed_password` and the placeholder email and username; a person cannot set any of them; `verify_password` answers False for it without raising) returns without a second pass or audit row; an account someone else deactivated with a placeholder email still gets the full deletion. The placeholder form (`src/auth/placeholders.py`: `deleted-<token>@example.com`, username `deleted-…`) is refused on every write that sets an email or username (sign-up, `update_user_me`, `update_user`, `create_user`, activation `create_account`). `rewards.confirm_redemption` refuses a code whose account is inactive. Self-deletion is refused with 403 while any employment record has not ended (`require_no_live_employment`: end date null or today or later, whatever the status, so an INACTIVE record with no end date blocks; owner decision 14 Nov 2026); the superuser route is unchanged. A former employee can still do it: the account app's role (`account-member`, `policy.ACCOUNT_APP_ROLE`) is not a staff role, so ending employment never ends it, as an assignment of any scope or as a plain link (`access.effective_roles`, `eligibility.eligible_user_ids_for_app`, `assignments.end_assignments_for_employment`), and the skipped Join grant on the account app ignores employment (#2361). Every other role still ends with employment. Tests: `tests/auth/test_account_app.py`. Not scrubbed, by design or pending: the business's own contact record (email, phone, name), events social tables with a plain `user_id` (no foreign key). Tests: `tests/auth/test_account_anonymisation.py`, `tests/auth/test_account_lifecycle.py::test_account_with_rewards_history_can_be_deleted`.
 
 ## Step-up for admin actions
 

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
 
 import {
   CODEQL_LANGUAGES,
@@ -18,7 +18,11 @@ import {
   selectionRecord,
   writeShadowRecord,
 } from "./select-checks.mjs";
+import { selectImages, selectJobs, webImages } from "./select-images.mjs";
 
+const OUTPUT_LINE = /[=](.*)/su;
+const API_SKIPPED = /- api\n/u;
+const SHADOW_HEADING = /Check selection \(shadow\)/u;
 const pr = (paths, extra = {}) =>
   selectChecks(paths, {
     mode: "affected",
@@ -37,12 +41,7 @@ const table = [
     [],
     [],
   ],
-  [
-    "agent skills and nested AGENTS.md",
-    [".claude/skills/x/SKILL.md", "apps/web/gms/AGENTS.md"],
-    [],
-    [],
-  ],
+  ["agent skills", [".claude/skills/x/SKILL.md", ".vscode/README.md"], [], []],
   ["blog post", ["apps/web/commit/content/posts/v1-5-0.mdx"], ["webtests"], []],
   [
     "one web app",
@@ -104,37 +103,31 @@ const table = [
     ["api", "storage", "webtests", "journeys", "apiContract"],
     [],
   ],
-  [
-    "API docs",
-    ["docs/api/contracts.md"],
-    ["api", "storage"],
-    [],
-  ],
-  [
-    "port list the API tests read",
-    ["docs/ports.md"],
-    ["api", "storage"],
-    [],
-  ],
+  ["API docs", ["docs/api/contracts.md"], ["api", "storage"], []],
+  ["port list the API tests read", ["docs/ports.md"], ["api", "storage"], []],
   [
     "generated client",
     ["packages/api-client/src/gen/types.ts"],
     ["api", "storage", "webtests", "journeys", "apiContract"],
     [],
   ],
+  ["SURFACE only", ["surface/api/tempestas_api/settings.py"], [], []],
   [
-    "SURFACE only",
-    ["surface/api/tempestas_api/settings.py"],
-    [],
-    [],
+    "mixed docs and one app",
+    ["docs/a.md", "apps/web/gms/src/a.ts"],
+    ["webtests", "journeys"],
+    ["javascript-typescript"],
   ],
-  ["mixed docs and one app", ["docs/a.md", "apps/web/gms/src/a.ts"], ["webtests", "journeys"], ["javascript-typescript"]],
 ];
 
 test("table: each change selects only the checks it can affect", () => {
   for (const [name, paths, groups, languages] of table) {
     const selection = pr(paths);
-    assert.deepEqual(picked(selection), GROUPS.filter((g) => groups.includes(g)), name);
+    assert.deepEqual(
+      picked(selection),
+      GROUPS.filter((g) => groups.includes(g)),
+      name
+    );
     assert.deepEqual(selection.codeql, languages, name);
     assert.equal(selection.full, false, name);
   }
@@ -220,33 +213,80 @@ test("every group has a path that selects it, so none is dead", () => {
 });
 
 test("narrowJobs replaces only the suite flags, only for dev pull requests", () => {
-  const jobs = { python: true, collectors: true, webtests: true, storage: true };
-  const event = (base, labels = []) => ({
-    pull_request: { base: { ref: base }, labels: labels.map((name) => ({ name })) },
-  });
-  assert.deepEqual(narrowJobs(jobs, ["apps/web/gms/src/a.ts"], event("dev"), "affected", "on"), {
-    python: false,
+  const jobs = {
+    python: true,
     collectors: true,
     webtests: true,
-    storage: false,
+    storage: true,
+  };
+  const event = (base, labels = []) => ({
+    pull_request: {
+      base: { ref: base },
+      labels: labels.map((name) => ({ name })),
+    },
   });
-  assert.equal(narrowJobs(jobs, ["apps/web/gms/src/a.ts"], event("staging"), "affected", "on"), jobs);
-  assert.equal(narrowJobs(jobs, ["apps/web/gms/src/a.ts"], { before: "a", after: "b" }, "affected", "on"), jobs);
-  assert.equal(narrowJobs(jobs, ["apps/web/gms/src/a.ts"], event("dev"), "full", "on"), jobs);
-  assert.equal(narrowJobs(jobs, ["docs/a.md"], event("dev", [FULL_LABEL]), "affected", "on").python, true);
+  assert.deepEqual(
+    narrowJobs(jobs, ["apps/web/gms/src/a.ts"], event("dev"), "affected", "on"),
+    {
+      python: false,
+      collectors: true,
+      webtests: true,
+      storage: false,
+    }
+  );
+  assert.equal(
+    narrowJobs(
+      jobs,
+      ["apps/web/gms/src/a.ts"],
+      event("staging"),
+      "affected",
+      "on"
+    ),
+    jobs
+  );
+  assert.equal(
+    narrowJobs(
+      jobs,
+      ["apps/web/gms/src/a.ts"],
+      { before: "a", after: "b" },
+      "affected",
+      "on"
+    ),
+    jobs
+  );
+  assert.equal(
+    narrowJobs(jobs, ["apps/web/gms/src/a.ts"], event("dev"), "full", "on"),
+    jobs
+  );
+  assert.equal(
+    narrowJobs(
+      jobs,
+      ["docs/a.md"],
+      event("dev", [FULL_LABEL]),
+      "affected",
+      "on"
+    ).python,
+    true
+  );
 });
 
 test("selectFromEvent fails open when the diff cannot be listed", () => {
   const event = {
-    pull_request: { base: { ref: "dev", sha: "b" }, head: { sha: "h" }, labels: [] },
+    pull_request: {
+      base: { ref: "dev", sha: "b" },
+      head: { sha: "h" },
+      labels: [],
+    },
   };
   const broken = () => {
     throw new Error("git unavailable");
   };
   const failed = selectFromEvent(event, "pull_request", broken);
   assert.deepEqual(picked(failed), ALL);
-  const ok = selectFromEvent(event, "pull_request", (args) =>
-    args[0] === "merge-base" ? "m\n" : "docs/a.md\0",
+  const ok = selectFromEvent(
+    event,
+    "pull_request",
+    (args) => (args[0] === "merge-base" ? "m\n" : "docs/a.md\0"),
     "on"
   );
   assert.deepEqual(picked(ok), []);
@@ -269,17 +309,31 @@ test("the standalone entry point never fails and writes every output", () => {
         [fileURLToPath(new URL("./select-checks.mjs", import.meta.url))],
         {
           cwd: dir,
-          env: { ...process.env, GITHUB_EVENT_PATH: eventPath, GITHUB_OUTPUT: output, GITHUB_EVENT_NAME: "pull_request" },
+          env: {
+            ...process.env,
+            GITHUB_EVENT_PATH: eventPath,
+            GITHUB_OUTPUT: output,
+            GITHUB_EVENT_NAME: "pull_request",
+          },
         }
       );
       assert.equal(result.status, 0, String(result.stderr));
       return Object.fromEntries(
-        readFileSync(output, "utf8").trim().split("\n").map((line) => line.split(/=(.*)/su).slice(0, 2))
+        readFileSync(output, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => line.split(OUTPUT_LINE).slice(0, 2))
       );
     };
     // No git repository here: the diff fails, so everything runs.
     const failed = run(
-      JSON.stringify({ pull_request: { base: { ref: "dev", sha: "b" }, head: { sha: "h" }, labels: [] } })
+      JSON.stringify({
+        pull_request: {
+          base: { ref: "dev", sha: "b" },
+          head: { sha: "h" },
+          labels: [],
+        },
+      })
     );
     for (const group of GROUPS) assert.equal(failed[group], "true", group);
     assert.equal(failed.codeql, JSON.stringify(CODEQL_LANGUAGES));
@@ -292,9 +346,9 @@ test("the standalone entry point never fails and writes every output", () => {
 });
 
 test("rollout: off and shadow run every check, on narrows", () => {
-  const docs = ["docs/a.md"];
+  const code = ["apps/web/gms/src/a.ts"];
   const run = (rollout) =>
-    selectChecks(docs, { mode: "affected", baseRef: "dev", rollout });
+    selectChecks(code, { mode: "affected", baseRef: "dev", rollout });
   for (const rollout of ["off", "shadow", undefined, "", "bogus", "SHADOW"]) {
     const selection = run(rollout);
     assert.deepEqual(picked(selection), ALL, String(rollout));
@@ -304,10 +358,10 @@ test("rollout: off and shadow run every check, on narrows", () => {
   assert.equal(run("bogus").rollout, "shadow");
   assert.equal(run("off").rollout, "off");
   assert.equal(run("off").would, undefined);
-  assert.deepEqual(picked(run("on")), []);
+  assert.deepEqual(picked(run("on")), ["webtests", "journeys"]);
   assert.equal(run("On").rollout, "on");
   // Shadow remembers the decision `on` would take.
-  assert.deepEqual(picked(run("shadow").would), []);
+  assert.deepEqual(picked(run("shadow").would), ["webtests", "journeys"]);
   assert.deepEqual(
     selectChecks(["apps/web/gms/src/a.ts"], { baseRef: "dev" }).would.codeql,
     ["javascript-typescript"]
@@ -327,26 +381,51 @@ test("rollout: events other than a dev pull request never record or narrow", () 
 });
 
 test("rollout: narrowJobs changes nothing unless the rollout is on", () => {
-  const jobs = { python: true, collectors: false, webtests: true, storage: true };
+  const jobs = {
+    python: true,
+    collectors: false,
+    webtests: true,
+    storage: true,
+  };
   const event = { pull_request: { base: { ref: "dev" }, labels: [] } };
   const paths = ["apps/web/gms/src/a.ts"];
   for (const rollout of [undefined, "shadow", "off"])
-    assert.equal(narrowJobs(jobs, paths, event, "affected", rollout), jobs, String(rollout));
+    assert.equal(
+      narrowJobs(jobs, paths, event, "affected", rollout),
+      jobs,
+      String(rollout)
+    );
   assert.equal(narrowJobs(jobs, paths, event, "affected", "on").python, false);
 });
 
 test("shadow record lists what would be skipped", () => {
   const event = {
-    pull_request: { number: 7, head: { sha: "abc" }, base: { ref: "dev" }, labels: [] },
+    pull_request: {
+      number: 7,
+      head: { sha: "abc" },
+      base: { ref: "dev" },
+      labels: [],
+    },
   };
   const selection = selectChecks(["apps/web/gms/src/a.ts"], { baseRef: "dev" });
   const record = selectionRecord(selection, event);
   assert.equal(record.pr, 7);
   assert.equal(record.headSha, "abc");
-  assert.deepEqual(record.wouldSkip, ["api", "storage", "apiContract", "codeql:python"]);
-  assert.match(recordSummary(record), /- api\n/u);
+  assert.deepEqual(record.wouldSkip, [
+    "api",
+    "storage",
+    "apiContract",
+    "codeql:python",
+  ]);
+  assert.match(recordSummary(record), API_SKIPPED);
   // No record outside shadow mode or without a pull request.
-  assert.equal(selectionRecord(selectChecks(["x"], { baseRef: "dev", rollout: "on" }), event), null);
+  assert.equal(
+    selectionRecord(
+      selectChecks(["x"], { baseRef: "dev", rollout: "on" }),
+      event
+    ),
+    null
+  );
   assert.equal(selectionRecord(selection, {}), null);
 });
 
@@ -354,16 +433,151 @@ test("writeShadowRecord writes the JSON file and the job summary", () => {
   const dir = mkdtempSync(join(tmpdir(), "shadow-record-"));
   try {
     const event = {
-      pull_request: { number: 9, head: { sha: "def" }, base: { ref: "dev" }, labels: [] },
+      pull_request: {
+        number: 9,
+        head: { sha: "def" },
+        base: { ref: "dev" },
+        labels: [],
+      },
     };
     const file = join(dir, "ci-selection.json");
     const summary = join(dir, "summary.md");
-    const selection = selectChecks(["docs/a.md"], { baseRef: "dev" });
+    const selection = selectChecks(["apps/web/gms/src/a.ts"], {
+      baseRef: "dev",
+    });
     writeShadowRecord(selection, event, { file, summary });
     assert.equal(JSON.parse(readFileSync(file, "utf8")).pr, 9);
-    assert.match(readFileSync(summary, "utf8"), /Check selection \(shadow\)/u);
-    assert.equal(writeShadowRecord(selection, {}, { file: join(dir, "no"), summary }), null);
+    assert.match(readFileSync(summary, "utf8"), SHADOW_HEADING);
+    assert.equal(
+      writeShadowRecord(selection, {}, { file: join(dir, "no"), summary }),
+      null
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a docs-only change selects nothing heavy, in shadow as well as on (#2623)", () => {
+  const docs = [
+    "docs/agents/workflow.md",
+    "README.md",
+    ".claude/skills/x/SKILL.md",
+  ];
+  for (const rollout of ["on", "shadow", undefined]) {
+    const selection = selectChecks(docs, {
+      mode: "affected",
+      baseRef: "dev",
+      rollout,
+    });
+    assert.deepEqual(picked(selection), [], String(rollout));
+    assert.deepEqual(selection.codeql, [], String(rollout));
+    assert.equal(selection.full, false, String(rollout));
+  }
+  // off still runs everything; so does every event other than a dev pull request.
+  assert.deepEqual(
+    picked(selectChecks(docs, { baseRef: "dev", rollout: "off" })),
+    ALL
+  );
+  assert.deepEqual(picked(selectChecks(docs, { baseRef: "staging" })), ALL);
+  assert.deepEqual(
+    picked(selectChecks(docs, { mode: "full", baseRef: "dev" })),
+    ALL
+  );
+  // An empty diff and a tested doc are not treated as docs-only.
+  assert.deepEqual(picked(selectChecks([], { baseRef: "dev" })), ALL);
+  assert.deepEqual(
+    picked(selectChecks(["docs/ports.md"], { baseRef: "dev" })),
+    ALL
+  );
+  // The suites and images agree: select-images skips them all for the same diff.
+  assert.deepEqual(selectJobs(docs), {
+    python: false,
+    collectors: false,
+    webtests: false,
+    storage: false,
+  });
+  assert.deepEqual(selectImages(docs), { web: [], weather: [], api: false });
+});
+
+test("a change in packages/ui selects every web app (#2623)", () => {
+  const paths = ["packages/ui/src/components/ui/button.tsx"];
+  assert.deepEqual(
+    selectImages(paths).web.map((image) => image.app),
+    webImages.map((image) => image.app)
+  );
+  assert.deepEqual(picked(pr(paths)), ["storage", "webtests", "journeys"]);
+  assert.equal(selectJobs(paths).webtests, true);
+});
+
+test("agent and editor config, CODEOWNERS, .gitignore and app .mdx select everything (#2623 review)", () => {
+  for (const path of [
+    ".claude/hooks/block-dangerous-git.mjs",
+    ".claude/settings.json",
+    ".codex/config.toml",
+    ".agents/skills/x/run.sh",
+    ".agents/skills/x/tool.py",
+    ".devcontainer/devcontainer.json",
+    ".vscode/tasks.json",
+    ".claude/skills/x/page.mdx",
+    "CODEOWNERS",
+    ".gitignore",
+    "apps/web/docs/src/content/guide.mdx",
+    "apps/web/docs/src/content/notes.md",
+    "apps/web/gms/page.mdx",
+  ]) {
+    const selection = pr([path]);
+    assert.equal(selection.full, true, path);
+    assert.deepEqual(picked(selection), ALL, path);
+    // The shadow default does not treat them as docs-only either.
+    assert.deepEqual(
+      picked(selectChecks([path], { baseRef: "dev" })),
+      ALL,
+      path
+    );
+  }
+  // Markdown there, docs/**/*.mdx and LICENSE stay docs-only.
+  for (const path of [
+    ".claude/skills/x/SKILL.md",
+    ".vscode/README.md",
+    "docs/a.mdx",
+    "LICENSE",
+  ])
+    assert.deepEqual(picked(pr([path])), [], path);
+});
+
+test("only Markdown under docs/ is docs-only; data files there select everything (#2623 review)", () => {
+  for (const path of [
+    "docs/agents/routing.json",
+    "docs/agents/benchmarks/tasks.json",
+    ".claude/X.MD",
+    ".claude/x.md.mjs",
+  ]) {
+    assert.deepEqual(picked(pr([path])), ALL, path);
+    assert.deepEqual(
+      picked(selectChecks([path], { baseRef: "dev" })),
+      ALL,
+      path
+    );
+  }
+  for (const path of ["docs/a.md", "docs/b.mdx"])
+    assert.deepEqual(picked(pr([path])), [], path);
+});
+
+test("Markdown outside docs/, the agent folders and the root runs everything (#2623 review)", () => {
+  for (const path of [
+    "apps/web/elections/public/images/CREDITS.md",
+    "packages/ui/README.md",
+    "scripts/x.md",
+    "apps/web/gms/AGENTS.md",
+    "infra/notes.md",
+  ]) {
+    assert.deepEqual(picked(pr([path])), ALL, path);
+    assert.deepEqual(
+      picked(selectChecks([path], { baseRef: "dev" })),
+      ALL,
+      path
+    );
+  }
+  for (const path of ["docs/a.md", "README.md", "AGENTS.md", "LICENSE"])
+    assert.deepEqual(picked(pr([path])), [], path);
 });

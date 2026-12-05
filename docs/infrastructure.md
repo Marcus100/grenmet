@@ -42,6 +42,21 @@ Each stack includes:
 - `proxy`: Traefik v3, terminating HTTPS and routing by host.
 - `adminer`: present in staging only in the current compose files.
 
+### Memory baseline and limits
+
+Every deploy service has a `mem_limit` (issue #2657, ADR-0073 phase 0); the reasoning is in the comment block at the top of `infra/docker/docker-compose.deploy.yml`, and `scripts/guardrails/compose-memory-limits.test.mjs` keeps it. Each host has 3.8 GB RAM and 2 GB swap. `docker stats` baseline, 4 Dec 2026, in MiB:
+
+| Service | Production | Staging | Limit |
+| --- | --- | --- | --- |
+| api | 327 | 359 | 1g |
+| worker | 233 | 226 | 768m |
+| nhc-worker | 213 | 96 | 640m |
+| db | 106 | 105 | 768m |
+| proxy | 52 | 57 | 256m |
+| redis | 26 | 26 | 128m |
+| traefik-socket-proxy | 3 | 3 | 64m |
+| web apps (13) | about 1,200 together | about 1,300 together | 128m to 384m each |
+
 ## Deployments
 
 A push to `staging` runs `pipeline-staging.yml`: CI, applicable image builds, and
@@ -69,7 +84,7 @@ FastAPI exposes two implemented probes:
 | Probe | URL | Expected response | Meaning |
 | --- | --- | --- | --- |
 | Liveness | `/api/v1/utils/health-check/` | JSON `true` | Process is running |
-| Readiness | `/api/v1/utils/ready/` | `{"status":"ready"}` | App can reach Postgres |
+| Readiness | `/api/v1/utils/ready/` | `{"status":"ready"}` | App can reach Postgres and the bot check is configured (required in production, #2665). `"bot_check":"emergency_off"` in the answer means production runs with that requirement switched off |
 
 Environment URLs:
 
@@ -91,6 +106,8 @@ Start with the smallest failing boundary:
 4. Logs: inspect `prestart`, `api`, `proxy`, `db`, then the specific web service.
 5. Database: verify `db` is healthy and the target database exists.
 6. Recent deploy: compare the failing service image tag with the last successful workflow run.
+
+Emergency, bot check: a production deploy is refused unless the bot check is fully configured (#2665). The same requirement applies to a rollback deploy and to the database upgrade workflow, because each renders the production environment again. `TURNSTILE_EMERGENCY_OFF=true` (GitHub production variable) is the way past it; it does not switch any form's check off, and it must be removed afterwards (`docs/env.md`).
 
 Useful commands on a server (confirm names with `docker ps -a`):
 

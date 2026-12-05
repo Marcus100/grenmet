@@ -248,6 +248,19 @@ def _apps() -> dict[str, AppDefinition]:
         scope="app",
         max_session_hours=12,
     )
+    # Salesbus (ADR-0063, #2670): the van driver's app, same rules as Shop Keeper.
+    salesbus = AppDefinition(
+        key="salesbus",
+        label="Salesbus",
+        url=auth_settings.SALESBUS_APP_URL.rstrip("/"),
+        self_signup=False,
+        default_role="salesbus-member",
+        google_redirect_uri="",
+        methods=frozenset({"email_code"}),
+        client_secret="",
+        scope="app",
+        max_session_hours=12,
+    )
     sites = [
         AppDefinition(
             key=key,
@@ -316,6 +329,7 @@ def _apps() -> dict[str, AppDefinition]:
             cms,
             printix,
             shopkeeper,
+            salesbus,
             *sites,
         )
     }

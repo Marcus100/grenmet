@@ -14,13 +14,16 @@ describe("installAdvice", () => {
     ).toBe("prompt");
   });
 
-  it("spells out the steps on iPhone and points to the menu elsewhere", () => {
+  it("spells out the steps on iPhone and iPad", () => {
     expect(
       installAdvice({ standalone: false, ios: true, canPrompt: false })
     ).toBe("ios-steps");
+  });
+
+  it("gives no advice where the browser offers no prompt", () => {
     expect(
       installAdvice({ standalone: false, ios: false, canPrompt: false })
-    ).toBe("menu");
+    ).toBe("none");
   });
 });
 

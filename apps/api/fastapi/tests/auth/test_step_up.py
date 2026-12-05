@@ -321,6 +321,11 @@ ROUTES = [
     ("PATCH", f"/api/v1/auth/roles/{ID}", {}),
     ("DELETE", f"/api/v1/auth/roles/{ID}", None),
     ("PUT", f"/api/v1/hr/setup/roles/{ID}", {"permission_keys": []}),
+    (
+        "PATCH",
+        f"/api/v1/auth/admin/people/{ID}/username",
+        {"username": "new.name", "reason": REASON},
+    ),
     ("POST", "/api/v1/payments/admin/payouts", {}),
     ("POST", f"/api/v1/payments/admin/connect/accounts/{ID}/platform-fee", {}),
     ("POST", f"/api/v1/payments/admin/merchant-accounts/{ID}/wipay/live-approval", {}),

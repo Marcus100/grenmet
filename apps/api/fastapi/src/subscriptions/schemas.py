@@ -1,8 +1,9 @@
-from typing import Annotated
+import uuid
+from typing import Annotated, Literal
 
 from pydantic import EmailStr, Field, StringConstraints
 
-from src.models import BaseModel
+from src.models import BaseModel, UtcDateTime
 
 
 class SubscribeRequest(BaseModel):
@@ -77,3 +78,28 @@ class AppOpenResult(BaseModel):
     # Confirmed rows skipped because the address is suppressed.
     suppressed: int
     queued: bool
+
+
+class AdminMailingList(BaseModel):
+    """One mailing list with how many addresses are in each state (admin zone)."""
+
+    list_key: str
+    name: str
+    pending: int
+    confirmed: int
+    unsubscribed: int
+
+
+class AdminMailingLists(BaseModel):
+    lists: list[AdminMailingList]
+
+
+class AdminListSubscriber(BaseModel):
+    """One sign-up on a list. ``email`` is null once the address unsubscribed."""
+
+    id: uuid.UUID
+    email: str | None
+    status: Literal["pending", "confirmed", "unsubscribed"]
+    requested_at: UtcDateTime
+    confirmed_at: UtcDateTime | None
+    unsubscribed_at: UtcDateTime | None

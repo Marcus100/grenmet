@@ -148,5 +148,15 @@
     "prompt": "Run the factory: pick up the next ready-for-agent issues and land them on dev.",
     "should_use": ["factory-run"],
     "should_not_use": ["factory-improve"]
+  },
+  {
+    "prompt": "Is PR 2674 ready to merge into dev, and what is it waiting on?",
+    "should_use": ["land"],
+    "should_not_use": ["pre-merge"]
+  },
+  {
+    "prompt": "The security review of PR 2674 came back clean; write the review line for its head.",
+    "should_use": ["attest"],
+    "should_not_use": ["land"]
   }
 ]

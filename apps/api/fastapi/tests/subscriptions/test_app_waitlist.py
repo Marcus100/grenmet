@@ -120,6 +120,20 @@ async def test_confirm_link_marks_the_app_row_confirmed(
     row = await _row(db_async, address, "salesbus")
     assert row is not None
     assert row.status == SubscriptionStatus.CONFIRMED.value
+    # The status page names the app (#2645): list kind and app id ride along.
+    location = urlparse(resp.headers["location"])
+    assert location.path.endswith("/subscribe/status")
+    assert parse_qs(location.query) == {
+        "result": ["confirmed"],
+        "list": ["app-open"],
+        "app": ["salesbus"],
+    }
+
+
+def test_app_id_for_reads_only_notify_lists() -> None:
+    assert app_waitlist.app_id_for("app-open-automotive") == "automotive"
+    assert app_waitlist.app_id_for("barrels") is None
+    assert app_waitlist.app_id_for("app-open-") is None
 
 
 async def test_one_address_is_limited_across_apps_without_revealing_it(

@@ -475,7 +475,17 @@ button:focus-visible {
 .privacy-card {
   right: calc(var(--line-height-body-base) + env(safe-area-inset-right, 0px));
   max-width: calc(var(--line-height-heading-lg) * 12);
+  /* Read more can make the card tall: it scrolls inside the screen instead
+     of running off the top. */
+  max-height: calc(
+    100dvh -
+    var(--line-height-body-base) *
+    2 -
+    env(safe-area-inset-top, 0px) -
+    env(safe-area-inset-bottom, 0px)
+  );
   padding: var(--line-height-body-base);
+  overflow-y: auto;
   color: var(--barrels-ink);
   background: var(--barrels-ground);
   border: thin solid var(--barrels-line);
@@ -504,7 +514,8 @@ button:focus-visible {
 }
 .privacy-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, ...) lets both buttons shrink to the card on a 320px phone. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--line-height-caption);
   margin-top: var(--line-height-body-base);
 }
@@ -516,7 +527,12 @@ button:focus-visible {
   border: 0;
 }
 .privacy-actions button {
+  /* Buttons are flex boxes (the shared button rule): centre the label. */
+  justify-content: center;
+  /* 44px: the smallest comfortable touch target. */
+  min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
   padding-block: var(--line-height-caption);
+  padding-inline: var(--font-size-caption);
   color: var(--barrels-ground);
   background: var(--barrels-ink);
   border-radius: var(--line-height-heading-lg);
@@ -526,6 +542,7 @@ button:focus-visible {
   opacity: 0.5;
 }
 .privacy-open {
+  min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
   padding: var(--font-size-caption) var(--line-height-body-base);
   font-size: var(--font-size-caption);
   border: thin solid var(--barrels-field-line);
@@ -536,6 +553,7 @@ button:focus-visible {
   background: var(--barrels-line);
 }
 .privacy-actions button:focus-visible,
+.privacy-details summary:focus-visible,
 .privacy-open:focus-visible {
   outline: medium solid var(--barrels-focus);
   outline-offset: var(--font-size-caption);
@@ -554,6 +572,129 @@ body:has(.privacy-open:not([hidden])) {
   color: var(--barrels-ink);
   background: transparent;
   border: thin solid currentColor;
+}
+/* Phone header (#2695). Below 36rem the brand and the four links do not fit
+   one row, so the brand and Sign in share the first row and the other links
+   sit in one tight row beneath. Sign in keeps its place in the list (and in
+   the tab order) and is only drawn at the top right. From 36rem the header
+   is the usual single row. */
+@media not all and (min-width: 36rem) {
+  .site-header {
+    position: relative;
+    row-gap: 0;
+  }
+  /* Sign in is out of the flow, so the brand keeps its room: the width of
+     "Sign in" plus the gap, in rem so it grows with the text. If enlarged
+     text still needs more, the word drops under the mark, not under Sign in. */
+  .site-header .brand {
+    flex-wrap: wrap;
+    min-width: 0;
+    min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
+    padding-inline-end: 4.25rem;
+  }
+  .site-header nav {
+    flex-basis: 100%;
+  }
+  .site-header .nav-list {
+    gap: 0 var(--line-height-caption);
+  }
+  .site-header .nav-list a {
+    min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
+    padding-block: var(--font-size-micro);
+  }
+  .site-header .nav-list li:last-child {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  /* The rows touch, so the focus ring sits close to its link and stays off
+     the neighbouring row. */
+  .site-header a:focus-visible {
+    outline: medium solid var(--barrels-focus);
+    outline-offset: 2px;
+  }
+}
+/* The narrowest phones (below 22.5rem, 360px): the second row steps down one
+   size on the type scale so its three links still share one row. */
+@media not all and (min-width: 22.5rem) {
+  .site-header .nav-list li:not(:last-child) a {
+    font-size: var(--font-size-body);
+  }
+}
+/* Phones, below 640px (#2636, #2695). The page starts right under the header:
+   the desktop top padding left an empty band of three heading lines there.
+   The cookie card is one line of text and one row of buttons, close to the
+   bottom edge, and the page keeps room beneath its content while the card is
+   open so nothing stays hidden behind it. The room goes when the card
+   closes. */
+@media not all and (min-width: 640px) {
+  main {
+    padding-top: var(--line-height-caption);
+  }
+  /* Sections follow one 32px step apart instead of two heading lines. */
+  .section {
+    margin-top: var(--line-height-heading-base);
+  }
+  /* The hero's lines sit one gap apart instead of a gap plus two margins. */
+  .hero {
+    gap: var(--font-size-caption);
+  }
+  .hero > .eyebrow,
+  .hero > h1,
+  .hero > .lead {
+    margin-block: 0;
+  }
+  .privacy-card {
+    bottom: calc(var(--line-height-caption) + env(safe-area-inset-bottom, 0px));
+    padding: var(--line-height-caption);
+  }
+  /* The line shown when the browser has turned analytics off. */
+  .privacy-card > p {
+    margin: var(--font-size-caption) 0 0;
+  }
+  .privacy-card .privacy-actions {
+    margin-top: var(--font-size-caption);
+  }
+  .privacy-card .privacy-actions button {
+    padding-block: var(--font-size-micro);
+  }
+  /* Room for the card (about 116px, or 140px if its text wraps to a second
+     line), its gap from the edge and the bottom inset. */
+  body:has(.privacy-card:not([hidden])) {
+    padding-bottom: calc(
+      var(--line-height-heading-lg) *
+      4 +
+      var(--line-height-body-base) +
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
+  /* Keyboard focus scrolls to a place the card does not cover. */
+  html:has(.privacy-card:not([hidden])) {
+    scroll-padding-bottom: calc(
+      var(--line-height-heading-lg) *
+      4 +
+      var(--line-height-body-base) +
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
+  /* With the analytics-off line showing, the card is up to three lines
+     taller. */
+  body:has(.privacy-card:not([hidden]) > p:not([hidden])) {
+    padding-bottom: calc(
+      var(--line-height-heading-lg) *
+      6 +
+      var(--line-height-body-base) +
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
+  html:has(.privacy-card:not([hidden]) > p:not([hidden])) {
+    scroll-padding-bottom: calc(
+      var(--line-height-heading-lg) *
+      6 +
+      var(--line-height-body-base) +
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
 }
 @media (min-width: 640px) {
   .privacy-card {
@@ -823,5 +964,37 @@ body:has(.privacy-open:not([hidden])) {
   }
   .soon-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* Phones, below 640px (#2695): the featured card is a compact row, so a whole
+   app card fits the first screen. The tile sits left of the app's name and
+   summary, with the action beneath, at the app-row padding. The headline stays
+   in the page for screen readers but is not drawn. It follows the store rules
+   above so it wins at equal specificity. */
+@media not all and (min-width: 640px) {
+  .featured-card {
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 var(--line-height-caption);
+    padding: var(--line-height-caption);
+  }
+  .featured-card .app-tile {
+    grid-row: span 2;
+  }
+  .featured-card h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+  .featured-card .actions {
+    grid-column: 1 / -1;
+    margin-top: var(--font-size-caption);
+  }
+  .featured-card .button-link {
+    min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
+    padding-block: var(--font-size-micro);
   }
 }

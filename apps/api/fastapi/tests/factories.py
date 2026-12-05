@@ -61,7 +61,7 @@ async def make_user(
         session=session,
         user_create=UserCreate(
             email=email or random_email(),
-            username=f"u_{random_lower_string()}",
+            username=f"u_{random_lower_string()[:20]}",
             password=password,
             first_name="Test",
             last_name="User",

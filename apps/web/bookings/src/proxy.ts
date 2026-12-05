@@ -92,7 +92,47 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+/**
+ * Addresses that end in a redirect to the auth app (another origin). The
+ * content security policy's connect-src does not name that origin, so the
+ * browser must reach them by a full page load, never by a Next client fetch
+ * (the `RSC` header, `_rsc` parameter): #2348.
+ */
+export const FULL_PAGE_ONLY_PATHS: readonly string[] = [
+  "/signin",
+  "/auth/start",
+];
+
+/**
+ * A client fetch (prefetch, soft navigation, or a redirect followed after a
+ * Server Action) of a full-page-only address gets a plain, non-RSC answer.
+ * Next's router then loads the address as a full page itself, so the
+ * cross-origin redirect is a navigation and connect-src is never consulted.
+ */
+function fullPageOnly(request: NextRequest): NextResponse | null {
+  if (
+    !(
+      (request.headers.has("rsc") ||
+        request.nextUrl.searchParams.has("_rsc")) &&
+      FULL_PAGE_ONLY_PATHS.includes(request.nextUrl.pathname)
+    )
+  ) {
+    return null;
+  }
+  return new NextResponse("Load this address as a full page.", {
+    status: 200,
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "text/plain; charset=utf-8",
+    },
+  });
+}
+
 async function route(request: NextRequest): Promise<NextResponse> {
+  const fullPage = fullPageOnly(request);
+  if (fullPage) {
+    return fullPage;
+  }
   const { pathname, search } = request.nextUrl;
   if (!isProtectedPath(pathname)) {
     const missing = await missingAddress(request);

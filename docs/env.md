@@ -49,7 +49,8 @@ and eleven public settings are read when the app runs, not when the image is bui
 - **Proxies.** An app whose proxy guards every path (admin, bookings, gmsdash,
   gaa-admin) must let `/runtime-env.js` through.
 - **Exceptions.** Elections (Cloudflare Pages) is not part of the shared images and keeps
-  build-time settings. PostHog keys (`NEXT_PUBLIC_POSTHOG_*`) are still build-time.
+  build-time settings. `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` are
+  run-time for bookings, events and account (#2637), served through `/runtime-env.js`.
   `scripts/guardrails/runtime-env.test.mjs` lists the apps that must serve the
   script and the one exception.
 - **Still build-time.** Pages prerendered at build keep the build's site address in
@@ -70,6 +71,11 @@ text are never sent.
   secret). **Unset means off.** The value must look like a project key.
 - `NEXT_PUBLIC_FUNNEL_ANALYTICS_HOST`: `https://us.i.posthog.com` (default) or
   `https://eu.i.posthog.com`. Any other host switches collection off.
+- `NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_HOST`: the production names
+  (#2637). The funnel module reads them when the `FUNNEL_ANALYTICS` names are
+  unset; the `FUNNEL_ANALYTICS` names win when both are set.
+  `docker-compose.deploy.yml` passes both to web-bookings, web-events and
+  web-account at run time, so no image rebuild is needed.
 - `NEXT_PUBLIC_FUNNEL_ANALYTICS_ENABLED`: the kill switch. `false`, `0`, `off`
   or `no` (any case) turn collection off even when a key is set. Any other value
   leaves it on.
@@ -249,6 +255,7 @@ the API image and the local source mount contain the same migration assets.
 | `ACCOUNT_APP_URL` | Public URL of the Barrels account web app (`account.barrels.gd`, ADR-0057; app-scoped sign-in). Default `http://localhost:3018`. `apps/web/bookings` (server env only) also reads it: the account menu's "Manage your Barrels account" link. |
 | `PRINTIX_APP_URL` | Public URL of the Printix scanner and organiser app (`scan.barrels.gd`, ADR-0061; browser-only app with no client secret, sign-in by emailed code). Default `https://scan.barrels.gd`; `docker-compose.deploy.yml` sets `https://scan.${BASE_DOMAIN}` (so `https://scan.staging.barrels.gd` on staging). Its origin must also be on `BACKEND_CORS_ORIGINS`. |
 | `SHOPKEEPER_APP_URL` | Public URL of the Shop Keeper till app (`shopkeeper.barrels.gd`, ADR-0063; browser-only, sign-in by emailed code, 12-hour session cap, no client secret). Default `https://shopkeeper.barrels.gd`; `docker-compose.deploy.yml` sets `https://shopkeeper.${BASE_DOMAIN}` (so `https://shopkeeper.staging.barrels.gd` on staging). Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. |
+| `SALESBUS_APP_URL` | Public URL of the Salesbus van-sales app (`salesbus.barrels.gd`, ADR-0063, #2670; browser-only, sign-in by emailed code, 12-hour session cap, no client secret). Default `https://salesbus.barrels.gd`; `docker-compose.deploy.yml` sets `https://salesbus.${BASE_DOMAIN}`. Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. |
 | `ACCOUNT_SSO_CLIENT_SECRET` | Secret the account web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Empty (the default) keeps sign-in off. Set the same value for the API and `apps/web/account`. |
 | `MODELS_GUIDANCE_ENABLED` | Worker fetch of ECMWF IFS/AIFS and NOAA GFS point guidance (`src/models_guidance`). Default `false`; a run downloads hundreds of MB, so enable deliberately. |
 | `MODELS_GUIDANCE_MODELS` / `MODELS_GUIDANCE_POINTS` / `MODELS_GUIDANCE_POLL_MINUTE` / `MODELS_GUIDANCE_HORIZON_HOURS` / `MODELS_GUIDANCE_RETENTION_DAYS` / `MODELS_GUIDANCE_CACHE_DIR` | Optional. Models (`ifs,aifs,gfs`), JSON list of points (key, name, latitude, longitude; default MBIA, Lauriston, Petite Martinique), the minute of each hourly check (default 20), forecast length (default 240 h), stored-run retention (default 7 days) and the parent directory for temporary GRIB files. |
@@ -298,6 +305,7 @@ the API image and the local source mount contain the same migration assets.
 | `SUBSCRIPTIONS_CONFIRM_TTL_DAYS`, `SUBSCRIPTIONS_RESEND_MINUTES` | Confirmation link lifetime (7) and the window in which a pending address is not mailed again (10) |
 | `NEWSLETTER_DIGEST_ENABLED` | Worker: the daily climate newsletter at 07:30 Grenada (ADR-0052, `src/worker/newsletter_digest.py`; default `false`, the job then queues nothing). Deployed: set the GitHub environment **variable** of the same name to `true` (empty or unset is `false`; anything else fails the deploy preflight); the deploy passes it to the `worker` service only. Switch off by setting it to `false` (or deleting it) and redeploying |
 | `BOOKINGS_SELF_SIGNUP_ENABLED` | API: businesses sign themselves up on Bookings (`/studio/signup`, ADR-0066, `src/bookings/signup.py`; default `false`, sign-up then answers 404 and the Studio shows the set-up offer). Deployed: set the GitHub environment **variable** of the same name to `true` (empty or unset is `false`; anything else fails the deploy preflight); the deploy passes it to the `api` service only. Switch on in staging first. |
+| `TURNSTILE_EMERGENCY_OFF` | API and deploy, production emergency switch (#2665). Production (`ENVIRONMENT=production`) must run with `TURNSTILE_ENABLED` `true` (render-env.py accepts `true` or `false` in any case and with stray spaces and writes it back in lowercase; `1`, `yes` or a typo is refused) and both `TURNSTILE_SECRET_KEY` and `AUTH_TURNSTILE_SECRET_KEY` set, checked twice: `scripts/production/render-env.py` refuses the deploy before any container is replaced (the message names the setting, never a value), and `GET /api/v1/utils/ready/` answers 503 `{"detail":"Not ready"}` (no setting named). The deploy-time requirement applies to every production render: a deploy, a rollback deploy and the database upgrade workflow (`postgres-major-upgrade.yml`); `TURNSTILE_EMERGENCY_OFF=true` is the way past it. Default `false` (unset or empty is `false`). `true` does one thing only: it lets production deploy and report ready without that requirement, for an emergency such as a Cloudflare widget fault. It does not switch any check off: forms stay checked while `TURNSTILE_ENABLED` is `true`, the sign-in code check stays on while `AUTH_TURNSTILE_SECRET_KEY` is set, and an enabled switch without its secret still fails readiness. To stop checking forms in an emergency, set `TURNSTILE_ENABLED=false` as well (and remove `AUTH_TURNSTILE_SECRET_KEY` for the sign-in code). While it is `true`: the deploy prints a warning, the API in production logs an error and sends a Sentry event on every start, and readiness adds `"bot_check": "emergency_off"` to its 200 answer. It never waives the test-key refusal: a Cloudflare Turnstile test key (`1x`, `2x` or `3x`, zeros, two capital letters) in any of the four production Turnstile keys is always refused, by render-env.py at deploy time (which names the setting) and, for the two secrets, by readiness ("Not ready") (#2635). Only the exact word `true` counts: render-env.py refuses any other value, and the API reads any other value as `false`. Staging and local have no requirement and ignore the switch. Remove the variable as soon as the emergency is over |
 | `EVENTS_TURNSTILE_ENABLED` | API: Cloudflare Turnstile on the Events ticket claim (`POST /api/v1/events/listings/{slug}/orders`, issue #2349, `src/turnstile.py`). Default `false`: no check. Separate from `TURNSTILE_ENABLED`, which never turns it on. `true`: a missing or rejected `turnstile_token` is 400 "Verification failed" before any stock is held, verified with `TURNSTILE_SECRET_KEY` (503 while that is unset); a replay of an order already started with the same `Idempotency-Key` is not checked again. Pairs with the events app's `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. Deployed: GitHub environment **variable** of the same name (empty or unset is `false`; anything else fails the deploy preflight), passed to the `api` service only. The owner turns it on only after confirming the Cloudflare site key's widget lists the events hostname (`events.barrels.gd` and the staging events host), or every claim is refused |
 | `EVENTS_TURNSTILE_HOSTNAMES` | API, optional: comma-separated hostnames an Events claim token may have been solved on. Default `events.barrels.gd,events.staging.barrels.gd`. While `EVENTS_TURNSTILE_ENABLED` is on, Cloudflare's answer must name one of them (`hostname`, compared without case); another host (a token solved on a different site that shares the platform key) or no hostname is 400 "Verification failed". Deployed: optional; empty keeps the default, and the deploy preflight refuses anything but lower-case hostnames. `deploy.yml` does not pass a GitHub variable for it yet, so the default applies |
 | `NEWSLETTER_POSTS_FEED_URL` | JSON feed of CMS posts ticked "Include in newsletter" (unset: the digest has no posts). Deployed: fixed to the CMS's internal `http://web-cms:3006/api/public/newsletter` for the API (test send) and the worker |
@@ -380,6 +388,7 @@ the table above. All are optional unless stated; empty counts as unset.
 | `BREACH_CHECK_ENABLED` | API, optional (`true` or `false`). Refuses a new password that appears in a breach on: admin-created accounts, admin password changes (`PATCH /auth/users/{user_id}`), self password change, password reset, the set-password sign-in and activation links, and the email-verification link that sets a password (not sign-in, not public sign-up, not seeding), using the Have I Been Pwned Pwned Passwords range API (`src/auth/breached_passwords.py`, #2422). Only the first five hex characters of the password's SHA-1 are sent, with `Add-Padding: true`; the match is made locally. Unset (default): on in `production`, off in `local` and `staging`. Fails open: a timeout of 2 s, a transport error or a non-200 answer is logged (no password, hash or prefix) and the password is accepted. Needs outbound HTTPS to `api.pwnedpasswords.com` from the API container |
 | `BCRYPT_ROUNDS` | Password hash cost (default 12). Below 12 is refused outside `ENVIRONMENT=local`; tests lower it to 4 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Google OAuth web client. All three must be set for Google sign-in; deployment supplies the redirect (`https://auth.<domain>/google/callback`) and the two credentials come from GitHub environment secrets |
+| `GOOGLE_SIGNUP_REQUIRE_HD` | Optional, default `false` (set by the platform owner in the API environment). Off: a verified Google email on any domain may create a new Barrels account. On: a new account on a non-gmail address also needs Google's `hd` claim to equal its domain. Existing accounts always keep the `hd` rule for unlinked matches. |
 | `WEATHER_APP_URL`, `WEATHER_SSO_CLIENT_SECRET` | Legacy: the weather site no longer signs in. Defaults `http://localhost:3003` and empty; see the sign-in section above |
 | `MBIA_APP_URL`, `SIGNAL_APP_URL`, `DOCS_APP_URL` | Public URLs of those apps for single sign-on callbacks. Defaults `http://localhost:3005`, `3004` and `3002` |
 | `AUTH_PRIVILEGED_MFA_MODE`, `AUTH_TOTP_ENCRYPTION_KEYS` | Privileged two-step verification; see "Privileged MFA rollout" |
@@ -888,7 +897,17 @@ Add credentials independently to **Settings → Environments → staging / produ
 → Secrets**. Missing optional integrations stay disabled; do not copy production
 credentials into staging.
 
-- PostHog: `NEXT_PUBLIC_POSTHOG_KEY`, optionally `NEXT_PUBLIC_POSTHOG_HOST`. **Not wired today:** `deploy.yml` does not pass either name and `build-web-images.yml` sends no PostHog build argument, so a value stored in GitHub has no effect and deployed web images run with analytics off. Wiring it means adding the build argument (the key is build-time).
+- PostHog (signed-in funnels on bookings, events and account, #2637):
+  `NEXT_PUBLIC_POSTHOG_KEY` is a **secret** of the `production` environment (the
+  `phc_` project key; public by design, but it is already stored as a secret in
+  both environments, as `scripts/ci/environment-settings.json` records).
+  `NEXT_PUBLIC_POSTHOG_HOST` is an optional **variable** of `production`
+  (`https://us.i.posthog.com`, also the default). `render-env.py` already copies
+  both names into the deploy env file and rejects a non-HTTPS host, and
+  `docker-compose.deploy.yml` passes them to the three apps at run time; staging
+  hosts never send. `deploy.yml` passes both names to the render step (#2637), so a
+  stored value takes effect on the next deploy; no build argument is needed. The public sites'
+  consent-gated PostHog reads the service catalogue, not these values.
 - Stripe app subscriptions (ADR-0065): `BILLING_STRIPE_SECRET_KEY`,
   `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together (the deploy
   refuses a partial set or a malformed price map). `BILLING_STRIPE_PRICE_ID` and
@@ -1294,6 +1313,7 @@ when the value is empty.
 | `WEBPUSH_VAPID_PRIVATE_KEY` | secret | API and worker |
 | `NEWSLETTER_DIGEST_ENABLED` | variable (`true`/`false`, empty is `false`) | worker only |
 | `BOOKINGS_SELF_SIGNUP_ENABLED` | variable (`true`/`false`, empty is `false`) | api only |
+| `TURNSTILE_EMERGENCY_OFF` | variable (`true`/`false`, empty is `false`); normally absent | api only. Production emergency switch (#2665): see the FastAPI table |
 | `EVENTS_TURNSTILE_ENABLED` | variable (`true`/`false`, empty is `false`) | api only. Set only once the Turnstile site key allows the events hostname |
 | `EVENTS_TURNSTILE_HOSTNAMES` | not passed by `deploy.yml` (the API default lists the production and staging Events hosts); render-env.py checks it if set | api only |
 | `PAYMENTS_WIPAY_FEE_STRUCTURE`, `PAYMENTS_WIPAY_METHOD`, `PAYMENTS_WIPAY_COUNTRY_CODE`, `PAYMENTS_WIPAY_ORIGIN` | variables (optional; blank takes the app default, render-env.py checks them) | API only |
@@ -1308,8 +1328,8 @@ when the value is empty.
 | `SOCIAL_LINK_HOSTS`, `SOCIAL_IMAGE_HOSTS` | variables | API only |
 | `CMS_DISTRIBUTION_SECRET` | secret | API and the CMS (migration and runtime service) |
 | `PAYSLIP_HMAC_KEYS` | secret | API only. Optional `keyid:secret` pairs (comma separated, current first), secrets of 32 or more letters, digits or `. _ ~ + / = -`; unset renders empty and the API then refuses to issue payslips. Never echoed by the deploy preflight. See the payslip signing keys section |
-| `TURNSTILE_ENABLED` | variable (`true` or `false`) | API only. See the FastAPI table |
-| `TURNSTILE_SECRET_KEY`, `AUTH_TURNSTILE_SECRET_KEY` | secrets (the second optional) | API only |
+| `TURNSTILE_ENABLED` | variable (`true` or `false`, any case); production must be `true` (#2665) | API only. See the FastAPI table |
+| `TURNSTILE_SECRET_KEY`, `AUTH_TURNSTILE_SECRET_KEY` | secrets; both required in production (#2665: render-env.py refuses the deploy without them), the second optional on staging | API only |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | variable; public by design | Every web container, read at run time (see "Public settings at run time"). A redeploy, not a rebuild, changes it |
 | `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` | variable (optional); public | `web-auth` only, read at run time. Its Cloudflare widget must list the auth host (`auth.barrels.gd` and the staging auth host). Set the site key first, then `AUTH_TURNSTILE_SECRET_KEY`, or every code request is refused |
 | `EMAIL_HASH_PEPPER` | secret | API, worker and prestart. Required in staging and production (see the FastAPI table). Must be a single line |
@@ -1353,4 +1373,4 @@ another workflow or script, or is a leftover that can be deleted by the owner:
 | `EVENTS_DB_PASSWORD` | Leftover: the owner deletes it from both environments. Events lives in the main database; no code, compose file or script uses it. The environment settings manifest no longer lists it (#2375), so the drift check names it until it is deleted |
 | `SESSION_COOKIE_NAME` | Leftover: the owner deletes it from both environments. Each app has its own cookie name. Removed from the manifest like `EVENTS_DB_PASSWORD` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Inert. The gms image has a build argument for it, but no workflow passes a value |
-| `NEXT_PUBLIC_POSTHOG_KEY` | Inert. See the PostHog note under "GitHub environment secret names" |
+| `NEXT_PUBLIC_POSTHOG_KEY` | Secret; wired by deploy.yml to the render step (#2637). See the PostHog note under "GitHub environment secret names" |

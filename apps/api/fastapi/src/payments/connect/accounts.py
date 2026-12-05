@@ -18,6 +18,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import service as audit_service
+from src.auth.models import User
 from src.feature_flags import keys as flag_keys
 from src.feature_flags import service as flag_service
 from src.feature_flags.exceptions import FeatureOffError
@@ -309,10 +311,11 @@ async def charge_route(
 
 
 async def set_platform_fee(
-    session: AsyncSession, *, organisation_id: str, fee_bps: int
+    session: AsyncSession, *, organisation_id: str, fee_bps: int, actor: User
 ) -> ConnectedAccount:
     """Set the Barrels fee on the business's card payments (superuser). At most the
-    platform cap, and only for a New Zealand account. Flushes; the router commits."""
+    platform cap, and only for a New Zealand account. A change is written to the
+    audit log with the superuser who made it. Flushes; the router commits."""
     row = await _row(session, organisation_id)
     if row is None:
         raise ConnectAccountNotFoundError()
@@ -325,8 +328,21 @@ async def set_platform_fee(
         raise PaymentsValidationError(
             "A platform fee applies to New Zealand businesses only"
         )
+    before = row.platform_fee_bps
     row.platform_fee_bps = fee_bps
     await session.flush()
+    if before != fee_bps:
+        audit_service.set_actor(session, actor.id)
+        await audit_service.record_change(
+            session,
+            entity_type="payment_connected_account",
+            entity_id=str(row.id),
+            record_type="connected_account",
+            record_id=str(row.id),
+            action="platform_fee_set",
+            changes={"platform_fee_bps": (before, fee_bps)},
+            organisation_id=organisation_id,
+        )
     logger.info(
         "platform fee set",
         extra={"organisation_id": organisation_id, "fee_bps": fee_bps},

@@ -48,6 +48,10 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
         "user.manage",
         "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser",
     ),
+    PermissionDef(
+        "user.username.change",
+        "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)",
+    ),
     # Admin console (ADR-0070). Held through the console-* roles; superusers pass
     # everywhere. The new admin-zone people route honours user.read.all only while
     # the admin-console-roles flag is on. The existing keys the console roles also
@@ -201,6 +205,10 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     PermissionDef("workflow.instance.view", "View workflow instances"),
     # Platform — mailing lists
     PermissionDef(
+        "subscriptions.read",
+        "See who signed up to each mailing list and Notify me list in the admin console (email, status and times; every read is logged)",
+    ),
+    PermissionDef(
         "newsletter.send_test",
         "Send a test copy of the GMS climate newsletter to one confirmed address",
     ),
@@ -317,7 +325,7 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     # admins through the implicit bundle; no role bundle grants them yet.
     PermissionDef(
         "commerce.sell",
-        "Read the organisation's products and prices at the till (organisation-bound, ADR-0063)",
+        "Read the organisation's products and prices and record sales at the till (organisation-bound, ADR-0063)",
         binding="organisation",
     ),
     PermissionDef(
@@ -326,14 +334,40 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
         binding="organisation",
     ),
     PermissionDef(
+        "commerce.catalogue.read",
+        "Read the organisation's products, prices and units without selling (organisation-bound, ADR-0063)",
+        binding="organisation",
+    ),
+    PermissionDef(
+        "commerce.vans.manage",
+        "Salesbus office: set up van routes and read every run, visit and end-of-day summary of the organisation (organisation-bound, ADR-0063)",
+        binding="organisation",
+    ),
+    PermissionDef(
+        "commerce.vans.drive",
+        "Salesbus driver: start and work the runs assigned to you, record stop visits and read that run's summary (organisation-bound, ADR-0063)",
+        binding="organisation",
+    ),
+    PermissionDef(
+        "commerce.team.manage",
+        "Give organisation members Commerce roles you hold yourself",
+        binding="organisation",
+    ),
+    PermissionDef(
         "commerce.settings.manage",
         "Change the organisation's commerce settings, such as VAT registration and rate (organisation-bound, ADR-0063)",
+        binding="organisation",
+    ),
+    PermissionDef(
+        "commerce.sales.void",
+        "Void a sale at the till by recording its reversal (organisation-bound, ADR-0063)",
         binding="organisation",
     ),
     # Printix organiser access (ADR-0060 amendment). The app key lets a person sign
     # in to the Printix app; the two organisation keys are held per organisation.
     PermissionDef("app.printix.access", "Sign in to Printix"),
     PermissionDef("app.shopkeeper.access", "Sign in to Shop Keeper"),
+    PermissionDef("app.salesbus.access", "Sign in to Salesbus"),
     PermissionDef(
         "printix.events.manage",
         "Printix: set up events, import tickets, void and restore tickets, close events and read them",
@@ -988,6 +1022,11 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "shopkeeper-member": (
         "Shop Keeper app member: sign in to Shop Keeper; business roles are separate",
         ("app.shopkeeper.access",),
+    ),
+    # Salesbus app access (ADR-0063, #2670). Not self-service: a Barrels admin grants it.
+    "salesbus-member": (
+        "Salesbus app member: sign in to Salesbus; business roles are separate",
+        ("app.salesbus.access",),
     ),
     "bookings-member": (
         "Barrels Bookings member: granted on first sign-in",

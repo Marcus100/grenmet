@@ -53,7 +53,7 @@ to the API and web workflows, and `e2e.yml`, `codeql.yml` and
 
 | Changed path | Runs (besides the always-on checks) |
 | --- | --- |
-| docs: `docs/**`, any `*.md`/`*.mdx`, `.claude/**`, `.agents/**`, `.codex/**`, `.devcontainer/**`, `.vscode/**`, `.gitignore`, `LICENSE*` | nothing extra |
+| docs (allowlist): `*.md`/`*.mdx` under `docs/`, `*.md` under `.claude/`, `.agents/`, `.codex/`, `.devcontainer/`, `.vscode/`, root `*.md` and `LICENSE*`. Every other file in those folders, and any other `*.md`/`*.mdx` (apps, packages, scripts, infra), selects everything | nothing extra |
 | `apps/web/commit/content/**` | web tests (the app's tests read the posts) |
 | `apps/web/**`, `apps/pwa/**`, `packages/**` | web tests, browser journeys, CodeQL JavaScript; core storage integration when `apps/web/cms/**` or `packages/**` |
 | `apps/api/**` | API suite (3 shards, fuzz, coverage floor, API documentation, Ruff/mypy, Trivy), core storage integration, API breaking changes, CodeQL Python; `src/**` and `openapi.json` also web tests and browser journeys |
@@ -81,7 +81,10 @@ and variables, Actions, Variables): `off` runs every check as before; `shadow`
 (the default when the variable is unset, empty or unknown) also runs every check
 and only records what selection would have skipped, in each run's job summary
 and as the `ci-selection` artifact of the Browser journeys run (PR number, head
-sha, per-group decisions); `on` applies the selection. Roll out in this order:
+sha, per-group decisions); `on` applies the selection. One exception in
+`shadow` (#2623): a diff that selects nothing (only the docs row above, not an
+empty diff) skips the selected checks already, as the image and suite selection
+in `select-images.mjs` always has; it leaves no shadow record. Roll out in this order:
 
 1. Leave the variable unset (shadow) and merge this change.
 2. After one week of pull requests into `dev`, run

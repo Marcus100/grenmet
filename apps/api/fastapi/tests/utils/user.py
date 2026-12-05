@@ -30,7 +30,7 @@ async def authentication_token_from_email_async(
     if not user:
         user_in_create = UserCreate(
             email=email,
-            username=email.split("@")[0],
+            username="u" + email.split("@")[0][:20],
             password=password,
             first_name="Test",
             last_name="User",

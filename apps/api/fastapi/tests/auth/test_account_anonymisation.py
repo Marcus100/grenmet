@@ -248,7 +248,7 @@ async def test_sign_up_never_takes_a_placeholder_username(
 ) -> None:
     """A local part of exactly "deleted" would make the reserved username form."""
     username = await app_service._unique_username(db_async, "deleted@example.org")
-    assert username.startswith("member-")
+    assert username.startswith("member_")
     assert not placeholders.is_placeholder_username(username)
 
 
@@ -775,7 +775,7 @@ async def test_the_placeholder_email_and_username_are_refused_on_every_write(
             session=db_async,
             user_create=UserCreate(
                 email=reserved_email,
-                username="fresh-member",
+                username="fresh.member",
                 password="password123",
                 first_name="Ada",
                 last_name="Lovelace",
@@ -795,13 +795,13 @@ async def test_a_legitimate_address_and_username_are_not_refused(
         current_user=user,
         user_in=UserUpdateMe(
             email="ada.new@example.org",
-            username="ada-new",
+            username=user.username,
             current_password="password123",
         ),
     )
 
     assert updated.email == "ada.new@example.org"
-    assert updated.username == "ada-new"
+    assert updated.username == user.username
 
 
 async def test_a_pending_redemption_cannot_be_confirmed_once_the_account_is_deactivated(
@@ -890,3 +890,36 @@ def test_padded_placeholder_forms_are_refused() -> None:
     assert placeholders.is_placeholder_email(" deleted-abc@example.com ")
     with pytest.raises(AppException):
         placeholders.require_usable_identity(email=None, username=" Deleted-abc ")
+
+
+@pytest.mark.parametrize("route", ["own", "superuser"])
+async def test_both_deletion_routes_remove_the_username_rename_row(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    superuser_token_headers_async: dict[str, str],
+    route: str,
+) -> None:
+    # A migration's log of an earlier username (#2680, #2693) names the account, so it
+    # goes with the account on either route; another account's row stays.
+    from src.auth.models import UsernameRename
+
+    user, other = await make_user(db_async), await make_user(db_async)
+    user_id, other_id = user.id, other.id
+    for account_id in (user_id, other_id):
+        db_async.add(
+            UsernameRename(
+                user_id=account_id, original_username="Old.Name", renamed_to="old.name"
+            )
+        )
+    if route == "own":
+        headers = await _login_headers(async_client, db_async, user)
+        deleted = await async_client.delete(ME, headers=headers)
+    else:
+        await db_async.commit()
+        deleted = await async_client.delete(
+            f"/api/v1/auth/users/{user_id}", headers=superuser_token_headers_async
+        )
+
+    assert deleted.status_code == 200, deleted.text
+    left = set(await db_async.scalars(select(UsernameRename.user_id)))
+    assert left == {other_id}

@@ -38,7 +38,7 @@ async def test_department_scope_assignment_enforced(
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"sup_{random_lower_string()}",
+            username=f"sup_{random_lower_string()[:12]}",
             password="password123",
             first_name="Scope",
             last_name="Supervisor",
@@ -48,7 +48,7 @@ async def test_department_scope_assignment_enforced(
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"user_{random_lower_string()}",
+            username=f"tgt_{random_lower_string()[:12]}",
             password="password123",
             first_name="Scope",
             last_name="Target",
