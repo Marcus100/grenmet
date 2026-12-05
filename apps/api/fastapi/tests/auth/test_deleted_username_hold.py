@@ -365,6 +365,32 @@ async def test_the_purge_removes_only_expired_holds(db_async: AsyncSession) -> N
     assert "new.rename" in left
 
 
+async def test_the_purge_removes_a_rename_row_a_deletion_left_behind(
+    db_async: AsyncSession,
+) -> None:
+    # The previous release's deletion did not remove the migration's log row (#2693);
+    # a replayed deletion returns early, so the daily purge is what clears it.
+    from src.auth.models import UsernameRename
+
+    gone, living = await _named(db_async, "gone.person"), await make_user(db_async)
+    gone_id, living_id = gone.id, living.id
+    await _delete(db_async, gone)
+    for account_id in (gone_id, living_id):
+        db_async.add(
+            UsernameRename(
+                user_id=account_id, original_username="Old.Name", renamed_to="old.name"
+            )
+        )
+    await db_async.commit()
+
+    result = await retention.purge_expired(session=db_async)
+
+    assert result.username_renames == 1
+    assert result.total >= 1
+    left = set(await db_async.scalars(select(UsernameRename.user_id)))
+    assert left == {living_id}
+
+
 # Concurrency ----------------------------------------------------------------------
 
 

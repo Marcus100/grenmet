@@ -18,6 +18,10 @@ What happens to each kind of row, in one transaction, with both tables locked:
   account page. This can rename an account whose name had no whitespace, when an
   older account's trimmed name equals it, and that account may have chosen its
   name: ``COUNT`` shows how many (``suffixed_accounts_that_had_chosen_a_name``).
+* A name another account holds: if the trimmed name is a live hold of another account
+  (``held_username``, not yet past ``held_until``), the account gets the same suffix
+  and is "not yet chosen". The running application refuses a name another account
+  holds, so the trim does not hand one over, and the holder keeps the hold.
 * A name that is only whitespace becomes ``member_1a2b3c4d`` (the sign-up fallback
   form), also "not yet chosen".
 * Every changed account gets a ``username_rename`` row (original name, new name), as
@@ -49,7 +53,11 @@ not yet chosen.
 
 Downgrade removes the two constraints only. It does not put the whitespace back: the
 names stay trimmed, the suffixed accounts keep their suffix and the ``username_rename``
-rows stay (the #2680 downgrade restores original names from that table).
+rows stay (the #2680 downgrade restores original names from that table). Known
+limit of a downgrade that goes on through #2680: its one-statement restore can hit
+the exact-name unique index when a suffixed account's original name is the name the
+older account was trimmed to. That path is disaster recovery only and then needs the
+two rows restored by hand; this revision does not change the #2680 file.
 
 Revision ID: trimusernames20261205
 Revises: deletednamehold20261205
@@ -88,6 +96,7 @@ HELD = sa.table(
     "held_username",
     sa.column("id", sa.Uuid),
     sa.column("username_lower", sa.Text),
+    sa.column("user_id", sa.Uuid),
     sa.column("held_until", sa.DateTime),
     sa.column("created_at", sa.DateTime),
 )
@@ -104,12 +113,23 @@ HELD_TRIMMED = sa.func.btrim(HELD.c.username_lower, SPACES, type_=sa.Text)
 #: ``placeholders.is_placeholder_username``: trimmed, lower-cased, starts ``deleted-``.
 PLACEHOLDER = sa.func.starts_with(sa.func.lower(TRIMMED), "deleted-", type_=sa.Boolean)
 
+#: The account's name changes and its trimmed form is a live hold of another account.
+HELD_ELSEWHERE = sa.and_(
+    ACCOUNT.c.username != TRIMMED,
+    sa.exists().where(
+        HELD_TRIMMED == sa.func.lower(TRIMMED),
+        HELD.c.user_id != ACCOUNT.c.id,
+        HELD.c.held_until > sa.func.timezone("UTC", sa.func.now()),
+    ),
+)
+
 RANKED = (
     sa.select(
         ACCOUNT.c.id,
         ACCOUNT.c.username,
         ACCOUNT.c.username_chosen_at,
         TRIMMED.label("trimmed"),
+        HELD_ELSEWHERE.label("held_elsewhere"),
         sa.func.substr(
             sa.func.replace(sa.cast(ACCOUNT.c.id, sa.Text), "-", ""),
             1,
@@ -127,19 +147,23 @@ RANKED = (
     .subquery("ranked")
 )
 #: The new name of every account that is not a placeholder. ``renamed`` marks the
-#: accounts that get a suffix: the later ones of a clash and whitespace-only names.
+#: accounts that get a suffix: the later ones of a clash, a name another account
+#: holds, and whitespace-only names.
 PLAN = sa.select(
     RANKED.c.id,
     RANKED.c.username,
     sa.case(
         (RANKED.c.trimmed == "", sa.literal("member_", sa.Text) + RANKED.c.suffix),
         (
-            RANKED.c.place > 1,
+            sa.or_(RANKED.c.place > 1, RANKED.c.held_elsewhere),
             sa.func.left(RANKED.c.trimmed, 240, type_=sa.Text) + "_" + RANKED.c.suffix,
         ),
         else_=RANKED.c.trimmed,
     ).label("new_name"),
-    sa.or_(RANKED.c.trimmed == "", RANKED.c.place > 1).label("renamed"),
+    sa.or_(RANKED.c.trimmed == "", RANKED.c.place > 1, RANKED.c.held_elsewhere).label(
+        "renamed"
+    ),
+    RANKED.c.held_elsewhere,
     RANKED.c.username_chosen_at.is_not(None).label("had_chosen"),
 ).subquery("plan")
 #: Held rows in the order they are kept when two become the same name.
@@ -174,7 +198,7 @@ REMAINING_CLASHES = sa.select(sa.func.count()).select_from(
     .subquery("shared")
 )
 
-#: Read-only. Run it on staging and production before the release: it returns seven
+#: Read-only. Run it on staging and production before the release: it returns eight
 #: numbers and no names. ``placeholders_with_outer_whitespace`` and
 #: ``names_that_would_still_clash`` must be 0. ``suffixed_accounts_that_had_chosen_a_name``
 #: is how many people who chose a name would lose it to an older account. The pull
@@ -195,6 +219,11 @@ COUNT = sa.select(
     .where(PLAN.c.renamed, PLAN.c.had_chosen)
     .scalar_subquery()
     .label("suffixed_accounts_that_had_chosen_a_name"),
+    sa.select(sa.func.count())
+    .select_from(PLAN)
+    .where(PLAN.c.held_elsewhere)
+    .scalar_subquery()
+    .label("suffixed_accounts_whose_name_another_account_holds"),
     UNTRIMMED_PLACEHOLDERS.scalar_subquery().label(
         "placeholders_with_outer_whitespace"
     ),
