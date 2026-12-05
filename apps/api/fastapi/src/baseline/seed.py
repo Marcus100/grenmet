@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from src.auth import usernames
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import get_password_hash
 from src.baseline.department import GMS_DEPARTMENT_IDS
@@ -27,7 +28,12 @@ def seed_baseline(
         session.execute(text("SELECT pg_advisory_xact_lock(73190506)"))
     if session.get(BaselineStep, KEY):
         return {"status": "already_initialised", "changes": []}
-    people = profile["people"]
+    # The stored form of a username (#2693): trimmed and lower-cased, as every other
+    # create path stores it. The database refuses outer whitespace.
+    people = [
+        {**person, "username": usernames.normalise(person["username"])}
+        for person in profile["people"]
+    ]
     if len({p["username"] for p in people}) != len(people):
         raise ValueError("Duplicate roster usernames")
     grade_specs = {g["code"]: g for g in profile["grades"]}

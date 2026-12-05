@@ -38,7 +38,7 @@ from src.auth.lockout import (
     sign_in_locked,
 )
 from src.auth.models import Session as AuthSession
-from src.auth.models import User
+from src.auth.models import User, UsernameRename
 from src.auth.roles import (
     count_role_assignments_for_role,
     create_permission,
@@ -153,9 +153,16 @@ __all__ = [
 
 
 def create_user_sync(*, session: SQLAlchemySession, user_create: UserCreate) -> User:
-    """Create a new user with hashed password (sync, for init_db and legacy callers)."""
+    """Create a new user with hashed password (sync, for init_db and the seed scripts).
+
+    The username is stored trimmed and lower-cased like every other create path
+    (#2693); the database refuses outer whitespace. The format, reserved-word and
+    held-name checks of ``create_user`` do not run here."""
     db_obj = User(
-        **user_create.model_dump(exclude={"password"}),
+        **{
+            **user_create.model_dump(exclude={"password"}),
+            "username": usernames.normalise(user_create.username),
+        },
         hashed_password=get_password_hash(user_create.password),
     )
     session.add(db_obj)
@@ -670,6 +677,10 @@ async def delete_user(
     # The username and the names still held stay unavailable to everyone for 90 days,
     # as keyed hashes that do not point at this account (#2685).
     await usernames.hold_for_deleted_account(session, user=user, now=now)
+    # A migration's log of this account's earlier name (#2680, #2693) names it too.
+    await session.execute(
+        delete(UsernameRename).where(UsernameRename.user_id == user_id)
+    )
     # The photo row is removed here (no cascade now); its stored files go after commit.
     photo = await profile_images.get_image(session=session, user_id=user_id)
     photo_prefix = photo.object_key if photo else None

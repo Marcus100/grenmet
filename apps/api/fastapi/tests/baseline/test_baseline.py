@@ -187,3 +187,27 @@ async def test_seed_rejects_conflicting_existing_employment_before_writes(db_asy
         with pytest.raises(ValueError, match="Employment conflict"):
             await run_in_threadpool(seed, apply)
     assert not (await db_async.execute(select(StaffCredential))).scalars().all()
+
+
+@pytest.mark.asyncio
+async def test_roster_usernames_are_stored_trimmed(db_async):
+    # The database refuses a username with outer whitespace (#2693), so the seed
+    # stores the same form every other create path stores.
+    await seed_permissions_and_roles_async(db_async)
+    profile = json.loads(PROFILE.read_text())
+    for person in profile["people"]:
+        person["username"] = f"  {person['username']}\t"
+
+    def apply():
+        with Session(engine) as session:
+            result = seed_baseline(session, profile, apply=True)
+            session.commit()
+            return result
+
+    assert (await run_in_threadpool(apply))["status"] == "initialised"
+    rows = (await db_async.execute(select(User.username, User.email))).all()
+    names = {row.username for row in rows}
+    assert "ewhint" in names
+    assert all(name == name.strip() for name in names)
+    assert "ewhint@weather.gd" in {row.email for row in rows}
+    assert len((await db_async.execute(select(StaffCredential))).scalars().all()) == 21
