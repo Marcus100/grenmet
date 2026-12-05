@@ -25,6 +25,7 @@ from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations import grants as organisation_grants
 from src.pagination import MAX_PAGE, PaginationDep
+from src.streaming import release_before_streaming
 
 from . import analytics, constants, service
 from .constants import PrintixTicketStatus
@@ -210,15 +211,17 @@ async def export_org_scans_endpoint(
         session, event_id, organisation_id=context.organisation_id
     )
     await analytics.prepare_export(session, event.id)
+    scans_of = event.id
+    filename = analytics.export_filename(event.id, event.event_date)
+    # The export reads its batches on sessions of its own (#2700).
+    await release_before_streaming(session)
     return StreamingResponse(
-        analytics.stream_scans_csv(session, event.id),
+        analytics.stream_scans_csv(scans_of),
         media_type="text/csv; charset=utf-8",
         headers={
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": (
-                f'attachment; filename="{analytics.export_filename(event.id, event.event_date)}"'
-            ),
+            "Content-Disposition": f'attachment; filename="{filename}"',
         },
     )
 

@@ -9,6 +9,8 @@ five- and fifteen-minute buckets line up with UTC as well.
 
 import csv
 import io
+import logging
+import time
 import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator
@@ -16,9 +18,21 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, Select, func, literal_column, select, text, true
+from sqlalchemy import (
+    ColumnElement,
+    Row,
+    Select,
+    func,
+    literal,
+    literal_column,
+    select,
+    text,
+    true,
+    tuple_,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.database import async_session_factory
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
 from src.utils.timezones import DEFAULT_TIMEZONE, GRENADA
@@ -44,8 +58,10 @@ MAX_ARRIVAL_BUCKETS = 288
 RATE_WINDOW = timedelta(minutes=10)
 #: Gates (pairings) read for one event. An event holds at most 20 active codes.
 MAX_PAIRINGS = 200
-#: Rows per database round trip while the CSV streams.
-EXPORT_BATCH = 500
+#: Rows per database round trip while the CSV streams, each trip on a session of its
+#: own. Every trip sorts the rest of the event's log, so a small batch costs more in
+#: all: 200,000 rows took 40 s at 500 a trip and 6 s at 5,000 (#2700).
+EXPORT_BATCH = 5000
 
 REFUSAL_REASONS: tuple[
     Literal["already_admitted", "void", "unknown", "event_closed"], ...
@@ -53,10 +69,16 @@ REFUSAL_REASONS: tuple[
 #: One download holds at most this many scans, and the database may spend this long on it.
 EXPORT_MAX_ROWS = 200_000
 EXPORT_TIMEOUT_MS = 60_000
+#: One download may take this long in all, however slowly the client reads. Checked
+#: before each batch; a file that passes it is cut short (no end line).
+EXPORT_MAX_SECONDS = 600
 #: The last line of a complete export: "# end,<rows> rows". The organiser screen checks it, then saves the file without it.
 END_MARKER_PREFIX = "# end,"
 EXPORT_COLUMNS = ("time", "gate", "printed_number", "outcome", "entry", "offline")
 _FORMULA_LEADERS = ("=", "+", "-", "@", "\t", "\r")
+
+logger = logging.getLogger(__name__)
+_clock = time.monotonic
 
 _ADMITTED = PrintixScanOutcome.ADMITTED.value
 #: When a scan happened at the gate: the phone's time for an offline scan.
@@ -447,38 +469,90 @@ def end_marker(rows: int) -> str:
     return f"{END_MARKER_PREFIX}{rows} rows\r\n"
 
 
-async def stream_scans_csv(
-    session: AsyncSession, event_id: uuid.UUID
-) -> AsyncIterator[str]:
-    """The scan log as CSV text in batches, oldest first, from a database cursor.
-
-    Columns: time (Grenada clock, with its offset), gate, printed number, outcome,
-    entry (scanned or typed) and offline (yes when synced late). The caller checks
-    the event first, so a missing or foreign event is refused before any byte."""
-    yield _csv_chunk([EXPORT_COLUMNS])
-    written = 0
+async def _export_batch(
+    event_id: uuid.UUID, after: tuple[datetime, uuid.UUID] | None, limit: int
+) -> list[Row[Any]]:
+    """The next ``limit`` scans after the row ``after``, oldest first, read on a
+    session of its own that is closed (connection back in the pool) on return."""
     statement = (
         _scans_select(event_id)
         .order_by(None)
         .order_by(_HAPPENED_AT, PrintixScanLog.id)
-        .execution_options(yield_per=EXPORT_BATCH)
+        .limit(limit)
     )
-    result = await session.stream(statement)
-    async for partition in result.partitions(EXPORT_BATCH):
-        written += len(partition)
-        yield _csv_chunk(
-            [
-                (
-                    happened.replace(tzinfo=UTC)
-                    .astimezone(GRENADA)
-                    .isoformat(timespec="seconds"),
-                    gate,
-                    printed,
-                    outcome,
-                    "typed" if typed else "scanned",
-                    "yes" if offline else "no",
-                )
-                for _, happened, gate, printed, outcome, typed, offline in partition
-            ]
+    if after is not None:
+        statement = statement.where(
+            tuple_(_HAPPENED_AT, PrintixScanLog.id)
+            > tuple_(literal(after[0]), literal(after[1]))
         )
+    async with async_session_factory() as session:
+        await session.execute(
+            text(f"SET LOCAL statement_timeout = {EXPORT_TIMEOUT_MS}")
+        )
+        return list((await session.execute(statement)).all())
+
+
+async def stream_scans_csv(event_id: uuid.UUID) -> AsyncIterator[str]:
+    """The scan log as CSV text in batches, oldest first.
+
+    Columns: time (Grenada clock, with its offset), gate, printed number, outcome,
+    entry (scanned or typed) and offline (yes when synced late). The caller checks
+    the event first, so a missing or foreign event is refused before any byte.
+
+    Each batch is read by ``_export_batch`` and sent only after its connection is
+    back in the pool, so a slow download holds no connection (#2700). Batches
+    follow one another by the sort key (time at the gate, then id), which is unique
+    and does not change once a scan is logged. So every scan that was in the log
+    when the export began is in the file exactly once, in order. A scan logged
+    while the export runs is in the file only if it sorts after the last row
+    already read: a live scan does, an offline scan synced late with an earlier
+    gate time does not.
+
+    The file is cut short, with no end line, when the log outgrows
+    ``EXPORT_MAX_ROWS`` while it is read or the export passes
+    ``EXPORT_MAX_SECONDS``."""
+    yield _csv_chunk([EXPORT_COLUMNS])
+    started = _clock()
+    written = 0
+    after: tuple[datetime, uuid.UUID] | None = None
+    while True:
+        if _clock() - started >= EXPORT_MAX_SECONDS:
+            logger.warning(
+                "printix scans export cut short at the time limit: event=%s rows=%s",
+                event_id,
+                written,
+            )
+            return
+        room = EXPORT_MAX_ROWS - written
+        # One row more than the cap allows shows that the log has outgrown it.
+        limit = min(EXPORT_BATCH, room + 1)
+        rows = await _export_batch(event_id, after, limit)
+        batch = rows[:room]
+        if batch:
+            written += len(batch)
+            after = (batch[-1][1], batch[-1][0])
+            yield _csv_chunk(
+                [
+                    (
+                        happened.replace(tzinfo=UTC)
+                        .astimezone(GRENADA)
+                        .isoformat(timespec="seconds"),
+                        gate,
+                        printed,
+                        outcome,
+                        "typed" if typed else "scanned",
+                        "yes" if offline else "no",
+                    )
+                    for _, happened, gate, printed, outcome, typed, offline in batch
+                ]
+            )
+        if len(rows) > room:
+            logger.warning(
+                "printix scans export cut short at the row limit: event=%s rows=%s",
+                event_id,
+                written,
+            )
+            return
+        if len(rows) < limit:
+            break
     yield end_marker(written)
