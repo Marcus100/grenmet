@@ -25,6 +25,15 @@ async def release_before_streaming(*sessions: AsyncSession) -> None:
     request would, so commit audit and other writes before calling this. The
     session stays usable: a later statement takes a new connection, which is
     what this call exists to avoid, so do not read from it while streaming.
+
+    Every session is closed even when closing one of them fails; the failure is
+    raised once the rest are closed, so the route answers with an error and no
+    connection waits for the end of the request.
     """
-    for session in sessions:
-        await session.close()
+    if not sessions:
+        return
+    first, *rest = sessions
+    try:
+        await first.close()
+    finally:
+        await release_before_streaming(*rest)

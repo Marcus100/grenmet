@@ -16,11 +16,17 @@ from typing import Any
 import pytest
 from PIL import Image
 from sqlalchemy import Engine, event
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.pool import NullPool
 
 from src.database import async_engine
 from src.main import app
+from src.streaming import release_before_streaming
 from src.wxwatch.config import wxwatch_settings
 from src.wxwatch.dependencies import get_session
 from tests.wxwatch.test_assets import seed_asset
@@ -236,3 +242,114 @@ async def test_refusals_are_still_whole_error_responses(
     assert b"Asset not found" in unknown_asset.body
     assert unknown_image.status == 404
     assert unknown_public.status == 404
+    # The signed-in refusals did read a database, and every refusal was sent
+    # with nothing checked out.
+    assert main.peak >= 1
+    assert weather.peak >= 1
+    for refusal in (
+        signed_out_asset,
+        signed_out_image,
+        unknown_asset,
+        unknown_image,
+        unknown_public,
+    ):
+        assert refusal.held_during_body
+        assert set(refusal.held_during_body) == {0}
+
+
+async def test_no_usable_replica_is_a_whole_503_with_no_connection_held(
+    weather_pool: AsyncEngine,
+    weather_engine: Engine,
+    superuser_token_headers_async: dict[str, str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The replica check runs after the release; its failure is still an error response."""
+    monkeypatch.setattr(wxwatch_settings, "LOCAL_ASSET_ROOTS", {"nhc-local": tmp_path})
+    asset, key = seed_asset(
+        weather_engine, tmp_path, _picture(tmp_path / "picture.png")
+    )
+    (tmp_path / key).write_bytes(b"no longer the registered bytes")
+
+    with watch(async_engine) as main, watch(weather_pool) as weather:
+        sent = await get(
+            f"/api/v1/wxwatch/assets/{asset}",
+            superuser_token_headers_async,
+            lambda: main.now + weather.now,
+        )
+
+    assert sent.status == 503
+    assert b"No verified asset replica is currently available" in sent.body
+    assert main.peak >= 1
+    assert weather.peak >= 1
+    assert sent.held_during_body
+    assert set(sent.held_during_body) == {0}
+
+
+async def test_part_of_a_weather_image_file_is_sent_with_no_connection_held(
+    superuser_token_headers_async: dict[str, str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A range request (a resumed or seeking download) takes the same path."""
+    monkeypatch.setattr(wxwatch_settings, "LOCAL_IMAGES_DIR", tmp_path)
+    (tmp_path / "goes19").mkdir()
+    data = _picture(tmp_path / "goes19" / "frame.png")
+
+    with watch(async_engine) as main:
+        sent = await get(
+            "/api/v1/wxwatch/images/goes19/frame.png",
+            {**superuser_token_headers_async, "Range": "bytes=0-9"},
+            lambda: main.now,
+        )
+
+    assert sent.status == 206
+    assert sent.body == data[:10]
+    assert main.peak >= 1
+    assert sent.held_during_body
+    assert set(sent.held_during_body) == {0}
+
+
+class _Recorded(AsyncSession):
+    """A real, unbound session that remembers being closed."""
+
+    closed = False
+
+    async def close(self) -> None:
+        await super().close()
+        self.closed = True
+
+
+class _FailsToClose(AsyncSession):
+    async def close(self) -> None:
+        raise ConnectionResetError("the connection went away while closing")
+
+
+async def test_release_closes_every_session_even_when_one_close_fails() -> None:
+    first, last = _Recorded(), _Recorded()
+
+    with pytest.raises(ConnectionResetError):
+        await release_before_streaming(first, _FailsToClose(), last)
+
+    assert first.closed
+    assert last.closed
+
+
+async def test_release_raises_after_closing_when_several_closes_fail() -> None:
+    middle, last = _Recorded(), _Recorded()
+
+    with pytest.raises(ConnectionResetError) as raised:
+        await release_before_streaming(_FailsToClose(), middle, _FailsToClose(), last)
+
+    assert middle.closed
+    assert last.closed
+    # The earlier failure is kept as the context of the one that is raised.
+    assert isinstance(raised.value.__context__, ConnectionResetError)
+
+
+async def test_release_of_nothing_and_a_second_release_are_harmless() -> None:
+    session = _Recorded()
+    await release_before_streaming()
+    await release_before_streaming(session)
+    await release_before_streaming(session)
+    assert session.closed
