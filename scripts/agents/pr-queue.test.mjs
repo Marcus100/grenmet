@@ -430,7 +430,7 @@ test("run looks up who created the Factory statuses of each PR", () => {
       ];
     }
   );
-  assert.deepEqual(calls, [["Marcus100/grenmet", "abc123"]]);
+  assert.deepEqual(calls, [["barrelsgd/grenmet", "abc123"]]);
   assert.equal(JSON.parse(out[0]).rows[0].state, "review not verified");
 });
 

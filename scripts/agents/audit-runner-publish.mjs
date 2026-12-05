@@ -28,8 +28,12 @@ import {
 } from "./audit-daily.mjs";
 import { publishObservations } from "./audit-report.mjs";
 
-export const REPO = "Marcus100/grenmet";
+export const REPO = "barrelsgd/grenmet";
 export const BOT_LOGIN = "github-actions[bot]";
+// The owner's personal account opened the existing audit issues. Since the
+// move to the barrelsgd organisation (#1839) GITHUB_REPOSITORY_OWNER names the
+// organisation, which never authors issues, so the account is named here.
+export const OWNER_AUDIT_LOGIN = "Marcus100";
 const ENVIRONMENTS = ["staging", "production"];
 const RECEIPT_FILE = /^daily-receipt-(staging|production)\.json$/u;
 const MAX_BYTES = 65_536;
@@ -243,9 +247,7 @@ export async function main(
     // GITHUB_TOKEN cannot read `gh api user`; it acts as the Actions bot. The
     // existing issues were opened by the repository owner's audit identity.
     login: BOT_LOGIN,
-    trustedAuthors: env.GITHUB_REPOSITORY_OWNER
-      ? [env.GITHUB_REPOSITORY_OWNER]
-      : [],
+    trustedAuthors: [OWNER_AUDIT_LOGIN],
   });
   if (env.GITHUB_STEP_SUMMARY)
     appendFileSync(

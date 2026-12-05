@@ -110,5 +110,5 @@ upgrade. Record every phase's time from the run summary.
 - A failed scheduled drill opens an issue; a run started by hand does not, so watch it.
 - The final dumps of each upgrade stay on the droplet until removed by hand with the old
   volume, after at least 14 days and with the owner's go
-  ([issue #1371](https://github.com/Marcus100/grenmet/issues/1371)):
+  ([issue #1371](https://github.com/barrelsgd/grenmet/issues/1371)):
   `rm -rf /var/backups/grenmet/pg-major-upgrade/<env>-<time>`.

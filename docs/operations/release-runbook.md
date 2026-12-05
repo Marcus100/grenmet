@@ -97,7 +97,7 @@ in `select-images.mjs` always has; it leaves no shadow record. Roll out in this 
 
 **Force a full run:** add the `ci:full` label to the pull request, then push a
 new commit (a re-run reuses the old label list). Create the label once with
-`gh label create ci:full --repo Marcus100/grenmet`.
+`gh label create ci:full --repo barrelsgd/grenmet`.
 
 **Extend the map:** edit `classify()` in `scripts/ci/select-checks.mjs` and add a
 row to the table in `scripts/ci/select-checks.test.mjs`. When a test starts

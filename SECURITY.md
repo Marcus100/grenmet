@@ -10,7 +10,7 @@ Please report privately. Do not open a public issue or pull request for a securi
 problem.
 
 1. Open the repository's **Security** tab and choose **Report a vulnerability**
-   ([direct link](https://github.com/Marcus100/grenmet/security/advisories/new)).
+   ([direct link](https://github.com/barrelsgd/grenmet/security/advisories/new)).
 2. Describe what you found, where, and how to reproduce it. Include affected URLs or
    file paths and the impact you expect.
 

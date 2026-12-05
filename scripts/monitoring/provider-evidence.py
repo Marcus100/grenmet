@@ -52,7 +52,7 @@ def main():
             "run",
             "list",
             "--repo",
-            "Marcus100/grenmet",
+            "barrelsgd/grenmet",
             "--limit",
             "100",
             "--json",

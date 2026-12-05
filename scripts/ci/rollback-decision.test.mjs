@@ -283,14 +283,14 @@ test("deciding without a way to check accepted releases is refused", () => {
 });
 
 test("a release is accepted when its API image carries the release tag", () => {
-  const [api] = imageRepositories("Marcus100", "Marcus100/grenmet");
+  const [api] = imageRepositories("barrelsgd", "barrelsgd/grenmet");
   const docker = (args) => {
     if (args[3] === `${api.repo}:v1.16.0`) return `${digest(1)}\n`;
     throw new Error("not found");
   };
   const context = {
-    owner: "Marcus100",
-    repository: "Marcus100/grenmet",
+    owner: "barrelsgd",
+    repository: "barrelsgd/grenmet",
     docker,
   };
   assert.equal(acceptedRelease("v1.16.0", context), true);
@@ -382,7 +382,7 @@ test("an added expand-only migration in a real history is not a contract migrati
 });
 
 test("release digests are the images tagged with the release, and the API is required", () => {
-  const repos = imageRepositories("Marcus100", "Marcus100/grenmet");
+  const repos = imageRepositories("barrelsgd", "barrelsgd/grenmet");
   const [api, firstWeb, secondWeb] = repos;
   const tagged = new Map([
     [`${api.repo}:v1.16.0`, digest(1)],
@@ -394,8 +394,8 @@ test("release digests are the images tagged with the release, and the API is req
     return `${found}\n`;
   };
   const context = {
-    owner: "Marcus100",
-    repository: "Marcus100/grenmet",
+    owner: "barrelsgd",
+    repository: "barrelsgd/grenmet",
     docker,
   };
   const digests = releaseDigests("v1.16.0", context);

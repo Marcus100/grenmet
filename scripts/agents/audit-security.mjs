@@ -159,7 +159,7 @@ export async function dependencyObservations(alerts, readDevFile = () => "") {
       status: outstanding.length ? "fail" : "pass",
       severity: rank[severity] >= 2 ? "high" : "normal",
       owner: "Claude",
-      command: `gh api repos/Marcus100/grenmet/dependabot/alerts --paginate; git show origin/dev:${manifest}`,
+      command: `gh api repos/barrelsgd/grenmet/dependabot/alerts --paginate; git show origin/dev:${manifest}`,
       summary: `${name} in ${manifest}. Open alert numbers: ${numbers.join(", ") || "none"}. Needs action: ${
         outstanding
           .map((a) => a.number)
@@ -210,7 +210,7 @@ export function trivyObservation(alerts) {
     status: open.length ? "fail" : "pass",
     severity: "high",
     owner: "Claude",
-    command: "gh api repos/Marcus100/grenmet/code-scanning/alerts --paginate",
+    command: "gh api repos/barrelsgd/grenmet/code-scanning/alerts --paginate",
     summary: `${open.length} open Trivy alerts, ${cves.size} distinct CVEs, ${otherFindings.size} non-CVE findings in main's ci-api.yml docker scan (Debian 12 base). This is main scan evidence, not proof of dev exposure; rescan dev before remediation. `,
     details: [...groups]
       .sort(([a], [b]) => a.localeCompare(b))

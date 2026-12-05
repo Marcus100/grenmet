@@ -21,8 +21,8 @@ When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the 
 ## External pull requests
 
 `/triage` covers external pull requests as well as issues. A pull request is
-external when its author has no write access to `Marcus100/grenmet`:
-`gh api repos/Marcus100/grenmet/collaborators/<login>/permission --jq .permission`
+external when its author has no write access to `barrelsgd/grenmet`:
+`gh api repos/barrelsgd/grenmet/collaborators/<login>/permission --jq .permission`
 returns anything below `write` (`none`, `read` or `triage`). Bot pull requests (Dependabot) are not triage work.
 
 ## Agent workflow labels

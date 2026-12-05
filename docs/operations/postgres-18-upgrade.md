@@ -62,7 +62,7 @@ workflow, run from the `staging` branch: a dry run, then the upgrade.
 | Phases | All ok |
 | Downtime | About 4 minutes from stopping the services to passing smoke checks |
 | Longest phase | reopen, 128 seconds |
-| Old 17 volume | Kept untouched for at least 14 days; removal of it and the dumps directory is tracked in [issue #1371](https://github.com/Marcus100/grenmet/issues/1371) |
+| Old 17 volume | Kept untouched for at least 14 days; removal of it and the dumps directory is tracked in [issue #1371](https://github.com/barrelsgd/grenmet/issues/1371) |
 
 Three lessons from the run. Each one applies to production too:
 
@@ -183,7 +183,7 @@ release. A wrong ref fails that job, visibly, and nothing runs on the droplet.
    backup bucket, and production's nightly backup already copies 18's data off the host).
    The roles dump with password hashes (`globals.sql`, `missing-roles.sql`) is deleted as
    soon as a run ends, whether it succeeded or failed. Tracked in
-   [issue #1371](https://github.com/Marcus100/grenmet/issues/1371).
+   [issue #1371](https://github.com/barrelsgd/grenmet/issues/1371).
 10. Repeat steps 2 to 9 for production, from the release tag that contains this change,
     with the owner present. Not done yet (2026-11-14): production is still on 17.
 

@@ -171,7 +171,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
     });
-  const repository = arg("--repo", "Marcus100/grenmet");
+  const repository = arg("--repo", "barrelsgd/grenmet");
   const { records, wrong } = report({
     repository,
     limit: Number(arg("--limit", "200")),

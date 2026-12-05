@@ -10,7 +10,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ownerMergeRequired } from "./review-worker.mjs";
 
-const DEFAULT_REPO = "Marcus100/grenmet";
+const DEFAULT_REPO = "barrelsgd/grenmet";
 const RULESETS_PATH = fileURLToPath(
   new URL("../../infra/github/rulesets.json", import.meta.url)
 );

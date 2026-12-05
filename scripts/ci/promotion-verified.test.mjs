@@ -37,7 +37,7 @@ const ask = (overrides) =>
   promotionVerified({
     git: git(),
     gh: gh(),
-    repository: "Marcus100/grenmet",
+    repository: "barrelsgd/grenmet",
     ...overrides,
   });
 

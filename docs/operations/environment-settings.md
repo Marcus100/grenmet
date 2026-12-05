@@ -39,15 +39,15 @@ and passes.
 ### The token
 
 The script calls two endpoints per environment, nothing else:
-`GET /repos/Marcus100/grenmet/environments/<env>/secrets` and
-`GET /repos/Marcus100/grenmet/environments/<env>/variables`. GitHub lists both
+`GET /repos/barrelsgd/grenmet/environments/<env>/secrets` and
+`GET /repos/barrelsgd/grenmet/environments/<env>/variables`. GitHub lists both
 under the fine-grained permission **Environments: read**. Create it at
 **Settings → Developer settings → Fine-grained tokens** (owner account):
 
 | Field | Value |
 | --- | --- |
-| Resource owner | `Marcus100` |
-| Repository access | Only select repositories: `Marcus100/grenmet` |
+| Resource owner | `barrelsgd` (the organization; a token owned by a personal account cannot reach an organization repository) |
+| Repository access | Only select repositories: `barrelsgd/grenmet` |
 | Repository permissions | **Environments: Read-only**; **Metadata: Read-only** (GitHub adds it to every token) |
 | Everything else | No access. **Secrets** and **Variables** cover repository-level settings, which the check does not read |
 | Expiry | The shortest you will renew; the job then prints a notice until the new token is saved |
