@@ -330,6 +330,8 @@ async def test_turnstile_is_required_outside_local_whatever_the_switch_says(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    # Outside local, creating an account hashes the username with the pepper (#2685).
+    monkeypatch.setattr(settings, "EMAIL_HASH_PEPPER", "test-pepper")
     _, headers = await _member(db_async)
 
     # Outside local the global switch is ignored: the check runs and needs a secret.
