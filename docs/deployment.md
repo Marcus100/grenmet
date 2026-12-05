@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-01 (domain table: unbuilt and unknown hosts redirect at the Cloudflare edge)
+**Last updated:** 2026-12-05 (Shop Keeper and Salesbus: Cloudflare Pages settings and launch steps; not live yet)
 
 > Current releases use `docker-compose.deploy.yml` and the canonical domain table
 > at the end of this guide. The per-environment `docker-compose.prod.yml` and
@@ -606,6 +606,119 @@ is set but `out/_headers` has no `report-uri`. Sign-in is removed for now (owner
 30 Nov 2026); `DOCS_SSO_CLIENT_SECRET` can be deleted from the environments after the Pages
 switch.
 
+## Shop Keeper and Salesbus (Cloudflare Pages)
+
+`apps/pwa/shopkeeper` and `apps/pwa/salesbus` are static exports (`output: "export"`):
+browser-only apps that call the API across origins (ADR-0063, ADR-0073). They combine two
+patterns already in use. Cloudflare Pages builds them from the repository, like the docs
+site above. Each environment is its own Pages project with its own API address, like the
+Printix scanner (`printix-scanner` and `printix-scanner-staging`).
+
+Nothing in the repository deploys them: there is no workflow and no compose service. A
+project builds only once the owner has created it (issue #2697).
+
+**Not live (checked 5 Dec 2026):** all four hosts answer 302 to `https://barrels.gd/` from
+the edge rule for [unbuilt hosts](#unbuilt-and-unknown-hosts).
+
+| Pages project | Production branch | Build output directory | `NEXT_PUBLIC_API_URL` | Custom domain | Status |
+| --- | --- | --- | --- | --- | --- |
+| `barrels-shopkeeper-staging` | `staging` | `apps/pwa/shopkeeper/out` | `https://api.staging.barrels.gd` | https://shopkeeper.staging.barrels.gd | Not live: 302 to barrels.gd |
+| `barrels-shopkeeper` | `main` | `apps/pwa/shopkeeper/out` | `https://api.barrels.gd` | https://shopkeeper.barrels.gd | Not live: 302 to barrels.gd |
+| `barrels-salesbus-staging` | `staging` | `apps/pwa/salesbus/out` | `https://api.staging.barrels.gd` | https://salesbus.staging.barrels.gd | Not live: 302 to barrels.gd |
+| `barrels-salesbus` | `main` | `apps/pwa/salesbus/out` | `https://api.barrels.gd` | https://salesbus.barrels.gd | Not live: 302 to barrels.gd |
+
+When a host goes live, write `Live` at the start of its Status cell and set that
+environment's `deployment` to `unverified` in `packages/ui/src/lib/service-catalogue.json`
+in the same change: the probe runner skips a `pending` host, and
+`scripts/pwa/hosts.test.mjs` fails when the two disagree.
+
+Settings the four projects share (`<app>` is `shopkeeper` or `salesbus`):
+
+| Setting | Value |
+| --- | --- |
+| Repository | `Marcus100/grenmet` |
+| Framework preset | None |
+| Root directory | repository root (leave empty) |
+| Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/pwa-<app>...' && pnpm --filter '@barrelsgd/pwa-<app>^...' run --if-present build && pnpm --filter @barrelsgd/pwa-<app> build` |
+| Variables | `NODE_VERSION` = `24` and `NEXT_PUBLIC_API_URL` from the table above, in the project's Production environment. Nothing else and no secret: the app id is fixed in the code, and sign-in is the API's emailed code, so there is no auth origin to set |
+| pnpm | Read from `packageManager` in the root `package.json` (pnpm 12.18.0), as for the docs and Elections projects, which set no pnpm variable. If a build log shows another version, add `PNPM_VERSION` = `12.18.0` |
+| Preview deployments | None, so pull requests and other branches never build |
+| Build watch paths | `apps/pwa/<app>/**`, `packages/pwa-kit/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
+
+How a build gets its environment:
+
+- **API address.** Next.js writes `NEXT_PUBLIC_API_URL` into the bundle (`src/env.ts`).
+  Unset, the app opens as "not connected" and calls nothing.
+- **Content-Security-Policy.** `public/_headers` allows the production API in `connect-src`
+  and nothing else. The last build step, `pwa-kit-pages-headers`
+  (`packages/pwa-kit/scripts/pages-headers.mjs`), rewrites that one origin in `out/_headers`
+  from the same variable, so a staging build may call the staging API only.
+- **Wrong-environment guard.** On Pages (`CF_PAGES=1`) the same step fails the build when
+  the variable is missing or not https, when `main` is built against any API but
+  `https://api.barrels.gd`, and when any other branch is built against it. Local builds are
+  never refused.
+- **Caching.** `/_next/static/*` (content-named files) is `immutable` for a year, and
+  `/manifest.webmanifest` is `no-cache`. The page keeps the Pages default
+  (`max-age=0, must-revalidate`). Neither app has a service worker.
+- **Unknown addresses.** Each app has one page. The export's `404.html`
+  (`src/app/not-found.tsx`) sends the browser to `/`. There is no `_redirects` file: Pages
+  ignores a `/* /index.html 200` rule as a loop.
+
+What the API side needs is already in the repository, per environment:
+
+- `BACKEND_CORS_ORIGINS` lists the two staging origins in `infra/docker/staging.env` and the
+  two production origins in `infra/docker/production.env`, never the other environment's.
+  A `*.pages.dev` address is on neither list, so the app cannot sign in from there.
+- `SHOPKEEPER_APP_URL` and `SALESBUS_APP_URL` are `https://<app>.${BASE_DOMAIN}`
+  (`docker-compose.deploy.yml`).
+- The CORS headers allow `Idempotency-Key`, which both apps send from the browser.
+- No cookie is set for these apps (the session is held in the tab), so no cookie domain
+  applies. The commerce routes admit an app session by the app key in its token, not by host.
+- Tests: `apps/api/fastapi/tests/test_browser_app_cors.py` and `scripts/pwa/hosts.test.mjs`.
+
+### Launch steps (owner)
+
+Staging first. Use `shopkeeper` for `<app>`, then repeat with `salesbus`.
+
+1. Wait until the change that added this section is on the `staging` branch
+   (`git log origin/staging --oneline -- packages/pwa-kit/scripts/pages-headers.mjs` prints a
+   commit) and the staging API has been deployed from it. A project created earlier builds
+   without the header step and its app cannot reach the API.
+2. Cloudflare dashboard → **Workers & Pages** → create a **Pages** project from Git
+   (import `Marcus100/grenmet`). Project name `barrels-<app>-staging`, production branch
+   `staging`, and the settings and two variables above. **Save and Deploy**.
+3. In the project's build settings: set the preview branches to **None** (Branch control)
+   and add the build watch paths.
+4. **Custom domains** → **Set up a custom domain** → `<app>.staging.barrels.gd`. Cloudflare
+   offers to add the DNS record itself: a proxied CNAME `<app>.staging` to the project's
+   `pages.dev` address. Accept it. This one record takes the name out of the
+   `*.staging.barrels.gd` wildcard.
+5. `barrels.gd` → **Rules** → **Redirect Rules** → **Unbuilt and unknown hosts to the
+   Barrels homepage** → edit the expression → add `<app>.staging.barrels.gd` to the hosts
+   that are not redirected → **Save**.
+6. Check:
+   - `curl -sS -o /dev/null -w '%{http_code}\n' https://<app>.staging.barrels.gd/` prints
+     `200`.
+   - `curl -sSI https://<app>.staging.barrels.gd/ | grep -i content-security-policy` names
+     `https://api.staging.barrels.gd` and not `https://api.barrels.gd`.
+   - `curl -sS -o /dev/null -D - -X OPTIONS https://api.staging.barrels.gd/api/v1/commerce/org/sales -H 'Origin: https://<app>.staging.barrels.gd' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type,idempotency-key,x-barrels-organisation'`
+     answers 200 with `access-control-allow-origin: https://<app>.staging.barrels.gd`.
+   - On a phone: open the address, sign in with the emailed code, then complete a sale
+     (Shop Keeper) or open Today (Salesbus). The account needs the `shopkeeper-member` or
+     `salesbus-member` role, and its business the commerce and app rows in
+     `org.organisation_app` on staging (`apps/api/fastapi/src/commerce/AGENTS.md`).
+7. Production, after the change is on `main` and released: repeat steps 2 to 6 with project
+   `barrels-<app>`, production branch `main`, `NEXT_PUBLIC_API_URL` =
+   `https://api.barrels.gd`, custom domain `<app>.barrels.gd` (CNAME `<app>`), allowlist
+   host `<app>.barrels.gd`, and the production addresses in the checks.
+8. Record it: in the table above write `Live` in the Status cell, set `deployment` to
+   `unverified` for that environment in the service catalogue, and update the
+   [domain table](#canonical-app-domains) and the allowlist count below.
+
+Rollback: roll the project back to an earlier deployment in the Pages dashboard. To take a
+host down, remove its custom domain from the Pages project and the host from the redirect
+allowlist; the name then redirects to the homepage again.
+
 ## CAP desk cutover
 
 The CAP warning desk runs at `cap.<domain>/desk` (ADR-0054). The GMS/GAA staff
@@ -719,7 +832,9 @@ Status is a live `curl -sS -o /dev/null -w '%{http_code}' https://<host>/` on
 unknown hosts were re-checked on 1 Dec 2026, after the edge redirect rule
 ([Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts)). Every staging web
 host behind Traefik answers 401 (basic auth) by design; the Pages sites have no
-staging host. Re-run the loop at the end of this section after a host change.
+staging host, except the Printix scanner and, once launched, Shop Keeper and
+Salesbus (each a second Pages project, with no basic auth). Re-run the loop at
+the end of this section after a host change.
 
 | App | Local port | Production | Staging | Owner | Hosting | Status, 30 Nov 2026 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -750,7 +865,8 @@ staging host. Re-run the loop at the end of this section after a host change.
 | Bus app or PWA (3038 sector product or 3062 GAA bus PWA) | — | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | To be decided (issue #1656) | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
 | Status page, reserved | 3021 | https://status.barrels.gd (planned) | https://status.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
 | Reserved mail name, no app | — | https://mail.barrels.gd (reserved) | https://mail.staging.barrels.gd (reserved) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
-| Salesbus app (`apps/pwa/salesbus`, ADR-0063), not built | 3030 | https://salesbus.barrels.gd (planned) | https://salesbus.staging.barrels.gd (planned) | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) on production and staging |
+| Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd (not live) | https://shopkeeper.staging.barrels.gd (not live) | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`), ready, projects not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 302 to barrels.gd (Cloudflare rule) on production and staging, re-checked 5 Dec 2026 |
+| Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd (not live) | https://salesbus.staging.barrels.gd (not live) | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`), ready, projects not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 302 to barrels.gd (Cloudflare rule) on production and staging, re-checked 5 Dec 2026 |
 | Janitor PWA, not built | 3061 | https://janitor.barrels.gd (planned) | https://janitor.staging.barrels.gd (planned) | GAA (client) | Planned (a PWA) | 302 to barrels.gd (Cloudflare rule) on production and staging |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
 | Any other `*.barrels.gd` or `*.staging.barrels.gd` name, including the retired ones | — | None | None | — | Cloudflare Redirect Rule in the `barrels.gd` zone, ahead of the DigitalOcean wildcard | 302 to barrels.gd (Cloudflare rule); only `/.well-known/` paths reach the origin |
@@ -758,8 +874,8 @@ staging host. Re-run the loop at the end of this section after a host change.
 Planned hosts with no app yet: `shop`, `bus`, `status` and `mail` have
 Traefik's `unused-planned` router and their own certificates and send a
 temporary redirect to `https://barrels.gd/` from the origin (issue #1657).
-`hr`, `salesbus`, `janitor`, `developers`, the retired names and any other
-name under the wildcard never reach the origin: since 30 Nov 2026 a Cloudflare
+`hr`, `shopkeeper`, `salesbus`, `janitor`, `developers`, the retired names and
+any other name under the wildcard never reach the origin: since 30 Nov 2026 a Cloudflare
 Redirect Rule answers them with a 302 to `https://barrels.gd/` at the edge
 ([Unbuilt and unknown hosts](#unbuilt-and-unknown-hosts)). Before the rule they
 answered 403 (`hr`) or Cloudflare error 526 (the rest).
@@ -774,7 +890,7 @@ Re-check every host with:
 ```bash
 for h in barrels.gd www.barrels.gd babydollbeautybar.com www.babydollbeautybar.com \
   auth account admin api bookings events signal elections commit scan gms weather cap gmsdash cms docs mbia \
-  babydoll adminer hr shop bus status mail salesbus janitor developers; do
+  babydoll adminer hr shop bus status mail shopkeeper salesbus janitor developers; do
   case $h in *.*) hosts=$h ;; *) hosts="$h.barrels.gd $h.staging.barrels.gd" ;; esac
   for host in $hosts; do
     printf '%s %s\n' "$host" "$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "https://$host/")"
@@ -827,7 +943,14 @@ Like the `www` rule above, it is not in the repository; this is its record.
   `weather`, `cap`, `gmsdash`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `status`, `mail`. `admin.barrels.gd` is listed and stays
   behind Cloudflare Access, which answers before the app.
-- **Redirected:** everything else, for example `hr`, `salesbus`, `janitor`,
+- **To add at launch (issue #2697), not in the rule yet (5 Dec 2026):**
+  `shopkeeper.staging.barrels.gd` and `salesbus.staging.barrels.gd` first, then
+  `shopkeeper.barrels.gd` and `salesbus.barrels.gd`, each when its Pages project
+  and custom domain exist
+  ([launch steps](#launch-steps-owner)). The list is then 48 hosts: production
+  26, staging 22.
+- **Redirected:** everything else, for example `hr`, `shopkeeper`, `salesbus`
+  (both until launch), `janitor`,
   `developers`, the retired names (`gmsadmin`, `gaa-admin`, `wxwatch`,
   `wxproducts`, `hurricane`, `spice`, `sales`, `proxy`, `grenmet`) and any
   unknown name, on both environments.

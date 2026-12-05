@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-05
 
 This document is the human-readable reference for supported environment variables
 in the Grenmet monorepo: what each variable does, where it is supplied, and which
@@ -211,7 +211,7 @@ the API image and the local source mount contain the same migration assets.
 | `PROJECT_NAME` | Human-readable title shown in API docs |
 | `FRONTEND_HOST` | Client origin used in CORS and emails |
 | `API_V1_STR` | API version prefix (default: `/api/v1`) |
-| `BACKEND_CORS_ORIGINS` | Comma-separated or JSON array of allowed origins. The static Barrels site calls the API from the browser (contact and newsletter forms), so production lists `https://barrels.gd` and `https://www.barrels.gd`, and the Printix scanner (`https://scan.barrels.gd`) is listed too. Staging has no Barrels site origin yet; add one when it exists |
+| `BACKEND_CORS_ORIGINS` | Comma-separated or JSON array of allowed origins. The static Barrels site calls the API from the browser (contact and newsletter forms), so production lists `https://barrels.gd` and `https://www.barrels.gd`, and the Printix scanner (`https://scan.barrels.gd`) is listed too. The browser-only apps (Printix, Shop Keeper, Salesbus) are listed per environment in `infra/docker/production.env` and `infra/docker/staging.env`: each file names its own hosts and never the other environment's (`tests/test_browser_app_cors.py`). Origins are exact; a `*.pages.dev` preview address is never listed. Staging has no Barrels site origin yet; add one when it exists |
 | `SECRET_KEY` | JWT signing secret — generate with `openssl rand -base64 32` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Legacy bearer-token lifetime in minutes (default: `60`) |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | Cookie-session access-token lifetime (default: `15`) |
@@ -692,6 +692,16 @@ No runtime variables. The Pages build passes the Turnstile site key to `build.mj
 | Variable | Purpose |
 |---|---|
 | `VITE_API_URL` | Origin of the FastAPI service the scanner calls with its pairing secret. Build time: Vite writes `VITE_*` values into the browser bundle, so it is never a secret. `https` only, or `http` on `localhost`/`127.0.0.1` (`apps/pwa/printix/src/env.ts`); anything else, or unset, becomes empty and the scanner shows "not connected". Production build: `VITE_API_URL=https://api.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`. The example file sets the local API |
+
+### Shop Keeper and Salesbus (`apps/pwa/shopkeeper`, `apps/pwa/salesbus`, Cloudflare Pages)
+
+Static exports with no server and no secret. Each Pages project sets its values as build variables ([deployment guide](deployment.md#shop-keeper-and-salesbus-cloudflare-pages)); there is no committed example file.
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Origin of the FastAPI service the app calls. Build time: Next.js writes it into the browser bundle, so it is never a secret. `https` only, or `http` on `localhost`/`127.0.0.1` (`src/env.ts`); anything else, or unset, means "not connected" and the app calls nothing. Production projects: `https://api.barrels.gd`; staging projects: `https://api.staging.barrels.gd`. The last build step (`pwa-kit-pages-headers`) writes the same origin into `connect-src` of `out/_headers` |
+| `NODE_VERSION` | `24` in every Pages project (the build step needs Node 24.2 or later and fails loudly on older Node) |
+| `CF_PAGES`, `CF_PAGES_BRANCH` | Set by Cloudflare Pages, never by hand. With `CF_PAGES=1` the build step refuses a missing or non-https `NEXT_PUBLIC_API_URL`, the `main` branch with any API but production, and any other branch with the production API |
 
 ### Babydoll web (`apps/web/babydoll`, static)
 
