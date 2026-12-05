@@ -551,8 +551,12 @@ describe("the install hint", () => {
     await sellMilk();
 
     const hint = await screen.findByRole("region", INSTALL_REGION);
-    fireEvent.click(within(hint).getByRole("button", { name: "Not now" }));
+    const notNow = within(hint).getByRole("button", { name: "Not now" });
+    notNow.focus();
+    fireEvent.click(notNow);
     expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
+    // The focus is handed to the control before the hint, not dropped.
+    expect(screen.getByRole("button", { name: "New sale" })).toHaveFocus();
     // The receipt and its way on are untouched.
     expect(screen.getByText("Receipt 7")).toBeInTheDocument();
 

@@ -385,6 +385,184 @@ describe("iPhone and iPad", () => {
   });
 });
 
+describe("an app that must be installed before it is set up", () => {
+  function showFromFirstLoad() {
+    return render(<InstallHint appId={APP} fromFirstLoad title={TITLE} />);
+  }
+
+  it("shows on the first load, with no moment marked and no visit counted", () => {
+    browserOffersInstall();
+    showFromFirstLoad();
+    expect(hint()).toBeVisible();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("shows the steps on iPhone on the first load", () => {
+    onIphone();
+    showFromFirstLoad();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("still snoozes on Not now", () => {
+    browserOffersInstall();
+    const first = showFromFirstLoad();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(hint()).toBeNull();
+    first.unmount();
+
+    vi.setSystemTime(START + INSTALL_FIRST_SNOOZE_DAYS * DAY - 1);
+    const early = showFromFirstLoad();
+    expect(hint()).toBeNull();
+    early.unmount();
+
+    vi.setSystemTime(START + INSTALL_FIRST_SNOOZE_DAYS * DAY);
+    showFromFirstLoad();
+    expect(hint()).toBeVisible();
+  });
+
+  it("still shows nothing once installed, or where storage is refused", () => {
+    standalone(true);
+    browserOffersInstall();
+    const installed = showFromFirstLoad();
+    expect(hint()).toBeNull();
+    installed.unmount();
+
+    standalone(false);
+    vi.stubGlobal("localStorage", undefined);
+    showFromFirstLoad();
+    expect(hint()).toBeNull();
+  });
+
+  it("is not what other apps get: the default still waits", () => {
+    browserOffersInstall();
+    show();
+    expect(hint()).toBeNull();
+  });
+});
+
+describe("a phone whose clock was wrong at Not now", () => {
+  it("does not hide the hint for years once the clock is corrected", () => {
+    markInstallValue(APP);
+    browserOffersInstall();
+    // The phone thinks it is five years from now when Not now is tapped.
+    vi.setSystemTime(START + 5 * 365 * DAY);
+    const wrong = show();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(hint()).toBeNull();
+    wrong.unmount();
+
+    // Still snoozed for as long as the clock stays wrong.
+    const stillWrong = show();
+    expect(hint()).toBeNull();
+    stillWrong.unmount();
+
+    vi.setSystemTime(START);
+    show();
+    expect(hint()).toBeVisible();
+  });
+});
+
+describe("Not now in another tab", () => {
+  it("hides the hint in this tab too", () => {
+    markInstallValue(APP);
+    browserOffersInstall();
+    show();
+    expect(hint()).toBeVisible();
+
+    // What the other tab wrote, and the event the browser sends this one.
+    localStorage.setItem(
+      installStateKey(APP),
+      JSON.stringify({
+        dismissals: 1,
+        lastVisitAt: null,
+        snoozedUntil: START + INSTALL_FIRST_SNOOZE_DAYS * DAY,
+        valued: true,
+        visits: 0,
+      })
+    );
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: installStateKey(APP) })
+      );
+    });
+
+    expect(hint()).toBeNull();
+  });
+});
+
+describe("where the focus goes when the hint closes", () => {
+  function page() {
+    return render(
+      <>
+        <button type="button">Sign out</button>
+        <button disabled type="button">
+          Switch business
+        </button>
+        <button type="button">New sale</button>
+        <InstallHint appId={APP} title={TITLE} />
+        <button type="button">Today</button>
+      </>
+    );
+  }
+
+  it("goes to the control before the hint after Not now", () => {
+    markInstallValue(APP);
+    browserOffersInstall();
+    page();
+    const notNow = screen.getByRole("button", { name: "Not now" });
+    notNow.focus();
+
+    fireEvent.click(notNow);
+
+    expect(hint()).toBeNull();
+    expect(screen.getByRole("button", { name: "New sale" })).toHaveFocus();
+  });
+
+  it("goes to the control before the hint after Install", () => {
+    markInstallValue(APP);
+    browserOffersInstall();
+    page();
+    const install = screen.getByRole("button", { name: "Install" });
+    install.focus();
+
+    fireEvent.click(install);
+
+    expect(hint()).toBeNull();
+    expect(screen.getByRole("button", { name: "New sale" })).toHaveFocus();
+  });
+
+  it("is left alone when it was somewhere else", () => {
+    markInstallValue(APP);
+    browserOffersInstall();
+    page();
+    const today = screen.getByRole("button", { name: "Today" });
+    today.focus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+
+    expect(hint()).toBeNull();
+    expect(today).toHaveFocus();
+  });
+
+  it("is not moved to a later control when nothing comes before the hint", () => {
+    markInstallValue(APP);
+    browserOffersInstall();
+    render(
+      <>
+        <InstallHint appId={APP} title={TITLE} />
+        <button type="button">Today</button>
+      </>
+    );
+    const notNow = screen.getByRole("button", { name: "Not now" });
+    notNow.focus();
+
+    fireEvent.click(notNow);
+
+    expect(hint()).toBeNull();
+    expect(screen.getByRole("button", { name: "Today" })).not.toHaveFocus();
+  });
+});
+
 describe("never in the way", () => {
   it("is a labelled region in the page, not a dialog, and takes no focus", () => {
     markInstallValue(APP);

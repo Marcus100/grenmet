@@ -1,18 +1,15 @@
 import { BarcodeCamera } from "@barrelsgd/pwa-kit/components/barcode-camera";
-import { InstallHint } from "@barrelsgd/pwa-kit/components/install-hint";
 import {
   createSoundPlayer,
   type SoundPlayer,
   vibrate,
 } from "@barrelsgd/pwa-kit/lib/feedback";
-import { markInstallValue } from "@barrelsgd/pwa-kit/lib/install-state";
 import { holdScreenAwake } from "@barrelsgd/pwa-kit/lib/wake-lock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CountBar } from "@/components/count-bar";
 import { OfflineStatus } from "@/components/offline-status";
 import { ResultOverlay } from "@/components/result-overlay";
 import { TypedEntry } from "@/components/typed-entry";
-import { INSTALL_APP_ID } from "@/lib/install-id";
 import {
   type Connection,
   type PairingProblem,
@@ -103,10 +100,6 @@ export function GateConsole({
       setVerdict(next);
       const time = formatTime(new Date().toISOString());
       setLastCheck(time ? `${next.title}, ${time}` : next.title);
-      if (next.tone === "admitted") {
-        // The scanner has now done its job once: the install hint may show.
-        markInstallValue(INSTALL_APP_ID);
-      }
       if (next.sound) {
         const signal = next.sound === "admitted" ? "success" : "failure";
         sound.play(signal);
@@ -266,13 +259,6 @@ export function GateConsole({
         >
           Type a number
         </button>
-
-        {/* Below the scan and type controls, in the page: it covers neither. */}
-        <InstallHint
-          appId={INSTALL_APP_ID}
-          benefit="Add the scanner to your home screen to open it in one tap."
-          title="Install the scanner"
-        />
 
         {confirmUnpair ? (
           <section

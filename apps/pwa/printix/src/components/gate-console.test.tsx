@@ -11,7 +11,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GateConsole } from "@/components/gate-console";
-import { PairingWelcome } from "@/components/pairing-screens";
 import { INSTALL_APP_ID } from "@/lib/install-id";
 import { type ScanAnswer, submitScan } from "@/lib/scan-api";
 import { API_ORIGIN, OFFLINE_LIST, SECRET, SUMMARY } from "@/test/fixtures";
@@ -28,7 +27,10 @@ vi.mock("@/lib/scan-api", async (importOriginal) => {
 });
 
 import { takeInstallPrompt } from "@barrelsgd/pwa-kit/lib/install-prompt";
-import { installStateKey } from "@barrelsgd/pwa-kit/lib/install-state";
+import {
+  installStateKey,
+  markInstallValue,
+} from "@barrelsgd/pwa-kit/lib/install-state";
 import Dexie from "dexie";
 import {
   readOfflineList,
@@ -86,7 +88,7 @@ const listMock = vi.mocked(readOfflineList);
 const sendMock = vi.mocked(sendOfflineAdmissions);
 
 beforeEach(async () => {
-  // An admitted ticket marks this phone for the install hint; start each test clean.
+  // The install tests below mark this browser; start each test clean.
   localStorage.clear();
   await Dexie.delete("printix-offline");
   submitMock.mockReset();
@@ -252,77 +254,90 @@ describe("checking a ticket", () => {
 });
 
 describe("install hint", () => {
-  const INSTALL_REGION = { name: "Install the scanner" };
+  // The scanning screen works a live gate: nothing may appear on it or move
+  // its controls. The scanner's install offer lives on the pairing screen only
+  // (pairing-screens.test.tsx).
+  const INSTALL_CARD = { name: "Install the scanner", hidden: true };
+  const IPHONE =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
 
-  /** Chrome offers its install prompt. Returns the prompt, to count its calls. */
-  function browserOffersInstall() {
-    const prompt = vi.fn(async () => undefined);
+  /** Chrome offers its install prompt, as it does on Android and desktop. */
+  function onAndroidWithInstallReady() {
     act(() => {
       window.dispatchEvent(
-        Object.assign(new Event("beforeinstallprompt"), { prompt })
+        Object.assign(new Event("beforeinstallprompt"), {
+          prompt: vi.fn(async () => undefined),
+        })
       );
     });
-    return prompt;
   }
 
-  it("is not on the pairing screen, nor on the scanning screen before a ticket is admitted", async () => {
-    browserOffersInstall();
-    const welcome = render(<PairingWelcome badLink={false} />);
-    expect(screen.getByText("Pair this phone")).toBeInTheDocument();
-    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
-    welcome.unmount();
+  function onIphone() {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPHONE);
+  }
 
-    renderConsole();
-    await screen.findByRole("heading", { name: SUMMARY.event.name });
-    expect(screen.queryByRole("region", INSTALL_REGION)).toBeNull();
-    expect(localStorage.getItem(installStateKey(INSTALL_APP_ID))).toBeNull();
-  });
-
-  it("offers to install after the first admitted ticket, below the scan controls", async () => {
-    const prompt = browserOffersInstall();
-    answerWith({
-      kind: "checked",
-      result: { outcome: "admitted", printed_number: "042" },
-    });
-    renderConsole();
-    checkTyped("042");
-
-    const hint = await screen.findByRole("region", INSTALL_REGION);
-    expect(hint).toHaveTextContent(
-      "Add the scanner to your home screen to open it in one tap."
-    );
-    // In the page's footer, after Type a number: it covers no scan control.
-    expect(hint.closest("footer")).not.toBeNull();
-    const buttons = screen
-      .getAllByRole("button")
-      .map((button) => button.textContent);
-    expect(buttons.indexOf("Install")).toBeGreaterThan(
-      buttons.indexOf("Type a number")
-    );
-
-    fireEvent.click(within(hint).getByRole("button", { name: "Install" }));
-    expect(prompt).toHaveBeenCalledTimes(1);
-  });
-
-  it("stays away after a ticket that was refused", async () => {
-    browserOffersInstall();
-    answerWith({
-      kind: "checked",
-      result: {
-        outcome: "already_admitted",
-        admitted_at: "2026-12-26T19:42:00Z",
-        admitted_gate: "Main gate",
-      },
-    });
-    renderConsole();
-    checkTyped("042");
-
-    await screen.findByRole("heading", { name: "Already admitted" });
+  function noInstallCard() {
+    expect(screen.queryByRole("region", INSTALL_CARD)).toBeNull();
     expect(
-      screen.queryByRole("region", { ...INSTALL_REGION, hidden: true })
+      screen.queryByRole("button", { name: "Install", hidden: true })
     ).toBeNull();
-    expect(localStorage.getItem(installStateKey(INSTALL_APP_ID))).toBeNull();
-  });
+    expect(
+      screen.queryByRole("button", { name: "Not now", hidden: true })
+    ).toBeNull();
+  }
+
+  it.each([
+    [
+      "Android, with the browser's install prompt ready",
+      onAndroidWithInstallReady,
+    ],
+    ["iPhone", onIphone],
+  ])(
+    "shows no install card at the gate on %s, before, during or after an admitted ticket",
+    async (_name, platform) => {
+      platform();
+      answerWith({
+        kind: "checked",
+        result: { outcome: "admitted", printed_number: "042" },
+      });
+      renderConsole();
+      await screen.findByRole("heading", { name: SUMMARY.event.name });
+      noInstallCard();
+
+      checkTyped("042");
+      await screen.findByRole("heading", { name: "Admitted" });
+      // While the verdict is open.
+      noInstallCard();
+
+      await waitFor(
+        () =>
+          expect(
+            screen.queryByRole("heading", { name: "Admitted" })
+          ).toBeNull(),
+        { timeout: 3000 }
+      );
+      noInstallCard();
+      // Admitting a ticket leaves the install hint's record alone.
+      expect(localStorage.getItem(installStateKey(INSTALL_APP_ID))).toBeNull();
+    }
+  );
+
+  it.each([
+    [
+      "Android, with the browser's install prompt ready",
+      onAndroidWithInstallReady,
+    ],
+    ["iPhone", onIphone],
+  ])(
+    "shows no install card at the gate on %s, even in a browser already marked for the hint",
+    async (_name, platform) => {
+      markInstallValue(INSTALL_APP_ID);
+      platform();
+      renderConsole();
+      await screen.findByRole("heading", { name: SUMMARY.event.name });
+      noInstallCard();
+    }
+  );
 });
 
 describe("offline", () => {

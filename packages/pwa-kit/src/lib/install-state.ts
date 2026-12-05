@@ -105,6 +105,7 @@ function save(appId: string, state: InstallState): boolean {
 }
 
 const listeners = new Set<() => void>();
+let watchingOtherTabs = false;
 
 function changed(): void {
   for (const listener of listeners) {
@@ -112,8 +113,26 @@ function changed(): void {
   }
 }
 
-/** Calls back whenever any app's state changes on this page. Returns the unsubscribe. */
+/** A "Not now" in another tab of this browser reaches this one as a storage event. */
+function watchOtherTabs(): void {
+  if (watchingOtherTabs || typeof window === "undefined") {
+    return;
+  }
+  watchingOtherTabs = true;
+  window.addEventListener("storage", (event) => {
+    // A null key means the whole store was cleared.
+    if (event.key === null || event.key.startsWith(KEY_PREFIX)) {
+      changed();
+    }
+  });
+}
+
+/**
+ * Calls back whenever any app's state changes, on this page or in another tab
+ * of this browser. Returns the unsubscribe.
+ */
 export function subscribeInstallState(listener: () => void): () => void {
+  watchOtherTabs();
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -179,9 +198,24 @@ export function dismissInstallHint(appId: string, now: number): void {
 }
 
 /**
+ * Whether a "Not now" is still running. A snooze can never have longer left
+ * than the longest one there is, so one that ends further away than that was
+ * set while the phone's clock was wrong (far ahead, since corrected) and
+ * counts as over. Otherwise one bad clock could hide the hint for years.
+ */
+function snoozed(state: InstallState, now: number): boolean {
+  if (state.snoozedUntil === null) {
+    return false;
+  }
+  const left = state.snoozedUntil - now;
+  return left > 0 && left <= INSTALL_REPEAT_SNOOZE_DAYS * DAY_MS;
+}
+
+/**
  * Whether the hint may show now: the app has given something (or has had
- * `afterVisits` visits, when that rule is used) and no "Not now" is still
- * running. Always false where the browser refuses storage.
+ * `afterVisits` visits, when that rule is used; 0 means from the very first
+ * load) and no "Not now" is still running. Always false where the browser
+ * refuses storage.
  */
 export function installHintDue(
   appId: string,
@@ -194,5 +228,5 @@ export function installHintDue(
   }
   const earned =
     state.valued || (afterVisits !== undefined && state.visits >= afterVisits);
-  return earned && (state.snoozedUntil === null || now >= state.snoozedUntil);
+  return earned && !snoozed(state, now);
 }

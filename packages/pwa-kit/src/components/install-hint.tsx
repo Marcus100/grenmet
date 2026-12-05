@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { installAdvice, isIos } from "../lib/install";
 import {
   hasInstallPrompt,
@@ -33,6 +39,34 @@ const CONTROL =
 const PICTURE =
   "border-pwa-rule bg-pwa-background text-pwa-text flex size-11 shrink-0 items-center justify-center rounded-xl border";
 
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+const OUT_OF_REACH = "[hidden], [inert], [aria-hidden='true']";
+
+/**
+ * The hint is about to go, and the tapped button with it. If that button holds
+ * the focus, hand it to the nearest control before the hint (in Shop Keeper,
+ * "New sale"), so a keyboard is not sent back to the top of the page. Focus
+ * that is anywhere else is left alone, and so is a page with no control before
+ * the hint.
+ */
+function handFocusBack(box: HTMLElement | null): void {
+  if (box === null || !box.contains(document.activeElement)) {
+    return;
+  }
+  let previous: HTMLElement | null = null;
+  // Document order: stop at the hint's own first control.
+  for (const control of document.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+    if (box.contains(control)) {
+      break;
+    }
+    if (control.closest(OUT_OF_REACH) === null) {
+      previous = control;
+    }
+  }
+  previous?.focus();
+}
+
 interface Phone {
   readonly ios: boolean;
   readonly standalone: boolean;
@@ -48,6 +82,14 @@ interface InstallHintProps {
   readonly appId: string;
   /** What installing gives, in one sentence. */
   readonly benefit?: string;
+  /**
+   * Show from the very first load, with no moment of value. Only for an app
+   * that has to be installed before it is set up (the Printix scanner: on
+   * iPhone the Home Screen app does not share Safari's storage, so it must be
+   * installed before it is paired). "Not now" and its snooze still apply.
+   * Every other app leaves this out.
+   */
+  readonly fromFirstLoad?: boolean;
   /** The box's heading and label, such as "Install the scanner". */
   readonly title: string;
 }
@@ -55,24 +97,29 @@ interface InstallHintProps {
 /**
  * Offers to put the app on the home screen, but only once the app has been
  * useful: after the app calls `markInstallValue(appId)` (the first sale, the
- * first good scan), or from the `afterVisits`-th visit. It shows nothing on a
- * first load, nothing once installed, and nothing for as long as a "Not now"
- * lasts (see `lib/install-state.ts`).
+ * first confirmed booking), or from the `afterVisits`-th visit. It shows
+ * nothing on a first load (unless the app sets `fromFirstLoad`), nothing once
+ * installed, and nothing for as long as a "Not now" lasts (see
+ * `lib/install-state.ts`).
  *
  * Chrome (Android and desktop) gets one Install button that opens the
  * browser's own prompt; if the browser never offered one, nothing shows.
  * iPhone and iPad get the two steps with pictures.
  *
  * It is a plain box in the page: no overlay, no focus trap, and it never takes
- * focus. Put it below the screen's main action, never over it.
+ * focus. When it closes with the focus on one of its buttons, the focus goes
+ * to the control before it. Put it below the screen's main action, never over
+ * it.
  */
 export function InstallHint({
   afterVisits,
   appId,
   benefit = DEFAULT_BENEFIT,
+  fromFirstLoad = false,
   title,
 }: InstallHintProps) {
   const headingId = useId();
+  const box = useRef<HTMLElement>(null);
   const canPrompt = useSyncExternalStore(
     subscribeInstallPrompt,
     hasInstallPrompt,
@@ -85,11 +132,13 @@ export function InstallHint({
   const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
-    if (afterVisits !== undefined) {
+    // From the first load: no visits are counted, and none are needed.
+    const visitsNeeded = fromFirstLoad ? 0 : afterVisits;
+    if (!fromFirstLoad && afterVisits !== undefined) {
       recordInstallVisit(appId, Date.now());
     }
     const refresh = () =>
-      setDue(installHintDue(appId, Date.now(), afterVisits));
+      setDue(installHintDue(appId, Date.now(), visitsNeeded));
     refresh();
     setPhone({
       ios: isIos(navigator.userAgent, navigator.maxTouchPoints),
@@ -102,7 +151,7 @@ export function InstallHint({
       window.removeEventListener("appinstalled", onInstalled);
       unsubscribe();
     };
-  }, [appId, afterVisits]);
+  }, [appId, afterVisits, fromFirstLoad]);
 
   if (phone === null || !due || closed || installed) {
     return null;
@@ -122,6 +171,8 @@ export function InstallHint({
     if (event === null) {
       return;
     }
+    // With the prompt taken the hint goes: do not leave the focus on nothing.
+    handFocusBack(box.current);
     event
       .prompt()
       .then(() => event.userChoice)
@@ -135,6 +186,7 @@ export function InstallHint({
   };
 
   const notNow = () => {
+    handFocusBack(box.current);
     dismissInstallHint(appId, Date.now());
     // Hidden for this page even where the browser would not keep the choice.
     setClosed(true);
@@ -144,6 +196,7 @@ export function InstallHint({
     <section
       aria-labelledby={headingId}
       className="border-pwa-rule bg-pwa-surface text-pwa-text flex flex-col gap-3 rounded-2xl border p-4 transition-opacity duration-200 motion-reduce:transition-none starting:opacity-0"
+      ref={box}
     >
       <h2 className="text-base font-semibold" id={headingId}>
         {title}

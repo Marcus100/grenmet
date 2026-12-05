@@ -103,6 +103,60 @@ describe("Not now", () => {
   });
 });
 
+describe("a wrong clock at Not now", () => {
+  it("treats a snooze that ends further off than the longest snooze as over", () => {
+    markInstallValue(APP);
+    const farAhead = START + 5 * 365 * DAY;
+    dismissInstallHint(APP, farAhead);
+
+    // While the clock stays wrong the snooze holds.
+    expect(installHintDue(APP, farAhead + DAY)).toBe(false);
+    // Corrected: the snooze would end five years from now, so it is ignored.
+    expect(installHintDue(APP, START)).toBe(true);
+  });
+
+  it("keeps a snooze with exactly the longest length left", () => {
+    markInstallValue(APP);
+    dismissInstallHint(APP, START);
+    dismissInstallHint(APP, START);
+
+    expect(installHintDue(APP, START)).toBe(false);
+    // One millisecond further off than any real snooze: ignored.
+    expect(installHintDue(APP, START - 1)).toBe(true);
+  });
+
+  it("holds a snooze set while the clock was behind, for no longer than its length", () => {
+    markInstallValue(APP);
+    const behind = START - 30 * DAY;
+    dismissInstallHint(APP, behind);
+
+    // Corrected to START: the 14 days ended 16 days ago.
+    expect(installHintDue(APP, START)).toBe(true);
+  });
+});
+
+describe("another tab", () => {
+  it("tells listeners when this app's record changes there, and only then", () => {
+    const listener = vi.fn();
+    const stop = subscribeInstallState(listener);
+
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: installStateKey(APP) })
+    );
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "something.else" })
+    );
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    // The whole store cleared: the key is null.
+    window.dispatchEvent(new StorageEvent("storage", { key: null }));
+    expect(listener).toHaveBeenCalledTimes(2);
+    stop();
+  });
+});
+
 describe("what is stored", () => {
   it("holds a yes or no, two counts and two times, and nothing else", () => {
     recordInstallVisit(APP, START);

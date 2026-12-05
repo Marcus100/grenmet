@@ -48,9 +48,15 @@ of value, never on first load and never blocking.
   page, below the screen's main action. `afterVisits={3}` adds "from the
   third visit" for an app with no such moment (openings within
   `INSTALL_VISIT_GAP_MINUTES`, 30, are one visit).
+- `fromFirstLoad` shows it with no moment of value. Only for an app that
+  must be installed before it is set up (the Printix scanner's pairing
+  screen). Every other app leaves it out; the default never shows on a first
+  load.
 - "Not now" snoozes: `INSTALL_FIRST_SNOOZE_DAYS` (14) the first time,
   `INSTALL_REPEAT_SNOOZE_DAYS` (90) every time after. Cancel in Chrome's own
-  prompt counts as a "Not now".
+  prompt counts as a "Not now". A snooze with more than 90 days left was set
+  under a wrong clock and counts as over. A "Not now" in another tab hides
+  the hint here too (`storage` event).
 - State is one `localStorage` key per app, `pwa-kit.install.<appId>`: a yes
   or no, two counts and two times, nothing personal. Every read and write is
   in try/catch. A browser that refuses storage never sees the hint (it could
@@ -61,7 +67,9 @@ of value, never on first load and never blocking.
   event, no hint. iPhone and iPad: the two steps with pictures. Installed
   (`display-mode: standalone` or `navigator.standalone`): nothing.
 - It is a labelled region in the page: no overlay, no focus trap, no fixed
-  position. Tests control `Date` only; no timers or sleeps.
+  position. It never takes focus; when it closes with the focus on one of
+  its buttons, the focus goes to the control before it, if there is one.
+  Tests control `Date` only; no timers or sleeps.
 
 ## Colours
 
