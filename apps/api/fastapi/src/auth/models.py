@@ -352,6 +352,24 @@ class HeldUsername(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
+class DeletedUsernameHold(Base):
+    """A username kept out of circulation for 90 days after its account was deleted
+    (#2685).
+
+    The row has no user id, no name and no creation time. ``name_hash`` is
+    ``utils.email_hash.hash_username`` (keyed HMAC-SHA256 of the lower-cased name).
+    ``held_until`` has week granularity (``usernames.deleted_hold_until``: a Monday,
+    00:00 UTC), so it shows the seven-day window of the deletion, not its day or time. What a
+    copy of the database with and without the key reveals: docs/security.md,
+    Data retention.
+    """
+
+    __tablename__ = "deleted_username_hold"
+
+    name_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    held_until: Mapped[datetime]
+
+
 class UsernameRename(Base):
     """The original username of an account the migration renamed because it clashed with
     another ignoring case (#2680). Kept so the rename can be reversed."""

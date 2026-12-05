@@ -723,20 +723,23 @@ async def test_activation_create_applies_the_rules(db_async: AsyncSession) -> No
     assert taken.value.status_code == 409
 
 
-async def test_account_deletion_releases_the_held_names(
+async def test_account_deletion_removes_the_rows_that_name_the_account(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
+    # The names stay unavailable without them: tests/auth/test_deleted_username_hold.py.
     from src.auth import service
 
     user = await make_user(db_async)
+    user_id = user.id
     user.username = "old.handle"
     await db_async.commit()
     assert (await _choose(async_client, user, "new.handle")).status_code == 200
-    assert await db_async.scalar(select(HeldUsername)) is not None
+    mine = select(HeldUsername).where(HeldUsername.user_id == user_id)
+    assert await db_async.scalar(mine) is not None
 
     await service.delete_user(session=db_async, user=user)
 
-    assert await db_async.scalar(select(HeldUsername)) is None
+    assert await db_async.scalar(mine) is None
 
 
 # Support route limits --------------------------------------------------------

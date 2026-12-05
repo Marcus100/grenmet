@@ -37,11 +37,8 @@ from src.auth.lockout import (
     reset_sign_in,
     sign_in_locked,
 )
-from src.auth.models import (
-    HeldUsername,
-    User,
-)
 from src.auth.models import Session as AuthSession
+from src.auth.models import User
 from src.auth.roles import (
     count_role_assignments_for_role,
     create_permission,
@@ -658,6 +655,11 @@ async def delete_user(
     from src.auth import superuser_invitation
 
     await superuser_invitation.guard_last_superuser(session, target=user)
+    # The account row, locked as a username change locks it (#2685), so a rename in
+    # flight finishes before the names are read and a later one is refused. Lock
+    # order: account advisory lock, rosters in id order, then rows (this one). A
+    # username change takes only this row lock, so the two cannot deadlock.
+    await usernames.lock_for_deletion(session, user)
     user_id = user.id
     actor_id = (actor or user).id
     now = utc_now()
@@ -665,8 +667,9 @@ async def delete_user(
     audit.set_actor(session, actor_id)
     # Outstanding activation/sign-in challenges must not outlive the account.
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user_id))
-    # The person's old usernames are no longer held for them (#2680).
-    await session.execute(delete(HeldUsername).where(HeldUsername.user_id == user_id))
+    # The username and the names still held stay unavailable to everyone for 90 days,
+    # as keyed hashes that do not point at this account (#2685).
+    await usernames.hold_for_deleted_account(session, user=user, now=now)
     # The photo row is removed here (no cascade now); its stored files go after commit.
     photo = await profile_images.get_image(session=session, user_id=user_id)
     photo_prefix = photo.object_key if photo else None
