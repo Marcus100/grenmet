@@ -113,7 +113,12 @@ async def _delete_batched(
     total = 0
     while True:
         ids = select(primary_key).where(*conditions).limit(BATCH_SIZE)
-        result = await session.execute(delete(model).where(primary_key.in_(ids)))
+        # The conditions are repeated on the DELETE: if another transaction changes a
+        # picked row while this statement waits for it (a hold renewed, #2685),
+        # PostgreSQL re-checks them against the new values and leaves the row.
+        result = await session.execute(
+            delete(model).where(primary_key.in_(ids), *conditions)
+        )
         await session.commit()
         count = int(getattr(result, "rowcount", 0) or 0)
         total += count

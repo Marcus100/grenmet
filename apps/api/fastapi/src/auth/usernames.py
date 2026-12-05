@@ -370,7 +370,12 @@ async def hold_for_deleted_account(
         .returning(HeldUsername.username_lower, HeldUsername.held_until)
     )
     names = {name for name, held_until in released.all() if held_until > now}
-    names.add(user.username.lower())
+    names.add(user.username)
+    # Trimmed and lower-cased exactly as a claim is (``normalise``), so the hold covers
+    # the form a claimant can type. A name from before the format rule can differ from
+    # another of the account's names only in case or outer spaces: the set keeps one,
+    # because one statement may not write the same row twice.
+    names = {normalise(name) for name in names}
     names = {name for name in names if not placeholders.is_placeholder_username(name)}
     if not names:
         return
@@ -379,7 +384,7 @@ async def hold_for_deleted_account(
         [
             {"name_hash": name_hash, "held_until": held_until}
             # Sorted, so two deletions writing the same rows lock them in one order.
-            for name_hash in sorted(hash_username(name) for name in names)
+            for name_hash in sorted({hash_username(name) for name in names})
         ]
     )
     # An expired row for the same name may remain until the purge: keep the later date.

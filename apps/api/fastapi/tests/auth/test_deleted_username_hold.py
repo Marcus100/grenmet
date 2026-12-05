@@ -8,13 +8,14 @@ from datetime import datetime, timedelta
 
 import httpx
 import pytest
-from sqlalchemy import inspect, select
+from sqlalchemy import inspect, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import placeholders, service, usernames
 from src.auth.models import DeletedUsernameHold, HeldUsername, User
 from src.database import async_session_factory
 from src.exceptions import AppException
+from src.orm import Base
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_username
 from src.worker import retention
@@ -536,3 +537,83 @@ async def test_a_rename_that_waited_for_the_deletion_is_refused(
     assert gone is not None
     assert placeholders.is_placeholder_username(gone.username)
     assert await db_async.get(DeletedUsernameHold, hash_username("too.late")) is None
+
+
+# Review follow-ups -----------------------------------------------------------------
+
+
+async def test_two_names_that_hash_alike_do_not_break_the_deletion(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    # A name from before the format rule can end in a space. Choosing the trimmed
+    # form holds the old one, so the account then has two names with one hash.
+    user = await _named(db_async, "alice ")
+    user_id = user.id
+    assert (await _choose(async_client, user, "alice")).status_code == 200
+    held = set(
+        await db_async.scalars(
+            select(HeldUsername.username_lower).where(HeldUsername.user_id == user_id)
+        )
+    )
+    assert held == {"alice "}
+    assert hash_username("alice ") == hash_username("alice")
+    reloaded = await db_async.get(User, user_id)
+    assert reloaded is not None
+
+    await _delete(db_async, reloaded)
+
+    db_async.expire_all()
+    gone = await db_async.get(User, user_id)
+    assert gone is not None
+    assert placeholders.is_placeholder_username(gone.username)
+    assert (await _hold(db_async, "alice")).held_until == (
+        usernames.deleted_hold_until(utc_now())
+    )
+    asker = await make_user(db_async)
+    assert (await _choose(async_client, asker, "alice")).status_code == 409
+
+
+@pytest.mark.parametrize("kind", ["deleted", "renamed"])
+async def test_the_purge_spares_a_hold_renewed_while_it_waited(
+    db_async: AsyncSession, kind: str
+) -> None:
+    owner_id = (await make_user(db_async)).id
+    now = utc_now()
+    expired = now - timedelta(days=1)
+    renewed_until = now + timedelta(days=90)
+    if kind == "deleted":
+        name_hash = hash_username("renewed.name")
+        db_async.add(DeletedUsernameHold(name_hash=name_hash, held_until=expired))
+        await db_async.commit()
+        model: type[Base] = DeletedUsernameHold
+        is_row = DeletedUsernameHold.name_hash == name_hash
+        is_expired = DeletedUsernameHold.held_until <= now
+        held_until = DeletedUsernameHold.held_until
+    else:
+        row = HeldUsername(
+            username_lower="renewed.name", user_id=owner_id, held_until=expired
+        )
+        db_async.add(row)
+        await db_async.commit()
+        model = HeldUsername
+        is_row = HeldUsername.id == row.id
+        is_expired = HeldUsername.held_until <= now
+        held_until = HeldUsername.held_until
+
+    async def purge() -> int:
+        async with async_session_factory() as session:
+            return await retention._delete_batched(session, model, is_expired)
+
+    async with async_session_factory() as renewing:
+        # Uncommitted renewal: this transaction holds the row lock.
+        await renewing.execute(
+            update(model).where(is_row).values(held_until=renewed_until)
+        )
+        # The purge has picked the expired row and waits for that lock.
+        purging = asyncio.create_task(purge())
+        await asyncio.sleep(0.5)
+        assert not purging.done()
+        await renewing.commit()
+
+    assert await purging == 0
+    assert await db_async.scalar(select(held_until).where(is_row)) == renewed_until
