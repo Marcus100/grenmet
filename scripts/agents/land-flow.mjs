@@ -12,9 +12,10 @@
 //           background watch); on failure print the failing job and its
 //           failing lines only, and count the repair round
 //   bots    CodeRabbit inline comments and open CodeQL alerts for the head
-//   ui      a PR that changes apps/web, apps/pwa or packages/ui needs the UI
-//           smoke comment from github-actions[bot] with a pass verdict, on a
-//           run whose head SHA is the PR head; --no-ui-check "<reason>"
+//   ui      a PR that changes a covered web app (scripts/ci/ui-smoke/plan.mjs)
+//           needs the UI smoke comment from github-actions[bot] with a pass
+//           verdict on a run whose head SHA is the PR head; uncovered apps and
+//           packages/ui print `not covered` and ui_check="not-covered"; --no-ui-check "<reason>"
 //           overrides it with a warning recorded in the summary line
 //   gates   not a draft, base dev, review record and `Security review:` line
 //           name the head (land.mjs verdict, then its review gate)
@@ -45,6 +46,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildPlan } from "../ci/ui-smoke/plan.mjs";
 import {
   clean,
   DEFAULT_REPO,
@@ -89,8 +91,9 @@ const UI_PATH = /^(?:apps\/web\/|apps\/pwa\/|packages\/ui\/)/u;
 const UI_BOT = "github-actions[bot]";
 const UI_MARKER = "<!-- ui-smoke -->";
 const UI_VERDICT = /^### UI smoke: (.+)$/mu;
-const UI_NOT_COVERED = /^Not covered \(.*NOT checked\)/mu;
-const UI_RUN_LINK = /\]\(https:\/\/github\.com\/[^)\s]*\/actions\/runs\/(\d+)[^)\s]*\)/u;
+const UI_SHELL = /^(?:apps\/pwa\/([^/]+)|packages\/(ui))\//u;
+const UI_RUN_LINK =
+  /\]\(https:\/\/github\.com\/[^)\s]*\/actions\/runs\/(\d+)[^)\s]*\)/u;
 const GENERATED = ["node_modules", ".next", ".turbo", "out"];
 const GENERATED_PARENTS = ["apps/web", "apps/pwa", "apps/api", "packages"];
 
@@ -123,8 +126,7 @@ export function parseArgs(argv) {
       if (!reason || reason.startsWith("--"))
         throw new Error('--no-ui-check takes a reason: --no-ui-check "<why>"');
       options.noUiCheck = reason;
-    }
-    else if (arg === "--repo") options.repo = argv[++index] ?? "";
+    } else if (arg === "--repo") options.repo = argv[++index] ?? "";
     else if (arg === "--worktree")
       options.worktree = resolve(argv[++index] ?? "");
     else if (arg === "--wait-minutes")
@@ -327,31 +329,51 @@ function changedFiles(gh, repo, number) {
 }
 
 /**
- * The UI gate: a one-line reason when a UI change has no passing UI smoke for
- * the head, "" when it passes, null when the PR changes no UI file.
+ * The UI gate. Returns { status, reason, apps }: "none" (no UI files),
+ * "not-covered" (only apps without a smoke changed; apps lists them), "pass",
+ * or "block" with a one-line reason. Only a covered web app can block.
  */
 export function uiCheck(gh, repo, number, head, comments) {
   const files = changedFiles(gh, repo, number);
-  if (files === null) return "cannot read the changed files";
-  if (!files.some((file) => UI_PATH.test(file))) return null;
+  if (files === null)
+    return {
+      apps: [],
+      reason: "cannot read the changed files",
+      status: "block",
+    };
+  const ui = files.filter((file) => UI_PATH.test(file));
+  if (ui.length === 0) return { apps: [], reason: "", status: "none" };
+  const plan = buildPlan(ui);
+  if (plan.apps.length === 0) {
+    const others = new Set(plan.unsupported);
+    for (const file of ui) {
+      const m = UI_SHELL.exec(file);
+      if (m) others.add(m[1] ?? "packages/ui");
+    }
+    return { apps: [...others].sort(), reason: "", status: "not-covered" };
+  }
+  const block = (reason) => ({ apps: [], reason, status: "block" });
   const mine = comments.filter(
     (comment) =>
       comment.user?.login === UI_BOT &&
       String(comment.body ?? "").startsWith(UI_MARKER)
   );
   const body = String(mine.at(-1)?.body ?? "");
-  if (!body) return "UI change but no UI smoke comment from the CI bot";
+  if (!body) return block("UI change but no UI smoke comment from the CI bot");
   const verdict = UI_VERDICT.exec(body)?.[1];
   if (verdict !== "passed")
-    return `UI smoke verdict is "${clean(verdict ?? "unreadable", 40)}", not passed`;
-  if (UI_NOT_COVERED.test(body))
-    return "UI smoke says a changed app was not checked";
+    return block(
+      `UI smoke verdict is "${clean(verdict ?? "unreadable", 40)}", not passed`
+    );
   const runId = UI_RUN_LINK.exec(body)?.[1];
-  if (!runId) return "UI smoke comment links no run, so its head is unknown";
+  if (!runId)
+    return block("UI smoke comment links no run, so its head is unknown");
   const run = json(gh, ["api", `repos/${repo}/actions/runs/${runId}`]);
   if (String(run?.head_sha ?? "").toLowerCase() !== String(head).toLowerCase())
-    return "UI smoke ran on an older head; push or wait for it to run on this head";
-  return "";
+    return block(
+      "UI smoke ran on an older head; push or wait for it to run on this head"
+    );
+  return { apps: plan.apps.map((a) => a.app), reason: "", status: "pass" };
 }
 
 function codeScanning(gh, repo, number, head) {
@@ -499,13 +521,14 @@ export function run(
   let reviews = 0;
   let head = "unknown";
   let uiSkipped = false;
+  let uiState = "";
   const finish = (code, outcome) => {
     const seconds = Math.round((now() - started) / MS);
     const skipped = uiSkipped
       ? ` ui_check_skipped="${clean(options.noUiCheck, LINE_LIMIT).replaceAll('"', "'")}"`
       : "";
     log(
-      `LAND-SUMMARY pr=${options.number} head=${head} ci_rounds=${ciRounds} review_rounds=${reviews} wall=${seconds}s outcome=${outcome}${skipped}${options.dryRun ? " dry-run" : ""}`
+      `LAND-SUMMARY pr=${options.number} head=${head} ci_rounds=${ciRounds} review_rounds=${reviews} wall=${seconds}s outcome=${outcome}${uiState ? ` ui_check="${uiState}"` : ""}${skipped}${options.dryRun ? " dry-run" : ""}`
     );
     return code;
   };
@@ -583,18 +606,23 @@ export function run(
   ).size;
   say("ci", `pass on ${head.slice(0, 12)} (${ci.summary.total} checks)`);
 
-  // UI gate: a UI change needs a passing browser check for this head.
+  // UI gate: a changed covered app needs a passing browser check for this head.
   const ui = uiCheck(gh, options.repo, options.number, head, comments);
-  if (ui === null) say("ui", "no UI files changed, no browser check needed");
-  else if (ui === "") say("ui", "UI smoke passed on this head");
+  if (ui.status === "none")
+    say("ui", "no UI files changed, no browser check needed");
+  else if (ui.status === "not-covered") {
+    uiState = "not-covered";
+    say("ui", `not covered: ${ui.apps.join(", ")}`);
+  } else if (ui.status === "pass")
+    say("ui", `UI smoke passed on this head (${ui.apps.join(", ")})`);
   else if (options.noUiCheck) {
     uiSkipped = true;
     say(
       "ui",
-      `WARNING: UI check skipped (${clean(options.noUiCheck, LINE_LIMIT)}); would block: ${ui}`
+      `WARNING: UI check skipped (${clean(options.noUiCheck, LINE_LIMIT)}); would block: ${ui.reason}`
     );
   } else {
-    say("ui", `blocked: ${ui}`);
+    say("ui", `blocked: ${ui.reason}`);
     return finish(EXIT.BLOCKED, "ui-check-missing");
   }
 

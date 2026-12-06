@@ -167,7 +167,7 @@ Every PR, in this order:
 
 `node scripts/agents/land-flow.mjs <num> [--dry-run]` runs the whole routine in code, one `[step]` status line each and no model calls: bounded foreground CI wait, failing job and test lines only, bot comments and CodeQL alerts for the head, the `land.mjs` verdict and gate, the pinned merge, the dev run of the merge commit, worktree cleanup (linked worktree, empty `git status`) and a `LAND-SUMMARY` line for the run record. CI repair is capped at two rounds: a failed head is marked once on the PR (`<!-- land-flow:ci-failed head=<sha> -->`), and a third failed head prints "stop and report" (exit 7); do not retry it.
 
-A PR that changes `apps/web/**`, `apps/pwa/**` or `packages/ui/**` is refused unless the CI bot's UI smoke comment says `passed` with no app marked "NOT checked" and links a run on the PR head (`[ui]` step); `--no-ui-check "<reason>"` overrides it with a warning recorded as `ui_check_skipped` in `LAND-SUMMARY`. A `packages/ui`-only PR has no covered app yet, so it needs the override until the smoke maps it.
+A PR that changes a covered web app (`scripts/ci/ui-smoke/plan.mjs`) is refused unless the CI bot's UI smoke comment says `passed` and links a run on the PR head (`[ui]` step); `--no-ui-check "<reason>"` overrides it with a warning recorded as `ui_check_skipped` in `LAND-SUMMARY`. A PR that changes only uncovered apps, `apps/pwa` or `packages/ui` is not blocked: it prints `[ui] not covered: <apps>` and records `ui_check="not-covered"`, so the weekly report counts unchecked UI work.
 
 ### Review layers
 

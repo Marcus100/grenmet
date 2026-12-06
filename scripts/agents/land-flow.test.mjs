@@ -7,14 +7,16 @@ import {
   failedHeads,
   failureLines,
   parseArgs,
-  uiCheck,
   reviewRounds,
   run,
+  uiCheck,
   waitForCi,
   waitForDev,
 } from "./land-flow.mjs";
 
 const NEEDS_NUMBER = /number is needed/u;
+const TAKES_REASON = /takes a reason/u;
+const CANNOT_READ = /cannot read/u;
 const POSITIVE = /positive/u;
 const REPO_RULE = /owner\/name/u;
 const UNEXPECTED = /unexpected/u;
@@ -592,10 +594,6 @@ test("ui gate: no comment, fail, not-checked, old head and bad bot block", () =>
   const cases = [
     [[], "no UI smoke comment"],
     [[smoke("failed")], 'verdict is "failed"'],
-    [
-      [smoke("passed", "Not covered (no Playwright setup, so NOT checked): `hr`")],
-      "not checked",
-    ],
     [[{ ...smoke(), user: { login: "someone" } }], "no UI smoke comment"],
   ];
   for (const [issueComments, reason] of cases) {
@@ -614,10 +612,17 @@ test("ui gate: no comment, fail, not-checked, old head and bad bot block", () =>
   assert.ok(has(old.out, "older head"));
 });
 
-test("ui gate: packages/ui and apps/pwa count as UI", () => {
-  for (const file of ["packages/ui/src/a.tsx", "apps/pwa/printix/src/a.ts"]) {
+test("ui gate: uncovered apps and packages/ui do not block, they are recorded", () => {
+  for (const [file, name] of [
+    ["packages/ui/src/a.tsx", "packages/ui"],
+    ["apps/pwa/printix/src/a.ts", "printix"],
+    ["apps/web/account/src/app/page.tsx", "account"],
+  ]) {
     const h = harness({ files: [file] });
-    assert.equal(h.code(["7"]), EXIT.BLOCKED);
+    assert.equal(h.code(["7"]), EXIT.READY);
+    assert.ok(has(h.out, `[ui] not covered: ${name}`));
+    assert.ok(has(h.out, 'ui_check="not-covered"'));
+    assert.equal(h.landCalls.length, 1);
   }
 });
 
@@ -626,10 +631,10 @@ test("ui gate: --no-ui-check warns, lands and is recorded in the summary", () =>
   assert.equal(h.code(["7", "--no-ui-check", "copy only"]), EXIT.READY);
   assert.ok(has(h.out, "WARNING: UI check skipped (copy only)"));
   assert.ok(has(h.out, 'ui_check_skipped="copy only"'));
-  assert.throws(() => parseArgs(["7", "--no-ui-check"]), /takes a reason/u);
+  assert.throws(() => parseArgs(["7", "--no-ui-check"]), TAKES_REASON);
 });
 
 test("uiCheck reports unreadable files", () => {
   const gh = () => ({ status: 1, stderr: "x", stdout: "" });
-  assert.match(uiCheck(gh, REPO, 7, HEAD, []), /cannot read/u);
+  assert.match(uiCheck(gh, REPO, 7, HEAD, []).reason, CANNOT_READ);
 });
