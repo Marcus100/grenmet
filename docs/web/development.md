@@ -88,7 +88,12 @@ variables only through the app's typed `src/env.ts`. The full reference is
   `apps/web/auth/first-load-js-budget.json`; after a production build,
   `node scripts/first-load-js.mjs --report` (from `apps/web/auth`) checks it,
   and the auth Dockerfile runs the same check, so the image build in CI fails
-  on a regression.
+  on a regression. Bookings follows the same pattern (#2745), with budgets for
+  its home page and business page in `apps/web/bookings/first-load-js-budget.json`;
+  its client components report a caught error with `reportClientError` from the
+  same file. The wiring both apps share is
+  `@barrelsgd/ui/lib/client-error-monitor` (`createClientErrorMonitor`): an app
+  passes its own dynamic import of the SDK and its own `init` options.
 
 ## User-guide screenshots
 

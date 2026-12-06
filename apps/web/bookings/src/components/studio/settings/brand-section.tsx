@@ -21,8 +21,8 @@ import {
   logoProblem,
   logoSrc,
 } from "@/lib/brand-logo";
+import { reportClientError } from "@/lib/client-error-monitor";
 import { SAVED_REMOVAL_NOTE } from "@/lib/gallery-photo";
-import { reportError } from "@/lib/report-error";
 import { INPUT } from "./settings-ui";
 
 const UPLOAD_FAILED = "The upload did not go through. Try again.";
@@ -205,7 +205,7 @@ export function BrandLogo({
         text: "Logo uploaded. Save the profile to use it.",
       });
     } catch (error) {
-      reportError(error, "studio-logo");
+      reportClientError(error, "studio-logo");
       setMessage({ tone: "error", text: UPLOAD_FAILED });
     } finally {
       setUploading(false);

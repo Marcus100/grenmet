@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const reportError = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/report-error", () => ({ reportError }));
+vi.mock("@/lib/client-error-monitor", () => ({
+  reportClientError: reportError,
+}));
 
 import { BookingAddress } from "./booking-address";
 import { CopyLinkButton } from "./copy-link-button";

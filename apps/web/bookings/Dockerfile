@@ -75,6 +75,10 @@ COPY packages/auth/ packages/auth/
 COPY packages/bookings-web/ packages/bookings-web/
 COPY apps/web/bookings/ apps/web/bookings/
 RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN pnpm exec turbo run build --filter=@barrelsgd/web-bookings
+# First-page JavaScript budget for the home and business pages (#2745): fails
+# the image build when one grows past first-load-js-budget.json or contains the
+# Sentry SDK.
+RUN node apps/web/bookings/scripts/first-load-js.mjs --report
 RUN mkdir -p apps/web/bookings/public
 
 FROM runtime-base AS runner

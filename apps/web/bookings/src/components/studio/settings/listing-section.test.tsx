@@ -7,7 +7,9 @@ const actions = vi.hoisted(() => ({
 }));
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/app/studio/[orgSlug]/settings/actions", () => actions);
-vi.mock("@/lib/report-error", () => ({ reportError }));
+vi.mock("@/lib/client-error-monitor", () => ({
+  reportClientError: reportError,
+}));
 
 import { SAVED_REMOVAL_NOTE } from "@/lib/gallery-photo";
 import {

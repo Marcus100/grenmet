@@ -13,6 +13,7 @@ import {
   startGalleryUploadAction,
 } from "@/app/studio/[orgSlug]/settings/actions";
 import { logoSrc } from "@/lib/brand-logo";
+import { reportClientError } from "@/lib/client-error-monitor";
 import {
   GALLERY_ACCEPT,
   GALLERY_MAX_LABEL,
@@ -22,7 +23,6 @@ import {
   moved,
   REMOVED_IMAGE_NOTE,
 } from "@/lib/gallery-photo";
-import { reportError } from "@/lib/report-error";
 
 const UPLOAD_FAILED = "The upload did not go through. Try again.";
 
@@ -112,7 +112,7 @@ export function GallerySection({
         "Photograph added. It is on your booking page now."
       );
     } catch (error) {
-      reportError(error, "studio-gallery");
+      reportClientError(error, "studio-gallery");
       setMessage({ tone: "error", text: UPLOAD_FAILED });
     } finally {
       setBusy(false);
@@ -132,7 +132,7 @@ export function GallerySection({
         "New order saved."
       );
     } catch (error) {
-      reportError(error, "studio-gallery");
+      reportClientError(error, "studio-gallery");
       setMessage({ tone: "error", text: UPLOAD_FAILED });
     } finally {
       setBusy(false);
@@ -148,7 +148,7 @@ export function GallerySection({
         `Photograph removed. ${REMOVED_IMAGE_NOTE}`
       );
     } catch (error) {
-      reportError(error, "studio-gallery");
+      reportClientError(error, "studio-gallery");
       setMessage({ tone: "error", text: UPLOAD_FAILED });
     } finally {
       setBusy(false);
