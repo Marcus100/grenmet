@@ -56,6 +56,8 @@ export function SiteSearch({
   const download = useRef<Promise<SearchDialog> | null>(null);
   /** An open is waiting for the download; further asks are ignored. */
   const opening = useRef(false);
+  /** The visitor left the page; a late failure must not navigate. */
+  const unmounted = useRef(false);
 
   function fetchDialog(): Promise<SearchDialog> {
     download.current ??= load().then(
@@ -92,15 +94,32 @@ export function SiteSearch({
         () => setOpen(true),
         (error: unknown) => {
           // Offline, or a release replaced the file: search on its own page.
-          reportError(error, "site-search");
-          router.push("/search");
+          // A visitor who has already left this page is not pulled back.
+          try {
+            reportError(error, "site-search");
+          } finally {
+            if (!unmounted.current) router.push("/search");
+          }
         }
       )
+      .catch(() => {
+        // Reporting or the navigation itself failed: nothing more to try,
+        // and it must not surface as an unhandled rejection.
+      })
       .finally(() => {
         opening.current = false;
         setLoading(false);
       });
   }
+
+  // Set on mount as well as cleared on unmount, so a development double
+  // mount leaves it correct.
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+    };
+  }, []);
 
   // No dependency list: the listener always calls the current openSearch.
   useEffect(() => {

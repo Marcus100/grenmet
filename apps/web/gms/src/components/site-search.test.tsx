@@ -243,6 +243,7 @@ describe("SiteSearch before the dialog has loaded", () => {
     fireEvent.click(button);
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     expect(load).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "false"));
 
     fireEvent.click(button);
     expect(
@@ -250,6 +251,40 @@ describe("SiteSearch before the dialog has loaded", () => {
     ).toBeInTheDocument();
     expect(load).toHaveBeenCalledTimes(2);
     expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not pull back a visitor who left before the download failed", async () => {
+    const download = deferred();
+    const failure = new Error("Failed to load chunk");
+    const { unmount } = render(<SiteSearch load={() => download.promise} />);
+    fireEvent.click(screen.getByRole("button", { name: "Search the site" }));
+
+    unmount();
+    download.reject(failure);
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(failure, "site-search")
+    );
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("does not leave an unhandled rejection when reporting itself fails", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    reportError.mockImplementation(() => {
+      throw new Error("reporting is down");
+    });
+    render(<SiteSearch load={() => Promise.reject(new Error("offline"))} />);
+    const button = screen.getByRole("button", { name: "Search the site" });
+
+    fireEvent.click(button);
+
+    // The visitor still reaches the search page.
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/search"));
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "false"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 
   it("stays quiet when warming fails, and a later open tries again", async () => {
