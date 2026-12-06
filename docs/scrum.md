@@ -127,7 +127,10 @@ An item is done only when all of these are true:
 5. Any API change has a regenerated `openapi.json`, generated client and route
    list.
 6. It is merged into `dev`.
-7. Its issue is closed, or the issue says what is left and why.
+7. Its issue is closed, or the issue says what is left and why. A manual close
+   needs an `Evidence: <run url | sha | endpoint | screenshot>` line in the
+   closing comment, checked in that session; `node scripts/agents/close-evidence.mjs`
+   reports closes without one (`--reopen` reopens them, #2794).
 8. Known limits are written down in the pull request or the issue.
 9. **Staging check.** Anything a user can see is checked in a browser on
    staging after the release cut. The `close-issues-on-dev` workflow still
