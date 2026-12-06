@@ -1,6 +1,6 @@
 ---
 name: factory-run
-description: "Runs one pass of the software factory: picks up to two trusted issues (failures first, then the roadmap), claims and routes each, builds it, lands it through the commit skill's merge into dev and sends the owner a phone alert. Use when a scheduled factory routine starts, or when the user says run the factory, work the queue, pick up the next ready-for-agent issues, or build what is ready."
+description: "Runs one pass of the software factory: picks up to two trusted issues, claims and builds each, lands it through the commit skill and sends a phone alert. Use when a scheduled factory routine starts, or when asked to run the factory, work the queue or build what is ready-for-agent."
 allowed-tools: Bash(git *), Bash(pnpm *), Bash(gh *), Bash(node scripts/agents/*)
 ---
 

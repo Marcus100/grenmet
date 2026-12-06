@@ -35,6 +35,11 @@ agent instructions. Nothing here relaxes a root rule.
   `scripts/agents/api-env.sh` (local-development placeholders; values already in
   your environment win; it never writes an env file), for example
   `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/hr -q`.
+- **Pre-push and Stop hooks (moved from the root `AGENTS.md`, #2765):** the
+  pre-push hook only lints the files you push; `PRE_PUSH_FULL=1` runs the full
+  local check suite. GitHub CI runs the full lint, type check, tests and image
+  builds on every pull request. A Stop hook asks once if changes are neither
+  pushed nor verified.
 - **Local API test selection:** `pnpm verify:changed` runs only the pytest folders
   of the API domains the diff touches (`src/<domain>` maps to `tests/<domain>`).
   `src/auth` and `src/main.py` (shared by every request) run the full suite, and a
@@ -397,6 +402,8 @@ exact head, alone on its line:
 ```text
 Security review: no open findings (<reviewer>, <full 40-character head sha>)
 ```
+
+The staging promotion and the review gate parse it with one module, `scripts/agents/review-lines.mjs`: it also accepts `; <free text>` after the sha inside the parentheses (for example `; delta after a full pass at c7008ac04`), but nothing after the closing parenthesis. A line inside an HTML comment does not count. The merge hook is still strict, so write the plain form when you attest.
 
 - Add it only after a Claude `security-reviewer` pass on that head reported no
   open finding. A new push changes the head, so the review runs again and the

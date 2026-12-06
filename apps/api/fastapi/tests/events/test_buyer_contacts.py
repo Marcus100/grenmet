@@ -52,6 +52,33 @@ async def _order(
         return order.id
 
 
+async def _walk_in(
+    events_db: SessionFactory,
+    shop: Shop,
+    *,
+    name: str | None = None,
+    phone: str | None = None,
+) -> uuid.UUID:
+    """A cash sale's order, given its walk-in contact the way a sale does."""
+    async with events_db() as events:
+        order = Order(
+            listing_id=shop.listing_id,
+            user_id=None,
+            channel="outlet",
+            payment_method="cash_outlet",
+            status="confirmed",
+            total_minor=PRICE,
+            collected_minor=PRICE,
+        )
+        events.add(order)
+        await events.flush()
+        await buyer_contacts.link_walk_in(
+            events, order, shop.organisation_id, name=name, phone=phone
+        )
+        await events.commit()
+        return order.id
+
+
 async def _contact_id_of(events_db: SessionFactory, order_id: uuid.UUID) -> str | None:
     async with events_db() as events:
         return await events.scalar(select(Order.contact_id).where(Order.id == order_id))
@@ -69,10 +96,8 @@ async def test_two_nameless_walk_ins_stay_two_contacts(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
     shop = await _shop(db_async, events_db, linked=True)
-    first = await _order(events_db, shop, name="Walk-in", phone="473-555-0101")
-    second = await _order(events_db, shop, name="Walk-in", phone="473-555-0101")
-
-    assert await _run_backfill(events_db) == 2
+    first = await _walk_in(events_db, shop, name="Walk-in", phone="473-555-0101")
+    second = await _walk_in(events_db, shop, name="Walk-in", phone="473-555-0101")
 
     first_contact = await _contact_id_of(events_db, first)
     second_contact = await _contact_id_of(events_db, second)
@@ -104,9 +129,7 @@ async def test_a_walk_in_never_joins_a_booking_contact_of_the_same_business(
         source="bookings",
     )
     await db_async.commit()
-    order = await _order(events_db, shop, name="Ada")
-
-    await _run_backfill(events_db)
+    order = await _walk_in(events_db, shop, name="Ada")
 
     walk_in = await _contact_id_of(events_db, order)
     assert walk_in is not None and walk_in != booked.id
@@ -121,9 +144,7 @@ async def test_a_walk_in_is_a_contact_of_its_own_business_only(
 ) -> None:
     shop_a = await _shop(db_async, events_db, linked=True)
     shop_b = await _shop(db_async, events_db, linked=True)
-    order = await _order(events_db, shop_a, name="Marcia")
-
-    await _run_backfill(events_db)
+    order = await _walk_in(events_db, shop_a, name="Marcia")
 
     contact_id = await _contact_id_of(events_db, order)
     assert contact_id is not None
@@ -138,9 +159,7 @@ async def test_backfill_records_no_consent(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
     shop = await _shop(db_async, events_db, linked=True)
-    order = await _order(events_db, shop, name="Walk-in")
-
-    await _run_backfill(events_db)
+    order = await _walk_in(events_db, shop, name="Walk-in")
 
     contact_id = await _contact_id_of(events_db, order)
     assert contact_id is not None
@@ -160,18 +179,13 @@ async def test_backfill_is_resumable_and_a_rolled_back_batch_leaves_nothing(
     first = await _order(events_db, shop, name="One")
     second = await _order(events_db, shop, name="Two")
 
-    # A batch that dies before its commit leaves no contact and no link behind.
+    # Legacy cash rows are not read by the backfill (#1986): nothing is linked.
     async with events_db() as events:
         await buyer_contacts.backfill_batch(events, limit=100)
         await events.rollback()
+    assert await _run_backfill(events_db, limit=1) == 0
     assert await _contact_id_of(events_db, first) is None
     assert await _contact_id_of(events_db, second) is None
-
-    assert await _run_backfill(events_db, limit=1) == 1
-    assert await _run_backfill(events_db, limit=1) == 1
-    assert await _run_backfill(events_db, limit=1) == 0
-    assert await _contact_id_of(events_db, first) is not None
-    assert await _contact_id_of(events_db, second) is not None
 
 
 @pytest.mark.asyncio
@@ -300,8 +314,7 @@ async def test_erasing_a_backfilled_walk_in_reaches_its_order(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
     shop = await _shop(db_async, events_db, linked=True)
-    order = await _order(events_db, shop, name="Marcia", phone="473-555-0101")
-    await _run_backfill(events_db)
+    order = await _walk_in(events_db, shop, name="Marcia", phone="473-555-0101")
     contact_id = await _contact_id_of(events_db, order)
     assert contact_id is not None
     contact = await db_async.get(Contact, contact_id)
@@ -314,7 +327,7 @@ async def test_erasing_a_backfilled_walk_in_reaches_its_order(
     async with events_db() as events:
         row = await events.get(Order, order)
         assert row is not None
-        assert row.buyer_name is None and row.buyer_phone is None
+        assert row.contact_id == contact_id  # the order is kept, its buyer erased
 
 
 @pytest.mark.asyncio
@@ -324,7 +337,7 @@ async def test_backfill_batches_and_reruns_are_no_ops(
     shop = await _shop(db_async, events_db, linked=True)
     buyer = await make_verified_user(db_async)
     await _order(events_db, shop, channel="online", user_id=buyer.id)
-    await _order(events_db, shop, name="One")
+    await _order(events_db, shop, name="One")  # legacy cash row: not backfilled
     await _order(events_db, shop, name="Two")
 
     total = 0
@@ -333,7 +346,7 @@ async def test_backfill_batches_and_reruns_are_no_ops(
         if linked == 0:
             break
         total += linked
-    assert total == 3
+    assert total == 1
     assert await _run_backfill(events_db, limit=1) == 0
     assert await _run_backfill(events_db) == 0
 
@@ -376,7 +389,7 @@ async def test_the_backfill_job_logs_counts_and_no_personal_data(
 
     messages = [r.getMessage() for r in captured if "backfill_event" in r.getMessage()]
     assert messages == [
-        "backfill_event_buyer_contacts linked=2 examined=1 refused=0 job_id=job-slice-3"
+        "backfill_event_buyer_contacts linked=1 examined=1 refused=0 job_id=job-slice-3"
     ]
     logged = "\n".join(r.getMessage() for r in captured)
     for personal in ("Secret Walkin", "473-555-0199", buyer.email):
@@ -388,11 +401,9 @@ async def test_a_blank_name_and_phone_count_as_no_name(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
     shop = await _shop(db_async, events_db, linked=True)
-    blank = await _order(events_db, shop, name="", phone="   ")
-    spaces = await _order(events_db, shop, name="   ")
-    named = await _order(events_db, shop, name="  ", phone="473-555-0102")
-
-    assert await _run_backfill(events_db) == 1
+    blank = await _walk_in(events_db, shop, name="", phone="   ")
+    spaces = await _walk_in(events_db, shop, name="   ")
+    named = await _walk_in(events_db, shop, name="  ", phone="473-555-0102")
 
     assert await _contact_id_of(events_db, blank) is None
     assert await _contact_id_of(events_db, spaces) is None
@@ -417,12 +428,11 @@ async def test_a_nameless_cash_sale_gets_no_contact(
 
 
 @pytest.mark.asyncio
-async def test_erasing_a_walk_in_clears_the_order_copy(
+async def test_erasing_a_walk_in_keeps_its_order_linked_to_the_erased_contact(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
     shop = await _shop(db_async, events_db, linked=True)
-    order = await _order(events_db, shop, name="Marcia", phone="473-555-0101")
-    await _run_backfill(events_db)
+    order = await _walk_in(events_db, shop, name="Marcia", phone="473-555-0101")
     contact_id = await _contact_id_of(events_db, order)
     assert contact_id is not None
     contact = await db_async.get(Contact, contact_id)
@@ -435,8 +445,6 @@ async def test_erasing_a_walk_in_clears_the_order_copy(
     async with events_db() as events:
         row = await events.get(Order, order)
         assert row is not None
-        assert row.buyer_name is None
-        assert row.buyer_phone is None
         assert row.contact_id == contact_id  # the order itself is kept
 
 

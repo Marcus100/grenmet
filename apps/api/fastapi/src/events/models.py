@@ -377,11 +377,16 @@ class Order(EventsModel):
     #: paid tiers collected through the payments core.
     payment_method: Mapped[str] = mapped_column(Text, default="none")
     collected_minor: Mapped[int] = mapped_column(Integer, default=0)
+    #: Not read for display or written by sales any more (#1986). Erasure still clears
+    #: them, until the contract migration drops them (#1986).
     buyer_name: Mapped[str | None] = mapped_column(Text)
+    #: Not read for display or written by sales any more (#1986). Erasure still clears
+    #: them, until the contract migration drops them (#1986).
     buyer_phone: Mapped[str | None] = mapped_column(Text)
     #: The walk-in contact of a cash buyer (``org.contact``, #1986). NULL for online
-    #: orders and for cash orders with no name or phone. buyer_name and buyer_phone
-    #: stay the copy the reads use until the contract slice; erasure clears them.
+    #: orders and for cash orders with no name or phone. An unlinked order shows no buyer.
+    #: buyer_name and buyer_phone are no longer read or written by sales (#1986); erasure
+    #: still clears them until the contract migration drops them.
     contact_id: Mapped[str | None] = mapped_column(
         String(100), ForeignKey("org.contact.id"), index=True
     )

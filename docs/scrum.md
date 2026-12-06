@@ -35,7 +35,7 @@ Sprints run Monday to Sunday, and every day is a working day.
 | --- | --- | --- |
 | Monday 09:00 | Sprint planning (30 min) | Agree the sprint goal, pull sized items into the milestone |
 | Every morning | Daily stand-up report | Done since yesterday, next, impediments; posted as a phone alert and in `SESSION_LOG.md` |
-| Every day 09:00 and 17:00 | Staging cuts | `dev → staging`, automatic (see below) |
+| Every day 09:00 and 17:00 | Staging cuts | `dev → staging`, automatic (see below); the morning cut has backup slots at 09:47 and 10:17 |
 | Every night from 21:00 | Release | Go or no-go, then production |
 | Thursday | Backlog refinement | Split, size and clarify the next items |
 | Sunday 15:00 | Sprint review | Show what is done against the goal; the owner accepts or rejects it |

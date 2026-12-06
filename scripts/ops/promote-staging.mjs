@@ -9,6 +9,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { securityReviewsFor } from "../agents/review-lines.mjs";
 
 export const BASE = "staging";
 export const HEAD = "dev";
@@ -21,15 +22,6 @@ export const REQUIRED_WORKFLOWS = [
 const MERGE_SUBJECT = /^Merge pull request #(\d+) from /u;
 const ALEMBIC_REVISION = /alembic\/versions\/[^/]+\.py$/u;
 const PY_EXTENSION = /\.py$/u;
-// The body line agents write after a clean security-reviewer pass (AGENTS.md,
-// docs/agents/workflow.md):
-// "Security review: no open findings (<reviewer>, <40-hex head sha>)", the
-// whole line, naming the PR's own head; a line for an older head is missing.
-// A heading with no sha no longer counts. This only reports; the merge
-// hook's REVIEW_LINES check is the real gate.
-const SECURITY_LINE =
-  /^security review:\s*no open findings\s*\([^(),\n]+,\s*([0-9a-f]{40})\)[ \t]*\r?$/gimu;
-
 export function assertStagingOnly(base = BASE, head = HEAD) {
   if (base !== "staging" || head !== "dev") {
     throw new Error(
@@ -107,14 +99,7 @@ const labelNames = (pr) => (pr.labels ?? []).map((label) => label.name);
 
 /** The Security review line naming this PR's head sha. */
 export function hasSecurityReview(body, headSha) {
-  const text = String(body ?? "");
-  const head = String(headSha ?? "").toLowerCase();
-  return (
-    head.length === 40 &&
-    [...text.matchAll(SECURITY_LINE)].some(
-      (match) => match[1].toLowerCase() === head
-    )
-  );
+  return securityReviewsFor(body, headSha).length > 0;
 }
 
 export function describePull(pr) {
