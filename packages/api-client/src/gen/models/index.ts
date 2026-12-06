@@ -11258,6 +11258,15 @@ export type {
   RewardsListSentGiftsStatus422,
 } from "./RewardsListSentGifts.js";
 export type {
+  RewardsMySummaryOptions,
+  RewardsMySummaryResponse,
+  RewardsMySummaryResponses,
+  RewardsMySummaryStatus200,
+  RewardsMySummaryStatus401,
+  RewardsMySummaryStatus403,
+  RewardsMySummaryStatus422,
+} from "./RewardsMySummary.js";
+export type {
   RewardsOptInToLeaderboardBody,
   RewardsOptInToLeaderboardOptions,
   RewardsOptInToLeaderboardPath,
@@ -11546,6 +11555,9 @@ export type {
   RewardsReverseGiftStatus409,
   RewardsReverseGiftStatus422,
 } from "./RewardsReverseGift.js";
+export type { RewardsSummaryActionPublic } from "./RewardsSummaryActionPublic.js";
+export type { RewardsSummaryAppPublic } from "./RewardsSummaryAppPublic.js";
+export type { RewardsSummaryPublic } from "./RewardsSummaryPublic.js";
 export type { RewardsTrailCreate } from "./RewardsTrailCreate.js";
 export type { RewardsTrailPublic } from "./RewardsTrailPublic.js";
 export type { RewardsTrailStopCreate } from "./RewardsTrailStopCreate.js";

@@ -37,6 +37,7 @@ from . import (
     service,
     waitlist_hooks,
 )
+from .completions import BUSINESS_COMPLETED_NOTE
 from .exceptions import (
     BookingConflictError,
     BookingDepositRecordError,
@@ -793,7 +794,7 @@ async def _finish(
         managed.booking,
         target,
         actor_user_id=actor_user_id,
-        note="Marked by the business",
+        note=BUSINESS_COMPLETED_NOTE,
     )
     return await _detail(session, managed)
 
