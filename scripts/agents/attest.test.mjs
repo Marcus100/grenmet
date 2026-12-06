@@ -447,3 +447,13 @@ test("the body reaches gh from a temp file, not stdin, and a bad scope is refuse
     /--scope takes one line/u
   );
 });
+
+test("a scope that could open a comment or a fence is refused", () => {
+  for (const scope of ["a <!-- b", "a --> b", "a ``` b", "a ~~~ b"]) {
+    assert.throws(
+      () => parseArgs(["7", "--reviewer", "codex", "--reviewed-head", HEAD, "--scope", scope]),
+      /--scope takes one line/u,
+      scope
+    );
+  }
+});

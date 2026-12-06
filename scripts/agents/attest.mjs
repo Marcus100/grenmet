@@ -62,6 +62,8 @@ const LINE_WITH_ENDING = /[^\n]*\n|[^\n]+$/gu;
 const LINE_ENDING = /\r?\n$/u;
 // Scope text: one line, no parentheses needed, no control characters.
 const SCOPE = /^[^\n\r\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]{1,300}$/u;
+// Text that would open a comment or fence and hide the rest of the body.
+const SCOPE_HIDES = /<!--|-->|```|~~~/u;
 const SCOPE_START = /^[ \t]*scope of that review:/iu;
 const KINDS = {
   code: { label: "Code review", start: /^[ \t]*code review:/iu, verdict: "no blocking findings" },
@@ -116,7 +118,10 @@ export function parseArgs(argv) {
   options.verdict ??= "clean";
   if (!["clean", "findings"].includes(options.verdict))
     throw new Error("--verdict takes clean or findings");
-  if (options.scope !== undefined && !SCOPE.test(options.scope))
+  if (
+    options.scope !== undefined &&
+    (!SCOPE.test(options.scope) || SCOPE_HIDES.test(options.scope))
+  )
     throw new Error("--scope takes one line of plain text (300 characters at most)");
   if (!FULL_SHA.test(options.reviewedHead ?? ""))
     throw new Error("--reviewed-head takes the full 40-character sha");
@@ -271,9 +276,9 @@ function write(options, pull, next, gh) {
     };
   const dir = mkdtempSync(join(tmpdir(), "attest-"));
   const file = join(dir, "body.md");
-  writeFileSync(file, next, { mode: 0o600 });
   let edit;
   try {
+    writeFileSync(file, next, { mode: 0o600 });
     edit = gh(["pr", "edit", ...target, "--body-file", file]);
   } finally {
     rmSync(dir, { force: true, recursive: true });
