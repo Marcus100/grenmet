@@ -14,7 +14,14 @@ export interface StagingOptions {
    * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The files
    * hold the emailed sign-in code and the authenticator secret; never printed.
    */
-  printixRehearsal: { emailCodeFile: string; totpFile: string } | undefined;
+  printixRehearsal:
+    | {
+        emailCodeFile: string;
+        totpFile: string;
+        /** PRINTIX_SECOND_GATE_BROWSER: "webkit" (default) or "chromium". */
+        secondGateBrowser: "webkit" | "chromium";
+      }
+    | undefined;
   /** "staging.barrels.gd" unless a rehearsal overrides it. */
   stagingDomain: string;
 }

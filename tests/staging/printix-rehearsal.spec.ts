@@ -3,6 +3,7 @@ import { readFile, rm } from "node:fs/promises";
 import {
   type Browser,
   type BrowserContext,
+  chromium,
   type Download,
   devices,
   type Page,
@@ -246,7 +247,7 @@ test("Printix printed-ticket flow on staging", async ({
     throw new Error("Set STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD.");
   }
   test.setTimeout(45 * 60_000);
-  const { emailCodeFile, totpFile } = printixRehearsal;
+  const { emailCodeFile, totpFile, secondGateBrowser } = printixRehearsal;
 
   const scanUrl = host(stagingDomain, "scan");
   const stamp = Date.now().toString(36).toUpperCase();
@@ -347,10 +348,17 @@ test("Printix printed-ticket flow on staging", async ({
   });
 
   const contexts: BrowserContext[] = [];
-  const iphone = await webkit.launch();
+  const iphone = await (secondGateBrowser === "chromium"
+    ? chromium
+    : webkit
+  ).launch();
   try {
     const gateA = await phoneContext(browser, devices["Pixel 7"], basicAuth);
-    const gateB = await phoneContext(iphone, devices["iPhone 15"], basicAuth);
+    const gateB = await phoneContext(
+      iphone,
+      devices[secondGateBrowser === "chromium" ? "iPhone 13" : "iPhone 15"],
+      basicAuth
+    );
     contexts.push(gateA, gateB);
     const phoneA = await gateA.newPage();
     const phoneB = await gateB.newPage();

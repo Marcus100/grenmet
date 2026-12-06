@@ -21,7 +21,11 @@ function printixRehearsal(): StagingOptions["printixRehearsal"] {
   if (process.env.PRINTIX_REHEARSAL !== "1" || !emailCodeFile || !totpFile) {
     return undefined;
   }
-  return { emailCodeFile, totpFile };
+  const secondGateBrowser =
+    process.env.PRINTIX_SECOND_GATE_BROWSER === "chromium"
+      ? "chromium"
+      : "webkit";
+  return { emailCodeFile, totpFile, secondGateBrowser };
 }
 
 const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
