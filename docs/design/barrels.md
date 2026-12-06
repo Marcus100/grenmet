@@ -52,8 +52,8 @@ built to the phone, tablet and desktop pattern of the Google Play and Apple
 App Store web stores. The structure is taken, not their brand, colours, icons
 or wording. The header carries the lockup, a search link, Work with us, Contact
 and Sign in (Account). Below the page name and search field, a store nav lists
-the sections (Featured, For you, For your business, Weather service, Available
-now, Coming soon) and the catalogue categories. On desktop (64 rem and up) the
+the sections (Featured, For you, For your business, Available now, Coming soon)
+and the catalogue categories. On desktop (64 rem and up) the
 nav is a left rail that stays in view; on phones and tablets it is one row of
 links that scrolls sideways. The content then holds, in order:
 
@@ -62,18 +62,33 @@ links that scrolls sideways. The content then holds, in order:
   three on desktop). Previous and Next buttons are added by the script and
   scroll one card; nothing advances on its own. Each card shows the app's name,
   its category (or the weather headline) and its one line, and Open or Install.
-- **Shelves:** "For you" (live apps for people), "For your business" (live apps
-  for businesses) and "From Grenada's weather service" (the weather category).
-  A phone shelf is a row of tiles that scrolls sideways; a tablet shelf is four
-  across; desktop wraps into a grid of about six across. Each tile is the app's
-  colour square, its name, its one line and Open or Install. An app with no
-  address is drawn as text with no action. An empty shelf keeps its heading and
-  says "Nothing here yet".
+- **Shelves:** "For you" (live apps for people) and "For your business" (live
+  apps for businesses). The weather shelf was dropped in review (#2746): its apps
+  already sit in the featured strip, in "For you" and in the Weather group.
+  A phone shelf is a row of tiles that scrolls sideways. From 40 rem and 64 rem
+  each shelf is a grid whose column count divides its tile count (for example
+  ten tiles are 5 and 5), so every row is full and no column is bare. Each tile
+  is the app's colour square and name, with its one line and Open or Install
+  below; the whole tile is the target. An app with no address is text with no
+  action. An empty shelf keeps its heading and says "Nothing here yet".
 - **Available now:** the listing. Every live app appears here exactly once,
-  grouped by category as rows; two groups side by side on desktop.
-- **Coming soon:** every coming-soon app once, grouped by category, as a card
-  with "Notify me" (unchanged from #2495, including the bot check).
+  grouped by category as rows; two groups side by side from 40 rem. Categories
+  with no apps are not a heading and a gap each: they are one line,
+  "Nothing here yet: " followed by the names, so nothing is hidden.
+- **Coming soon:** every coming-soon app once, grouped by category, as a
+  compact tile with "Notify me" (unchanged from #2495, including the bot check).
+  Tiles per row follow each group's count: 2 across on phones, 4 on tablets and
+  6 on desktop, stretched to the row. The Notify me form opens in a slot that
+  takes a full row beneath the tile's row.
 - Then "Put your business on Barrels" and the newsletter.
+- **Search and the nav:** search hides the cards, shelves and rows it does not
+  match, and the Previous and Next buttons of the strip are disabled at an end
+  they cannot pass (and hidden when nothing overflows). A category link in the
+  nav whose group the search has hidden is disabled until the search clears.
+- **Skip link:** the first link on the store nav area skips the nav and lands on
+  the first featured card.
+- **Phones:** below 40 rem the lead line is hidden, so the first featured card
+  sits on the first screen at 390 by 844 (checked in a browser, not only in CSS).
 
 The shelves and the featured strip may repeat an app that is in the listing;
 the listing is the one place each app is counted. Search filters all of them

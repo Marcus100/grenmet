@@ -954,16 +954,6 @@ body:has(.privacy-open:not([hidden])) {
   background: var(--barrels-mist);
   border-radius: calc(var(--radius) * 4);
 }
-@media (min-width: 40rem) {
-  .soon-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 64rem) {
-  .soon-cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
 /* Phones, below 640px (#2695): the featured card is a compact row, so a whole
    app card fits the first screen. The tile sits left of the app's name and
    summary, with the action beneath, at the app-row padding. The headline stays
@@ -1018,7 +1008,7 @@ main.store-page h1 {
 }
 .section-head {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--line-height-caption) var(--line-height-body-base);
   align-items: center;
   justify-content: space-between;
@@ -1033,6 +1023,8 @@ main.store-page h1 {
 .strip-controls button {
   min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
   padding-block: var(--font-size-micro);
+  padding-inline: var(--line-height-caption);
+  font-size: var(--font-size-body-sm);
 }
 .store-layout {
   display: grid;
@@ -1219,7 +1211,6 @@ main.store-page h1 {
   }
   .shelf {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--line-height-body-base);
     padding: 0;
     margin: 0;
@@ -1232,6 +1223,11 @@ main.store-page h1 {
     width: 3.5rem;
     height: 3.5rem;
   }
+  .store-groups.is-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: calc(var(--line-height-heading-lg) * 1.5);
+    align-items: start;
+  }
 }
 @media (min-width: 64rem) {
   .store-layout {
@@ -1242,13 +1238,17 @@ main.store-page h1 {
   }
   /* The rail: sections, then categories, each link a full-width row. It stays
      in view while the page scrolls. */
+  /* A short window cannot show every link, so the rail scrolls inside itself
+     (#2746 review). The 2rem keeps room above and below for the focus ring. */
   .store-nav {
     position: sticky;
     top: var(--line-height-body-base);
     flex-direction: column;
     gap: var(--line-height-body-base);
+    max-height: calc(100vh - 2rem);
     margin: calc(var(--font-size-caption) * -1);
-    overflow: visible;
+    overflow-x: visible;
+    overflow-y: auto;
   }
   .store-nav-part {
     flex-direction: column;
@@ -1284,15 +1284,6 @@ main.store-page h1 {
   .strip {
     gap: var(--line-height-body-base);
   }
-  .shelf {
-    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
-    gap: var(--line-height-body-base);
-  }
-  .store-groups.is-two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: calc(var(--line-height-heading-lg) * 1.5);
-    align-items: start;
-  }
   main.store-page h1 {
     font-size: var(--font-size-heading-lg);
   }
@@ -1303,4 +1294,164 @@ main.store-page h1 {
   .store-nav {
     scroll-behavior: auto;
   }
+}
+
+/* Store home, round 2 (#2746 review). */
+.strip-controls[hidden] {
+  display: none;
+}
+/* Phones: the lead line is dropped below 40rem so the first featured card is on
+   the first screen at 390 by 844. The page title and the search still say what
+   this page is. */
+@media not all and (min-width: 40rem) {
+  .store-page .hero > .lead {
+    display: none;
+  }
+}
+/* A shelf tile: the name is the link's name; the summary and the action stack
+   beneath it. The link's ::after covers the whole tile, so the tile is the target. */
+.shelf-item {
+  position: relative;
+  display: grid;
+  gap: var(--font-size-micro);
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+}
+.shelf-link::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+@media (min-width: 64rem) {
+  .shelf-link .app-tile {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+}
+/* Grids sized per group by the build (shelfColumns in store.build.mjs), so each
+   row is full: shelf-md from 40rem, shelf-lg from 64rem. */
+@media (min-width: 40rem) {
+  .shelf-md-1 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+  .shelf-md-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shelf-md-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .shelf-md-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .shelf-md-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .shelf-lg-1 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+  .shelf-lg-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shelf-lg-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .shelf-lg-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .shelf-lg-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .shelf-lg-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .shelf-lg-7 {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .shelf-lg-8 {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+/* Coming soon tiles: 2 across on phones, 4 on tablets, 6 on desktop, fewer when
+   a category has fewer apps. */
+.soon-sm-1 {
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+.soon-sm-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 40rem) {
+  .soon-md-1 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+  .soon-md-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .soon-md-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .soon-md-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .soon-lg-1 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+  .soon-lg-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .soon-lg-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .soon-lg-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .soon-lg-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .soon-lg-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+/* While its Notify me form is open, a Coming soon card takes a full row, so the
+   form opens beneath the tile at full width. Closed, the card is one tile. */
+.soon-card:has(.notify-form:not([hidden])) {
+  grid-column: 1 / -1;
+}
+/* One honest line for the categories with no apps (owner rule: never hidden). */
+.empty-categories {
+  margin: 0;
+  color: var(--barrels-muted);
+}
+/* A nav link to a category the search has hidden: no address, muted text. */
+.store-nav-list a[aria-disabled="true"] {
+  color: var(--barrels-muted);
+  cursor: default;
+}
+/* The skip link past the store nav is off screen until it is focused (the
+   shared .skip-link only moves up by its own height, which is not enough here). */
+.store-skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  transform: none;
+}
+/* Phones (#2746 review): the eyebrow and the gap above the store go, so the
+   first featured card sits on the first screen at 390 by 844. */
+@media not all and (min-width: 40rem) {
+  .store-page .hero > .eyebrow {
+    display: none;
+  }
+  .store-layout {
+    margin-top: var(--line-height-caption);
+  }
+}
+/* The Notify me label stays on one line in a narrow Coming soon tile. */
+.soon-card .button-link-quiet {
+  white-space: nowrap;
 }
