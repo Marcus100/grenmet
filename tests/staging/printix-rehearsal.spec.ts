@@ -188,15 +188,15 @@ async function pair(
   eventName: string
 ): Promise<void> {
   await page.goto(`${scanUrl}/#pair=${secret}`);
-  await expect(page.getByText("Paired", { exact: true })).toBeVisible();
+  await expect(page.getByText("Paired", { exact: true }).first()).toBeVisible();
   await expect(
     page.getByRole("heading", { name: eventName, exact: true })
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Start scanning", exact: true })
     .click();
-  await expect(page.getByText(READING_WITH)).toBeVisible();
-  await expect(page.getByText(LIST_FROM)).toBeVisible({
+  await expect(page.getByText(READING_WITH).first()).toBeVisible();
+  await expect(page.getByText(LIST_FROM).first()).toBeVisible({
     timeout: 60_000,
   });
 }
@@ -290,7 +290,9 @@ test("Printix printed-ticket flow on staging", async ({
     await page.getByLabel(TOTP_FIELD).fill(authenticator);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByText("Printix organiser").first()).toBeVisible();
-    await expect(page.getByText(`Signed in as ${account.email}`)).toBeVisible();
+    await expect(
+      page.getByText(`Signed in as ${account.email}`).first()
+    ).toBeVisible();
   });
 
   await test.step("choose Rehearsal and create the event", async () => {
@@ -336,10 +338,14 @@ test("Printix printed-ticket flow on staging", async ({
       .getByRole("button", { name: "Check the file first", exact: true })
       .click();
     await expect(
-      page.getByText(`${TICKET_COUNT} rows to add from ${TICKET_COUNT} read.`)
+      page
+        .getByText(`${TICKET_COUNT} rows to add from ${TICKET_COUNT} read.`)
+        .first()
     ).toBeVisible();
-    await expect(page.getByText("Problems to fix first")).toHaveCount(0);
-    await expect(page.getByText(OFFLINE_OFF)).toHaveCount(0);
+    await expect(page.getByText("Problems to fix first").first()).toHaveCount(
+      0
+    );
+    await expect(page.getByText(OFFLINE_OFF).first()).toHaveCount(0);
     await page
       .getByRole("button", {
         name: `Import ${TICKET_COUNT} tickets`,
@@ -347,10 +353,10 @@ test("Printix printed-ticket flow on staging", async ({
       })
       .click();
     await expect(
-      page.getByText(`Imported ${TICKET_COUNT} tickets.`)
+      page.getByText(`Imported ${TICKET_COUNT} tickets.`).first()
     ).toBeVisible();
     await expect(
-      page.getByText(`${TICKET_COUNT} tickets, page 1 of`)
+      page.getByText(`${TICKET_COUNT} tickets, page 1 of`).first()
     ).toBeVisible();
   });
 
@@ -418,22 +424,28 @@ test("Printix printed-ticket flow on staging", async ({
       await page
         .getByRole("button", { name: "Yes, void it", exact: true })
         .click();
-      await expect(row.getByText("Void", { exact: true })).toBeVisible();
+      await expect(
+        row.getByText("Void", { exact: true }).first()
+      ).toBeVisible();
       await scan(phoneB, voidBarcode, "Void ticket");
     });
 
     await test.step("two offline admissions each sync exactly once", async () => {
-      await expect(phoneA.getByText(LIST_FROM)).toBeVisible();
+      await expect(phoneA.getByText(LIST_FROM).first()).toBeVisible();
       await gateA.setOffline(true);
-      await expect(phoneA.getByText("Offline", { exact: true })).toBeVisible();
+      await expect(
+        phoneA.getByText("Offline", { exact: true }).first()
+      ).toBeVisible();
       for (const barcode of offlineBarcodes) {
         await scan(phoneA, barcode, "Admitted");
       }
       await expect(
-        phoneA.getByText("2 admissions waiting to send")
+        phoneA.getByText("2 admissions waiting to send").first()
       ).toBeVisible();
       await gateA.setOffline(false);
-      await expect(phoneA.getByText("Online", { exact: true })).toBeVisible();
+      await expect(
+        phoneA.getByText("Online", { exact: true }).first()
+      ).toBeVisible();
       await expect(phoneA.getByText(WAITING)).toHaveCount(0, {
         timeout: 90_000,
       });
