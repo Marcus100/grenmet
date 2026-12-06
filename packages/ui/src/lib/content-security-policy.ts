@@ -103,9 +103,15 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     img: GA_IMG,
     frame: [TURNSTILE],
   },
+  // The static signal site posts its newsletter sign-up from the browser to the API.
   signal: {
     script: [...GA_SCRIPT, TURNSTILE],
-    connect: [...GA_CONNECT, TURNSTILE, ...POSTHOG_INGEST_HOSTS],
+    connect: [
+      ...GA_CONNECT,
+      TURNSTILE,
+      ...API_ORIGINS,
+      ...POSTHOG_INGEST_HOSTS,
+    ],
     img: GA_IMG,
     frame: [TURNSTILE],
   },

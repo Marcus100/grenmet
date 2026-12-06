@@ -1,11 +1,9 @@
 import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
-import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 import type { Metadata } from "next";
 import { Inter, Noto_Sans } from "next/font/google";
 import localFont from "next/font/local";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { APP_LABEL, signInEnabled } from "@/lib/auth-config";
 import "./globals.css";
 import {
   MAIN_CONTENT_ID,
@@ -61,10 +59,9 @@ export default function RootLayout({
       style={{ colorScheme: "light" }}
     >
       <body className="bg-background text-foreground min-h-screen font-sans antialiased">
-        <PublicEnvScript />
         <PostHogProvider app="signal" privacyHref="/privacy">
           <SkipLink />
-          <SiteHeader accountLabel={signInEnabled() ? APP_LABEL : undefined} />
+          <SiteHeader />
           <main className="outline-none" id={MAIN_CONTENT_ID} tabIndex={-1}>
             {children}
           </main>

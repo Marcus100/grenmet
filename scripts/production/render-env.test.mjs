@@ -2569,8 +2569,8 @@ test("Barrels sites that mount the consent prompt get the PostHog key and host; 
     );
   }
   // Written out so a new mount, or a site moving to a static export, is reviewed here.
-  assert.deepEqual(served, ["events", "gms", "mbia", "signal"]);
-  assert.deepEqual(staticExports, ["docs", "elections"]);
+  assert.deepEqual(served, ["events", "gms", "mbia"]);
+  assert.deepEqual(staticExports, ["docs", "elections", "signal"]);
 });
 
 test("an unset PostHog host renders empty, so the apps fall back to the default host", () => {

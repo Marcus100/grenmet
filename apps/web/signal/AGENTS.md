@@ -2,7 +2,7 @@
 
 Port **3004**. Grenada Signal is a free English-language, Grenada-rooted news
 and entertainment publication for a broad local, diaspora, Caribbean and
-international audience. Light mode; readers may sign in and subscribe.
+international audience. Light mode; readers subscribe to the newsletter (no sign-in).
 
 ## Delivery order
 - **Frontend first:** finish and review the reader design before implementing the dedicated Signal CMS; the owner explicitly deferred CMS work.
@@ -26,14 +26,17 @@ international audience. Light mode; readers may sign in and subscribe.
 - Seven topic folders are supported. `getCurrentArticles` selects sourced editorial previews for discovery; `getPublishedArticles` retains both previews and legacy samples for archive/static paths. `draft: false` means preview-visible, not human publication approval.
 - Test commands generate content before Vitest so clean CI checkouts exercise the real MDX fixtures. Keep originals for the later CMS import; do not implement a second publishing system during the frontend phase.
 
+## Static export (Cloudflare Pages)
+`output: "export"` writes `out/` (`docs/deployment.md`, "Signal static export"). No route handlers except the prerendered `llms.txt`, no server actions, no cookies, no sign-in, no `/runtime-env.js`. Headers live in `public/_headers`; `scripts/pages-headers.mjs` adds the Sentry report endpoint after the build and `scripts/verify-static-export.mjs` fails the build if `out/` is incomplete. The API origin is chosen in `scripts/static-export.mjs` (`CF_PAGES_BRANCH=main` is production, every other build staging, `NEXT_PUBLIC_API_URL` overrides). `NEXT_PUBLIC_*` values are read when the site is built (`src/lib/env.ts`). `/subscribe/status` reads `?result=` in the browser inside Suspense. Do not add a session or `/auth/*` routes (owner decision, 30 Nov 2026).
+
 ## Newsletter
-`POST /api/subscribe` validates the email and proxies to FastAPI `POST /api/v1/subscriptions` (list `signal`, double opt-in, rate-limited, same reply for every address). Confirm and unsubscribe links in the email hit FastAPI, which redirects to `/subscribe/status?result=confirmed|unsubscribed|invalid`. The only sign-up form is `SubscribeForm` (email + consent) on `/about#newsletter`, linked from the footer; success says "Check your email to confirm". No subscribe button in the masthead or on story pages.
+`SubscribeForm` calls `submitSubscription` (`src/lib/subscribe-api.ts`), which posts from the browser to FastAPI `POST /api/v1/subscriptions` (list `signal`, double opt-in, Turnstile and rate limits checked by the API, same reply for every address). Confirm and unsubscribe links in the email hit FastAPI, which redirects to `/subscribe/status?result=confirmed|unsubscribed|invalid`. The only sign-up form is `SubscribeForm` (email + consent) on `/about#newsletter`, linked from the footer; success says "Check your email to confirm". No subscribe button in the masthead or on story pages.
 
 ## Verification
 `pnpm --filter @barrelsgd/web-signal build` and `test`; then root formatting,
 workspace types, design and documentation gates. Test desktop at 1280px and 1440px, mobile at 320px, keyboard
 navigation and 200% text. Host-only dev: `pnpm dev:web:signal`.
-- **Sign in:** Barrels account via auth.barrels.gd (ADR-0017): `AccountButton` in the masthead strip, `src/app/auth/*` routes (key `signal`), off until `SIGNAL_SSO_CLIENT_SECRET` is set.
+- **Sign-in:** removed for the static export (30 Nov 2026); the `signal` client registration in the auth service is kept but unused.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -22,7 +22,7 @@ function expected(sentry: boolean, app: "docs" | "signal" = "docs"): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com",
     "font-src 'self'",
-    `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} https://challenges.cloudflare.com${app === "docs" ? " https://api.barrels.gd https://api.staging.barrels.gd" : " https://us.i.posthog.com https://eu.i.posthog.com"}${sentry ? " https://o1.ingest.sentry.io" : ""}`,
+    `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} https://challenges.cloudflare.com${" https://api.barrels.gd https://api.staging.barrels.gd"}${app === "signal" ? " https://us.i.posthog.com https://eu.i.posthog.com" : ""}${sentry ? " https://o1.ingest.sentry.io" : ""}`,
     "frame-src https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'self'",
@@ -906,10 +906,11 @@ const HOSTS_BY_APP: Record<CspApp, AppHosts> = {
     ...GA_AND_TURNSTILE,
     connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...API_HOSTS],
   },
-  // Consent-gated PostHog starts after a visitor accepts (#2637): connect only.
+  // Newsletter sign-up: a browser POST to the API. Consent-gated PostHog starts
+  // after a visitor accepts (#2637): connect only.
   signal: {
     ...GA_AND_TURNSTILE,
-    connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...POSTHOG],
+    connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...API_HOSTS, ...POSTHOG],
   },
   // Booking form Turnstile; logos, covers and gallery pictures from the API's
   // public file route, which redirects to the object store; Studio uploads.

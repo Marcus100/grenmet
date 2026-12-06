@@ -606,6 +606,71 @@ is set but `out/_headers` has no `report-uri`. Sign-in is removed for now (owner
 30 Nov 2026); `DOCS_SSO_CLIENT_SECRET` can be deleted from the environments after the Pages
 switch.
 
+## Signal static export (Cloudflare Pages)
+
+`apps/web/signal` (signal.barrels.gd) is a static export (`output: "export"`), like Docs
+above. It is ready for Pages (ADR-0073 phase 1, #2658); the Pages project is not created
+yet and the `web-signal` container keeps serving the same `out/` until the cutover.
+
+| Setting | Value |
+| --- | --- |
+| Pages project | `barrels-signal` (production only; previews come from branch builds) |
+| Root directory | repository root |
+| Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-signal...' && pnpm --filter '@barrelsgd/web-signal^...' run --if-present build && pnpm --filter @barrelsgd/web-signal build` |
+| Build output directory | `apps/web/signal/out` |
+| `NODE_VERSION` | `24` (the build scripts use `import.meta.main`, Node 24.2 or later) |
+| Production branch | `main` (signal.barrels.gd) |
+| Preview branch | `dev` (and other branches as previews) |
+| Watch paths | `apps/web/signal/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
+| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://signal.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret, source-map upload only) |
+
+The API address is chosen at build time (`apps/web/signal/scripts/static-export.mjs`), the
+same rule as Docs: `CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`, every
+other build against `https://api.staging.barrels.gd`; `NEXT_PUBLIC_API_URL` overrides both.
+The newsletter form posts from the browser to FastAPI `POST /api/v1/subscriptions`
+(Turnstile and rate limits are checked by the API). `signal.barrels.gd` and
+`signal.staging.barrels.gd` are already on the API's CORS lists; `*.pages.dev` previews are
+not, so sign-up fails there.
+
+Headers live in `apps/web/signal/public/_headers`: the same security headers Traefik
+sends today (HSTS one year, `X-Frame-Options: DENY`, nosniff, referrer and permissions
+policy) and the shared report-only Content-Security-Policy (`app: "signal"`, still
+report-only, never enforced). `pnpm build` runs `scripts/pages-headers.mjs` (Sentry report
+endpoint in `out/_headers`) and `scripts/verify-static-export.mjs`, which fails the build
+when a page or header is missing, a sign-in, API or runtime-config route was produced, or a
+source map would ship. `scripts/static-export.test.mjs` fails when any route handler other
+than the prerendered `llms.txt`, a server action, `cookies()` or `next/headers` appears.
+
+Known gaps, accepted for the interim:
+
+- **Sign-in is removed** (owner decision, 30 Nov 2026): no `/auth/*`, no account button.
+  `SIGNAL_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
+- **PostHog and the release tag.** The consent-gated PostHog project key and
+  `NEXT_PUBLIC_RELEASE` came from `/runtime-env.js`. A static build has no such script, so
+  PostHog stays off on Pages until the key is passed at build time (a follow-up, like
+  Elections today). Google Analytics (consent-gated) is unaffected.
+- **The staging container** (`signal.staging`) is built with the production API address (the
+  Dockerfile `NEXT_PUBLIC_API_URL` argument; the `build-web-images.yml` workflow does not pass
+  it for `web-signal`), so its sign-up form is refused by CORS until the container is removed.
+
+**Cutover (owner steps)** are listed in the pull request for #2658: create the Pages
+project, set the variables above, point DNS, then disable the `web-signal` service.
+
+## MBIA (not yet static)
+
+`apps/web/mbia` (mbia.barrels.gd) stays on DigitalOcean. It cannot be a static export yet:
+
+- **Live flight board.** `/` and `/flights` render server-side from FastAPI
+  `GET /api/v1/flights/board` with a 30-minute `revalidate`; a static build would freeze
+  the board at build time. It needs a browser-side fetch with the labelled sample board as
+  the fallback.
+- **Contact form.** `src/app/api/contact/route.ts` proxies to FastAPI with the visitor's
+  address (`TRUSTED_WEB_SECRET`); the browser would call the API directly with Turnstile.
+- **Sign-in and run-time settings.** `src/app/auth/*`, `account-slot` and `/runtime-env.js`
+  must go (the owner dropped sign-in for MBIA on 30 Nov 2026), and `src/lib/env.ts` must
+  read build-time `NEXT_PUBLIC_*` values.
+- `sitemap`, `robots` and `llms.txt` use `force-dynamic` and need `force-static`.
+
 ## Shop Keeper and Salesbus (Cloudflare Pages)
 
 `apps/pwa/shopkeeper` and `apps/pwa/salesbus` are static exports (`output: "export"`):
@@ -849,7 +914,7 @@ the end of this section after a host change.
 | FastAPI | 8000 | https://api.barrels.gd | https://api.staging.barrels.gd | Barrels | DigitalOcean | Live: 404 at `/` (health is `/api/v1/utils/health-check/`); staging 404 at `/` |
 | Barrels Bookings (`apps/web/bookings`) | 3015 | https://bookings.barrels.gd | https://bookings.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
 | Barrels Events (`apps/web/events`) | 3009 | https://events.barrels.gd | https://events.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
-| Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
+| Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean; static export ready for Cloudflare Pages (`barrels-signal`, not created, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging 401 |
 | Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
 | Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
 | Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging 200 from Pages |

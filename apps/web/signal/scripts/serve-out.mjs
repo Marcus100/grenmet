@@ -1,0 +1,130 @@
+// Serves the static export (out/) for the DigitalOcean container until the Pages
+// project takes over (docs/deployment.md). Node built-ins only: the runner image
+// has no node_modules. Applies the response headers from out/_headers.
+
+import { readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { assertNodeRuntime } from "./static-export.mjs";
+
+// Fails loudly on Node below 24.2 rather than silently serving nothing.
+assertNodeRuntime(process.versions.node, typeof import.meta.main === "boolean");
+
+const LEADING_SLASHES = /^\/+/u;
+const TRAILING_SLASHES = /\/+$/u;
+
+const CONTENT_TYPES = {
+  ".css": "text/css; charset=utf-8",
+  ".gif": "image/gif",
+  ".html": "text/html; charset=utf-8",
+  ".ico": "image/x-icon",
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
+  ".xml": "application/xml; charset=utf-8",
+};
+
+/**
+ * The file in `root` that answers `urlPath`, or null. `/x` tries `x.html`
+ * (Next.js export layout) before `x/index.html`. Paths that leave `root` are
+ * refused.
+ */
+export function resolveStaticFile(root, urlPath) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(urlPath.split("?")[0] ?? "/");
+  } catch {
+    return null;
+  }
+  // `/quickstart/` and `/quickstart` name the same page: drop the trailing slash
+  // before trying `quickstart.html` and `quickstart/index.html`.
+  const relative = decoded
+    .replace(LEADING_SLASHES, "")
+    .replace(TRAILING_SLASHES, "");
+  const candidates =
+    relative === ""
+      ? ["index.html"]
+      : [relative, `${relative}.html`, path.posix.join(relative, "index.html")];
+  for (const candidate of candidates) {
+    const full = path.resolve(root, candidate);
+    if (!full.startsWith(path.resolve(root) + path.sep)) {
+      return null;
+    }
+    try {
+      if (statSync(full).isFile()) {
+        return full;
+      }
+    } catch {
+      // Not there: try the next candidate.
+    }
+  }
+  return null;
+}
+
+/** `Key: value` lines of `_headers` (the indented lines under `/*`). */
+export function headerEntries(text) {
+  return text
+    .split("\n")
+    .filter((line) => line.startsWith("  ") && line.includes(": "))
+    .map((line) => {
+      const index = line.indexOf(": ");
+      return [line.slice(2, index), line.slice(index + 2)];
+    });
+}
+
+/**
+ * The port to listen on: `--port <n>` (npm start passes it, as the ports check
+ * expects), else `PORT` (the container sets it), else 3004.
+ */
+export function listenPort(argv, env) {
+  const flag = argv.indexOf("--port");
+  const raw = flag >= 0 ? argv[flag + 1] : (env.PORT ?? "3004");
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error(`Invalid port: ${raw}`);
+  }
+  return port;
+}
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..", "out");
+
+if (import.meta.main) {
+  const port = listenPort(process.argv, process.env);
+  const hostname = process.env.HOSTNAME ?? "0.0.0.0";
+  const headersText = (() => {
+    try {
+      return readFileSync(path.join(root, "_headers"), "utf8");
+    } catch {
+      return "";
+    }
+  })();
+  const extra = headerEntries(headersText);
+
+  createServer((request, response) => {
+    const file = resolveStaticFile(root, request.url ?? "/");
+    const notFound = resolveStaticFile(root, "/404.html");
+    const target = file ?? notFound;
+    for (const [key, value] of extra) {
+      response.setHeader(key, value);
+    }
+    if (!target) {
+      response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      response.end("Not found");
+      return;
+    }
+    // The health document has no extension (public/api/health).
+    const type = target.endsWith(path.join("api", "health"))
+      ? "application/json; charset=utf-8"
+      : (CONTENT_TYPES[path.extname(target)] ?? "application/octet-stream");
+    response.writeHead(file ? 200 : 404, { "Content-Type": type });
+    response.end(readFileSync(target));
+  }).listen(port, hostname);
+}
