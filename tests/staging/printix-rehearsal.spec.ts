@@ -162,6 +162,9 @@ async function scan(page: Page, barcode: string, title: string): Promise<void> {
   await expect(heading).toBeHidden();
 }
 
+/** Trailing slashes on a host URL, so paths can be appended once. */
+const TRAILING_SLASHES = /\/+$/u;
+
 async function phoneContext(
   browser: Browser,
   device: (typeof devices)[string],
@@ -173,6 +176,7 @@ async function phoneContext(
     httpCredentials,
   });
   await context.addInitScript(FAKE_CAMERA);
+  context.setDefaultTimeout(30_000);
   return context;
 }
 
@@ -247,9 +251,13 @@ test("Printix printed-ticket flow on staging", async ({
     throw new Error("Set STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD.");
   }
   test.setTimeout(45 * 60_000);
+  // The whole run may wait minutes for the emailed code, but no single click or
+  // fill should: fail fast instead of hanging on a missing control.
+  page.setDefaultTimeout(30_000);
   const { emailCodeFile, totpFile, secondGateBrowser } = printixRehearsal;
 
-  const scanUrl = host(stagingDomain, "scan");
+  // host() ends with "/" (it is `https://scan.<domain>/`); paths below add their own.
+  const scanUrl = host(stagingDomain, "scan").replace(TRAILING_SLASHES, "");
   const stamp = Date.now().toString(36).toUpperCase();
   const eventName = `Rehearsal ${new Date().toISOString()}`;
   const tickets = makeCsv(stamp);
