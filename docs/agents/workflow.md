@@ -396,6 +396,8 @@ exact head, alone on its line:
 Security review: no open findings (<reviewer>, <full 40-character head sha>)
 ```
 
+The staging promotion and the review gate parse it with one module, `scripts/agents/review-lines.mjs`: it also accepts `; <free text>` after the sha inside the parentheses (for example `; delta after a full pass at c7008ac04`), but nothing after the closing parenthesis. A line inside an HTML comment does not count. The merge hook is still strict, so write the plain form when you attest.
+
 - Add it only after a Claude `security-reviewer` pass on that head reported no
   open finding. A new push changes the head, so the review runs again and the
   line is rewritten with the new sha.
