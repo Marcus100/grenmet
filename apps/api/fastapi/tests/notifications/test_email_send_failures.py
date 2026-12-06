@@ -922,3 +922,50 @@ async def test_an_alert_email_with_a_bad_key_is_still_an_error(
         await _alert(monkeypatch, _bad_key)
     [record] = _loud(caplog)
     assert record.levelno == logging.ERROR
+
+
+@pytest.mark.parametrize(
+    ("status", "name"),
+    [
+        (404, "not_found"),
+        (403, "invalid_api_key"),
+        (500, "HttpClientError"),
+        (429, "rate_limit_exceeded"),
+    ],
+)
+async def test_an_alert_provider_error_is_logged_by_class_only(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    status: int,
+    name: str,
+) -> None:
+    """Not refused for good, so still an error, but a provider's message can quote
+    the address: no traceback and no message text reach any record."""
+
+    def quoting(address: str) -> Exception:
+        return _resend(status, name, f"{address}: provider text")
+
+    with caplog.at_level(logging.INFO, logger="src.auth.devices"):
+        await _alert(monkeypatch, quoting)
+    [record] = _loud(caplog)
+    assert record.levelno == logging.ERROR
+    assert not record.exc_info
+    assert record.__dict__["error_type"].endswith("Error")
+    assert record.__dict__["user_id"] == str(_ALERT_USER)
+    for line in (str(record.__dict__), record.getMessage(), caplog.text):
+        assert "private.person" not in line
+        assert "provider text" not in line
+
+
+async def test_an_alert_that_fails_for_another_reason_keeps_its_traceback(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def bug(_address: str) -> Exception:
+        return RuntimeError("a bug in our code")
+
+    with caplog.at_level(logging.INFO, logger="src.auth.devices"):
+        await _alert(monkeypatch, bug)
+    [record] = _loud(caplog)
+    assert record.levelno == logging.ERROR
+    assert record.exc_info and isinstance(record.exc_info[1], RuntimeError)
+    assert record.__dict__["user_id"] == str(_ALERT_USER)
