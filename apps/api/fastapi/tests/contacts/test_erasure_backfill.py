@@ -158,7 +158,6 @@ async def test_contact_erased_after_the_rules_is_a_no_op(
     assert result.contacts == 0
     assert result.booking_rows == 0
     assert result.booking_event_rows == 0
-    assert result.order_rows == 0
     assert result.mail_rows == 0
     row = await _booking(db_async, gone_booking)
     assert row.booked_name is None and row.notes is None
@@ -372,7 +371,6 @@ def test_the_result_names_every_table_it_reports() -> None:
         "contacts",
         "booking_rows",
         "booking_event_rows",
-        "order_rows",
         "mail_addresses",
         "mail_rows",
         "contacts_remaining",
@@ -434,7 +432,6 @@ async def test_mail_is_walked_page_by_page_past_addresses_that_match_nothing(
 EXPECTED_ERASE_HOOK_TABLES = {
     "bookings.customer",
     "bookings.waitlist_entry",
-    "events.orders",
 }
 
 

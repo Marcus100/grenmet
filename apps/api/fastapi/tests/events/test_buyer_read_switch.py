@@ -26,7 +26,7 @@ from src.events.models import Order, Organiser
 from src.organisations import service as org_service
 from src.organisations.models import Membership, MembershipGrant, MembershipRole
 from tests.events.support import BASE, SessionFactory, client_with_real_roles
-from tests.events.test_buyer_contacts import _contact_id_of, _run_backfill
+from tests.events.test_buyer_contacts import _contact_id_of, _run_backfill, _walk_in
 from tests.events.test_buyer_contacts import _order as outlet_order
 from tests.events.test_online_buyer_contacts import make_verified_user
 from tests.events.test_org_orders import ORG, _desk, _h, _pending, _shop_with_events
@@ -96,6 +96,13 @@ async def _org_of(db: AsyncSession) -> str:
     return organisation_id
 
 
+async def walk_in_order(
+    events_db: SessionFactory, shop: Any, *, name: str, phone: str | None = None
+) -> uuid.UUID:
+    """A cash sale's order with its walk-in contact (the sale links it, #1986)."""
+    return await _walk_in(events_db, shop, name=name, phone=phone)
+
+
 async def _unlink(events_db: SessionFactory, order_id: str) -> None:
     async with events_db() as events:
         row = await events.get(Order, uuid.UUID(order_id))
@@ -137,7 +144,7 @@ async def test_a_linked_order_shows_the_contacts_current_name_and_phone(
 
 
 @pytest.mark.asyncio
-async def test_an_unlinked_order_falls_back_to_its_own_columns(
+async def test_an_unlinked_order_shows_no_buyer(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
     staff, event, org_id, order_id, _ = await _desk_sale(events_db, db_async)
@@ -149,16 +156,16 @@ async def test_an_unlinked_order_falls_back_to_its_own_columns(
             f"{ORG}/events/{event['listing']}/orders", headers=headers
         )
         row = next(r for r in listed.json()["data"] if r["id"] == order_id)
-        assert row["buyer_name"] == "Marcia"
+        assert row["buyer_name"] is None
 
         detail = await client.get(f"{ORG}/orders/{order_id}", headers=headers)
-        assert detail.json()["buyer_name"] == "Marcia"
-        assert detail.json()["buyer_phone"] == "473-555-0101"
+        assert detail.json()["buyer_name"] is None
+        assert detail.json()["buyer_phone"] is None
 
         attendees = await client.get(
             f"{ORG}/events/{event['listing']}/attendees", headers=headers
         )
-        assert {row["holder_name"] for row in attendees.json()["data"]} == {"Marcia"}
+        assert "Marcia" not in attendees.text
 
 
 @pytest.mark.asyncio
@@ -201,8 +208,7 @@ async def test_the_order_list_makes_the_same_queries_whatever_the_order_count(
 ) -> None:
     shop = await _shop(db_async, events_db, allocation=40)
     for index in range(2):
-        await outlet_order(events_db, shop, name=f"Buyer {index}", phone=COLUMN_PHONE)
-    assert await _run_backfill(events_db) == 2
+        await walk_in_order(events_db, shop, name=f"Buyer {index}", phone=COLUMN_PHONE)
 
     async with await _desk() as client:
 
@@ -215,8 +221,7 @@ async def test_the_order_list_makes_the_same_queries_whatever_the_order_count(
         assert small.json()["count"] == 2
 
         for index in range(2, 8):
-            await outlet_order(events_db, shop, name=f"Buyer {index}", phone="473")
-        assert await _run_backfill(events_db) == 6
+            await walk_in_order(events_db, shop, name=f"Buyer {index}", phone="473")
 
         large, large_queries = await _count_statements(fetch)
         assert large.json()["count"] == 8
@@ -348,11 +353,11 @@ def test_an_erased_linked_order_has_no_values_at_all() -> None:
     assert (view.name, view.phone, view.email) == (None, None, None)
 
 
-def test_an_unlinked_order_reads_its_columns() -> None:
+def test_an_unlinked_order_shows_no_buyer_whatever_its_columns() -> None:
     order = Order(buyer_name=COLUMN_NAME, buyer_phone=COLUMN_PHONE, contact_id=None)
     view = buyer_contacts.buyer_view(order, {})
     assert not view.linked and not view.erased
-    assert (view.name, view.phone, view.email) == (COLUMN_NAME, COLUMN_PHONE, None)
+    assert (view.name, view.phone, view.email) == (None, None, None)
 
 
 # --- who sees what (security review of #2158) -------------------------------------------
@@ -387,12 +392,12 @@ async def test_a_member_grant_sees_no_buyer_phone_or_email_but_an_admin_sees_bot
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
     shop = await _shop(db_async, events_db, allocation=20)
-    walk_in = await outlet_order(events_db, shop, name="Ann", phone=COLUMN_PHONE)
+    walk_in = await walk_in_order(events_db, shop, name="Ann", phone=COLUMN_PHONE)
     buyer = await make_verified_user(db_async)
     online = await outlet_order(
         events_db, shop, channel="online", user_id=buyer.id, name="Ben"
     )
-    assert await _run_backfill(events_db) == 2
+    assert await _run_backfill(events_db) == 1  # the online order only
     member = await _grant_member(db_async, shop)
 
     async with await _desk() as client:
@@ -413,8 +418,7 @@ async def test_a_linked_order_pointing_at_another_organisations_contact_is_blank
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
     shop = await _shop(db_async, events_db, allocation=20)
-    order_id = await outlet_order(events_db, shop, name="Ann", phone=COLUMN_PHONE)
-    assert await _run_backfill(events_db) == 1
+    order_id = await walk_in_order(events_db, shop, name="Ann", phone=COLUMN_PHONE)
     other = await make_org(db_async, f"Other Co {uuid.uuid4().hex[:6]}")
     foreign = await contacts_service.create_without_email(
         db_async,
@@ -496,8 +500,7 @@ async def test_loading_contacts_for_a_huge_page_binds_one_array_not_one_paramete
     """asyncpg refuses more than 32,767 bind parameters, and an event can have far
     more linked buyers than that. The ids travel as one array, so any count loads."""
     shop = await _shop(db_async, events_db, allocation=20)
-    order_id = await outlet_order(events_db, shop, name="Ann", phone=COLUMN_PHONE)
-    assert await _run_backfill(events_db) == 1
+    order_id = await walk_in_order(events_db, shop, name="Ann", phone=COLUMN_PHONE)
     linked = await db_async.get(Order, order_id)
     assert linked is not None and linked.contact_id is not None
     orders = [Order(contact_id=f"con_{uuid.uuid4().hex}") for _ in range(40_000)]

@@ -459,8 +459,6 @@ async def sell_tickets(
         total_minor=total,
         collected_minor=body.amount_collected_minor,
         currency=tiers[0].currency,
-        buyer_name=(body.buyer_name or "").strip() or None,
-        buyer_phone=(body.buyer_phone or "").strip() or None,
         sold_by=user.id,
         till_session_id=till.id,
         idempotency_key=body.idempotency_key,
@@ -473,7 +471,11 @@ async def sell_tickets(
         raise EventsConflict("That sale was just recorded; refresh to see it") from None
     # The walk-in contact joins the sale's transaction (#1986): no sale without it.
     await buyer_contacts.link_walk_in(
-        db, order, await buyer_contacts.organisation_for_listing(db, listing.id)
+        db,
+        order,
+        await buyer_contacts.organisation_for_listing(db, listing.id),
+        name=body.buyer_name,
+        phone=body.buyer_phone,
     )
     issued: list[Ticket] = []
     for tier in tiers:
