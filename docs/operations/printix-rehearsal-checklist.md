@@ -68,7 +68,9 @@ most 20 gate codes can be active for one event.
 - [ ] In Gate codes, tap "New gate code". Type the "Gate name".
 - [ ] "Works until" can stay blank (it then works until six hours after the event closes).
 - [ ] "Allow typed numbers" is for organisers only and is off by default. Leave it off unless
-      the gate needs it. Typed numbers are checked only with signal.
+      the gate needs it. Typed numbers are checked only with signal. Allow them at one
+      problem gate only (owner decision, 6 Dec).
+- [ ] The 14 Dec rehearsal on production uses a throwaway event, never the real one.
 - [ ] Tap "Make gate code". The QR code is shown **once**, full width. Scan it with the
       gate phone's camera straight away. It hides after two minutes, when you tap "Done",
       or when the page is hidden, and it cannot be shown again. If you miss it, cancel that
@@ -154,7 +156,10 @@ Open the event page and look at "Live at the gates". It refreshes every 10 secon
       too short or equal to the printed numbers (see Tickets above). With no signal the
       screen says "No signal: cannot check tickets". Use the paper list.
 - [ ] Do not unpair a phone while "N admissions waiting to send" is showing: unpairing
-      deletes them. Move to where there is signal and wait until none are waiting.
+      deletes them. Move to where there is signal and wait until none are waiting. If you
+      must unpair, write down the waiting count first.
+- [ ] If the old gate code has expired, the grey pairing screen shows only the count never
+      sent, not stored conflicts. Do not delete the app: call the supervisor.
 - [ ] "Conflicts" on the phone means someone was let in with no signal but the server did not
       record it (for example, the ticket was already used at another gate). Tell the
       supervisor, then tap "Supervisor told: clear the list".
@@ -192,7 +197,9 @@ Red and grey result screens stay until you tap "Scan next". The pairing screen s
       the last guest is in.
 - [ ] **Let phones send.** Phones that were offline send their waiting admissions when they
       have signal. Wait until every phone shows nothing waiting to send, then you can unpair
-      them.
+      them. A phone back more than 12 hours after the close is refused for every scan
+      (`event_closed`) even if its code is still valid: see "After the event" in the
+      runbook.
 - [ ] **Download the scan list:** in "After the event", under "Scan list", tap "Save the
       scan list". The button says "Preparing the scan list…" while the server sends the
       file in batches. The screen keeps waiting while the list is still arriving (up to ten
