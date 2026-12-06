@@ -209,10 +209,11 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     frame: ["'self'", "blob:"],
   },
   // GA4 in production (service-catalogue `gms`). Turnstile guards the
-  // newsletter and data-request forms. Click-to-load media embeds (YouTube
-  // no-cookie, Facebook video, SoundCloud) are the only iframes. Unoptimised
-  // images load straight from the CMS on staging (cms-images.ts), so the staging
-  // CMS media host is listed.
+  // newsletter and data-request forms: the widget is a frame, so the host is in
+  // frame-src as well as script-src and connect-src (#2726). The other iframes
+  // are the click-to-load media embeds (YouTube no-cookie, Facebook video,
+  // SoundCloud). Unoptimised images load straight from the CMS on staging
+  // (cms-images.ts), so the staging CMS media host is listed.
   gms: {
     script: [...GA_SCRIPT, TURNSTILE],
     connect: [...GA_CONNECT, TURNSTILE],
@@ -221,6 +222,7 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
       "https://www.youtube-nocookie.com",
       "https://www.facebook.com",
       "https://w.soundcloud.com",
+      TURNSTILE,
     ],
   },
   // Public GMS dashboard, server-rendered. Sentry only.

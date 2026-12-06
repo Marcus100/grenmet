@@ -355,8 +355,7 @@ const NEW_APP_EXTRAS: Record<
     script: `${GA_SCRIPT} ${TURNSTILE}`,
     connect: `${GA_CONNECT} ${TURNSTILE}`,
     img: `${GA_IMG} https://cms.staging.barrels.gd`,
-    frame:
-      "https://www.youtube-nocookie.com https://www.facebook.com https://w.soundcloud.com",
+    frame: `https://www.youtube-nocookie.com https://www.facebook.com https://w.soundcloud.com ${TURNSTILE}`,
   },
   gmsdash: NO_EXTRAS,
 };
@@ -446,10 +445,10 @@ describe("Report-Only policies for auth, cap, cms, events, gaa-admin, gms and gm
     );
   });
 
-  it("gms allows the three click-to-load embeds and the staging CMS image host", () => {
+  it("gms allows the three click-to-load embeds, the Turnstile frame and the staging CMS image host", () => {
     const policy = buildContentSecurityPolicy({ app: "gms" });
     expect(policy).toContain(
-      "frame-src https://www.youtube-nocookie.com https://www.facebook.com https://w.soundcloud.com;"
+      "frame-src https://www.youtube-nocookie.com https://www.facebook.com https://w.soundcloud.com https://challenges.cloudflare.com;"
     );
     expect(policy).toContain(
       "img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com https://cms.staging.barrels.gd;"
@@ -853,5 +852,202 @@ describe("#2163 violations stay fixed without loosening the policy", () => {
       );
       expect(allowsGoogle).toBe(gaApps.includes(app));
     }
+  });
+});
+
+// Sentry Report-Only violations of November to 5 December 2026 (#2726). Each
+// row is the full list of hosts one app may reach, by directive, beyond the
+// shared baseline ('self', data: and blob: images, the Cloudflare beacon and
+// the Sentry ingest origin). The policy must list exactly these: a missing host
+// is a gap the day the policy is enforced, an extra one is broader than the app
+// needs. A new CspApp needs its own row (the Record type enforces that).
+interface AppHosts {
+  connect: readonly string[];
+  frame: readonly string[];
+  img: readonly string[];
+  script: readonly string[];
+}
+
+const API_HOSTS = ["https://api.barrels.gd", "https://api.staging.barrels.gd"];
+const STORED_IMAGE_HOSTS = [...API_HOSTS, OBJECT_STORE];
+const GA_CONNECT_HOSTS = GA_CONNECT.split(" ");
+const GA_IMG_HOSTS = GA_IMG.split(" ");
+const POSTHOG = POSTHOG_HOSTS.split(" ");
+const NO_HOSTS: AppHosts = { script: [], connect: [], img: [], frame: [] };
+// A page that renders the Turnstile widget loads its script, opens its frame
+// and lets the widget call home: all three directives name the host.
+const TURNSTILE_ONLY: AppHosts = {
+  script: [TURNSTILE],
+  connect: [TURNSTILE],
+  img: [],
+  frame: [TURNSTILE],
+};
+const GA_AND_TURNSTILE: AppHosts = {
+  script: [GA_SCRIPT, TURNSTILE],
+  connect: [...GA_CONNECT_HOSTS, TURNSTILE],
+  img: GA_IMG_HOSTS,
+  frame: [TURNSTILE],
+};
+
+const HOSTS_BY_APP: Record<CspApp, AppHosts> = {
+  // Feedback form: Turnstile, and a browser POST to the API.
+  docs: {
+    ...GA_AND_TURNSTILE,
+    connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...API_HOSTS],
+  },
+  signal: GA_AND_TURNSTILE,
+  // Booking form Turnstile; logos, covers and gallery pictures from the API's
+  // public file route, which redirects to the object store; Studio uploads.
+  bookings: {
+    script: [TURNSTILE],
+    connect: [TURNSTILE, ...POSTHOG, OBJECT_STORE],
+    img: STORED_IMAGE_HOSTS,
+    frame: [TURNSTILE],
+  },
+  // Profile photo: shown through a redirect to the store, uploaded straight to it.
+  account: {
+    script: [],
+    connect: [...POSTHOG, OBJECT_STORE],
+    img: STORED_IMAGE_HOSTS,
+    frame: [],
+  },
+  hr: NO_HOSTS,
+  mbia: GA_AND_TURNSTILE,
+  elections: {
+    script: [GA_SCRIPT],
+    connect: GA_CONNECT_HOSTS,
+    img: GA_IMG_HOSTS,
+    frame: [],
+  },
+  babydoll: TURNSTILE_ONLY,
+  admin: NO_HOSTS,
+  auth: TURNSTILE_ONLY,
+  cap: NO_HOSTS,
+  cms: NO_HOSTS,
+  // Ticket claim Turnstile; flyers and avatars redirect to the store; organiser uploads.
+  events: {
+    script: [GA_SCRIPT, TURNSTILE],
+    connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...POSTHOG, OBJECT_STORE],
+    img: [...GA_IMG_HOSTS, ...STORED_IMAGE_HOSTS],
+    frame: [TURNSTILE],
+  },
+  // Staff photos redirect to the store; PDF previews are blob: frames.
+  "gaa-admin": {
+    script: [],
+    connect: [],
+    img: [OBJECT_STORE],
+    frame: ["'self'", "blob:"],
+  },
+  // Newsletter and data-request Turnstile, beside the click-to-load embeds.
+  gms: {
+    script: [GA_SCRIPT, TURNSTILE],
+    connect: [...GA_CONNECT_HOSTS, TURNSTILE],
+    img: [...GA_IMG_HOSTS, "https://cms.staging.barrels.gd"],
+    frame: [
+      "https://www.youtube-nocookie.com",
+      "https://www.facebook.com",
+      "https://w.soundcloud.com",
+      TURNSTILE,
+    ],
+  },
+  gmsdash: NO_HOSTS,
+};
+
+describe("#2726 each app allows the hosts it uses and nothing broader", () => {
+  const sorted = (values: readonly string[] | undefined) =>
+    [...(values ?? [])].sort();
+
+  it.each(CSP_APPS)("%s lists exactly its own hosts", (app) => {
+    const policy = directivesOf(buildContentSecurityPolicy({ app, dsn: DSN }));
+    const hosts = HOSTS_BY_APP[app];
+    expect(sorted(policy["script-src"])).toEqual(
+      sorted([
+        "'self'",
+        "'unsafe-inline'",
+        "https://static.cloudflareinsights.com",
+        ...hosts.script,
+      ])
+    );
+    expect(sorted(policy["img-src"])).toEqual(
+      sorted(["'self'", "data:", "blob:", ...hosts.img])
+    );
+    expect(sorted(policy["connect-src"])).toEqual(
+      sorted([
+        "'self'",
+        "https://cloudflareinsights.com",
+        SENTRY_CONNECT,
+        ...hosts.connect,
+      ])
+    );
+    expect(sorted(policy["frame-src"])).toEqual(
+      sorted(hosts.frame.length > 0 ? hosts.frame : ["'none'"])
+    );
+  });
+
+  // GRENMET-PRODUCTION-1N: the weather site's data-request form loaded the
+  // Turnstile script but its frame was not allowed.
+  it.each(CSP_APPS)(
+    "%s allows Turnstile in script-src, connect-src and frame-src together or not at all",
+    (app) => {
+      const policy = directivesOf(buildContentSecurityPolicy({ app }));
+      const allows = (directive: string) =>
+        (policy[directive] ?? []).includes(TURNSTILE);
+      expect(allows("connect-src")).toBe(allows("script-src"));
+      expect(allows("frame-src")).toBe(allows("script-src"));
+    }
+  );
+
+  it("allows Turnstile on every app that renders the widget", () => {
+    const widgetApps = CSP_APPS.filter((app) =>
+      (
+        directivesOf(buildContentSecurityPolicy({ app }))["frame-src"] ?? []
+      ).includes(TURNSTILE)
+    );
+    expect(widgetApps.sort()).toEqual([
+      "auth",
+      "babydoll",
+      "bookings",
+      "docs",
+      "events",
+      "gms",
+      "mbia",
+      "signal",
+    ]);
+  });
+
+  it.each(CSP_APPS)(
+    "%s has no wildcard, no bare scheme, no eval and no new unsafe-inline",
+    (app) => {
+      const policy = directivesOf(
+        buildContentSecurityPolicy({ app, dsn: DSN })
+      );
+      for (const [name, sources] of Object.entries(policy)) {
+        if (name === "report-uri" || name === "report-to") {
+          continue;
+        }
+        for (const source of sources) {
+          expect(source).not.toContain("*");
+          expect(["https:", "http:", "wss:", "ws:"]).not.toContain(source);
+          expect(source).not.toContain("unsafe-eval");
+          if (source === "'unsafe-inline'") {
+            expect(["script-src", "style-src"]).toContain(name);
+          }
+        }
+      }
+      // data: and blob: stay limited to images, and blob: to gaa-admin's frames.
+      for (const name of ["script-src", "connect-src", "style-src"]) {
+        expect(policy[name]).not.toContain("data:");
+        expect(policy[name]).not.toContain("blob:");
+      }
+    }
+  );
+
+  it("names the object store for uploads only on the apps that upload from the browser", () => {
+    const uploaders = CSP_APPS.filter((app) =>
+      (
+        directivesOf(buildContentSecurityPolicy({ app }))["connect-src"] ?? []
+      ).includes(OBJECT_STORE)
+    );
+    expect(uploaders.sort()).toEqual(["account", "bookings", "events"]);
   });
 });
