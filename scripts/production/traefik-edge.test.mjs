@@ -302,7 +302,7 @@ test("access logs are JSON on stdout without headers or query strings", () => {
   );
 });
 
-test("secure headers add a permissions policy and COOP and keep HSTS at 30 days", () => {
+test("secure headers add a permissions policy and COOP and send HSTS for one year", () => {
   for (const environment of Object.keys(ENVIRONMENTS)) {
     const { labels, entrypointMiddlewares } = edge(environment);
     const headers = entrypointMiddlewares
@@ -317,7 +317,7 @@ test("secure headers add a permissions policy and COOP and keep HSTS at 30 days"
       labels[`${prefix}customResponseHeaders.Cross-Origin-Opener-Policy`],
       "same-origin-allow-popups"
     );
-    assert.equal(labels[`${prefix}stsSeconds`], "2592000");
+    assert.equal(labels[`${prefix}stsSeconds`], "31536000");
   }
 });
 
