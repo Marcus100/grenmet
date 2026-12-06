@@ -27,8 +27,11 @@ Anything marked **to confirm** is not settled in the repository. Settle it befor
 - [ ] **Check the venue signal** with the real phones, standing at each gate. Watch the
       Online/Offline badge. Write down every gate that says Offline.
 - [ ] **Pair every gate phone by Fri 25 Dec.** Make one gate code per gate phone group
-      and scan the QR code straight away (it is shown once). Scan one test ticket on
-      each phone. The spare phone is paired too, so it can take over at once.
+      and scan the QR code straight away (it is shown once). Do not scan a real
+      ticket to test: a successful scan marks that ticket admitted for good, and it
+      cannot be undone. Test on a throwaway event, or on tickets the organiser has
+      reserved and will void before the doors open. Note the reserved numbers, and
+      leave them out of the reconciliation and the paper list. The spare phone is paired too, so it can take over at once.
 - [ ] **Print the paper list** (next section) and check it against the ticket list on
       the event page.
 - [ ] **Hold the freeze.** No scanner features ship from 15 to 27 Dec (see Rollback).
@@ -46,10 +49,14 @@ phone cannot check a ticket.
    print the `barcode` column. Barcodes are what the scanner reads and the paper list
    does not need them.
 3. Check the count of rows against the "Tickets" count on the event page.
-4. Keep the paper list private. It holds ticket numbers. Give one copy to each gate lead
-   and keep one spare. Shred the copies after the event.
-5. If an organiser voids a ticket after printing, write "void" beside its number on
-   every copy.
+4. Keep the paper list private. It holds ticket numbers. One shared master sheet is held
+   by one gate lead. Other copies are for lookup only. Keep one spare. Shred the copies
+   after the event.
+5. Before printing, mark every void ticket "void" (the event page lists voided tickets
+   in Tickets). The printer's file may include tickets since voided. Tell staff to
+   refuse any number marked "void".
+6. If an organiser voids a ticket after printing, write "void" beside its number on
+   every copy and tell the gate leads.
 
 To confirm: whether the app can print or export the ticket list. Today the Tickets
 section lists printed numbers and states, 50 to a page, and the only export is the
@@ -57,8 +64,13 @@ scan list after the event. Until confirmed, print from the printer's file.
 
 **Use the list at the gate**
 
-1. Find the printed number on the paper list. If it is there and not yet ticked, tick it,
-   write the time, and let the guest in. If it is already ticked, do not admit.
+0. Paper is a last resort. Use it only for a gate whose phones cannot check (offline
+   with no saved list, server down, or phone dead). The paper list is one shared sheet,
+   held by one gate lead. Copies at other gates are read-only for looking up numbers.
+1. Before admitting from paper, the gate calls the gate lead, who checks the shared
+   sheet and ticks it. Admit only after that call. A ticket may already have been
+   admitted by a phone or at another gate; the shared sheet is the only place that
+   shows paper admissions. Refuse any number marked "void" or already ticked.
 2. Write every manual admission on the sheet: printed number, time, gate and the
    initials of the person who admitted.
 
@@ -66,9 +78,12 @@ scan list after the event. Until confirmed, print from the printer's file.
 
 1. After the event is closed and every phone has sent its waiting admissions, save the
    scan list ("Save the scan list" in "After the event").
-2. Compare the ticked paper numbers with the scan list's printed numbers.
-3. A number on paper but not in the scan list is a manual admission only. Record it.
-4. A number in both is a double count. Keep the scan list entry and note it.
+2. Compare the ticked paper numbers only with scan rows whose outcome is `admitted`.
+   Review the other rows (`already_admitted`, `void`, `unknown`, `event_closed`)
+   separately: they are refusals, not entries.
+3. A number on paper but with no `admitted` row is a manual admission only. Record it.
+4. A number with both a paper tick and an `admitted` row is a double count. Keep the
+   scan list entry and note it.
 5. A number admitted twice on paper, or on paper and by phone, is a possible duplicate
    entry. List it for the organiser to review.
 6. Put the totals in the issue you file after the event (see "After the event").
@@ -103,10 +118,15 @@ Start at the phone that has the problem.
    - Charge it or swap in the spare phone. Pair the spare with a new gate code. A new
      gate code is needed because the QR code is shown only once.
    - If the old phone is lost or stolen, cancel its gate code ("Cancel code") so nobody
-     can use it. Unpairing on the phone does not cancel the pairing on the server.
-   - The old phone may hold admissions that were never sent. Get it back and let it
-     send before you unpair it.
-   - Meanwhile that gate uses the paper list.
+     can use it (see the order below). Unpairing on the phone does not cancel the pairing on the server.
+   - The old phone may hold admissions that were never sent. **Order matters.** A
+     cancelled gate code cannot send: the server checks the cancellation first, so
+     those admissions are lost from the server. If the phone can be recovered, get it
+     to signal and let it send (nothing waiting) before you cancel its code. If the
+     code was cancelled first, reconcile that gate's admissions from the paper sheet.
+   - A lost or stolen phone that cannot be recovered: cancel the code at once, and
+     accept that its unsent admissions must be rebuilt from paper.
+   - Meanwhile that gate uses the paper list, under the paper rules above.
 4. **Grey "Pairing not recognised" or "Pairing no longer valid":** tap "Unpair this
    phone" and pair again with a new gate code.
 
@@ -165,8 +185,12 @@ workflow file before the event), and who holds the production approval on 26 Dec
 
 - [ ] **Close the event** (an organiser) only after the last guest is in. Use "Yes, close
       the event". It cannot be undone.
-- [ ] **Let every phone send.** Wait until every phone shows nothing waiting to send.
-      Then unpair them.
+- [ ] **Let every phone send, before the deadline.** A phone's waiting admissions are
+      refused if they arrive more than 12 hours after the close (the earlier of the
+      closing time and the organiser's close). A pairing also stops working when it
+      expires: by default 6 hours after the event closes, and at most 24 hours. So send
+      within 6 hours unless the gate codes were made with a later "Works until". Wait until
+      every phone shows nothing waiting to send. Then unpair them.
 - [ ] **Save the scan list** with "Save the scan list". It saves
       `printix-scans-<event date>.csv`. Keep it private and store it with the owner's
       private files, not in the repository.
