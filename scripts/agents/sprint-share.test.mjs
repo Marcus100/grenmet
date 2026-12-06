@@ -47,17 +47,22 @@ test("an empty range has no share", () => {
   assert.equal(r.issues.share, null);
 });
 
-test("shareFromGithub queries closed issues and merged PRs via a fake gh", () => {
+test("shareFromGithub queries closed issues and merged PRs across two pages", () => {
   const queries = [];
   const gh = (args) => {
     const joined = args.join(" ");
-    if (joined.includes("/milestones")) return JSON.stringify(milestones);
+    assert.ok(joined.includes("--slurp"));
+    if (joined.includes("/milestones")) return JSON.stringify([milestones]);
     queries.push(joined);
     return joined.includes("is:pr")
-      ? `${JSON.stringify(item(7, "Sprint 1"))}\n`
-      : `${JSON.stringify(item(1, "Sprint 1"))}\n${JSON.stringify(item(2))}\n`;
+      ? JSON.stringify([{ items: [item(7, "Sprint 1")] }])
+      : JSON.stringify([
+          { items: [item(1, "Sprint 1")] },
+          { items: [item(2)] },
+        ]);
   };
   const r = shareFromGithub({ from: "2026-11-30", gh, to: "2026-12-06" });
+  assert.equal(r.issues.total, 2);
   assert.equal(r.issues.share, 50);
   assert.equal(r.prs.share, 100);
   assert.ok(

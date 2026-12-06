@@ -4,6 +4,8 @@ import {
   currentSprint,
   EMERGENCY_LABELS,
   FAILURE_LABELS,
+  parseCandidates,
+  parseQueue,
   pickFromGithub,
   pickIssues,
 } from "./pick-issue.mjs";
@@ -75,29 +77,102 @@ test("an emergency label beats the sprint and says so", () => {
   assert.ok(picks[0].reason.includes("incident"));
 });
 
-test("pickFromGithub reads through a fake gh and skips pull requests", () => {
-  const calls = [];
-  const gh = (args) => {
-    calls.push(args.join(" "));
-    return args.join(" ").includes("/milestones")
-      ? JSON.stringify(milestones)
-      : JSON.stringify([
-          issue(4, "Sprint 2"),
-          { ...issue(6, "Sprint 2"), pull_request: {} },
-        ]);
+const fakeGh =
+  (byNumber, calls = []) =>
+  (args) => {
+    const joined = args.join(" ");
+    calls.push(joined);
+    if (joined.includes("/milestones")) {
+      assert.ok(joined.includes("--slurp"));
+      return JSON.stringify([[milestones[0]], [milestones[1]]]);
+    }
+    const n = Number(joined.split("/issues/")[1]);
+    return JSON.stringify(byNumber[n]);
   };
-  const { picks } = pickFromGithub({ gh });
+
+test("an issue outside the candidate list is never picked, even with incident", () => {
+  const byNumber = {
+    4: issue(4, "Sprint 2"),
+    99: issue(99, null, "incident"),
+  };
+  const calls = [];
+  const { picks } = pickFromGithub({
+    candidates: [4],
+    gh: fakeGh(byNumber, calls),
+  });
   assert.deepEqual(
     picks.map((p) => p.number),
     [4]
   );
-  assert.equal(calls.length, 2);
+  assert.ok(calls.every((c) => !c.includes("/issues/99")));
+  assert.ok(calls.every((c) => !c.includes("ready-for-agent")));
+});
+
+test("an empty candidate list picks nothing and fetches nothing", () => {
+  const calls = [];
+  const r = pickFromGithub({ candidates: [], gh: fakeGh({}, calls) });
+  assert.deepEqual(r.picks, []);
+  assert.equal(calls.length, 0);
+});
+
+test("missing candidates are refused", () => {
+  assert.throws(() => pickFromGithub({ gh: fakeGh({}) }));
+});
+
+test("milestones from two pages are flattened and pull requests skipped", () => {
+  const { picks, sprint } = pickFromGithub({
+    candidates: [4, 6],
+    gh: fakeGh({
+      4: issue(4, "Sprint 3"),
+      6: { ...issue(6, "Sprint 2"), pull_request: {} },
+    }),
+  });
+  assert.equal(sprint, "Sprint 2");
+  assert.deepEqual(
+    picks.map((p) => p.number),
+    [4]
+  );
+});
+
+test("friction comes after failures and before the rest; rest follows the queue", () => {
+  const issues = [
+    issue(1, "Sprint 2"),
+    issue(2, "Sprint 2"),
+    issue(3, "Sprint 2", "friction"),
+    issue(4, "Sprint 2", "staging-smoke"),
+  ];
+  const { picks } = pickIssues(issues, milestones, {
+    limit: 4,
+    queue: [2, 1],
+  });
+  assert.deepEqual(
+    picks.map((p) => p.number),
+    [4, 3, 2, 1]
+  );
+});
+
+test("parseQueue reads unticked items in order and parseCandidates validates", () => {
+  assert.deepEqual(
+    parseQueue("- [x] #5 done\n- [ ] #9 a\n- [ ] #7 b\n"),
+    [9, 7]
+  );
+  assert.deepEqual(
+    parseCandidates("12,34", () => ""),
+    [12, 34]
+  );
+  assert.deepEqual(
+    parseCandidates("-", () => "[5, 6]"),
+    [5, 6]
+  );
+  assert.throws(() => parseCandidates("x", () => ""));
 });
 
 test("every label the picker reads exists in the repository", () => {
   const repoLabels = new Set([
     "area:security",
     "bug",
+    "ci-health",
+    "friction",
     "incident",
     "ready-for-agent",
     "security",

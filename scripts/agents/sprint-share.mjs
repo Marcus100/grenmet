@@ -58,12 +58,6 @@ function defaultGh(args) {
   return r.stdout;
 }
 
-const lines = (text) =>
-  text
-    .split("\n")
-    .filter(Boolean)
-    .map((l) => JSON.parse(l));
-
 export function shareFromGithub({
   gh = defaultGh,
   repo = DEFAULT_REPO,
@@ -73,17 +67,23 @@ export function shareFromGithub({
   if (!(DATE.test(from ?? "") && DATE.test(to ?? "")))
     throw new Error("--from and --to must be YYYY-MM-DD");
   const milestones = JSON.parse(
-    gh(["api", "--paginate", `repos/${repo}/milestones?state=all&per_page=100`])
-  );
+    gh([
+      "api",
+      "--paginate",
+      "--slurp",
+      `repos/${repo}/milestones?state=all&per_page=100`,
+    ])
+  ).flat();
   const search = (qualifier) =>
-    lines(
+    JSON.parse(
       gh([
         "api",
         "--paginate",
+        "--slurp",
         `search/issues?q=repo:${repo}+${qualifier}&per_page=100`,
-        "--jq",
-        ".items[] | {number, milestone: (.milestone | if . then {title} else null end)}",
       ])
+    ).flatMap((page) =>
+      page.items.map((i) => ({ milestone: i.milestone, number: i.number }))
     );
   return sprintShare({
     from,
