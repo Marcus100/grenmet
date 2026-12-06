@@ -36,3 +36,10 @@ Create a GitHub issue.
 ## When a skill says "fetch the relevant ticket"
 
 Run `gh issue view <number> --comments`.
+
+## Closing issues (moved from the root `AGENTS.md`, #2765)
+
+A `Fixes #N` in a commit message closes the issue when the commit reaches `dev`
+(the `close-issues-on-dev` workflow; GitHub alone only closes on `main`). Triage
+labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`,
+`wontfix` (`docs/agents/triage-labels.md`).

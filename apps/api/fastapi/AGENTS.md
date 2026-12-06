@@ -8,6 +8,18 @@ read it before editing that domain. End-to-end recipe:
 To add a new HR form module, follow `docs/hr/adding-a-form-module.md` (recipe) and
 `docs/hr/forms-inventory.md` (form→model field mapping).
 
+## Commands (from `apps/api/fastapi`; host stack uses `docker compose exec api …`)
+
+```bash
+uv run --frozen --package fast-back pytest [tests/<domain>/]  # tests
+uv run --frozen --package fast-back alembic [-c src/<domain>/alembic.ini] upgrade head  # migrations
+./scripts/lint.sh  # Ruff + format check + mypy
+```
+
+`openapi.json` regeneration: the `api-change` skill. Inside the agent dev container
+there is no docker CLI and Compose hostnames do not resolve; see Testing below for
+the `POSTGRES_SERVER=host.docker.internal` environment.
+
 ## Project Layout
 
 ```text
