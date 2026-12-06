@@ -1,8 +1,8 @@
 # Cloudflare proxy runbook (public sites behind Cloudflare, free plan plus Advanced Certificate Manager)
 
-**Status:** Staging has had the `CLOUDFLARE_PROXY_ENABLED` switch on since 1 Nov 2026; production has had it on since 17 Nov 2026; the origin firewall step (4) is still to do.  
+**Status:** Staging has had the `CLOUDFLARE_PROXY_ENABLED` switch on since 1 Nov 2026; production has had it on since 17 Nov 2026; the origin firewall step (4) was applied on 18 Nov 2026. External acceptance checks of 6 Dec 2026 (#2223): every public host proxied, origin ports 80 and 443 time out from outside Cloudflare, HTTP redirects to HTTPS, HSTS present, cache rules applied.  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-01 (account host on production; redirect allowlist for new hosts)  
+**Last updated:** 2026-12-06 (status line brought up to date; #2223)  
 **Issue:** #859 (the pairing documented in #544)
 
 Before the proxy was switched on (staging 1 Nov 2026, production 17 Nov 2026), every `*.barrels.gd` and `*.staging.barrels.gd` hostname resolved straight to
