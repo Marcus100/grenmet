@@ -4,7 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatSoldAt, ReceiptView } from "@/components/receipt-view";
 import { ALERT, BUTTON, BUTTON_QUIET, NOTICE } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
-import { type Problem, problemMessage } from "@/lib/problems";
+import {
+  type Problem,
+  problemMessage,
+  voidProblemMessage,
+} from "@/lib/problems";
 import { voidSlot } from "@/lib/sale-attempt";
 import {
   type DaySales,
@@ -341,7 +345,7 @@ function SaleDetail({
           </p>
           {state.problem && !state.checking && !state.busy ? (
             <p className={ALERT} role="alert">
-              {problemMessage(state.problem)}
+              {voidProblemMessage(state.problem)}
             </p>
           ) : null}
           <button
@@ -375,7 +379,7 @@ function SaleDetail({
       ) : null}
       {state.problem && !state.locked ? (
         <p className={ALERT} role="alert">
-          {problemMessage(state.problem)}
+          {voidProblemMessage(state.problem)}
         </p>
       ) : null}
       {state.absent ? (

@@ -1030,6 +1030,7 @@ const CLOSED_APP = /If you close the app before this is settled/u;
 const CHARGE_BREAD = /Charge XCD 4.00 \(1 items\)/u;
 const CHECKING = /Checking whether this sale was recorded/u;
 const TOO_MANY = /Too many tries/u;
+const NO_PRODUCTS_YET = /Products have not loaded yet/u;
 const START_NEW = "I have checked: start a new sale";
 
 function lost(): never {
@@ -1198,6 +1199,10 @@ describe("the server decides after a send may have left", () => {
     expect(await screen.findByText("Sale recorded.")).toBeVisible();
     expect(screen.getByText("Receipt 7")).toBeVisible();
     expect(screen.getByText(RECEIPT_MAY_DIFFER)).toBeVisible();
+    expect(screen.getByText(RECEIPT_MAY_DIFFER)).toHaveAttribute(
+      "role",
+      "status"
+    );
     // The receipt is the server's: the cash of the first send, not the change.
     expect(screen.getByText("XCD 50.00")).toBeVisible();
     expect(checkCount(spy)).toBe(2);
@@ -1239,6 +1244,7 @@ describe("the server decides after a send may have left", () => {
       target: { value: "20" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText(CHECKING);
     await waitFor(() =>
       expect(
         JSON.parse(window.sessionStorage.getItem(ATTEMPT_KEY) ?? "{}").body
@@ -1252,6 +1258,28 @@ describe("the server decides after a send may have left", () => {
     openTill();
     expect(await screen.findByText("Sale recorded.")).toBeVisible();
     expect(screen.getByText(RECEIPT_MAY_DIFFER)).toBeVisible();
+  });
+
+  it("says why Complete sale does nothing when a stored sale opens before the products load", async () => {
+    routeFetch({
+      ...catalogueRoutes(),
+      [SALES]: lost,
+      [GET_SALE]: () => json(404, { detail: "none" }),
+    });
+    const first = openTill();
+    await pay();
+    await screen.findByText(NO_RECORD);
+    first.unmount();
+
+    routeFetch({
+      ...catalogueRoutes(),
+      [PRODUCTS]: () => json(500, { detail: "down" }),
+      [GET_SALE]: () => json(404, { detail: "none" }),
+    });
+    openTill();
+    await screen.findByText(NO_RECORD);
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    expect(await screen.findByText(NO_PRODUCTS_YET)).toBeVisible();
   });
 
   it("stays locked after a reload when the check is refused with 401, then finds the sale", async () => {
@@ -1620,7 +1648,10 @@ describe("a void that may have left", () => {
 
   it.each([
     [403, "Your role does not allow this. Ask the business owner."],
-    [409, "This sale was already changed. Open Today to see where it stands."],
+    [
+      409,
+      "The server refused this void: the sale may already be voided. Check the receipt.",
+    ],
   ])(
     "gives the reason for a void refused with %i once the check has answered",
     async (status, reason) => {
