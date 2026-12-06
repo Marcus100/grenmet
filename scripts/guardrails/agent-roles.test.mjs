@@ -145,8 +145,12 @@ test("roles.md defines the hand-back format and the escalation rule", () => {
 test("reviewers are told never to change a checkout", () => {
   for (const name of ["code-reviewer", "security-reviewer"]) {
     const brief = agents.find((a) => a.fields.name === name);
-    for (const word of ["git checkout", "reset", "stash", "commit"]) {
-      assert.ok(brief.body.includes(word), `${name} must forbid ${word}`);
+    assert.ok(
+      brief.body.includes("Never change any checkout"),
+      `${name} must forbid changing a checkout`
+    );
+    for (const word of ["`git checkout`", "`reset`", "`stash`", "`commit`"]) {
+      assert.ok(brief.body.includes(word), `${name} must name ${word}`);
     }
   }
 });
