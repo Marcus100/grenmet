@@ -5,8 +5,9 @@ from decimal import Decimal
 from pydantic import Field, field_validator
 
 from src.auth.models import RoleAssignmentScope, Title
+from src.auth.schemas import clean_name
 from src.models import BaseModel, UtcDateTime
-from src.utils.phone import normalise_phone
+from src.utils.phone import normalise_grenada_phone
 
 from .models import (
     EmploymentStatus,
@@ -279,7 +280,23 @@ class ProfileDetailsUpdate(BaseModel):
     @field_validator("phone", mode="before")
     @classmethod
     def _phone(cls, value: object) -> str | None:
-        return normalise_phone(value)
+        try:
+            return normalise_grenada_phone(value)
+        except ValueError:
+            raise ValueError(
+                "Phone number (profile.phone): enter 7 digits such as 440 1234 "
+                "(Grenada, +1 473 is added), 473 440 1234, or the full form "
+                "+1 473 440 1234"
+            ) from None
+
+    @field_validator("middle_name", mode="before")
+    @classmethod
+    def _middle_name(cls, value: object) -> object:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return value
+        return clean_name(value) or None
 
 
 class AddressUpdate(BaseModel):

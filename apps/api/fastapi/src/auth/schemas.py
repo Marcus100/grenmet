@@ -77,7 +77,7 @@ class UserUpdateMe(BaseModel):
     email_code: str | None = Field(default=None, min_length=6, max_length=6)
 
 
-def _clean_name(value: str) -> str:
+def clean_name(value: str) -> str:
     """A name with the shared free-text cleaning (no control, bidi or zero-width
     characters) and single spaces; NUL is refused."""
     if "\x00" in value:
@@ -110,7 +110,7 @@ class AccountProfileUpdate(BaseModel):
             return None
         if not isinstance(value, str):
             return value
-        return _clean_name(value) or None
+        return clean_name(value) or None
 
     @field_validator("first_name", mode="before")
     @classmethod
@@ -119,7 +119,7 @@ class AccountProfileUpdate(BaseModel):
             raise ValueError("Enter a name")
         if not isinstance(value, str):
             return value
-        cleaned = _clean_name(value)
+        cleaned = clean_name(value)
         if not cleaned:
             raise ValueError("Enter a name")
         return cleaned
@@ -129,7 +129,7 @@ class AccountProfileUpdate(BaseModel):
     def _last_name(cls, value: object) -> object:
         if value is None:
             return ""
-        return _clean_name(value) if isinstance(value, str) else value
+        return clean_name(value) if isinstance(value, str) else value
 
     @field_validator("phone", mode="before")
     @classmethod

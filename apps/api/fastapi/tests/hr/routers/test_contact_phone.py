@@ -1,8 +1,10 @@
 """One phone number: the HR profile reads and writes the Account number (auth user.contact_phone)."""
 
+import json
 from datetime import timedelta
 
 import httpx
+import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -89,7 +91,7 @@ async def test_a_blank_hr_phone_removes_the_account_phone(
     assert user.contact_phone is None
 
 
-async def test_an_hr_phone_without_a_country_code_is_refused(
+async def test_a_short_hr_phone_is_refused_and_nothing_is_saved(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     user = await make_user(db_async)
@@ -97,7 +99,7 @@ async def test_an_hr_phone_without_a_country_code_is_refused(
     await db_async.commit()
 
     response = await async_client.patch(
-        URL, headers=_headers(user), json={"profile": {"phone": "440 1234"}}
+        URL, headers=_headers(user), json={"profile": {"phone": "440 12"}}
     )
 
     assert response.status_code == 422, response.text
@@ -120,3 +122,115 @@ async def test_an_hr_write_changes_only_the_callers_own_phone(
     assert response.status_code == 200, response.text
     await db_async.refresh(bystander)
     assert bystander.contact_phone == "+14735550000"
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "440 1234",
+        "4401234",
+        "473 440 1234",
+        "(473) 440-1234",
+        "473.440.1234",
+        "1 473 440 1234",
+        "14734401234",
+        "+1 473 440 1234",
+    ],
+)
+async def test_grenada_local_forms_are_saved_as_e164(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, typed: str
+) -> None:
+    user = await make_user(db_async)
+
+    response = await async_client.patch(
+        URL, headers=_headers(user), json={"profile": {"phone": typed}}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["identity"]["phone"] == "+14734401234"
+    await db_async.refresh(user)
+    assert user.contact_phone == "+14734401234"
+
+
+@pytest.mark.parametrize("typed", ["call me", "12345", "2125551234", "+0 473 440 1234"])
+async def test_an_invalid_hr_phone_is_refused_with_the_expected_form(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, typed: str
+) -> None:
+    user = await make_user(db_async)
+    user.contact_phone = "+14735550199"
+    await db_async.commit()
+
+    response = await async_client.patch(
+        URL, headers=_headers(user), json={"profile": {"phone": typed}}
+    )
+
+    assert response.status_code == 422, response.text
+    assert "Phone number" in response.text
+    assert "440 1234" in response.text, "the message gives the expected local form"
+    await db_async.refresh(user)
+    assert user.contact_phone == "+14735550199"
+
+
+async def test_hr_middle_name_is_cleaned_like_the_account_name(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+
+    response = await async_client.patch(
+        URL,
+        headers=_headers(user),
+        json={"profile": {"middle_name": "  Ann   Marie  "}},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["profile"]["middle_name"] == "Ann Marie"
+    blank = await async_client.patch(
+        URL, headers=_headers(user), json={"profile": {"middle_name": "   "}}
+    )
+    assert blank.status_code == 200, blank.text
+    assert blank.json()["profile"]["middle_name"] is None
+
+
+async def test_hr_middle_name_with_a_nul_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+
+    response = await async_client.patch(
+        URL, headers=_headers(user), json={"profile": {"middle_name": "A\x00B"}}
+    )
+
+    assert response.status_code == 422, response.text
+
+
+async def test_a_phone_change_on_the_hr_path_is_in_the_employee_history(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+
+    response = await async_client.patch(
+        URL, headers=_headers(user), json={"profile": {"phone": "440 1234"}}
+    )
+    assert response.status_code == 200, response.text
+    await db_async.commit()
+
+    rows = (
+        (
+            await db_async.execute(
+                text(
+                    "SELECT changes::text FROM audit_entry "
+                    "WHERE record_type = 'account_contact' AND entity_id = :id"
+                ),
+                {"id": str(user.id)},
+            )
+        )
+        .scalars()
+        .all()
+    )
+    changes = [json.loads(row) for row in rows]
+    phone = [
+        item for entry in changes for item in entry if item["field"] == "contact_phone"
+    ]
+    assert phone, "the Account number change is recorded in the employee history"
+    assert phone[-1]["new"] == "+14734401234"
+    assert phone[-1]["sensitive"] is True
