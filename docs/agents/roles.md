@@ -68,18 +68,18 @@ The role sets the model and effort in its brief's frontmatter, so nobody switche
 
 Raise the tier, never lower it, by passing `model` or `effort` when the orchestrator starts the agent:
 
-- `risk:high` work (auth, money, migrations, security headers): the building role runs on Opus at `high`.
+- `risk:high` work (auth, money, migrations, security headers): pass both `model: opus` and `effort: high` to the building role; one without the other is not enough.
 - The failure budget in `AGENTS.md` still counts every attempt on the same error, whatever the tier: at most two. When the first attempt fails, the second may run one tier up (Haiku → Sonnet → Opus, `medium` → `high`). After the second failure, stop and report to the owner; escalating never buys extra attempts.
 - Mechanical work with a `size:S` label (renames, doc fixes, dependency bumps, log reading) may run on Haiku at `low`, never when the issue is also `risk:high`.
 - The orchestrating session is the owner's choice: Opus or Fable for planning and deciding, Sonnet for directing routine work.
 
-Record the model and effort each run used in its run record ([run-records.md](run-records.md)), so the routing is judged by cost per merged PR and first-pass review rate rather than preference.
+Record the model each run used in its run record ([run-records.md](run-records.md)); the effort joins it when run records gain that field (#2767). Then the routing is judged by cost per merged PR and first-pass review rate rather than preference.
 
 ### Hand-back format
 
 The orchestrator keeps every report in its context for the rest of the session, so reports are short and fixed; detail goes on the PR or issue.
 
-- **Builders and engineers** (at most 200 words): `PR` number, full head sha and base · `Result` in one line with the numbers that matter · `Tests` run with pass and fail counts · `Unverified` · `Blockers` (or none) · `Worktree`: dependencies installed or not.
+- **Builders and engineers** (at most 200 words): `PR` number, full head sha and base · `Result` in one line with the numbers that matter · `Files` changed (count and main paths) · `Tests` run with the commands and pass and fail counts · `Risks and unverified` · `Blockers` (or none) · `Worktree`: dependencies installed or not. These cover what the `team-roles` skill checks before accepting a hand-back.
 - **Reviewers** (at most 300 words): `Verdict` (no blocking findings / blocking findings; security: no open findings / open findings) · `Findings` ranked, each with `file:line`, the scenario and the fix · `Not checked`.
 - **Planner and architect**: the document asked for, then `Open questions`.
 
