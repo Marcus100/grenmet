@@ -433,7 +433,8 @@ html[data-units="imperial"] [data-units-only="metric"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .gm-menu-sheet[data-state="open"] {
+  /* Not when reopened during its fade-out: that would flash. */
+  .gm-menu-sheet[data-state="open"]:not([data-resumed]) {
     animation: gm-menu-in 150ms ease-out;
   }
 

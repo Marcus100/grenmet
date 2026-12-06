@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach,
@@ -16,9 +16,14 @@ import { SiteSearch } from "@/components/site-search";
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
-// The dialog is code-split (next/dynamic). Warm its file once so opening it
-// does not wait on a cold import under a loaded parallel run. Lazy loading is
-// still asserted below: nothing renders the dialog until search is opened.
+const reportError = vi.fn();
+vi.mock("@/lib/report-error", () => ({
+  reportError: (...args: unknown[]) => reportError(...args),
+}));
+
+// The dialog is fetched on first use. Warm its file once so the tests of the
+// search itself do not wait on a cold import under a loaded parallel run. The
+// not-yet-loaded paths have their own tests below, with a loader they control.
 beforeAll(async () => {
   await import("@/components/site-search-dialog");
 });
@@ -57,6 +62,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   push.mockReset();
+  reportError.mockReset();
 });
 
 describe("SiteSearch", () => {
@@ -153,5 +159,117 @@ describe("SiteSearch", () => {
     expect(source).toContain('import("@/components/site-search-dialog")');
     expect(source).not.toContain("components/ui/command");
     expect(source).not.toContain("@/lib/search");
+    // A lazy component caches a failed download and throws it into the page.
+    expect(source).not.toContain("next/dynamic");
+    expect(source).not.toContain("lazy(");
+  });
+});
+
+describe("SiteSearch before the dialog has loaded", () => {
+  type Dialog = (props: {
+    onOpenChange: (open: boolean) => void;
+    open: boolean;
+  }) => React.ReactNode;
+
+  function FakeDialog({ open }: { open: boolean }) {
+    return open ? <div aria-label="Fake search" role="dialog" /> : null;
+  }
+
+  /** A download the test finishes or fails by hand. */
+  function deferred() {
+    let resolve: (dialog: Dialog) => void = () => undefined;
+    let reject: (error: Error) => void = () => undefined;
+    const promise = new Promise<Dialog>((done, fail) => {
+      resolve = done;
+      reject = fail;
+    });
+    return { promise, reject, resolve };
+  }
+
+  it("says it is loading on a slow download, then opens", async () => {
+    const user = userEvent.setup();
+    const download = deferred();
+    const load = vi.fn(() => download.promise);
+    render(<SiteSearch load={load} />);
+    const button = screen.getByRole("button", { name: "Search the site" });
+    expect(button).toHaveAttribute("aria-busy", "false");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    await user.click(button);
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Loading search…");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Asking again while it loads does not start a second download.
+    await user.keyboard("/");
+    expect(load).toHaveBeenCalledTimes(1);
+
+    download.resolve(FakeDialog);
+    expect(
+      await screen.findByRole("dialog", { name: "Fake search" })
+    ).toBeInTheDocument();
+    expect(button).toHaveAttribute("aria-busy", "false");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("goes to the search page when the download fails, without throwing", async () => {
+    const user = userEvent.setup();
+    const failure = new Error("Failed to load chunk");
+    const load = vi.fn(() => Promise.reject(failure));
+    render(<SiteSearch load={load} />);
+    const button = screen.getByRole("button", { name: "Search the site" });
+
+    await user.click(button);
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/search"));
+    expect(reportError).toHaveBeenCalledWith(failure, "site-search");
+    // The page is still there: the button is back to rest, nothing opened.
+    expect(button).toHaveAttribute("aria-busy", "false");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks for the dialog again on the next open after a failure", async () => {
+    const load = vi
+      .fn<() => Promise<Dialog>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(FakeDialog);
+    render(<SiteSearch load={load} />);
+    const button = screen.getByRole("button", { name: "Search the site" });
+
+    // A bare click: no hover or focus first, so warming does not use up the
+    // failed download before the open does.
+    fireEvent.click(button);
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect(load).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(button);
+    expect(
+      await screen.findByRole("dialog", { name: "Fake search" })
+    ).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays quiet when warming fails, and a later open tries again", async () => {
+    const user = userEvent.setup();
+    const load = vi
+      .fn<() => Promise<Dialog>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(FakeDialog);
+    render(<SiteSearch load={load} />);
+    const button = screen.getByRole("button", { name: "Search the site" });
+
+    await user.hover(button);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    expect(push).not.toHaveBeenCalled();
+    expect(reportError).not.toHaveBeenCalled();
+
+    await user.click(button);
+    expect(
+      await screen.findByRole("dialog", { name: "Fake search" })
+    ).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
   });
 });

@@ -1,26 +1,26 @@
 "use client";
 
 import { SearchIcon } from "lucide-react";
-import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { type ComponentType, useEffect, useRef, useState } from "react";
+import { reportError } from "@/lib/report-error";
 import { cn } from "@/lib/utils";
 
-const loadDialog = () => import("@/components/site-search-dialog");
+type SearchDialog = ComponentType<{
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+}>;
 
-// The dialog (command list, dialog primitives, search ranking) is fetched on
-// first use, so it stays out of the first-load JavaScript of every page. It
-// is an overlay that is closed at first paint: nothing on the page waits for
-// it or moves when it arrives.
-const SiteSearchDialog = dynamic(
-  () => loadDialog().then((m) => m.SiteSearchDialog),
-  { ssr: false }
-);
-
-/** Starts the download early (pointer over the button, keyboard focus on it). */
-function warmDialog() {
-  loadDialog().catch(() => {
-    // Offline or a failed download: opening the search asks again.
-  });
+/**
+ * Fetches the dialog (command list, dialog primitives, search ranking). It is
+ * asked for on first use, so it stays out of the first-load JavaScript of
+ * every page. It is an overlay that is closed at first paint: nothing on the
+ * page waits for it or moves when it arrives.
+ */
+function importSearchDialog(): Promise<SearchDialog> {
+  return import("@/components/site-search-dialog").then(
+    (module) => module.SiteSearchDialog
+  );
 }
 
 function isTyping(target: EventTarget | null) {
@@ -33,45 +33,112 @@ function isTyping(target: EventTarget | null) {
 
 /**
  * Site search: the masthead button and the `/` key. The dialog itself is
- * `SiteSearchDialog`; it mounts on first open and then stays mounted, so its
- * close transition and focus return work.
+ * `SiteSearchDialog`, fetched on first use and then kept mounted so its close
+ * transition and focus return work.
+ *
+ * The download is a promise this component holds, not a lazy component, so a
+ * failure never throws into the page: the visitor goes to the `/search` page
+ * instead, and the next open asks for the dialog again.
  */
-export function SiteSearch({ className }: { className?: string }) {
+export function SiteSearch({
+  className,
+  load = importSearchDialog,
+}: {
+  className?: string;
+  /** How the dialog is fetched; tests pass their own. */
+  load?: () => Promise<SearchDialog>;
+}) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [Dialog, setDialog] = useState<SearchDialog | null>(null);
+  /** The download in flight or done; cleared on failure so it is retried. */
+  const download = useRef<Promise<SearchDialog> | null>(null);
+  /** An open is waiting for the download; further asks are ignored. */
+  const opening = useRef(false);
 
+  function fetchDialog(): Promise<SearchDialog> {
+    download.current ??= load().then(
+      (component) => {
+        setDialog(() => component);
+        return component;
+      },
+      (error: unknown) => {
+        download.current = null;
+        throw error;
+      }
+    );
+    return download.current;
+  }
+
+  /** Starts the download early (pointer over the button, keyboard focus). */
+  function warm() {
+    fetchDialog().catch(() => {
+      // Nothing was asked for yet, so nothing is shown. Opening the search
+      // starts a new download and handles its failure.
+    });
+  }
+
+  function openSearch() {
+    if (Dialog) {
+      setOpen(true);
+      return;
+    }
+    if (opening.current) return;
+    opening.current = true;
+    setLoading(true);
+    fetchDialog()
+      .then(
+        () => setOpen(true),
+        (error: unknown) => {
+          // Offline, or a release replaced the file: search on its own page.
+          reportError(error, "site-search");
+          router.push("/search");
+        }
+      )
+      .finally(() => {
+        opening.current = false;
+        setLoading(false);
+      });
+  }
+
+  // No dependency list: the listener always calls the current openSearch.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "/" && !isTyping(event.target)) {
         event.preventDefault();
-        setMounted(true);
-        setOpen(true);
+        openSearch();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  });
 
   return (
     <>
       <button
+        aria-busy={loading}
         aria-keyshortcuts="/"
         aria-label="Search the site"
         className={cn(
           "hover:bg-gm-text-inverse/10 flex size-11 items-center justify-center rounded-md",
           className
         )}
-        onClick={() => {
-          setMounted(true);
-          setOpen(true);
-        }}
-        onFocus={warmDialog}
-        onPointerEnter={warmDialog}
+        onClick={openSearch}
+        onFocus={warm}
+        onPointerEnter={warm}
         type="button"
       >
-        <SearchIcon aria-hidden="true" className="size-5" />
+        <SearchIcon
+          aria-hidden="true"
+          className={cn("size-5", loading && "motion-safe:animate-pulse")}
+        />
       </button>
-      {mounted ? <SiteSearchDialog onOpenChange={setOpen} open={open} /> : null}
+      {/* Always in the page so the wait is announced; takes no space. */}
+      <span className="sr-only" role="status">
+        {loading ? "Loading search…" : ""}
+      </span>
+      {Dialog ? <Dialog onOpenChange={setOpen} open={open} /> : null}
     </>
   );
 }

@@ -182,6 +182,7 @@ describe("NavDrawer fade", () => {
     render(<NavDrawer onClose={() => undefined} open />);
     expect(menu()).toHaveAttribute("data-state", "open");
     expect(menu()).toHaveClass("gm-menu-sheet");
+    expect(menu()).not.toHaveAttribute("data-resumed");
   });
 
   it("keeps the closing menu for its fade and removes it when the fade ends", () => {
@@ -232,6 +233,8 @@ describe("NavDrawer fade", () => {
       vi.advanceTimersByTime(300);
     });
     expect(menu()).toHaveAttribute("data-state", "open");
+    // Shown at once: fading in again from nothing would flash.
+    expect(menu()).toHaveAttribute("data-resumed");
   });
 
   it("removes the menu at once for a visitor who asked for reduced motion", () => {
@@ -271,6 +274,9 @@ describe("NavDrawer fade", () => {
       css.indexOf("@media (prefers-reduced-motion: no-preference)")
     );
     expect(guarded).toContain("animation: gm-menu-in 150ms ease-out");
+    expect(guarded).toContain(
+      '.gm-menu-sheet[data-state="open"]:not([data-resumed])'
+    );
     expect(guarded).toContain("animation: gm-menu-out 150ms ease-out forwards");
     // Nothing outside that block animates the sheet.
     const before = css.slice(0, css.length - guarded.length);

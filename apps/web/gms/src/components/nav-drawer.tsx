@@ -84,9 +84,13 @@ export function NavDrawer({
 }: NavDrawerProps) {
   // The menu stays on the page while it fades out, then is removed.
   const [leaving, setLeaving] = useState(false);
+  // Reopened part-way through its fade-out: shown at once, not faded in again
+  // from nothing (that would flash).
+  const [resumed, setResumed] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
+    setResumed(open && leaving);
     setLeaving(!open && fadesOut());
   }
 
@@ -126,6 +130,7 @@ export function NavDrawer({
     <div
       aria-label="Site menu"
       className="gm-menu-sheet bg-background fixed inset-x-0 bottom-0 z-30 flex flex-col"
+      data-resumed={resumed ? "" : undefined}
       data-state={open ? "open" : "closed"}
       id="site-menu"
       ref={sheetRef}
