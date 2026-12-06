@@ -84,5 +84,9 @@ describe("Barrels support address on bookings pages", () => {
       "href",
       "mailto:support@barrels.gd"
     );
+    // The home page has no footer: the privacy choices sit under the mailbox.
+    expect(
+      screen.getByRole("button", { name: "Privacy choices" })
+    ).toBeInTheDocument();
   });
 });

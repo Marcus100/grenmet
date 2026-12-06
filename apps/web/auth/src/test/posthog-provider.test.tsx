@@ -15,9 +15,10 @@ import {
   stopAnalytics,
 } from "@barrelsgd/ui/lib/analytics-runtime";
 import { writeBrowserCookie } from "@barrelsgd/ui/lib/browser-cookie";
-import { CONSENT_COOKIE } from "@barrelsgd/ui/lib/consent";
+import { CONSENT_COOKIE, serializeConsent } from "@barrelsgd/ui/lib/consent";
 import { readConsent } from "@barrelsgd/ui/lib/consent-store";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -310,4 +311,86 @@ it("asks and stores the choice with no analytics configured for the site", () =>
   expect(readConsent()).toBe("accepted");
   expect(posthog.init).not.toHaveBeenCalled();
   expect(document.querySelector("script")).toBeNull();
+});
+
+/** A page where the person accepted earlier and both collectors are running. */
+async function showCollecting() {
+  accept();
+  show();
+  await waitFor(() => expect(posthog.init).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(1));
+  expect(document.getElementById("optional-google-analytics")).not.toBeNull();
+  localStorage.setItem("ph_test", "identifier");
+  writeBrowserCookie("_ga=identifier");
+}
+
+function expectCollectorsStopped() {
+  expect(readConsent()).toBe("declined");
+  expect(posthog.opt_out_capturing).toHaveBeenCalled();
+  expect(document.getElementById("optional-google-analytics")).toBeNull();
+  expect(localStorage.getItem("ph_test")).toBeNull();
+  expect(document.cookie).not.toContain("identifier");
+  captureEvent("csv_download_clicked", {});
+  capturePage("/sources", "sources");
+  expect(posthog.capture).toHaveBeenCalledTimes(1);
+}
+
+/** A Decline made in another tab of this site: the local key changes. */
+function declineInAnotherTab() {
+  localStorage.setItem(
+    CONSENT_KEY,
+    JSON.stringify({ value: "declined", expires: Date.now() + CONSENT_MS })
+  );
+}
+
+/** A Decline made on another Barrels site: only the shared cookie changes. */
+function declineOnAnotherSite() {
+  writeBrowserCookie(
+    `${CONSENT_COOKIE}=${serializeConsent({ choice: "declined", decidedAt: Date.now() })}; Path=/`
+  );
+}
+
+it("stops the collectors when a Decline arrives from another tab", async () => {
+  await showCollecting();
+  declineInAnotherTab();
+  fireEvent(window, new Event("storage"));
+  expectCollectorsStopped();
+});
+
+it("stops the collectors when the window regains focus after a Decline on another Barrels site", async () => {
+  await showCollecting();
+  declineOnAnotherSite();
+  // Nothing tells this page yet: the cookie has no change event.
+  expect(document.getElementById("optional-google-analytics")).not.toBeNull();
+  fireEvent(window, new Event("focus"));
+  expectCollectorsStopped();
+});
+
+it("stops the collectors within a minute of a Decline elsewhere, with no focus change", async () => {
+  // waitFor polls with setInterval, so the timer is observed, not faked.
+  const timers = vi.spyOn(window, "setInterval");
+  await showCollecting();
+  const polls = timers.mock.calls.filter(([, delay]) => delay === 60_000);
+  timers.mockRestore();
+  const poll = polls.at(-1)?.[0];
+  expect(poll).toBeTypeOf("function");
+  declineOnAnotherSite();
+  expect(document.getElementById("optional-google-analytics")).not.toBeNull();
+  act(() => {
+    if (typeof poll === "function") poll();
+  });
+  expectCollectorsStopped();
+});
+
+it("does not start again on the next page after a Decline elsewhere", async () => {
+  await showCollecting();
+  declineOnAnotherSite();
+  fireEvent(window, new Event("focus"));
+  expectCollectorsStopped();
+  state.pathname = "/sources";
+  cleanup();
+  show();
+  await waitFor(() => expect(screen.getByText("Content")).toBeTruthy());
+  expect(posthog.init).toHaveBeenCalledTimes(1);
+  expect(document.getElementById("optional-google-analytics")).toBeNull();
 });

@@ -69,7 +69,9 @@ function status(choice: ConsentChoice | null, optedOut: boolean): string {
  * blocks the page and has no second layer. It asks once (see `consent.ts` for
  * how long a choice lasts and where it applies) and reopens from
  * `PrivacyChoicesButton`. It needs no analytics key and starts no collection
- * itself; collectors read the choice with `readConsent`.
+ * itself; collectors read the choice with `readConsent`. With a browser
+ * signal (Global Privacy Control, Do Not Track) it does not ask and stores
+ * nothing; reopened, it says why Accept is off.
  */
 export function ConsentPrompt({ privacyHref }: { privacyHref?: string }) {
   const [view, setView] = useState<"closed" | "asking" | "reopened">("closed");

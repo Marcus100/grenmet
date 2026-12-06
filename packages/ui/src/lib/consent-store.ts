@@ -22,11 +22,18 @@ export const OPEN_PRIVACY_CHOICES_EVENT = "barrels:privacy-choices";
 
 /** True when the browser sends Global Privacy Control or Do Not Track. */
 export function browserOptOut(): boolean {
+  const nav = navigator as Navigator & {
+    globalPrivacyControl?: boolean;
+    msDoNotTrack?: string | null;
+  };
   return signalsDecline({
-    doNotTrack: navigator.doNotTrack,
-    globalPrivacyControl: (
-      navigator as Navigator & { globalPrivacyControl?: boolean }
-    ).globalPrivacyControl,
+    doNotTrack: nav.doNotTrack,
+    globalPrivacyControl: nav.globalPrivacyControl,
+    msDoNotTrack: nav.msDoNotTrack,
+    windowDoNotTrack:
+      typeof window === "undefined"
+        ? null
+        : (window as Window & { doNotTrack?: string | null }).doNotTrack,
   });
 }
 
@@ -61,17 +68,16 @@ export function readConsent(now = Date.now()): ConsentChoice | null {
 
 /**
  * Saves the choice for every Barrels site (cookie) and for this site (local
- * key), then tells this window. With a browser signal an Accept is stored as
- * Decline. Returns what was stored.
+ * key), then tells this window. Returns the choice now in force. With a
+ * browser signal nothing is stored: the signal already decides, and a record
+ * written for the person would outlive the signal they can switch off.
  */
 export function saveConsent(
   choice: ConsentChoice,
   now = Date.now()
 ): ConsentChoice {
-  const record: ConsentRecord = {
-    choice: effectiveConsent(choice, browserOptOut()) ?? "declined",
-    decidedAt: now,
-  };
+  if (browserOptOut()) return "declined";
+  const record: ConsentRecord = { choice, decidedAt: now };
   try {
     writeBrowserCookie(consentCookie(record, location, now));
   } catch {

@@ -306,10 +306,103 @@ describe("the choice in force", () => {
   });
 });
 
+describe("a forged or damaged cookie", () => {
+  const read = (cookies: string, local: string | null = null) =>
+    resolveConsent({ cookies, hostname: "bookings.barrels.gd", local }, NOW)
+      ?.choice ?? null;
+  const valid = (choice: "accepted" | "declined", decidedAt: number) =>
+    `${CONSENT_COOKIE}=${serializeConsent({ choice, decidedAt })}`;
+
+  it.each([
+    ["another version", `${CONSENT_VERSION + 1}.accepted.${NOW - DAY}`],
+    ["version zero", `0.accepted.${NOW - DAY}`],
+    ["an unknown choice", `${CONSENT_VERSION}.granted.${NOW - DAY}`],
+    ["a choice in capitals", `${CONSENT_VERSION}.ACCEPTED.${NOW - DAY}`],
+    ["a time in the future", `${CONSENT_VERSION}.accepted.${NOW + DAY}`],
+    ["a time far in the future", `${CONSENT_VERSION}.accepted.999999999999999`],
+    [
+      "a time with too many digits",
+      `${CONSENT_VERSION}.accepted.${"9".repeat(16)}`,
+    ],
+    ["a negative time", `${CONSENT_VERSION}.accepted.-1`],
+    ["a time older than six months", `${CONSENT_VERSION}.accepted.1`],
+    ["an oversized value", `${CONSENT_VERSION}.accepted.${"1".repeat(10_000)}`],
+    [
+      "an oversized tail",
+      `${CONSENT_VERSION}.accepted.${NOW - DAY}${"x".repeat(10_000)}`,
+    ],
+    ["a bare word", "accepted"],
+    [
+      "a JSON record",
+      JSON.stringify({ value: "accepted", expires: NOW + DAY }),
+    ],
+    [
+      "a percent-encoded value",
+      encodeURIComponent(`${CONSENT_VERSION}.accepted.${NOW - DAY}`).replaceAll(
+        ".",
+        "%2E"
+      ),
+    ],
+    ["leading text", `x${CONSENT_VERSION}.accepted.${NOW - DAY}`],
+  ])("never reads %s as Accept", (_label, value) => {
+    expect(read(`${CONSENT_COOKIE}=${value}`)).toBeNull();
+    expect(parseConsentCookie(value, NOW)).toBeNull();
+  });
+
+  it("ignores a damaged duplicate and keeps the well-formed choice", () => {
+    const damaged = `${CONSENT_COOKIE}=${CONSENT_VERSION}.accepted.${NOW + DAY}`;
+    expect(read(`${damaged}; ${valid("declined", NOW - DAY)}`)).toBe(
+      "declined"
+    );
+    expect(read(`${valid("declined", NOW - DAY)}; ${damaged}`)).toBe(
+      "declined"
+    );
+  });
+
+  it("takes the newest of two well-formed duplicates, in either order", () => {
+    const older = valid("accepted", NOW - 2 * DAY);
+    const newer = valid("declined", NOW - DAY);
+    expect(read(`${older}; ${newer}`)).toBe("declined");
+    expect(read(`${newer}; ${older}`)).toBe("declined");
+    const olderDecline = valid("declined", NOW - 2 * DAY);
+    const newerAccept = valid("accepted", NOW - DAY);
+    expect(read(`${olderDecline}; ${newerAccept}`)).toBe("accepted");
+  });
+
+  it("does not let a damaged cookie erase this site's local Decline", () => {
+    const local = serializeLocalConsent({
+      choice: "declined",
+      decidedAt: NOW - DAY,
+    });
+    expect(
+      read(`${CONSENT_COOKIE}=${CONSENT_VERSION}.accepted.${NOW + 1}`, local)
+    ).toBe("declined");
+  });
+
+  it("is not read from a cookie of a similar name", () => {
+    const value = serializeConsent({
+      choice: "accepted",
+      decidedAt: NOW - DAY,
+    });
+    expect(read(`x${CONSENT_COOKIE}=${value}`)).toBeNull();
+    expect(read(`${CONSENT_COOKIE}x=${value}`)).toBeNull();
+    expect(read(`${CONSENT_COOKIE_STAGING}=${value}`)).toBeNull();
+  });
+});
+
 describe("browser signals", () => {
   it("counts Global Privacy Control and Do Not Track as Decline", () => {
     expect(signalsDecline({ globalPrivacyControl: true })).toBe(true);
     expect(signalsDecline({ doNotTrack: "1" })).toBe(true);
+    // Old Firefox said "yes"; old Safari and Microsoft browsers used other names.
+    expect(signalsDecline({ doNotTrack: "yes" })).toBe(true);
+    expect(signalsDecline({ windowDoNotTrack: "1" })).toBe(true);
+    expect(signalsDecline({ msDoNotTrack: "1" })).toBe(true);
+    expect(signalsDecline({ doNotTrack: "unspecified" })).toBe(false);
+    expect(signalsDecline({ windowDoNotTrack: "0", msDoNotTrack: "0" })).toBe(
+      false
+    );
+    expect(signalsDecline({ globalPrivacyControl: false })).toBe(false);
     expect(signalsDecline({ doNotTrack: "0" })).toBe(false);
     expect(signalsDecline({ doNotTrack: null })).toBe(false);
     expect(signalsDecline({})).toBe(false);

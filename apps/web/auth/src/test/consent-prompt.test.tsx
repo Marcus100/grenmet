@@ -35,7 +35,17 @@ vi.mock("@barrelsgd/ui/lib/browser-cookie", async (importOriginal) => {
 const REGION = { name: "Privacy choices" } as const;
 const SIX_MONTHS_SECONDS = 183 * 24 * 60 * 60;
 
-function signal(name: "globalPrivacyControl" | "doNotTrack", value: unknown) {
+type SignalName =
+  | "globalPrivacyControl"
+  | "doNotTrack"
+  | "msDoNotTrack"
+  | "windowDoNotTrack";
+
+function signal(name: SignalName, value: unknown) {
+  if (name === "windowDoNotTrack") {
+    Object.defineProperty(window, "doNotTrack", { value, configurable: true });
+    return;
+  }
   Object.defineProperty(navigator, name, { value, configurable: true });
 }
 
@@ -75,6 +85,8 @@ beforeEach(() => {
   vi.mocked(writeBrowserCookie).mockClear();
   signal("globalPrivacyControl", false);
   signal("doNotTrack", null);
+  signal("msDoNotTrack", undefined);
+  signal("windowDoNotTrack", undefined);
 });
 afterEach(() => {
   cleanup();
@@ -171,6 +183,9 @@ describe("when it asks", () => {
   it.each([
     ["Global Privacy Control", "globalPrivacyControl", true],
     ["Do Not Track", "doNotTrack", "1"],
+    ["Do Not Track as yes (old Firefox)", "doNotTrack", "yes"],
+    ["Do Not Track on window (old Safari)", "windowDoNotTrack", "1"],
+    ["Do Not Track from Microsoft browsers", "msDoNotTrack", "1"],
   ] as const)(
     "treats %s as Decline and does not ask",
     (_label, name, value) => {
@@ -332,6 +347,28 @@ describe("reopening from the footer link", () => {
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Accept" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(prompt()).toBeNull();
+    expect(readConsent()).toBe("declined");
+    // The signal already decides: a click stores no record for the person.
+    expect(readSavedConsent()).toBeNull();
+    expect(writeBrowserCookie).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+    expect(document.cookie).toBe("");
+  });
+
+  it("keeps an earlier Accept untouched under a signal, and off while it lasts", () => {
+    show();
+    wait(ASK_AFTER_MS);
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    const stored = document.cookie;
+    vi.mocked(writeBrowserCookie).mockClear();
+    signal("doNotTrack", "1");
+    expect(readConsent()).toBe("declined");
+    reopen();
+    expect(screen.getByRole("button", { name: "Accept" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(writeBrowserCookie).not.toHaveBeenCalled();
+    expect(document.cookie).toBe(stored);
     expect(readConsent()).toBe("declined");
   });
 

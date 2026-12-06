@@ -49,9 +49,10 @@ export interface ConsentScope {
 }
 
 /**
- * Where a choice made on `hostname` applies. Every `*.barrels.gd` site shares
- * one choice, staging shares its own, and any other host (a client's own
- * domain, localhost) keeps a choice of its own.
+ * Where a choice made on `hostname` applies. The apps on `*.barrels.gd` that
+ * use this module share one choice, staging shares its own, and any other host
+ * (a client's own domain, localhost) keeps a choice of its own. The static
+ * barrels.gd site does not use this module yet and keeps a per-site choice.
  */
 export function consentScope(hostname: string): ConsentScope {
   const host = hostname.toLowerCase();
@@ -186,12 +187,30 @@ export function consentCookie(
   ].join("; ");
 }
 
-/** Global Privacy Control and Do Not Track both count as Decline. */
-export function signalsDecline(signals: {
+/** Do Not Track values that mean "do not track" (`1`, or `yes` in old Firefox). */
+function dntOn(value: unknown): boolean {
+  return value === "1" || value === "yes";
+}
+
+export interface BrowserSignals {
+  /** `navigator.doNotTrack`. */
   readonly doNotTrack?: string | null;
+  /** `navigator.globalPrivacyControl`. */
   readonly globalPrivacyControl?: boolean;
-}): boolean {
-  return signals.doNotTrack === "1" || signals.globalPrivacyControl === true;
+  /** `navigator.msDoNotTrack` (old Internet Explorer and Edge). */
+  readonly msDoNotTrack?: string | null;
+  /** `window.doNotTrack` (old Safari and Internet Explorer). */
+  readonly windowDoNotTrack?: string | null;
+}
+
+/** Global Privacy Control and Do Not Track, in any of its forms, count as Decline. */
+export function signalsDecline(signals: BrowserSignals): boolean {
+  return (
+    signals.globalPrivacyControl === true ||
+    dntOn(signals.doNotTrack) ||
+    dntOn(signals.msDoNotTrack) ||
+    dntOn(signals.windowDoNotTrack)
+  );
 }
 
 /** A browser signal overrides a saved Accept; it never turns into an Accept. */
