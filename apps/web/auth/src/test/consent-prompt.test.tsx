@@ -16,7 +16,11 @@ import {
   CONSENT_MAX_AGE_MS,
   CONSENT_VERSION,
 } from "@barrelsgd/ui/lib/consent";
-import { readConsent, readSavedConsent } from "@barrelsgd/ui/lib/consent-store";
+import {
+  forgetDeclineInMemory,
+  readConsent,
+  readSavedConsent,
+} from "@barrelsgd/ui/lib/consent-store";
 import {
   act,
   cleanup,
@@ -31,6 +35,10 @@ vi.mock("@barrelsgd/ui/lib/browser-cookie", async (importOriginal) => {
     await importOriginal<typeof import("@barrelsgd/ui/lib/browser-cookie")>();
   return { writeBrowserCookie: vi.fn(actual.writeBrowserCookie) };
 });
+
+const realCookieWriter = await vi.importActual<
+  typeof import("@barrelsgd/ui/lib/browser-cookie")
+>("@barrelsgd/ui/lib/browser-cookie");
 
 const REGION = { name: "Privacy choices" } as const;
 const SIX_MONTHS_SECONDS = 183 * 24 * 60 * 60;
@@ -80,6 +88,7 @@ function prompt() {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  forgetDeclineInMemory();
   localStorage.clear();
   writeBrowserCookie(`${CONSENT_COOKIE}=; Max-Age=0; Path=/`);
   vi.mocked(writeBrowserCookie).mockClear();
@@ -308,6 +317,73 @@ describe("choosing", () => {
   });
 });
 
+describe("a site that sets no cookie of its own", () => {
+  it("keeps the choice in the local key only", () => {
+    render(<ConsentPrompt localOnly />);
+    wait(ASK_AFTER_MS);
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(writeBrowserCookie).not.toHaveBeenCalled();
+    expect(document.cookie).toBe("");
+    expect(readConsent()).toBe("accepted");
+    expect(localStorage.getItem(CONSENT_LOCAL_KEY)).not.toBeNull();
+  });
+
+  it("still honours a choice made on another Barrels site", () => {
+    writeBrowserCookie(
+      `${CONSENT_COOKIE}=${CONSENT_VERSION}.declined.${Date.now() - 1000}; Path=/`
+    );
+    vi.mocked(writeBrowserCookie).mockClear();
+    render(<ConsentPrompt localOnly />);
+    wait(ASK_AFTER_MS);
+    expect(prompt()).toBeNull();
+    expect(readConsent()).toBe("declined");
+    expect(writeBrowserCookie).not.toHaveBeenCalled();
+  });
+});
+
+describe("when the browser refuses to store the choice", () => {
+  /** Blocks both writes; the returned function lets them through again. */
+  function refuseStorage() {
+    const setItem = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("blocked");
+      });
+    vi.mocked(writeBrowserCookie).mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    return () => {
+      setItem.mockRestore();
+      vi.mocked(writeBrowserCookie).mockImplementation(
+        realCookieWriter.writeBrowserCookie
+      );
+    };
+  }
+
+  it("holds a Decline for this page all the same", () => {
+    show();
+    wait(ASK_AFTER_MS);
+    const allow = refuseStorage();
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    allow();
+    expect(writeBrowserCookie).toHaveBeenCalledTimes(1);
+    expect(document.cookie).toBe("");
+    expect(localStorage.length).toBe(0);
+    expect(readConsent()).toBe("declined");
+    expect(prompt()).toBeNull();
+  });
+
+  it("does not count an Accept that could not be stored", () => {
+    show();
+    wait(ASK_AFTER_MS);
+    const allow = refuseStorage();
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    allow();
+    expect(readConsent()).toBeNull();
+    expect(prompt()).toBeNull();
+  });
+});
+
 describe("reopening from the footer link", () => {
   it("opens at once, takes focus, and gives focus back on Close", () => {
     show();
@@ -370,6 +446,17 @@ describe("reopening from the footer link", () => {
     expect(writeBrowserCookie).not.toHaveBeenCalled();
     expect(document.cookie).toBe(stored);
     expect(readConsent()).toBe("declined");
+  });
+
+  it("does not ask again on a timer once the person has opened it themselves", () => {
+    show();
+    fireEvent.pointerDown(document.body);
+    reopen();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(prompt()).toBeNull();
+    wait(ASK_AFTER_MS);
+    expect(prompt()).toBeNull();
+    expect(readSavedConsent()).toBeNull();
   });
 
   it("uses the label an app gives it", () => {

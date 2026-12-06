@@ -73,12 +73,24 @@ function status(choice: ConsentChoice | null, optedOut: boolean): string {
  * signal (Global Privacy Control, Do Not Track) it does not ask and stores
  * nothing; reopened, it says why Accept is off.
  */
-export function ConsentPrompt({ privacyHref }: { privacyHref?: string }) {
+export function ConsentPrompt({
+  localOnly = false,
+  privacyHref,
+}: {
+  /**
+   * True on a site that must set no cookie of its own: the choice is written
+   * to this site's local key only. A choice made on another Barrels site is
+   * still read.
+   */
+  localOnly?: boolean;
+  privacyHref?: string;
+}) {
   const [view, setView] = useState<"closed" | "asking" | "reopened">("closed");
   const [choice, setChoice] = useState<ConsentChoice | null>(null);
   const [optedOut, setOptedOut] = useState(false);
   const region = useRef<HTMLElement>(null);
   const opener = useRef<Element | null>(null);
+  const cancelAsk = useRef<() => void>(null);
 
   // Ask once, after the first interaction or a few seconds. A saved choice or
   // a browser signal (which counts as Decline) means there is nothing to ask.
@@ -100,10 +112,12 @@ export function ConsentPrompt({ privacyHref }: { privacyHref?: string }) {
     }
     for (const name of INTERACTIONS)
       window.addEventListener(name, soon, { passive: true });
-    return () => {
+    const cancel = () => {
       stopListening();
       window.clearTimeout(timer);
     };
+    cancelAsk.current = cancel;
+    return cancel;
   }, []);
 
   // A choice made in another tab or on another Barrels site answers the question.
@@ -118,6 +132,8 @@ export function ConsentPrompt({ privacyHref }: { privacyHref?: string }) {
 
   useEffect(() => {
     const reopen = () => {
+      // The person has seen the question: it does not also arrive on a timer.
+      cancelAsk.current?.();
       opener.current = document.activeElement;
       setChoice(readConsent());
       setOptedOut(browserOptOut());
@@ -154,7 +170,9 @@ export function ConsentPrompt({ privacyHref }: { privacyHref?: string }) {
   }
 
   function choose(value: ConsentChoice) {
-    saveConsent(value);
+    // Saving tells every listener at once, so a Decline stops collection
+    // here and now, whether or not the browser let the choice be stored.
+    saveConsent(value, Date.now(), { cookie: !localOnly });
     close();
   }
 

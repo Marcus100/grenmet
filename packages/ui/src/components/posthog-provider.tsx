@@ -22,6 +22,12 @@ import { ConsentPrompt } from "./consent-prompt";
 export { filterAnalyticsEvent } from "../lib/analytics-runtime";
 
 /**
+ * Sites that set no cookie of their own (`apps/web/elections/AGENTS.md`):
+ * their choice is written to the site's local key only, as before #2703.
+ */
+const LOCAL_ONLY_APPS: readonly PublicApp[] = ["elections"];
+
+/**
  * This origin's analytics settings. The release and the PostHog project key
  * come from the app's own server at run time (`/runtime-env.js`, #2637): the
  * image is built once without them and re-tagged for each environment.
@@ -123,7 +129,10 @@ export function PostHogProvider({
           <Suspense fallback={null}>
             <AnalyticsForRoute app={app} />
           </Suspense>
-          <ConsentPrompt privacyHref={privacyHref} />
+          <ConsentPrompt
+            localOnly={LOCAL_ONLY_APPS.includes(app)}
+            privacyHref={privacyHref}
+          />
         </>
       ) : null}
     </>

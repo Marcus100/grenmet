@@ -43,7 +43,13 @@ export default defineConfig<StagingOptions>({
     storageState: {
       cookies: [
         {
-          name: "barrels_consent_staging",
+          // The name the apps read on this host (consentScope): the staging
+          // name under staging.barrels.gd, the plain one on a rehearsal domain.
+          name:
+            stagingDomain === "staging.barrels.gd" ||
+            stagingDomain.endsWith(".staging.barrels.gd")
+              ? "barrels_consent_staging"
+              : "barrels_consent",
           value: `1.declined.${Date.now()}`,
           domain: `.${stagingDomain}`,
           path: "/",

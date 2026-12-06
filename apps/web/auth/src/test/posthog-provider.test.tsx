@@ -16,7 +16,10 @@ import {
 } from "@barrelsgd/ui/lib/analytics-runtime";
 import { writeBrowserCookie } from "@barrelsgd/ui/lib/browser-cookie";
 import { CONSENT_COOKIE, serializeConsent } from "@barrelsgd/ui/lib/consent";
-import { readConsent } from "@barrelsgd/ui/lib/consent-store";
+import {
+  forgetDeclineInMemory,
+  readConsent,
+} from "@barrelsgd/ui/lib/consent-store";
 import {
   act,
   cleanup,
@@ -82,6 +85,7 @@ function show() {
 }
 beforeEach(() => {
   stopAnalytics();
+  forgetDeclineInMemory();
   localStorage.clear();
   writeBrowserCookie("_ga=; Max-Age=0");
   writeBrowserCookie(`${CONSENT_COOKIE}=; Max-Age=0; Path=/`);
@@ -393,4 +397,51 @@ it("does not start again on the next page after a Decline elsewhere", async () =
   await waitFor(() => expect(screen.getByText("Content")).toBeTruthy());
   expect(posthog.init).toHaveBeenCalledTimes(1);
   expect(document.getElementById("optional-google-analytics")).toBeNull();
+});
+
+it("stops the collectors on Decline even when the browser refuses to store the choice", async () => {
+  await showCollecting();
+  // Storage is full or blocked from here on: the stored Accept cannot be replaced.
+  const setItem = vi
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementation(() => {
+      throw new Error("blocked");
+    });
+  const writeCookie = Object.getOwnPropertyDescriptor(
+    Document.prototype,
+    "cookie"
+  )?.set;
+  const cookie = vi
+    .spyOn(document, "cookie", "set")
+    .mockImplementation((value) => {
+      if (value.startsWith(`${CONSENT_COOKIE}=`)) throw new Error("blocked");
+      // Every other cookie write (the collectors' clean-up) goes through.
+      writeCookie?.call(document, value);
+    });
+  openChoices();
+  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+  setItem.mockRestore();
+  cookie.mockRestore();
+  // The stored record still says Accept; the Decline holds for this page.
+  expect(localStorage.getItem(CONSENT_KEY)).toContain('"accepted"');
+  expectCollectorsStopped();
+});
+
+it("writes no consent cookie on Elections, which sets no cookie of its own", () => {
+  show();
+  openChoices();
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+  expect(readConsent()).toBe("accepted");
+  expect(document.cookie).not.toContain(CONSENT_COOKIE);
+  expect(localStorage.getItem(CONSENT_KEY)).not.toBeNull();
+  cleanup();
+  // Another public app does write the shared cookie.
+  render(
+    <PostHogProvider app="signal">
+      <PrivacyChoicesButton />
+    </PostHogProvider>
+  );
+  openChoices();
+  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+  expect(document.cookie).toContain(`${CONSENT_COOKIE}=`);
 });

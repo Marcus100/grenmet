@@ -131,7 +131,11 @@ Storage: the choice lasts 183 days. On the Next.js apps under `*.barrels.gd` it 
 (`barrels_consent` on `.barrels.gd`; staging sites share `barrels_consent_staging` on
 `.staging.barrels.gd`; any other host keeps a host-only cookie) plus the site's local key as a fallback.
 The cookie holds the version, the choice and the time it was made, nothing else. The rules are
-`packages/ui/src/lib/consent.ts`.
+`packages/ui/src/lib/consent.ts`. Elections writes no cookie (its rule: no cookies of its own): a choice
+made there is kept in its local key only and so is not carried to other sites, while a choice made on
+another Barrels site is still read there. A Decline stops the collectors and clears their identifiers at
+once on the page where it is made, even when the browser refuses to store it; an Accept that cannot be
+stored does not count.
 
 Browser signals: Global Privacy Control and Do Not Track (`navigator.doNotTrack` of `1` or `yes`,
 `window.doNotTrack`, `navigator.msDoNotTrack`) count as Decline. The prompt does not ask, and nothing is

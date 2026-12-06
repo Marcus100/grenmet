@@ -6,6 +6,7 @@
 import { writeBrowserCookie } from "./browser-cookie";
 import {
   CONSENT_LOCAL_KEY,
+  CONSENT_MAX_AGE_MS,
   type ConsentChoice,
   type ConsentRecord,
   consentCookie,
@@ -37,6 +38,19 @@ export function browserOptOut(): boolean {
   });
 }
 
+/**
+ * A Decline made on this page, kept in memory for the page's life. Storage
+ * can refuse the write (cookies blocked, storage full or disabled); the
+ * person's Decline must hold all the same, so collection stops at once. An
+ * Accept is never kept this way: one that cannot be stored does not count.
+ */
+let declinedHere: ConsentRecord | null = null;
+
+/** Forgets the in-memory Decline. For tests, which share one module. */
+export function forgetDeclineInMemory(): void {
+  declinedHere = null;
+}
+
 function readLocal(): string | null {
   try {
     return localStorage.getItem(CONSENT_LOCAL_KEY);
@@ -49,16 +63,23 @@ function readLocal(): string | null {
 export function readSavedConsent(now = Date.now()): ConsentChoice | null {
   // Outside a page (server render, node tests) only the local key can exist.
   const page = typeof document !== "undefined";
-  return (
-    resolveConsent(
-      {
-        cookies: page ? document.cookie : "",
-        hostname: page ? location.hostname : "",
-        local: readLocal(),
-      },
-      now
-    )?.choice ?? null
+  const stored = resolveConsent(
+    {
+      cookies: page ? document.cookie : "",
+      hostname: page ? location.hostname : "",
+      local: readLocal(),
+    },
+    now
   );
+  // A Decline made here stands for its six months unless a later choice was
+  // stored after it.
+  if (
+    declinedHere &&
+    now < declinedHere.decidedAt + CONSENT_MAX_AGE_MS &&
+    !(stored && stored.decidedAt > declinedHere.decidedAt)
+  )
+    return "declined";
+  return stored?.choice ?? null;
 }
 
 /** What collection must obey: a browser signal always reads as Decline. */
@@ -66,20 +87,37 @@ export function readConsent(now = Date.now()): ConsentChoice | null {
   return effectiveConsent(readSavedConsent(now), browserOptOut());
 }
 
+export interface SaveConsentOptions {
+  /**
+   * False on a site that must set no cookie of its own (Elections): the
+   * choice is kept in this site's local key only.
+   */
+  readonly cookie?: boolean;
+}
+
 /**
  * Saves the choice for every Barrels site (cookie) and for this site (local
- * key), then tells this window. Returns the choice now in force. With a
- * browser signal nothing is stored: the signal already decides, and a record
- * written for the person would outlive the signal they can switch off.
+ * key), then tells this window, so listeners stop or start collection at
+ * once. Returns the choice now in force. A Decline holds for this page even
+ * when neither write succeeds. With a browser signal nothing is stored: the
+ * signal already decides, and a record written for the person would outlive
+ * the signal they can switch off.
  */
 export function saveConsent(
   choice: ConsentChoice,
-  now = Date.now()
+  now = Date.now(),
+  options: SaveConsentOptions = {}
 ): ConsentChoice {
-  if (browserOptOut()) return "declined";
+  if (browserOptOut()) {
+    // Listeners still hear about it: nothing optional may keep running.
+    window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
+    return "declined";
+  }
   const record: ConsentRecord = { choice, decidedAt: now };
+  declinedHere = choice === "declined" ? record : null;
   try {
-    writeBrowserCookie(consentCookie(record, location, now));
+    if (options.cookie !== false)
+      writeBrowserCookie(consentCookie(record, location, now));
   } catch {
     /* Cookies unavailable: the local key still holds the choice. */
   }

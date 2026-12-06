@@ -55,7 +55,7 @@ Elections is a static export (`output: "export"`, `out/`) for Cloudflare Pages; 
   `src/lib/nav.ts`.
 - Readability: 18px reading text, 16px supporting prose/controls/tables, 14px minimum short labels; never shrink source notes to establish hierarchy. Keep chart labels legible in a local scroll viewport and check 375px plus enlarged text.
 - Tests: `pnpm vitest run` from this directory.
-- **No sign-in and no server-side session.** Elections is a plain public site: no account button, no `/auth/*` routes, no cookies, no per-user storage. Keep it that way so the site can move from Vercel to Cloudflare Pages. Do not add per-user features without an owner decision. Hosting: `docs/web/elections-deployment.md`.
+- **No sign-in and no server-side session.** Elections is a plain public site: no account button, no `/auth/*` routes, no cookies, no per-user storage (the one exception: the privacy prompt keeps the visitor's analytics choice in `localStorage` and writes no cookie here, `LOCAL_ONLY_APPS` in `packages/ui/src/components/posthog-provider.tsx`; Google Analytics sets its own cookies only after Accept). Keep it that way so the site can move from Vercel to Cloudflare Pages. Do not add per-user features without an owner decision. Hosting: `docs/web/elections-deployment.md`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
