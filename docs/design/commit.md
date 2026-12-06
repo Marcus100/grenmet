@@ -14,7 +14,7 @@ holds the intro and links; the timeline of posts scrolls beside it on desktop
 and below it on mobile. Posts read in the `.typography` styles
 (`src/styles/typography.css`) in light or dark mode, chosen by the toggle in
 the top right. Each post shows its date on the timeline and a `v<release>`
-badge. Display face Mona Sans, body Inter.
+badge. Display face Commit Display, a cut of Mona Sans, body Inter.
 
 The palette is Tailwind's default `gray` and `sky` scales, restated as hex in
 `src/styles/tailwind.css`; no `--gm-*` or GMS tokens, and no new tokens without

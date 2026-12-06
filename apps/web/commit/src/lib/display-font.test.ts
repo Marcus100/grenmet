@@ -16,6 +16,14 @@ const font = readFontFacts(fontFile);
 
 const MAX_FONT_BYTES = 45_000;
 const WHITESPACE = /\s/u;
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
+// A line comment, but not the "//" in a URL such as https://.
+const LINE_COMMENT = /(^|[^:"'`])\/\/.*$/gmu;
+const SOURCE_FILE = /\.tsx?$/u;
+const TEST_FILE = /\.test\.tsx?$/u;
+const NAME_TYPOGRAPHIC_FAMILY = 16;
+const NAME_FAMILY = 1;
+const NAME_LICENCE = 13;
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -23,8 +31,16 @@ function sourceFiles(directory: string): string[] {
     if (entry.isDirectory()) {
       return sourceFiles(full);
     }
-    return entry.name.endsWith(".tsx") ? [full] : [];
+    // Metadata and feed text live in .ts files too; tests are not rendered.
+    const rendered =
+      SOURCE_FILE.test(entry.name) && !TEST_FILE.test(entry.name);
+    return rendered ? [full] : [];
   });
+}
+
+/** Source text without comments, so a comment's character does not count as rendered. */
+function withoutComments(text: string): string {
+  return text.replace(BLOCK_COMMENT, " ").replace(LINE_COMMENT, "$1");
 }
 
 function missingCharacters(text: string): string[] {
@@ -43,6 +59,22 @@ function missingCharacters(text: string): string[] {
 describe("display font", () => {
   it("stays under the 45 KB budget", () => {
     expect(fontFile.byteLength).toBeLessThan(MAX_FONT_BYTES);
+  });
+
+  it("is named Commit Display, with no Mona Sans name except the licence notice", () => {
+    expect(font.names.get(NAME_TYPOGRAPHIC_FAMILY)).toBe("Commit Display");
+    expect(font.names.get(NAME_FAMILY)?.startsWith("Commit Display")).toBe(
+      true
+    );
+    for (const [id, value] of font.names) {
+      if (id !== NAME_LICENCE) {
+        expect(value, `name ID ${id}`).not.toContain("Mona Sans");
+      }
+    }
+  });
+
+  it("carries the licence notice in name ID 13", () => {
+    expect(font.names.get(NAME_LICENCE)).toContain("SIL Open Font License");
   });
 
   it("varies by weight only", () => {
@@ -66,7 +98,9 @@ describe("display font", () => {
   it("covers every character used in the interface", () => {
     const files = sourceFiles(source);
     expect(files.length).toBeGreaterThan(0);
-    const text = files.map((file) => readFileSync(file, "utf8")).join("\n");
+    const text = files
+      .map((file) => withoutComments(readFileSync(file, "utf8")))
+      .join("\n");
     expect(missingCharacters(text)).toEqual([]);
   });
 
