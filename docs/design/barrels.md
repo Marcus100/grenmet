@@ -47,9 +47,52 @@ white mark inside the maskable safe zone. **Open:** the mark still needs a
 careful final redraw and a check that no similar mark is in use in Grenada or
 the region; treat the current files as working drafts until then.
 
-**Layout today.** barrels.gd is the Barrels app store (layout C, #2475). The
-header carries the lockup, a search link, Work with us, Contact and Sign in
-(Account). The home page has a search field, one featured card (Weather, "Know
+**Store home (#2701).** barrels.gd is the Barrels app store (layout C, #2475),
+built to the phone, tablet and desktop pattern of the Google Play and Apple
+App Store web stores. The structure is taken, not their brand, colours, icons
+or wording. The header carries the lockup, a search link, Work with us, Contact
+and Sign in (Account). Below the page name and search field, a store nav lists
+the sections (Featured, For you, For your business, Weather service, Available
+now, Coming soon) and the catalogue categories. On desktop (64 rem and up) the
+nav is a left rail that stays in view; on phones and tablets it is one row of
+links that scrolls sideways. The content then holds, in order:
+
+- **Featured:** one card per live app with an address, weather first, in a row
+  that scrolls sideways (about 85% of the width on phones, two cards on tablets,
+  three on desktop). Previous and Next buttons are added by the script and
+  scroll one card; nothing advances on its own. Each card shows the app's name,
+  its category (or the weather headline) and its one line, and Open or Install.
+- **Shelves:** "For you" (live apps for people), "For your business" (live apps
+  for businesses) and "From Grenada's weather service" (the weather category).
+  A phone shelf is a row of tiles that scrolls sideways; a tablet shelf is four
+  across; desktop wraps into a grid of about six across. Each tile is the app's
+  colour square, its name, its one line and Open or Install. An app with no
+  address is drawn as text with no action. An empty shelf keeps its heading and
+  says "Nothing here yet".
+- **Available now:** the listing. Every live app appears here exactly once,
+  grouped by category as rows; two groups side by side on desktop.
+- **Coming soon:** every coming-soon app once, grouped by category, as a card
+  with "Notify me" (unchanged from #2495, including the bot check).
+- Then "Put your business on Barrels" and the newsletter.
+
+The shelves and the featured strip may repeat an app that is in the listing;
+the listing is the one place each app is counted. Search filters all of them
+and reports the count of listed apps only. Scroll areas are plain lists of real
+links: they scroll with the mouse, the touch and the keyboard (Tab moves through
+the links and brings each into view), and nothing hijacks the wheel or keys.
+Reduced motion turns off the smooth scroll of the buttons. The phone header and
+cookie card from #2694 are unchanged. The bottom tab bar and the top menu of the
+store pattern are not built yet: the store nav covers the same jobs. The weather
+card on the home page (ADR-0072) waits for the written agreement in #2552; the
+weather app is a link, as the owner asked.
+
+Words: the action on a phone app is "Install" (it is added to the home screen),
+and on a website "Open". No new colours: the store uses the Barrels lane tokens
+in `brand.css` and the shared spacing and type scale. No new tokens.
+
+**Layout before #2701.** barrels.gd is the Barrels app store (layout C, #2475).
+The header carries the lockup, a search link, Work with us, Contact and Sign in
+(Account). The home page had a search field, one featured card (Weather, "Know
 before you step outside"), "Available now" as rows (app tile, name, summary,
 Open; Get for a phone app) in a two-column grid on desktop, "Coming soon" as
 mist cards with an outline "Notify me", a "Put your business on Barrels" panel
