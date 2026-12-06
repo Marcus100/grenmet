@@ -29,10 +29,11 @@ const read = (path: string) => readFileSync(join(APP_DIR, path), "utf8");
 
 // Before Sentry was deferred (#2745) the home page was 306,105 bytes gzipped
 // and a business page 343,871. A budget may be tightened, never raised past
-// these ceilings, which keep at least 50 KB of that saving.
+// these ceilings, which keep at least 50 KB of that saving (after: 243,294
+// and 281,060 in the image build).
 const BUDGET_CEILINGS: Record<string, number> = {
-  "/": 254_000,
-  "/[slug]": 292_000,
+  "/": 250_000,
+  "/[slug]": 289_000,
 };
 
 describe("the first-page JavaScript check", () => {
