@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const GHCR_BASE_IMAGE = /image: ghcr\.io\/marcus100\/base\//u;
@@ -643,4 +643,23 @@ test("an automatic rollback carries the failed commit and core.sh refuses a stal
   assert.ok(
     core.slice(guard).includes("this rollback is stale and was not applied")
   );
+});
+
+const TOP_LEVEL_PERMISSIONS = /^permissions:/mu;
+
+test("every workflow declares top-level permissions (#2372)", () => {
+  const names = readdirSync(new URL("../../.github/workflows/", import.meta.url))
+    .filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"));
+  assert.ok(names.length > 0);
+  const missing = names.filter(
+    (name) => !TOP_LEVEL_PERMISSIONS.test(readWorkflow(name))
+  );
+  assert.deepEqual(missing, [], "add a least-privilege permissions: block");
+});
+
+test("environment drift check fails, never skips, without its token (#2372)", () => {
+  const workflow = readWorkflow("environment-settings-drift.yml");
+  assert.match(workflow, /check-environment-settings\.mjs --require-token/u);
+  assert.doesNotMatch(workflow, /exit 0/u);
+  assert.doesNotMatch(workflow, /skipping/u);
 });
