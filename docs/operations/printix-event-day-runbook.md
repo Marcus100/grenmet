@@ -136,12 +136,16 @@ gh run list --repo Marcus100/grenmet --workflow=pipeline-prod.yml --limit 5
 
   The run summary lists the image digests it deployed.
 
-- **Redeploy** (command shape; fill every value from the run summary):
+- **Redeploy** (command shape; fill every value from the run summary. The workflow ref must be the
+  last good `v*` release tag, and `image_tag` is `sha-` plus the full 40-character commit.
+  The one source of truth is "Rollback by digest" in the
+  [release runbook](release-runbook.md#rollback--redeploy); check it before you run this):
 
 ```bash
 gh workflow run deploy.yml --repo Marcus100/grenmet \
+  --ref v<x.y.z-of-last-good-release> \
   -f environment=production \
-  -f image_tag=production-sha-<commit-of-last-good-release> \
+  -f image_tag=sha-<full-40-char-sha-of-last-good-release> \
   -f image_digests='<digest list from the promotion run summary>'
 ```
 
