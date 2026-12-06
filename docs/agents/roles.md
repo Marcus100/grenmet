@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-01 (builder role, Codex PR review script)
+**Last updated:** 2026-12-06 (model and effort per role, escalation, hand-back format; #2761, #2763)
 
 Agents merge PRs into `dev` (owner, 21 Nov 2026; 3 Dec 2026: "I want the agent
 to merge as much as possible to dev"), with one exception. The agent-rules files
@@ -49,25 +49,39 @@ skill (`.claude/skills/team-roles`, which Codex reads as `.agents/skills`):
 
 ## The team
 
-| Role | Does | Edits files | Model |
-| --- | --- | --- | --- |
-| `planner` | Product manager and analyst: spec, acceptance criteria, thin slices, open questions | No | opus |
-| `architect` | Design options, trade-offs, blast radius, ADR advice | No | opus |
-| `api-engineer` | FastAPI routes, services, migrations, OpenAPI and client sync, with tests | Yes | haiku |
-| `web-engineer` | Next.js pages and components against the design lane spec and generated client | Yes | haiku |
-| `qa-engineer` | Failing tests first, edge cases, regression and contract tests | Test files only | haiku |
-| `code-reviewer` | Fresh-context review of a diff: correctness, contract, tests, rules | No | sonnet |
-| `security-reviewer` | Auth, permissions, data exposure, supply chain, migrations | No | sonnet |
-| `builder` | One task end to end in its own worktree, from failing test to an open PR, under the shared-machine hard rules | Yes | inherit |
+| Role | Does | Edits files | Model | Effort |
+| --- | --- | --- | --- | --- |
+| `planner` | Product manager and analyst: spec, acceptance criteria, thin slices, open questions | No | opus | medium |
+| `architect` | Design options, trade-offs, blast radius, ADR advice | No | opus | high |
+| `api-engineer` | FastAPI routes, services, migrations, OpenAPI and client sync, with tests | Yes | sonnet | medium |
+| `web-engineer` | Next.js pages and components against the design lane spec and generated client | Yes | haiku | medium |
+| `qa-engineer` | Failing tests first, edge cases, regression and contract tests | Test files only | haiku | medium |
+| `code-reviewer` | Fresh-context review of a diff: correctness, contract, tests, rules | No | sonnet | medium |
+| `security-reviewer` | Auth, permissions, data exposure, supply chain, migrations | No | opus | high |
+| `builder` | One task end to end in its own worktree, from failing test to an open PR, under the shared-machine hard rules | Yes | sonnet | medium |
 
 An orchestrating session hands each builder `.claude/agents/builder.md` as its brief, so the hard rules live in the repository, not in a scratch file.
 
-The model column is a cost and quality preference, not a benchmark result.
-Planning and review use the stronger model because a wrong plan or a missed
-defect costs more than the tokens. Change it in the agent file's frontmatter.
-The routing preference sends Python to Codex Luna, but `api-engineer` stays on
-Claude haiku: Claude does the building and Codex the reviewing, so the brief's
-model is the one that runs.
+### Choosing the model
+
+The role sets the model and effort in its brief's frontmatter, so nobody switches by hand; `scripts/guardrails/agent-roles.test.mjs` checks that this table and the briefs agree and that no brief uses `inherit` (a builder on `inherit` ran on the orchestrator's most expensive model, 5 Dec 2026). The rule (owner, 24 Oct 2026, kept 6 Dec 2026): Haiku for web work, Sonnet for Python, database and general building, Opus for design and security review. Code review stays on Sonnet; the cross-family second opinion is Codex. Sources and the full reasoning: #2752.
+
+Raise the tier, never lower it, by passing `model` or `effort` when the orchestrator starts the agent:
+
+- `risk:high` work (auth, money, migrations, security headers): pass both `model: opus` and `effort: high` to the building role; one without the other is not enough.
+- The failure budget in `AGENTS.md` still counts every attempt on the same error, whatever the tier: at most two. When the first attempt fails, the second may run one tier up (Haiku → Sonnet → Opus, `medium` → `high`). After the second failure, stop and report to the owner; escalating never buys extra attempts.
+- Mechanical work with a `size:S` label (renames, doc fixes, dependency bumps, log reading) may run on Haiku at `low`, never when the issue is also `risk:high`.
+- The orchestrating session is the owner's choice: Opus or Fable for planning and deciding, Sonnet for directing routine work.
+
+Record the model each run used in its run record ([run-records.md](run-records.md)); the effort joins it when run records gain that field (#2767). Then the routing is judged by cost per merged PR and first-pass review rate rather than preference.
+
+### Hand-back format
+
+The orchestrator keeps every report in its context for the rest of the session, so reports are short and fixed; detail goes on the PR or issue.
+
+- **Builders and engineers** (at most 200 words): `PR` number, full head sha and base · `Result` in one line with the numbers that matter · `Files` changed (count and main paths) · `Tests` run with the commands and pass and fail counts · `Risks and unverified` · `Blockers` (or none) · `Worktree`: dependencies installed or not. These cover what the `team-roles` skill checks before accepting a hand-back.
+- **Reviewers** (at most 300 words): `Verdict` (no blocking findings / blocking findings; security: no open findings / open findings) · `Findings` ranked, each with `file:line`, the scenario and the fix · `Not checked`.
+- **Planner and architect**: the document asked for, then `Open questions`.
 
 ## Handoffs
 

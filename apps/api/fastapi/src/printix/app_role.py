@@ -8,11 +8,18 @@ person's Printix sessions end with it, only when a change ended that access and 
 is left anywhere. A role given by hand to someone who never held access is not
 touched by an unrelated change.
 
-This module is a leaf: it imports only models, so ``organisations`` (member removal,
-demotion, grant revoke, entitlement switch) and ``printix.onboarding`` can both call
-it without an import cycle. Callers that change access in one organisation take
-``holders_of`` before the change and call ``release_lost`` after it, inside the same
-transaction and after the roster lock. Functions flush; the caller commits."""
+This module is a leaf: it imports only models and the audit service, so
+``organisations`` (member removal, demotion, grant revoke, entitlement switch) and
+``printix.onboarding`` can both call it without an import cycle. Callers that change
+access in one organisation take ``holders_of`` before the change and call
+``release_lost`` after it, inside the same transaction and after the roster lock.
+Functions flush; the caller commits.
+
+``release_lost`` writes one ``printix_role_removed`` audit entry per person who lost
+the role, in the caller's transaction and under the caller's actor (#2699): the
+callers' own entries record the membership, grant or entitlement change, not the
+role link. ``printix.onboarding`` calls ``drop_role_if_unneeded`` directly and records
+the change in its own ``printix_access`` entry."""
 
 import logging
 import uuid
@@ -21,6 +28,7 @@ from collections.abc import Collection
 from sqlalchemy import ColumnElement, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit import service as audit_service
 from src.auth import eligibility
 from src.auth.models import Role, User, UserRoleLink
 from src.auth.models import Session as LoginSession
@@ -40,6 +48,8 @@ APP_KEY = "printix"
 APP_ROLE = "printix-member"
 BUNDLE_KEYS = frozenset({"printix-gate-lead", "printix-organiser"})
 POWER_ROLES = (MembershipRole.OWNER.value, MembershipRole.ADMIN.value)
+#: Audit record type of a sign-in role removal; the record id is the person's id.
+AUDIT_RECORD_TYPE = "user_role"
 
 
 def _holds_access_clause() -> ColumnElement[bool]:
@@ -95,21 +105,37 @@ async def release_lost(
     """After a change in ``organisation_id``: take ``printix-member`` from everyone who
     held access there before (``holders_of``) and does not now, and holds none
     elsewhere. Unrelated holders are neither locked nor queried. Returns how many
-    people lost the role."""
+    people lost the role. Each removal is audited under the organisation whose change
+    caused it, attributed to the actor the caller set on the session."""
     lost = set(holders_before) - await holders_of(session, organisation_id)
-    return await release_users(session, lost)
+    released = await release_users(session, lost)
+    for user_id in released:
+        await audit_service.record_change(
+            session,
+            entity_type="platform_organisation",
+            entity_id=organisation_id,
+            record_type=AUDIT_RECORD_TYPE,
+            record_id=str(user_id),
+            action="printix_role_removed",
+            changes={"role": (APP_ROLE, None), "target_user_id": (None, str(user_id))},
+            organisation_id=organisation_id,
+        )
+    return len(released)
 
 
-async def release_users(session: AsyncSession, user_ids: Collection[uuid.UUID]) -> int:
-    """``drop_role_if_unneeded`` for each person in id order (one role-id lookup)."""
+async def release_users(
+    session: AsyncSession, user_ids: Collection[uuid.UUID]
+) -> list[uuid.UUID]:
+    """``drop_role_if_unneeded`` for each person in id order (one role-id lookup).
+    Returns the people who lost the role."""
     if not user_ids:
-        return 0
+        return []
     role_id = await _role_id(session)
-    removed = 0
-    for user_id in sorted(user_ids):
-        if await drop_role_if_unneeded(session, user_id, role_id=role_id):
-            removed += 1
-    return removed
+    return [
+        user_id
+        for user_id in sorted(user_ids)
+        if await drop_role_if_unneeded(session, user_id, role_id=role_id)
+    ]
 
 
 async def _role_id(session: AsyncSession) -> uuid.UUID:

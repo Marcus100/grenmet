@@ -8,6 +8,9 @@
 // so observation keys, titles, bodies and grouping are identical and the existing
 // issues (#644 to #648) open, update and close by their markers. A missing,
 // stale or incomplete half is a coverage gap; an unknown result never closes.
+// The one exception is a half that reports a source as not applicable where
+// audit-daily.mjs allows it (backups on staging, issue #648): it does not block
+// the other environment's result, and production can never be skipped.
 //
 // Dead-man's switch: every collect job that starts uploads a file, either a
 // disabled marker or its receipt (a placeholder with no sources until the
@@ -25,6 +28,7 @@ import {
   aggregateReceipt,
   DAILY_ROOT_CAUSES,
   DAILY_SOURCES,
+  mayBeNotApplicable,
 } from "./audit-daily.mjs";
 import { publishObservations } from "./audit-report.mjs";
 
@@ -103,11 +107,32 @@ function completeEntry(item) {
   );
 }
 
-export function mergedReceipt(source, halves) {
-  const entries = ENVIRONMENTS.map(
-    (environment) => halves[environment]?.sources?.[source]
+// Exactly what the collector writes for a source it deliberately skips; any
+// other shape (a count, `complete: true`, a non-boolean) is an incomplete half.
+function notApplicableEntry(source, environment, item) {
+  return (
+    item?.notApplicable === true &&
+    item.complete === false &&
+    item.failures === undefined &&
+    mayBeNotApplicable(source, environment)
   );
-  if (!entries.every(completeEntry)) return { source, complete: false };
+}
+
+export function mergedReceipt(source, halves) {
+  const entries = ENVIRONMENTS.map((environment) => {
+    const item = halves[environment]?.sources?.[source];
+    if (completeEntry(item) && item.notApplicable === undefined)
+      return { failures: item.failures };
+    return notApplicableEntry(source, environment, item)
+      ? { notApplicable: true }
+      : null;
+  });
+  // Every half must be a count or an allowed skip, and one must be a count.
+  if (
+    entries.includes(null) ||
+    !entries.some((entry) => entry.failures !== undefined)
+  )
+    return { source, complete: false };
   const observedAt = ENVIRONMENTS.map((environment) =>
     Date.parse(halves[environment].observedAt)
   ).reduce((oldest, value) => Math.min(oldest, value));
@@ -117,10 +142,7 @@ export function mergedReceipt(source, halves) {
     observedAt: new Date(observedAt).toISOString(),
     ...(source === "sentry" ? { via: "sentry-api" } : {}),
     environments: Object.fromEntries(
-      ENVIRONMENTS.map((environment, index) => [
-        environment,
-        { failures: entries[index].failures },
-      ])
+      ENVIRONMENTS.map((environment, index) => [environment, entries[index]])
     ),
   };
 }

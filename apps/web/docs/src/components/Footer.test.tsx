@@ -6,8 +6,8 @@ const HELP_TAP_BOX = /min-h-11[^>]*href="\/errors"/u;
 const SUPPORT_TAP_BOX = /min-h-11[^>]*href="mailto:support@barrels\.gd"/u;
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
-vi.mock("@barrelsgd/ui/components/posthog-provider", () => ({
-  CookieSettingsButton: () => null,
+vi.mock("@barrelsgd/ui/components/consent-prompt", () => ({
+  PrivacyChoicesButton: () => null,
 }));
 
 describe("docs Footer", () => {

@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { describe, expect, it } from "vitest";
 import AccessLoading from "@/app/access/loading";
+import AppsLoading from "@/app/apps/loading";
 import BookingsLoading from "@/app/bookings/loading";
 import OrganisationRewardsLoading from "@/app/organisations/[organisationId]/rewards/loading";
 import VenueCodeLoading from "@/app/organisations/[organisationId]/rewards/venues/[venueId]/code/loading";
@@ -44,6 +45,7 @@ const CASES: readonly [string, ComponentType, string, string][] = [
   ],
   ["rewards", RewardsLoading, "Rewards", "Rewards"],
   ["access", AccessLoading, "Access", "Access"],
+  ["apps", AppsLoading, "Apps", "Apps"],
   ["profile", PersonalInfoLoading, "Personal info", "Personal info"],
 ];
 

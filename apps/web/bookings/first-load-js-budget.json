@@ -1,0 +1,22 @@
+{
+  "routes": {
+    "/": {
+      "maxGzipBytes": 250000,
+      "mustNotContain": [
+        {
+          "marker": "sentry.javascript.",
+          "reason": "the Sentry SDK must load after the page is usable; import it only through src/lib/client-error-monitor.ts"
+        }
+      ]
+    },
+    "/[slug]": {
+      "maxGzipBytes": 289000,
+      "mustNotContain": [
+        {
+          "marker": "sentry.javascript.",
+          "reason": "the Sentry SDK must load after the page is usable; import it only through src/lib/client-error-monitor.ts"
+        }
+      ]
+    }
+  }
+}

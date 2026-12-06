@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-05
 
 This document is the human-readable reference for supported environment variables
 in the Grenmet monorepo: what each variable does, where it is supplied, and which
@@ -50,7 +50,8 @@ and eleven public settings are read when the app runs, not when the image is bui
   gaa-admin) must let `/runtime-env.js` through.
 - **Exceptions.** Elections (Cloudflare Pages) is not part of the shared images and keeps
   build-time settings. `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` are
-  run-time for bookings, events and account (#2637), served through `/runtime-env.js`.
+  run-time for bookings, events, account and Signal (#2637), served through
+  `/runtime-env.js`.
   `scripts/guardrails/runtime-env.test.mjs` lists the apps that must serve the
   script and the one exception.
 - **Still build-time.** Pages prerendered at build keep the build's site address in
@@ -88,8 +89,9 @@ text are never sent.
   other public settings. Deployment wiring (passing them to the web containers
   in `infra/docker/docker-compose.deploy.yml` and the GitHub environment) is a
   separate change; until it lands they are unset and nothing is sent.
-- GA4 and the consent-gated PostHog provider on public sites are separate and
-  unchanged. Set the key only in production. Staging and previews must stay
+- GA4 and the consent-gated PostHog provider on public sites are separate. The
+  provider reads `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` at run
+  time and starts only after a visitor accepts, on production hosts (#2637). Set the key only in production. Staging and previews must stay
   without it, as the production-only browser analytics policy requires (see
   `docs/operations/analytics-monitoring.md`).
 
@@ -211,7 +213,7 @@ the API image and the local source mount contain the same migration assets.
 | `PROJECT_NAME` | Human-readable title shown in API docs |
 | `FRONTEND_HOST` | Client origin used in CORS and emails |
 | `API_V1_STR` | API version prefix (default: `/api/v1`) |
-| `BACKEND_CORS_ORIGINS` | Comma-separated or JSON array of allowed origins. The static Barrels site calls the API from the browser (contact and newsletter forms), so production lists `https://barrels.gd` and `https://www.barrels.gd`, and the Printix scanner (`https://scan.barrels.gd`) is listed too. Staging has no Barrels site origin yet; add one when it exists |
+| `BACKEND_CORS_ORIGINS` | Comma-separated or JSON array of allowed origins. The static Barrels site calls the API from the browser (contact and newsletter forms), so production lists `https://barrels.gd` and `https://www.barrels.gd`, and the Printix scanner (`https://scan.barrels.gd`) is listed too. The browser-only apps (Printix, Shop Keeper, Salesbus) are listed per environment in `infra/docker/production.env` and `infra/docker/staging.env`: each file names its own hosts and never the other environment's (`tests/test_browser_app_cors.py`). Origins are exact; a `*.pages.dev` preview address is never listed. Staging has no Barrels site origin yet; add one when it exists |
 | `SECRET_KEY` | JWT signing secret — generate with `openssl rand -base64 32` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Legacy bearer-token lifetime in minutes (default: `60`) |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | Cookie-session access-token lifetime (default: `15`) |
@@ -307,7 +309,7 @@ the API image and the local source mount contain the same migration assets.
 | `BOOKINGS_SELF_SIGNUP_ENABLED` | API: businesses sign themselves up on Bookings (`/studio/signup`, ADR-0066, `src/bookings/signup.py`; default `false`, sign-up then answers 404 and the Studio shows the set-up offer). Deployed: set the GitHub environment **variable** of the same name to `true` (empty or unset is `false`; anything else fails the deploy preflight); the deploy passes it to the `api` service only. Switch on in staging first. |
 | `TURNSTILE_EMERGENCY_OFF` | API and deploy, production emergency switch (#2665). Production (`ENVIRONMENT=production`) must run with `TURNSTILE_ENABLED` `true` (render-env.py accepts `true` or `false` in any case and with stray spaces and writes it back in lowercase; `1`, `yes` or a typo is refused) and both `TURNSTILE_SECRET_KEY` and `AUTH_TURNSTILE_SECRET_KEY` set, checked twice: `scripts/production/render-env.py` refuses the deploy before any container is replaced (the message names the setting, never a value), and `GET /api/v1/utils/ready/` answers 503 `{"detail":"Not ready"}` (no setting named). The deploy-time requirement applies to every production render: a deploy, a rollback deploy and the database upgrade workflow (`postgres-major-upgrade.yml`); `TURNSTILE_EMERGENCY_OFF=true` is the way past it. Default `false` (unset or empty is `false`). `true` does one thing only: it lets production deploy and report ready without that requirement, for an emergency such as a Cloudflare widget fault. It does not switch any check off: forms stay checked while `TURNSTILE_ENABLED` is `true`, the sign-in code check stays on while `AUTH_TURNSTILE_SECRET_KEY` is set, and an enabled switch without its secret still fails readiness. To stop checking forms in an emergency, set `TURNSTILE_ENABLED=false` as well (and remove `AUTH_TURNSTILE_SECRET_KEY` for the sign-in code). While it is `true`: the deploy prints a warning, the API in production logs an error and sends a Sentry event on every start, and readiness adds `"bot_check": "emergency_off"` to its 200 answer. It never waives the test-key refusal: a Cloudflare Turnstile test key (`1x`, `2x` or `3x`, zeros, two capital letters) in any of the four production Turnstile keys is always refused, by render-env.py at deploy time (which names the setting) and, for the two secrets, by readiness ("Not ready") (#2635). Only the exact word `true` counts: render-env.py refuses any other value, and the API reads any other value as `false`. Staging and local have no requirement and ignore the switch. Remove the variable as soon as the emergency is over |
 | `EVENTS_TURNSTILE_ENABLED` | API: Cloudflare Turnstile on the Events ticket claim (`POST /api/v1/events/listings/{slug}/orders`, issue #2349, `src/turnstile.py`). Default `false`: no check. Separate from `TURNSTILE_ENABLED`, which never turns it on. `true`: a missing or rejected `turnstile_token` is 400 "Verification failed" before any stock is held, verified with `TURNSTILE_SECRET_KEY` (503 while that is unset); a replay of an order already started with the same `Idempotency-Key` is not checked again. Pairs with the events app's `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. Deployed: GitHub environment **variable** of the same name (empty or unset is `false`; anything else fails the deploy preflight), passed to the `api` service only. The owner turns it on only after confirming the Cloudflare site key's widget lists the events hostname (`events.barrels.gd` and the staging events host), or every claim is refused |
-| `EVENTS_TURNSTILE_HOSTNAMES` | API, optional: comma-separated hostnames an Events claim token may have been solved on. Default `events.barrels.gd,events.staging.barrels.gd`. While `EVENTS_TURNSTILE_ENABLED` is on, Cloudflare's answer must name one of them (`hostname`, compared without case); another host (a token solved on a different site that shares the platform key) or no hostname is 400 "Verification failed". Deployed: optional; empty keeps the default, and the deploy preflight refuses anything but lower-case hostnames. `deploy.yml` does not pass a GitHub variable for it yet, so the default applies |
+| `EVENTS_TURNSTILE_HOSTNAMES` | API, optional: comma-separated hostnames an Events claim token may have been solved on. Default `events.barrels.gd,events.staging.barrels.gd`. While `EVENTS_TURNSTILE_ENABLED` is on, Cloudflare's answer must name one of them (`hostname`, compared without case); another host (a token solved on a different site that shares the platform key) or no hostname is 400 "Verification failed". Outside production, while `TURNSTILE_SECRET_KEY` is one of Cloudflare's published test secrets, this rule is not applied, because Cloudflare answers a test secret with `hostname: example.com` whatever site showed the widget (#2721); production always applies it, and no setting switches it off. Deployed: optional; empty keeps the default, and the deploy preflight refuses anything but lower-case hostnames. `deploy.yml` does not pass a GitHub variable for it yet, so the default applies |
 | `NEWSLETTER_POSTS_FEED_URL` | JSON feed of CMS posts ticked "Include in newsletter" (unset: the digest has no posts). Deployed: fixed to the CMS's internal `http://web-cms:3006/api/public/newsletter` for the API (test send) and the worker |
 | `NEWSLETTER_BATCH_SIZE`, `NEWSLETTER_BATCH_INTERVAL_SECONDS` | Digest pacing: at most this many mails due per interval (50 per 60 seconds); defaults are used in deployment |
 | `APP_OPEN_BATCH_SIZE`, `APP_OPEN_SEND_SPACING_SECONDS` | "Now open" mail (#2495): rows claimed per worker step (25) and the gap between mails (0.5 seconds, about two a second) |
@@ -431,10 +433,10 @@ the table above. All are optional unless stated; empty counts as unset.
 | `NEXT_PUBLIC_POSTHOG_KEY` | Optional PostHog project key |
 | `NEXT_PUBLIC_POSTHOG_HOST` | PostHog ingest host |
 | `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` | Optional Cloudflare Turnstile site key for the emailed-code start step (sign-in and sign-up). Empty: no widget and no token (fine while the API has no `AUTH_TURNSTILE_SECRET_KEY`). Set: "Email me a code" and "Send a new code" wait for the check and send a fresh token each time. The password sign-in is unchanged. The auth app sends a Report-Only Content-Security-Policy that allows Turnstile, so no CSP change is needed |
-| `ACCOUNT_APP_URL` | Optional account app URL (`account.barrels.gd`, ADR-0057) read by the auth app. The old auth paths for the security, password, sessions, access, apps, rewards and tickets pages answer 308 to it, and the signed-in auth home sends the visitor here. The account app itself reads `ADMIN_APP_URL` (the "Open GAA Admin" link) and `EVENTS_APP_URL` (the Tickets empty-state link); unset, neither link is shown. Unset outside development, those paths fall back to the auth home rather than a guessed host |
+| `ACCOUNT_APP_URL` | Optional account app URL (`account.barrels.gd`, ADR-0057) read by the auth app. The old auth paths for the security, password, sessions, access, apps, rewards and tickets pages answer 308 to it, and the signed-in auth home sends the visitor here. The account app itself reads `EVENTS_APP_URL` (the Tickets empty-state link); unset, that link is not shown. Unset outside development, those paths fall back to the auth home rather than a guessed host |
 | `ACCOUNT_SSO_ENABLED` | Optional switch (auth app, not a secret): whether account sign-in is configured (#2307). The old auth account paths and the signed-in auth home send the visitor to `ACCOUNT_APP_URL` only when it is `true` (or `1`); otherwise the paths answer 503 and the visitor stays on auth. Unset or empty: on in development, off elsewhere; `false`/`0` forces it off. `docker-compose.deploy.yml` sets it to `true` only when `ACCOUNT_SSO_CLIENT_SECRET` is set (`${ACCOUNT_SSO_CLIENT_SECRET:+true}`), so no new deploy secret or `render-env.py` key is needed and auth never reads the secret |
 | `BARRELS_ADMIN_APP_URL` | Optional Barrels staff console URL for the account-page app links and the signed-out "sign in again" link |
-| `ADMIN_APP_URL` | Optional GAA Admin (GMS/GAA portal, `gms.*`) URL for the account-page app links and the "Edit in GAA Admin" profile button |
+| `ADMIN_APP_URL` | Optional GAA Admin (GMS/GAA portal, `gms.*`) URL for the account-page app links |
 | `MBIA_APP_URL` | Optional airport website URL for the account-page app links |
 | `GMS_APP_URL` | Optional GMS weather site URL for the account-page app links |
 | `DOCS_APP_URL` | Optional docs site URL for the account-page app links |
@@ -694,6 +696,16 @@ No runtime variables. The Pages build passes the Turnstile site key to `build.mj
 |---|---|
 | `VITE_API_URL` | Origin of the FastAPI service the scanner calls with its pairing secret. Build time: Vite writes `VITE_*` values into the browser bundle, so it is never a secret. `https` only, or `http` on `localhost`/`127.0.0.1` (`apps/pwa/printix/src/env.ts`); anything else, or unset, becomes empty and the scanner shows "not connected". Production build: `VITE_API_URL=https://api.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`. The example file sets the local API |
 
+### Shop Keeper and Salesbus (`apps/pwa/shopkeeper`, `apps/pwa/salesbus`, Cloudflare Pages)
+
+Static exports with no server and no secret. Each Pages project sets its values as build variables ([deployment guide](deployment.md#shop-keeper-and-salesbus-cloudflare-pages)); there is no committed example file.
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Origin of the FastAPI service the app calls. Build time: Next.js writes it into the browser bundle, so it is never a secret. `https` only, or `http` on `localhost`/`127.0.0.1` (`src/env.ts`); anything else, or unset, means "not connected" and the app calls nothing. Production projects: `https://api.barrels.gd`; staging projects: `https://api.staging.barrels.gd`. The last build step (`pwa-kit-pages-headers`) writes the same origin into `connect-src` of `out/_headers` |
+| `NODE_VERSION` | `24` in every Pages project (the build step needs Node 24.2 or later and fails loudly on older Node) |
+| `CF_PAGES`, `CF_PAGES_BRANCH` | Set by Cloudflare Pages, never by hand. With `CF_PAGES=1` the build step passes only branch `main` with exactly `https://api.barrels.gd` and branch `staging` with exactly `https://api.staging.barrels.gd`; a missing value, any other value (compared as text) and any other branch fail the build |
+
 ### Babydoll web (`apps/web/babydoll`, static)
 
 No environment variables. The site is a static export with no server code
@@ -867,7 +879,7 @@ configuration, not provider-side connectivity or successful delivery.
 bundles, so configure them in the build's GitHub environment and rebuild the image
 after changes. The exception is the eight settings listed in "Public settings at
 run time": the container supplies those, and a redeploy is
-enough. PostHog keys stay build-time. Never put Stripe secret keys, webhook secrets,
+enough. The PostHog key and host are among them (#2637). Never put Stripe secret keys, webhook secrets,
 Sentry upload tokens, or storage credentials in public variables.
 
 The September 2026 release audit found Sentry and Resend secret names in both
@@ -907,7 +919,10 @@ credentials into staging.
   `docker-compose.deploy.yml` passes them to the three apps at run time; staging
   hosts never send. `deploy.yml` passes both names to the render step (#2637), so a
   stored value takes effect on the next deploy; no build argument is needed. The public sites'
-  consent-gated PostHog reads the service catalogue, not these values.
+  consent-gated PostHog reads the same two run-time values on Events and Signal only
+  (their services receive both names; weather and MBIA wait for the owner's decision on a
+  separate project per client); an unset host means the US cloud. See
+  `docs/operations/analytics-monitoring.md`, "Consent-gated PostHog".
 - Stripe app subscriptions (ADR-0065): `BILLING_STRIPE_SECRET_KEY`,
   `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together (the deploy
   refuses a partial set or a malformed price map). `BILLING_STRIPE_PRICE_ID` and
@@ -989,9 +1004,8 @@ never a value).
 ### Observability activation
 
 Use separate staging and production projects for PostHog and Sentry. The browser
-Sentry DSN is read at run time (see Public settings at run time). The PostHog key
-is still embedded during the web image build: adding it requires rebuilding the
-images, not just restarting containers.
+Sentry DSN and the PostHog key are read at run time (see Public settings at run
+time): a stored value takes effect on the next deploy, without rebuilding images.
 PostHog remains disabled without its project key. Its shared provider disables
 session recording, autocapture and person profiles and sends only allowlisted
 page-section counts; preserve these controls when activating it.

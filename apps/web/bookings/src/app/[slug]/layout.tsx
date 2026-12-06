@@ -1,4 +1,5 @@
 import "../page-transitions.css";
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import {
   BARRELS_SUPPORT_EMAIL,
   BARRELS_SUPPORT_HREF,
@@ -41,6 +42,8 @@ export default function BusinessLayout({
           >
             Privacy policy
           </a>
+          {" · "}
+          <PrivacyChoicesButton className="text-foreground -my-3 inline-block cursor-pointer py-3 underline underline-offset-4" />
         </span>
       </footer>
     </div>

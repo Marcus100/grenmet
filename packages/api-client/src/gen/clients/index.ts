@@ -844,6 +844,7 @@ export { rewardsListMyTickets } from "./rewardsListMyTickets.js";
 export { rewardsListPrograms } from "./rewardsListPrograms.js";
 export { rewardsListReceivedGifts } from "./rewardsListReceivedGifts.js";
 export { rewardsListSentGifts } from "./rewardsListSentGifts.js";
+export { rewardsMySummary } from "./rewardsMySummary.js";
 export { rewardsOptInToLeaderboard } from "./rewardsOptInToLeaderboard.js";
 export { rewardsOrgAddTrailStop } from "./rewardsOrgAddTrailStop.js";
 export { rewardsOrgCreateAchievement } from "./rewardsOrgCreateAchievement.js";

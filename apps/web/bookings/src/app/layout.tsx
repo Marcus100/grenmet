@@ -1,4 +1,5 @@
 import "./globals.css";
+import { ConsentPrompt } from "@barrelsgd/ui/components/consent-prompt";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 
 import type { Metadata } from "next";
@@ -42,6 +43,8 @@ export default function RootLayout({
         <PublicEnvScript />
         <RootSkipLink />
         {children}
+        {/* Legal pages live on the Barrels site, not on this app. */}
+        <ConsentPrompt privacyHref="https://barrels.gd/privacy" />
       </body>
     </html>
   );

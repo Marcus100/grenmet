@@ -20,6 +20,17 @@ describe("AuthShell", () => {
     ).toHaveAttribute("href", "mailto:support@barrels.gd");
   });
 
+  it("offers the privacy choices on every page", () => {
+    render(
+      <AuthShell>
+        <p>Form</p>
+      </AuthShell>
+    );
+    expect(
+      screen.getByRole("button", { name: "Privacy choices" })
+    ).toBeInTheDocument();
+  });
+
   it("never lists other organisations' apps to a signed-out visitor", () => {
     render(
       <AuthShell>

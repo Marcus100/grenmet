@@ -139,6 +139,7 @@ async def send_email(session: AsyncSession, message: outbox.OutboxMessage) -> No
         session,
         row,
         attempts=message.attempts + 1,
+        source=EMAIL_SEND,
         from_name=message.payload.get("from_name"),
         reply_to=message.payload.get("reply_to"),
         # Each attempt logs a new row, so the outbox message is the stable id.
@@ -181,5 +182,7 @@ async def deliver_email(session: AsyncSession, message: outbox.OutboxMessage) ->
     # older worker's drain during a deploy): nothing to send.
     if row is None or row.status != OutboundEmailStatus.PENDING.value:
         return
-    await dispatch.send_outbound_row(session, row, attempts=message.attempts + 1)
+    await dispatch.send_outbound_row(
+        session, row, attempts=message.attempts + 1, source=service.EMAIL_DELIVER
+    )
     await session.flush()

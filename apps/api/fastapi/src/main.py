@@ -23,7 +23,7 @@ from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from src import database as main_database
-from src import operational_metrics, rls, turnstile
+from src import idempotency, operational_metrics, rls, turnstile
 from src.almanac.router import router as almanac_router
 from src.audit.router import router as audit_router
 from src.auth import app_service, devices, modern_service
@@ -565,18 +565,31 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 # Innermost, so a 429 still gets CORS headers and is logged.
 app.add_middleware(DefaultRateLimitMiddleware, limiter=limiter)
 
+
+def cors_options(origins: list[str]) -> dict[str, Any]:
+    """The CORS settings for these origins: exact origins only, never a pattern.
+
+    One place, so ``tests/test_browser_app_cors.py`` checks what is mounted."""
+    return {
+        "allow_origins": origins,
+        "allow_credentials": True,
+        "allow_methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        # Every header a browser caller sends beyond the safelisted ones. A
+        # browser drops the whole request when its preflight names another: the
+        # Shop Keeper till and Salesbus send Idempotency-Key from the browser.
+        "allow_headers": [
+            "Authorization",
+            "Content-Type",
+            ORGANISATION_HEADER,
+            idempotency.HEADER_NAME,
+        ],
+        "expose_headers": [REQUEST_ID_HEADER],
+    }
+
+
 # Set all CORS enabled origins
 if settings.all_cors_origins:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.all_cors_origins,
-        allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        # Browser clients and observability integrations may add headers beyond
-        # the authentication and content headers used by the API itself.
-        allow_headers=["Authorization", "Content-Type", ORGANISATION_HEADER],
-        expose_headers=[REQUEST_ID_HEADER],
-    )
+    app.add_middleware(CORSMiddleware, **cors_options(settings.all_cors_origins))
 app.add_middleware(RequestLoggingMiddleware)
 
 

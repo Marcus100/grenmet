@@ -169,3 +169,38 @@ class BadgePublic(BaseModel):
     available: bool
     count: int
     since: UtcDateTime | None
+
+
+class RewardsSummaryAppPublic(BaseModel):
+    """Points and action count from one Barrels app (zero when nothing happened)."""
+
+    key: str
+    label: str
+    points: int
+    actions: int
+
+
+class RewardsSummaryActionPublic(BaseModel):
+    """One recent qualifying action. No amounts and no other person's data."""
+
+    app: str
+    kind: str
+    label: str
+    occurred_at: UtcDateTime
+
+
+class RewardsSummaryPublic(BaseModel):
+    """The signed-in person's Barrels-wide level and points (#2729).
+
+    ``points_for_next_level`` is the band size: the points from this level's
+    threshold to the next one (null at the top level). Progress is
+    ``points_into_level / points_for_next_level``.
+    """
+
+    points: int
+    level: int
+    level_name: str
+    points_into_level: int
+    points_for_next_level: int | None
+    by_app: list[RewardsSummaryAppPublic]
+    recent: list[RewardsSummaryActionPublic]

@@ -29,7 +29,11 @@ check. ``TURNSTILE_ENABLED`` never turns it on, so the Events site can wait unti
 its Cloudflare widget lists the events hostname. The token must also have been
 solved on one of ``EVENTS_TURNSTILE_HOSTNAMES`` (Cloudflare's ``hostname``), so a
 token from another site that shares the platform key is refused; an answer with
-no hostname is refused too.
+no hostname is refused too. One exception (#2721): outside production, while the
+secret is one of Cloudflare's published test secrets, the hostname rule is not
+applied, because Cloudflare answers a test secret with ``hostname: example.com``
+whatever site showed the widget. Production always applies the rule, and no
+setting switches it off.
 """
 
 import logging
@@ -262,14 +266,21 @@ def auth_turnstile_policy() -> FixedPolicy:
 def events_turnstile_policy() -> FixedPolicy:
     """The Events ticket claim's policy: enforce with the platform secret, or off.
 
-    Enforce without ``TURNSTILE_SECRET_KEY`` fails closed with 503."""
+    Enforce without ``TURNSTILE_SECRET_KEY`` fails closed with 503.
+
+    The token must have been solved on an Events hostname, except outside
+    production with one of Cloudflare's test secrets (#2721). A test secret
+    accepts every token and is answered with ``hostname: example.com``, so the
+    rule would refuse every claim on staging while protecting nothing. The
+    exception is decided by the environment and the secret alone, never by what
+    the answer says about itself, and production keeps the rule even for a test
+    secret (which readiness refuses there, ``production_test_key_settings``)."""
     if not turnstile_settings.EVENTS_TURNSTILE_ENABLED:
         return FixedPolicy("off")
-    return FixedPolicy(
-        "enforce",
-        turnstile_settings.TURNSTILE_SECRET_KEY,
-        turnstile_settings.events_turnstile_hostnames,
-    )
+    secret = turnstile_settings.TURNSTILE_SECRET_KEY
+    if settings.ENVIRONMENT != "production" and is_test_key(secret):
+        return FixedPolicy("enforce", secret)
+    return FixedPolicy("enforce", secret, turnstile_settings.events_turnstile_hostnames)
 
 
 class TurnstileOutcome(Enum):

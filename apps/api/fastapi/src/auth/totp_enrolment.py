@@ -293,7 +293,7 @@ async def activate_totp(
     if privileged:
         from src.auth import devices
 
-        devices.schedule_authenticator_added_alert(email_to=user.email)
+        devices.schedule_authenticator_added_alert(email_to=user.email, user_id=user.id)
     return True
 
 

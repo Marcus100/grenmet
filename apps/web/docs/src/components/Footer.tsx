@@ -1,5 +1,5 @@
 "use client";
-import { CookieSettingsButton } from "@barrelsgd/ui/components/posthog-provider";
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import { BARRELS_SUPPORT_HREF } from "@barrelsgd/ui/lib/support";
 import type { Route } from "next";
 
@@ -112,7 +112,7 @@ function SmallPrint() {
         >
           Contact support
         </a>
-        <CookieSettingsButton className="inline-flex min-h-11 cursor-pointer items-center text-sm underline" />
+        <PrivacyChoicesButton className="inline-flex min-h-11 cursor-pointer items-center text-sm underline" />
       </div>
     </div>
   );

@@ -40,10 +40,13 @@ async def report(days: int) -> dict[str, object]:
         "completeness": "unknown",
         "requests": None,
         "jobs": None,
+        # Mail the provider refused for good, by "<source>|<error class>" (#2727).
+        "emailRefused": None,
     }
     if not settings.ENABLED:
         return result
     counts: dict[str, dict[str, int]] = {"requests": {}, "jobs": {}}
+    refused: dict[str, int] = {}
     try:
         async with Redis.from_url(
             settings.REDIS_URL,
@@ -58,9 +61,18 @@ async def report(days: int) -> dict[str, object]:
                     values = await client.hgetall(key)
                     for label, count in values.items():
                         counts[kind][label] = counts[kind].get(label, 0) + int(count)
+            for offset in range(days):
+                date = datetime.now(UTC) - timedelta(days=offset)
+                key = (
+                    f"telemetry:v1:{settings.ENVIRONMENT}:email-refused:{date:%Y-%m-%d}"
+                )
+                for label, count in (await client.hgetall(key)).items():
+                    refused[label] = refused.get(label, 0) + int(count)
         result.update(
             completeness="partial" if any(counts.values()) else "unknown",
             **{kind: values or None for kind, values in counts.items()},
+            # Not part of completeness: a day with no refused mail is normal.
+            emailRefused=refused or None,
         )
     except RedisError, OSError, ValueError:
         return result

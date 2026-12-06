@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.main import app
+from src.printix.export_slots import ScansExport
 
 SPEC = app.openapi()
 PATHS = list(SPEC["paths"])
@@ -208,23 +209,17 @@ def test_application_code_raises_typed_app_exceptions() -> None:
 
 #: Response classes whose body is sent over time, not from memory in one piece.
 STREAMED_BODIES = (StreamingResponse, FileResponse)
-STREAMED_BODY_NAMES = {body.__name__ for body in STREAMED_BODIES}
+#: ``ScansExport`` is a ``StreamingResponse`` of its own (the Printix scans export).
+STREAMED_BODY_NAMES = {body.__name__ for body in STREAMED_BODIES} | {
+    ScansExport.__name__
+}
 RELEASE = "release_before_streaming"
 
 #: Routes that read from the session while the body is sent, so they keep it for
 #: the whole download. Each entry says why, what bounds the time it is held and
 #: what does not. Never add a route here to make it pass: finish the database
 #: work, release, then stream.
-SESSION_HELD_WHILE_STREAMING = {
-    ("GET", "/api/v1/printix/org/events/{event_id}/scans/export"): (
-        "reads the scans in batches as it writes the CSV. Each fetch is limited "
-        "by the 60 s statement timeout and a client that stalls is cut off by "
-        "the 300 s idle-in-transaction timeout, but a slow, steady client is not "
-        "bounded: it holds the connection for its whole download (at most "
-        "200,000 rows, six downloads a minute). #2700 converts it to short-lived "
-        "batches; remove this entry then"
-    ),
-}
+SESSION_HELD_WHILE_STREAMING: dict[tuple[str, str], str] = {}
 
 _SRC = Path(__file__).resolve().parents[1] / "src"
 

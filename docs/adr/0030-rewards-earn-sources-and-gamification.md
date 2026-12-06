@@ -67,3 +67,9 @@ Stamps come from one source only: Events admissions, through the dedicated job `
 - Any Barrels product can reward real actions without writing its own sync job.
 - Privacy notices need updating for leaderboards.
 - Gifting carries a compliance dependency that blocks its production launch.
+
+## Amendment (#2729, 5 Dec 2026): derived platform level
+
+A derived, non-redeemable Barrels-wide level and points now exist. `GET /rewards/me/summary` counts the signed-in person's real, non-reversed actions in every Barrels app and maps the total to a fixed level table. Nothing is stored and no ledger row is written, so the points are not stamps, cannot be redeemed, transferred or bought, and do not change any programme balance. The points per action (10 for an admission or completed booking, 5 for a payment, invoice or check-in) are fixed in the earn-source catalogue (`sources.py`). The guardrails above still hold: no rewards for opening the app, no payment-size weighting, no spend-ranked boards.
+
+**Open owner question (#2758): expiry of the derived total.** The owner's decision of 20 October 2026 is that a stored points balance expires after 12 months with no activity, with a reminder 30 days before. The derived summary stores nothing, and the current build shows all non-reversed activity with no window. Whether the derived level and total follow the same 12-month rule is not decided. Until the owner decides, no window is applied, and the strategy text ("No hidden expiry", `docs/strategy/barrels-product-strategy.md`) and this total may disagree.

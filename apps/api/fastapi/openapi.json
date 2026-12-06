@@ -9009,6 +9009,63 @@
         ]
       }
     },
+    "/api/v1/rewards/me/summary": {
+      "get": {
+        "tags": [
+          "rewards"
+        ],
+        "summary": "My Barrels level and points",
+        "description": "The signed-in person's level and points from real, non-reversed actions in every Barrels app (event admissions, completed bookings, paid invoices, successful payments, venue check-ins), with points by app and the last ten actions. Derived on every read; nothing is stored. Points are status only: not redeemable, not transferable, not purchasable. Nothing is earned for opening the app, signing in or viewing a page, and a payment's size does not change its points. Reads only the signed-in person's own records.",
+        "operationId": "rewardsMySummary",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RewardsSummaryPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/rewards/programs": {
       "get": {
         "tags": [
@@ -140752,6 +140809,122 @@
         ],
         "title": "RewardsQrTokenPublic",
         "description": "The current code for the venue's display screen; refetch before it expires."
+      },
+      "RewardsSummaryActionPublic": {
+        "properties": {
+          "app": {
+            "type": "string",
+            "title": "App"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app",
+          "kind",
+          "label",
+          "occurred_at"
+        ],
+        "title": "RewardsSummaryActionPublic",
+        "description": "One recent qualifying action. No amounts and no other person's data."
+      },
+      "RewardsSummaryAppPublic": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "actions": {
+            "type": "integer",
+            "title": "Actions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "points",
+          "actions"
+        ],
+        "title": "RewardsSummaryAppPublic",
+        "description": "Points and action count from one Barrels app (zero when nothing happened)."
+      },
+      "RewardsSummaryPublic": {
+        "properties": {
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "level": {
+            "type": "integer",
+            "title": "Level"
+          },
+          "level_name": {
+            "type": "string",
+            "title": "Level Name"
+          },
+          "points_into_level": {
+            "type": "integer",
+            "title": "Points Into Level"
+          },
+          "points_for_next_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points For Next Level"
+          },
+          "by_app": {
+            "items": {
+              "$ref": "#/components/schemas/RewardsSummaryAppPublic"
+            },
+            "type": "array",
+            "title": "By App"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/RewardsSummaryActionPublic"
+            },
+            "type": "array",
+            "title": "Recent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "points",
+          "level",
+          "level_name",
+          "points_into_level",
+          "points_for_next_level",
+          "by_app",
+          "recent"
+        ],
+        "title": "RewardsSummaryPublic",
+        "description": "The signed-in person's Barrels-wide level and points (#2729).\n\n``points_for_next_level`` is the band size: the points from this level's\nthreshold to the next one (null at the top level). Progress is\n``points_into_level / points_for_next_level``."
       },
       "RewardsTrailCreate": {
         "properties": {

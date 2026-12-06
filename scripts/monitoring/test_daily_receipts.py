@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import stat
 import subprocess
@@ -325,6 +327,79 @@ class DailyReceiptTests(unittest.TestCase):
         self.assertFalse(receipt["sources"]["eregister-sends"]["complete"])
         self.assertFalse(receipt["sources"]["backups"]["complete"])
         self.assertFalse(any("psql" in c["args"] for c in runner.calls))
+
+    def test_staging_without_backup_kinds_is_not_applicable(self):
+        # Owner decision, 5 December 2026 (#648): staging is throwaway and has
+        # no backup bucket, so its half must not block the production result.
+        without = {k: v for k, v in ENV.items() if not k.startswith("MONITORING_SPA")}
+        for kinds in (None, "", " , "):
+            env = {k: v for k, v in without.items() if k != "MONITORING_BACKUP_KINDS"}
+            if kinds is not None:
+                env["MONITORING_BACKUP_KINDS"] = kinds
+            receipt, runner, _ = self.collect(env=env)
+            self.assertEqual(
+                receipt["sources"]["backups"],
+                {
+                    "complete": False,
+                    "notApplicable": True,
+                    "reason": "no backup kinds declared",
+                },
+                kinds,
+            )
+            self.assertFalse(any(c["args"][0] == "aws" for c in runner.calls))
+        # Declared kinds are still checked in full: a broken setup is a gap.
+        receipt, _, _ = self.collect(env={**without, "MONITORING_BACKUP_KINDS": "core"})
+        self.assertEqual(
+            receipt["sources"]["backups"],
+            {"complete": False, "reason": "backup storage config unavailable"},
+        )
+
+    def test_production_without_backup_kinds_fails_and_is_never_skipped(self):
+        for kinds in (None, "", " , "):
+            env = {k: v for k, v in ENV.items() if k != "MONITORING_BACKUP_KINDS"}
+            if kinds is not None:
+                env["MONITORING_BACKUP_KINDS"] = kinds
+            runner = FakeRunner(marker=core_marker("production"))
+            receipt = daily_receipts.collect(
+                "production", env, runner, fake_sentry([[], []]), NOW
+            )
+            self.assertEqual(
+                receipt["sources"]["backups"],
+                {"complete": False, "reason": "backup kinds required in production"},
+                kinds,
+            )
+            self.assertFalse(any(c["args"][0] == "aws" for c in runner.calls))
+        # Only the listed throwaway environments may ever skip the check.
+        self.assertEqual(daily_receipts.BACKUPS_OPTIONAL, frozenset({"staging"}))
+
+    def test_summary_and_exit_line_name_a_not_applicable_source(self):
+        env = {k: v for k, v in ENV.items() if k != "MONITORING_BACKUP_KINDS"}
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "receipt.json"
+            summary = Path(directory) / "summary.md"
+            stdout = io.StringIO()
+            with (
+                unittest.mock.patch.dict("os.environ", env, clear=True),
+                contextlib.redirect_stdout(stdout),
+            ):
+                status = daily_receipts.main(
+                    [
+                        "--environment",
+                        "staging",
+                        "--output",
+                        str(output),
+                        "--summary",
+                        str(summary),
+                    ],
+                    runner=FakeRunner(),
+                    fetch=fake_sentry([[], []]),
+                )
+            self.assertEqual(status, 0)
+            self.assertIn(
+                "| backups | not applicable |  | no backup kinds declared |",
+                summary.read_text(),
+            )
+            self.assertIn("6/7 sources complete, 1 not applicable.", stdout.getvalue())
 
     def test_main_writes_a_private_receipt_and_summary(self):
         with tempfile.TemporaryDirectory() as directory:

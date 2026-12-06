@@ -11,7 +11,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, status
 
-from src.auth import service
+from src.auth import admin_service, service
 from src.auth.constants import ERROR_PERMISSION_NOT_FOUND
 from src.auth.dependencies import get_current_active_superuser
 from src.auth.schemas import PermissionCreate, PermissionPublic
@@ -95,7 +95,10 @@ async def read_permission(session: SessionDep, permission_id: uuid.UUID) -> Any:
 async def create_permission(
     *,
     session: SessionDep,
-    _admin: StepUpAdminUser,
+    admin: StepUpAdminUser,
     permission_in: PermissionCreate,
 ) -> Any:
-    return await service.create_permission(session=session, permission_in=permission_in)
+    # The admin service writes the permission_create audit entry in the same
+    # transaction as the insert (#2699).
+    permission_id = await admin_service.create_permission(session, admin, permission_in)
+    return await service.get_permission(session=session, permission_id=permission_id)

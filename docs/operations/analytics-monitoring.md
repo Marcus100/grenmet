@@ -70,7 +70,9 @@ code is outside this repository. NISA's URL and ownership remain unconfirmed.
 Events discovery is public; private routes never mount optional analytics.
 
 GA4 and PostHog mappings are public ingestion identifiers, never management
-credentials. No mapping means no collection. Retention and access controls must
+credentials. No GA4 mapping means no collection. PostHog is the one exception
+(#2637): its project key is not stored in the catalogue; see
+[Consent-gated PostHog](#consent-gated-posthog-run-time-key). Retention and access controls must
 both be verified before a mapping can become configured. The validator rejects
 reused destinations across apps/environments, staff GA4, malformed hosts and
 unsupported delivery claims. Empty mappings are deliberate; do not copy legacy
@@ -90,7 +92,7 @@ Elections is hosted separately on Cloudflare Pages and requires the existing SDK
 environment, project and source-map token in its Pages build variables; GitHub
 secrets do not automatically reach Cloudflare Pages. Catalogue configuration does not prove
 live delivery. Browser/server/worker and source-map acceptance remain pending.
-GA4 mappings are configured for the seven public production origins; PostHog mappings remain empty and disabled. Source-map upload and
+GA4 mappings are configured for the seven public production origins; PostHog mappings remain empty, and the consent-gated PostHog key comes from the run-time environment instead (#2637). Source-map upload and
 browser/server releases use `NEXT_PUBLIC_RELEASE` (the build commit).
 Performance transactions are dropped and sampling remains zero until sanitation
 and free quota can be verified; replay/profiling/log ingestion remain disabled.
@@ -98,9 +100,55 @@ and free quota can be verified; replay/profiling/log ingestion remain disabled.
 ## Public collection
 
 The shared provider serves Elections, GMS, Docs, Signal, MBIA and public Events discovery. It imports the
-existing PostHog SDK only after consent, and loads GA4 only after consent. Acceptance
-and decline have equal button treatment; a "Cookie settings" link in every app footer reopens the choice (no floating button).
-Consent is site-local for 183 days, with browser DNT/GPC taking precedence.
+existing PostHog SDK only after consent, and loads GA4 only after consent.
+
+The question is one shared prompt (#2703, `packages/ui/src/components/consent-prompt.tsx`): one line,
+Accept and Decline at the same size, a Details link, no dialog and no second layer. It is shown after the
+first interaction or a few seconds and needs no analytics key. A "Privacy choices" link in the app footer
+reopens it (no floating button); withdrawing is one tap there.
+
+Not yet one choice everywhere: the static barrels.gd site still keeps its own prompt and its own
+per-site choice until its slice of #2703 lands. It neither reads nor writes the shared cookie, so a
+Decline made on another Barrels site is not yet honoured on barrels.gd, and a choice made on barrels.gd
+is not seen elsewhere. The phone apps on `pwa-kit` show no prompt yet.
+
+What the choice controls today, per app:
+
+- Elections, GMS, Docs, Signal, MBIA and the public Events discovery routes: Accept starts GA4 on
+  approved production origins, and PostHog on Events and Signal when the run-time key is set (#2637); Decline, withdrawal or a browser signal
+  stops them and removes their identifiers. A Decline made in another tab or on another Next.js Barrels
+  site is picked up on the storage event, on window focus, or within 60 seconds.
+- Bookings, Account and sign-in (auth) show the prompt and store the choice, but neither Accept nor
+  Decline changes what they send today. Bookings and Account (and Events, beside its GA4) send the
+  cookieless funnel events of `funnel-analytics.ts` (below), which do not pass through the
+  consent-gated runtime and do not read the choice: they run without a prompt, also after a Decline,
+  and stop only for DNT/GPC or the kill switch. Auth sends no
+  browser analytics at all: its `PostHogProvider` is mounted without `app`, so it renders its children
+  and nothing else. The stored choice is there for the later slices that gate signed-in product
+  analytics on it.
+
+Storage: the choice lasts 183 days. On the Next.js apps under `*.barrels.gd` it is a first-party cookie
+(`barrels_consent` on `.barrels.gd`; staging sites share `barrels_consent_staging` on
+`.staging.barrels.gd`; any other host keeps a host-only cookie) plus the site's local key as a fallback.
+The cookie holds the version, the choice and the time it was made, nothing else. The rules are
+`packages/ui/src/lib/consent.ts`. Elections writes no cookie (its rule: no cookies of its own): a choice
+made there is kept in its local key only and so is not carried to other sites, while a choice made on
+another Barrels site is still read there. A Decline stops the collectors and clears their identifiers at
+once on the page where it is made, even when the browser refuses to store it; an Accept that cannot be
+stored does not count.
+
+Browser signals: Global Privacy Control and Do Not Track (`navigator.doNotTrack` of `1` or `yes`,
+`window.doNotTrack`, `navigator.msDoNotTrack`) count as Decline. The prompt does not ask, and nothing is
+stored while a signal is present, including when the person opens "Privacy choices" and clicks: the panel
+says the browser has turned analytics off, Accept is disabled, and an earlier stored choice is left as it
+was.
+
+Residual risk, accepted by the owner (decision of 6 December 2026: an Accept counts on every Barrels
+app, and people are asked once). The choice is shared across `*.barrels.gd` by a page-written cookie, so
+any script on a host under the zone, staging included, could write an Accept that other apps honour
+until the person next chooses. The impact is limited to the consent-gated, sanitised analytics above;
+the durable fix, a server-set choice, is tracked in #2749.
+
 Withdrawal stops adapters and removes managed/legacy analytics identifiers.
 No fallback IDs, user identity, arbitrary paths, queries, fragments, search text,
 form values, draft IDs or election predictions are sent. No campaign collection
@@ -145,6 +193,38 @@ operational services. Personal and NISA sites remain outside this repository.
 Deploy the rebuilt Docker sites through staging and production; deploy Barrels
 and Elections through their separate Cloudflare Pages projects before claiming activation.
 
+### Consent-gated PostHog (run-time key)
+
+Until 5 Dec 2026 the consent prompt never started PostHog: it read the key only
+from the catalogue's `posthog` mapping, which is empty for every app, while the
+key the deploy supplies reached only the cookieless funnels below (#2637). The
+prompt now takes the key from the app's own server at run time
+(`NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` in `/runtime-env.js`),
+because web images are built once without it and re-tagged for each environment.
+
+PostHog starts only when all of these hold: the visitor accepted analytics; the
+origin is a production origin the catalogue approves for analytics (configured,
+retention and access verified); the app is Events or Signal; the app's service
+receives a public project key (`phc_...`); and the host is unset (US cloud, the default) or one of the two PostHog cloud
+hosts. Anything else leaves PostHog off and Google Analytics unaffected. The SDK
+settings are unchanged: no autocapture, no session replay, no person profiles,
+and only the reviewed events of `analytics-policy.ts`.
+
+| Site | Consent-gated PostHog |
+| --- | --- |
+| Events discovery, Signal | On after Accept, once the key is deployed: `web-events` and `web-signal` receive both names, and their security policy lists the PostHog ingest hosts in `connect-src`. Both privacy pages name PostHog |
+| Weather, MBIA | Off. They are GAA's and GMS's sites, whose data those clients own (ADR-0033), and their analytics stay separate from Barrels' own (#2672). They wait for the owner's decision on a separate PostHog project and key per client; `web-gms` and `web-mbia` receive no key and the code ignores one if it arrives |
+| Docs, Elections | Off: static exports have no `/runtime-env.js`, so no key reaches them |
+| barrels.gd | Off: the static build has no run-time settings |
+
+`scripts/production/render-env.test.mjs` pins this: Events and Signal must
+receive both names, Weather and MBIA must receive neither, and a new mount has
+to be reviewed there. A value in `NEXT_PUBLIC_POSTHOG_KEY` without the `phc_`
+prefix (for example a personal API key set by mistake) is never served in
+`/runtime-env.js` and switches PostHog off. After Accept PostHog receives the
+visitor's IP address; the owner can turn on "Discard client IP data" in the
+PostHog project settings.
+
 ## Signed-in funnels (cookieless PostHog)
 
 Owner decision, 22 Nov 2026: the signed-in funnels in bookings, events and
@@ -174,7 +254,9 @@ decision. PostHog still receives each request's IP address; `$geoip_disable`
 stops the location lookup, not the receipt of the address. The key belongs to
 production only. Settings and the deploy note are in
 [docs/env.md](../env.md#funnel-analytics-bookings-events-account). This does not
-change the PostHog mappings in the service catalogue, which stay empty.
+change the PostHog mappings in the service catalogue, which stay empty. The
+funnels load no SDK, so `window.posthog` is never defined by them, and they send
+nothing from a home page: check a business booking page or an event page.
 
 ### Production values the owner sets (#2637)
 
@@ -281,6 +363,10 @@ probe runner and reports to the shared Sentry projects (`SENTRY_DSN_ADMIN`, rend
 from the environment's DSN secret). Babydoll (`babydoll.barrels.gd`), Commit
 (`commit.barrels.gd`) and the Printix scanner (`scan.barrels.gd`) are Cloudflare
 Pages sites without Sentry, in the service catalogue and covered by the probe runner only.
+Shop Keeper and Salesbus are in the catalogue with their staging and production
+addresses and `deployment: pending`, so the probe runner skips them until each host
+is live ([launch steps](../deployment.md#launch-steps-owner)); their staging hosts are
+on Cloudflare Pages and are never sent the staging edge credential.
 
 **Adding a monitor (nothing is waiting to be created; done 1 Dec 2026):** all
 ten free-plan slots are in use, and paused monitors count too. First free a
@@ -451,7 +537,7 @@ only. This is where a failure shows instead. Nothing here adds a new monitor.
 2. GA4 provider configuration and all 12 exact-origin mappings were verified on
    2026-10-05. After deployment, verify one consented synthetic page view per
    app/environment/release in Realtime, plus no collection before consent or
-   after withdrawal. PostHog activation remains a separate optional decision.
+   after withdrawal. Consent-gated PostHog uses the run-time key (#2637).
 3. Use the owner-approved shared Sentry projects with matching environment secrets.
    Verify browser/server/worker delivery and exact-release source maps; configure
    Elections in Cloudflare Pages separately. Stay within the free error quota; no upgrade

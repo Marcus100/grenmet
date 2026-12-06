@@ -864,6 +864,69 @@ async def test_a_stepped_up_console_session_may_change_console_roles(
     assert response.json()["description"] == "Console staff"
 
 
+async def test_console_role_writes_through_the_legacy_routes_demand_step_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    """The legacy routes now write through the audited admin service (#2580, #2699).
+    A console-role write is still refused first, on the portal's exempt session and on
+    a console session with no recent step-up, and a refused write changes nothing and
+    leaves no audit entry."""
+    console = await _console_role(db_async)
+    console_id, description = console.id, console.description
+    ordinary = Role(name=f"plain-{uuid.uuid4().hex[:8]}")
+    db_async.add(ordinary)
+    await db_async.commit()
+    ordinary_id, ordinary_name = ordinary.id, ordinary.name
+    portal = await make_admin(db_async, app_name="gaa-admin")
+    stale = await make_admin(db_async)
+    new_name = f"console-{uuid.uuid4().hex[:8]}"
+
+    for headers in (portal.headers, stale.headers):
+        refused = [
+            await async_client.post(
+                "/api/v1/auth/roles", json={"name": new_name}, headers=headers
+            ),
+            await async_client.patch(
+                f"/api/v1/auth/roles/{console_id}",
+                json={"description": "changed"},
+                headers=headers,
+            ),
+            await async_client.patch(
+                f"/api/v1/auth/roles/{ordinary_id}",
+                json={"name": new_name},
+                headers=headers,
+            ),
+            await async_client.delete(
+                f"/api/v1/auth/roles/{console_id}", headers=headers
+            ),
+        ]
+        assert all(_needs_step_up(r) for r in refused), [r.text for r in refused]
+
+    db_async.expire_all()
+    assert await db_async.scalar(select(Role.id).where(Role.name == new_name)) is None
+    kept = await db_async.get(Role, console_id)
+    assert kept is not None and kept.description == description
+    plain = await db_async.get(Role, ordinary_id)
+    assert plain is not None and plain.name == ordinary_name
+    role_actions = ("role_create", "role_update", "role_delete")
+    assert (
+        await db_async.scalar(
+            select(AuditEntry.id).where(AuditEntry.action.in_(role_actions))
+        )
+    ) is None
+
+    # With a recent step-up the same write goes through and is audited.
+    stepped_up = await make_admin(db_async, stepped_up=True)
+    created = await async_client.post(
+        "/api/v1/auth/roles", json={"name": new_name}, headers=stepped_up.headers
+    )
+    assert created.status_code == 201, created.text
+    actions = await db_async.scalars(
+        select(AuditEntry.action).where(AuditEntry.entity_id == created.json()["id"])
+    )
+    assert list(actions) == ["role_create"]
+
+
 async def test_permission_create_needs_the_admin_console_step_up_on_every_session(
     async_client, db_async: AsyncSession
 ) -> None:

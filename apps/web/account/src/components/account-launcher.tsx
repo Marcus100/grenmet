@@ -4,7 +4,7 @@ import {
   buildLauncherGroups,
   type LauncherAccountApp,
 } from "@barrelsgd/ui/lib/app-launcher";
-import { env } from "@/env";
+import { accountAppUrls } from "@/lib/account-app-urls";
 import { listAccountApps } from "@/lib/account-apps";
 import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
@@ -21,11 +21,6 @@ async function readApps(): Promise<readonly LauncherAccountApp[] | null> {
 
 /** The header app grid: the person's apps, or the public list if unreadable. */
 export async function AccountLauncher() {
-  const groups = buildLauncherGroups(await readApps(), {
-    account: "/",
-    "barrels-admin": env.ADMIN_APP_URL,
-    bookings: env.BOOKINGS_APP_URL,
-    events: env.EVENTS_APP_URL,
-  });
+  const groups = buildLauncherGroups(await readApps(), accountAppUrls());
   return <AppLauncher groups={groups} />;
 }
