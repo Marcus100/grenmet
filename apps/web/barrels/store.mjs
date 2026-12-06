@@ -9,7 +9,8 @@
 //
 // The featured strip gets Previous and Next buttons that scroll it by one card.
 // They are added here, so without JavaScript the strip still scrolls by hand.
-// Each button is disabled at the end it cannot go past, and both are hidden
+// Each button is aria-disabled at the end it cannot go past (focus stays on
+// it, and its click does nothing), and both are hidden
 // when every card fits. Nothing advances on its own, and reduced motion turns
 // the smooth scroll off.
 const input = document.getElementById("store-search-input");
@@ -110,19 +111,25 @@ if (strip && controls) {
     button.textContent = label;
     button.setAttribute("aria-label", name);
     button.setAttribute("aria-controls", strip.id);
-    button.addEventListener("click", () => step(direction));
+    button.addEventListener("click", () => {
+      // An end button ignores the click and keeps keyboard focus (#2746 review).
+      if (button.getAttribute("aria-disabled") !== "true") step(direction);
+    });
     controls.append(button);
     return button;
   });
   const [previous, next] = buttons;
-  // The ends and the overflow: an end the strip cannot scroll past is disabled,
+  // The ends and the overflow: an end the strip cannot scroll past is marked
+  // aria-disabled (not disabled, so focus stays on it),
   // and with no overflow at all the controls are hidden.
   const update = () => {
     const overflows = strip.scrollWidth - strip.clientWidth > 1;
     controls.hidden = !overflows;
-    previous.disabled = strip.scrollLeft <= 1;
-    next.disabled =
-      strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+    previous.setAttribute("aria-disabled", String(strip.scrollLeft <= 1));
+    next.setAttribute(
+      "aria-disabled",
+      String(strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1)
+    );
   };
   strip.addEventListener("scroll", update, { passive: true });
   strip.addEventListener("scrollend", update);

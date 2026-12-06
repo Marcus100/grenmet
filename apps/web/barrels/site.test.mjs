@@ -1208,11 +1208,48 @@ test("the featured strip's Previous and Next are named, disabled at an end and h
     "Previous featured app",
     "Next featured app",
     "scrollend",
-    "previous.disabled",
-    "next.disabled",
+    "previous.setAttribute",
+    "next.setAttribute",
+    "aria-disabled",
     "controls.hidden",
   ])
     assert.ok(script.includes(phrase), `the script names or sets ${phrase}`);
+});
+
+test("a strip end keeps keyboard focus: aria-disabled, and the click does nothing", () => {
+  const script = read("store.mjs");
+  assert.ok(
+    !script.includes("previous.disabled"),
+    "no native disabled, which drops focus"
+  );
+  assert.ok(
+    script.includes('getAttribute("aria-disabled") !== "true"'),
+    "a click at an end is ignored"
+  );
+  assert.ok(
+    read("style.css").includes('.strip-controls button[aria-disabled="true"]'),
+    "an end looks disabled"
+  );
+});
+
+test("an opened Notify me form scrolls into view, with reduced motion respected, and widens its card without :has()", () => {
+  const forms = read("forms.mjs");
+  assert.ok(
+    forms.includes("form.scrollIntoView"),
+    "the form is brought into view"
+  );
+  assert.ok(
+    forms.includes('reducedMotion.matches ? "auto" : "smooth"'),
+    "reduced motion jumps"
+  );
+  assert.ok(
+    forms.includes('classList.toggle("is-open", open)'),
+    "the open class follows the toggle"
+  );
+  assert.ok(
+    read("style.css").includes(".soon-card.is-open {"),
+    "the class widens the card"
+  );
 });
 
 test("a skip link goes past the store nav to the first featured card", () => {
