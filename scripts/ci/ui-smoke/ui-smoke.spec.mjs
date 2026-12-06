@@ -3,7 +3,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { problemsOf } from "./verdict.mjs";
+import { problemsOf, redirectedToSignIn } from "./verdict.mjs";
 
 const app = process.env.UI_SMOKE_APP ?? "";
 const routes = JSON.parse(process.env.UI_SMOKE_ROUTES ?? "[]");
@@ -42,6 +42,7 @@ for (const route of routes)
         const response = await page.goto(route, { waitUntil: "load" });
         await page.waitForLoadState("networkidle").catch(() => undefined);
         await page.waitForTimeout(1000);
+        const finalUrl = page.url();
         const layoutShift = await page.evaluate(() => window.__shift ?? 0);
         const slug = `${route === "/" ? "home" : route.slice(1).replaceAll("/", "-")}-${name}-${colorScheme}`;
         await page.screenshot({
@@ -49,6 +50,10 @@ for (const route of routes)
           fullPage: true,
         });
         await context.close();
+        const redirected = redirectedToSignIn(
+          route,
+          new URL(finalUrl).pathname
+        );
         const problems = problemsOf({
           status: response?.status(),
           pageErrors,
@@ -57,7 +62,7 @@ for (const route of routes)
         });
         appendFileSync(
           path.join(out, "results.jsonl"),
-          `${JSON.stringify({ app, route, variant, problems })}\n`
+          `${JSON.stringify({ app, route, variant, problems, redirected })}\n`
         );
         expect(problems).toEqual([]);
       });

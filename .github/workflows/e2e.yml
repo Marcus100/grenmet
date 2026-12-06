@@ -249,22 +249,23 @@ jobs:
       # above. Plan: scripts/ci/ui-smoke/plan.mjs. Skipped when no web app changed.
       - name: UI smoke - plan
         id: smoke-plan
-        if: DD{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'pull_request' }}
         env:
-          GH_TOKEN: DD{ github.token }}
-          PR_NUMBER: DD{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' \
             | node scripts/ci/ui-smoke/plan.mjs > "$RUNNER_TEMP/ui-smoke-plan.json"
           cat "$RUNNER_TEMP/ui-smoke-plan.json"
           count=$(jq '.apps | length' "$RUNNER_TEMP/ui-smoke-plan.json")
           echo "apps=$count" >> "$GITHUB_OUTPUT"
+          echo "any=$(jq '.any' "$RUNNER_TEMP/ui-smoke-plan.json")" >> "$GITHUB_OUTPUT"
 
       - name: UI smoke - run
         id: smoke-run
-        if: DD{ !cancelled() && steps.smoke-plan.outputs.apps != '' && steps.smoke-plan.outputs.apps != '0' }}
+        if: ${{ !cancelled() && steps.smoke-plan.outputs.apps != '' && steps.smoke-plan.outputs.apps != '0' }}
         env:
-          UI_SMOKE_OUT: DD{ github.workspace }}/ui-smoke-out
+          UI_SMOKE_OUT: ${{ github.workspace }}/ui-smoke-out
         run: |
           mkdir -p "$UI_SMOKE_OUT"
           status=0
@@ -278,10 +279,10 @@ jobs:
           exit $status
 
       - name: UI smoke - comment text
-        if: DD{ !cancelled() && steps.smoke-plan.outputs.apps != '' && steps.smoke-plan.outputs.apps != '0' }}
+        if: ${{ !cancelled() && steps.smoke-plan.outputs.any != '' && steps.smoke-plan.outputs.any != '0' }}
         env:
-          RUN_URL: DD{ github.server_url }}/DD{ github.repository }}/actions/runs/DD{ github.run_id }}
-          RUN_OUTCOME: DD{ steps.smoke-run.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_OUTCOME: ${{ steps.smoke-run.outcome }}
         run: |
           mkdir -p ui-smoke-out
           setup_failed=false
@@ -289,7 +290,7 @@ jobs:
           node scripts/ci/ui-smoke/comment.mjs "$RUNNER_TEMP/ui-smoke-plan.json" ui-smoke-out/results.jsonl "$RUN_URL" "$setup_failed" > ui-smoke-out/comment.md
 
       - name: UI smoke - keep screenshots and comment text
-        if: DD{ !cancelled() && steps.smoke-plan.outputs.apps != '' && steps.smoke-plan.outputs.apps != '0' }}
+        if: ${{ !cancelled() && steps.smoke-plan.outputs.any != '' && steps.smoke-plan.outputs.any != '0' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-smoke
@@ -327,6 +328,8 @@ jobs:
       contents: read
       pull-requests: write
     steps:
+      - name: Prepare the folder
+        run: mkdir -p ui-smoke
       - name: Download the smoke text
         id: download
         continue-on-error: true
@@ -335,15 +338,30 @@ jobs:
           name: ui-smoke
           path: ui-smoke
       - name: Post or update the comment
-        if: ${{ steps.download.outcome == 'success' && hashFiles('ui-smoke/comment.md') != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          JOURNEYS: ${{ needs.journeys.result }}
+          HAVE_TEXT: ${{ hashFiles('ui-smoke/comment.md') != '' }}
         run: |
+          if [ "$HAVE_TEXT" != true ]; then
+            # No artifact: either no web file changed (only refresh an existing
+            # comment) or the job stopped before the smoke ran (say so).
+            if [ "$JOURNEYS" = success ]; then
+              printf '%s\n' '<!-- ui-smoke -->' '### UI smoke: no covered app changed' > ui-smoke/comment.md
+              only_update=true
+            else
+              printf '%s\n' '<!-- ui-smoke -->' '### UI smoke: did not run' '' 'The browser journeys job stopped before the smoke ran; nothing was checked.' > ui-smoke/comment.md
+              only_update=false
+            fi
+          else
+            only_update=false
+          fi
+          mkdir -p ui-smoke
           id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- ui-smoke -->"))) | .id' | head -n 1)
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@ui-smoke/comment.md >/dev/null
-          else
+          elif [ "$only_update" != true ]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@ui-smoke/comment.md >/dev/null
           fi

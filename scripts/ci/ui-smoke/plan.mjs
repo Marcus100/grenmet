@@ -14,7 +14,8 @@ export const SMOKE_APPS = {
 export const MAX_ROUTES = 12;
 
 const appFile = /^apps\/web\/([^/]+)\/(.+)$/u;
-const dynamicSegment = /^[[@]/u;
+// Dynamic ([id]), parallel (@slot) and intercepting ((.)x, (..)x) segments.
+const dynamicSegment = /^(?:[[@]|\(\.)/u;
 const pageFile = /^src\/app\/(?:(.*)\/)?page\.tsx$/u;
 
 // Route for an app-relative page file, or null for a dynamic page we cannot open.
@@ -59,5 +60,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   let input = "";
   for await (const chunk of process.stdin) input += chunk;
   const plan = buildPlan(input.split("\n").filter(Boolean));
-  process.stdout.write(`${JSON.stringify(plan)}\n`);
+  process.stdout.write(
+    `${JSON.stringify({ ...plan, any: plan.apps.length + plan.unsupported.length })}\n`
+  );
 }
