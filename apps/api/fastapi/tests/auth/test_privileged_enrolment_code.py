@@ -101,7 +101,7 @@ async def test_emailed_code_and_totp_enable_a_privileged_account(
     monkeypatch.setattr(
         devices,
         "schedule_authenticator_added_alert",
-        lambda *, email_to: added.append(email_to),
+        lambda *, email_to, **_ids: added.append(email_to),
     )
     user = await make_user(db_async, superuser=True)
     headers = await bearer(async_client, user)

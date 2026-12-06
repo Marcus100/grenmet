@@ -3,6 +3,8 @@
 import asyncio
 import hashlib
 import logging
+import re
+import time
 from collections.abc import Awaitable
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -177,6 +179,93 @@ async def outbox_dead_lettered(
         },
     )
     await record_outbox_dead(outbox, topic)
+
+
+# ── Refused email (#2727) ─────────────────────────────────────────────────────
+
+#: Where a refused mail was being sent from: the two outbox topics and the two
+#: legacy drains. Code constants, never a value from a message.
+EMAIL_REFUSED_SOURCES = frozenset(
+    {"email.send", "email.deliver", "outbound_email.legacy", "notification_delivery"}
+)
+#: Different mails refused within the window that make one error. One refusal is
+#: a mistyped address and stays a warning. Five different mails inside ten
+#: minutes is not five typos: at our volume (tens of mails an hour) it means a
+#: fault of ours that Resend files under validation (a template, a header, a
+#: sender name, an imported list), and the drain sends up to 50 rows every 30
+#: seconds, so a systemic fault crosses five on its first run. Ten minutes spans
+#: several drain runs without joining unrelated typos from the same day.
+EMAIL_REFUSED_BURST = 5
+EMAIL_REFUSED_WINDOW_SECONDS = 600.0
+EMAIL_REFUSED_BULK_MESSAGE = (
+    "Email is being refused in bulk: %s different emails within %s seconds"
+)
+_ERROR_CLASS = re.compile(r"[A-Za-z][A-Za-z0-9]{0,79}")
+# In this process only (the worker sends the queued mail): row key -> when.
+_refused_rows: dict[str, float] = {}
+_refused_alerted_at: list[float] = []
+
+
+def reset_email_refusals() -> None:
+    """Forget the refusals counted towards a burst (tests)."""
+    _refused_rows.clear()
+    _refused_alerted_at.clear()
+
+
+def _refusal_burst(row_id: object) -> int | None:
+    """Note one refused mail; the count when this refusal should raise the error.
+
+    One error per window: after it fires, further refusals stay quiet until
+    ``EMAIL_REFUSED_WINDOW_SECONDS`` have passed."""
+    now = time.monotonic()
+    cutoff = now - EMAIL_REFUSED_WINDOW_SECONDS
+    for key in [key for key, seen in _refused_rows.items() if seen < cutoff]:
+        del _refused_rows[key]
+    _refused_rows[str(row_id)] = now
+    if len(_refused_rows) < EMAIL_REFUSED_BURST:
+        return None
+    if _refused_alerted_at and _refused_alerted_at[0] >= cutoff:
+        return None
+    _refused_alerted_at[:] = [now]
+    return len(_refused_rows)
+
+
+async def record_email_refused(source: str, error_type: str) -> None:
+    """Count one refused email per source and error class (no ids, no address)."""
+    if (
+        not _enabled()
+        or source not in EMAIL_REFUSED_SOURCES
+        or _ERROR_CLASS.fullmatch(error_type) is None
+    ):
+        return
+    try:
+        client = _shared_client()
+        async with asyncio.timeout(0.05):
+            key = f"telemetry:v1:{settings.ENVIRONMENT}:email-refused:{datetime.now(UTC):%Y-%m-%d}"
+            async with client.pipeline(transaction=True) as pipe:
+                pipe.hincrby(key, f"{source}|{error_type}", 1)
+                pipe.expire(key, TTL)
+                await pipe.execute()
+    except RedisError, TimeoutError, OSError:
+        return
+
+
+async def email_refused(source: str, error_type: str, *, row_id: object) -> None:
+    """The one countable signal for a mail the provider refused for good.
+
+    Bumps the daily counter, and logs one error when ``EMAIL_REFUSED_BURST``
+    different mails are refused within ``EMAIL_REFUSED_WINDOW_SECONDS``: counts
+    only. ``row_id`` only tells one mail from another in memory; it is never
+    logged or stored. Never pass the address or the provider's message."""
+    count = _refusal_burst(row_id)
+    if count is not None:
+        logger.error(
+            EMAIL_REFUSED_BULK_MESSAGE,
+            count,
+            int(EMAIL_REFUSED_WINDOW_SECONDS),
+            extra={"area": "email.refused_bulk", "error_type": error_type},
+        )
+    await record_email_refused(source, error_type)
 
 
 async def record_outbox_backlog(

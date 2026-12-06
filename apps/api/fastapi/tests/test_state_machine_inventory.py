@@ -176,12 +176,15 @@ INVENTORY: dict[str, Decision] = {
         "src/models_guidance/transitions.py"
     ),
     "src/notifications/models.py:NotificationDelivery.status": _in_place(
-        "pending to sent, failed or skipped, and failed is retried; checked by the "
+        "pending to sent, failed or skipped; failed with a retry time is retried, "
+        "failed with no retry time is final (a refused address); checked by the "
         "claim query in notifications/dispatch.py"
     ),
     "src/notifications/models.py:OutboundEmail.status": _in_place(
-        "pending to sent, failed or skipped, and failed is retried; checked in "
-        "notifications/dispatch.py and outbox_handlers.py"
+        "pending to sent, failed or skipped; failed with a retry time is retried, "
+        "failed with no retry time is final (refused, or dead-lettered: "
+        "dispatch.is_unsent); checked in notifications/dispatch.py and "
+        "outbox_handlers.py"
     ),
     "src/organisations/models.py:PlatformOrganisation.status": _switch(
         "a platform administrator sets active or suspended, either way round"

@@ -13,11 +13,12 @@ from pathlib import Path
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from resend.exceptions import ResendError
 from sqlalchemy import String, cast, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
-from src import email_layout
+from src import email_layout, operational_metrics
 from src.auth.models import User
 from src.email_config import email_settings
 from src.outbox import Outbox
@@ -55,6 +56,46 @@ def failure_reason(exc: BaseException) -> str:
     """What ``last_error`` keeps of a failed send: the class only, because the
     message can carry the address (a provider refusal often quotes it)."""
     return f"Delivery failed: {type(exc).__name__}"
+
+
+def is_refused(exc: BaseException) -> bool:
+    """The provider refused this message for good (``email.classify_send_failure``):
+    it is failed once and never retried. Everything else keeps its retries."""
+    return email_module.classify_send_failure(exc) is email_module.SendFailure.PERMANENT
+
+
+#: ``operational_metrics.EMAIL_REFUSED_SOURCES`` names for the two legacy drains.
+LEGACY_OUTBOUND = "outbound_email.legacy"
+NOTIFICATION_DELIVERY = "notification_delivery"
+
+
+async def _report_refused(exc: BaseException, *, source: str, **ids: str) -> None:
+    """The one line a refused email leaves: the error class and our own row id,
+    never the provider's message (it quotes the address). Also counts it
+    (``operational_metrics.email_refused``), which raises one error for a burst."""
+    error_type = type(exc).__name__
+    logger.warning(
+        "Email refused by the provider; not retried",
+        extra={"area": "email.refused", "error_type": error_type, **ids},
+    )
+    # The row id only tells one mail from another in memory; it is not stored.
+    await operational_metrics.email_refused(
+        source, error_type, row_id="/".join(ids.values())
+    )
+
+
+def _log_failed(message: str, exc: BaseException, **ids: str) -> None:
+    """A failed send the legacy drains will retry: an error when the fault is our
+    configuration (someone must notice), a warning otherwise. Class only."""
+    configuration = (
+        email_module.classify_send_failure(exc)
+        is email_module.SendFailure.CONFIGURATION
+    )
+    logger.log(
+        logging.ERROR if configuration else logging.WARNING,
+        message,
+        extra={"error_type": type(exc).__name__, **ids},
+    )
 
 
 def outbound_idempotency_key(row: OutboundEmail) -> str:
@@ -139,12 +180,17 @@ async def _deliver(
     except Exception as exc:  # noqa: BLE001 - one failure must not stop the batch
         delivery.status = DeliveryStatus.FAILED.value
         delivery.last_error = failure_reason(exc)
+        if is_refused(exc):
+            # Failed with no retry time is final: the claim query never takes it.
+            delivery.next_retry_at = None
+            await _report_refused(
+                exc, source=NOTIFICATION_DELIVERY, delivery_id=str(delivery.id)
+            )
+            return
         delivery.next_retry_at = utc_now() + timedelta(
             seconds=_retry_delay_seconds(delivery.attempts)
         )
-        logger.warning(
-            "Notification email failed", extra={"delivery_id": str(delivery.id)}
-        )
+        _log_failed("Notification email failed", exc, delivery_id=str(delivery.id))
         return
     delivery.status = DeliveryStatus.SENT.value
     delivery.sent_at = utc_now()
@@ -171,10 +217,8 @@ async def process_due_deliveries(
                 NotificationDelivery.status == DeliveryStatus.PENDING.value,
                 (NotificationDelivery.status == DeliveryStatus.FAILED.value)
                 & (NotificationDelivery.attempts < max_attempts)
-                & (
-                    NotificationDelivery.next_retry_at.is_(None)
-                    | (NotificationDelivery.next_retry_at <= now)
-                ),
+                # A failed row with no retry time is final (a refused address).
+                & (NotificationDelivery.next_retry_at <= now),
             )
         )
         .order_by(NotificationDelivery.created_at)
@@ -292,6 +336,7 @@ async def send_outbound_row(
     row: OutboundEmail,
     *,
     attempts: int,
+    source: str = service.EMAIL_DELIVER,
     sender: Sender | None = None,
     from_name: str | None = None,
     reply_to: str | None = None,
@@ -302,8 +347,13 @@ async def send_outbound_row(
     Mirrors the legacy drain: suppression is checked at send time for
     non-transactional mail and an unconfigured sender marks the row ``skipped``.
     A send or render failure is raised so the outbox backs off and retries; the
-    caller's transaction (including this row) is then rolled back. Whatever the
-    outcome, the content (props, html) is cleared once the row is final.
+    caller's transaction (including this row) is then rolled back. A refusal that
+    no retry can fix (``is_refused``) is not raised: the row is settled ``failed``
+    with the error class, so the outbox row finishes and nothing is retried or
+    dead-lettered. Whatever the outcome, the content (props, html) is cleared once
+    the row is final.
+    ``source`` is the caller's outbox topic (``email.deliver`` unless given), for
+    the refused-mail counter.
     ``from_name`` and ``reply_to`` (business mail) are passed to the sender only
     when given, so the default sender is unchanged. ``idempotency_key`` must stay
     the same across retries of one mail; it defaults to the row's id.
@@ -334,17 +384,25 @@ async def send_outbound_row(
             extra["from_name"] = from_name
         if reply_to:
             extra["reply_to"] = reply_to
-        await email_module.run_send(
-            send,
-            email_to=row.to_email,
-            subject=subject,
-            html_content=html,
-            idempotency_key=idempotency_key or outbound_idempotency_key(row),
-            **extra,
-        )
-        row.status = OutboundEmailStatus.SENT.value
-        row.sent_at = utc_now()
-        row.last_error = None
+        try:
+            await email_module.run_send(
+                send,
+                email_to=row.to_email,
+                subject=subject,
+                html_content=html,
+                idempotency_key=idempotency_key or outbound_idempotency_key(row),
+                **extra,
+            )
+        except ResendError as exc:
+            if not is_refused(exc):
+                raise
+            row.status = OutboundEmailStatus.FAILED.value
+            row.last_error = failure_reason(exc)
+            await _report_refused(exc, source=source, email_id=str(row.id))
+        else:
+            row.status = OutboundEmailStatus.SENT.value
+            row.sent_at = utc_now()
+            row.last_error = None
     row.next_retry_at = None
     # Links in props carry tokens; nothing needs them once the mail is final.
     row.props = {}
@@ -381,10 +439,16 @@ async def _deliver_outbound(
     except Exception as exc:  # noqa: BLE001 - one failure must not stop the batch
         row.status = OutboundEmailStatus.FAILED.value
         row.last_error = failure_reason(exc)
+        if is_refused(exc):
+            row.next_retry_at = None
+            row.props = {}
+            row.html = None
+            await _report_refused(exc, source=LEGACY_OUTBOUND, email_id=str(row.id))
+            return
         row.next_retry_at = utc_now() + timedelta(
             seconds=_retry_delay_seconds(row.attempts)
         )
-        logger.warning("Outbound email failed", extra={"email_id": str(row.id)})
+        _log_failed("Outbound email failed", exc, email_id=str(row.id))
         return
     row.status = OutboundEmailStatus.SENT.value
     row.sent_at = utc_now()
@@ -441,10 +505,9 @@ async def process_outbound_emails(
                 OutboundEmail.status == OutboundEmailStatus.PENDING.value,
                 (OutboundEmail.status == OutboundEmailStatus.FAILED.value)
                 & (OutboundEmail.attempts < max_attempts)
-                & (
-                    OutboundEmail.next_retry_at.is_(None)
-                    | (OutboundEmail.next_retry_at <= now)
-                ),
+                # A failed row with no retry time is final (``is_unsent``): a
+                # refused address, or the log row of a dead ``email.send``.
+                & (OutboundEmail.next_retry_at <= now),
             ),
         )
         .order_by(OutboundEmail.created_at)

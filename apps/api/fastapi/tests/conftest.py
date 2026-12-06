@@ -128,6 +128,7 @@ from sqlalchemy.engine import URL, Engine
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
+from src import operational_metrics
 from src.auth import service as auth_service
 from src.auth.config import auth_settings
 from src.auth.models import User
@@ -663,6 +664,13 @@ class EmailSender(Protocol):
 @pytest.fixture(autouse=True)
 def outbound_email_calls() -> list[EmailSendCall]:
     return []
+
+
+@pytest.fixture(autouse=True)
+def _no_email_refusal_burst() -> None:
+    """The refused-mail burst count is process state: a test that refuses mail
+    must not push a later test over the threshold (one stray error line)."""
+    operational_metrics.reset_email_refusals()
 
 
 @pytest.fixture(autouse=True)

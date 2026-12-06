@@ -723,6 +723,37 @@ async def test_email_history_reports_a_delivery_that_gave_up(
     assert sent["sends"][0]["last_error"] == "mailbox full"
 
 
+@pytest.mark.usefixtures("recipients")
+async def test_email_history_reports_a_refused_address_at_once(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+) -> None:
+    """#2727: a refused mail is failed on its first attempt with no retry time. It is
+    final, so the send must not stay queued until attempts reach the limit."""
+    client, _ = send_client
+    observation = await save(client, accepted=True)
+    await client.post(f"/api/v1/eregister/observations/{observation}/email")
+    history = f"/api/v1/eregister/observations/{observation}/sends"
+    mails = (await db_async.scalars(select(OutboundEmail))).all()
+    # A failed mail the legacy drain will retry is still on its way.
+    for mail in mails:
+        mail.status = "failed"
+        mail.attempts = 1
+        mail.last_error = "Delivery failed: RuntimeError"
+        mail.next_retry_at = datetime.now(UTC).replace(tzinfo=None)
+    await db_async.commit()
+    assert (await client.get(history)).json()["sends"][0]["status"] == "queued"
+    for mail in mails:
+        mail.last_error = "Delivery failed: ValidationError"
+        mail.next_retry_at = None
+    await db_async.commit()
+    sent = (await client.get(history)).json()["sends"][0]
+    assert (sent["status"], sent["last_error"]) == (
+        "failed",
+        "Delivery failed: ValidationError",
+    )
+
+
 # --- Accept, optional review, reject, reopen ------------------------------------
 
 

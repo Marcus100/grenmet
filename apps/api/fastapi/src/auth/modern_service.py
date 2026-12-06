@@ -546,6 +546,7 @@ async def google_finish(
     if new_device:
         schedule_new_sign_in_alert(
             email_to=user.email,
+            user_id=user.id,
             device=new_device,
             ip_address=ip_address,
             signed_in_at=db_session.created_at,
