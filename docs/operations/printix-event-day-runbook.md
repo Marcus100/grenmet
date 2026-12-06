@@ -29,9 +29,9 @@ Anything marked **to confirm** is not settled in the repository. Settle it befor
 - [ ] **Pair every gate phone by Fri 25 Dec.** Make one gate code per gate phone group
       and scan the QR code straight away (it is shown once). Do not scan a real
       ticket to test: a successful scan marks that ticket admitted for good, and it
-      cannot be undone. Test on a throwaway event, or on tickets the organiser has
-      reserved and will void before the doors open. Note the reserved numbers, and
-      leave them out of the reconciliation and the paper list. The spare phone is paired too, so it can take over at once.
+      cannot be undone. Test only on a throwaway event
+      (not the real one). An admitted ticket cannot be voided, so there is no safe test
+      ticket on the real event. The spare phone is paired too, so it can take over at once.
 - [ ] **Print the paper list** (next section) and check it against the ticket list on
       the event page.
 - [ ] **Hold the freeze.** No scanner features ship from 15 to 27 Dec (see Rollback).
@@ -80,7 +80,8 @@ scan list after the event. Until confirmed, print from the printer's file.
    scan list ("Save the scan list" in "After the event").
 2. Compare the ticked paper numbers only with scan rows whose outcome is `admitted`.
    Review the other rows (`already_admitted`, `void`, `unknown`, `event_closed`)
-   separately: they are refusals, not entries.
+   separately. Most are refusals. Rows from a phone that synced late (the "offline"
+   column) are different: the guest was let in, so investigate them as possible entries.
 3. A number on paper but with no `admitted` row is a manual admission only. Record it.
 4. A number with both a paper tick and an `admitted` row is a double count. Keep the
    scan list entry and note it.
@@ -123,9 +124,11 @@ Start at the phone that has the problem.
      cancelled gate code cannot send: the server checks the cancellation first, so
      those admissions are lost from the server. If the phone can be recovered, get it
      to signal and let it send (nothing waiting) before you cancel its code. If the
-     code was cancelled first, reconcile that gate's admissions from the paper sheet.
-   - A lost or stolen phone that cannot be recovered: cancel the code at once, and
-     accept that its unsent admissions must be rebuilt from paper.
+     code was cancelled first, record the gate's estimated count at close-out (the paper sheet holds only manual
+     admissions).
+   - A lost or stolen phone that cannot be recovered: cancel the code at once. Its
+     unsent admissions are on neither the server nor the paper sheet (the sheet holds
+     manual admissions only), so record the gate's estimated count at close-out.
    - Meanwhile that gate uses the paper list, under the paper rules above.
 4. **Grey "Pairing not recognised" or "Pairing no longer valid":** tap "Unpair this
    phone" and pair again with a new gate code.
@@ -186,11 +189,21 @@ workflow file before the event), and who holds the production approval on 26 Dec
 - [ ] **Close the event** (an organiser) only after the last guest is in. Use "Yes, close
       the event". It cannot be undone.
 - [ ] **Let every phone send, before the deadline.** A phone's waiting admissions are
-      refused if they arrive more than 12 hours after the close (the earlier of the
-      closing time and the organiser's close). A pairing also stops working when it
-      expires: by default 6 hours after the event closes, and at most 24 hours. So send
-      within 6 hours unless the gate codes were made with a later "Works until". Wait until
-      every phone shows nothing waiting to send. Then unpair them.
+      refused if they arrive after the earlier of two times: the gate code's "Works until"
+      (by default 6 hours after the event closes, at most 24 hours), and 12 hours after the
+      close (the earlier of the closing time and the organiser's close). Read each gate
+      code's "Works until" on the event page. Wait until every phone shows nothing waiting
+      to send. Then unpair them.
+- [ ] **A phone that is lost or dead** cannot send. Do not hold the close-out for it.
+      Record it as an exception: the gate, the phone, and the missing admissions. Those
+      admissions are on neither the server nor the paper sheet, which holds manual
+      admissions only. The organiser records the gate's estimated count (from the gate
+      staff and the last "let in" number the phone showed) and marks it "estimated".
+- [ ] **Check the late-sync conflicts.** A phone that was offline can let a guest in whose
+      row later comes back `already_admitted` (another gate admitted the ticket first),
+      `void`, `unknown` or `event_closed`. The person was let in at the gate. Treat these
+      rows as possible entries and investigate them, not as plain refusals. The event page
+      counts them as conflicts.
 - [ ] **Save the scan list** with "Save the scan list". It saves
       `printix-scans-<event date>.csv`. Keep it private and store it with the owner's
       private files, not in the repository.
