@@ -137,6 +137,42 @@ describe("the scan list download timeout", () => {
     expect(outcome).toEqual({ ok: true, value: HEADER + ROW + ROW });
   });
 
+  it("maps a refused download like the default transport: 429 and 500", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ detail: "Slow down" }), {
+            status: 429,
+            headers: {
+              "content-type": "application/json",
+              "retry-after": "12",
+            },
+          })
+        )
+      )
+    );
+    expect(await downloadScanList(session, "org-1", "event-1")).toEqual({
+      ok: false,
+      problem: { kind: "rate-limited", retryAfterSeconds: 12 },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ detail: "boom" }), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          })
+        )
+      )
+    );
+    expect(await downloadScanList(session, "org-1", "event-1")).toEqual({
+      ok: false,
+      problem: { kind: "failed" },
+    });
+  });
+
   it("maps the timeout error by name", () => {
     const error = new Error("x");
     error.name = "DownloadTimeoutError";

@@ -67,9 +67,13 @@ export async function idleTimeoutTransport(
     clearTimeout(idle);
     idle = setTimeout(stop, limits.idleMs);
   };
-  request.signal?.addEventListener("abort", () =>
-    controller.abort(request.signal?.reason)
-  );
+  const outer = request.signal;
+  const relay = () => controller.abort(outer?.reason);
+  if (outer?.aborted) {
+    relay();
+  } else {
+    outer?.addEventListener("abort", relay, { once: true });
+  }
   try {
     const init: RequestInit = {
       ...request.options,
@@ -105,6 +109,7 @@ export async function idleTimeoutTransport(
   } catch (error) {
     throw timedOut ? downloadTimedOut() : error;
   } finally {
+    outer?.removeEventListener("abort", relay);
     clearTimeout(idle);
     clearTimeout(ceiling);
   }
