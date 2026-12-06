@@ -6,6 +6,12 @@
 //          --reviewed-head <40-char sha> [--carry-over] [--dry-run]
 //          [--repo owner/name --allow-other-repo]
 //
+// Also: --kind code writes `Code review: no blocking findings (<reviewer>,
+// <sha>)` (default for reviewer code-reviewer); --scope "text" adds a separate
+// `Scope of that review: text` paragraph under the line; --verdict findings
+// refuses (a line is only for a clean review). The body goes to gh from a
+// temp file, and the result is re-parsed with review-lines.mjs.
+//
 // It replaces every existing `Security review:` line in the PR body with
 //   Security review: no open findings (<reviewer>, <sha>)
 // alone on its line (appended when the body has none), ONLY when
@@ -28,7 +34,9 @@
 // Exit codes: 0 written, already current, or dry run; 1 refused;
 //             2 usage or GitHub read error; 5 written but not confirmed.
 
-import { realpathSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   clean,
@@ -37,6 +45,7 @@ import {
   quotedLines,
   reviewLineState,
 } from "./land.mjs";
+import { codeReviews, securityReviews } from "./review-lines.mjs";
 
 export const EXIT = { OK: 0, REFUSED: 1, UNCONFIRMED: 5, USAGE: 2 };
 // The review line is for merges into dev; staging and main are the owner's.
@@ -51,7 +60,17 @@ const REVIEWER = /^[A-Za-z0-9][\w.-]{0,63}$/u;
 const REVIEW_LINE_START = /^[ \t]*security review:/iu;
 const LINE_WITH_ENDING = /[^\n]*\n|[^\n]+$/gu;
 const LINE_ENDING = /\r?\n$/u;
+// Scope text: one line, no parentheses needed, no control characters.
+const SCOPE = /^[^\n\r\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]{1,300}$/u;
+const SCOPE_START = /^[ \t]*scope of that review:/iu;
+const KINDS = {
+  code: { label: "Code review", start: /^[ \t]*code review:/iu, verdict: "no blocking findings" },
+  security: { label: "Security review", start: REVIEW_LINE_START, verdict: "no open findings" },
+};
 const VALUE_FLAGS = new Map([
+  ["--kind", "kind"],
+  ["--scope", "scope"],
+  ["--verdict", "verdict"],
   ["--repo", "repo"],
   ["--reviewed-head", "reviewedHead"],
   ["--reviewer", "reviewer"],
@@ -62,10 +81,12 @@ const SWITCHES = new Map([
   ["--dry-run", "dryRun"],
 ]);
 const USAGE =
-  "Usage: node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <40-char sha> [--carry-over] [--dry-run] [--repo owner/name --allow-other-repo]";
+  "Usage: node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <40-char sha> [--kind security|code] [--verdict clean|findings] [--scope text] [--carry-over] [--dry-run] [--repo owner/name --allow-other-repo]";
 
-export function reviewLine(reviewer, sha) {
-  return `Security review: no open findings (${reviewer}, ${sha})`;
+/** The strict line: `Security review: …` (default) or `Code review: …`. */
+export function reviewLine(reviewer, sha, kind = "security") {
+  const { label, verdict } = KINDS[kind];
+  return `${label}: ${verdict} (${reviewer}, ${sha})`;
 }
 
 export function parseArgs(argv) {
@@ -89,6 +110,14 @@ export function parseArgs(argv) {
     throw new Error(
       "--reviewer takes a role or tool name (letters, digits, '.', '_' or '-'), for example security-reviewer"
     );
+  options.kind ??= options.reviewer === "code-reviewer" ? "code" : "security";
+  if (!(options.kind in KINDS))
+    throw new Error("--kind takes security or code");
+  options.verdict ??= "clean";
+  if (!["clean", "findings"].includes(options.verdict))
+    throw new Error("--verdict takes clean or findings");
+  if (options.scope !== undefined && !SCOPE.test(options.scope))
+    throw new Error("--scope takes one line of plain text (300 characters at most)");
   if (!FULL_SHA.test(options.reviewedHead ?? ""))
     throw new Error("--reviewed-head takes the full 40-character sha");
   if (!REPO_SLUG.test(options.repo ?? ""))
@@ -108,27 +137,46 @@ export function parseArgs(argv) {
  * existing line is replaced, later ones are removed, and when there is none
  * the line is appended after a blank line. Line endings are kept.
  */
-export function rewriteBody(body, line) {
+export function rewriteBody(body, line, kind = "security", scope) {
+  const start = KINDS[kind].start;
+  const scopeLine =
+    scope === undefined ? null : `Scope of that review: ${scope.trim()}`;
   const text = String(body ?? "");
   const lines = text.match(LINE_WITH_ENDING) ?? [];
   const quoted = quotedLines(lines);
   const removed = [];
   const kept = [];
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
   let placed = false;
-  for (const [index, raw] of lines.entries()) {
-    if (quoted[index] || !REVIEW_LINE_START.test(raw)) {
+  let index = 0;
+  while (index < lines.length) {
+    const raw = lines[index];
+    if (quoted[index] || !start.test(raw)) {
       kept.push(raw);
-    } else {
-      removed.push(raw.replace(LINE_ENDING, "").trim());
-      if (!placed) kept.push(line + (LINE_ENDING.exec(raw)?.[0] ?? ""));
-      placed = true;
+      index++;
+      continue;
+    }
+    removed.push(raw.replace(LINE_ENDING, "").trim());
+    if (!placed) {
+      kept.push(line + (LINE_ENDING.exec(raw)?.[0] ?? eol));
+      if (scopeLine) kept.push(eol, scopeLine + eol);
+    }
+    placed = true;
+    index++;
+    // The scope paragraph of the replaced line (a blank line, then Scope of
+    // that review:) goes with it.
+    const blank = index < lines.length && lines[index].trim() === "";
+    const next = blank ? lines[index + 1] : undefined;
+    if (next !== undefined && !quoted[index + 1] && SCOPE_START.test(next)) {
+      removed.push(next.replace(LINE_ENDING, "").trim());
+      index += 2;
     }
   }
   if (placed) return { body: kept.join(""), removed };
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const start = text === "" || LINE_ENDING.test(text) ? text : text + eol;
+  const head = text === "" || LINE_ENDING.test(text) ? text : text + eol;
+  const tail = scopeLine ? `${eol}${scopeLine}${eol}` : "";
   return {
-    body: `${start}${start === "" ? "" : eol}${line}${eol}`,
+    body: `${head}${head === "" ? "" : eol}${line}${eol}${tail}`,
     removed,
   };
 }
@@ -163,6 +211,8 @@ function treeOf(gh, repo, sha) {
 
 /** Why a line for an earlier head may not move to the live head, or null. */
 function carryOverProblem(options, pull, gh) {
+  if (options.kind !== "security")
+    return "--carry-over works only for Security review lines; review the live head";
   const earlier = reviewLineState(pull.body, options.reviewedHead);
   if (!earlier.present)
     return `the body has no valid Security review line for ${options.reviewedHead} to carry over`;
@@ -219,18 +269,31 @@ function write(options, pull, next, gh) {
         `  live head now: ${clean(now.headRefOid)}`,
       ],
     };
-  const edit = gh(["pr", "edit", ...target, "--body-file", "-"], {
-    input: next,
-  });
+  const dir = mkdtempSync(join(tmpdir(), "attest-"));
+  const file = join(dir, "body.md");
+  writeFileSync(file, next, { mode: 0o600 });
+  let edit;
+  try {
+    edit = gh(["pr", "edit", ...target, "--body-file", file]);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
   if (edit.status !== 0)
     return {
       exitCode: EXIT.UNCONFIRMED,
       lines: [`WRITE FAILED: ${clean(String(edit.stderr).split("\n")[0])}`],
     };
   const after = readPull(gh, options.number, options.repo);
+  const parse = options.kind === "code" ? codeReviews : securityReviews;
+  const parsed = parse(after.body).some(
+    (review) =>
+      review.sha === pull.headRefOid && review.reviewer === options.reviewer
+  );
   const confirmed =
     String(after.headRefOid).toLowerCase() === pull.headRefOid &&
-    reviewLineState(after.body, pull.headRefOid).present;
+    parsed &&
+    (options.kind === "code" ||
+      reviewLineState(after.body, pull.headRefOid).present);
   return confirmed
     ? { exitCode: EXIT.OK, lines: [`WROTE the line on PR #${options.number}`] }
     : {
@@ -244,6 +307,12 @@ function write(options, pull, next, gh) {
 
 export function run(argv, { gh = defaultGh, log = console.log } = {}) {
   const options = parseArgs(argv);
+  if (options.verdict !== "clean") {
+    log(
+      `attest PR #${options.number}\nREFUSED: the verdict is '${options.verdict}'; a line is written only for a clean review. Fix the findings and review again.`
+    );
+    return EXIT.REFUSED;
+  }
   const pull = readPull(gh, options.number, options.repo);
   const problem = refusal(options, pull, gh);
   const out = [`attest PR #${options.number} (${options.repo})`];
@@ -252,8 +321,13 @@ export function run(argv, { gh = defaultGh, log = console.log } = {}) {
     return EXIT.REFUSED;
   }
   const head = pull.headRefOid.toLowerCase();
-  const line = reviewLine(options.reviewer, head);
-  const { body: next, removed } = rewriteBody(pull.body, line);
+  const line = reviewLine(options.reviewer, head, options.kind);
+  const { body: next, removed } = rewriteBody(
+    pull.body,
+    line,
+    options.kind,
+    options.scope
+  );
   if (head !== options.reviewedHead)
     out.push(
       `Carry-over: ${options.reviewedHead} and ${head} have the identical tree.`
@@ -267,7 +341,14 @@ export function run(argv, { gh = defaultGh, log = console.log } = {}) {
     log([...out, `ALREADY CURRENT: ${line}`].join("\n"));
     return EXIT.OK;
   }
-  out.push(...change(removed, line));
+  out.push(
+    ...change(
+      removed,
+      options.scope === undefined
+        ? line
+        : `${line}\n+ Scope of that review: ${clean(options.scope, 300)}`
+    )
+  );
   if (options.dryRun) {
     log([...out, "DRY RUN: nothing was written"].join("\n"));
     return EXIT.OK;
