@@ -144,6 +144,23 @@ Start at the phone that has the problem.
    hunt for conflicts: call the supervisor first. Unpairing deletes the queue and the
    conflicts. Then tap "Unpair this phone" and pair again with a new gate code.
 
+## Event night: where to look
+
+Open these before the gate opens and keep them on a laptop at the control desk.
+
+| What | Where | How often it updates |
+| --- | --- | --- |
+| Scanner errors | Sentry project `grenmet-production`, Issues, search `app:printix`. Filter `area:` for one part (for example `offline-sync`) and `error_class:` for the kind. The scanner sends codes only, never a ticket number or the pairing secret. Phones with no signal queue their reports and send later, so a gap is not proof of calm. | Within seconds when the phone has signal; repeats of one error are grouped, and the API sends to Sentry at a capped hourly rate |
+| Scan API health | Probe runner check `printix-scan-api` (a read-only call to the scanner summary route with a dummy 43-character pairing secret that no pairing can hold; the answer 401 means the app, the rate limiter and the database lookup all answered; anything else is down). It opens an incident, with an email, after two failed checks in a row. Better Stack shows it through the probe runner heartbeat, and the production API monitor (`/api/v1/utils/ready/`) covers the database. | Every 5 minutes |
+| Scanner page | `https://scan.barrels.gd`, covered by the probe runner (`printix`). | Every 5 minutes |
+| Door count | The organiser event screen in the Printix app (admitted, issued, not yet in) and the count bar on every scanning phone. | Organiser screen: every 10 seconds while the page is visible. Scanning phones: every 5 seconds, and again right after each scan |
+
+If the count bar says it could not refresh, the numbers on screen are the last good
+ones. Go to "When scanning stops" above.
+
+A saved Sentry view and a dedicated Better Stack monitor on the scan route are owner
+account steps; until they exist, use the search and checks in the table.
+
 ## Who to call
 
 Names and numbers are kept privately by the owner, outside this public repository. Do

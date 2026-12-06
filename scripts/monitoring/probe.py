@@ -89,6 +89,50 @@ def check(service, environment, opener=None):
     return result
 
 
+SCAN_API_APP = "printix-scan-api"
+SCAN_API_PATH = "/api/v1/printix/public/summary"
+# A fixed dummy secret that no pairing can hold. It is 43 characters in the
+# urlsafe alphabet, the length of a real secret, so the API passes its length
+# check and runs the token_hash lookup before answering 401. A 401 therefore
+# proves the app, the rate limiter and the database lookup all answered. A
+# shorter value would be refused before the database. Never logged.
+SCAN_API_PROBE_SECRET = "barrels-probe-never-issued-pairing-secret-00"
+
+
+def check_scan_api(api_service, environment, opener=None):
+    """The Printix scanner's read-only summary route must refuse an unknown pairing."""
+    entry = api_service["environments"][environment]
+    result = {
+        "app": SCAN_API_APP,
+        "owner": "barrels",
+        "environment": environment,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "source": "scheduled-probe",
+        "status": "unknown",
+        "httpStatus": None,
+    }
+    if not entry["origin"] or entry["deployment"] == "pending":
+        return dict(result, status="pending")
+    opener = opener or urllib.request.build_opener(NoRedirect())
+    request = urllib.request.Request(
+        entry["origin"] + SCAN_API_PATH,
+        headers={
+            "User-Agent": "Barrels-Availability/1",
+            "Authorization": f"Bearer {SCAN_API_PROBE_SECRET}",
+        },
+    )
+    try:
+        with opener.open(request, timeout=10) as response:
+            result.update(status="down", httpStatus=response.status)
+    except urllib.error.HTTPError as error:
+        result.update(
+            status="up" if error.code == 401 else "down", httpStatus=error.code
+        )
+    except (OSError, ValueError, urllib.error.URLError):
+        result["status"] = "down"
+    return result
+
+
 WINDOW = 12  # last 12 checks: 60 minutes at the runner's 5-minute timer
 OPEN_DOWN_SHARE = 6  # half of a full window down opens an incident
 QUIET_UPS = 4  # recovery needs this many successes in a row...
@@ -159,6 +203,8 @@ def main():
                 lambda service: check(service, args.environment), catalogue["services"]
             )
         )
+    api_service = next(s for s in catalogue["services"] if s["id"] == "api")
+    results.append(check_scan_api(api_service, args.environment))
     previous = json.loads(args.state.read_text()) if args.state.exists() else {}
     maintenance = json.loads(os.environ.get("PROBE_MAINTENANCE", "{}"))
     now = datetime.now(timezone.utc)
