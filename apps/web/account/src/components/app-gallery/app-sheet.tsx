@@ -40,12 +40,26 @@ export function AppSheet({
   const dialog = useRef<HTMLDialogElement>(null);
 
   function open(event: MouseEvent<HTMLAnchorElement>) {
-    // A new tab or window gets the plain page.
-    if (event.metaKey || event.ctrlKey || event.shiftKey || !dialog.current) {
+    const sheet = dialog.current;
+    // A new tab, window or download gets the plain page, and so does a click
+    // something else already handled or a browser without modal dialogs.
+    if (
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      typeof sheet?.showModal !== "function"
+    ) {
+      return;
+    }
+    try {
+      sheet.showModal();
+    } catch {
+      // The sheet did not open: let the link go to the page that shows it.
       return;
     }
     event.preventDefault();
-    dialog.current.showModal();
   }
 
   return (

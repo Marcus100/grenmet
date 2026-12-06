@@ -71,9 +71,10 @@ function Shelf({
 
 /**
  * The details of the app named by `?app=`, in the page itself: where a tile's
- * link leads before the script loads or with scripts off, so Join, Leave and
- * the wording never depend on script. With script the same content opens as
- * the tile's sheet and this is not shown.
+ * link leads before the script loads, with scripts off, or in a new tab, so
+ * Join, Leave and the wording never depend on script. It is server-rendered
+ * whenever `?app=` names an app the person is offered, script or not; with
+ * script a tile click opens the sheet instead of coming here.
  */
 function OpenDetails({ app }: { readonly app: GalleryAccountApp }) {
   const tile = galleryTile(app, accountAppUrls());

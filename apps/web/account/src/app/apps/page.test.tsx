@@ -325,6 +325,56 @@ describe("/apps", () => {
     expect(document.getElementById("app-details")).toBeNull();
   });
 
+  it("shows no details when ?app= is given more than once", async () => {
+    listAccountApps.mockResolvedValue([EVENTS_JOINED, DOCS_NOT_JOINED]);
+    render(
+      await AppsPage({
+        searchParams: Promise.resolve({ app: ["docs", "events"] }),
+      })
+    );
+    expect(document.getElementById("app-details")).toBeNull();
+  });
+
+  it("leaves a modifier-click to the browser, so a new tab gets the page", async () => {
+    listAccountApps.mockResolvedValue([DOCS_NOT_JOINED]);
+    await show();
+    const tile = screen.getByRole("link", {
+      name: "Docs, not joined, shows details",
+    });
+    for (const modifier of ["ctrlKey", "metaKey", "shiftKey", "altKey"]) {
+      // `fireEvent` returns false only when the click was prevented.
+      expect(fireEvent.click(tile, { [modifier]: true })).toBe(true);
+      expect(sheet("Docs")).not.toHaveAttribute("open");
+    }
+    expect(fireEvent.click(tile)).toBe(false);
+    expect(sheet("Docs")).toHaveAttribute("open");
+  });
+
+  it("follows the link when the sheet cannot open", async () => {
+    listAccountApps.mockResolvedValue([EVENTS_JOINED, DOCS_NOT_JOINED]);
+    await show();
+    // A browser without modal dialogs.
+    Object.defineProperty(sheet("Docs"), "showModal", { value: undefined });
+    expect(
+      fireEvent.click(
+        screen.getByRole("link", { name: "Docs, not joined, shows details" })
+      )
+    ).toBe(true);
+    expect(sheet("Docs")).not.toHaveAttribute("open");
+    // One that has them but refuses.
+    Object.defineProperty(sheet("Events"), "showModal", {
+      value: () => {
+        throw new Error("refused");
+      },
+    });
+    expect(
+      fireEvent.click(
+        screen.getByRole("link", { name: "Events: details and options" })
+      )
+    ).toBe(true);
+    expect(sheet("Events")).not.toHaveAttribute("open");
+  });
+
   it("draws both shelves with a line each when there are no apps", async () => {
     listAccountApps.mockResolvedValue([]);
     await show();
