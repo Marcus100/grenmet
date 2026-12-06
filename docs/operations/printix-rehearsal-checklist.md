@@ -87,7 +87,9 @@ most 20 gate codes can be active for one event.
       pair there. Keep that tab open at the gate. Safari deletes a site's saved data and
       cached app after about 7 days without use, so open the scanner online in the week
       before the event and pair again if it says "Pair this phone". If a phone was already
-      installed from an earlier test, delete that app and pair in Safari.
+      installed from an earlier test, first open it where there is signal and wait until it
+      shows nothing waiting to send (deleting it loses unsent admissions), then delete that
+      app and pair in Safari.
 - [ ] Open the app online once, pair it (see "On the day"), and wait until the line under
       Online/Offline says "Ticket list from <time>". Do this at least a day before the event.
 - [ ] **Charge every phone** to full, and bring a power bank. The scanner keeps the screen
@@ -185,9 +187,10 @@ Red and grey result screens stay until you tap "Scan next". The pairing screen s
       them.
 - [ ] **Download the scan list:** in "After the event", under "Scan list", tap "Save the
       scan list". The button says "Preparing the scan list…" while the server sends the
-      file in batches. The phone gives up after one minute and shows "No signal" even when
-      the connection is fine (#2809); if that happens, tap it again on a laptop or a strong
-      connection, and report it. It saves a CSV file named
+      file in batches. The screen gives up after one minute on any device, phone or laptop,
+      and shows "No signal" even when the connection is fine (#2809). If that happens, try
+      again on a faster connection (changing device does not lift the limit), and report
+      it. It saves a CSV file named
       `printix-scans-<event date>.csv` with every scan: time, gate, printed number, what
       happened, whether it was typed or sent late. Barcodes are never in it. Keep it
       private; it has printed numbers. The screen saves the file only if the whole list
