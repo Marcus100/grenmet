@@ -47,12 +47,15 @@ FastAPI commands (pytest, alembic, `./scripts/lint.sh`, devcontainer env prefix,
 
 - Check cheaply locally, let GitHub CI run the heavy gates (it is the gate that counts): format and lint touched files, run the tests of the code you changed, grep every importer and callsite of changed symbols, finish every affected layer, then push. `pnpm verify:changed` only for work you are not pushing; blast-radius table: `docs/agents/workflow.md`.
 - Backend logic lives in Python (FastAPI); the only TypeScript backend is the Payload CMS (`apps/web/cms`). Next.js route handlers validate, proxy or render only. Code conventions: `docs/agents/code-conventions.md`.
+- Every `org`/`admin` route uses `require_permission(current_user=…, permission_key=…)` with a key registered in `src/auth/permissions.py`; routes follow the ADR-0025 zones (`public`/`me`/`org`/`admin`).
+- API types, fetch clients, hooks and Zod schemas come only from `@barrelsgd/api-client`; never hand-write a FastAPI response type.
+- Never put personal data in Sentry and never import `@sentry/nextjs` in a shared package (ADR-0037).
 - Failure budget: if the same check fails twice on the same error, stop editing, report the raw output and your proposed fix, then wait (routines: mark the run record `blocked`).
 - Before building, state the task contract: deliverable, constraints, non-goals, acceptance check (skip for one-line fixes). New features and significant logic changes ship with tests in the same task.
 - Follow existing patterns; before a new pattern, library or abstraction state the problem, why the existing approach falls short, and the tradeoffs.
 - GAA is the client, GMS its meteorological department. Barrels Grenada owns the software; GAA and GMS own their data and Barrels processes it (ADR-0033); GAA keeps its marks and `Owner: GAA/GMS` docs. The repo is public: private and personal data go in `/private/`.
 - Confirm the environment with a cheap check (host vs devcontainer, which Docker daemon, port or config file) before acting on a setup theory. `pnpm start` and `pnpm dev:web:*` run on the host only.
-- Lead with the answer or next step in plain language, keep responses short, apply user corrections immediately and record lasting rules in the relevant doc or `AGENTS.md`.
+- Lead with the answer or next step in plain language, keep responses short, teach one concept at a time with a hands-on command, apply user corrections immediately and record lasting rules in the relevant doc or `AGENTS.md`.
 
 ## Ask first
 
