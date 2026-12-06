@@ -208,29 +208,37 @@ rest of the page still works. The loading frame draws the same blocks.
 
 ## Apps (`/apps`, #2728)
 
-A logo grid, like a phone's home screen, in two shelves that always show: "Your
-apps" (joined) and "More apps" (everything else). An empty shelf says so in one
-line. Each shelf is a list; tiles are 3 across on a phone, 4 from `sm` and 6
-from `md`, each 128 px tall with a 56 px logo and the name beneath it (two
-lines at most), so the page fits one or two screens and the loading frame has
-the same grid.
+A compact logo grid, like a phone's home screen, in two shelves that always
+show: "Your apps" (joined) and "More apps" (everything else). An empty shelf
+says so in one line. Each shelf is a list; tiles are 3 across below 360 px, 4
+from there and 6 from `md`, with 4 px between them and 20 px between the
+shelves, so the page fits one or two screens. Tile heights are fixed per shelf
+(132 px in "Your apps", 108 px in "More apps") and the loading frame uses the
+same grid and heights.
 
-- **Logo:** the shared launcher's colour and icon (`@barrelsgd/ui/lib/app-launcher`),
-  so it matches the header launcher and the store. The name and one-line
-  summary come from the shared catalogue. An app neither knows gets a neutral
-  `muted` square with its first letter and the API's label.
+- **Logo:** 48 px, the shared launcher's colour and icon
+  (`@barrelsgd/ui/lib/app-launcher`), so it matches the header launcher and the
+  store. The name (two lines at most) and one-line summary come from the shared
+  catalogue. An app neither knows gets a neutral `muted` square with its first
+  letter and the API's label.
 - **Tap:** a joined app whose address is known (this host's environment first,
-  then the catalogue) is a link that opens it, with a three-dot button (44 px)
-  in the tile's corner for its sheet. Any other tile is one button that opens
-  the sheet. Each accessible name carries the app name and its state.
+  then the catalogue) is a link, the whole logo and name, that opens it; a
+  three-dot options control sits centred under the name in its own 44 px and
+  never overlaps the logo. Any other tile is one link that opens its sheet.
+  Each accessible name carries the app name and its state.
 - **State in words:** a tile that leads to no Join button says "Waiting" or
   "Admin only" under its name; colour is never the only signal.
 - **Sheet:** a native `<dialog>` opened with `showModal()` (the browser keeps
   focus inside, closes on Escape and returns focus to the tile; no dialog
   library is loaded). From the bottom edge on a phone, a centred card from
-  `sm`. It holds the logo, name and status word, the summary, what joining or
-  leaving means, the joined date, then Open, Join or Leave and a Close button.
-  "Remove and erase" (#2544) will sit under Leave.
+  `sm`. It holds the logo, name and status word ("Joined", "Waiting for
+  approval", "Given by an administrator" or "Not joined"), the summary, what
+  joining or leaving means, the joined date, then Open, Join or Leave and a
+  Close button. It closes with Close or Escape. "Remove and erase" (#2544) will
+  sit under Leave.
+- **Without script:** every sheet trigger is a real link to `/apps?app=<key>`;
+  that page shows the same details as a panel above the shelves, with a Close
+  link back to `/apps`, so Join and Leave never depend on script.
 
 ## Appearance (`/appearance`, #2476)
 

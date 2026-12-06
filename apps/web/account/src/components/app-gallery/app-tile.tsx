@@ -21,20 +21,50 @@ import {
 export const APPS_DESCRIPTION =
   "Open an app, join a new one, or leave one you no longer need. Each app keeps its own sign-in.";
 
-/** 3 across on a phone, 4 from `sm`, 6 from `md` (the page is `max-w-3xl`). */
+/** 3 across below 360 px, 4 from there, 6 from `md` (the page is `max-w-3xl`). */
 export const SHELF_GRID =
-  "grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6";
+  "grid grid-cols-3 gap-1 min-[360px]:grid-cols-4 md:grid-cols-6";
 
-/** Every tile, and its placeholder while loading, is this tall. */
-export const TILE_HEIGHT = "h-32";
+export type ShelfKind = "yours" | "more";
 
+/**
+ * Every tile of a shelf, and its placeholder while loading, is this tall.
+ * "Your apps" (132 px): 4 px, the 48 px logo, 4 px, two 16 px name lines and
+ * the 44 px options button. "More apps" (108 px): the same with a 16 px caption
+ * line and 4 px in place of the button.
+ */
+export const TILE_HEIGHTS = {
+  yours: "h-33",
+  more: "h-27",
+} as const satisfies Record<ShelfKind, string>;
+
+const FOCUS =
+  "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none";
+
+/** The logo and name as one target. It never shares space with the options. */
 const TILE = cn(
-  TILE_HEIGHT,
-  "hover:bg-muted focus-visible:ring-ring flex w-full min-w-0 flex-col items-center gap-2 rounded-xl p-2 focus-visible:ring-2 focus-visible:outline-none"
+  "hover:bg-muted flex w-full min-w-0 flex-col items-center gap-1 rounded-xl px-1 pt-1",
+  FOCUS
 );
 
-const MORE_BUTTON =
-  "absolute top-0 right-0 flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/**
+ * Under the name, centred: its own 44 px, clear of the logo and the name. The
+ * dots sit at the top of that box so they read as part of the tile.
+ */
+const OPTIONS_BUTTON = cn(
+  "text-muted-foreground hover:bg-muted hover:text-foreground flex size-11 shrink-0 items-start justify-center rounded-xl pt-1",
+  FOCUS
+);
+
+export const CLOSE_CLASS = cn(
+  "text-foreground hover:bg-muted flex min-h-11 w-full items-center justify-center rounded-lg text-sm font-medium",
+  FOCUS
+);
+
+/** Where a tile's details are shown without script, on the same page. */
+export function appDetailsHref(key: string): string {
+  return `/apps?app=${encodeURIComponent(key)}#app-details`;
+}
 
 // The short word under a tile whose tap does not lead to a Join button, so the
 // state is readable before the sheet opens. The full sentence is in the sheet.
@@ -56,11 +86,9 @@ const BADGE_TONES = {
  * neutral square with its first letter.
  */
 export function AppIcon({
-  className,
   meta,
   name,
 }: {
-  readonly className?: string;
   readonly meta?: LauncherAppMeta;
   readonly name: string;
 }) {
@@ -69,12 +97,11 @@ export function AppIcon({
     <span
       aria-hidden="true"
       className={cn(
-        "flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-xl font-semibold",
-        meta?.colour ?? "border-border bg-muted text-foreground border",
-        className
+        "flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl text-lg font-semibold",
+        meta?.colour ?? "border-border bg-muted text-foreground border"
       )}
     >
-      {Icon ? <Icon className="size-7" /> : name.trim().charAt(0).toUpperCase()}
+      {Icon ? <Icon className="size-6" /> : name.trim().charAt(0).toUpperCase()}
     </span>
   );
 }
@@ -92,18 +119,18 @@ function TileFace({
   return (
     <>
       <AppIcon meta={tile.meta} name={tile.name} />
-      <span className="flex w-full flex-col items-center">
-        <span className="text-foreground line-clamp-2 h-8 w-full text-center text-xs leading-4 font-medium">
-          {tile.name}
-          <span className="sr-only">, {spoken}</span>
-        </span>
+      <span className="text-foreground line-clamp-2 max-h-8 w-full text-center text-xs leading-4 font-medium break-words">
+        {tile.name}
+        <span className="sr-only">, {spoken}</span>
+      </span>
+      {caption ? (
         <span
           aria-hidden="true"
-          className="text-muted-foreground h-4 w-full truncate text-center text-xs leading-4"
+          className="text-muted-foreground -mt-1 h-4 w-full truncate text-center text-xs leading-4"
         >
           {caption}
         </span>
-      </span>
+      ) : null}
     </>
   );
 }
@@ -146,16 +173,20 @@ function AppKeyForm({
 }
 
 /**
- * What a tile's sheet holds: the logo, name and state, the catalogue's line on
+ * The details of one app: the logo, name and state, the catalogue's line on
  * the app, what joining or leaving means, the joined date, then the actions.
+ * Shown in the tile's sheet, and in the page itself for `/apps?app=<key>`.
  */
-function SheetBody({
+export function AppDetails({
   actions,
   app,
+  close,
   tile,
 }: {
   readonly actions: AppActions;
   readonly app: GalleryAccountApp;
+  /** How the details are put away: the dialog's own form, or a link. */
+  readonly close: ReactNode;
   readonly tile: GalleryTile;
 }) {
   const state = galleryState(app);
@@ -165,7 +196,7 @@ function SheetBody({
   return (
     <div className="flex flex-col gap-4 p-5">
       <div className="flex items-center gap-3">
-        <AppIcon className="size-12" meta={tile.meta} name={tile.name} />
+        <AppIcon meta={tile.meta} name={tile.name} />
         <div className="min-w-0 space-y-1">
           <h2 className="text-foreground truncate text-lg font-semibold">
             {tile.name}
@@ -186,64 +217,93 @@ function SheetBody({
           takes the last place here, under Leave. */}
       <div className="flex flex-col gap-2">
         {app.joined && tile.href ? (
-          <a className={primaryButtonClass} href={tile.href}>
-            Open<span className="sr-only"> {tile.name}</span>
+          <a
+            aria-label={`Open ${tile.name}`}
+            className={primaryButtonClass}
+            href={tile.href}
+          >
+            Open
           </a>
         ) : null}
         {canJoin ? (
           <AppKeyForm action={actions.join} appKey={app.key}>
-            <button className={primaryButtonClass} type="submit">
-              Join<span className="sr-only"> {tile.name}</span>
+            <button
+              aria-label={`Join ${tile.name}`}
+              className={primaryButtonClass}
+              type="submit"
+            >
+              Join
             </button>
           </AppKeyForm>
         ) : null}
         {canLeave ? (
           <AppKeyForm action={actions.leave} appKey={app.key}>
-            <button className={secondaryButtonClass} type="submit">
-              Leave<span className="sr-only"> {tile.name}</span>
+            <button
+              aria-label={`Leave ${tile.name}`}
+              className={secondaryButtonClass}
+              type="submit"
+            >
+              Leave
             </button>
           </AppKeyForm>
         ) : null}
       </div>
-      <form method="dialog">
-        <button
-          className="text-foreground hover:bg-muted focus-visible:ring-ring min-h-11 w-full rounded-lg text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
-          type="submit"
-        >
-          Close
-        </button>
-      </form>
+      {close}
     </div>
+  );
+}
+
+/** Closes the dialog it sits in, with no script of its own. */
+function CloseSheet() {
+  return (
+    <form method="dialog">
+      <button className={CLOSE_CLASS} type="submit">
+        Close
+      </button>
+    </form>
   );
 }
 
 /**
  * One app in a shelf. A joined app whose address is known is a link that opens
- * it, with a three-dot button for its sheet; any other tile is one button that
- * opens the sheet. Join, Leave and the wording live in the sheet.
+ * it (the whole logo and name), with a three-dot link under the name for its
+ * sheet; any other tile is one link that opens the sheet. Join, Leave and the
+ * wording live in the sheet.
  */
 export function AppTile({
   actions,
   app,
+  shelf,
   tile,
 }: {
   readonly actions: AppActions;
   readonly app: GalleryAccountApp;
+  readonly shelf: ShelfKind;
   readonly tile: GalleryTile;
 }) {
   const state = galleryState(app);
   const words = STATE_WORDS[state].toLowerCase();
-  const sheet = <SheetBody actions={actions} app={app} tile={tile} />;
+  const height = TILE_HEIGHTS[shelf];
+  const details = appDetailsHref(app.key);
+  const sheet = (
+    <AppDetails
+      actions={actions}
+      app={app}
+      close={<CloseSheet />}
+      tile={tile}
+    />
+  );
   if (app.joined && tile.href) {
     return (
-      <li className="relative">
+      <li className={cn(height, "flex min-w-0 flex-col items-center")}>
         <a className={TILE} href={tile.href}>
           <TileFace spoken={`${words}, opens the app`} tile={tile} />
         </a>
         <AppSheet
+          href={details}
           label={tile.name}
           trigger={<MoreDots />}
-          triggerClassName={MORE_BUTTON}
+          triggerClassName={OPTIONS_BUTTON}
           triggerLabel={`${tile.name}: details and options`}
         >
           {sheet}
@@ -252,8 +312,9 @@ export function AppTile({
     );
   }
   return (
-    <li>
+    <li className={cn(height, "min-w-0")}>
       <AppSheet
+        href={details}
         label={tile.name}
         trigger={
           <TileFace
@@ -262,7 +323,7 @@ export function AppTile({
             tile={tile}
           />
         }
-        triggerClassName={TILE}
+        triggerClassName={cn(TILE, "h-full")}
       >
         {sheet}
       </AppSheet>

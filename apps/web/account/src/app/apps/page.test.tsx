@@ -84,11 +84,11 @@ function sheet(name: string): HTMLElement {
   return found;
 }
 
-/** A control of a sheet by its text (jsdom gives a hidden one no name). */
+/** A control of a sheet by its label (jsdom gives a hidden one no name). */
 function sheetControl(name: string, selector: string, text: string) {
   const found = Array.from(
     sheet(name).querySelectorAll<HTMLElement>(selector)
-  ).find((control) => control.textContent === text);
+  ).find((control) => control.getAttribute("aria-label") === text);
   if (!found) {
     throw new Error(`No "${text}" in the ${name} sheet`);
   }
@@ -98,7 +98,9 @@ function sheetControl(name: string, selector: string, text: string) {
 function sheetButtons(name: string): string[] {
   return within(sheet(name))
     .queryAllByRole("button", { hidden: true })
-    .map((button) => button.textContent ?? "");
+    .map(
+      (button) => button.getAttribute("aria-label") ?? button.textContent ?? ""
+    );
 }
 
 afterEach(() => vi.clearAllMocks());
@@ -115,7 +117,7 @@ describe("/apps", () => {
     // The host's own address wins over the catalogue's production one.
     expect(tile.getAttribute("href")).toBe("https://events.test");
 
-    const more = within(yours as HTMLElement).getByRole("button", {
+    const more = within(yours as HTMLElement).getByRole("link", {
       name: "Events: details and options",
     });
     expect(sheet("Events")).not.toHaveAttribute("open");
@@ -154,8 +156,11 @@ describe("/apps", () => {
     await show();
     const more = shelfList("More apps");
     expect(more).not.toBeNull();
-    expect(within(more as HTMLElement).queryByRole("link")).toBeNull();
-    const tile = within(more as HTMLElement).getByRole("button", {
+    // Not joined: nothing in the shelf leads to the app itself.
+    expect(
+      (more as HTMLElement).querySelector('a[href^="https://docs"]')
+    ).toBeNull();
+    const tile = within(more as HTMLElement).getByRole("link", {
       name: "Docs, not joined, shows details",
     });
     fireEvent.click(tile);
@@ -166,7 +171,7 @@ describe("/apps", () => {
     expect(inside.getByText(JOIN_NOTE)).toBeTruthy();
     expect(inside.queryByText(LEAVE_NOTE)).toBeNull();
     // Not joined: no way to open it from here, even though its address is known.
-    expect(inside.queryByRole("link", { hidden: true })).toBeNull();
+    expect(sheet("Docs").querySelector("a")).toBeNull();
     expect(sheetButtons("Docs")).toEqual(["Join Docs", "Close"]);
     const join = sheetControl("Docs", "button", "Join Docs");
     expect(
@@ -195,7 +200,7 @@ describe("/apps", () => {
     ]);
     await show();
     const tile = within(shelfList("More apps") as HTMLElement).getByRole(
-      "button",
+      "link",
       { name: "GAA Admin, waiting for approval, shows details" }
     );
     // The state is in words on the tile too, not only in its colour.
@@ -231,13 +236,13 @@ describe("/apps", () => {
     ]);
     await show();
     const notJoined = within(shelfList("More apps") as HTMLElement).getByRole(
-      "button",
+      "link",
       { name: "GMS content, given by an administrator, shows details" }
     );
     expect(notJoined.textContent).toContain("Admin only");
     // Joined, but its address is not known here: the tile opens the sheet.
     expect(
-      within(shelfList("Your apps") as HTMLElement).getByRole("button", {
+      within(shelfList("Your apps") as HTMLElement).getByRole("link", {
         name: "GAA Admin, joined, shows details",
       })
     ).toBeTruthy();
@@ -260,9 +265,13 @@ describe("/apps", () => {
     ]);
     await show();
     const yours = shelfList("Your apps") as HTMLElement;
-    // No address is known, so nothing is linked and nothing is made up.
-    expect(within(yours).queryByRole("link")).toBeNull();
-    const tile = within(yours).getByRole("button", {
+    // No address is known, so the only link is to its own details.
+    expect(
+      within(yours)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"))
+    ).toEqual(["/apps?app=zz-unlisted#app-details"]);
+    const tile = within(yours).getByRole("link", {
       name: "Unlisted Tool, joined, shows details",
     });
     const logo = tile.querySelector('[aria-hidden="true"]');
@@ -275,6 +284,45 @@ describe("/apps", () => {
       "Leave Unlisted Tool",
       "Close",
     ]);
+  });
+
+  it("shows an app's details in the page itself for ?app=, with no script", async () => {
+    listAccountApps.mockResolvedValue([EVENTS_JOINED, DOCS_NOT_JOINED]);
+    await show({ app: "docs" });
+    // The tile is a real link to this view, so it works before hydration.
+    expect(
+      screen
+        .getByRole("link", { name: "Docs, not joined, shows details" })
+        .getAttribute("href")
+    ).toBe("/apps?app=docs#app-details");
+    const panel = screen.getByRole("region", { name: "Docs details" });
+    expect(panel.id).toBe("app-details");
+    expect(within(panel).getByText(JOIN_NOTE)).toBeTruthy();
+    const join = within(panel).getByRole("button", { name: "Join Docs" });
+    expect(
+      join.closest("form")?.querySelector<HTMLInputElement>('[name="app"]')
+        ?.value
+    ).toBe("docs");
+    expect(
+      within(panel).getByRole("link", { name: "Close" }).getAttribute("href")
+    ).toBe("/apps");
+
+    document.body.innerHTML = "";
+    await show({ app: "events" });
+    const joined = screen.getByRole("region", { name: "Events details" });
+    expect(within(joined).getByText(LEAVE_NOTE)).toBeTruthy();
+    expect(
+      within(joined).getByRole("button", { name: "Leave Events" })
+    ).toBeTruthy();
+  });
+
+  it("shows no details for an app the person is not offered", async () => {
+    listAccountApps.mockResolvedValue([EVENTS_JOINED]);
+    await show({ app: "<script>alert(1)</script>" });
+    expect(document.getElementById("app-details")).toBeNull();
+    document.body.innerHTML = "";
+    await show({ app: "docs" });
+    expect(document.getElementById("app-details")).toBeNull();
   });
 
   it("draws both shelves with a line each when there are no apps", async () => {

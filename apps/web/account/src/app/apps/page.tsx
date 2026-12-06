@@ -3,8 +3,11 @@ import type { Metadata } from "next";
 import { AccountPage } from "@/components/account-page";
 import {
   APPS_DESCRIPTION,
+  AppDetails,
   AppTile,
+  CLOSE_CLASS,
   SHELF_GRID,
+  type ShelfKind,
 } from "@/components/app-gallery/app-tile";
 import { accountAppUrls } from "@/lib/account-app-urls";
 import { listAccountApps } from "@/lib/account-apps";
@@ -32,16 +35,18 @@ function Shelf({
   apps,
   empty,
   id,
+  shelf,
   title,
 }: {
   readonly apps: readonly GalleryAccountApp[];
   readonly empty: string;
   readonly id: string;
+  readonly shelf: ShelfKind;
   readonly title: string;
 }) {
   const urls = accountAppUrls();
   return (
-    <section aria-labelledby={id} className="space-y-3">
+    <section aria-labelledby={id} className="space-y-2">
       <h2 className="text-foreground text-lg font-semibold" id={id}>
         {title}
       </h2>
@@ -52,6 +57,7 @@ function Shelf({
               actions={ACTIONS}
               app={app}
               key={app.key}
+              shelf={shelf}
               tile={galleryTile(app, urls)}
             />
           ))}
@@ -59,6 +65,34 @@ function Shelf({
       ) : (
         <p className="text-muted-foreground text-sm">{empty}</p>
       )}
+    </section>
+  );
+}
+
+/**
+ * The details of the app named by `?app=`, in the page itself: where a tile's
+ * link leads before the script loads or with scripts off, so Join, Leave and
+ * the wording never depend on script. With script the same content opens as
+ * the tile's sheet and this is not shown.
+ */
+function OpenDetails({ app }: { readonly app: GalleryAccountApp }) {
+  const tile = galleryTile(app, accountAppUrls());
+  return (
+    <section
+      aria-label={`${tile.name} details`}
+      className="border-border bg-popover text-popover-foreground scroll-mt-4 rounded-2xl border sm:max-w-sm"
+      id="app-details"
+    >
+      <AppDetails
+        actions={ACTIONS}
+        app={app}
+        close={
+          <a className={CLOSE_CLASS} href="/apps">
+            Close
+          </a>
+        }
+        tile={tile}
+      />
     </section>
   );
 }
@@ -72,7 +106,13 @@ export default async function AppsPage({ searchParams }: PageProps) {
   const token = await readSessionCookie(getAuthConfig());
   const apps = token ? await listAccountApps(token) : [];
   // Fixed codes only: an unknown notice shows nothing and is never echoed.
-  const noticeParam = (await searchParams).notice;
+  const params = await searchParams;
+  // Only an app the API listed for this person is shown; the value is never echoed.
+  const open =
+    typeof params.app === "string"
+      ? apps.find((app) => app.key === params.app)
+      : undefined;
+  const noticeParam = params.notice;
   const noticeCode = typeof noticeParam === "string" ? noticeParam : "";
   const notice = Object.hasOwn(NOTICES, noticeCode)
     ? NOTICES[noticeCode]
@@ -85,18 +125,23 @@ export default async function AppsPage({ searchParams }: PageProps) {
           {notice}
         </p>
       ) : null}
-      <Shelf
-        apps={apps.filter((app) => app.joined)}
-        empty="You have not joined an app yet. Pick one under More apps."
-        id="your-apps"
-        title="Your apps"
-      />
-      <Shelf
-        apps={apps.filter((app) => !app.joined)}
-        empty="There are no more apps to join just now."
-        id="more-apps"
-        title="More apps"
-      />
+      {open ? <OpenDetails app={open} /> : null}
+      <div className="flex flex-col gap-5">
+        <Shelf
+          apps={apps.filter((app) => app.joined)}
+          empty="You have not joined an app yet. Pick one under More apps."
+          id="your-apps"
+          shelf="yours"
+          title="Your apps"
+        />
+        <Shelf
+          apps={apps.filter((app) => !app.joined)}
+          empty="There are no more apps to join just now."
+          id="more-apps"
+          shelf="more"
+          title="More apps"
+        />
+      </div>
     </AccountPage>
   );
 }
