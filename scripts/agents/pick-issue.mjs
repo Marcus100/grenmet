@@ -13,14 +13,16 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const SPRINT_TITLE = /^Sprint \d+$/u;
-const FAILURE_LABELS = new Set([
+export const FAILURE_LABELS = new Set([
+  "staging-smoke",
   "bug",
-  "ci-failure",
   "security",
-  "smoke-failure",
-  "sentry",
+  "area:security",
+  "incident",
 ]);
-const EMERGENCY_LABELS = new Set(["production-broken", "data-risk", "owner-asked"]);
+// Production broken or data at risk. "Owner asked" has no label: the owner
+// names such issues directly.
+export const EMERGENCY_LABELS = new Set(["incident"]);
 const DEFAULT_REPO = "Marcus100/grenmet";
 const DEFAULT_LIMIT = 2;
 const FAR_FUTURE = Number.POSITIVE_INFINITY;
@@ -66,7 +68,8 @@ export function pickIssues(issues, milestones, { limit = DEFAULT_LIMIT } = {}) {
     } else if (sprintReady) {
       reason = "outside the sprint: sprint issues are used up for this pass";
     } else if (r.failure) {
-      reason = "outside the sprint: failure or bug, and no sprint issue is ready";
+      reason =
+        "outside the sprint: failure or bug, and no sprint issue is ready";
     }
     return {
       group,
@@ -84,9 +87,17 @@ function defaultGh(args) {
   return r.stdout;
 }
 
-export function pickFromGithub({ gh = defaultGh, repo = DEFAULT_REPO, limit } = {}) {
+export function pickFromGithub({
+  gh = defaultGh,
+  repo = DEFAULT_REPO,
+  limit,
+} = {}) {
   const milestones = JSON.parse(
-    gh(["api", "--paginate", `repos/${repo}/milestones?state=open&per_page=100`])
+    gh([
+      "api",
+      "--paginate",
+      `repos/${repo}/milestones?state=open&per_page=100`,
+    ])
   );
   const issues = JSON.parse(
     gh([
@@ -105,6 +116,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     return i === -1 ? undefined : args[i + 1];
   };
   const limit = Number(flag("--limit") ?? DEFAULT_LIMIT);
-  const result = pickFromGithub({ limit, repo: flag("--repo") ?? DEFAULT_REPO });
+  const result = pickFromGithub({
+    limit,
+    repo: flag("--repo") ?? DEFAULT_REPO,
+  });
   console.log(JSON.stringify(result, null, 2));
 }

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { shareFromGithub, sprintForRange, sprintShare } from "./sprint-share.mjs";
+import {
+  shareFromGithub,
+  sprintForRange,
+  sprintShare,
+} from "./sprint-share.mjs";
 
 const milestones = [
   { due_on: "2026-12-06T00:00:00Z", title: "Sprint 1" },
@@ -56,8 +60,10 @@ test("shareFromGithub queries closed issues and merged PRs via a fake gh", () =>
   const r = shareFromGithub({ from: "2026-11-30", gh, to: "2026-12-06" });
   assert.equal(r.issues.share, 50);
   assert.equal(r.prs.share, 100);
-  assert.match(queries[0], /is:issue\+is:closed\+closed:2026-11-30\.\.2026-12-06/u);
-  assert.match(queries[1], /is:pr\+is:merged\+merged:/u);
+  assert.ok(
+    queries[0].includes("is:issue+is:closed+closed:2026-11-30..2026-12-06")
+  );
+  assert.ok(queries[1].includes("is:pr+is:merged+merged:"));
 });
 
 test("bad dates are refused", () => {

@@ -50,7 +50,10 @@ export function sprintShare({ milestones, issues, prs, from, to }) {
 }
 
 function defaultGh(args) {
-  const r = spawnSync("gh", args, { encoding: "utf8", maxBuffer: 1 << 26 });
+  const r = spawnSync("gh", args, {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
   if (r.status !== 0) throw new Error(`gh ${args.join(" ")}: ${r.stderr}`);
   return r.stdout;
 }
@@ -61,7 +64,12 @@ const lines = (text) =>
     .filter(Boolean)
     .map((l) => JSON.parse(l));
 
-export function shareFromGithub({ gh = defaultGh, repo = DEFAULT_REPO, from, to }) {
+export function shareFromGithub({
+  gh = defaultGh,
+  repo = DEFAULT_REPO,
+  from,
+  to,
+}) {
   if (!(DATE.test(from ?? "") && DATE.test(to ?? "")))
     throw new Error("--from and --to must be YYYY-MM-DD");
   const milestones = JSON.parse(

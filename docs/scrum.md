@@ -109,8 +109,8 @@ bumps the patch number (`v1.18.1`).
   `size:M` is 3 points (about a day) and `size:L` is 5 points (two or three
   days). Anything bigger than L (called XL) is split before it enters a sprint.
 - Sprint work first: builders and factory routines take the current sprint's
-  issues before anything else (outside it only for broken production, data at
-  risk or an owner request), `scripts/agents/pick-issue.mjs` orders the queue
+  issues before anything else (outside it only for an `incident`, or when the
+  owner names the issue directly), `scripts/agents/pick-issue.mjs` orders the queue
   and says why, and `scripts/agents/sprint-share.mjs` reports the sprint share
   of closed issues and merged PRs for the Sunday review.
 - After two or three sprints, the average points done per week (velocity) sets
