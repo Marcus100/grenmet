@@ -14,10 +14,18 @@ from cryptography.fernet import Fernet
 from sqlalchemy import event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import service as auth_service
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import create_access_token
-from src.bookings.models import Booking, BookingStatus, Customer, Provider, Service
+from src.bookings.models import (
+    Booking,
+    BookingEvent,
+    BookingStatus,
+    Customer,
+    Provider,
+    Service,
+)
 from src.contacts import service as contacts_service
 from src.database import async_engine
 from src.events.models import Admission, Listing, Order, Organiser, Ticket, TicketTier
@@ -28,7 +36,7 @@ from src.rewards.models_gamification import CheckIn
 from src.rewards.schemas import ProgramCreate
 from src.utils.datetime import utc_now
 from tests.events.support import SessionFactory
-from tests.factories import make_user
+from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/rewards"
@@ -125,8 +133,17 @@ async def _check_in(db: AsyncSession, user: User, organisation_id: str) -> None:
     await db.commit()
 
 
-async def _completed_booking(db: AsyncSession, user: User, org_id: str) -> None:
-    """A booking for ``user`` through a contact of the organisation, completed."""
+async def _completed_booking(
+    db: AsyncSession,
+    user: User,
+    org_id: str,
+    *,
+    actor: User | None,
+    completed_at: datetime,
+) -> None:
+    """A booking for ``user`` through a contact of the organisation, completed at
+    ``completed_at``. ``actor`` is the staff member who marked it done, or None for
+    the system's automatic completion (``bookings.lifecycle``)."""
     starts = datetime(2026, 10, 20, 14, 0)
     provider = Provider(organisation_id=org_id, name="Ana")
     service_row = Service(organisation_id=org_id, name="Trim", duration_min=60)
@@ -139,18 +156,28 @@ async def _completed_booking(db: AsyncSession, user: User, org_id: str) -> None:
     customer = Customer(organisation_id=org_id, contact_id=contact.id)
     db.add(customer)
     await db.flush()
+    booking = Booking(
+        organisation_id=org_id,
+        provider_id=provider.id,
+        service_id=service_row.id,
+        customer_id=customer.id,
+        starts_at=starts,
+        ends_at=starts + timedelta(minutes=60),
+        blocked_from=starts,
+        blocked_until=starts + timedelta(minutes=75),
+        status=BookingStatus.COMPLETED.value,
+        currency="XCD",
+    )
+    db.add(booking)
+    await db.flush()
     db.add(
-        Booking(
+        BookingEvent(
+            booking_id=booking.id,
             organisation_id=org_id,
-            provider_id=provider.id,
-            service_id=service_row.id,
-            customer_id=customer.id,
-            starts_at=starts,
-            ends_at=starts + timedelta(minutes=60),
-            blocked_from=starts,
-            blocked_until=starts + timedelta(minutes=75),
-            status=BookingStatus.COMPLETED.value,
-            currency="XCD",
+            from_status=BookingStatus.CONFIRMED.value,
+            to_status=BookingStatus.COMPLETED.value,
+            actor_user_id=actor.id if actor else None,
+            created_at=completed_at,
         )
     )
     await db.commit()
@@ -250,17 +277,40 @@ async def test_points_and_level_from_two_apps(
 
 
 @pytest.mark.asyncio
-async def test_bookings_only_person_sees_bookings(
+async def test_only_business_marked_completions_earn(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
     person = await make_user(db_async)
-    org = await _org(db_async, (person, MembershipRole.MEMBER))
-    await _completed_booking(db_async, person, org.id)
+    owner = await make_user(db_async)
+    org = await _org(
+        db_async, (person, MembershipRole.MEMBER), (owner, MembershipRole.OWNER)
+    )
+    # The system's automatic completion (no actor) earns nothing.
+    await _completed_booking(
+        db_async,
+        person,
+        org.id,
+        actor=None,
+        completed_at=datetime(2026, 10, 22, 9, 0),
+    )
+    # A completion the business marks by hand earns, at its completion time
+    # (not the scheduled end of 15:00 on 20 October).
+    await _completed_booking(
+        db_async,
+        person,
+        org.id,
+        actor=owner,
+        completed_at=datetime(2026, 10, 21, 15, 30),
+    )
 
     body = await _summary(async_client, headers_for(person))
 
     assert body["points"] == 10
     assert _by_app(body)["bookings"]["actions"] == 1
+    booking_rows = [row for row in body["recent"] if row["app"] == "bookings"]
+    assert len(booking_rows) == 1
+    assert "2026-10-21" in booking_rows[0]["occurred_at"]
+    assert "15:30" in booking_rows[0]["occurred_at"]
 
 
 @pytest.mark.asyncio
@@ -410,20 +460,33 @@ async def test_summary_needs_sign_in(async_client: httpx.AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_another_app_token_is_refused(
+async def test_an_events_app_session_is_refused_by_the_gate(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
+    """A real Events app session for a real person. The same person's account
+    token reads the summary, so the only reason for the 401 is the app gate."""
     person = await make_user(db_async)
-    token = create_access_token(
+    role, _ = await make_role_with_permission(db_async, "app.events.access")
+    await assign_role(db_async, user=person, role=role)
+    row, _ = await auth_service.create_session(
+        session=db_async, user=person, app_name="events", enforce_approval=False
+    )
+    await db_async.commit()
+    events_token = create_access_token(
         person.id,
         timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES),
         app="events",
-        session_id=str(uuid.uuid4()),
+        session_id=str(row.id),
     )
-    resp = await async_client.get(
-        f"{API}/me/summary", headers={"Authorization": f"Bearer {token}"}
+
+    refused = await async_client.get(
+        f"{API}/me/summary", headers={"Authorization": f"Bearer {events_token}"}
     )
-    assert resp.status_code == 401
+    assert refused.status_code == 401, refused.text
+    assert "limited to another app" in refused.text
+
+    allowed = await async_client.get(f"{API}/me/summary", headers=headers_for(person))
+    assert allowed.status_code == 200, allowed.text
 
 
 @pytest.mark.asyncio
