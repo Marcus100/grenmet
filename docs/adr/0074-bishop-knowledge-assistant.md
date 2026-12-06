@@ -64,7 +64,7 @@ or the right screen. It takes no actions.
 
 | # | Rule | Enforced by | Tested by |
 | --- | --- | --- | --- |
-| 1 | Classify before retrieval and before any model call | One entry function classifies by fixed rules first; search and the model client are reachable only through it, for people and agents alike | Personal questions in the golden set return the hand-off, with search and model stubs asserting zero calls |
+| 1 | Classify before retrieval and before any model call, on every surface including search fields | One entry function classifies by fixed rules first; search and the model client are reachable only through it, for people and agents alike. A sentence that asks Bishop to decide, judge or explain one person's case gets the hand-off and never reaches a model. A sentence that only asks to look up records the person may already see is a "lookup" and goes to Find (section 9) | Personal questions in the golden set return the hand-off, with search and model stubs asserting zero calls; a case-deciding sentence typed into a search field returns the hand-off with zero model calls even when the organisation has opted in to the model filter |
 | 2 | Every factual answer shows source and date, or says it cannot confirm | Response schema requires a source URL and retrieved date on every passage; no passages means the "cannot confirm" reply | Schema test; citation rate in the golden set |
 | 3 | Nothing personal is kept from a question | The controls in section 7; no question text or identity column exists in the module's tables | Model test for the column list; log-capture and Sentry-event tests |
 | 4 | Useful with no model | The model switch is off by default; the route works with no provider configured | The whole suite runs with the switch off |
@@ -77,7 +77,9 @@ or the right screen. It takes no actions.
 A `knowledge` module with three tables: sources, documents and passages.
 Each passage carries its source URL, retrieved date, licence and owner.
 Barrels owns the rows of the public set. Search is PostgreSQL full-text
-search.
+search. The public ask route returns public-set passages to anyone; it
+returns an organisation's own passages only when the request carries that
+organisation's public key, and never another organisation's.
 
 | Route zone (ADR-0025) | Purpose | Slice |
 | --- | --- | --- |
@@ -105,7 +107,7 @@ names no personal site or store.
 | Licence | Recorded by whoever adds the source; unknown means deny |
 | Robots | `robots.txt` checked on every crawl; pages now disallowed are removed |
 | Re-crawl | On a schedule; a content hash skips unchanged pages; staleness is shown from the retrieved date |
-| Fetching | The existing SSRF checks (server-side request forgery: blocking private and internal addresses), applied after redirects and DNS resolution; size limits; a polite rate; a named user agent |
+| Fetching | Guarded against SSRF (server-side request forgery) with the existing checks. Every URL, including each redirect target, is validated before any connection is made to it. The host is resolved once, the resolved address is checked against the blocked ranges (private, loopback, link-local, metadata) and the connection is made to that same checked address, so a name that resolves differently a moment later cannot slip through. Redirects are followed manually with a small limit. Size limits; a polite rate; a named user agent |
 | Removal | Removing a source deletes its documents and passages; a takedown request removes the source |
 
 ### 5. Answers and models
@@ -189,19 +191,22 @@ and trigram search. With Bishop off, the field falls back to the app's
 plain search.
 
 **Model filter (later, behind the slice 4 switch).** A model turns a
-sentence into a filter over fields the person may already query. A search
+sentence into a filter over fields the person may already query.
+Classification runs first here too (invariant 1): a case-deciding sentence
+gets the hand-off, and only a lookup may reach the model filter. A lookup
 on a staff screen will often contain a person's name, so this path sends
 personal data to the provider; the rules below bound it.
 
 | Concern | Rule |
 | --- | --- |
-| Opt-in | Off for each organisation until it opts in |
-| What is sent | Only the sentence and the registered field list, never rows; the provider must not retain data |
+| Classification | Runs before the model filter; a sentence that asks to decide, judge or explain one person's case gets the hand-off and never reaches a model |
+| Opt-in | Lookups use the model filter only where the organisation has opted in; off until then |
+| What is sent | Only the sentence and the registered field list, never rows, to a no-retention provider |
 | Output | Structured output only, never SQL |
 | Validation | The server checks the output against the app's registered fields, operators and value types and rejects anything else |
 | Execution | The validated filter runs through the same Find query, where the server applies the organisation scope and the person's permissions, so the model's output can only narrow results, never widen them |
 | Logs | The POST-body and Sentry rules of section 7 apply to search queries too |
-| Tests | A crafted sentence that names an unregistered field, another organisation, or an "or" meant to widen results returns a refusal or nothing extra |
+| Tests | A crafted sentence that names an unregistered field, another organisation, or an "or" meant to widen results returns a refusal or nothing extra; a case-deciding sentence in a search field returns the hand-off with zero model calls even when the organisation has opted in |
 
 | Level | Who switches | Default | Enforced |
 | --- | --- | --- | --- |
