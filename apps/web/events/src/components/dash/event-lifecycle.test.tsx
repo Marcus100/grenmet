@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { cancelEvent, postponeEvent } from "@/data/actions";
 import { cancelEventWithRefund } from "@/data/order-actions";
-import { EventLifecycle } from "./event-lifecycle";
+import { CancelSummary, EventLifecycle } from "./event-lifecycle";
 
 const NO_REFUND_RADIO = /Do not refund/u;
 
@@ -82,6 +82,7 @@ describe("EventLifecycle", () => {
         ordersReleased: 1,
         ordersKept: 0,
         refundsFailed: 1,
+        ordersPending: 2,
       },
     });
     renderPanel(true);
@@ -98,6 +99,9 @@ describe("EventLifecycle", () => {
     expect(summary).toHaveTextContent("2 orders queued for a card refund");
     expect(summary).toHaveTextContent("1 unpaid order released");
     expect(summary).toHaveTextContent("1 refund failed");
+    expect(summary).toHaveTextContent(
+      "2 refunds still waiting on the payment provider"
+    );
     expect(cancelEvent).not.toHaveBeenCalled();
   });
 
@@ -122,5 +126,26 @@ describe("EventLifecycle", () => {
     renderPanel(false);
     fireEvent.click(screen.getByRole("button", { name: "Cancel event" }));
     expect(await screen.findByText(RE_3)).toBeInTheDocument();
+  });
+});
+
+describe("CancelSummary", () => {
+  it("keeps the waiting-refund line visible when it is zero", () => {
+    render(
+      <CancelSummary
+        counts={{
+          ticketsCancelled: 1,
+          ordersQueued: 0,
+          ordersRefunded: 0,
+          ordersReleased: 0,
+          ordersKept: 0,
+          ordersPending: 0,
+          refundsFailed: 0,
+        }}
+      />
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "No refunds waiting on the payment provider"
+    );
   });
 });
