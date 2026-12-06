@@ -4,6 +4,7 @@ No cookie, no echo of the input, and nothing reaches Sentry except the five tags
 the app sends (app, area, error_class, digest, release).
 """
 
+import json
 import logging
 import os
 import uuid
@@ -244,6 +245,30 @@ async def test_rejects_a_timestamp_in_the_future(
 
     assert response.status_code == 422
     assert sentry == []
+
+
+@pytest.mark.asyncio
+async def test_the_largest_legitimate_report_fits_far_under_the_cap(
+    async_client: httpx.AsyncClient, sentry: list[Any]
+) -> None:
+    # Every field at its maximum length: the edge limit (4096) and this cap (2048)
+    # must both stay well above it (#2231).
+    report = _report(
+        area="a" * 40,
+        error_class="E" * 64,
+        digest="f" * 64,
+        release="r" * 32,
+        count=50,
+    )
+    body = json.dumps(report, separators=(",", ":"))
+    assert len(body) < service.CLIENT_ERROR_MAX_BYTES // 2
+
+    response = await async_client.post(
+        ENDPOINT, content=body, headers={"content-type": "application/json"}
+    )
+
+    assert response.status_code == 204
+    assert len(sentry) == 1
 
 
 @pytest.mark.asyncio
