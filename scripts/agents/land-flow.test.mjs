@@ -7,6 +7,7 @@ import {
   failedHeads,
   failureLines,
   parseArgs,
+  uiCheck,
   reviewRounds,
   run,
   waitForCi,
@@ -84,6 +85,8 @@ function fakeGh({
   commentFails = false,
   userFails = false,
   secondHead,
+  files = ["docs/note.md"],
+  runHead = HEAD,
 } = {}) {
   const calls = [];
   const counters = { checks: 0, dev: 0 };
@@ -127,8 +130,10 @@ function fakeGh({
       return alerts === null
         ? { status: 1, stderr: "403", stdout: "" }
         : ok(alerts);
-    if (group === "api" && action.endsWith("/files"))
-      return ok([[{ filename: ORDINARY, status: "modified" }]]);
+    if (group === "api" && action.includes("/files"))
+      return ok([files.map((filename) => ({ filename, status: "modified" }))]);
+    if (group === "api" && action.includes("/actions/runs/"))
+      return ok({ head_sha: runHead });
     if (group === "api" && args.includes(".changed_files")) return ok("1");
     return { status: 1, stderr: `unexpected gh ${args.join(" ")}`, stdout: "" };
   };
@@ -561,4 +566,70 @@ test("cleanWorktree skips symbolic links and plain files", () => {
   });
   assert.deepEqual(removed, ["/w/out"]);
   assert.deepEqual(result.removed, ["out"]);
+});
+
+const SMOKE_RUN = `https://github.com/${REPO}/actions/runs/777`;
+const smoke = (verdict = "passed", extra = "") => ({
+  user: { login: "github-actions[bot]" },
+  body: `<!-- ui-smoke -->\n### UI smoke: ${verdict}\n\n- **gms**: \`/\`\n${extra}\nScreenshots: artifact \`ui-smoke\` on [the run](${SMOKE_RUN}).`,
+});
+const UI_FILES = ["apps/web/gms/src/app/page.tsx"];
+
+test("ui gate: no UI files means no browser check", () => {
+  const h = harness();
+  assert.equal(h.code(["7"]), EXIT.READY);
+  assert.ok(has(h.out, "[ui] no UI files changed"));
+});
+
+test("ui gate: a passing smoke on the head lets a UI change merge", () => {
+  const h = harness({ files: UI_FILES, issueComments: [smoke()] });
+  assert.equal(h.code(["7"]), EXIT.READY);
+  assert.ok(has(h.out, "UI smoke passed on this head"));
+  assert.equal(h.landCalls.length, 1);
+});
+
+test("ui gate: no comment, fail, not-checked, old head and bad bot block", () => {
+  const cases = [
+    [[], "no UI smoke comment"],
+    [[smoke("failed")], 'verdict is "failed"'],
+    [
+      [smoke("passed", "Not covered (no Playwright setup, so NOT checked): `hr`")],
+      "not checked",
+    ],
+    [[{ ...smoke(), user: { login: "someone" } }], "no UI smoke comment"],
+  ];
+  for (const [issueComments, reason] of cases) {
+    const h = harness({ files: UI_FILES, issueComments });
+    assert.equal(h.code(["7"]), EXIT.BLOCKED);
+    assert.ok(has(h.out, reason), reason);
+    assert.equal(h.landCalls.length, 0);
+    assert.ok(has(h.out, "outcome=ui-check-missing"));
+  }
+  const old = harness({
+    files: UI_FILES,
+    issueComments: [smoke()],
+    runHead: "9".repeat(40),
+  });
+  assert.equal(old.code(["7"]), EXIT.BLOCKED);
+  assert.ok(has(old.out, "older head"));
+});
+
+test("ui gate: packages/ui and apps/pwa count as UI", () => {
+  for (const file of ["packages/ui/src/a.tsx", "apps/pwa/printix/src/a.ts"]) {
+    const h = harness({ files: [file] });
+    assert.equal(h.code(["7"]), EXIT.BLOCKED);
+  }
+});
+
+test("ui gate: --no-ui-check warns, lands and is recorded in the summary", () => {
+  const h = harness({ files: UI_FILES });
+  assert.equal(h.code(["7", "--no-ui-check", "copy only"]), EXIT.READY);
+  assert.ok(has(h.out, "WARNING: UI check skipped (copy only)"));
+  assert.ok(has(h.out, 'ui_check_skipped="copy only"'));
+  assert.throws(() => parseArgs(["7", "--no-ui-check"]), /takes a reason/u);
+});
+
+test("uiCheck reports unreadable files", () => {
+  const gh = () => ({ status: 1, stderr: "x", stdout: "" });
+  assert.match(uiCheck(gh, REPO, 7, HEAD, []), /cannot read/u);
 });
