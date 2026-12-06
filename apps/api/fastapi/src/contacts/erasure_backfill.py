@@ -6,7 +6,8 @@ erasing again re-runs the hooks one contact at a time; this job applies the same
 rules in bulk, and also the mail purge matched by the hash tombstone, to the erased
 contacts that still hold a copy of the person's details:
 
-* the copies (booking notes and copied names, event notes, cancel reasons) are cleared by ``references.erase_all``, the hooks that
+* the copies (booking notes and copied names, event notes, cancel reasons, walk-in
+  order names and phones) are cleared by ``references.erase_all``, the hooks that
   erasure itself runs. There are no parallel UPDATE statements here.
 * the mail (queued rows deleted, sent rows redacted) is cleared by
   ``address_log.clear_contact_mail``, the call erasure makes, once per matched address.
@@ -47,6 +48,7 @@ from sqlalchemy import ColumnElement, exists, func, literal, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings.models import Booking, BookingEvent, Customer
+from src.events.models import Order
 from src.notifications.address_log import clear_contact_mail
 from src.notifications.models import OutboundEmail
 from src.notifications.outbox_handlers import EMAIL_SEND
@@ -77,6 +79,8 @@ class BackfillResult:
     booking_rows: int = 0
     #: ``bookings.booking_event`` rows holding a note.
     booking_event_rows: int = 0
+    #: ``events.orders`` walk-in rows holding a name or phone.
+    order_rows: int = 0
     #: Erased (organisation, address) matches whose mail was purged.
     mail_addresses: int = 0
     #: Queued mail rows deleted plus sent rows redacted.
@@ -101,6 +105,10 @@ def _event_copy() -> ColumnElement[bool]:
     return BookingEvent.note.is_not(None)
 
 
+def _order_copy() -> ColumnElement[bool]:
+    return or_(Order.buyer_name.is_not(None), Order.buyer_phone.is_not(None))
+
+
 def _holds_copy() -> ColumnElement[bool]:
     """SQL, on an ``org.contact`` row: a copy of its details is still stored somewhere
     the erase hooks reach. Keep this in step with the hooks it selects for."""
@@ -116,10 +124,11 @@ def _holds_copy() -> ColumnElement[bool]:
             BookingEvent.booking_id == Booking.id,
             _event_copy(),
         ),
+        exists().where(Order.contact_id == Contact.id, _order_copy()),
     )
 
 
-async def _copy_counts(session: AsyncSession, ids: list[str]) -> tuple[int, int]:
+async def _copy_counts(session: AsyncSession, ids: list[str]) -> tuple[int, int, int]:
     """Rows per table that hold a copy for these contacts, counted before the hooks run."""
     bookings = await session.scalar(
         select(func.count(Booking.id))
@@ -132,7 +141,10 @@ async def _copy_counts(session: AsyncSession, ids: list[str]) -> tuple[int, int]
         .join(Customer, Customer.id == Booking.customer_id)
         .where(Customer.contact_id.in_(ids), _event_copy())
     )
-    return int(bookings or 0), int(events or 0)
+    orders = await session.scalar(
+        select(func.count(Order.id)).where(Order.contact_id.in_(ids), _order_copy())
+    )
+    return int(bookings or 0), int(events or 0), int(orders or 0)
 
 
 async def _clear_contact_batch(
@@ -150,7 +162,7 @@ async def _clear_contact_batch(
     )
     if not ids:
         return False
-    booking_rows, event_rows = await _copy_counts(session, ids)
+    booking_rows, event_rows, order_rows = await _copy_counts(session, ids)
     for contact_id in ids:
         await references.erase_all(session, contact_id=contact_id)
     leftover = list(
@@ -167,6 +179,7 @@ async def _clear_contact_batch(
     result.contacts += len(ids)
     result.booking_rows += booking_rows
     result.booking_event_rows += event_rows
+    result.order_rows += order_rows
     return True
 
 

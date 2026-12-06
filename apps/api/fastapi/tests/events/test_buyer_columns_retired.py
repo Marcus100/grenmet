@@ -19,7 +19,7 @@ from src.events import buyer_contacts
 from src.events.models import Order, Organiser
 from src.organisations.models import MembershipRole
 from tests.events.support import SessionFactory
-from tests.events.test_buyer_contacts import _contact_id_of, _order
+from tests.events.test_buyer_contacts import _contact_id_of, _order, _walk_in
 from tests.events.test_outlet import cash_event, open_till, sell
 from tests.events.test_paid_orders import _shop, make_user
 from tests.organisations.support import make_org
@@ -129,15 +129,11 @@ async def test_erasing_a_walk_in_removes_the_buyer_from_its_order(
 
 
 @pytest.mark.asyncio
-async def test_the_erasure_backfill_does_not_copy_order_columns(
+async def test_the_erasure_backfill_clears_legacy_order_columns_of_an_erased_walk_in(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
-    staff, event, _org = await _cash_event_of_org(db_async, events_db)
-    response = await sell(
-        staff, event, 1, 2500, buyer_name="Gone Walk", buyer_phone="473-555-0101"
-    )
-    assert response.status_code == 201, response.text
-    order_id = uuid.UUID(response.json()["order_id"])
+    shop = await _shop(db_async, events_db, linked=True)
+    order_id = await _walk_in(events_db, shop, name="Gone Walk", phone="473-555-0101")
     contact_id = await _contact_id_of(events_db, order_id)
     assert contact_id is not None
     contact = await db_async.get(Contact, contact_id)
@@ -146,23 +142,22 @@ async def test_the_erasure_backfill_does_not_copy_order_columns(
         db_async, contact, actor=await make_user(db_async)
     )
     # Legacy values left on the order by a sale from before this change.
-    async with events_db() as events:
-        row = await events.get(Order, order_id)
-        assert row is not None
-        row.buyer_name = "Gone Walk"
-        row.buyer_phone = "473-555-0101"
-        await events.commit()
+    row = await db_async.get(Order, order_id)
+    assert row is not None
+    row.buyer_name = "Gone Walk"
+    row.buyer_phone = "473-555-0101"
+    await db_async.commit()
 
     result = await erasure_backfill.backfill_erased_copies(db_async)
 
-    # An erased walk-in's order is found through its contact and is not a copy:
-    # the backfill neither counts it nor touches the legacy columns.
-    assert result.contacts == 0
+    # The legacy copy of an erased walk-in's order is found through its contact and cleared.
+    assert result.contacts == 1
+    assert result.order_rows == 1
     async with events_db() as events:
         row = await events.get(Order, order_id)
         assert row is not None
-        assert row.buyer_name == "Gone Walk"
-        assert row.buyer_phone == "473-555-0101"
+        assert row.buyer_name is None
+        assert row.buyer_phone is None
 
 
 @pytest.mark.asyncio

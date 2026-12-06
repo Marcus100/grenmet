@@ -165,6 +165,8 @@ async def test_an_unlinked_order_shows_no_buyer(
         attendees = await client.get(
             f"{ORG}/events/{event['listing']}/attendees", headers=headers
         )
+        assert attendees.status_code == 200, attendees.text
+        assert isinstance(attendees.json()["data"], list)
         assert "Marcia" not in attendees.text
 
 

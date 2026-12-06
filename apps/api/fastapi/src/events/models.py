@@ -23,6 +23,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.engine.default import DefaultExecutionContext
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.contacts import references as contact_references
@@ -376,14 +377,16 @@ class Order(EventsModel):
     #: paid tiers collected through the payments core.
     payment_method: Mapped[str] = mapped_column(Text, default="none")
     collected_minor: Mapped[int] = mapped_column(Integer, default=0)
-    #: Not read or written any more (#1986): the buyer is ``contact_id``. Dropped in
-    #: the contract migration of #1986.
+    #: Not read for display or written by sales any more (#1986). Erasure still clears
+    #: them, until the contract migration drops them (#1986).
     buyer_name: Mapped[str | None] = mapped_column(Text)
-    #: Not read or written any more (#1986): the buyer is ``contact_id``. Dropped in
-    #: the contract migration of #1986.
+    #: Not read for display or written by sales any more (#1986). Erasure still clears
+    #: them, until the contract migration drops them (#1986).
     buyer_phone: Mapped[str | None] = mapped_column(Text)
     #: The walk-in contact of a cash buyer (``org.contact``, #1986). NULL for online
     #: orders and for cash orders with no name or phone. An unlinked order shows no buyer.
+    #: buyer_name and buyer_phone are no longer read or written by sales (#1986); erasure
+    #: still clears them until the contract migration drops them.
     contact_id: Mapped[str | None] = mapped_column(
         String(100), ForeignKey("org.contact.id"), index=True
     )
@@ -471,7 +474,17 @@ class Refund(EventsModel):
     )
 
 
-# Orders hold no buyer copy (#1986): the buyer is the linked contact, and an erased
-# contact shows no buyer on its orders, so erasure needs no hook here. The order is
-# still re-pointed when contacts merge.
-contact_references.register(cast(sa.Table, Order.__table__))
+# Scope (#1986): erasure clears the walk-in copies on cash orders. Online orders
+# hold no buyer copy; they are reached through contact_id (claims and the backfill link them).
+async def _erase_walk_in_copies(session: AsyncSession, contact_id: str) -> None:
+    """Erasure of a walk-in clears the name and phone kept on its cash orders (#1986)."""
+    await session.execute(
+        sa.update(cast(sa.Table, Order.__table__))
+        .where(cast(sa.Table, Order.__table__).c.contact_id == contact_id)
+        .values(buyer_name=None, buyer_phone=None)
+    )
+
+
+contact_references.register(
+    cast(sa.Table, Order.__table__), erase=_erase_walk_in_copies
+)
