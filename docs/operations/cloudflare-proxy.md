@@ -1,6 +1,6 @@
 # Cloudflare proxy runbook (public sites behind Cloudflare, free plan plus Advanced Certificate Manager)
 
-**Status:** Staging has had the `CLOUDFLARE_PROXY_ENABLED` switch on since 1 Nov 2026; production has had it on since 17 Nov 2026; the origin firewall step (4) was applied on 18 Nov 2026. External acceptance checks of 6 Dec 2026 (#2223): every public host proxied, origin ports 80 and 443 time out from outside Cloudflare, HTTP redirects to HTTPS, HSTS present, cache rules applied.  
+**Status:** Staging has had the `CLOUDFLARE_PROXY_ENABLED` switch on since 1 Nov 2026; production has had it on since 17 Nov 2026; the origin firewall step (4) was applied on 18 Nov 2026. External acceptance checks of 6 Dec 2026 (#2223): 9 pass, 1 not run. Every public host is proxied, origin ports 80 and 443 time out from outside Cloudflare, HTTP redirects to HTTPS, and cache rules are applied. HSTS is present on the app hosts but not on `admin.barrels.gd` (behind Cloudflare Access). The TLS mode is inferred, not read (the agent token cannot read zone SSL settings). The forged `X-Forwarded-For` check from a second network was not run. Both are owner steps on #2223.  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
 **Last updated:** 2026-12-06 (status line brought up to date; #2223)  
 **Issue:** #859 (the pairing documented in #544)
