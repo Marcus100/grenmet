@@ -1,31 +1,27 @@
 "use client";
 
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@barrelsgd/ui/components/ui/command";
-import { FileTextIcon, SearchIcon } from "lucide-react";
-import type { Route } from "next";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import {
-  buildSearchIndex,
-  type SearchArticle,
-  searchIndex,
-} from "@/lib/search";
+import { SearchIcon } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
-const QUICK_LINKS = [
-  "/alerts",
-  "/weather",
-  "/weather/radar",
-  "/marine/forecast",
-];
+const loadDialog = () => import("@/components/site-search-dialog");
+
+// The dialog (command list, dialog primitives, search ranking) is fetched on
+// first use, so it stays out of the first-load JavaScript of every page. It
+// is an overlay that is closed at first paint: nothing on the page waits for
+// it or moves when it arrives.
+const SiteSearchDialog = dynamic(
+  () => loadDialog().then((m) => m.SiteSearchDialog),
+  { ssr: false }
+);
+
+/** Starts the download early (pointer over the button, keyboard focus on it). */
+function warmDialog() {
+  loadDialog().catch(() => {
+    // Offline or a failed download: opening the search asks again.
+  });
+}
 
 function isTyping(target: EventTarget | null) {
   return (
@@ -35,63 +31,26 @@ function isTyping(target: EventTarget | null) {
   );
 }
 
-/** Published articles for search; an empty list whenever the feed fails. */
-async function loadArticles(): Promise<SearchArticle[]> {
-  try {
-    const response = await fetch("/api/search");
-    if (!response.ok) {
-      return [];
-    }
-    const body = (await response.json()) as { articles?: SearchArticle[] };
-    return body.articles ?? [];
-  } catch {
-    return [];
-  }
-}
-
 /**
- * Site search: every menu page plus published CMS articles, ranked locally
- * (`searchIndex`). Opens from the masthead button or the `/` key. Articles
- * load on first open; if the CMS is down, pages are still searchable.
+ * Site search: the masthead button and the `/` key. The dialog itself is
+ * `SiteSearchDialog`; it mounts on first open and then stays mounted, so its
+ * close transition and focus return work.
  */
 export function SiteSearch({ className }: { className?: string }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [articles, setArticles] = useState<SearchArticle[] | null>(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "/" && !isTyping(event.target)) {
         event.preventDefault();
+        setMounted(true);
         setOpen(true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  useEffect(() => {
-    if (!open || articles !== null) {
-      return;
-    }
-    loadArticles().then(setArticles);
-  }, [open, articles]);
-
-  const index = useMemo(() => buildSearchIndex(articles ?? []), [articles]);
-  const results = useMemo(() => searchIndex(index, query), [index, query]);
-  const quick = useMemo(
-    () => index.filter((entry) => QUICK_LINKS.includes(entry.href)),
-    [index]
-  );
-
-  const go = (href: string) => {
-    setOpen(false);
-    setQuery("");
-    router.push(href as Route);
-  };
-
-  const shown = query.trim() ? results : quick;
 
   return (
     <>
@@ -102,62 +61,17 @@ export function SiteSearch({ className }: { className?: string }) {
           "hover:bg-gm-text-inverse/10 flex size-11 items-center justify-center rounded-md",
           className
         )}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setMounted(true);
+          setOpen(true);
+        }}
+        onFocus={warmDialog}
+        onPointerEnter={warmDialog}
         type="button"
       >
         <SearchIcon aria-hidden="true" className="size-5" />
       </button>
-      <CommandDialog
-        className="max-w-lg"
-        description="Search pages, forecasts and articles"
-        onOpenChange={setOpen}
-        open={open}
-        title="Search the GMS website"
-      >
-        {/* Our own ranking (searchIndex), so cmdk must not filter. */}
-        <Command label="Search the GMS website" shouldFilter={false}>
-          <CommandInput
-            className="text-body-base leading-body-base"
-            onValueChange={setQuery}
-            placeholder="Search forecasts, places, topics…"
-            value={query}
-          />
-          <CommandList className="max-h-96">
-            <CommandEmpty className="text-body leading-body py-6 text-center">
-              No pages match “{query}”.
-            </CommandEmpty>
-            {shown.length > 0 && (
-              <CommandGroup heading={query.trim() ? "Results" : "Popular"}>
-                {shown.map((entry) => (
-                  <CommandItem
-                    className="flex items-start gap-3 py-2"
-                    key={entry.href}
-                    onSelect={() => go(entry.href)}
-                    value={entry.href}
-                  >
-                    {entry.kind === "article" && (
-                      <FileTextIcon
-                        aria-hidden="true"
-                        className="text-gm-sky-ink mt-0.5 size-4"
-                      />
-                    )}
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-body text-gm-heading leading-body font-semibold">
-                        {entry.title}
-                      </span>
-                      <span className="text-body-sm text-gm-text-secondary leading-body-sm">
-                        {entry.section}
-                        {entry.planned ? " · coming soon" : ""} ·{" "}
-                        {entry.description}
-                      </span>
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-          </CommandList>
-        </Command>
-      </CommandDialog>
+      {mounted ? <SiteSearchDialog onOpenChange={setOpen} open={open} /> : null}
     </>
   );
 }
