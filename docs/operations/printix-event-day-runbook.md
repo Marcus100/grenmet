@@ -34,6 +34,10 @@ Anything marked **to confirm** is not settled in the repository. Settle it befor
       cannot be undone. Test only on a throwaway event
       (not the real one). An admitted ticket cannot be voided, so there is no safe test
       ticket on the real event. The spare phone is paired too, so it can take over at once.
+- [ ] **The 14 Dec rehearsal on production uses a throwaway event** (owner decision,
+      6 Dec). Never import the real tickets into it, and never scan a real ticket.
+- [ ] **Typed numbers are allowed at one problem gate only** (owner decision, 6 Dec). Make
+      "Allow typed numbers" on for that gate's code alone. Every other gate code stays off.
 - [ ] **Print the paper list** (next section) and check it against the ticket list on
       the event page.
 - [ ] **Hold the freeze.** No scanner features ship from 15 to 27 Dec (see Rollback).
@@ -105,6 +109,8 @@ Start at the phone that has the problem.
    - "Offline checking is not available for this event" or "No signal: cannot check
      tickets": use the paper list at that gate and move the phone to better signal.
    - Do not unpair a phone while admissions are waiting to send. Unpairing deletes them.
+     If you must unpair, first write down the gate, the phone and its "waiting to send"
+     count. The count is gone after unpairing.
 2. **Does every phone say it cannot reach the server?** (Online badge, but checks fail
    with "Could not check this ticket", or the gate lead sees no live numbers.)
    - Keep scanning phones that show Offline and have a saved list.
@@ -132,8 +138,11 @@ Start at the phone that has the problem.
      unsent admissions are on neither the server nor the paper sheet (the sheet holds
      manual admissions only), so record the gate's estimated count at close-out.
    - Meanwhile that gate uses the paper list, under the paper rules above.
-4. **Grey "Pairing not recognised" or "Pairing no longer valid":** tap "Unpair this
-   phone" and pair again with a new gate code.
+4. **Grey "Pairing not recognised" or "Pairing no longer valid":** this screen shows only
+   how many admissions were never sent, not the conflicts the phone holds. Write down that
+   count and the gate. If the old gate code has expired, do not delete the app and do not
+   hunt for conflicts: call the supervisor first. Unpairing deletes the queue and the
+   conflicts. Then tap "Unpair this phone" and pair again with a new gate code.
 
 ## Who to call
 
@@ -199,6 +208,16 @@ workflow file before the event), and who holds the production approval on 26 Dec
       server refuses the whole request and records nothing, so the waiting admissions stay
       on the phone and never empty. Do not wait for them. Record that phone as an exception
       (next point).
+- [ ] **A phone back after 12 hours with its code still valid** (a code can last up to 24
+      hours). It can send, but the server refuses every scan as `event_closed`: no guest is
+      admitted by it, though each is logged. The phone shows them as conflicts. Do not
+      wait for the queue to clear it. Treat the phone like an exception (next point). Read
+      its `event_closed` rows in the scan list to see what it held.
+- [ ] **A sync can reach the server and its answer be lost.** The phone then keeps those
+      entries queued, though the server has them. If the code later expires, the waiting
+      count includes admissions the server already holds. Before you record an estimate,
+      count that gate's rows in the scan list that came from a late sync (the "offline"
+      column) and take them off the waiting count. Mark the result "estimated".
 - [ ] **A dead phone is not a lost phone.** Charge it and let it send before the deadline.
       Only a phone that cannot be recovered (lost, broken, or past its code's "Works
       until") becomes an exception. Do not hold the close-out for it. Record the gate, the
