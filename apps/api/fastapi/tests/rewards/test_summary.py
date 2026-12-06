@@ -18,6 +18,7 @@ from src.auth import service as auth_service
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import create_access_token
+from src.bookings import completions, lifecycle
 from src.bookings.models import (
     Booking,
     BookingEvent,
@@ -138,12 +139,13 @@ async def _completed_booking(
     user: User,
     org_id: str,
     *,
+    note: str,
     actor: User | None,
     completed_at: datetime,
 ) -> None:
     """A booking for ``user`` through a contact of the organisation, completed at
-    ``completed_at``. ``actor`` is the staff member who marked it done, or None for
-    the system's automatic completion (``bookings.lifecycle``)."""
+    ``completed_at`` with the completion note ``note``. ``actor`` is the signed-in
+    staff member, or None (an API key, or the automatic closure)."""
     starts = datetime(2026, 10, 20, 14, 0)
     provider = Provider(organisation_id=org_id, name="Ana")
     service_row = Service(organisation_id=org_id, name="Trim", duration_min=60)
@@ -176,6 +178,7 @@ async def _completed_booking(
             organisation_id=org_id,
             from_status=BookingStatus.CONFIRMED.value,
             to_status=BookingStatus.COMPLETED.value,
+            note=note,
             actor_user_id=actor.id if actor else None,
             created_at=completed_at,
         )
@@ -277,7 +280,7 @@ async def test_points_and_level_from_two_apps(
 
 
 @pytest.mark.asyncio
-async def test_only_business_marked_completions_earn(
+async def test_automatic_closure_earns_and_business_completions_do(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
     person = await make_user(db_async)
@@ -285,30 +288,40 @@ async def test_only_business_marked_completions_earn(
     org = await _org(
         db_async, (person, MembershipRole.MEMBER), (owner, MembershipRole.OWNER)
     )
-    # The system's automatic completion (no actor) earns nothing.
+    # The automatic closure (lifecycle) earns nothing.
     await _completed_booking(
         db_async,
         person,
         org.id,
+        note=lifecycle.COMPLETED_NOTE,
         actor=None,
         completed_at=datetime(2026, 10, 22, 9, 0),
     )
-    # A completion the business marks by hand earns, at its completion time
-    # (not the scheduled end of 15:00 on 20 October).
+    # A staff completion earns, at its completion time (not the 15:00 scheduled end).
     await _completed_booking(
         db_async,
         person,
         org.id,
+        note=completions.BUSINESS_COMPLETED_NOTE,
         actor=owner,
         completed_at=datetime(2026, 10, 21, 15, 30),
+    )
+    # An API-key completion has no actor but is still business-marked: it earns.
+    await _completed_booking(
+        db_async,
+        person,
+        org.id,
+        note=completions.BUSINESS_COMPLETED_NOTE,
+        actor=None,
+        completed_at=datetime(2026, 10, 19, 11, 0),
     )
 
     body = await _summary(async_client, headers_for(person))
 
-    assert body["points"] == 10
-    assert _by_app(body)["bookings"]["actions"] == 1
+    assert body["points"] == 20
+    assert _by_app(body)["bookings"]["actions"] == 2
     booking_rows = [row for row in body["recent"] if row["app"] == "bookings"]
-    assert len(booking_rows) == 1
+    assert len(booking_rows) == 2
     assert "2026-10-21" in booking_rows[0]["occurred_at"]
     assert "15:30" in booking_rows[0]["occurred_at"]
 
