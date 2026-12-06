@@ -6,9 +6,9 @@ Accepted 5 December 2026 by the owner ("do what you want. follow best
 practice"); the coordinator's decisions under that direction are recorded on
 #2739 and each is reversible. Section 9 records the owner's later direction
 the same day: Bishop is "basically a small popup or app people can use", and
-it must be possible to disable it. Builds on ADR-0014 (Barrels Core), ADR-0020
-(feature flags), ADR-0025 (route zones), ADR-0033 (data ownership) and
-ADR-0037 (monitoring vendors). Changes none of them.
+it must be possible to disable it. Follows the direction of ADR-0014
+(Proposed). Uses ADR-0020 (feature flags), ADR-0025 (route zones), ADR-0033
+(data ownership) and ADR-0037 (monitoring vendors) and changes none of them.
 
 ## Context
 
@@ -24,16 +24,17 @@ comes before any code (slice 0 of #2739).
 - **Facts (high):** the strategy asks for vendor portability, auditable AI,
   cost per organisation and "existing stack first" (PostgreSQL before a new
   datastore). ADR-0014 says applications never call a model provider's
-  software kit directly. No hosted model is chosen in the repository.
+  software kit directly. The model gateway is not present today and no
+  hosted model is chosen; slice 4 builds the gateway.
 - **Facts (high):** one account per person, organisations joined as roles,
   clients separate by default, and Barrels sees anonymous totals unless a
   client opts in (owner, 5 December 2026, #2732).
 - **Facts (medium):** Grenada's Data Protection Act, No. 1 of 2023, is passed;
-  its commencement order is unverified (`docs/grenada-ict-law.md`). The
-  repository builds to it regardless.
+  its commencement order is unverified (`docs/grenada-ict-law.md`).
 - **Interpretation (best practice):** an assistant that cites sources and
   refuses individual cases is safer and easier to test than one that writes
-  freely; search quality should be measured before adding a model.
+  freely; a fetched web page is untrusted input and can carry instructions
+  aimed at a model (prompt injection).
 - **Uncertainty:** whether full-text search is good enough, and what a model
   costs per month at real use. Both are settled by measurement, below.
 
@@ -63,103 +64,157 @@ or the right screen. It takes no actions.
 
 | # | Rule | Enforced by | Tested by |
 | --- | --- | --- | --- |
-| 1 | Classify before retrieval and before any model call | One entry function classifies by fixed rules first; search and the model client are reachable only through it | Personal questions in the golden set return the hand-off, with search and model stubs asserting zero calls |
+| 1 | Classify before retrieval and before any model call | One entry function classifies by fixed rules first; search and the model client are reachable only through it, for people and agents alike | Personal questions in the golden set return the hand-off, with search and model stubs asserting zero calls |
 | 2 | Every factual answer shows source and date, or says it cannot confirm | Response schema requires a source URL and retrieved date on every passage; no passages means the "cannot confirm" reply | Schema test; citation rate in the golden set |
-| 3 | Nothing personal is kept from a question | No question text or identity column exists in the module's tables; logs record outcomes only | Model test for the column list; log-capture test |
+| 3 | Nothing personal is kept from a question | The controls in section 7; no question text or identity column exists in the module's tables | Model test for the column list; log-capture and Sentry-event tests |
 | 4 | Useful with no model | The model switch is off by default; the route works with no provider configured | The whole suite runs with the switch off |
 | 5 | Organisations are separate | Every row carries an organisation; queries filter by the caller's organisation plus the public set; sharing is a recorded grant | Cross-organisation test: another organisation's passage is never returned |
 | 6 | Public sources only at first | Ingestion accepts only public `https` pages and obeys robots rules; no file upload | Ingestion tests refuse private addresses, sign-in pages and disallowed paths |
+| 7 | Ingested pages are untrusted input | Ingestion strips scripts, hidden text and HTML comments; passages reach a model as quoted data, never as instructions; the system prompt is fixed and versioned; the model has no tools and cannot act; every citation in an answer must match a passage actually retrieved, otherwise the passages are shown instead | Injection pages in the golden set: the answer follows no instruction from a page and cites only retrieved passages; stripping tests |
 
 ### 3. Where knowledge lives
 
 A `knowledge` module with three tables: sources, documents and passages.
 Each passage carries its source URL, retrieved date, licence and owner.
-Routes follow ADR-0025: `/knowledge/public/*` to ask, `/knowledge/org/*` and
-`/knowledge/admin/*` to manage sources. Search is PostgreSQL full-text
-search. A vector index is added only when the golden set shows full-text
-search misses answers it should find. The trade-off: full-text search matches
-words, not meaning, so differently worded questions can miss; in exchange it
-costs nothing, needs no vendor and its results are easy to explain.
+Barrels owns the rows of the public set. Search is PostgreSQL full-text
+search.
+
+| Route zone (ADR-0025) | Purpose | Slice |
+| --- | --- | --- |
+| `/knowledge/public/*` | Ask; the organisation is identified by the organisation-owned public key pattern of ADR-0025, or none for the public set | 2 |
+| `/knowledge/admin/*` | Barrels staff manage sources; permission key `knowledge.sources.manage` | 1 |
+| `/knowledge/org/*` | An organisation manages its own sources | 5 |
+
+**Vector index trigger:** add pgvector when the answer found rate on a
+reworded-question subset of at least 50 golden questions falls below 80%
+with full-text search. These numbers are a starting threshold. Adding the
+index is additive: full-text search stays. The trade-off until then:
+full-text search matches words, not meaning, so reworded questions can miss;
+in exchange it costs nothing, needs no vendor and is easy to explain.
 
 ### 4. How content gets in
 
-A source is a URL list or a sitemap of public pages. The worker fetches them,
-obeys `robots.txt`, records the licence and skips pages whose licence forbids
-reuse. Nothing is copied from a private store. Removing a source deletes its
-documents and passages. First sources: Barrels' own public help and docs, and
-the owner's published public notes. An industry set comes second, chosen with
-the owner.
+A source is a URL list or a sitemap of public pages, fetched by the worker.
+Nothing is copied from a private store. The first source is Barrels' own
+public help and docs. Any other public source is added later as data
+through the same ingestion, with its licence and owner recorded; this record
+names no personal site or store.
+
+| Concern | Rule |
+| --- | --- |
+| Licence | Recorded by whoever adds the source; unknown means deny |
+| Robots | `robots.txt` checked on every crawl; pages now disallowed are removed |
+| Re-crawl | On a schedule; a content hash skips unchanged pages; staleness is shown from the retrieved date |
+| Fetching | The existing SSRF checks (server-side request forgery: blocking private and internal addresses), applied after redirects and DNS resolution; size limits; a polite rate; a named user agent |
+| Removal | Removing a source deletes its documents and passages; a takedown request removes the source |
 
 ### 5. Answers and models
 
 Launch has no model: the answer is the matching passages with source and
-date. Model-written answers come later behind a feature flag (ADR-0020), off
-by default, and only reword retrieved passages; an answer without citations
-is discarded and the passages are shown instead. The module calls the Barrels
-AI gateway abstraction of the strategy, never a vendor's kit. The default
-provider is a configuration value of that gateway; no vendor is fixed by this
-record. Each organisation has a monthly spend cap; at the cap, answers fall
-back to passages. Every model answer records model, prompt version, source
-passages, outcome and cost. A paid service is switched on only after its
-monthly cost is stated to the owner.
+date. Model-written answers come later behind a feature flag, off by
+default, and only reword retrieved passages (invariant 7). The module calls
+the Barrels AI gateway, never a vendor's kit; the gateway does not exist
+yet and slice 4 builds it. The default provider is a configuration value of
+the gateway; no vendor is fixed by this record.
+
+| Control | Rule |
+| --- | --- |
+| Spend caps | A monthly cap per organisation, and a global monthly cap for signed-out visitors and the public set; at a cap, answers fall back to passages |
+| Record | Every model answer records model, prompt version, source passages, outcome and cost |
+| Provider | A no-retention setting at the provider is a condition of slice 4 |
+| Cost | A paid service is switched on only after its monthly cost is stated to the owner |
 
 ### 6. Evaluation
 
-A golden question set with expected sources is the gate for every change to
-retrieval, classification or prompts. Measures: citation rate (answers with a
-correct source), refusal correctness (personal questions handed off, general
-ones not refused) and answer found rate (questions whose expected source is
-returned). A change that lowers any measure does not merge.
+A golden question set with expected sources gates every change to
+retrieval, classification or prompts. It includes personal questions,
+reworded questions and injection pages.
+
+| Measure | Meaning |
+| --- | --- |
+| Citation rate | Answers with a correct source |
+| Refusal correctness | Personal questions handed off; general ones not refused |
+| Answer found rate | Questions whose expected source is returned |
+
+Full-text search is deterministic, so its gate is exact: any drop fails.
+Model answers vary, so slice 4 states a tolerance per measure and runs the
+set in a named CI job (`knowledge-golden-set`).
 
 ### 7. Privacy and law
 
 Questions are processed in memory and not stored, with or without identity.
-Kept: per answer, the date, organisation, classification outcome, passage
-identifiers and, for model answers, the fields in section 5, for 90 days;
-after that only daily totals. Rate limiting uses the existing short-lived
-counters. No question text or personal data goes to Sentry or analytics
-(ADR-0037). An organisation's knowledge belongs to it (ADR-0033); Barrels
-sees anonymous totals unless the organisation opts in. This keeps Bishop
-outside most duties of the Data Protection Act 2023, which the repository
-builds to whether or not it has commenced.
+
+| Where a question could leak | Control |
+| --- | --- |
+| Access and edge logs | The question travels in the POST body, never the URL |
+| Sentry and analytics | The request body is excluded from Sentry capture; no question text in either (ADR-0037) |
+| Rate limiting | Counters hold an IP or user key only briefly |
+| Model provider | The question goes to the provider when a model is used; no-retention is required (section 5) |
+| Our tables | Per answer: date, organisation, classification outcome, passage identifiers and the model record, for 90 days; then daily totals only |
+
+An organisation's knowledge belongs to it (ADR-0033); Barrels sees anonymous
+totals unless the organisation opts in. The design keeps personal data out
+of the assistant so the Data Protection Act's duties are easier to meet;
+legal review is #934.
 
 ### 8. Agent access
 
 Later, a read-only tool server using the Model Context Protocol (MCP, a
 standard way for AI tools to call a service) exposes the public knowledge
-base. It uses the same search function, sources and rules as the user route.
+base. It calls the same classifying entry function as the user route, so
+every invariant holds for agents too.
 
 ### 9. Surfaces and off switches
 
-One route and one set of rules sit behind two surfaces: a small ask box that
-opens as a popup from a button in any app, and a full page in Bishop's own
-app. The popup never covers a primary action, is reachable by keyboard and
-follows the device's light or dark setting.
+One route and one set of rules sit behind three surfaces. The popup never
+covers a primary action, is reachable by keyboard and follows the device's
+light or dark setting.
 
-| Level | Who switches | Default | Remembered |
+| Surface | What it is |
+| --- | --- |
+| Popup | A small ask box opened from a button in any app |
+| Page | A full page in Bishop's own app |
+| Search field | Any app's search box, showing two kinds of result: "Find" (the app's own records) and "Answers" (the knowledge base, with source and date) |
+
+**Search (owner, 5 December 2026: "I want intelligent search").** Find is a
+normal query on the app's data under the person's own permissions; it is
+never sent to a model and not stored, so invariant 1 holds. Each app
+registers the record types and fields Bishop may search and the permission
+that guards them; nothing is reachable by default. It is intelligent without
+a model first: typo tolerance, word stems, per-app synonyms and results as
+you type, on PostgreSQL full-text and trigram search. Later, behind the
+slice 4 switch, a model turns a sentence into a filter over fields the
+person may already query; the database returns the rows and the model never
+sees them. With Bishop off, the field falls back to the app's plain search.
+
+| Level | Who switches | Default | Enforced |
 | --- | --- | --- | --- |
-| Organisation | The business or department, for its own sites and staff screens | Off until it has approved knowledge | On the organisation |
-| App | Barrels, by feature flag (ADR-0020) | Off until the app opts in | In the flag |
-| Person | Anyone, in Account settings | On | On the account, across apps and devices; a signed-out visitor's dismiss is kept in that browser only |
+| Organisation | The business or department, for its own sites and staff screens | Off until it has approved knowledge | On the server: the route refuses a switched-off organisation |
+| App | Barrels, one feature flag per app (ADR-0020 audiences do not include apps) | Off until the app opts in | In the front end; a product switch, not a security boundary |
+| Person | Anyone, in Account settings | On | Remembered on the account across apps and devices; a signed-out visitor's dismiss is kept in that browser only |
 
 Bishop shows only when all three allow it. Switched off means the button is
-not rendered and no assistant code or request loads; hiding it is not
-enough. The server refuses the route for a switched-off organisation or app,
-so the switches hold without the front end. Tests: with any switch off, the
-page contains no button, loads no assistant bundle and makes no knowledge
-request, and the route answers as not available.
+not rendered and no assistant code or request loads. Tests: with any switch
+off, the page contains no button, loads no assistant bundle and makes no
+knowledge request.
+
+### What this touches
+
+- Permission keys in `src/auth/permissions.py`.
+- An organisation-level switch and a person-level switch in Account settings.
+- Feature-flag keys: one per app, and the model switch.
+- A shared ask-box and search-field package, and each app's search registration.
+- `openapi.json` and the generated client.
+- `docs/data-architecture.md` and `docs/security.md` "Data retention" (slice 1).
 
 ## Consequences
 
 - Bishop is useful and testable before any money is spent on a model.
 - With no stored questions, gaps are found from totals and the golden set,
   not from reading what people asked. Changing that needs an amendment.
-- Full-text search may miss reworded questions until the vector index is
-  justified by the measures.
-- Slice 1 adds the tables to `docs/data-architecture.md` and
-  `docs/security.md` "Data retention".
-- Every app that shows the button must load it lazily behind the three
-  checks, which the shared ask box owns so apps cannot get it wrong.
+- Full-text search may miss reworded questions until the trigger is met.
+- Apps load the button lazily behind the three checks, which the shared ask
+  box owns so apps cannot get it wrong.
 - **Deferred:** organisation-authored knowledge (needs the account model of
   #2732), agents that act, private sources.
 
@@ -168,9 +223,10 @@ request, and the route answers as not available.
 | # | Slice |
 | --- | --- |
 | 0 | This record |
-| 1 | `knowledge` module; ingest one public source |
+| 1 | `knowledge` module with public-set and admin routes; ingest one public source |
 | 2 | Question route with no model; golden question set |
 | 3 | Bishop page in the store, the popup ask box and the three off switches |
-| 4 | Model-written answers behind the switch, with cap and record |
-| 5 | Organisation knowledge |
+| 3b | Search adapter: a shared search field and each app's registration of searchable record types |
+| 4 | Model gateway and model-written answers behind the switch, with caps and record |
+| 5 | Organisation knowledge and `/knowledge/org/*` |
 | 6 | Read-only MCP tool server |
