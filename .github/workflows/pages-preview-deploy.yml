@@ -56,12 +56,15 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          PULL_REQUESTS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           mkdir -p preview
+          # The pull request whose head is the built commit; none or two: no preview.
+          PR_NUMBER=$(node scripts/ci/pages-preview/plan.mjs pick-pr "$PULL_REQUESTS" "$HEAD_SHA")
           case "$PR_NUMBER" in
             ""|*[!0-9]*)
-              echo "No pull request number (a fork gives none). No preview." >> "$GITHUB_STEP_SUMMARY"
+              echo "No single pull request at the built commit (a fork gives none). No preview." >> "$GITHUB_STEP_SUMMARY"
               echo "pr=" >> "$GITHUB_OUTPUT"
               echo "apps=0" >> "$GITHUB_OUTPUT"
               exit 0

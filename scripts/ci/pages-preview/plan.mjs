@@ -112,6 +112,13 @@ export function commentBody({ plan, outcomes, runUrl, fork = false }) {
   return lines.join("\n");
 }
 
+// The one pull request whose head is the commit that was built, or "" when
+// there is none or more than one (a branch with two pull requests).
+export function pickPr(pullRequests, headSha) {
+  const matches = (pullRequests ?? []).filter((p) => p?.head?.sha === headSha);
+  return matches.length === 1 ? String(matches[0].number) : "";
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [command, ...args] = process.argv.slice(2);
   if (command === "plan") {
@@ -119,6 +126,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     for await (const chunk of process.stdin) input += chunk;
     const plan = buildPlan(input.split("\n").filter(Boolean), args[0]);
     process.stdout.write(`${JSON.stringify(plan)}\n`);
+  } else if (command === "pick-pr") {
+    const [json, sha] = args;
+    process.stdout.write(pickPr(JSON.parse(json || "[]"), sha));
   } else if (command === "comment") {
     const { readFileSync } = await import("node:fs");
     const [planFile, deploy, smoke, runUrl, fork] = args;

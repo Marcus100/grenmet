@@ -16,6 +16,7 @@ import {
   COMMENT_MARKER,
   commentBody,
   PREVIEW_APPS,
+  pickPr,
   previewUrl,
   routeOf,
 } from "./pages-preview/plan.mjs";
@@ -204,4 +205,14 @@ test("unexpectedFolders flags artifacts the plan did not ask for", () => {
     ]),
     ["pages-preview-evil"]
   );
+});
+
+test("pickPr takes the one pull request at the built commit", () => {
+  const a = { number: 1, head: { sha: "aaa" } };
+  const b = { number: 2, head: { sha: "bbb" } };
+  assert.equal(pickPr([a, b], "bbb"), "2");
+  assert.equal(pickPr([a, { number: 3, head: { sha: "aaa" } }], "aaa"), "");
+  assert.equal(pickPr([a], "zzz"), "");
+  assert.equal(pickPr([], "aaa"), "");
+  assert.equal(pickPr(undefined, "aaa"), "");
 });
