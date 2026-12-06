@@ -47,27 +47,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           SERVER: ${{ github.server_url }}
-        run: |
-          set -euo pipefail
-          list="$RUNNER_TEMP/closing-issues.txt"
-          node scripts/ci/closing-issues.mjs "$GITHUB_EVENT_PATH" > "$list"
-          # Try every issue, then fail if any close failed, so a re-run can
-          # finish the rest (a closed issue is skipped the second time).
-          failed=0
-          while read -r issue sha pr; do
-            state=$(gh issue view "$issue" --json state --jq .state 2>/dev/null || echo MISSING)
-            if [ "$state" != "OPEN" ]; then
-              echo "#$issue: $state, skipped"
-              continue
-            fi
-            if [ -n "$pr" ]; then
-              source="pull request #$pr (merged as $SERVER/$GH_REPO/commit/$sha)"
-            else
-              source="$SERVER/$GH_REPO/commit/$sha"
-            fi
-            if ! gh issue close "$issue" --comment "Closed by $source on \`dev\`. It reaches staging and main through the normal promotion flow."; then
-              echo "::error::Could not close #$issue"
-              failed=1
-            fi
-          done < "$list"
-          exit "$failed"
+        run: node scripts/ci/close-issues-on-dev.mjs "$GITHUB_EVENT_PATH"
