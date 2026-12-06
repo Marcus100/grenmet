@@ -15,6 +15,15 @@ function account(): StagingOptions["account"] {
   return email && password ? { email, password } : undefined;
 }
 
+function printixRehearsal(): StagingOptions["printixRehearsal"] {
+  const emailCodeFile = process.env.PRINTIX_EMAIL_CODE_FILE;
+  const totpFile = process.env.PRINTIX_TOTP_FILE;
+  if (process.env.PRINTIX_REHEARSAL !== "1" || !emailCodeFile || !totpFile) {
+    return undefined;
+  }
+  return { emailCodeFile, totpFile };
+}
+
 const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
 
 /**
@@ -36,6 +45,8 @@ export default defineConfig<StagingOptions>({
   use: {
     account: account(),
     stagingDomain,
+    basicAuth: basicAuth(),
+    printixRehearsal: printixRehearsal(),
     // The privacy prompt (#2703) has its own tests. These journeys start with
     // the choice already made for every staging site (the staging cookie of
     // packages/ui/src/lib/consent.ts), so the prompt never sits over a control

@@ -8,6 +8,13 @@ import { test as base, expect, type Page } from "@playwright/test";
 export interface StagingOptions {
   /** The signed-in journeys' test account; undefined skips them. */
   account: { email: string; password: string } | undefined;
+  /** The staging basic-auth gate, for browser contexts a spec opens itself. */
+  basicAuth: { username: string; password: string } | undefined;
+  /**
+   * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The files
+   * hold the emailed sign-in code and the authenticator secret; never printed.
+   */
+  printixRehearsal: { emailCodeFile: string; totpFile: string } | undefined;
   /** "staging.barrels.gd" unless a rehearsal overrides it. */
   stagingDomain: string;
 }
@@ -15,6 +22,8 @@ export interface StagingOptions {
 export const test = base.extend<StagingOptions>({
   account: [undefined, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
+  basicAuth: [undefined, { option: true }],
+  printixRehearsal: [undefined, { option: true }],
 });
 
 export { expect } from "@playwright/test";
