@@ -69,8 +69,8 @@ The role sets the model and effort in its brief's frontmatter, so nobody switche
 Raise the tier, never lower it, by passing `model` or `effort` when the orchestrator starts the agent:
 
 - `risk:high` work (auth, money, migrations, security headers): the building role runs on Opus at `high`.
-- Two failed attempts on the same error at one tier: the next attempt runs one tier up (Haiku → Sonnet → Opus, `medium` → `high`). Never a third attempt on the same tier; after Opus `high` fails, stop and report (failure budget, `AGENTS.md`).
-- Mechanical work with a `size:S` label (renames, doc fixes, dependency bumps, log reading) may run on Haiku at `low`.
+- The failure budget in `AGENTS.md` still counts every attempt on the same error, whatever the tier: at most two. When the first attempt fails, the second may run one tier up (Haiku → Sonnet → Opus, `medium` → `high`). After the second failure, stop and report to the owner; escalating never buys extra attempts.
+- Mechanical work with a `size:S` label (renames, doc fixes, dependency bumps, log reading) may run on Haiku at `low`, never when the issue is also `risk:high`.
 - The orchestrating session is the owner's choice: Opus or Fable for planning and deciding, Sonnet for directing routine work.
 
 Record the model and effort each run used in its run record ([run-records.md](run-records.md)), so the routing is judged by cost per merged PR and first-pass review rate rather than preference.
