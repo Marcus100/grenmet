@@ -385,10 +385,19 @@ def send_email(
             params["text"] = text_content
         if reply:
             params["reply_to"] = reply
-        with provider_health.watch(
-            "resend", "send", errors=(ResendError, httpx.HTTPError, OSError)
-        ):
+        try:
             email_id = _resend_send(params, idempotency_key)
+        except (ResendError, httpx.HTTPError, OSError) as exc:
+            if classify_send_failure(exc) is SendFailure.PERMANENT:
+                # Resend refusing one message is the provider working, not
+                # failing: no provider warning, and it ends a failure streak like
+                # a success, because the provider answered (and correctly).
+                # The caller logs the refusal (``email.refused``).
+                provider_health.record_success("resend", "send")
+            else:
+                provider_health.record_failure("resend", "send", exc)
+            raise
+        provider_health.record_success("resend", "send")
         if email_id is None:
             # Treated as sent on the reading that Resend keeps keys only for
             # accepted sends; WARNING so a wrong reading shows up in Sentry Logs.

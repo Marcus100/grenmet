@@ -21,7 +21,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
-from src import operational_metrics, outbox
+from src import operational_metrics, outbox, provider_health
 from src.auth import devices
 from src.email import SendFailure, classify_send_failure
 from src.email_config import email_settings
@@ -546,6 +546,115 @@ async def test_an_already_sent_409_still_counts_as_sent(
     mail = await _email(db_async, email_id)
     assert (mail.status, mail.last_error) == (OutboundEmailStatus.SENT.value, None)
     assert (await _outbox_row(db_async, topic)).status == OutboxStatus.DONE.value
+
+
+# ── Provider health: a refusal is not a provider failure ──────────────────────
+
+
+class _FakeHttp:
+    """Stands in for ``requests.request`` under the real SDK and real sender."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self.replies: list[_Reply] = []
+
+    def request(self, **_kwargs: Any) -> _Reply:
+        self.calls += 1
+        return self.replies.pop(0) if self.replies else _Reply(200, {"id": "re_1"})
+
+    def reply(self, status: int, name: str, message: str = "refused") -> None:
+        self.replies.append(_Reply(status, {"name": name, "message": message}))
+
+
+@pytest.fixture
+def resend_http(monkeypatch: pytest.MonkeyPatch) -> _FakeHttp:
+    fake = _FakeHttp()
+    provider_health.reset()
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.com")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    monkeypatch.setattr(resend.Emails, "send", _real_resend_send)
+    monkeypatch.setattr(http_client_requests.requests, "request", fake.request)
+    monkeypatch.setattr(email_module, "send_email", _real_send_email)
+    return fake
+
+
+def _streak() -> int:
+    streak = provider_health._streaks.get(("resend", "send"))
+    return streak.count if streak else 0
+
+
+async def test_a_real_refusal_is_one_warning_and_not_a_provider_failure(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    resend_http: _FakeHttp,
+) -> None:
+    """Through the real sender and SDK: Resend answering "this address is invalid"
+    is the provider working. It must not log the provider-failure warning or count
+    towards the "provider failing repeatedly" error."""
+    addresses = [_address() for _ in range(provider_health.ALERT_STREAK)]
+    topics = []
+    for address in addresses:
+        resend_http.reply(422, "validation_error", f"Invalid `to` field: {address}")
+        topics.append((await _queued_deliver(db_async, monkeypatch, address))[1])
+
+    with caplog.at_level(logging.INFO):
+        for topic in topics:
+            await outbox.drain(db_async, only_topics=[topic])
+
+    assert resend_http.calls == len(addresses)
+    loud = _loud(caplog)
+    assert [r.__dict__.get("area") for r in loud] == ["email.refused"] * len(addresses)
+    assert all(r.levelno == logging.WARNING for r in loud)
+    assert [r for r in caplog.records if r.name == "src.provider_health"] == []
+    assert _streak() == 0
+    for address in addresses:
+        assert address not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("status", "name"),
+    [(500, "application_error"), (403, "invalid_api_key"), (404, "not_found")],
+)
+def test_retryable_and_configuration_failures_still_trip_the_provider_error(
+    resend_http: _FakeHttp, caplog: pytest.LogCaptureFixture, status: int, name: str
+) -> None:
+    with caplog.at_level(logging.INFO, logger="src.provider_health"):
+        for _ in range(provider_health.ALERT_STREAK):
+            resend_http.reply(status, name)
+            with pytest.raises(resend_errors.ResendError):
+                _real_send_email(
+                    email_to="reader@example.com", subject="Hi", html_content="x"
+                )
+    assert _streak() == provider_health.ALERT_STREAK
+    messages = [r.getMessage() for r in caplog.records]
+    assert messages.count(provider_health.FAILED) == provider_health.ALERT_STREAK
+    assert messages.count(provider_health.REPEATED) == 1
+
+
+def test_a_refusal_ends_a_failure_streak_like_a_success(
+    resend_http: _FakeHttp, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The provider answered, and correctly: it is up."""
+
+    def send() -> None:
+        with pytest.raises(resend_errors.ResendError):
+            _real_send_email(
+                email_to="reader@example.com", subject="Hi", html_content="x"
+            )
+
+    with caplog.at_level(logging.INFO, logger="src.provider_health"):
+        for _ in range(provider_health.ALERT_STREAK - 1):
+            resend_http.reply(500, "application_error")
+            send()
+        resend_http.reply(422, "validation_error")
+        send()
+        assert _streak() == 0
+        resend_http.reply(500, "application_error")
+        send()
+    assert _streak() == 1
+    assert provider_health.REPEATED not in [r.getMessage() for r in caplog.records]
 
 
 # ── The legacy drains ─────────────────────────────────────────────────────────
