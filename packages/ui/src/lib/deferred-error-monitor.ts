@@ -26,6 +26,8 @@ export interface DeferredErrorMonitorOptions<Sdk extends ErrorMonitorSdk> {
   init: (sdk: Sdk) => void;
   /** Dynamic import of the SDK. Called at most once per attempt. */
   load: () => Promise<Sdk>;
+  /** The address of the page, to tell it from a script file. Default: `location.href`. */
+  pageUrl?: () => string | undefined;
   /** Runs its callback once `enabled` can be answered. Default: at once. */
   ready?: (callback: () => void) => void;
   /** Where the early listeners attach. Default: `window`. */
@@ -45,7 +47,10 @@ export interface DeferredErrorMonitor<Sdk extends ErrorMonitorSdk> {
 
 /** Errors kept while the SDK loads; the first ones are the useful ones. */
 export const MAX_BUFFERED_ERRORS = 30;
-/** A failed chunk download is retried on the next error, up to this many loads. */
+/**
+ * A failed chunk download is retried on the next error (or a first interaction
+ * that has not happened yet), up to this many loads.
+ */
 export const MAX_LOAD_ATTEMPTS = 3;
 
 const INTERACTION_EVENTS = ["pointerdown", "keydown", "touchstart"] as const;
@@ -63,6 +68,68 @@ const ON_REJECTION_HINT: CaptureHint = {
     type: "auto.browser.global_handlers.onunhandledrejection",
   },
 };
+
+const SCRIPT_FILE = /\.[cm]?js$/u;
+
+/** Origin and path of an http(s) address, without its query and fragment. */
+function originAndPath(address: string | undefined): string | null {
+  if (!address) return null;
+  try {
+    const url = new URL(address);
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? `${url.origin}${url.pathname}`
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+const isPosition = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value > 0;
+
+/**
+ * Where the browser says an error was raised, as `file:line:column`, or null
+ * when that is not a script file. An inline script's "filename" is the address
+ * of the page, which can carry a private token, so only a `.js` file that is
+ * not the page itself is kept, and never its query or fragment.
+ */
+export function scriptPosition(
+  event: { colno?: unknown; filename?: unknown; lineno?: unknown },
+  pageUrl: string | undefined
+): string | null {
+  const file =
+    typeof event.filename === "string" ? originAndPath(event.filename) : null;
+  if (!(file && SCRIPT_FILE.test(file)) || file === originAndPath(pageUrl)) {
+    return null;
+  }
+  if (!isPosition(event.lineno)) return file;
+  return isPosition(event.colno)
+    ? `${file}:${event.lineno}:${event.colno}`
+    : `${file}:${event.lineno}`;
+}
+
+/**
+ * An error raised with only text (`throw "text"`, or an error event that
+ * carries a message and no error object) has no stack, so replayed as a string
+ * it would lose the position the browser reported. It is replayed as an
+ * `Error` whose stack is that one position instead: the SDK reads the frame
+ * from the stack, and the event passes the app's `beforeSend` like any other
+ * `Error` (its text is treated as app-written). The text is left out of the
+ * stack so a stack parser can never read an address in it as a frame.
+ */
+function positionedError(text: string, position: string): Error {
+  const error = new Error(text);
+  error.stack = `Error\n    at ${position}`;
+  return error;
+}
+
+/** What an `error` event raised: its error object, or its text with a position. */
+function earlyError(event: ErrorEvent, pageUrl: string | undefined): unknown {
+  const raised: unknown = event.error ?? event.message;
+  if (typeof raised !== "string") return raised;
+  const position = scriptPosition(event, pageUrl);
+  return position ? positionedError(raised, position) : raised;
+}
 
 /** After the window `load` event, when the browser is idle (or soon after). */
 export function whenPageIdle(callback: () => void): void {
@@ -97,20 +164,32 @@ export function createDeferredErrorMonitor<Sdk extends ErrorMonitorSdk>(
   let attempts = 0;
   let buffer: Buffered[] = [];
   let target: EventTarget | null = null;
+  // An interaction seen while the settings were still on their way.
+  let interacted = false;
 
   const send = (loaded: Sdk, { error, hint }: Buffered) => {
     loaded.captureException(error, hint as never);
   };
 
+  const pageUrl = () =>
+    options.pageUrl ? options.pageUrl() : globalThis.location?.href;
+
   const onError = (event: Event) => {
-    const { error, message } = event as ErrorEvent;
-    keep({ error: error ?? message, hint: ON_ERROR_HINT });
+    keep({
+      error: earlyError(event as ErrorEvent, pageUrl()),
+      hint: ON_ERROR_HINT,
+    });
   };
   const onRejection = (event: Event) => {
     const { reason } = event as PromiseRejectionEvent;
     keep({ error: reason, hint: ON_REJECTION_HINT });
   };
-  const onInteraction = () => load();
+  const onInteraction = () => {
+    // Before the settings arrive nobody knows whether monitoring is on, so the
+    // interaction is remembered and acted on in `arm`.
+    if (state === "waiting") interacted = true;
+    else load();
+  };
 
   function stopListening() {
     target?.removeEventListener("error", onError);
@@ -176,16 +255,10 @@ export function createDeferredErrorMonitor<Sdk extends ErrorMonitorSdk>(
       return;
     }
     state = "armed";
-    if (buffer.length > 0) {
+    // An error or an interaction from before the settings arrived: load now.
+    if (buffer.length > 0 || interacted) {
       load();
       return;
-    }
-    for (const name of INTERACTION_EVENTS) {
-      target?.addEventListener(name, onInteraction, {
-        capture: true,
-        once: true,
-        passive: true,
-      });
     }
     (options.whenIdle ?? whenPageIdle)(load);
   }
@@ -200,6 +273,13 @@ export function createDeferredErrorMonitor<Sdk extends ErrorMonitorSdk>(
       state = "waiting";
       target.addEventListener("error", onError);
       target.addEventListener("unhandledrejection", onRejection);
+      for (const name of INTERACTION_EVENTS) {
+        target.addEventListener(name, onInteraction, {
+          capture: true,
+          once: true,
+          passive: true,
+        });
+      }
       (options.ready ?? ((callback) => callback()))(arm);
     },
     captureException(error, hint) {
