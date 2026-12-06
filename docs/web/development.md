@@ -80,6 +80,15 @@ variables only through the app's typed `src/env.ts`. The full reference is
   `apps/web/gaa-admin/src/test/nth.ts`. See `docs/adr/0019-workspace-toolchain-baseline.md`.
 - **Sentry** is wired through `instrumentation.ts` / `instrumentation-client.ts`
   in auth, docs, gaa-admin, gms, mbia, and signal. Do not remove these files.
+  In auth the browser SDK loads after the page is usable (#2718): browser code
+  calls `captureClientException` from `src/lib/client-error-monitor.ts` (built
+  on `@barrelsgd/ui/lib/deferred-error-monitor`), never `@sentry/nextjs`, and
+  errors raised before the SDK loads are buffered and sent once it has. The
+  first-page JavaScript budget for the sign-in page is
+  `apps/web/auth/first-load-js-budget.json`; after a production build,
+  `node scripts/first-load-js.mjs --report` (from `apps/web/auth`) checks it,
+  and the auth Dockerfile runs the same check, so the image build in CI fails
+  on a regression.
 
 ## User-guide screenshots
 
