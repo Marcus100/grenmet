@@ -148,4 +148,23 @@ describe("CancelSummary", () => {
       "No refunds waiting on the payment provider"
     );
   });
+
+  it("uses the singular for one refund still waiting", () => {
+    render(
+      <CancelSummary
+        counts={{
+          ticketsCancelled: 1,
+          ordersQueued: 0,
+          ordersRefunded: 0,
+          ordersReleased: 0,
+          ordersKept: 0,
+          ordersPending: 1,
+          refundsFailed: 0,
+        }}
+      />
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "1 refund still waiting on the payment provider"
+    );
+  });
 });
