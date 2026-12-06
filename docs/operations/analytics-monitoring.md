@@ -143,7 +143,7 @@ Residual risk, accepted by the owner (decision of 6 December 2026: an Accept cou
 app, and people are asked once). The choice is shared across `*.barrels.gd` by a page-written cookie, so
 any script on a host under the zone, staging included, could write an Accept that other apps honour
 until the person next chooses. The impact is limited to the consent-gated, sanitised analytics above;
-the durable fix, a server-set choice, is tracked in the follow-up issue linked from #2703.
+the durable fix, a server-set choice, is tracked in #2749.
 
 Withdrawal stops adapters and removes managed/legacy analytics identifiers.
 No fallback IDs, user identity, arbitrary paths, queries, fragments, search text,

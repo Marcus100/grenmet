@@ -111,11 +111,9 @@ it("starts PostHog after consent with the key the server supplies at run time", 
 it("loads nothing before the visitor accepts", async () => {
   serveRuntimeEnv({ NEXT_PUBLIC_POSTHOG_KEY: KEY });
   mount();
-  // The prompt asks shortly after the first interaction.
+  // The prompt asks 0.6 s after the first interaction, inside the default wait.
   fireEvent.pointerDown(document.body);
-  expect(
-    await screen.findByRole("button", { name: "Accept" }, { timeout: 5000 })
-  ).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Accept" })).toBeTruthy();
   expect(posthog.init).not.toHaveBeenCalled();
   expect(document.getElementById("optional-google-analytics")).toBeNull();
 });
