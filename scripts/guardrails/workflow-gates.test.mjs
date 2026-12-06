@@ -645,14 +645,19 @@ test("an automatic rollback carries the failed commit and core.sh refuses a stal
   );
 });
 
-const TOP_LEVEL_PERMISSIONS = /^permissions:/mu;
+// Column 0, and either `{}` or a mapping whose first entry is indented;
+// never the write-all or read-all shorthand.
+const EMPTY_PERMISSIONS = /^permissions:[ \t]*\{\}[ \t]*(?:#.*)?$/mu;
+const MAPPING_PERMISSIONS = /^permissions:[ \t]*(?:#.*)?\r?\n[ \t]+[a-z-]+:/mu;
+const hasSafePermissions = (source) =>
+  EMPTY_PERMISSIONS.test(source) || MAPPING_PERMISSIONS.test(source);
 
 test("every workflow declares top-level permissions (#2372)", () => {
   const names = readdirSync(new URL("../../.github/workflows/", import.meta.url))
     .filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"));
   assert.ok(names.length > 0);
   const missing = names.filter(
-    (name) => !TOP_LEVEL_PERMISSIONS.test(readWorkflow(name))
+    (name) => !hasSafePermissions(readWorkflow(name))
   );
   assert.deepEqual(missing, [], "add a least-privilege permissions: block");
 });
@@ -662,4 +667,12 @@ test("environment drift check fails, never skips, without its token (#2372)", ()
   assert.match(workflow, /check-environment-settings\.mjs --require-token/u);
   assert.doesNotMatch(workflow, /exit 0/u);
   assert.doesNotMatch(workflow, /skipping/u);
+});
+
+test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () => {
+  assert.equal(hasSafePermissions("permissions: write-all\njobs:\n"), false);
+  assert.equal(hasSafePermissions("permissions: read-all\njobs:\n"), false);
+  assert.equal(hasSafePermissions("jobs:\n  permissions:\n    contents: read\n"), false);
+  assert.equal(hasSafePermissions("permissions:\n  contents: read\n"), true);
+  assert.equal(hasSafePermissions("permissions: {}\n"), true);
 });
