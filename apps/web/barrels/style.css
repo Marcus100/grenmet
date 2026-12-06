@@ -943,7 +943,9 @@ body:has(.privacy-open:not([hidden])) {
 .soon-card[hidden],
 .store-group[hidden],
 .no-match[hidden],
-.notify-form[hidden] {
+.notify-form[hidden],
+.strip-item[hidden],
+.shelf-item[hidden] {
   display: none;
 }
 .business {
@@ -958,10 +960,6 @@ body:has(.privacy-open:not([hidden])) {
   }
 }
 @media (min-width: 64rem) {
-  .app-rows {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: calc(var(--line-height-heading-lg) * 2);
-  }
   .soon-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -996,5 +994,313 @@ body:has(.privacy-open:not([hidden])) {
   .featured-card .button-link {
     min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
     padding-block: var(--font-size-micro);
+  }
+}
+
+/* Store home (#2701): a full store front at 390, 820 and 1280 px. Phones get
+   a sideways row of featured cards and shelves, tablets a top row of sections
+   and a grid, desktop a left rail beside the content. Each app is in the
+   listing once; the featured strip and shelves may repeat it. Only the
+   catalogue's apps, with the lane's tokens. Scroll areas are plain lists of
+   real links: they scroll natively, and the buttons only move them. */
+main.store-page {
+  padding-bottom: var(--line-height-body-base);
+}
+@media (min-width: 40rem) {
+  main.store-page {
+    padding-top: var(--line-height-body-base);
+  }
+}
+/* The page name is a normal heading, not a hero. */
+main.store-page h1 {
+  font-size: var(--font-size-heading-lg);
+  line-height: var(--line-height-heading-lg);
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--line-height-caption) var(--line-height-body-base);
+  align-items: center;
+  justify-content: space-between;
+}
+.strip-controls {
+  display: flex;
+  gap: var(--line-height-caption);
+}
+.strip-controls:empty {
+  display: none;
+}
+.strip-controls button {
+  min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
+  padding-block: var(--font-size-micro);
+}
+.store-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--line-height-body-base);
+  margin-top: var(--line-height-body-base);
+}
+.store-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+/* The nav is a row of real links that scrolls sideways on phones and tablets.
+   The focus ring is padded in, so an overflowing row does not clip it. */
+/* Each sideways row is its own containing block, so an absolutely placed child
+   (a visually hidden title or headline) is clipped inside the row and cannot
+   widen the page. */
+.store-nav {
+  position: relative;
+  display: flex;
+  gap: var(--font-size-caption) var(--line-height-body-base);
+  min-width: 0;
+  padding: var(--font-size-caption);
+  margin: calc(var(--font-size-caption) * -1);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.store-nav-part {
+  display: flex;
+  gap: var(--font-size-caption);
+  min-width: 0;
+}
+/* The group titles are for the rail; on narrower screens they are read only. */
+.store-nav-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+.store-nav-list {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--font-size-caption);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.store-nav-list a {
+  min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
+  padding: var(--line-height-caption) var(--line-height-body-base);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--barrels-weight-semibold);
+  color: var(--barrels-ink);
+  white-space: nowrap;
+  background: var(--barrels-mist);
+  border: thin solid var(--barrels-line);
+  border-radius: var(--line-height-heading-lg);
+}
+.store-nav-list a:hover {
+  color: var(--barrels-ink);
+  background: var(--barrels-line);
+}
+.nav-icon {
+  flex: none;
+  width: var(--line-height-body-sm);
+  height: var(--line-height-body-sm);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The featured strip: cards side by side, a row that scrolls sideways, with
+   snap points. Nothing advances on its own. */
+.strip {
+  position: relative;
+  display: flex;
+  gap: var(--line-height-body-base);
+  min-width: 0;
+  padding: var(--font-size-caption);
+  margin: calc(var(--font-size-caption) * -1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.strip-item {
+  display: grid;
+  flex: 0 0 85%;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+/* The card is the containing block of its visually hidden headline on phones
+   (the #2694 compact row), so that headline stays inside its card. */
+.strip-item > .featured-card {
+  position: relative;
+  height: 100%;
+}
+/* Shelves: a sideways row of tiles on phones, one row of four on tablets and
+   a wrapping grid of six or more across on desktop. */
+.shelf {
+  position: relative;
+  display: flex;
+  gap: var(--font-size-caption);
+  min-width: 0;
+  padding: var(--font-size-caption);
+  margin: calc(var(--font-size-caption) * -1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.shelf-item {
+  display: flex;
+  flex: 0 0 6.5rem;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.shelf-link {
+  display: grid;
+  gap: var(--font-size-micro);
+  align-content: start;
+  justify-items: start;
+  width: 100%;
+  padding: 0;
+  color: var(--barrels-ink);
+  text-decoration: none;
+}
+.shelf-link .app-tile {
+  width: 3.25rem;
+  height: 3.25rem;
+}
+.shelf-text {
+  display: grid;
+  gap: var(--font-size-micro);
+  min-width: 0;
+}
+.shelf-name {
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--barrels-weight-semibold);
+  line-height: var(--line-height-body-sm);
+  overflow-wrap: anywhere;
+}
+.shelf-link:hover .shelf-name {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/* One line of purpose, clipped to two so every tile keeps one height. */
+.shelf-line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  color: var(--barrels-muted);
+}
+.shelf-state {
+  font-size: var(--font-size-caption);
+  font-weight: var(--barrels-weight-semibold);
+  line-height: var(--line-height-caption);
+  color: var(--barrels-link);
+}
+/* The listing: one group per category, in two columns on desktop. */
+.store-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--line-height-body-base);
+  min-width: 0;
+}
+@media (min-width: 40rem) {
+  .store-main > .section {
+    margin-top: var(--line-height-heading-lg);
+  }
+  .strip-item {
+    flex-basis: calc((100% - var(--line-height-body-base)) / 2);
+  }
+  .strip .featured-card {
+    padding: var(--line-height-body-base);
+  }
+  .shelf {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--line-height-body-base);
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+  }
+  .shelf-item {
+    flex: none;
+  }
+  .shelf-link .app-tile {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+}
+@media (min-width: 64rem) {
+  .store-layout {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: calc(var(--line-height-heading-lg) * 1.5);
+    align-items: start;
+    margin-top: var(--line-height-heading-lg);
+  }
+  /* The rail: sections, then categories, each link a full-width row. It stays
+     in view while the page scrolls. */
+  .store-nav {
+    position: sticky;
+    top: var(--line-height-body-base);
+    flex-direction: column;
+    gap: var(--line-height-body-base);
+    margin: calc(var(--font-size-caption) * -1);
+    overflow: visible;
+  }
+  .store-nav-part {
+    flex-direction: column;
+    gap: var(--font-size-caption);
+  }
+  .store-nav-title {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    font-size: var(--font-size-caption);
+    font-weight: var(--barrels-weight-semibold);
+    color: var(--barrels-muted);
+    white-space: normal;
+    clip-path: none;
+  }
+  .store-nav-list {
+    flex-direction: column;
+  }
+  .store-nav-list a {
+    width: 100%;
+    white-space: normal;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius);
+  }
+  .store-nav-list a:hover {
+    background: var(--barrels-mist);
+  }
+  .strip-item {
+    flex-basis: calc((100% - 2 * var(--line-height-body-base)) / 3);
+  }
+  .strip {
+    gap: var(--line-height-body-base);
+  }
+  .shelf {
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: var(--line-height-body-base);
+  }
+  .store-groups.is-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: calc(var(--line-height-heading-lg) * 1.5);
+    align-items: start;
+  }
+  main.store-page h1 {
+    font-size: var(--font-size-heading-lg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip,
+  .shelf,
+  .store-nav {
+    scroll-behavior: auto;
   }
 }

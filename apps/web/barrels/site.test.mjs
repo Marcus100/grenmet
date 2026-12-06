@@ -524,6 +524,7 @@ const {
   FEATURED,
   NOTIFY_HREF,
   SELF_ID,
+  SHELVES,
   assertStoreCatalogue,
   launcherTiles,
   loadCatalogue,
@@ -543,9 +544,9 @@ const NO_LIVE_ERROR = /no live apps/u;
 const FEATURED_ERROR = /featured app/u;
 const HTTPS_ERROR = /not https/u;
 const ROW_LINK =
-  /<a class="button-link app-action" href="([^"]+)">(Open|Get)</u;
+  /<a class="button-link app-action" href="([^"]+)">(Open|Install)</u;
 
-test("every live app is a row that opens its own address (Get for a phone app)", () => {
+test("every live app is a row that opens its own address (Install for a phone app)", () => {
   const html = read("index.html");
   const rows = new Map(
     [...html.matchAll(LIVE_ROW)].map(([row, id]) => [id, row])
@@ -560,11 +561,15 @@ test("every live app is a row that opens its own address (Get for a phone app)",
       continue;
     }
     assert.equal(href, app.url, `${app.id} links its url`);
-    assert.equal(verb, app.kind === "pwa" ? "Get" : "Open", `${app.id} verb`);
+    assert.equal(
+      verb,
+      app.kind === "pwa" ? "Install" : "Open",
+      `${app.id} verb`
+    );
   }
   assert.ok(
-    rows.get("printix").includes(">Get<"),
-    "Printix, a phone app, says Get"
+    rows.get("printix").includes(">Install<"),
+    "Printix, a phone app, says Install"
   );
   assert.ok(!rows.has(SELF_ID), "the store does not list itself");
 });
@@ -946,9 +951,22 @@ test("empty sections stay on the page with a plain message", () => {
     { apps: [], categories: appCatalogue.categories },
     {}
   );
-  for (const heading of ["Featured", "Available now", "Coming soon"])
+  for (const heading of [
+    "Featured",
+    "For you",
+    "For your business",
+    "From Grenada's weather service",
+    "Available now",
+    "Coming soon",
+  ])
     assert.ok(empty.includes(`>${heading}</h2>`), `${heading} kept`);
-  assert.equal((empty.match(new RegExp(EMPTY_MESSAGE, "gu")) ?? []).length, 3);
+  // Every section of the store shows its empty message: featured, three shelves
+  // and the two listings.
+  assert.equal(
+    (empty.match(new RegExp(EMPTY_MESSAGE, "gu")) ?? []).length,
+    6,
+    "six empty sections, each with its message"
+  );
   // A category with no live apps keeps its heading in the built page.
   const html = read("index.html");
   assert.ok(html.includes(`<p class="empty">${EMPTY_MESSAGE}</p>`));
@@ -999,14 +1017,140 @@ test("the build refuses a catalogue with no live apps, no featured app or a non-
 
 test("search hides unmatched groups and says when a section has no match", () => {
   const html = read("index.html");
+  // Every store section (featured, the shelves, the two listings) has its line.
   assert.equal(
     (html.match(/<p class="no-match" hidden>No apps match<\/p>/gu) ?? [])
       .length,
-    2
+    (html.match(/data-store-section="/gu) ?? []).length,
+    "each store section has a no-match line"
   );
   const script = read("store.mjs");
   assert.ok(script.includes("group.hidden"), "groups hide during a search");
   assert.ok(script.includes('".no-match"'), "no-match line toggles");
+});
+
+// The store home (#2701): a featured strip, shelves, the listing and the nav.
+// Each block is read from the built page by its section id.
+const sectionOf = (html, id) => {
+  const found = html.match(
+    new RegExp(`<section[^>]*\\bid="${id}"[\\s\\S]*?</section>`, "u")
+  );
+  assert.ok(found, `section #${id} is on the page`);
+  return found[0];
+};
+const idsIn = (text, pattern) =>
+  [...text.matchAll(pattern)].map(([, id]) => id);
+const CARD_APP_ID = /<article class="featured-card" data-app-id="([\w-]+)"/gu;
+const SHELF_APP_ID = /<li class="shelf-item" data-app-id="([\w-]+)"/gu;
+const ANY_APP_ID = /data-app-id="([\w-]+)"/gu;
+const NAV_TARGET = /<a href="#([\w-]+)">/gu;
+const PUBLIC_GUIDES_SHELF_TILE =
+  /<li class="shelf-item" data-app-id="public-guides"[\s\S]*?<\/li>/u;
+const STORE_NAV = /<nav aria-label="Store sections"[\s\S]*?<\/nav>/u;
+const LIVE_APPS = storeApps.filter((app) => app.status === "live");
+
+test("every catalogue app appears exactly once in the main listing", () => {
+  const html = read("index.html");
+  const listing = sectionOf(html, "available") + sectionOf(html, "coming-soon");
+  const listed = idsIn(listing, ANY_APP_ID);
+  const expected = [...LIVE_APPS, ...SOON_APPS].map((app) => app.id);
+  assert.equal(listed.length, expected.length, "one entry per app");
+  assert.deepEqual([...listed].sort(), [...expected].sort());
+  assert.ok(!listed.includes(SELF_ID), "the store does not list itself");
+});
+
+test("the featured strip holds each live app with an address once, weather first", () => {
+  const featured = idsIn(
+    sectionOf(read("index.html"), "featured"),
+    CARD_APP_ID
+  );
+  const expected = LIVE_APPS.filter((app) => app.url).map((app) => app.id);
+  assert.equal(featured[0], FEATURED.id, "the weather service leads");
+  assert.equal(new Set(featured).size, featured.length, "no app twice");
+  assert.deepEqual([...featured].sort(), [...expected].sort());
+});
+
+test("each shelf lists exactly the live apps it names, once", () => {
+  const html = read("index.html");
+  assert.equal(
+    SHELVES.length,
+    3,
+    "For you, For your business, weather service"
+  );
+  for (const shelf of SHELVES) {
+    const listed = idsIn(sectionOf(html, shelf.id), SHELF_APP_ID);
+    const expected = LIVE_APPS.filter(shelf.pick).map((app) => app.id);
+    assert.equal(new Set(listed).size, listed.length, `${shelf.id} once each`);
+    assert.deepEqual([...listed].sort(), [...expected].sort(), shelf.id);
+  }
+});
+
+test("an app with no address shows no action on its shelf", () => {
+  const html = read("index.html");
+  const tile = html.match(PUBLIC_GUIDES_SHELF_TILE)?.[0];
+  assert.ok(tile, "public guides is on the weather shelf");
+  assert.ok(!tile.includes("href="), "no guessed link");
+  assert.ok(tile.includes("shelf-static"), "drawn as text, not a link");
+});
+
+test("an empty shelf shows its empty state and no tiles", () => {
+  const withoutBusiness = {
+    apps: appCatalogue.apps.filter(
+      (app) => !app.audiences.includes("business")
+    ),
+    categories: appCatalogue.categories,
+  };
+  const shelf = sectionOf(renderStore(withoutBusiness, {}), SHELVES[1].id);
+  assert.ok(shelf.includes(`<p class="empty">${EMPTY_MESSAGE}</p>`));
+  assert.ok(!shelf.includes("shelf-item"), "no tiles when there are none");
+});
+
+test("the store nav links every section and every category to a place on the page", () => {
+  const html = read("index.html");
+  const nav = html.match(STORE_NAV)?.[0];
+  assert.ok(nav, "the nav is on the page");
+  const targets = idsIn(nav, NAV_TARGET);
+  const anchors = new Set(idsIn(html, ELEMENT_ID));
+  for (const id of targets)
+    assert.ok(anchors.has(id), `#${id} exists on the page`);
+  for (const { id } of appCatalogue.categories)
+    assert.ok(targets.includes(`available-${id}`), `${id} is in the nav`);
+  for (const id of ["featured", "for-you", "available", "coming-soon"])
+    assert.ok(targets.includes(id), `${id} section is in the nav`);
+});
+
+test("the store script hijacks no keys or wheel and does not auto-advance", () => {
+  const script = read("store.mjs");
+  assert.ok(script.includes("prefers-reduced-motion"), "reduced motion");
+  for (const hijack of ["wheel", "keydown", "preventDefault", "setInterval"])
+    assert.ok(!script.includes(hijack), `no ${hijack}`);
+});
+
+test("the featured strip, the shelves and the nav scroll sideways inside themselves", () => {
+  const rules = cssRules(read("style.css"));
+  for (const selector of [".strip", ".shelf", ".store-nav"]) {
+    assert.equal(
+      declarations(rules, selector)["overflow-x"],
+      "auto",
+      `${selector} scrolls inside itself`
+    );
+    // A positioned row clips its hidden children, so they cannot widen the page
+    // (the 390 px check found a headline placed 2799 px to the right).
+    assert.equal(
+      declarations(rules, selector).position,
+      "relative",
+      `${selector} contains its absolutely placed children`
+    );
+  }
+  assert.equal(
+    declarations(rules, ".strip-item > .featured-card").position,
+    "relative",
+    "a featured card holds its hidden headline"
+  );
+  assert.ok(
+    read("style.css").includes("repeat(auto-fill, minmax(7.5rem, 1fr))"),
+    "desktop shelves wrap as a grid"
+  );
 });
 
 test("old products address redirects to the store home", () => {
@@ -2000,11 +2144,17 @@ function cssRules(css) {
   }
   return rules;
 }
-// Every declaration of the rules with exactly this selector, as one object.
+// The parts of a selector list, each tidied: ".a,\n.b" gives [".a", ".b"].
+const selectorParts = (text) => tidy(text).split(",").map(tidy);
+// Every declaration of the rules that name this selector (or selector list),
+// as one object. A rule grouped with other selectors still counts, and the
+// order of the parts and the line breaks do not matter (#2694 review).
 function declarations(rules, selector) {
   const found = {};
+  const wanted = selectorParts(selector);
   for (const rule of rules) {
-    if (rule.selector !== tidy(selector)) continue;
+    const named = selectorParts(rule.selector);
+    if (!wanted.every((part) => named.includes(part))) continue;
     for (const line of rule.body.split(";")) {
       const colon = line.indexOf(":");
       if (colon > 0)
