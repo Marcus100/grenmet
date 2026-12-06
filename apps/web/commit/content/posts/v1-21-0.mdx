@@ -18,7 +18,7 @@ apps for shops and vans.
   one fix is allowed within 14 days. An old name is held for 90 days so nobody
   else can take it.
 - When someone deletes their account, the username stays unavailable for about
-  90 days. Only a keyed fingerprint of the name is kept, not the name itself.
+  90 days.
 - The Account page shows when and how you joined each app.
 
 ### The Barrels store
@@ -44,6 +44,7 @@ are not open yet.
 
 ### A rollback note
 
-This release adds five database changes. Four only add tables or columns. One
-tidies existing usernames by trimming stray spaces, and checks first that
-nothing would clash.
+This release adds five database changes. Three only add tables. Two change
+existing usernames: names that differed only by letter case are told apart
+(the older account keeps the name), and stray spaces are trimmed after a check
+that nothing would clash.
