@@ -55,7 +55,8 @@ one file plus its test) is chosen.
 1. Work in a worktree on `factory/<short-problem-slug>` from current `origin/dev`.
 2. Make the smallest edit. Add the failing case to the relevant
    `evals/triggers.md` or test, so the problem has a regression check.
-3. Run `pnpm test:guardrails` and `pnpm docs:check-style`; fix until both pass.
+3. Run `pnpm test:guardrails` and `pnpm docs:check-style` through
+   `~/.local/bin/heavy`; fix until both pass.
 
 Done when both commands pass.
 
