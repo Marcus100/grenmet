@@ -123,6 +123,13 @@ Claude Code fills these in; in Codex, run the commands.
    Main merges and production publication or deployment still require separate
    authorization.
 
+   Closing an issue by hand (not the `close-issues-on-dev` bot or a linked
+   merged PR): first check the evidence in this session, then write
+   `Evidence: <run url | sha | endpoint | screenshot>` in the closing comment.
+   A scheduled job counts as fixed only by a run with event `schedule`, not a
+   manual dispatch. `node scripts/agents/close-evidence.mjs` flags closes
+   without it (`--reopen` reopens them).
+
 6. Run the `file-friction` skill for anything you worked around during this task.
 
 7. End with a recap for the user (and the staging PR body when you promote):
