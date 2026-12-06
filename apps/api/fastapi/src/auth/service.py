@@ -345,6 +345,10 @@ async def update_account_profile(
         user.first_name = profile_in.first_name
     if "last_name" in fields and profile_in.last_name is not None:
         user.last_name = profile_in.last_name
+    if "title" in fields:
+        user.title = profile_in.title
+    if "middle_name" in fields:
+        user.middle_name = profile_in.middle_name
     if "phone" in fields:
         user.contact_phone = profile_in.phone
     session.add(user)

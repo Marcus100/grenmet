@@ -94,11 +94,23 @@ class AccountProfileUpdate(BaseModel):
 
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
+    #: Honorific; the same enum and limits as the HR profile (ProfileDetailsUpdate).
+    title: Title | None = None
+    middle_name: str | None = Field(default=None, max_length=100)
     phone: str | None = Field(
         default=None,
         max_length=40,
         description="With the country code, e.g. +1 473 440 1234. Stored as E.164.",
     )
+
+    @field_validator("middle_name", mode="before")
+    @classmethod
+    def _middle_name(cls, value: object) -> object:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return value
+        return _clean_name(value) or None
 
     @field_validator("first_name", mode="before")
     @classmethod
@@ -134,8 +146,11 @@ class AccountProfilePublic(BaseModel):
     #: True while the first name is blank or is the stand-in a nameless sign-up
     #: stores (the part of the email before the @) with no last name.
     name_is_placeholder: bool
-    #: The contact number (E.164), or null. Not the sign-in number.
+    #: The contact number (E.164), or null. Not the sign-in number. Also the HR
+    #: profile's phone (one number, #2732).
     phone: str | None = None
+    title: Title | None = None
+    middle_name: str | None = None
 
 
 class UsernameStatus(BaseModel):

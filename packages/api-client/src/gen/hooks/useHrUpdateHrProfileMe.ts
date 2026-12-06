@@ -47,7 +47,7 @@ export function hrUpdateHrProfileMeMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Update the current user's HR profile (identity, address, preferences).
+ * @description Update the current user's HR profile (identity, address, preferences). `profile.phone` is the person's one phone number: it is saved to their Barrels account number (the one Account shows), and `identity.phone` reads that number back. The GMS portal keeps sending `profile.phone`; the number must include its country code (E.164), blank removes it. #2732.
  * @summary Update my HR profile
  * {@link /api/v1/hr/profile/me}
  */

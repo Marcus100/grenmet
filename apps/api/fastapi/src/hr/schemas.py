@@ -2,10 +2,11 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from src.auth.models import RoleAssignmentScope, Title
 from src.models import BaseModel, UtcDateTime
+from src.utils.phone import normalise_phone
 
 from .models import (
     EmploymentStatus,
@@ -270,7 +271,15 @@ class ProfileDetailsUpdate(BaseModel):
     date_of_birth: date | None = None
     nationality: str | None = Field(default=None, max_length=100)
     gender: Gender | None = None
+    #: The person's one phone number, the Account number (auth ``user.contact_phone``).
+    #: Stored in E.164 like the Account app stores it, so a number with no country
+    #: code (or other text) is refused with 422. Blank removes it. #2732.
     phone: str | None = Field(default=None, max_length=30)
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def _phone(cls, value: object) -> str | None:
+        return normalise_phone(value)
 
 
 class AddressUpdate(BaseModel):

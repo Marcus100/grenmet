@@ -359,7 +359,13 @@ async def read_hr_profile_me(session: SessionDep, current_user: CurrentUser) -> 
     "/profile/me",
     response_model=UserProfilePublic,
     summary="Update my HR profile",
-    description="Update the current user's HR profile (identity, address, preferences).",
+    description=(
+        "Update the current user's HR profile (identity, address, preferences). "
+        "`profile.phone` is the person's one phone number: it is saved to their "
+        "Barrels account number (the one Account shows), and `identity.phone` reads "
+        "that number back. The GMS portal keeps sending `profile.phone`; the number "
+        "must include its country code (E.164), blank removes it. #2732."
+    ),
     responses={
         status.HTTP_200_OK: {"description": "Profile updated"},
         status.HTTP_404_NOT_FOUND: {

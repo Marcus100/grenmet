@@ -1,0 +1,122 @@
+"""One phone number: the HR profile reads and writes the Account number (auth user.contact_phone)."""
+
+from datetime import timedelta
+
+import httpx
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.utils import create_access_token
+from src.config import settings
+from tests.factories import make_user
+
+URL = f"{settings.API_V1_STR}/hr/profile/me"
+
+
+def _headers(user) -> dict[str, str]:
+    token = create_access_token(user.id, timedelta(minutes=5))
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def _legacy_profile_phone(db: AsyncSession, user_id) -> str | None:
+    await db.flush()
+    return await db.scalar(
+        text("SELECT phone FROM hr.user_profile WHERE user_id = :id"), {"id": user_id}
+    )
+
+
+async def test_the_hr_read_returns_the_account_phone(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    user.contact_phone = "+14735550199"
+    await db_async.commit()
+
+    response = await async_client.get(URL, headers=_headers(user))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["identity"]["phone"] == "+14735550199"
+
+
+async def test_the_hr_read_ignores_the_legacy_profile_phone(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    await async_client.get(URL, headers=_headers(user))  # creates the HR profile row
+    await db_async.execute(
+        text("UPDATE hr.user_profile SET phone = '+14734401234' WHERE user_id = :id"),
+        {"id": user.id},
+    )
+    await db_async.commit()
+
+    response = await async_client.get(URL, headers=_headers(user))
+
+    assert response.json()["identity"]["phone"] is None
+
+
+async def test_the_hr_write_updates_the_account_phone_and_not_the_legacy_column(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+
+    response = await async_client.patch(
+        URL,
+        headers=_headers(user),
+        json={"profile": {"phone": "+1 473 555 0199"}},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["identity"]["phone"] == "+14735550199"
+    await db_async.refresh(user)
+    assert user.contact_phone == "+14735550199"
+    assert await _legacy_profile_phone(db_async, user.id) is None
+
+
+async def test_a_blank_hr_phone_removes_the_account_phone(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    user.contact_phone = "+14735550199"
+    await db_async.commit()
+
+    response = await async_client.patch(
+        URL, headers=_headers(user), json={"profile": {"phone": ""}}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["identity"]["phone"] is None
+    await db_async.refresh(user)
+    assert user.contact_phone is None
+
+
+async def test_an_hr_phone_without_a_country_code_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    user.contact_phone = "+14735550199"
+    await db_async.commit()
+
+    response = await async_client.patch(
+        URL, headers=_headers(user), json={"profile": {"phone": "440 1234"}}
+    )
+
+    assert response.status_code == 422, response.text
+    await db_async.refresh(user)
+    assert user.contact_phone == "+14735550199"
+
+
+async def test_an_hr_write_changes_only_the_callers_own_phone(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    mover = await make_user(db_async)
+    bystander = await make_user(db_async)
+    bystander.contact_phone = "+14735550000"
+    await db_async.commit()
+
+    response = await async_client.patch(
+        URL, headers=_headers(mover), json={"profile": {"phone": "+14735551111"}}
+    )
+
+    assert response.status_code == 200, response.text
+    await db_async.refresh(bystander)
+    assert bystander.contact_phone == "+14735550000"
