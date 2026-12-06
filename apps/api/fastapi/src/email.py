@@ -544,10 +544,11 @@ def classify_send_failure(error: BaseException) -> SendFailure:
     that decides: the outbox handlers, the legacy drains and the request-time
     senders all read it (#2727).
 
-    Permanent is an allow-list: a Resend 400 or 422 that is a ``ValidationError``
-    (``validation_error``), a ``MissingRequiredFieldsError``
-    (``missing_required_field``) or ``invalid_attachment``. Every other 4xx (404,
-    405, 413, 451, ``invalid_parameter``, a name or code added later) is a
+    Permanent is an allow-list of three: a ``ValidationError``
+    (``validation_error``) at 400 or 422, and at 422 only a
+    ``MissingRequiredFieldsError`` (``missing_required_field``) or
+    ``invalid_attachment``. Every other 4xx (404, 405, 413, 451,
+    ``invalid_parameter``, a 400 of the last two, a name or code added later) is a
     configuration fault: retried and loud, so a systemic refusal can never turn
     all mail into quiet one-line warnings. Anything that is not a Resend API
     answer (timeouts, connection errors, EmailBusyError, SMTP, render failures,
@@ -571,8 +572,11 @@ def classify_send_failure(error: BaseException) -> SendFailure:
         or status in _HTTP_RETRYABLE_REFUSALS
     ):
         return SendFailure.RETRYABLE
-    if status in (_HTTP_BAD_REQUEST, _HTTP_UNPROCESSABLE) and (
-        isinstance(error, ValidationError | MissingRequiredFieldsError)
+    if isinstance(error, ValidationError):
+        if status in (_HTTP_BAD_REQUEST, _HTTP_UNPROCESSABLE):
+            return SendFailure.PERMANENT
+    elif status == _HTTP_UNPROCESSABLE and (
+        isinstance(error, MissingRequiredFieldsError)
         or error.error_type in _RESEND_MESSAGE_TYPES
     ):
         return SendFailure.PERMANENT

@@ -106,6 +106,9 @@ def counted(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
         # Any other 4xx is not on the allow-list: it may be systemic (our code, our
         # account, a new API rule), so it is retried and stays loud.
         (422, "invalid_parameter", "ResendError", SendFailure.CONFIGURATION),
+        # 400 is on the list for validation_error only.
+        (400, "invalid_attachment", "ResendError", SendFailure.CONFIGURATION),
+        (400, "missing_required_field", "ResendError", SendFailure.CONFIGURATION),
         (400, "invalid_idempotency_key", "ResendError", SendFailure.CONFIGURATION),
         (404, "not_found", "ResendError", SendFailure.CONFIGURATION),
         (405, "method_not_allowed", "ResendError", SendFailure.CONFIGURATION),
@@ -141,6 +144,14 @@ def test_each_resend_error_is_classified(
     error = _resend(code, name)
     assert type(error).__name__ == expected_class
     assert classify_send_failure(error) is kind
+
+
+def test_a_missing_field_error_at_400_is_not_on_the_allow_list() -> None:
+    """The SDK only builds this class at 422; built at 400 it is still not listed."""
+    error = resend_errors.MissingRequiredFieldsError(
+        message="x", error_type="missing_required_field", code=400
+    )
+    assert classify_send_failure(error) is SendFailure.CONFIGURATION
 
 
 @pytest.mark.parametrize(
