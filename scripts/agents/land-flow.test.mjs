@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import {
   ciRound,
@@ -6,12 +9,15 @@ import {
   EXIT,
   failedHeads,
   failureLines,
+  hasBrowserCheck,
   parseArgs,
+  readRoles,
   reviewRounds,
   run,
   waitForCi,
   waitForDev,
 } from "./land-flow.mjs";
+import { parseRecords } from "./run-record.mjs";
 
 const NEEDS_NUMBER = /number is needed/u;
 const POSITIVE = /positive/u;
@@ -86,9 +92,14 @@ function fakeGh({
   secondHead,
 } = {}) {
   const calls = [];
+  const posts = [];
   const counters = { checks: 0, dev: 0 };
-  const gh = (args) => {
+  const gh = (args, extra = {}) => {
     calls.push(args);
+    if (args.includes("--method")) {
+      posts.push({ args, body: JSON.parse(extra.input ?? "{}").body });
+      return ok("");
+    }
     const [group, action] = args;
     if (group === "pr" && action === "view") {
       if (args.includes("mergeCommit"))
@@ -132,7 +143,7 @@ function fakeGh({
     if (group === "api" && args.includes(".changed_files")) return ok("1");
     return { status: 1, stderr: `unexpected gh ${args.join(" ")}`, stdout: "" };
   };
-  return { calls, gh };
+  return { calls, gh, posts };
 }
 
 function harness(overrides = {}, { land, cleaner } = {}) {
@@ -561,4 +572,111 @@ test("cleanWorktree skips symbolic links and plain files", () => {
   });
   assert.deepEqual(removed, ["/w/out"]);
   assert.deepEqual(result.removed, ["out"]);
+});
+
+const smoke = (text) => ({
+  body: `<!-- ui-smoke -->\n### ${text}`,
+  user: { login: "github-actions[bot]" },
+});
+
+test("hasBrowserCheck needs the bot's smoke comment, and one that ran", () => {
+  assert.equal(hasBrowserCheck([]), false);
+  assert.equal(hasBrowserCheck([smoke("UI smoke: 3 journeys passed")]), true);
+  assert.equal(hasBrowserCheck([smoke("UI smoke: did not run")]), false);
+  assert.equal(
+    hasBrowserCheck([smoke("UI smoke: no covered app changed")]),
+    false
+  );
+  assert.equal(
+    hasBrowserCheck([
+      {
+        body: "<!-- ui-smoke -->\n### UI smoke: ok",
+        user: { login: "someone" },
+      },
+    ]),
+    false
+  );
+});
+
+test("readRoles accepts a list or an object and never invents zero", () => {
+  const dir = mkdtempSync(join(tmpdir(), "land-flow-tokens-"));
+  const write = (name, data) => {
+    const file = join(dir, name);
+    writeFileSync(file, typeof data === "string" ? data : JSON.stringify(data));
+    return file;
+  };
+  const byRole = readRoles(
+    write("a.json", {
+      builder: { model: "m1", effort: "high", total_tokens: 900 },
+    })
+  );
+  assert.deepEqual(byRole.roles, [
+    { effort: "high", model: "m1", role: "builder", total_tokens: 900 },
+  ]);
+  assert.equal(
+    readRoles(write("b.json", [{ model: "m", role: "reviewer" }])).roles.length,
+    1
+  );
+  assert.equal(readRoles(undefined).roles, undefined);
+  assert.equal(readRoles(join(dir, "missing.json")).roles, undefined);
+  assert.equal(readRoles(write("c.json", "not json")).roles, undefined);
+  assert.equal(
+    readRoles(write("d.json", { builder: { total_tokens: -1, model: "m" } }))
+      .roles,
+    undefined
+  );
+});
+
+test("a merge posts one PR run record with rounds, browser check and tokens", () => {
+  const dir = mkdtempSync(join(tmpdir(), "land-flow-tokens-"));
+  const file = join(dir, "tokens.json");
+  writeFileSync(
+    file,
+    JSON.stringify({ builder: { model: "m1", total_tokens: 1200 } })
+  );
+  const h = harness({
+    issueComments: [smoke("UI smoke: 2 journeys passed")],
+  });
+  assert.equal(h.code(["7", "--tokens-file", file]), EXIT.READY);
+  assert.equal(h.posts.length, 1);
+  assert.ok(h.posts[0].args.includes("POST"));
+  const [record] = parseRecords(h.posts[0].body).records;
+  assert.equal(record.kind, "pr");
+  assert.equal(record.pr, 7);
+  assert.equal(record.head, HEAD);
+  assert.equal(record.browser_check, true);
+  assert.equal(record.review_rounds, 0);
+  assert.equal(record.roles[0].total_tokens, 1200);
+  assert.ok(has(h.out, "tokens: recorded"));
+});
+
+test("without a tokens file the record says not recorded and has no roles", () => {
+  const h = harness();
+  h.code(["7"]);
+  const [record] = parseRecords(h.posts[0].body).records;
+  assert.equal(record.browser_check, false);
+  assert.equal("roles" in record, false);
+  assert.ok(has(h.out, "not recorded"));
+});
+
+test("an existing record by this account is updated, not duplicated", () => {
+  const prior = {
+    body: `<!-- agent-run:v1 -->\nold\n\n\`\`\`json\n{ "kind": "pr" }\n\`\`\`\n`,
+    id: 99,
+    user: { login: ME },
+  };
+  const h = harness({ issueComments: [prior] });
+  h.code(["7"]);
+  assert.equal(h.posts.length, 1);
+  assert.ok(h.posts[0].args.includes("PATCH"));
+  assert.ok(h.posts[0].args.some((a) => a.endsWith("/comments/99")));
+});
+
+test("nothing is recorded for a dry run or a blocked merge", () => {
+  const dry = harness();
+  dry.code(["7", "--dry-run"]);
+  assert.equal(dry.posts.length, 0);
+  const blocked = harness({}, { land: () => EXIT.BLOCKED });
+  blocked.code(["7"]);
+  assert.equal(blocked.posts.length, 0);
 });
