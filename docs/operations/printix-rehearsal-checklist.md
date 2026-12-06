@@ -13,6 +13,9 @@ Two roles are used. An **organiser** sets up events, imports tickets, voids tick
 makes gate codes. A **gate lead** can only make and cancel gate codes. Gate staff need no
 sign-in: their phone is paired with a gate code.
 
+For the week before, the paper fallback, escalation, rollback and the close-out, use the
+[event-day runbook](printix-event-day-runbook.md).
+
 Use the [operations brief pilot](./printix-operations-brief-pilot.md) to compare
 readiness and closeout summaries from recorded rehearsal evidence.
 
