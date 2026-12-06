@@ -18,11 +18,6 @@ const REAL_ACCEPTED = [
     "131c793c2f08e6460800643afd84483135c01fb9",
   ],
   [
-    "#2777",
-    "Security review: no open findings (security-reviewer, cb361e46184dade6cbab7237781d07dded977268; full rule-preservation pass at 76727739d, delta at cb361e461. Follow-up: the permissions line says org/admin routes; me routes still need own-record checks (existing rule in the API AGENTS.md).)",
-    "cb361e46184dade6cbab7237781d07dded977268",
-  ],
-  [
     "#2747",
     "Security review: no open findings (security-reviewer, 295de5048aa37818548dc0a51d65584cb9500968)",
     "295de5048aa37818548dc0a51d65584cb9500968",
@@ -31,6 +26,10 @@ const REAL_ACCEPTED = [
 
 // Text after the closing parenthesis is "something else extra": rejected.
 const REAL_REJECTED = [
+  [
+    "#2777 (nested parentheses)",
+    "Security review: no open findings (security-reviewer, cb361e46184dade6cbab7237781d07dded977268; full rule-preservation pass at 76727739d, delta at cb361e461. Follow-up: the permissions line says org/admin routes; me routes still need own-record checks (existing rule in the API AGENTS.md).)",
+  ],
   [
     "#2776",
     "Security review: no open findings (security-reviewer, 62396cd6bdee64b09f93a5dbfbc1cf691075be85; full pass at 0566a85b7, deltas at e68e4677c and 62396cd6b). Code review: no blocking findings at 0566a85b7; its items fixed.",
@@ -73,7 +72,7 @@ test("accepts the strict form and keeps the reviewer", () => {
 });
 
 test("accepts free text after the sha, with and without spaces", () => {
-  for (const tail of ["; full pass at 9336678d7", ";delta", "; a (b) c"]) {
+  for (const tail of ["; full pass at 9336678d7", ";delta", "; a b c"]) {
     const line = `Security review: no open findings (security-reviewer, ${HEAD}${tail})`;
     assert.equal(hasSecurityReview(line, HEAD), true, tail);
   }
@@ -124,4 +123,27 @@ test("a line inside an HTML comment does not count", () => {
 test("risk:high needs the security-reviewer, with free text allowed", () => {
   const other = `Security review: no open findings (code-reviewer, ${HEAD}; x)`;
   assert.notEqual(securityReviewerMissing(other, HEAD), undefined);
+});
+
+test("text after a first closing parenthesis does not pass", () => {
+  const line = `Security review: no open findings (security-reviewer, ${HEAD}; ok). Code review: x (y)`;
+  assert.equal(hasSecurityReview(line, HEAD), false);
+});
+
+test("the line cannot be split across two lines", () => {
+  const body = `Security review: no open findings (security-reviewer,\n${HEAD})`;
+  assert.equal(hasSecurityReview(body, HEAD), false);
+});
+
+test("a line inside a code fence does not count", () => {
+  const line = `Security review: no open findings (security-reviewer, ${HEAD})`;
+  for (const body of [`\`\`\`\n${line}\n\`\`\``, `~~~text\n${line}\n~~~`, `\`\`\`\n${line}`]) {
+    assert.equal(hasSecurityReview(body, HEAD), false, body);
+  }
+  assert.equal(hasSecurityReview(`\`\`\`\nx\n\`\`\`\n${line}`, HEAD), true);
+});
+
+test("a CRLF body still passes", () => {
+  const line = `Security review: no open findings (security-reviewer, ${HEAD}; delta at c7008ac04).`;
+  assert.equal(hasSecurityReview(`intro\r\n${line}\r\nend\r\n`, HEAD), true);
 });
