@@ -5,7 +5,7 @@
 //
 // Usage: node scripts/agents/land-flow.mjs <pr> [--dry-run] [--no-clean]
 //          [--wait-minutes N] [--poll-seconds N] [--worktree <path>]
-//          [--repo owner/name]
+//          [--repo owner/name] [--tokens-file <json>] [--trust login,login]
 //
 // Steps, in order (each prints `[step] ...`):
 //   ci      wait for CI on the head in bounded foreground polls (never a
@@ -15,6 +15,10 @@
 //   gates   not a draft, base dev, review record and `Security review:` line
 //           name the head (land.mjs verdict, then its review gate)
 //   merge   `gh pr merge <n> --merge --match-head-commit <sha>` via land.mjs
+//   record  after the merge, post or update one PR run record comment (head,
+//           rounds, wall time, browser check, tokens and model per role from
+//           --tokens-file; absent means "not recorded", never zero). See
+//           docs/agents/run-records.md
 //   dev     wait for the dev run of the merge commit and report it
 //   clean   after a clean dev run, remove node_modules, .next, .turbo and out
 //           from this linked worktree, only when git status is empty
@@ -36,6 +40,7 @@ import {
   existsSync,
   lstatSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
 } from "node:fs";
@@ -51,6 +56,12 @@ import {
   loadPull,
   summariseChecks,
 } from "./land.mjs";
+import {
+  formatRecord,
+  parseRecords,
+  MARKER as RECORD_MARKER,
+  validateRecord,
+} from "./run-record.mjs";
 
 export const EXIT = {
   ...LAND_EXIT,
@@ -109,6 +120,13 @@ export function parseArgs(argv) {
     if (arg === "--dry-run") options.dryRun = true;
     else if (arg === "--no-clean") options.clean = false;
     else if (arg === "--repo") options.repo = argv[++index] ?? "";
+    else if (arg === "--tokens-file")
+      options.tokensFile = resolve(argv[++index] ?? "");
+    else if (arg === "--trust")
+      options.trust = (argv[++index] ?? "")
+        .split(",")
+        .map((login) => login.trim().toLowerCase())
+        .filter(Boolean);
     else if (arg === "--worktree")
       options.worktree = resolve(argv[++index] ?? "");
     else if (arg === "--wait-minutes")
@@ -274,9 +292,14 @@ export function readTrust(gh, repo, number) {
 }
 
 /** Distinct heads that have a review record (Reviewer, Head, Verdict). */
-export function reviewRounds(comments) {
+export function reviewRounds(comments, trusted = null) {
   const heads = new Set();
   for (const comment of comments) {
+    if (
+      trusted !== null &&
+      !trusted.has(String(comment.user?.login).toLowerCase())
+    )
+      continue;
     const body = String(comment.body ?? "");
     const head = REVIEW_HEAD.exec(body)?.[1];
     if (head && REVIEW_BY.test(body) && REVIEW_VERDICT.test(body))
@@ -413,6 +436,125 @@ export function cleanWorktree(
   return { removed, why: "" };
 }
 
+const SMOKE_MARKER = "<!-- ui-smoke -->";
+const SMOKE_BOT = "github-actions[bot]";
+const SMOKE_NO_RUN = /UI smoke: (?:did not run|no covered app changed)/u;
+
+/**
+ * Browser check on the merged head: true when the UI smoke comment from CI ran
+ * for that head (its run link names a run whose head sha matches), false when
+ * there is no such comment or it ran for another head, "unknown" when the
+ * comment cannot be tied to the head (no run link, run unreadable).
+ */
+export function hasBrowserCheck(comments, head, gh, repo) {
+  const smoke = comments.find((comment) => {
+    const body = String(comment.body ?? "");
+    return (
+      String(comment.user?.login).toLowerCase() === SMOKE_BOT &&
+      body.startsWith(SMOKE_MARKER) &&
+      !SMOKE_NO_RUN.test(body)
+    );
+  });
+  if (!smoke) return false;
+  const runId = RUN_ID.exec(String(smoke.body))?.[1];
+  if (!runId) return "unknown";
+  const found = json(gh, ["api", `repos/${repo}/actions/runs/${runId}`]);
+  const sha = String(found?.head_sha ?? "").toLowerCase();
+  if (!FULL_SHA.test(sha)) return "unknown";
+  return sha === String(head).toLowerCase();
+}
+
+/** Logins whose review and run records count: --trust, or owner and gh user. */
+export function trustedLogins(options, me) {
+  if (options.trust) return new Set(options.trust);
+  const logins = new Set([options.repo.split("/")[0].toLowerCase()]);
+  if (me) logins.add(String(me).toLowerCase());
+  return logins;
+}
+
+/**
+ * Reads the orchestrator's tokens file: a list of roles, or an object keyed by
+ * role name. Returns { roles } (valid) or { roles: undefined, why } so that a
+ * missing or bad file records "not recorded", never zero.
+ */
+export function readRoles(path, read = readFileSync) {
+  if (!path) return { roles: undefined, why: "no --tokens-file" };
+  let data;
+  try {
+    data = JSON.parse(read(path, "utf8"));
+  } catch {
+    return { roles: undefined, why: "tokens file unreadable" };
+  }
+  const source = Array.isArray(data) ? data : (data?.roles ?? data);
+  const roles = Array.isArray(source)
+    ? source
+    : Object.entries(source ?? {}).map(([role, value]) => ({
+        role,
+        ...(value ?? {}),
+      }));
+  const problems = validateRecord({
+    browser_check: false,
+    ci_rounds: 0,
+    head: "0".repeat(40),
+    kind: "pr",
+    pr: 1,
+    review_rounds: 0,
+    roles,
+    wall_seconds: 0,
+  });
+  if (roles.length === 0 || problems.length > 0)
+    return { roles: undefined, why: "tokens file is not valid" };
+  return { roles };
+}
+
+/** Post the PR run record, or update the one this account already posted. */
+export function postPrRecord(gh, options, fresh, comments, login) {
+  const own = comments.find(
+    (comment) =>
+      String(comment.user?.login).toLowerCase() === login &&
+      String(comment.body ?? "").startsWith(RECORD_MARKER) &&
+      String(comment.body).includes('"kind": "pr"')
+  );
+  // A re-run of an already recorded head reuses the rounds and wall time
+  // computed the first time; only the tokens and browser check may be added.
+  const prior = own
+    ? parseRecords(String(own.body)).records.find(
+        (item) => item.kind === "pr" && item.head === fresh.head
+      )
+    : undefined;
+  const record = prior
+    ? {
+        ...fresh,
+        ci_rounds: prior.ci_rounds,
+        review_rounds: prior.review_rounds,
+        wall_seconds: prior.wall_seconds,
+        ...(fresh.roles || prior.roles
+          ? { roles: fresh.roles ?? prior.roles }
+          : {}),
+      }
+    : fresh;
+  const body = formatRecord(record);
+  const args = own
+    ? [
+        "api",
+        "--method",
+        "PATCH",
+        `repos/${options.repo}/issues/comments/${own.id}`,
+        "--input",
+        "-",
+      ]
+    : [
+        "api",
+        "--method",
+        "POST",
+        `repos/${options.repo}/issues/${options.number}/comments`,
+        "--input",
+        "-",
+      ];
+  const result = gh(args, { input: JSON.stringify({ body }) });
+  return { ok: result.status === 0, record, updated: Boolean(own) };
+}
+
 function reviewWord(report) {
   if (report.review.neededFor.length === 0) return "line not needed";
   return report.review.present
@@ -470,7 +612,8 @@ export function run(
     return finish(EXIT.WAIT, "ci-timeout");
   }
   const comments = issueComments(gh, options.repo, options.number);
-  reviews = reviewRounds(comments);
+  const me = json(gh, ["api", "user"])?.login;
+  reviews = reviewRounds(comments, trustedLogins(options, me));
   if (ci.outcome === "fail") {
     const trust = readTrust(gh, options.repo, options.number);
     say("ci", `FAIL: ${ci.summary.failing.join(", ")}`);
@@ -584,7 +727,35 @@ export function run(
   say("merge", clean(lines.at(-1) ?? "", LINE_LIMIT));
   if (code !== EXIT.READY) return finish(code, "not-merged");
 
-  // 5: the dev run of the merge commit.
+  // 5: the run record on the PR, then the dev run of the merge commit.
+  const afterComments = issueComments(gh, options.repo, options.number);
+  const tokens = readRoles(options.tokensFile);
+  const record = {
+    browser_check: hasBrowserCheck(afterComments, head, gh, options.repo),
+    ci_rounds: ciRounds,
+    head,
+    kind: "pr",
+    pr: options.number,
+    review_rounds: reviews,
+    wall_seconds: Math.round((now() - started) / MS),
+    ...(tokens.roles ? { roles: tokens.roles } : {}),
+  };
+  if (!me) say("record", "could not tell who is signed in to gh; not posted");
+  else if (FULL_SHA.test(head)) {
+    const posted = postPrRecord(
+      gh,
+      options,
+      record,
+      afterComments,
+      String(me).toLowerCase()
+    );
+    say(
+      "record",
+      posted.ok
+        ? `${posted.updated ? "updated" : "posted"} the run record on #${options.number} (tokens: ${tokens.roles ? "recorded" : `not recorded, ${tokens.why}`})`
+        : "could not post the run record; post it by hand"
+    );
+  } else say("record", "head unknown; not posted");
   const after = json(gh, [
     "pr",
     "view",
@@ -652,7 +823,7 @@ if (invokedDirectly()) {
       `land-flow: ${error instanceof Error ? error.message : error}`
     );
     console.error(
-      "Usage: node scripts/agents/land-flow.mjs <pr> [--dry-run] [--no-clean] [--wait-minutes N] [--poll-seconds N] [--worktree <path>] [--repo owner/name]"
+      "Usage: node scripts/agents/land-flow.mjs <pr> [--dry-run] [--no-clean] [--wait-minutes N] [--poll-seconds N] [--worktree <path>] [--repo owner/name] [--tokens-file <json>] [--trust login,login]"
     );
     process.exitCode = EXIT.USAGE;
   }
