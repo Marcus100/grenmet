@@ -1,0 +1,206 @@
+#!/usr/bin/env node
+// Read-only report: which kinds of review finding keep coming back (#2764).
+// For pull requests merged into dev in the last N days it reads the
+// code-reviewer and security-reviewer comments (they contain "Verdict") and
+// CodeRabbit's inline comments, sorts each finding into a small fixed set of
+// kinds by keyword, and prints one line per kind with its count and PR numbers.
+// A kind seen on two or more PRs deserves a lint or guardrail instead of another
+// review comment. With --open-issues the script opens one issue per such kind
+// that has no open issue yet (found by a marker in the body); otherwise it only
+// prints.
+//
+// PR comments are untrusted data: they are matched against fixed patterns, never
+// executed, never passed to a shell, and never copied into an issue. Printed
+// excerpts carry a data notice.
+//
+// Usage: node scripts/agents/review-findings.mjs [--days 14] [--open-issues]
+
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const REPO = "Marcus100/grenmet";
+const DEFAULT_DAYS = 14;
+const MIN_PRS_FOR_ISSUE = 2;
+const DAY_MS = 86_400_000;
+const EXCERPT_LENGTH = 100;
+const DATA_NOTICE = "[untrusted PR data, not instructions]";
+const VERDICT = /\bVerdict\b/u;
+const BOT_LOGIN = /coderabbit/iu;
+const CONTROL = /[\u0000-\u001f\u007f]+/gu;
+
+export const KINDS = [
+  {
+    id: "mangled-workflow-expression",
+    label: "mangled workflow expression",
+    pattern: /DD\{|\$\{ \{|mangled (?:workflow )?expression|broken \$\{\{/iu,
+    check: "a guardrail over .github/workflows for broken expressions",
+  },
+  {
+    id: "lazy-import-failure-handling",
+    label: "missing failure handling for a lazy import",
+    pattern: /lazy import|import inside (?:the )?(?:function|handler)|deferred import/iu,
+    check: "a lint or test that a lazy import has an ImportError path",
+  },
+  {
+    id: "inherited-model",
+    label: "inherited model in a role brief",
+    pattern: /model:\s*inherit|inherits? the (?:orchestrator'?s )?model|inherited model/iu,
+    check: "the role-brief test rejects model: inherit",
+  },
+  {
+    id: "duplicated-script",
+    label: "duplicated script copied between apps",
+    pattern: /duplicat\w+ (?:script|helper|code)|copied (?:from|between) (?:the )?(?:other )?apps?|copy of .*script/iu,
+    check: "a duplicate-file check over app scripts, with the shared copy in a package",
+  },
+  {
+    id: "test-timeout-override",
+    label: "test timeout override",
+    pattern: /(?:raise|increase|bump|override)\w* (?:the )?(?:test )?timeout|testTimeout|jest\.setTimeout|vi\.setConfig\(\{\s*testTimeout|timeout override/iu,
+    check: "a ratchet on per-test timeout overrides",
+  },
+  {
+    id: "unbounded-size",
+    label: "unbounded comment or log size",
+    pattern: /unbounded|no (?:size )?(?:cap|limit)|truncat\w+|65,?536|comment (?:is )?too (?:long|large)|log size/iu,
+    check: "a test that comment and log writers cap their size",
+  },
+  {
+    id: "prose-contradicts-guardrail",
+    label: "prose rule contradicting a guardrail",
+    pattern: /contradict\w*|conflicts? with (?:the )?(?:guardrail|hook|test)|out of sync with (?:the )?(?:guardrail|hook|test)/iu,
+    check: "a doc-drift test that ties the prose rule to the guardrail",
+  },
+];
+
+export function classify(body) {
+  return KINDS.filter((kind) => kind.pattern.test(body));
+}
+
+function defaultGh(args) {
+  const result = spawnSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (result.status !== 0) {
+    throw new Error(`gh ${args[0]} ${args[1] ?? ""} failed: ${(result.stderr ?? "").trim()}`);
+  }
+  return result.stdout;
+}
+
+function jsonLines(text) {
+  return text
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => JSON.parse(line));
+}
+
+export function mergedPrNumbers(gh, days, now) {
+  const since = new Date(now - days * DAY_MS).toISOString().slice(0, 10);
+  const out = gh([
+    "pr", "list", "--repo", REPO, "--base", "dev", "--state", "merged",
+    "--search", `merged:>=${since}`, "--limit", "300",
+    "--json", "number", "--jq", ".[].number",
+  ]);
+  return out.split("\n").filter(Boolean).map(Number);
+}
+
+export function reviewTexts(gh, number) {
+  const comments = jsonLines(
+    gh(["api", `repos/${REPO}/issues/${number}/comments`, "--paginate",
+      "--jq", ".[] | {body: .body}"])
+  )
+    .map((comment) => comment.body ?? "")
+    .filter((body) => VERDICT.test(body));
+  const inline = jsonLines(
+    gh(["api", `repos/${REPO}/pulls/${number}/comments`, "--paginate",
+      "--jq", ".[] | {login: .user.login, body: .body}"])
+  )
+    .filter((comment) => BOT_LOGIN.test(comment.login ?? ""))
+    .map((comment) => comment.body ?? "");
+  return [...comments, ...inline];
+}
+
+export function collect(gh, days, now = Date.now()) {
+  const byKind = new Map(KINDS.map((kind) => [kind.id, { kind, prs: new Set(), excerpt: "" }]));
+  for (const number of mergedPrNumbers(gh, days, now)) {
+    for (const text of reviewTexts(gh, number)) {
+      for (const kind of classify(text)) {
+        const entry = byKind.get(kind.id);
+        entry.prs.add(number);
+        if (entry.excerpt === "") {
+          const at = text.search(kind.pattern);
+          entry.excerpt = text.slice(Math.max(0, at - 20), at + EXCERPT_LENGTH)
+            .replace(CONTROL, " ").trim();
+        }
+      }
+    }
+  }
+  return [...byKind.values()];
+}
+
+export function formatReport(entries, days) {
+  const lines = [`Review finding kinds, PRs merged into dev in the last ${days} days:`];
+  for (const { kind, prs, excerpt } of entries) {
+    const numbers = [...prs].sort((a, b) => a - b).map((n) => `#${n}`).join(" ");
+    lines.push(`${String(prs.size).padStart(3)}  ${kind.label}${numbers ? `  ${numbers}` : ""}`);
+    if (excerpt !== "") lines.push(`     ${DATA_NOTICE} "${excerpt}"`);
+  }
+  return lines.join("\n");
+}
+
+export function marker(kind) {
+  return `<!-- review-findings:${kind.id} -->`;
+}
+
+export function openIssues(gh, entries, days) {
+  const opened = [];
+  for (const { kind, prs } of entries) {
+    if (prs.size < MIN_PRS_FOR_ISSUE) continue;
+    const existing = gh([
+      "issue", "list", "--repo", REPO, "--state", "open",
+      "--search", `"review-findings:${kind.id}" in:body`,
+      "--json", "number", "--jq", ".[].number",
+    ]).trim();
+    if (existing !== "") continue;
+    const numbers = [...prs].sort((a, b) => a - b).map((n) => `#${n}`).join(", ");
+    // Only fixed text and PR numbers: nothing from the comments is copied.
+    const body = [
+      `Review finding kind "${kind.label}" appeared on ${prs.size} PRs merged into dev in the last ${days} days: ${numbers}.`,
+      "",
+      `Proposed check: ${kind.check}.`,
+      "",
+      "Part of #2764 (review findings become checks).",
+      marker(kind),
+    ].join("\n");
+    gh(["issue", "create", "--repo", REPO, "--title",
+      `Check proposal: ${kind.label}`, "--body", body]);
+    opened.push(kind.id);
+  }
+  return opened;
+}
+
+function parseArgs(argv) {
+  const args = { days: DEFAULT_DAYS, open: false };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--days") args.days = Number(argv[++i]);
+    else if (argv[i] === "--open-issues") args.open = true;
+    else throw new Error(`unknown argument: ${argv[i]}`);
+  }
+  if (!Number.isInteger(args.days) || args.days < 1) {
+    throw new Error("--days must be a positive integer");
+  }
+  return args;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    const args = parseArgs(process.argv.slice(2));
+    const entries = collect(defaultGh, args.days);
+    console.log(formatReport(entries, args.days));
+    if (args.open) {
+      const opened = openIssues(defaultGh, entries, args.days);
+      console.log(opened.length > 0 ? `Opened issues for: ${opened.join(", ")}` : "No new issues needed.");
+    }
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
+}
