@@ -1,31 +1,27 @@
 "use client";
 
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@barrelsgd/ui/components/ui/command";
-import { FileTextIcon, SearchIcon } from "lucide-react";
-import type { Route } from "next";
+import { SearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import {
-  buildSearchIndex,
-  type SearchArticle,
-  searchIndex,
-} from "@/lib/search";
+import { type ComponentType, useEffect, useRef, useState } from "react";
+import { reportError } from "@/lib/report-error";
 import { cn } from "@/lib/utils";
 
-const QUICK_LINKS = [
-  "/alerts",
-  "/weather",
-  "/weather/radar",
-  "/marine/forecast",
-];
+type SearchDialog = ComponentType<{
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
+}>;
+
+/**
+ * Fetches the dialog (command list, dialog primitives, search ranking). It is
+ * asked for on first use, so it stays out of the first-load JavaScript of
+ * every page. It is an overlay that is closed at first paint: nothing on the
+ * page waits for it or moves when it arrives.
+ */
+function importSearchDialog(): Promise<SearchDialog> {
+  return import("@/components/site-search-dialog").then(
+    (module) => module.SiteSearchDialog
+  );
+}
 
 function isTyping(target: EventTarget | null) {
   return (
@@ -35,129 +31,133 @@ function isTyping(target: EventTarget | null) {
   );
 }
 
-/** Published articles for search; an empty list whenever the feed fails. */
-async function loadArticles(): Promise<SearchArticle[]> {
-  try {
-    const response = await fetch("/api/search");
-    if (!response.ok) {
-      return [];
-    }
-    const body = (await response.json()) as { articles?: SearchArticle[] };
-    return body.articles ?? [];
-  } catch {
-    return [];
-  }
-}
-
 /**
- * Site search: every menu page plus published CMS articles, ranked locally
- * (`searchIndex`). Opens from the masthead button or the `/` key. Articles
- * load on first open; if the CMS is down, pages are still searchable.
+ * Site search: the masthead button and the `/` key. The dialog itself is
+ * `SiteSearchDialog`, fetched on first use and then kept mounted so its close
+ * transition and focus return work.
+ *
+ * The download is a promise this component holds, not a lazy component, so a
+ * failure never throws into the page: the visitor goes to the `/search` page
+ * instead, and the next open asks for the dialog again.
  */
-export function SiteSearch({ className }: { className?: string }) {
+export function SiteSearch({
+  className,
+  load = importSearchDialog,
+}: {
+  className?: string;
+  /** How the dialog is fetched; tests pass their own. */
+  load?: () => Promise<SearchDialog>;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [articles, setArticles] = useState<SearchArticle[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [Dialog, setDialog] = useState<SearchDialog | null>(null);
+  /** The download in flight or done; cleared on failure so it is retried. */
+  const download = useRef<Promise<SearchDialog> | null>(null);
+  /** An open is waiting for the download; further asks are ignored. */
+  const opening = useRef(false);
+  /** The visitor left the page; a late failure must not navigate. */
+  const unmounted = useRef(false);
 
+  function fetchDialog(): Promise<SearchDialog> {
+    download.current ??= load().then(
+      (component) => {
+        setDialog(() => component);
+        return component;
+      },
+      (error: unknown) => {
+        download.current = null;
+        throw error;
+      }
+    );
+    return download.current;
+  }
+
+  /** Starts the download early (pointer over the button, keyboard focus). */
+  function warm() {
+    fetchDialog().catch(() => {
+      // Nothing was asked for yet, so nothing is shown. Opening the search
+      // starts a new download and handles its failure.
+    });
+  }
+
+  function openSearch() {
+    if (Dialog) {
+      setOpen(true);
+      return;
+    }
+    if (opening.current) return;
+    opening.current = true;
+    setLoading(true);
+    fetchDialog()
+      .then(
+        () => setOpen(true),
+        (error: unknown) => {
+          // Offline, or a release replaced the file: search on its own page.
+          // A visitor who has already left this page is not pulled back.
+          try {
+            reportError(error, "site-search");
+          } finally {
+            if (!unmounted.current) router.push("/search");
+          }
+        }
+      )
+      .catch(() => {
+        // Reporting or the navigation itself failed: nothing more to try,
+        // and it must not surface as an unhandled rejection.
+      })
+      .finally(() => {
+        opening.current = false;
+        setLoading(false);
+      });
+  }
+
+  // Set on mount as well as cleared on unmount, so a development double
+  // mount leaves it correct.
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+    };
+  }, []);
+
+  // No dependency list: the listener always calls the current openSearch.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "/" && !isTyping(event.target)) {
         event.preventDefault();
-        setOpen(true);
+        openSearch();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  useEffect(() => {
-    if (!open || articles !== null) {
-      return;
-    }
-    loadArticles().then(setArticles);
-  }, [open, articles]);
-
-  const index = useMemo(() => buildSearchIndex(articles ?? []), [articles]);
-  const results = useMemo(() => searchIndex(index, query), [index, query]);
-  const quick = useMemo(
-    () => index.filter((entry) => QUICK_LINKS.includes(entry.href)),
-    [index]
-  );
-
-  const go = (href: string) => {
-    setOpen(false);
-    setQuery("");
-    router.push(href as Route);
-  };
-
-  const shown = query.trim() ? results : quick;
+  });
 
   return (
     <>
       <button
+        aria-busy={loading}
         aria-keyshortcuts="/"
         aria-label="Search the site"
         className={cn(
           "hover:bg-gm-text-inverse/10 flex size-11 items-center justify-center rounded-md",
           className
         )}
-        onClick={() => setOpen(true)}
+        onClick={openSearch}
+        onFocus={warm}
+        onPointerEnter={warm}
         type="button"
       >
-        <SearchIcon aria-hidden="true" className="size-5" />
+        <SearchIcon
+          aria-hidden="true"
+          className={cn("size-5", loading && "motion-safe:animate-pulse")}
+        />
       </button>
-      <CommandDialog
-        className="max-w-lg"
-        description="Search pages, forecasts and articles"
-        onOpenChange={setOpen}
-        open={open}
-        title="Search the GMS website"
-      >
-        {/* Our own ranking (searchIndex), so cmdk must not filter. */}
-        <Command label="Search the GMS website" shouldFilter={false}>
-          <CommandInput
-            className="text-body-base leading-body-base"
-            onValueChange={setQuery}
-            placeholder="Search forecasts, places, topics…"
-            value={query}
-          />
-          <CommandList className="max-h-96">
-            <CommandEmpty className="text-body leading-body py-6 text-center">
-              No pages match “{query}”.
-            </CommandEmpty>
-            {shown.length > 0 && (
-              <CommandGroup heading={query.trim() ? "Results" : "Popular"}>
-                {shown.map((entry) => (
-                  <CommandItem
-                    className="flex items-start gap-3 py-2"
-                    key={entry.href}
-                    onSelect={() => go(entry.href)}
-                    value={entry.href}
-                  >
-                    {entry.kind === "article" && (
-                      <FileTextIcon
-                        aria-hidden="true"
-                        className="text-gm-sky-ink mt-0.5 size-4"
-                      />
-                    )}
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-body text-gm-heading leading-body font-semibold">
-                        {entry.title}
-                      </span>
-                      <span className="text-body-sm text-gm-text-secondary leading-body-sm">
-                        {entry.section}
-                        {entry.planned ? " · coming soon" : ""} ·{" "}
-                        {entry.description}
-                      </span>
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-          </CommandList>
-        </Command>
-      </CommandDialog>
+      {/* Always in the page so the wait is announced; takes no space. */}
+      <span className="sr-only" role="status">
+        {loading ? "Loading search…" : ""}
+      </span>
+      {Dialog ? <Dialog onOpenChange={setOpen} open={open} /> : null}
     </>
   );
 }

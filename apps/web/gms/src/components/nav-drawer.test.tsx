@@ -1,6 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NavDrawer } from "@/components/nav-drawer";
 import { isComing, NAV_SECTIONS, sectionLinks } from "@/lib/nav-sections";
 
@@ -151,5 +153,145 @@ describe("NavDrawer", () => {
   it("omits the status tag when no alert result is supplied", () => {
     render(<NavDrawer onClose={() => undefined} open />);
     expect(screen.queryByText("No active alerts")).not.toBeInTheDocument();
+  });
+});
+
+/** jsdom has no matchMedia; answer the reduced-motion question for a test. */
+function setReducedMotion(reduce: boolean) {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((query: string) => ({
+      matches: reduce && query === "(prefers-reduced-motion: reduce)",
+      media: query,
+    }))
+  );
+}
+
+describe("NavDrawer fade", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  function menu() {
+    return screen.queryByRole("dialog", { name: "Site menu" });
+  }
+
+  it("marks the open menu for the fade-in", () => {
+    setReducedMotion(false);
+    render(<NavDrawer onClose={() => undefined} open />);
+    expect(menu()).toHaveAttribute("data-state", "open");
+    expect(menu()).toHaveClass("gm-menu-sheet");
+    expect(menu()).not.toHaveAttribute("data-resumed");
+  });
+
+  it("keeps the closing menu for its fade and removes it when the fade ends", () => {
+    setReducedMotion(false);
+    const { container, rerender } = render(
+      <NavDrawer onClose={() => undefined} open />
+    );
+
+    rerender(<NavDrawer onClose={() => undefined} open={false} />);
+    const closing = menu();
+    expect(closing).toHaveAttribute("data-state", "closed");
+    // The page scrolls again as soon as the menu starts to close.
+    expect(document.body.style.overflow).toBe("");
+
+    // An animation inside the menu ending is not the menu's own fade.
+    const inner = closing?.querySelector("nav");
+    if (!(closing && inner)) throw new Error("the closing menu is missing");
+    fireEvent.animationEnd(inner);
+    expect(menu()).toBeInTheDocument();
+
+    fireEvent.animationEnd(closing);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("removes the closing menu after a limit if the fade never reports its end", () => {
+    vi.useFakeTimers();
+    setReducedMotion(false);
+    const { container, rerender } = render(
+      <NavDrawer onClose={() => undefined} open />
+    );
+
+    rerender(<NavDrawer onClose={() => undefined} open={false} />);
+    expect(menu()).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("stays open when reopened during the fade-out", () => {
+    vi.useFakeTimers();
+    setReducedMotion(false);
+    const { rerender } = render(<NavDrawer onClose={() => undefined} open />);
+
+    rerender(<NavDrawer onClose={() => undefined} open={false} />);
+    rerender(<NavDrawer onClose={() => undefined} open />);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(menu()).toHaveAttribute("data-state", "open");
+    // Shown at once: fading in again from nothing would flash.
+    expect(menu()).toHaveAttribute("data-resumed");
+  });
+
+  it("removes the menu at once for a visitor who asked for reduced motion", () => {
+    setReducedMotion(true);
+    const { container, rerender } = render(
+      <NavDrawer onClose={() => undefined} open />
+    );
+
+    rerender(<NavDrawer onClose={() => undefined} open={false} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("locks page scrolling only while open", () => {
+    setReducedMotion(false);
+    const { rerender } = render(<NavDrawer onClose={() => undefined} open />);
+    expect(document.body.style.overflow).toBe("hidden");
+    rerender(<NavDrawer onClose={() => undefined} open={false} />);
+    expect(document.body.style.overflow).toBe("");
+  });
+
+  it("stops listening for Escape once closed", async () => {
+    setReducedMotion(false);
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const { rerender } = render(<NavDrawer onClose={onClose} open />);
+    rerender(<NavDrawer onClose={onClose} open={false} />);
+    await user.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("only animates when the visitor has not asked for reduced motion", () => {
+    const css = readFileSync(
+      path.resolve(import.meta.dirname, "../app/globals.css"),
+      "utf8"
+    );
+    const guarded = css.slice(
+      css.indexOf("@media (prefers-reduced-motion: no-preference)")
+    );
+    expect(guarded).toContain("animation: gm-menu-in 150ms ease-out");
+    expect(guarded).toContain(
+      '.gm-menu-sheet[data-state="open"]:not([data-resumed])'
+    );
+    expect(guarded).toContain("animation: gm-menu-out 150ms ease-out forwards");
+    // Nothing outside that block animates the sheet.
+    const before = css.slice(0, css.length - guarded.length);
+    expect(before).not.toContain(".gm-menu-sheet");
+  });
+});
+
+describe("the animation library", () => {
+  it("is not imported by the menu or the root layout", () => {
+    for (const file of ["nav-drawer.tsx", "../app/layout.tsx"]) {
+      const source = readFileSync(
+        path.resolve(import.meta.dirname, file),
+        "utf8"
+      );
+      expect(source).not.toContain("motion/react");
+    }
   });
 });

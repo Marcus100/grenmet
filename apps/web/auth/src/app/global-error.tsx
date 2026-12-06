@@ -1,7 +1,7 @@
 "use client";
 
-import { captureException } from "@sentry/nextjs";
 import { useEffect } from "react";
+import { captureClientException } from "@/lib/client-error-monitor";
 
 // Last-resort boundary: replaces the root layout, so it renders its own
 // document and cannot rely on app styles.
@@ -13,7 +13,7 @@ export default function GlobalError({
   retry: () => void;
 }) {
   useEffect(() => {
-    captureException(error, { tags: { digest: error.digest } });
+    captureClientException(error, { tags: { digest: error.digest } });
   }, [error]);
 
   return (

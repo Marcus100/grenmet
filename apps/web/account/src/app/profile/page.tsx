@@ -10,7 +10,6 @@ import { textLinkClass } from "@/components/form-styles";
 import { ProfilePhotoPanel } from "@/components/profile-photo/profile-photo-panel";
 import { SettingsRow, SettingsSection } from "@/components/settings-rows";
 import { StaffAccess } from "@/components/staff-access";
-import { env } from "@/env";
 import { getMyProfile } from "@/lib/account-profile-api";
 import {
   PERSONAL_INFO_HREF,
@@ -131,27 +130,15 @@ function rowValues(
   };
 }
 
-/** The staff note for an approved account, or the staff request for anyone else. */
+/**
+ * The staff request, for an account still waiting for staff access. An approved
+ * account sees nothing here: its name and username are changed on this page
+ * like everyone else's (owner, 5 Dec 2026: everything personal is managed in
+ * Account).
+ */
 function StaffBlock({ user }: { readonly user: UserPublic }) {
-  // Staff accounts (approved) manage their name in GAA Admin so HR records match.
-  if (user.registration_pending) {
-    return <StaffAccess requestedAt={user.staff_access_requested_at ?? null} />;
-  }
-  return (
-    <p className="text-muted-foreground text-sm">
-      Your name and username are managed in GAA Admin so HR records stay in
-      step.
-      {env.ADMIN_APP_URL ? (
-        <>
-          {" "}
-          <a className="underline" href={env.ADMIN_APP_URL}>
-            Open GAA Admin
-          </a>
-          .
-        </>
-      ) : null}
-    </p>
-  );
+  if (!user.registration_pending) return null;
+  return <StaffAccess requestedAt={user.staff_access_requested_at ?? null} />;
 }
 
 /**

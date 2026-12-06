@@ -22,6 +22,23 @@ import { ConsentPrompt } from "./consent-prompt";
 export { filterAnalyticsEvent } from "../lib/analytics-runtime";
 
 /**
+ * This origin's analytics settings. The release and the PostHog project key
+ * come from the app's own server at run time (`/runtime-env.js`, #2637): the
+ * image is built once without them and re-tagged for each environment.
+ */
+function configForBrowser(app: PublicApp) {
+  return configForOrigin(
+    app,
+    location.origin,
+    readPublicEnv("NEXT_PUBLIC_RELEASE"),
+    {
+      key: readPublicEnv("NEXT_PUBLIC_POSTHOG_KEY"),
+      host: readPublicEnv("NEXT_PUBLIC_POSTHOG_HOST"),
+    }
+  );
+}
+
+/**
  * Starts the optional collectors (Google Analytics, PostHog) once the person
  * has accepted, and stops them when the choice is withdrawn. Renders nothing:
  * the question itself is `ConsentPrompt`.
@@ -47,11 +64,7 @@ function PublicAnalytics({ app }: { app: PublicApp }) {
   }, []);
   useEffect(() => {
     let active = true;
-    const config = configForOrigin(
-      app,
-      location.origin,
-      readPublicEnv("NEXT_PUBLIC_RELEASE")
-    );
+    const config = configForBrowser(app);
     if (preference === "accepted" && config)
       startAnalytics(config).then(() => {
         if (!(active && pathname)) return;
@@ -85,9 +98,10 @@ function AnalyticsForRoute({ app }: { app: PublicApp }) {
 
 /**
  * Public apps pass `app`: they get the privacy prompt on every route and the
- * optional collectors on their public routes after Accept. Legacy keys are
- * deliberately ignored; a mount without `app` (staff tools) shows no prompt
- * and never collects browser analytics.
+ * optional collectors on their public routes after Accept. The `apiKey` and
+ * `apiHost` props are deliberately ignored: a site's PostHog key comes from
+ * `/runtime-env.js`. A mount without `app` (staff tools) shows no prompt and
+ * never collects browser analytics.
  */
 export function PostHogProvider({
   children,
