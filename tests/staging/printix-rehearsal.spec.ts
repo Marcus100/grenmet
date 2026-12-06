@@ -158,7 +158,7 @@ async function scan(page: Page, barcode: string, title: string): Promise<void> {
     await expect(heading).toBeHidden();
     return;
   }
-  await page.getByRole("button", { name: "Scan next" }).click();
+  await page.getByRole("button", { name: "Scan next", exact: true }).click();
   await expect(heading).toBeHidden();
 }
 
@@ -189,8 +189,12 @@ async function pair(
 ): Promise<void> {
   await page.goto(`${scanUrl}/#pair=${secret}`);
   await expect(page.getByText("Paired", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: eventName })).toBeVisible();
-  await page.getByRole("button", { name: "Start scanning" }).click();
+  await expect(
+    page.getByRole("heading", { name: eventName, exact: true })
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Start scanning", exact: true })
+    .click();
   await expect(page.getByText(READING_WITH)).toBeVisible();
   await expect(page.getByText(LIST_FROM)).toBeVisible({
     timeout: 60_000,
@@ -274,7 +278,9 @@ test("Printix printed-ticket flow on staging", async ({
   await test.step("sign in as the organiser", async () => {
     await page.goto(`${scanUrl}/organiser`);
     await page.getByLabel("Email address").fill(account.email);
-    await page.getByRole("button", { name: "Send the code" }).click();
+    await page
+      .getByRole("button", { name: "Send the code", exact: true })
+      .click();
     await expect(page.getByLabel(CODE_FIELD)).toBeVisible();
     const emailed = await waitForEmailCode(emailCodeFile);
     const authenticator = await freshTotp(
@@ -282,7 +288,7 @@ test("Printix printed-ticket flow on staging", async ({
     );
     await page.getByLabel(CODE_FIELD).fill(emailed);
     await page.getByLabel(TOTP_FIELD).fill(authenticator);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByText("Printix organiser").first()).toBeVisible();
     await expect(page.getByText(`Signed in as ${account.email}`)).toBeVisible();
   });
@@ -291,7 +297,10 @@ test("Printix printed-ticket flow on staging", async ({
     const choose = page.getByRole("heading", {
       name: "Choose an organisation",
     });
-    const newEvent = page.getByRole("button", { name: "New event" });
+    const newEvent = page.getByRole("button", {
+      name: "New event",
+      exact: true,
+    });
     await expect(choose.or(newEvent)).toBeVisible({ timeout: 30_000 });
     if (await choose.isVisible()) {
       await page.getByRole("button", { name: ORGANISATION }).first().click();
@@ -304,10 +313,16 @@ test("Printix printed-ticket flow on staging", async ({
     await page.getByLabel("Event name").fill(eventName);
     await page.getByLabel("Event date").fill(today);
     await page.getByLabel("Closes (Grenada time)").fill(`${tomorrow}T12:00`);
-    await page.getByRole("button", { name: "Create event" }).click();
-    await expect(page.getByRole("heading", { name: eventName })).toBeVisible();
+    await page
+      .getByRole("button", { name: "Create event", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: eventName, exact: true })
+    ).toBeVisible();
     for (const section of ["Gate codes", "Tickets", "Import tickets"]) {
-      await expect(page.getByRole("heading", { name: section })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: section, exact: true })
+      ).toBeVisible();
     }
   });
 
@@ -317,14 +332,19 @@ test("Printix printed-ticket flow on staging", async ({
       mimeType: "text/csv",
       buffer: Buffer.from(tickets.csv),
     });
-    await page.getByRole("button", { name: "Check the file first" }).click();
+    await page
+      .getByRole("button", { name: "Check the file first", exact: true })
+      .click();
     await expect(
       page.getByText(`${TICKET_COUNT} rows to add from ${TICKET_COUNT} read.`)
     ).toBeVisible();
     await expect(page.getByText("Problems to fix first")).toHaveCount(0);
     await expect(page.getByText(OFFLINE_OFF)).toHaveCount(0);
     await page
-      .getByRole("button", { name: `Import ${TICKET_COUNT} tickets` })
+      .getByRole("button", {
+        name: `Import ${TICKET_COUNT} tickets`,
+        exact: true,
+      })
       .click();
     await expect(
       page.getByText(`Imported ${TICKET_COUNT} tickets.`)
@@ -336,7 +356,9 @@ test("Printix printed-ticket flow on staging", async ({
 
   await test.step("make two gate codes", async () => {
     for (const gate of ["Rehearsal gate A", "Rehearsal gate B"]) {
-      await page.getByRole("button", { name: "New gate code" }).click();
+      await page
+        .getByRole("button", { name: "New gate code", exact: true })
+        .click();
       await page.getByLabel("Gate name").fill(gate);
       const created = page.waitForResponse(
         (response) =>
@@ -344,14 +366,19 @@ test("Printix printed-ticket flow on staging", async ({
           response.url().includes("/printix/org/events/") &&
           response.url().endsWith("/pairings")
       );
-      await page.getByRole("button", { name: "Make gate code" }).click();
+      await page
+        .getByRole("button", { name: "Make gate code", exact: true })
+        .click();
       const body = (await (await created).json()) as { secret?: string };
       expect(body.secret).toBeTruthy();
       secrets[gate] = body.secret ?? "";
       await expect(
-        page.getByRole("heading", { name: `Gate code for ${gate}` })
+        page.getByRole("heading", {
+          name: `Gate code for ${gate}`,
+          exact: true,
+        })
       ).toBeVisible();
-      await page.getByRole("button", { name: "Done" }).click();
+      await page.getByRole("button", { name: "Done", exact: true }).click();
     }
   });
 
@@ -385,8 +412,12 @@ test("Printix printed-ticket flow on staging", async ({
 
     await test.step("a voided, not-yet-admitted ticket is refused at the gate", async () => {
       const row = page.getByRole("listitem").filter({ hasText: voidNumber });
-      await row.getByRole("button", { name: "Void ticket" }).click();
-      await page.getByRole("button", { name: "Yes, void it" }).click();
+      await row
+        .getByRole("button", { name: "Void ticket", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "Yes, void it", exact: true })
+        .click();
       await expect(row.getByText("Void", { exact: true })).toBeVisible();
       await scan(phoneB, voidBarcode, "Void ticket");
     });
@@ -413,9 +444,16 @@ test("Printix printed-ticket flow on staging", async ({
     });
 
     await test.step("close the event and save the scan list", async () => {
-      await page.getByRole("button", { name: "Close event" }).click();
-      await page.getByRole("button", { name: "Yes, close the event" }).click();
-      const save = page.getByRole("button", { name: "Save the scan list" });
+      await page
+        .getByRole("button", { name: "Close event", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "Yes, close the event", exact: true })
+        .click();
+      const save = page.getByRole("button", {
+        name: "Save the scan list",
+        exact: true,
+      });
       await expect(save).toBeVisible({ timeout: 60_000 });
       const [download] = await Promise.all([
         page.waitForEvent("download", { timeout: 120_000 }),
