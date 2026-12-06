@@ -107,7 +107,8 @@ names no personal site or store.
 | Licence | Recorded by whoever adds the source; unknown means deny |
 | Robots | `robots.txt` checked on every crawl; pages now disallowed are removed |
 | Re-crawl | On a schedule; a content hash skips unchanged pages; staleness is shown from the retrieved date |
-| Fetching | Guarded against SSRF (server-side request forgery) with the existing checks. Every URL, including each redirect target, is validated before any connection is made to it. The host is resolved once, the resolved address is checked against the blocked ranges (private, loopback, link-local, metadata) and the connection is made to that same checked address, so a name that resolves differently a moment later cannot slip through. Redirects are followed manually with a small limit. Size limits; a polite rate; a named user agent |
+| Fetching | Guarded against SSRF (server-side request forgery) by the rule in `docs/security.md`: the shared URL check plus a pinned, no-redirect request. Every URL is validated before any connection is made to it. The host is resolved once, the resolved address is checked against the blocked ranges (private, loopback, link-local, metadata) and the connection is made to that same checked address, so a name that resolves differently a moment later cannot slip through. Size limits; a polite rate; a named user agent |
+| Redirects | Never followed. A redirect response is recorded; its target, if on the same source's allowed host, is queued as a new URL that goes through the full validation as its own pinned request. Otherwise the page is skipped and logged |
 | Removal | Removing a source deletes its documents and passages; a takedown request removes the source |
 
 ### 5. Answers and models
