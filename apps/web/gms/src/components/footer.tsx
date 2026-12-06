@@ -1,5 +1,5 @@
 import { Logo } from "@barrelsgd/gms/components/logo";
-import { CookieSettingsButton } from "@barrelsgd/ui/components/posthog-provider";
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import { BellIcon } from "lucide-react";
 import Link from "next/link";
 import {
@@ -254,7 +254,7 @@ export function Footer() {
             ))}
             {/* Cookie choices live here, not in a floating button that covers content on phones. */}
             <li>
-              <CookieSettingsButton className={`${LINK} cursor-pointer`} />
+              <PrivacyChoicesButton className={`${LINK} cursor-pointer`} />
             </li>
           </ul>
         </div>

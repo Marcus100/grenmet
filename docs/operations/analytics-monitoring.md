@@ -100,9 +100,55 @@ and free quota can be verified; replay/profiling/log ingestion remain disabled.
 ## Public collection
 
 The shared provider serves Elections, GMS, Docs, Signal, MBIA and public Events discovery. It imports the
-existing PostHog SDK only after consent, and loads GA4 only after consent. Acceptance
-and decline have equal button treatment; a "Cookie settings" link in every app footer reopens the choice (no floating button).
-Consent is site-local for 183 days, with browser DNT/GPC taking precedence.
+existing PostHog SDK only after consent, and loads GA4 only after consent.
+
+The question is one shared prompt (#2703, `packages/ui/src/components/consent-prompt.tsx`): one line,
+Accept and Decline at the same size, a Details link, no dialog and no second layer. It is shown after the
+first interaction or a few seconds and needs no analytics key. A "Privacy choices" link in the app footer
+reopens it (no floating button); withdrawing is one tap there.
+
+Not yet one choice everywhere: the static barrels.gd site still keeps its own prompt and its own
+per-site choice until its slice of #2703 lands. It neither reads nor writes the shared cookie, so a
+Decline made on another Barrels site is not yet honoured on barrels.gd, and a choice made on barrels.gd
+is not seen elsewhere. The phone apps on `pwa-kit` show no prompt yet.
+
+What the choice controls today, per app:
+
+- Elections, GMS, Docs, Signal, MBIA and the public Events discovery routes: Accept starts GA4 on
+  approved production origins, and PostHog on Events and Signal when the run-time key is set (#2637); Decline, withdrawal or a browser signal
+  stops them and removes their identifiers. A Decline made in another tab or on another Next.js Barrels
+  site is picked up on the storage event, on window focus, or within 60 seconds.
+- Bookings, Account and sign-in (auth) show the prompt and store the choice, but neither Accept nor
+  Decline changes what they send today. Bookings and Account (and Events, beside its GA4) send the
+  cookieless funnel events of `funnel-analytics.ts` (below), which do not pass through the
+  consent-gated runtime and do not read the choice: they run without a prompt, also after a Decline,
+  and stop only for DNT/GPC or the kill switch. Auth sends no
+  browser analytics at all: its `PostHogProvider` is mounted without `app`, so it renders its children
+  and nothing else. The stored choice is there for the later slices that gate signed-in product
+  analytics on it.
+
+Storage: the choice lasts 183 days. On the Next.js apps under `*.barrels.gd` it is a first-party cookie
+(`barrels_consent` on `.barrels.gd`; staging sites share `barrels_consent_staging` on
+`.staging.barrels.gd`; any other host keeps a host-only cookie) plus the site's local key as a fallback.
+The cookie holds the version, the choice and the time it was made, nothing else. The rules are
+`packages/ui/src/lib/consent.ts`. Elections writes no cookie (its rule: no cookies of its own): a choice
+made there is kept in its local key only and so is not carried to other sites, while a choice made on
+another Barrels site is still read there. A Decline stops the collectors and clears their identifiers at
+once on the page where it is made, even when the browser refuses to store it; an Accept that cannot be
+stored does not count.
+
+Browser signals: Global Privacy Control and Do Not Track (`navigator.doNotTrack` of `1` or `yes`,
+`window.doNotTrack`, `navigator.msDoNotTrack`) count as Decline. The prompt does not ask, and nothing is
+stored while a signal is present, including when the person opens "Privacy choices" and clicks: the panel
+says the browser has turned analytics off, Accept is disabled, and an earlier stored choice is left as it
+was.
+
+Residual risk, accepted by the owner (decision of 6 December 2026: an Accept counts on every Barrels
+app, and people are asked once). The choice is shared across `*.barrels.gd` by a page-written cookie, so
+any script on a host under the zone, staging included, could write an Accept that other apps honour
+until the person next chooses. The impact is limited to the consent-gated, sanitised analytics above;
+the durable fix, a server-set choice, is tracked in #2749.
+
 Withdrawal stops adapters and removes managed/legacy analytics identifiers.
 No fallback IDs, user identity, arbitrary paths, queries, fragments, search text,
 form values, draft IDs or election predictions are sent. No campaign collection

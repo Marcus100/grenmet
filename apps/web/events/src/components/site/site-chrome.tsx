@@ -1,4 +1,4 @@
-import { CookieSettingsButton } from "@barrelsgd/ui/components/posthog-provider";
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import { buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { LayoutDashboard, Ticket } from "lucide-react";
@@ -88,7 +88,7 @@ export function SiteFooter() {
           <Link className="hover:text-white" href="/privacy">
             Privacy
           </Link>
-          <CookieSettingsButton className="cursor-pointer text-left hover:text-white" />
+          <PrivacyChoicesButton className="cursor-pointer text-left hover:text-white" />
         </nav>
         <p className="text-caption text-white/60">A Barrels Grenada product.</p>
       </div>

@@ -4,7 +4,13 @@ import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
 import { CONSENT_KEY, CONSENT_MS } from "@barrelsgd/ui/lib/analytics-policy";
 import { stopAnalytics } from "@barrelsgd/ui/lib/analytics-runtime";
 import { publicEnvScript } from "@barrelsgd/ui/lib/public-env";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 /**
@@ -34,7 +40,6 @@ vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }));
 
 const KEY = "phc_test_project_key_01";
 const PUBLIC_ENV_GLOBAL = "__BARRELS_PUBLIC_ENV__";
-const ACCEPT = /Accept cookies/u;
 
 const SCRIPT_VALUES = /Object\.freeze\((\{.*?\})\);window\.dispatchEvent/u;
 
@@ -106,7 +111,9 @@ it("starts PostHog after consent with the key the server supplies at run time", 
 it("loads nothing before the visitor accepts", async () => {
   serveRuntimeEnv({ NEXT_PUBLIC_POSTHOG_KEY: KEY });
   mount();
-  expect(await screen.findByRole("button", { name: ACCEPT })).toBeTruthy();
+  // The prompt asks 0.6 s after the first interaction, inside the default wait.
+  fireEvent.pointerDown(document.body);
+  expect(await screen.findByRole("button", { name: "Accept" })).toBeTruthy();
   expect(posthog.init).not.toHaveBeenCalled();
   expect(document.getElementById("optional-google-analytics")).toBeNull();
 });

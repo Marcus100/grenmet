@@ -1,5 +1,6 @@
 "use client";
 
+import { ConsentPrompt } from "@barrelsgd/ui/components/consent-prompt";
 import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
 import { Toaster } from "@barrelsgd/ui/components/ui/sonner";
 import { ThemeProvider } from "next-themes";
@@ -24,6 +25,8 @@ export function Providers({
       >
         {children}
         <Toaster position="bottom-right" />
+        {/* Legal pages live on the Barrels site, not on this app. */}
+        <ConsentPrompt privacyHref="https://barrels.gd/privacy" />
       </ThemeProvider>
     </PostHogProvider>
   );

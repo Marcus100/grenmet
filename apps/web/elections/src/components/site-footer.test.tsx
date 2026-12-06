@@ -3,8 +3,8 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SiteFooter } from "./site-footer";
 
-vi.mock("@barrelsgd/ui/components/posthog-provider", () => ({
-  CookieSettingsButton: () => <button type="button">Cookie settings</button>,
+vi.mock("@barrelsgd/ui/components/consent-prompt", () => ({
+  PrivacyChoicesButton: () => <button type="button">Privacy choices</button>,
 }));
 
 const INDEPENDENCE = /independent Barrels Grenada project/u;

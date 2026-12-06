@@ -24,5 +24,5 @@ it("names both analytics services, what they receive and how to withdraw", () =>
   expect(screen.getByText(NOT_BEFORE_ACCEPT)).toBeTruthy();
   expect(screen.getByText(IP_ADDRESS)).toBeTruthy();
   expect(screen.getByText(IDENTIFIER)).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Cookie settings" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Privacy choices" })).toBeTruthy();
 });

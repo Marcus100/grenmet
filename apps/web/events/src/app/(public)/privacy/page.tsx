@@ -40,12 +40,12 @@ export default function PrivacyPage() {
       <section className="space-y-2">
         <h2 className="text-body-base font-semibold">Analytics and cookies</h2>
         <p className="text-body-base text-muted-foreground">
-          On the home page and the event and group pages we ask whether you
-          accept analytics cookies. Nothing in this paragraph runs unless you
-          choose &ldquo;Accept cookies&rdquo;. If you accept, Google Analytics
-          and PostHog count which section of the site was opened and the version
-          of the site. Neither receives your name, your email address or
-          anything you type, and member and organiser pages are left out.
+          We ask whether you accept analytics. Nothing in this paragraph runs
+          unless you choose &ldquo;Accept&rdquo;, and then only on the home page
+          and the event and group pages. If you accept, Google Analytics and
+          PostHog count which section of the site was opened and the version of
+          the site. Neither receives your name, your email address or anything
+          you type, and member and organiser pages are left out.
         </p>
         <p className="text-body-base text-muted-foreground">
           Both services receive your IP address, because your browser contacts
@@ -54,7 +54,7 @@ export default function PrivacyPage() {
           your browser, and PostHog stores an anonymous identifier in your
           browser, until you withdraw your consent. There is no advertising and
           no recording of your screen. You can change your choice at any time
-          with &ldquo;Cookie settings&rdquo; at the bottom of the home page;
+          with &ldquo;Privacy choices&rdquo; at the bottom of the page;
           withdrawing removes those cookies and the identifier.
         </p>
         <p className="text-body-base text-muted-foreground">

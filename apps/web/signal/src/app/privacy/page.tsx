@@ -1,4 +1,4 @@
-import { CookieSettingsButton } from "@barrelsgd/ui/components/posthog-provider";
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import { PageIntro } from "@/components/editorial";
 
 // OWNER REVIEW NEEDED: factual draft of what the site and API do today. The
@@ -25,12 +25,12 @@ export default function PrivacyPage() {
           Analytics and cookies
         </h2>
         <p>
-          Nothing in this section runs unless you choose &ldquo;Accept
-          cookies&rdquo;. If you accept, two services count how the site is
-          used: Google Analytics and PostHog. Each receives the section of the
-          site you opened (for example &ldquo;news&rdquo;), a few named actions
-          such as opening a category or a download, and the version of the site.
-          Neither receives your name, your email address or anything you type.
+          Nothing in this section runs unless you choose &ldquo;Accept&rdquo;.
+          If you accept, two services count how the site is used: Google
+          Analytics and PostHog. Each receives the section of the site you
+          opened (for example &ldquo;news&rdquo;), a few named actions such as
+          opening a category or a download, and the version of the site. Neither
+          receives your name, your email address or anything you type.
         </p>
         <p>
           Both services receive your IP address, because your browser contacts
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
         <p>
           You can change your choice at any time; withdrawing removes those
           cookies and the identifier.{" "}
-          <CookieSettingsButton className="cursor-pointer font-semibold underline underline-offset-4" />
+          <PrivacyChoicesButton className="cursor-pointer font-semibold underline underline-offset-4" />
         </p>
         <h2 className="font-serif text-3xl font-semibold">Newsletter</h2>
         <p>

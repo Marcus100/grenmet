@@ -1,4 +1,5 @@
 import "./globals.css";
+import { ConsentPrompt } from "@barrelsgd/ui/components/consent-prompt";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 
 import { ThemeProvider } from "@barrelsgd/ui/components/theme-provider";
@@ -36,7 +37,10 @@ export default function RootLayout({
         <PublicEnvScript />
         <SignInCompletedMarker />
         <SkipLink />
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          {children}
+          <ConsentPrompt privacyHref="https://barrels.gd/privacy" />
+        </ThemeProvider>
       </body>
     </html>
   );

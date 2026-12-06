@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { getPublicBusinesses } from "@/lib/public-businesses";
 import BusinessError from "./[slug]/error";
@@ -55,6 +55,14 @@ describe("Barrels support address on bookings pages", () => {
     ).toHaveAttribute("href", "https://barrels.gd/privacy");
   });
 
+  it("offers the privacy choices from the public business footer", () => {
+    render(<BusinessLayout>{<p>Page body</p>}</BusinessLayout>);
+    const footer = screen.getByRole("contentinfo");
+    expect(
+      within(footer).getByRole("button", { name: "Privacy choices" })
+    ).toBeInTheDocument();
+  });
+
   it("links the mailbox from the error fallback next to the business contact text", () => {
     render(<BusinessError retry={() => undefined} />);
     expect(screen.getByText(BUSINESS_CONTACT)).toBeInTheDocument();
@@ -76,5 +84,9 @@ describe("Barrels support address on bookings pages", () => {
       "href",
       "mailto:support@barrels.gd"
     );
+    // The home page has no footer: the privacy choices sit under the mailbox.
+    expect(
+      screen.getByRole("button", { name: "Privacy choices" })
+    ).toBeInTheDocument();
   });
 });
