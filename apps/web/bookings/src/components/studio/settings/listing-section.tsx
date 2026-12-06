@@ -16,8 +16,8 @@ import {
 import { COVER_ACCEPT, COVER_MAX_LABEL, coverProblem } from "@/lib/brand-cover";
 import { logoSrc } from "@/lib/brand-logo";
 import { BUSINESS_TYPES, businessTypeLabel } from "@/lib/business-types";
+import { reportClientError } from "@/lib/client-error-monitor";
 import { SAVED_REMOVAL_NOTE } from "@/lib/gallery-photo";
-import { reportError } from "@/lib/report-error";
 import { SELECT } from "./settings-ui";
 
 const UPLOAD_FAILED = "The upload did not go through. Try again.";
@@ -159,7 +159,7 @@ export function CoverPhoto({
         text: "Cover photo uploaded. Save the profile to use it.",
       });
     } catch (error) {
-      reportError(error, "studio-cover");
+      reportClientError(error, "studio-cover");
       setMessage({ tone: "error", text: UPLOAD_FAILED });
     } finally {
       setUploading(false);

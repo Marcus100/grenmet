@@ -3,7 +3,7 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useState } from "react";
 import { absoluteBookingUrl } from "@/lib/booking-url";
-import { reportError } from "@/lib/report-error";
+import { reportClientError } from "@/lib/client-error-monitor";
 
 type CopyState = "idle" | "copied" | "failed";
 
@@ -30,7 +30,7 @@ export function CopyLinkButton({
       setState("copied");
     } catch (error) {
       // Clipboard access can be refused by the browser; show the next step.
-      reportError(error, "studio");
+      reportClientError(error, "studio");
       setState("failed");
     }
   }

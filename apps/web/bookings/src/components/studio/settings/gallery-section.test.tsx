@@ -11,7 +11,9 @@ const actions = vi.hoisted(() => ({
 }));
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/app/studio/[orgSlug]/settings/actions", () => actions);
-vi.mock("@/lib/report-error", () => ({ reportError }));
+vi.mock("@/lib/client-error-monitor", () => ({
+  reportClientError: reportError,
+}));
 
 import { GALLERY_MAX_PHOTOS, REMOVED_IMAGE_NOTE } from "@/lib/gallery-photo";
 import { GallerySection } from "./gallery-section";

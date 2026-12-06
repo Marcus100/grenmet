@@ -3,6 +3,7 @@ import {
   createDeferredErrorMonitor,
   MAX_BUFFERED_ERRORS,
   MAX_LOAD_ATTEMPTS,
+  scriptPosition,
 } from "./deferred-error-monitor";
 
 interface Sdk {
@@ -19,9 +20,16 @@ const UNHANDLED_REJECTION = {
   },
 };
 
-function errorEvent(error: unknown, message = "") {
-  return Object.assign(new Event("error"), { error, message });
+function errorEvent(
+  error: unknown,
+  message = "",
+  position: { colno?: number; filename?: string; lineno?: number } = {}
+) {
+  return Object.assign(new Event("error"), { error, message, ...position });
 }
+
+const PAGE = "https://bookings.example.test/babydoll/booking/private-token";
+const SCRIPT = "https://bookings.example.test/_next/static/chunks/app.js";
 
 function rejectionEvent(reason: unknown) {
   return Object.assign(new Event("unhandledrejection"), { reason });
@@ -47,6 +55,7 @@ function setup({ enabled = true, envReady = true } = {}) {
     enabled: () => enabled,
     init,
     load,
+    pageUrl: () => PAGE,
     ready: (callback) => {
       if (envReady) callback();
       else ready = callback;
@@ -139,6 +148,139 @@ describe("createDeferredErrorMonitor", () => {
       [reason, UNHANDLED_REJECTION],
       ["Script error.", UNHANDLED_ERROR],
     ]);
+  });
+
+  it("replays a message-only error as an Error that carries the script position", async () => {
+    const { monitor, target, finishLoad, sdk } = setup();
+    monitor.start();
+    target.dispatchEvent(
+      errorEvent(undefined, "Uncaught text", {
+        colno: 7,
+        filename: `${SCRIPT}?v=1#part`,
+        lineno: 12,
+      })
+    );
+    // `throw "text"`: the browser passes the string itself as the error.
+    target.dispatchEvent(
+      errorEvent("thrown text", "Uncaught thrown text", {
+        colno: 3,
+        filename: SCRIPT,
+        lineno: 40,
+      })
+    );
+    await finishLoad();
+
+    const [[first, firstHint], [second, secondHint]] = sdk.captureException.mock
+      .calls as [[Error, unknown], [Error, unknown]];
+    expect(first).toBeInstanceOf(Error);
+    expect(first.name).toBe("Error");
+    expect(first.message).toBe("Uncaught text");
+    // One frame, in the form every stack parser reads, without query or fragment.
+    expect(first.stack).toBe(`Error\n    at ${SCRIPT}:12:7`);
+    expect(second.message).toBe("thrown text");
+    expect(second.stack).toBe(`Error\n    at ${SCRIPT}:40:3`);
+    // Still marked as an unhandled error, with nothing else added to the hint.
+    expect(firstHint).toEqual(UNHANDLED_ERROR);
+    expect(secondHint).toEqual(UNHANDLED_ERROR);
+  });
+
+  it("never carries the page address or the error text in the replayed stack", async () => {
+    const { monitor, target, finishLoad, sdk } = setup();
+    monitor.start();
+    // An inline script reports the page itself as the file.
+    target.dispatchEvent(
+      errorEvent(undefined, "inline failure", {
+        colno: 1,
+        filename: `${PAGE}?email=someone%40example.test`,
+        lineno: 2,
+      })
+    );
+    // After a client-side navigation the document is another page: still not a script.
+    target.dispatchEvent(
+      errorEvent(undefined, "other page", {
+        colno: 1,
+        filename: "https://bookings.example.test/babydoll/booking/other-token",
+        lineno: 2,
+      })
+    );
+    target.dispatchEvent(
+      errorEvent(undefined, `failed at ${PAGE}:1:1`, {
+        colno: 5,
+        filename: SCRIPT,
+        lineno: 9,
+      })
+    );
+    await finishLoad();
+
+    const sent = sdk.captureException.mock.calls.map(([error]) => error);
+    expect(sent.slice(0, 2)).toEqual(["inline failure", "other page"]);
+    expect((sent[2] as Error).stack).toBe(`Error\n    at ${SCRIPT}:9:5`);
+  });
+
+  it("leaves an error object and its own stack untouched", async () => {
+    const { monitor, target, finishLoad, sdk } = setup();
+    monitor.start();
+    const thrown = new Error("has its own stack");
+    const { stack } = thrown;
+    const plain = { code: "E_PLAIN" };
+    target.dispatchEvent(
+      errorEvent(thrown, "Uncaught Error", {
+        colno: 1,
+        filename: SCRIPT,
+        lineno: 1,
+      })
+    );
+    target.dispatchEvent(
+      errorEvent(plain, "Uncaught", { colno: 1, filename: SCRIPT, lineno: 1 })
+    );
+    await finishLoad();
+    expect(sdk.captureException.mock.calls.map(([error]) => error)).toEqual([
+      thrown,
+      plain,
+    ]);
+    expect(sdk.captureException.mock.calls[0]?.[0]).toBe(thrown);
+    expect(thrown.stack).toBe(stack);
+  });
+
+  it("loads at once when someone interacted while the settings were on their way", async () => {
+    const { monitor, load, target, ready, idle, finishLoad, init } = setup({
+      envReady: false,
+    });
+    monitor.start();
+    target.dispatchEvent(new Event("pointerdown"));
+    target.dispatchEvent(new Event("keydown"));
+    // Not before the settings say monitoring is on.
+    expect(load).not.toHaveBeenCalled();
+
+    ready();
+    expect(load).toHaveBeenCalledTimes(1);
+    await finishLoad();
+    idle();
+    target.dispatchEvent(new Event("touchstart"));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(init).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores an early interaction when the settings say monitoring is off", () => {
+    const { monitor, load, target, ready, idle } = setup({
+      enabled: false,
+      envReady: false,
+    });
+    monitor.start();
+    target.dispatchEvent(new Event("keydown"));
+    ready();
+    idle();
+    target.dispatchEvent(new Event("pointerdown"));
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("still waits for idle or an interaction when nothing happened before the settings", () => {
+    const { monitor, load, target, ready } = setup({ envReady: false });
+    monitor.start();
+    ready();
+    expect(load).not.toHaveBeenCalled();
+    target.dispatchEvent(new Event("keydown"));
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   it("delivers captureException calls made before and after the load", async () => {
@@ -306,5 +448,48 @@ describe("createDeferredErrorMonitor", () => {
       [last, UNHANDLED_REJECTION],
     ]);
     expect(monitor.loaded()).toBe(sdk);
+  });
+});
+
+describe("scriptPosition", () => {
+  it("keeps a script file with as much of the position as the browser gave", () => {
+    expect(
+      scriptPosition({ colno: 7, filename: SCRIPT, lineno: 12 }, PAGE)
+    ).toBe(`${SCRIPT}:12:7`);
+    expect(
+      scriptPosition({ colno: 0, filename: SCRIPT, lineno: 12 }, PAGE)
+    ).toBe(`${SCRIPT}:12`);
+    expect(scriptPosition({ filename: SCRIPT }, undefined)).toBe(SCRIPT);
+    expect(
+      scriptPosition(
+        { colno: 1, filename: "https://cdn.example.test/lib.mjs", lineno: 1 },
+        PAGE
+      )
+    ).toBe("https://cdn.example.test/lib.mjs:1:1");
+  });
+
+  it("drops anything that is not a script file", () => {
+    for (const filename of [
+      undefined,
+      "",
+      PAGE,
+      `${PAGE}?next=1`,
+      "https://bookings.example.test/",
+      "blob:https://bookings.example.test/3f2a",
+      "data:text/javascript,throw 1",
+      "not an address.js",
+      42,
+    ]) {
+      expect(
+        scriptPosition({ colno: 1, filename, lineno: 1 }, PAGE)
+      ).toBeNull();
+    }
+  });
+
+  it("drops a page whose own address ends in .js", () => {
+    const page = "https://bookings.example.test/odd.js";
+    expect(
+      scriptPosition({ colno: 1, filename: `${page}?q=1`, lineno: 1 }, page)
+    ).toBeNull();
   });
 });
