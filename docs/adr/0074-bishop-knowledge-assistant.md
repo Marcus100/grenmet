@@ -177,15 +177,31 @@ light or dark setting.
 | Search field | Any app's search box, showing two kinds of result: "Find" (the app's own records) and "Answers" (the knowledge base, with source and date) |
 
 **Search (owner, 5 December 2026: "I want intelligent search").** Find is a
-normal query on the app's data under the person's own permissions; it is
-never sent to a model and not stored, so invariant 1 holds. Each app
-registers the record types and fields Bishop may search and the permission
-that guards them; nothing is reachable by default. It is intelligent without
-a model first: typo tolerance, word stems, per-app synonyms and results as
-you type, on PostgreSQL full-text and trigram search. Later, behind the
-slice 4 switch, a model turns a sentence into a filter over fields the
-person may already query; the database returns the rows and the model never
-sees them. With Bishop off, the field falls back to the app's plain search.
+normal query on the app's data under the person's own permissions. Without
+a model it is never sent to a model and not stored, so invariant 1 holds
+for Find without a model. Each app registers the record types, fields,
+operators and value types Bishop may search and the permission that guards
+them; nothing is reachable by default. Find calls a search function in each
+app's own module instead of querying other modules' tables, to keep module
+boundaries. It is intelligent without a model first: typo tolerance, word
+stems, per-app synonyms and results as you type, on PostgreSQL full-text
+and trigram search. With Bishop off, the field falls back to the app's
+plain search.
+
+**Model filter (later, behind the slice 4 switch).** A model turns a
+sentence into a filter over fields the person may already query. A search
+on a staff screen will often contain a person's name, so this path sends
+personal data to the provider; the rules below bound it.
+
+| Concern | Rule |
+| --- | --- |
+| Opt-in | Off for each organisation until it opts in |
+| What is sent | Only the sentence and the registered field list, never rows; the provider must not retain data |
+| Output | Structured output only, never SQL |
+| Validation | The server checks the output against the app's registered fields, operators and value types and rejects anything else |
+| Execution | The validated filter runs through the same Find query, where the server applies the organisation scope and the person's permissions, so the model's output can only narrow results, never widen them |
+| Logs | The POST-body and Sentry rules of section 7 apply to search queries too |
+| Tests | A crafted sentence that names an unregistered field, another organisation, or an "or" meant to widen results returns a refusal or nothing extra |
 
 | Level | Who switches | Default | Enforced |
 | --- | --- | --- | --- |
