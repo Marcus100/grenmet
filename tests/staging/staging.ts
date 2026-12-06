@@ -1,4 +1,4 @@
-import { test as base, type Page } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
 
 /**
  * Shared fixtures for the staging journeys. playwright.config.ts reads the
@@ -43,4 +43,42 @@ export function brokenImages(page: Page): Promise<string[]> {
       )
       .map((image) => image.currentSrc.slice(0, 120))
   );
+}
+
+const MORE_WAYS = /more ways to sign in/iu;
+const WITH_PASSWORD = /sign in with a password/iu;
+const PASSWORD_HEADING = /^sign in to /iu;
+const EMAIL = /email/iu;
+const PASSWORD = /password/iu;
+const SIGN_IN = /^sign in$/iu;
+
+/**
+ * Opens the password form from the one-screen sign-in. For about 150 ms after
+ * the "Sign in with a password" link, text typed into Email is lost (#2796), so
+ * wait for the "Sign in to ..." heading (the app name, or "your account") and an enabled Email box before returning.
+ */
+export async function openPasswordSignIn(page: Page): Promise<void> {
+  await page.getByText(MORE_WAYS).click();
+  await page.getByRole("link", { name: WITH_PASSWORD }).click();
+  await expect(
+    page.getByRole("heading", { name: PASSWORD_HEADING })
+  ).toBeVisible();
+  await expect(page.getByLabel(EMAIL).first()).toBeEnabled();
+}
+
+/**
+ * Signs in by password from the sign-in page and clicks Sign in. Confirms the
+ * Email value stuck before submitting, so a lost keystroke fails here, not as
+ * a browser "fill out this field" tooltip.
+ */
+export async function signInWithPassword(
+  page: Page,
+  account: { email: string; password: string }
+): Promise<void> {
+  await openPasswordSignIn(page);
+  const email = page.getByLabel(EMAIL).first();
+  await email.fill(account.email);
+  await expect(email).toHaveValue(account.email);
+  await page.getByLabel(PASSWORD).first().fill(account.password);
+  await page.getByRole("button", { name: SIGN_IN }).click();
 }
