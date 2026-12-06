@@ -22,7 +22,7 @@ const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/gu;
 
 // Lines inside a fenced code block are quoted text, not a review.
 const CODE_FENCE =
-  /^[ \t]*(`{3,}|~{3,})[^\n]*$[\s\S]*?(?:^[ \t]*\1[ \t]*\r?$|(?![\s\S]))/gmu;
+  /^ {0,3}(`{3,}|~{3,})[^\n]*$[\s\S]*?(?:^ {0,3}\1[ \t]*\r?$|(?![\s\S]))/gmu;
 
 /** Every well-formed review line in the visible body: { reviewer, sha }. */
 export function securityReviews(body) {

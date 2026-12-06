@@ -147,3 +147,10 @@ test("a CRLF body still passes", () => {
   const line = `Security review: no open findings (security-reviewer, ${HEAD}; delta at c7008ac04).`;
   assert.equal(hasSecurityReview(`intro\r\n${line}\r\nend\r\n`, HEAD), true);
 });
+
+test("a closer indented four spaces does not close the fence", () => {
+  const line = `Security review: no open findings (security-reviewer, ${HEAD})`;
+  const body = `\`\`\`\n    \`\`\`\n${line}`;
+  assert.equal(hasSecurityReview(body, HEAD), false);
+  assert.equal(hasSecurityReview(`\`\`\`\n   \`\`\`\n${line}`, HEAD), true);
+});
