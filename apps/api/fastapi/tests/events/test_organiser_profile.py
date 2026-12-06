@@ -61,7 +61,12 @@ async def _organiser(events_db: SessionFactory, slug: str = "crew") -> Organiser
 async def _profile_activity(events_db: SessionFactory) -> list[Activity]:
     async with events_db() as db:
         rows = (
-            await db.scalars(select(Activity).where(Activity.action == ACTION))
+            await db.scalars(
+                select(Activity)
+                .where(Activity.action == ACTION)
+                # Oldest first; the id is a random uuid so it only breaks ties.
+                .order_by(Activity.created_at, Activity.id)
+            )
         ).all()
         for row in rows:
             db.expunge(row)
