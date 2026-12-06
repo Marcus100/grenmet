@@ -299,14 +299,15 @@ describe("PersonalInfoPage", () => {
     );
   });
 
-  it("tells approved staff where their name is managed instead of the request", async () => {
+  it("shows approved staff neither the GAA Admin note nor the request", async () => {
     serve({
       user: HttpResponse.json({ ...USER, registration_pending: false }),
     });
 
     render(await PersonalInfoPage());
 
-    expect(screen.getByText(STAFF_NOTE)).toBeInTheDocument();
+    expect(screen.queryByText(STAFF_NOTE)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open GAA Admin" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Staff access" })).toBeNull();
   });
 });
