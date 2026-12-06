@@ -148,7 +148,8 @@ Horizontal offers built on Barrels Core:
   logging, cost control, and fallback.
 - **Barrels Knowledge:** secure search and question answering over an
   organization's policies, SOPs, legislation, manuals, and reports, with
-  citations.
+  citations. Its first build, the Bishop assistant, is decided in
+  [ADR-0074](../adr/0074-bishop-knowledge-assistant.md).
 - **Barrels Automate:** document and process automation sold on time saved, not
   on the model used.
 - **Barrels Data:** data engineering as a prerequisite for useful AI.
