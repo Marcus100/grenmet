@@ -91,10 +91,12 @@ def check(service, environment, opener=None):
 
 SCAN_API_APP = "printix-scan-api"
 SCAN_API_PATH = "/api/v1/printix/public/summary"
-# Not a real pairing secret. The scanner API answers 401 to it after one indexed
-# database lookup, so a 401 proves the route, the limiter and the database are up
-# without any credential. Anything else (5xx, 404, a timeout) is down.
-SCAN_API_PROBE_SECRET = "probe-not-a-pairing-secret"
+# A fixed dummy secret that no pairing can hold. It is 43 characters in the
+# urlsafe alphabet, the length of a real secret, so the API passes its length
+# check and runs the token_hash lookup before answering 401. A 401 therefore
+# proves the app, the rate limiter and the database lookup all answered. A
+# shorter value would be refused before the database. Never logged.
+SCAN_API_PROBE_SECRET = "barrels-probe-never-issued-pairing-secret-00"
 
 
 def check_scan_api(api_service, environment, opener=None):

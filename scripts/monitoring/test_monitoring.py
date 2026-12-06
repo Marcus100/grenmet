@@ -95,6 +95,8 @@ class MonitoringTests(unittest.TestCase):
         sent = opener.open.call_args.args[0]
         self.assertTrue(sent.full_url.endswith("/api/v1/printix/public/summary"))
         self.assertTrue(sent.get_header("Authorization").startswith("Bearer "))
+        # Long enough to pass the API's length check, so the database lookup runs.
+        self.assertGreaterEqual(len(sent.get_header("Authorization")) - 7, 43)
         for code in (404, 429, 500, 503):
             self.assertEqual(answer(code)[0]["status"], "down")
         ok = MagicMock()
