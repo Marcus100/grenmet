@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { getPublicBusinesses } from "@/lib/public-businesses";
 import BusinessError from "./[slug]/error";
@@ -53,6 +53,14 @@ describe("Barrels support address on bookings pages", () => {
     expect(
       screen.getByRole("link", { name: "Privacy policy" })
     ).toHaveAttribute("href", "https://barrels.gd/privacy");
+  });
+
+  it("offers the privacy choices from the public business footer", () => {
+    render(<BusinessLayout>{<p>Page body</p>}</BusinessLayout>);
+    const footer = screen.getByRole("contentinfo");
+    expect(
+      within(footer).getByRole("button", { name: "Privacy choices" })
+    ).toBeInTheDocument();
   });
 
   it("links the mailbox from the error fallback next to the business contact text", () => {
