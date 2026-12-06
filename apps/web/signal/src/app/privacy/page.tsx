@@ -1,3 +1,4 @@
+import { CookieSettingsButton } from "@barrelsgd/ui/components/posthog-provider";
 import { PageIntro } from "@/components/editorial";
 
 // OWNER REVIEW NEEDED: factual draft of what the site and API do today. The
@@ -15,11 +16,35 @@ export default function PrivacyPage() {
       <PageIntro eyebrow="Privacy" title="What we collect and why">
         <p>
           Reading Grenada Signal is free and needs no account. This page
-          explains what is collected if you use the newsletter signup or send
-          page feedback.
+          explains what is collected if you accept analytics cookies, use the
+          newsletter signup or send page feedback.
         </p>
       </PageIntro>
       <div className="space-y-6 text-lg leading-relaxed">
+        <h2 className="font-serif text-3xl font-semibold">
+          Analytics and cookies
+        </h2>
+        <p>
+          Nothing in this section runs unless you choose &ldquo;Accept
+          cookies&rdquo;. If you accept, two services count how the site is
+          used: Google Analytics and PostHog. Each receives the section of the
+          site you opened (for example &ldquo;news&rdquo;), a few named actions
+          such as opening a category or a download, and the version of the site.
+          Neither receives your name, your email address or anything you type.
+        </p>
+        <p>
+          Both services receive your IP address, because your browser contacts
+          them directly. PostHog uses it to deliver the request; we have
+          switched off its location lookup. Google Analytics sets cookies in
+          your browser, and PostHog stores an anonymous identifier in your
+          browser, until you withdraw your consent. There is no advertising and
+          no recording of your screen. We ask again after six months.
+        </p>
+        <p>
+          You can change your choice at any time; withdrawing removes those
+          cookies and the identifier.{" "}
+          <CookieSettingsButton className="cursor-pointer font-semibold underline underline-offset-4" />
+        </p>
         <h2 className="font-serif text-3xl font-semibold">Newsletter</h2>
         <p>
           When you subscribe we store your email address and the time of each

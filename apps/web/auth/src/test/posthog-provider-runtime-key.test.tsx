@@ -32,7 +32,7 @@ const sdkPath = await vi.hoisted(async () => {
 vi.mock(sdkPath, () => ({ default: posthog }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }));
 
-const KEY = "posthog_test_project_key_01";
+const KEY = "phc_test_project_key_01";
 const PUBLIC_ENV_GLOBAL = "__BARRELS_PUBLIC_ENV__";
 const ACCEPT = /Accept cookies/u;
 
@@ -116,6 +116,21 @@ it("does not start PostHog when the server supplies no key", async () => {
   accept();
   mount();
   // Google Analytics still starts: PostHog is the only thing missing.
+  await waitFor(() =>
+    expect(document.getElementById("optional-google-analytics")).not.toBeNull()
+  );
+  expect(posthog.init).not.toHaveBeenCalled();
+});
+
+it("never publishes or uses a key without the public project-key prefix", async () => {
+  // A personal API key put in the variable by mistake.
+  const personal = "phx_test_personal_key_01";
+  expect(publicEnvScript({ NEXT_PUBLIC_POSTHOG_KEY: personal })).not.toContain(
+    personal
+  );
+  serveRuntimeEnv({ NEXT_PUBLIC_POSTHOG_KEY: personal });
+  accept();
+  mount();
   await waitFor(() =>
     expect(document.getElementById("optional-google-analytics")).not.toBeNull()
   );

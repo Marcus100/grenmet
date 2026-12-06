@@ -36,19 +36,28 @@ const PUBLIC_APPS = new Set([
 ]);
 // Kept in this file (not imported) for the same reason as the release below.
 const POSTHOG_HOSTS = ["https://us.i.posthog.com", "https://eu.i.posthog.com"];
-const POSTHOG_KEY = /^[A-Za-z0-9_]{8,128}$/u;
+// The public project-key prefix: a personal API key set by mistake switches
+// PostHog off instead of being used.
+const POSTHOG_KEY = /^phc_[A-Za-z0-9_]{8,128}$/u;
+// Barrels' own sites only. Weather (gms) and MBIA are GAA's and GMS's sites and
+// wait for the owner's decision on a separate project and key per client
+// (ADR-0033, #2672); a key reaching their service by mistake starts nothing.
+const RUNTIME_POSTHOG_APPS = ["events", "signal"];
 const TRAILING_SLASHES = /\/+$/u;
 /**
  * The PostHog destination from the run-time settings (#2637). The project key
- * is supplied by the environment, never stored in the repository. Off without
- * a well-formed key; an unset host means PostHog's US cloud; a host outside
- * the allow-list switches PostHog off instead of falling back.
+ * is supplied by the environment, never stored in the repository. Off for
+ * apps outside the reviewed list and without a well-formed public project key
+ * (`phc_...`); an unset host means PostHog's US cloud; a host outside the
+ * allow-list switches PostHog off instead of falling back.
  */
 function postHogFromRuntime(
+  app: string,
   runtime: RuntimePostHog | undefined
 ): AnalyticsConfig["posthog"] {
   const key = runtime?.key?.trim() ?? "";
-  if (!POSTHOG_KEY.test(key)) return null;
+  if (!(RUNTIME_POSTHOG_APPS.includes(app) && POSTHOG_KEY.test(key)))
+    return null;
   const host = (runtime?.host?.trim() || POSTHOG_HOSTS[0] || "").replace(
     TRAILING_SLASHES,
     ""
@@ -88,7 +97,7 @@ export function configForOrigin(
       origin,
       release: runtimeRelease?.trim() || entry.release || "unknown",
       ga4: mapping.ga4,
-      posthog: mapping.posthog ?? postHogFromRuntime(runtimePostHog),
+      posthog: mapping.posthog ?? postHogFromRuntime(app, runtimePostHog),
     };
   }
   return null;

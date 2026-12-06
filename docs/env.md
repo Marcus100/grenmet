@@ -50,7 +50,7 @@ and eleven public settings are read when the app runs, not when the image is bui
   gaa-admin) must let `/runtime-env.js` through.
 - **Exceptions.** Elections (Cloudflare Pages) is not part of the shared images and keeps
   build-time settings. `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` are
-  run-time for bookings, events, account, weather, Signal and MBIA (#2637), served through
+  run-time for bookings, events, account and Signal (#2637), served through
   `/runtime-env.js`.
   `scripts/guardrails/runtime-env.test.mjs` lists the apps that must serve the
   script and the one exception.
@@ -919,8 +919,9 @@ credentials into staging.
   `docker-compose.deploy.yml` passes them to the three apps at run time; staging
   hosts never send. `deploy.yml` passes both names to the render step (#2637), so a
   stored value takes effect on the next deploy; no build argument is needed. The public sites'
-  consent-gated PostHog reads the same two run-time values on events, weather, Signal and
-  MBIA (their services receive both names); an unset host means the US cloud. See
+  consent-gated PostHog reads the same two run-time values on Events and Signal only
+  (their services receive both names; weather and MBIA wait for the owner's decision on a
+  separate project per client); an unset host means the US cloud. See
   `docs/operations/analytics-monitoring.md`, "Consent-gated PostHog".
 - Stripe app subscriptions (ADR-0065): `BILLING_STRIPE_SECRET_KEY`,
   `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together (the deploy

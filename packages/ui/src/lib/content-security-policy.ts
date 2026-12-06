@@ -88,10 +88,12 @@ interface AppSources {
  * entry. The PostHog ingest hosts are listed for the signed-in funnel apps
  * (bookings, events, account), which send cookieless funnel events
  * (`funnel-analytics.ts`), and for the public sites whose consent prompt
- * starts PostHog from the run-time key after a visitor accepts (events, gms,
- * signal, mbia; #2637). Connect only: the SDK is bundled, never loaded from
- * PostHog. Other apps stay without PostHog; docs and elections are static
- * exports with no run-time key.
+ * starts PostHog from the run-time key after a visitor accepts (events and
+ * signal; #2637). Connect only: the SDK is bundled, never loaded from
+ * PostHog. Other apps stay without PostHog: gms and mbia are GAA's and GMS's
+ * sites and wait for the owner's decision on a separate project and key per
+ * client (ADR-0033, #2672); docs and elections are static exports with no
+ * run-time key.
  */
 export const APP_SOURCES: Record<CspApp, AppSources> = {
   // The static docs site posts its feedback form from the browser to the API.
@@ -131,11 +133,11 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     img: [],
     frame: [],
   },
-  // GA4 in production (service-catalogue `mbia`) and consent-gated PostHog
-  // (connect only). The contact form's Turnstile widget is the other third party.
+  // GA4 in production (service-catalogue `mbia`); no PostHog project. The
+  // contact form's Turnstile widget is the only third party besides GA.
   mbia: {
     script: [...GA_SCRIPT, TURNSTILE],
-    connect: [...GA_CONNECT, TURNSTILE, ...POSTHOG_INGEST_HOSTS],
+    connect: [...GA_CONNECT, TURNSTILE],
     img: GA_IMG,
     frame: [TURNSTILE],
   },
@@ -212,15 +214,14 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     img: [OBJECT_STORE],
     frame: ["'self'", "blob:"],
   },
-  // GA4 in production (service-catalogue `gms`) and consent-gated PostHog
-  // (connect only). Turnstile guards the
+  // GA4 in production (service-catalogue `gms`). Turnstile guards the
   // newsletter and data-request forms. Click-to-load media embeds (YouTube
   // no-cookie, Facebook video, SoundCloud) are the only iframes. Unoptimised
   // images load straight from the CMS on staging (cms-images.ts), so the staging
   // CMS media host is listed.
   gms: {
     script: [...GA_SCRIPT, TURNSTILE],
-    connect: [...GA_CONNECT, TURNSTILE, ...POSTHOG_INGEST_HOSTS],
+    connect: [...GA_CONNECT, TURNSTILE],
     img: [...GA_IMG, "https://cms.staging.barrels.gd"],
     frame: [
       "https://www.youtube-nocookie.com",

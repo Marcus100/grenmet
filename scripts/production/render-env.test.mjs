@@ -497,14 +497,13 @@ test("staging and production pass integrations to the intended services", () => 
         model.services["web-auth"].environment.EMAIL_RENDER_SECRET,
         env.EMAIL_RENDER_SECRET
       );
-      // PostHog (#2637): the key and host reach the three funnel apps and the
-      // public sites whose consent prompt starts PostHog, and nothing else.
+      // PostHog (#2637): the key and host reach the three funnel apps and
+      // Signal, whose consent prompt starts PostHog, and nothing else. Weather
+      // (web-gms) and MBIA are GAA's and GMS's sites and get no key.
       const posthogServices = [
         "web-account",
         "web-bookings",
         "web-events",
-        "web-gms",
-        "web-mbia",
         "web-signal",
       ];
       for (const [name, service] of Object.entries(model.services)) {
@@ -2482,10 +2481,15 @@ test("staging renders with all four Cloudflare Turnstile test keys", () => {
     assert.equal(GENERATED_LINE(output, key), `${key}="${value}"`);
 });
 
-// #2637: a public site's consent prompt starts PostHog with the key its own
-// server hands over in /runtime-env.js. An app that mounts the prompt for a
-// site (`<PostHogProvider app="...">`) and is deployed from an image therefore
-// needs both names on its service. Static exports have no server at run time.
+// #2637: a Barrels site's consent prompt starts PostHog with the key its own
+// server hands over in /runtime-env.js. Of the apps that mount the prompt for
+// a site (`<PostHogProvider app="...">`), events and signal need both names on
+// their service. Weather (gms) and MBIA are GAA's and GMS's sites: they get no
+// key until the owner decides on a separate project and key per client
+// (ADR-0033, #2672). Static exports have no server at run time.
+const POSTHOG_PROMPT_APPS = ["events", "signal"];
+const CLIENT_SITES_WITHOUT_POSTHOG = ["gms", "mbia"];
+const POSTHOG_NAME = /NEXT_PUBLIC_POSTHOG_/u;
 const PROVIDER_MOUNT = /<PostHogProvider\s+app="([a-z-]+)"/u;
 const STATIC_EXPORT = /output:\s*"export"/u;
 const POSTHOG_KEY_IN_SERVICE =
@@ -2538,7 +2542,7 @@ function providerMounts() {
   return [...mounted].sort();
 }
 
-test("every image-deployed app that mounts the consent prompt gets the PostHog key and host", () => {
+test("Barrels sites that mount the consent prompt get the PostHog key and host; client sites do not", () => {
   const blocks = composeServiceBlocks();
   const served = [];
   const staticExports = [];
@@ -2552,6 +2556,11 @@ test("every image-deployed app that mounts the consent prompt gets the PostHog k
     served.push(app);
     const block = blocks.get(`web-${app}`);
     assert.ok(block, `web-${app} is a deploy service`);
+    if (CLIENT_SITES_WITHOUT_POSTHOG.includes(app)) {
+      assert.doesNotMatch(block, POSTHOG_NAME, `web-${app} gets no PostHog`);
+      continue;
+    }
+    assert.ok(POSTHOG_PROMPT_APPS.includes(app), `${app} is not reviewed`);
     assert.match(block, POSTHOG_KEY_IN_SERVICE, `web-${app} key`);
     assert.match(block, POSTHOG_HOST_IN_SERVICE, `web-${app} host`);
     assert.ok(
@@ -2574,14 +2583,14 @@ test("an unset PostHog host renders empty, so the apps fall back to the default 
       {
         env: {
           ...env,
-          NEXT_PUBLIC_POSTHOG_KEY: "posthog_test_project_key_01",
+          NEXT_PUBLIC_POSTHOG_KEY: "phc_test_project_key_01",
           NEXT_PUBLIC_POSTHOG_HOST: "",
         },
       }
     );
     const rendered = readFileSync(destination, "utf8");
     assert.ok(
-      rendered.includes('NEXT_PUBLIC_POSTHOG_KEY="posthog_test_project_key_01"')
+      rendered.includes('NEXT_PUBLIC_POSTHOG_KEY="phc_test_project_key_01"')
     );
     assert.ok(rendered.includes('NEXT_PUBLIC_POSTHOG_HOST=""'));
   } finally {

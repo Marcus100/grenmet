@@ -158,20 +158,26 @@ because web images are built once without it and re-tagged for each environment.
 
 PostHog starts only when all of these hold: the visitor accepted analytics; the
 origin is a production origin the catalogue approves for analytics (configured,
-retention and access verified); the app's service receives a well-formed key;
-and the host is unset (US cloud, the default) or one of the two PostHog cloud
+retention and access verified); the app is Events or Signal; the app's service
+receives a public project key (`phc_...`); and the host is unset (US cloud, the default) or one of the two PostHog cloud
 hosts. Anything else leaves PostHog off and Google Analytics unaffected. The SDK
 settings are unchanged: no autocapture, no session replay, no person profiles,
 and only the reviewed events of `analytics-policy.ts`.
 
 | Site | Consent-gated PostHog |
 | --- | --- |
-| Events discovery, Weather, Signal, MBIA | On after Accept, once the key is deployed: `web-events`, `web-gms`, `web-signal` and `web-mbia` receive both names, and their security policy lists the PostHog ingest hosts in `connect-src` |
+| Events discovery, Signal | On after Accept, once the key is deployed: `web-events` and `web-signal` receive both names, and their security policy lists the PostHog ingest hosts in `connect-src`. Both privacy pages name PostHog |
+| Weather, MBIA | Off. They are GAA's and GMS's sites, whose data those clients own (ADR-0033), and their analytics stay separate from Barrels' own (#2672). They wait for the owner's decision on a separate PostHog project and key per client; `web-gms` and `web-mbia` receive no key and the code ignores one if it arrives |
 | Docs, Elections | Off: static exports have no `/runtime-env.js`, so no key reaches them |
 | barrels.gd | Off: the static build has no run-time settings |
 
-`scripts/production/render-env.test.mjs` fails when an image-deployed app mounts
-the prompt for a site without both names on its service.
+`scripts/production/render-env.test.mjs` pins this: Events and Signal must
+receive both names, Weather and MBIA must receive neither, and a new mount has
+to be reviewed there. A value in `NEXT_PUBLIC_POSTHOG_KEY` without the `phc_`
+prefix (for example a personal API key set by mistake) is never served in
+`/runtime-env.js` and switches PostHog off. After Accept PostHog receives the
+visitor's IP address; the owner can turn on "Discard client IP data" in the
+PostHog project settings.
 
 ## Signed-in funnels (cookieless PostHog)
 

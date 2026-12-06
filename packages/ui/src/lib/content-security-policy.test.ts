@@ -204,7 +204,7 @@ describe("mbia policy (GA4 plus the contact form's Turnstile)", () => {
         "style-src 'self' 'unsafe-inline'",
         `img-src 'self' data: blob: ${GA_IMG}`,
         "font-src 'self'",
-        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE} ${POSTHOG_HOSTS} ${SENTRY_CONNECT}`,
+        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE} ${SENTRY_CONNECT}`,
         `frame-src ${TURNSTILE}`,
         "object-src 'none'",
         "base-uri 'self'",
@@ -223,7 +223,7 @@ describe("mbia policy (GA4 plus the contact form's Turnstile)", () => {
         "style-src 'self' 'unsafe-inline'",
         `img-src 'self' data: blob: ${GA_IMG}`,
         "font-src 'self'",
-        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE} ${POSTHOG_HOSTS}`,
+        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE}`,
         `frame-src ${TURNSTILE}`,
         "object-src 'none'",
         "base-uri 'self'",
@@ -353,7 +353,7 @@ const NEW_APP_EXTRAS: Record<
   "gaa-admin": { ...NO_EXTRAS, img: OBJECT_STORE, frame: "'self' blob:" },
   gms: {
     script: `${GA_SCRIPT} ${TURNSTILE}`,
-    connect: `${GA_CONNECT} ${TURNSTILE} ${POSTHOG_HOSTS}`,
+    connect: `${GA_CONNECT} ${TURNSTILE}`,
     img: `${GA_IMG} https://cms.staging.barrels.gd`,
     frame:
       "https://www.youtube-nocookie.com https://www.facebook.com https://w.soundcloud.com",
@@ -511,17 +511,10 @@ describe("Google Analytics measurement host", () => {
     }
   );
 
-  // The funnel apps (bookings, events, account) and the public sites whose
-  // consent prompt starts PostHog from the run-time key (#2637).
+  // The funnel apps (bookings, events, account) and the Barrels sites whose
+  // consent prompt starts PostHog from the run-time key (events, signal; #2637).
   it("lists the PostHog ingest hosts only for the apps that send to PostHog", () => {
-    for (const app of [
-      "bookings",
-      "events",
-      "account",
-      "gms",
-      "signal",
-      "mbia",
-    ] as const) {
+    for (const app of ["bookings", "events", "account", "signal"] as const) {
       const policy = directivesOf(buildContentSecurityPolicy({ app }));
       expect(policy["connect-src"]).toContain("https://us.i.posthog.com");
       expect(policy["connect-src"]).toContain("https://eu.i.posthog.com");
@@ -530,15 +523,15 @@ describe("Google Analytics measurement host", () => {
         (policy["script-src"] ?? []).some((v) => v.includes("posthog"))
       ).toBe(false);
     }
-    // Static exports (docs, elections) have no /runtime-env.js, so no key.
+    // gms and mbia are GAA's and GMS's sites: no shared PostHog project until
+    // the owner decides (ADR-0033, #2672). Static exports (docs, elections)
+    // have no /runtime-env.js, so no key.
     const others = (Object.keys(APP_SOURCES) as CspApp[]).filter(
-      (app) =>
-        !["bookings", "events", "account", "gms", "signal", "mbia"].includes(
-          app
-        )
+      (app) => !["bookings", "events", "account", "signal"].includes(app)
     );
-    expect(others).toContain("docs");
-    expect(others).toContain("elections");
+    for (const app of ["gms", "mbia", "docs", "elections"] as const) {
+      expect(others).toContain(app);
+    }
     for (const app of others) {
       const policy = directivesOf(buildContentSecurityPolicy({ app }));
       expect(

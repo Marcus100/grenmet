@@ -52,7 +52,7 @@ describe("GA4 release from NEXT_PUBLIC_RELEASE (#2637)", () => {
 });
 
 describe("PostHog key from the run-time environment (#2637)", () => {
-  const KEY = "posthog_test_project_key_01";
+  const KEY = "phc_test_project_key_01";
   const ORIGIN = "https://events.barrels.gd";
 
   it("uses the key the server supplies and defaults to the US host", () => {
@@ -79,7 +79,7 @@ describe("PostHog key from the run-time environment (#2637)", () => {
       configForOrigin("events", ORIGIN, "v1", { key: "" })?.posthog
     ).toBeNull();
     expect(
-      configForOrigin("events", ORIGIN, "v1", { key: "bad key!" })?.posthog
+      configForOrigin("events", ORIGIN, "v1", { key: "phc_bad key!" })?.posthog
     ).toBeNull();
     expect(
       configForOrigin("events", ORIGIN, "v1", {
@@ -87,6 +87,36 @@ describe("PostHog key from the run-time environment (#2637)", () => {
         host: "https://collector.example.test",
       })?.posthog
     ).toBeNull();
+  });
+
+  it("accepts only the public project-key prefix", () => {
+    // A personal API key (phx_) or any other secret set by mistake stays unused.
+    for (const key of [
+      "phx_test_personal_key_01",
+      "test_project_key_without_prefix",
+      "phc_short",
+    ]) {
+      expect(
+        configForOrigin("events", ORIGIN, "v1", { key })?.posthog
+      ).toBeNull();
+    }
+    expect(
+      configForOrigin("signal", "https://signal.barrels.gd", "v1", { key: KEY })
+        ?.posthog
+    ).toEqual({ key: KEY, host: "https://us.i.posthog.com" });
+  });
+
+  it("keeps the client sites and static sites off even with a key", () => {
+    for (const [app, origin] of [
+      ["gms", "https://weather.barrels.gd"],
+      ["mbia", "https://mbia.barrels.gd"],
+      ["docs", "https://docs.barrels.gd"],
+      ["elections", "https://elections.barrels.gd"],
+    ] as const) {
+      const config = configForOrigin(app, origin, "v1", { key: KEY });
+      expect(config?.ga4).toBeTruthy();
+      expect(config?.posthog).toBeNull();
+    }
   });
 
   it("never configures staging, local or unapproved origins", () => {
