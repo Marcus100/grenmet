@@ -15,6 +15,8 @@ function account(): StagingOptions["account"] {
   return email && password ? { email, password } : undefined;
 }
 
+const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
+
 /**
  * Journeys against the deployed staging stack (owner decision, 11 Nov 2026):
  * run after each staging deploy by .github/workflows/staging-smoke.yml, or by
@@ -33,7 +35,26 @@ export default defineConfig<StagingOptions>({
     : "list",
   use: {
     account: account(),
-    stagingDomain: process.env.STAGING_DOMAIN ?? "staging.barrels.gd",
+    stagingDomain,
+    // The privacy prompt (#2703) has its own tests. These journeys start with
+    // the choice already made for every staging site (the staging cookie of
+    // packages/ui/src/lib/consent.ts), so the prompt never sits over a control
+    // they use.
+    storageState: {
+      cookies: [
+        {
+          name: "barrels_consent_staging",
+          value: `1.declined.${Date.now()}`,
+          domain: `.${stagingDomain}`,
+          path: "/",
+          expires: -1,
+          httpOnly: false,
+          secure: true,
+          sameSite: "Lax",
+        },
+      ],
+      origins: [],
+    },
     httpCredentials: basicAuth(),
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
