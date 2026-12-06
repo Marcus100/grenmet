@@ -107,10 +107,11 @@ Accept and Decline at the same size, a Details link, no dialog and no second lay
 first interaction or a few seconds and needs no analytics key. A "Privacy choices" link in the app footer
 reopens it (no floating button); withdrawing is one tap there.
 
-Not yet one choice everywhere: the static barrels.gd site still keeps its own prompt and its own
-per-site choice until its slice of #2703 lands. It neither reads nor writes the shared cookie, so a
-Decline made on another Barrels site is not yet honoured on barrels.gd, and a choice made on barrels.gd
-is not seen elsewhere. The phone apps on `pwa-kit` show no prompt yet.
+The static barrels.gd site uses the same prompt and the same cookie (#2703 slice 2): `analytics.mjs` reads and
+writes `barrels_consent` with the rules in `consent.ts`, which `build.mjs` copies to `dist/consent.js`, and its
+"Privacy choices" link is in the footer. An Accept or Decline made on another Barrels site counts on barrels.gd
+and the reverse. Its Google Analytics stays behind Accept. The prompt is a bar on the bottom edge at every width
+(#2800). The phone apps on `pwa-kit` show no prompt yet.
 
 What the choice controls today, per app:
 
