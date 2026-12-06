@@ -10,7 +10,7 @@
 // combined branch. The owner-only path list is not copied here; it is read
 // through review-gate's classifyPath, which asks the merge hook.
 //
-// Usage: node scripts/agents/owner-queue.mjs [--post <issue>] [--repo owner/name]
+// Usage: node scripts/agents/owner-queue.mjs [--post <issue>]
 // Exit codes: 0 report printed, 2 usage or gh error.
 
 import { execFileSync } from "node:child_process";
@@ -150,7 +150,20 @@ export function blockers(pr) {
   return out;
 }
 
-const cell = (text) => String(text).replace(PIPE, "\\|");
+const TITLE_MAX = 80;
+const CONTROL = /[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]+/gu;
+const BACKTICK = /`/gu;
+
+/** A PR title as an inert code span: no mentions, HTML, links or table breaks. */
+const cell = (text) => {
+  const clean = String(text)
+    .replace(CONTROL, " ")
+    .replace(BACKTICK, "'")
+    .trim();
+  const short =
+    clean.length > TITLE_MAX ? `${clean.slice(0, TITLE_MAX - 3)}...` : clean;
+  return `\`${short.replace(PIPE, "\\|")}\``;
+};
 
 /** The markdown report. */
 export function render(queue, { now = new Date() } = {}) {
@@ -203,13 +216,11 @@ export function parseArgs(argv) {
   const options = { post: null, repo: REPO };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === "--post" || arg === "--repo") {
+    if (arg === "--post") {
       const value = argv[i + 1];
       if (value === undefined) throw new Error(`${arg} needs a value`);
-      if (arg === "--post") {
-        if (!DIGITS.test(value)) throw new Error("--post takes an issue number");
-        options.post = value;
-      } else options.repo = value;
+      if (!DIGITS.test(value)) throw new Error("--post takes an issue number");
+      options.post = value;
       i += 1;
     } else throw new Error(`unexpected argument: ${arg}`);
   }

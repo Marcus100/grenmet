@@ -104,6 +104,30 @@ test("--post writes one comment and never merges", () => {
   assert.ok(gh.calls.every((c) => !c.includes("merge")));
 });
 
+test("titles cannot ping, hide the table or inject markup", () => {
+  const evil = [
+    "@octocat and @org/team",
+    "<!-- hide",
+    "[x](https://example.test) ![i](https://example.test/a.png) <b>",
+    "a".repeat(200),
+  ];
+  const queue = collect(evil.map((title, i) => pr(30 + i, [HOOK], { title })));
+  const rows = render(queue, { now: NOW })
+    .split("\n")
+    .filter((line) => line.startsWith("| #"));
+  assert.equal(rows.length, 4);
+  assert.match(rows[0], /^\| #30 \| `@octocat and @org\/team` \|/u);
+  assert.match(rows[1], /`<!-- hide`/u);
+  assert.match(rows[2], /`\[x\]\(https:\/\/example\.test\)/u);
+  assert.match(rows[3], /`a{77}\.\.\.`/u);
+  const tick = render(collect([pr(40, [HOOK], { title: "a`b" })]), { now: NOW });
+  assert.match(tick, /`a'b`/u);
+});
+
+test("--repo is not accepted", () => {
+  assert.throws(() => parseArgs(["--repo", "evil/repo"]), /unexpected/u);
+});
+
 test("bad arguments are refused", () => {
   assert.throws(() => parseArgs(["--post", "x"]), /issue number/u);
   assert.throws(() => parseArgs(["--merge"]), /unexpected/u);
