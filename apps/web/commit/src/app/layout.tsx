@@ -13,10 +13,14 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
-const monaSans = localFont({
-  src: "../fonts/Mona-Sans.var.woff2",
+// Both faces are preloaded because both are in the first screen on every
+// page: the display face sets the headline (and the 404 page), Inter the intro
+// and post text. The display face is a 32 KB cut of a larger font with its
+// unused width and italic axes removed: see src/fonts/README.md.
+const displayFont = localFont({
+  src: "../fonts/commit-display.var.woff2",
   display: "swap",
-  variable: "--font-mona-sans",
+  variable: "--font-commit-display",
   weight: "200 900",
 });
 
@@ -34,7 +38,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
-      className={cn("h-full antialiased", inter.variable, monaSans.variable)}
+      className={cn("h-full antialiased", inter.variable, displayFont.variable)}
       lang="en"
       suppressHydrationWarning
     >
