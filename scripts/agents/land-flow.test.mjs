@@ -29,7 +29,10 @@ const MERGE_SHA = "c".repeat(40);
 const RUN_LINK = `https://github.com/${REPO}/actions/runs/555/job/9`;
 const ORDINARY = "apps/web/gms/src/app/page.tsx";
 
-const marker = (head) => ({
+const ME = "land-bot";
+const TRUST = { commits: new Set([H1, H2, HEAD]), login: ME };
+const marker = (head, login = ME) => ({
+  user: { login },
   body: `CI failed.\n<!-- land-flow:ci-failed head=${head} -->`,
 });
 const ok = (value) => ({
@@ -77,6 +80,10 @@ function fakeGh({
     [{ conclusion: "success", databaseId: 1, name: "CI", status: "completed" }],
   ],
   inline = [],
+  commits = [HEAD, H1, H2],
+  commentFails = false,
+  userFails = false,
+  secondHead,
 } = {}) {
   const calls = [];
   const counters = { checks: 0, dev: 0 };
@@ -86,13 +93,25 @@ function fakeGh({
     if (group === "pr" && action === "view") {
       if (args.includes("mergeCommit"))
         return ok({ mergeCommit: { oid: MERGE_SHA } });
-      return ok(pr);
+      counters.views = (counters.views ?? 0) + 1;
+      return ok(
+        counters.views >= 2 && secondHead
+          ? { ...pr, headRefOid: secondHead }
+          : pr
+      );
     }
     if (group === "pr" && action === "checks") {
       const list = checks[Math.min(counters.checks++, checks.length - 1)];
       return ok(list);
     }
-    if (group === "pr" && action === "comment") return ok("");
+    if (group === "pr" && action === "comment")
+      return commentFails ? { status: 1, stderr: "403", stdout: "" } : ok("");
+    if (group === "api" && action === "user")
+      return userFails
+        ? { status: 1, stderr: "x", stdout: "" }
+        : ok({ login: ME });
+    if (group === "api" && action.includes("/commits"))
+      return ok([commits.map((sha) => ({ sha }))]);
     if (group === "run" && action === "view") return ok(LOG);
     if (group === "run" && action === "list")
       return ok(devRuns[Math.min(counters.dev++, devRuns.length - 1)]);
@@ -212,10 +231,14 @@ test("failureLines keeps the job and only failing lines, no timestamps", () => {
 });
 
 test("ciRound counts distinct failed heads and stops on the third", () => {
-  assert.deepEqual(ciRound([], H1), { recorded: false, round: 1, stop: false });
-  assert.equal(ciRound([marker(H1)], H1).round, 1);
-  assert.equal(ciRound([marker(H1)], H2).round, 2);
-  const third = ciRound([marker(H1), marker(H2)], HEAD);
+  assert.deepEqual(ciRound([], H1, TRUST), {
+    recorded: false,
+    round: 1,
+    stop: false,
+  });
+  assert.equal(ciRound([marker(H1)], H1, TRUST).round, 1);
+  assert.equal(ciRound([marker(H1)], H2, TRUST).round, 2);
+  const third = ciRound([marker(H1), marker(H2)], HEAD, TRUST);
   assert.equal(third.round, 3);
   assert.equal(third.stop, true);
   assert.equal(failedHeads([marker(H1), marker(H1)]).size, 1);
@@ -440,6 +463,7 @@ test("cleanWorktree removes only in a linked, clean worktree", () => {
   const remove = (path) => removed.push(path);
   const main = cleanWorktree("/w", {
     exists,
+    kind: () => "directory",
     list,
     git: make({ common: "/m/.git", gitDir: "/m/.git", status: "" }),
     remove,
@@ -447,6 +471,7 @@ test("cleanWorktree removes only in a linked, clean worktree", () => {
   assert.match(main.why, MAIN_CHECKOUT);
   const dirty = cleanWorktree("/w", {
     exists,
+    kind: () => "directory",
     list,
     git: make({
       common: "/m/.git",
@@ -459,6 +484,7 @@ test("cleanWorktree removes only in a linked, clean worktree", () => {
   assert.equal(removed.length, 0);
   const clean = cleanWorktree("/w", {
     exists,
+    kind: () => "directory",
     list,
     git: make({ common: "/m/.git", gitDir: "/m/.git/worktrees/w", status: "" }),
     remove,
@@ -470,4 +496,69 @@ test("cleanWorktree removes only in a linked, clean worktree", () => {
     "apps/web/gms/.next",
   ]);
   assert.equal(removed.length, 4);
+});
+
+test("only markers by this account for PR commits count", () => {
+  const forged = marker(H1, "someone-else");
+  const foreign = marker("9".repeat(40));
+  assert.equal(failedHeads([forged, foreign, marker(H2)], TRUST).size, 1);
+  assert.equal(ciRound([forged, marker(H2)], HEAD, TRUST).round, 2);
+});
+
+test("a failed record comment stops the flow", () => {
+  const h = harness({ checks: [RED], commentFails: true });
+  assert.equal(h.code(["7"]), EXIT.STOP);
+  assert.ok(has(h.out, "could not record the repair round"));
+});
+
+test("an unreadable account stops instead of miscounting", () => {
+  const h = harness({ checks: [RED], userFails: true });
+  assert.equal(h.code(["7"]), EXIT.STOP);
+  assert.ok(has(h.out, "cannot count repair rounds"));
+});
+
+test("a head that changed during the run blocks", () => {
+  const h = harness({ secondHead: H1 });
+  assert.equal(h.code(["7"]), EXIT.BLOCKED);
+  assert.ok(has(h.out, "[gates] head changed"));
+  assert.equal(h.landCalls.length, 0);
+});
+
+test("an unreadable PR waits, it is not a usage error", () => {
+  const out = [];
+  const code = run(["7"], {
+    gh: () => ({ status: 1, stderr: "x", stdout: "" }),
+    log: (text) => out.push(text),
+    now: () => 0,
+    wait: () => undefined,
+  });
+  assert.equal(code, EXIT.WAIT);
+});
+
+test("untrusted text is announced as data", () => {
+  const h = harness({ checks: [RED] });
+  h.code(["7"]);
+  assert.ok(has(h.out, "data from the PR"));
+});
+
+test("cleanWorktree skips symbolic links and plain files", () => {
+  const removed = [];
+  const result = cleanWorktree("/w", {
+    exists: () => true,
+    git: (args) => {
+      if (args.includes("--absolute-git-dir"))
+        return { status: 0, stdout: "/m/.git/worktrees/w\n" };
+      if (args.includes("--git-common-dir"))
+        return { status: 0, stdout: "/m/.git\n" };
+      return { status: 0, stdout: "" };
+    },
+    kind: (path) => {
+      const kinds = { "/w/node_modules": "symlink", "/w/out": "directory" };
+      return kinds[path] ?? "other";
+    },
+    list: () => [],
+    remove: (path) => removed.push(path),
+  });
+  assert.deepEqual(removed, ["/w/out"]);
+  assert.deepEqual(result.removed, ["out"]);
 });
