@@ -512,7 +512,7 @@ test("issues close from the PR body at merge, never a refetched or interpolated 
       "if: github.event_name == 'push' || github.event.pull_request.merged == true"
     )
   );
-  assert.ok(source.includes('closing-issues.mjs "$GITHUB_EVENT_PATH"'));
+  assert.ok(source.includes('close-issues-on-dev.mjs "$GITHUB_EVENT_PATH"'));
   assert.doesNotMatch(source, BODY_OR_HEAD);
   assert.equal(source.includes("pull-requests:"), false);
   assert.ok(source.includes("persist-credentials: false"));
