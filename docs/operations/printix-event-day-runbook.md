@@ -210,14 +210,34 @@ workflow file before the event), and who holds the production approval on 26 Dec
       (next point).
 - [ ] **A phone back after 12 hours with its code still valid** (a code can last up to 24
       hours). It can send, but the server refuses every scan as `event_closed`: no guest is
-      admitted by it, though each is logged. The phone shows them as conflicts. Do not
-      wait for the queue to clear it. Treat the phone like an exception (next point). Read
+      admitted by it. Each of these refusals is logged as it is sent, but refusals are
+      capped at 60 a minute (admissions never are; see the put-off point below), so a
+      long queue takes several minutes. The phone shows them as conflicts. Do not wait
+      for the queue to clear it. Treat the phone like an exception (next point). Read
       its `event_closed` rows in the scan list to see what it held.
+- [ ] **Not every late scan is refused, and a repeat keeps its first answer.** A phone
+      that sends the same waiting admission again gets the answer the server first stored
+      for it, even if the event has closed since. Only a scan the server has not seen is
+      checked against the deadline above.
+- [ ] **A phone can still hold scans the server put off.** The server writes at most 60
+      new rows a minute for refusals (`already_admitted`, `void`, `unknown`,
+      `event_closed`) from one phone. Repeats answered from a stored row write nothing and
+      do not count. Once that limit is reached, the server stops at that scan: it and every
+      scan after it in the send, even a new admission, is put off, with no row. They stay
+      queued and go on the next try, about a minute later. A phone still
+      has some when it keeps showing "sending N admissions" with signal, or "N admissions
+      waiting to send" without it, and N does not reach 0. Leave it online and wait; do
+      not unpair it. Put-off scans are not in the scan list until they are sent.
 - [ ] **A sync can reach the server and its answer be lost.** The phone then keeps those
       entries queued, though the server has them. If the code later expires, the waiting
       count includes admissions the server already holds. Before you record an estimate,
-      count that gate's rows in the scan list that came from a late sync (the "offline"
-      column) and take them off the waiting count. Mark the result "estimated".
+      count that gate's offline rows in the scan list (the "offline" column). The list
+      shows the phone's own scan time for them, not when they were sent, and has no column
+      for which send they came in, so the lost send cannot be told apart from the phone's
+      earlier successful sends. Take off only rows you can place in the lost send, for
+      example scans made after the last time the phone showed nothing waiting. If you
+      cannot tell, take off fewer and keep the larger waiting count: an estimate that is
+      too high is safer than one that is too low. Mark the result "estimated".
 - [ ] **A dead phone is not a lost phone.** Charge it and let it send before the deadline.
       Only a phone that cannot be recovered (lost, broken, or past its code's "Works
       until") becomes an exception. Do not hold the close-out for it. Record the gate, the
