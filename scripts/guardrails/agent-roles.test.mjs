@@ -142,6 +142,15 @@ test("roles.md defines the hand-back format and the escalation rule", () => {
   assert.ok(rolesDoc.includes("### Choosing the model"));
 });
 
+test("reviewers are told never to change a checkout", () => {
+  for (const name of ["code-reviewer", "security-reviewer"]) {
+    const brief = agents.find((a) => a.fields.name === name);
+    for (const word of ["git checkout", "reset", "stash", "commit"]) {
+      assert.ok(brief.body.includes(word), `${name} must forbid ${word}`);
+    }
+  }
+});
+
 test("qa-engineer is told to change tests only", () => {
   const qa = agents.find((a) => a.fields.name === "qa-engineer");
   assert.ok(qa.body.includes("test files only"));
