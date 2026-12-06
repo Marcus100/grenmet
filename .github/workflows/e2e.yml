@@ -66,6 +66,10 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.journeys == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      # The UI smoke lists the files a pull request changed.
+      pull-requests: read
     env:
       # Placeholder values for a throwaway database; never real credentials.
       # scripts/verification/e2e-api.sh reads these (and has the same defaults).
@@ -240,6 +244,63 @@ jobs:
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: pnpm --filter @barrelsgd/web-gms run test:e2e
 
+      # UI smoke (#2760): the pages a pull request touches, opened in a real
+      # browser at phone and desktop width, light and dark, against the build
+      # above. Plan: scripts/ci/ui-smoke/plan.mjs. Skipped when no web app changed.
+      - name: UI smoke - plan
+        id: smoke-plan
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' \
+            | node scripts/ci/ui-smoke/plan.mjs > "$RUNNER_TEMP/ui-smoke-plan.json"
+          cat "$RUNNER_TEMP/ui-smoke-plan.json"
+          count=$(jq '.apps | length' "$RUNNER_TEMP/ui-smoke-plan.json")
+          echo "apps=$count" >> "$GITHUB_OUTPUT"
+          echo "any=$(jq '.any' "$RUNNER_TEMP/ui-smoke-plan.json")" >> "$GITHUB_OUTPUT"
+
+      - name: UI smoke - run
+        id: smoke-run
+        if: ${{ !cancelled() && steps.smoke-plan.outputs.apps != '' && steps.smoke-plan.outputs.apps != '0' }}
+        env:
+          UI_SMOKE_OUT: ${{ github.workspace }}/ui-smoke-out
+        run: |
+          mkdir -p "$UI_SMOKE_OUT"
+          status=0
+          for app in $(jq -r '.apps[].app' "$RUNNER_TEMP/ui-smoke-plan.json"); do
+            export UI_SMOKE_APP="$app"
+            UI_SMOKE_PORT=$(jq -r --arg a "$app" '.apps[] | select(.app == $a) | .port' "$RUNNER_TEMP/ui-smoke-plan.json")
+            UI_SMOKE_ROUTES=$(jq -c --arg a "$app" '.apps[] | select(.app == $a) | .routes' "$RUNNER_TEMP/ui-smoke-plan.json")
+            export UI_SMOKE_PORT UI_SMOKE_ROUTES
+            pnpm exec playwright test -c scripts/ci/ui-smoke/playwright.config.mjs || status=1
+          done
+          exit $status
+
+      - name: UI smoke - comment text
+        if: ${{ !cancelled() && steps.smoke-plan.outputs.any != '' && steps.smoke-plan.outputs.any != '0' }}
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_OUTCOME: ${{ steps.smoke-run.outcome }}
+        run: |
+          mkdir -p ui-smoke-out
+          setup_failed=false
+          [ "$RUN_OUTCOME" = skipped ] && setup_failed=true
+          node scripts/ci/ui-smoke/comment.mjs "$RUNNER_TEMP/ui-smoke-plan.json" ui-smoke-out/results.jsonl "$RUN_URL" "$setup_failed" > ui-smoke-out/comment.md
+
+      - name: UI smoke - keep screenshots and comment text
+        if: ${{ !cancelled() && steps.smoke-plan.outputs.any != '' && steps.smoke-plan.outputs.any != '0' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-smoke
+          path: |
+            ui-smoke-out/**/*.png
+            ui-smoke-out/results.jsonl
+            ui-smoke-out/comment.md
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Show the API log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/api.log" || true
@@ -254,3 +315,53 @@ jobs:
             apps/web/*/test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  # One comment per pull request, updated on every push. It runs no pull request
+  # code: it only posts the text the journeys job kept (#2760).
+  ui-smoke-comment:
+    name: UI smoke comment
+    needs: [journeys]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Prepare the folder
+        run: mkdir -p ui-smoke
+      - name: Download the smoke text
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-smoke
+          path: ui-smoke
+      - name: Post or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          JOURNEYS: ${{ needs.journeys.result }}
+          HAVE_TEXT: ${{ hashFiles('ui-smoke/comment.md') != '' }}
+        run: |
+          if [ "$HAVE_TEXT" != true ]; then
+            # No artifact: either no web file changed (only refresh an existing
+            # comment) or the job stopped before the smoke ran (say so).
+            if [ "$JOURNEYS" = success ]; then
+              printf '%s\n' '<!-- ui-smoke -->' '### UI smoke: no covered app changed' > ui-smoke/comment.md
+              only_update=true
+            else
+              printf '%s\n' '<!-- ui-smoke -->' '### UI smoke: did not run' '' 'The browser journeys job stopped before the smoke ran; nothing was checked.' > ui-smoke/comment.md
+              only_update=false
+            fi
+          else
+            only_update=false
+          fi
+          mkdir -p ui-smoke
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- ui-smoke -->"))) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@ui-smoke/comment.md >/dev/null
+          elif [ "$only_update" != true ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@ui-smoke/comment.md >/dev/null
+          fi
