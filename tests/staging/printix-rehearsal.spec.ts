@@ -279,6 +279,8 @@ test("Printix printed-ticket flow on staging", async ({
   await test.step("sign in as the organiser", async () => {
     await page.goto(`${scanUrl}/organiser`);
     await page.getByLabel("Email address").fill(account.email);
+    // A code left from an earlier, interrupted run must not be read as this one.
+    await rm(emailCodeFile, { force: true });
     await page
       .getByRole("button", { name: "Send the code", exact: true })
       .click();
@@ -309,6 +311,11 @@ test("Printix printed-ticket flow on staging", async ({
       await page.getByRole("button", { name: ORGANISATION }).first().click();
     }
     await newEvent.click();
+    // Never create the rehearsal event in another organisation (a sole membership
+    // is chosen automatically, without the picker).
+    await expect(
+      page.getByText(`The event belongs to ${ORGANISATION}.`).first()
+    ).toBeVisible();
     const today = new Date().toISOString().slice(0, 10);
     const tomorrow = new Date(Date.now() + 86_400_000)
       .toISOString()
