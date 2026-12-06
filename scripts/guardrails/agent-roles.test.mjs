@@ -10,7 +10,12 @@ import { fileURLToPath } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const agentsDir = join(repoRoot, ".claude", "agents");
-const MODELS = new Set(["opus", "sonnet", "haiku", "inherit"]);
+// No "inherit": a role on inherit runs on whatever the orchestrator runs on,
+// usually the most expensive model (#2761).
+const MODELS = new Set(["opus", "sonnet", "haiku"]);
+const EFFORTS = new Set(["low", "medium", "high"]);
+const HAND_BACK = /Hand back[^\n]*`docs\/agents\/roles\.md` \(Hand-back format\)/u;
+const rolesDoc = readFileSync(join(repoRoot, "docs", "agents", "roles.md"), "utf8");
 const READ_ONLY_ROLES = new Set([
   "planner",
   "architect",
@@ -66,7 +71,11 @@ for (const { fields, body, file } of agents) {
       fields.description.length >= 40 && fields.description.length <= 1024
     );
     assert.match(fields.description, DELEGATE_PATTERN, "say when to delegate");
-    assert.ok(MODELS.has(fields.model), `unknown model ${fields.model}`);
+    assert.ok(
+      MODELS.has(fields.model),
+      `model must be opus, sonnet or haiku, not ${fields.model}`
+    );
+    assert.ok(EFFORTS.has(fields.effort), `set effort: low, medium or high`);
     assert.ok(
       fields.tools?.length > 0,
       "list tools explicitly; never inherit all"
@@ -111,6 +120,27 @@ for (const { fields, body, file } of agents) {
     }
   });
 }
+
+for (const { fields, body, file } of agents) {
+  test(`${file}: model and effort match the table in docs/agents/roles.md`, () => {
+    const row = rolesDoc
+      .split("\n")
+      .find((line) => line.startsWith(`| \`${fields.name}\` |`));
+    assert.ok(row, `roles.md has no row for ${fields.name}`);
+    const cells = row.split("|").map((cell) => cell.trim());
+    assert.equal(cells.at(-3), fields.model, "model differs from roles.md");
+    assert.equal(cells.at(-2), fields.effort, "effort differs from roles.md");
+  });
+
+  test(`${file}: ends with the shared hand-back format`, () => {
+    assert.match(body, HAND_BACK, "point to the Hand-back format in roles.md");
+  });
+}
+
+test("roles.md defines the hand-back format and the escalation rule", () => {
+  assert.ok(rolesDoc.includes("### Hand-back format"));
+  assert.ok(rolesDoc.includes("### Choosing the model"));
+});
 
 test("qa-engineer is told to change tests only", () => {
   const qa = agents.find((a) => a.fields.name === "qa-engineer");
