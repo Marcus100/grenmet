@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
+import { checkFolder, unexpectedFolders } from "./pages-preview/check-artifact.mjs";
 import {
   buildPlan,
   COMMENT_MARKER,
@@ -13,10 +23,13 @@ import {
 const NOT_PUBLISHED = /not published \(deploy: failure\)/u;
 const FORK = /fork/u;
 const SKIPPED_NOTE = /Not previewed: docs/u;
-const WORKFLOW = readFileSync(
-  new URL("../../.github/workflows/pages-preview.yml", import.meta.url),
-  "utf8"
-);
+const workflow = (name) =>
+  readFileSync(
+    new URL(`../../.github/workflows/${name}`, import.meta.url),
+    "utf8"
+  );
+const BUILD = workflow("pages-preview-build.yml");
+const DEPLOY = workflow("pages-preview-deploy.yml");
 const TOKEN_LINE = /secrets\.CLOUDFLARE_API_TOKEN/gu;
 
 test("routeOf maps barrels pages and commit pages", () => {
@@ -100,12 +113,95 @@ test("every previewable app has a build command and an output folder", () => {
   }
 });
 
-test("the workflow keeps the token in one step, off forks, with pinned actions", () => {
-  assert.equal((WORKFLOW.match(TOKEN_LINE) ?? []).length, 1);
-  assert.ok(WORKFLOW.includes("pull_request:"));
-  assert.ok(!WORKFLOW.includes("pull_request_target"));
-  assert.ok(WORKFLOW.includes("head.repo.full_name == github.repository"));
-  for (const line of WORKFLOW.split("\n").filter((l) => l.includes("uses:")))
-    if (!line.includes("./"))
-      assert.match(line, /@[0-9a-f]{40} # v/u, `unpinned: ${line}`);
+test("the build workflow holds no secret, environment or write permission", () => {
+  assert.ok(!BUILD.includes("secrets."));
+  assert.ok(!BUILD.includes("environment:"));
+  assert.ok(!BUILD.includes("write"));
+  assert.ok(!BUILD.includes("pull_request_target"));
+});
+
+test("the deploy workflow runs from workflow_run, in the environment, with the secret once", () => {
+  assert.ok(DEPLOY.includes("workflow_run:"));
+  assert.ok(DEPLOY.includes("types: [completed]"));
+  assert.ok(DEPLOY.includes("environment: cloudflare-preview"));
+  assert.equal((DEPLOY.match(TOKEN_LINE) ?? []).length, 1);
+  assert.ok(DEPLOY.includes("head_repository.full_name == github.repository"));
+  assert.ok(DEPLOY.includes("--ignore-scripts"));
+  assert.ok(!DEPLOY.includes("npx"));
+  assert.ok(DEPLOY.includes('--branch "pr-$PR_NUMBER"'));
+  assert.ok(!DEPLOY.includes("pull_request:"));
+});
+
+test("every action in both workflows is pinned by full SHA", () => {
+  for (const line of `${BUILD}\n${DEPLOY}`
+    .split("\n")
+    .filter((l) => l.includes("uses:") && !l.includes("./")))
+    assert.match(line, /@[0-9a-f]{40} # v/u, `unpinned: ${line}`);
+});
+
+function folder(setup) {
+  const root = mkdtempSync(path.join(tmpdir(), "preview-check-"));
+  try {
+    setup(root);
+    return checkFolder(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("checkFolder accepts plain static files", () => {
+  assert.deepEqual(
+    folder((r) => {
+      writeFileSync(path.join(r, "index.html"), "x");
+      writeFileSync(path.join(r, "_headers"), "x");
+      mkdirSync(path.join(r, "a"));
+      writeFileSync(path.join(r, "a", "index.html"), "x");
+    }),
+    []
+  );
+});
+
+test("checkFolder refuses code, settings, symlinks and empty folders", () => {
+  for (const name of [
+    "_worker.js",
+    "_routes.json",
+    "wrangler.toml",
+    "wrangler.json",
+    "wrangler.jsonc",
+  ])
+    assert.equal(
+      folder((r) => {
+        writeFileSync(path.join(r, "index.html"), "x");
+        writeFileSync(path.join(r, name), "x");
+      }).length,
+      1,
+      name
+    );
+  assert.equal(
+    folder((r) => {
+      writeFileSync(path.join(r, "index.html"), "x");
+      mkdirSync(path.join(r, "sub", "functions"), { recursive: true });
+    }).length,
+    1
+  );
+  assert.equal(
+    folder((r) => {
+      writeFileSync(path.join(r, "index.html"), "x");
+      symlinkSync("/etc/passwd", path.join(r, "link"));
+    }).length,
+    1
+  );
+  assert.deepEqual(
+    folder(() => undefined),
+    ["no files"]
+  );
+});
+
+test("unexpectedFolders flags artifacts the plan did not ask for", () => {
+  assert.deepEqual(
+    unexpectedFolders(["pages-preview-barrels", "pages-preview-evil"], [
+      "barrels",
+    ]),
+    ["pages-preview-evil"]
+  );
 });
