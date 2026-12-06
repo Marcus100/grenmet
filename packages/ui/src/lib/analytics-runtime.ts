@@ -4,11 +4,11 @@ import {
   type AnalyticsEvent,
   type EventProperties,
   pageSection,
-  readConsent,
   SCHEMA_VERSION,
   sanitizeEvent,
 } from "./analytics-policy";
-
+import { writeBrowserCookie } from "./browser-cookie";
+import { readConsent } from "./consent-store";
 import {
   captureGoogleEvent,
   startGoogleAnalytics,
@@ -164,10 +164,10 @@ export function stopAnalytics(): void {
     const name = cookie.trim().split("=")[0] ?? "";
     if (!(name.startsWith("_ga") || name.startsWith("ph_"))) continue;
     const parts = location.hostname.split(".");
-    // biome-ignore lint/suspicious/noDocumentCookie: delete legacy cookies in browsers without Cookie Store API.
-    document.cookie = `${name}=; Max-Age=0; Path=/`;
+    writeBrowserCookie(`${name}=; Max-Age=0; Path=/`);
     for (let index = 0; index < parts.length - 1; index++)
-      // biome-ignore lint/suspicious/noDocumentCookie: delete legacy cookies in browsers without Cookie Store API.
-      document.cookie = `${name}=; Max-Age=0; Path=/; Domain=.${parts.slice(index).join(".")}`;
+      writeBrowserCookie(
+        `${name}=; Max-Age=0; Path=/; Domain=.${parts.slice(index).join(".")}`
+      );
   }
 }

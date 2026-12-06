@@ -1,0 +1,325 @@
+import { describe, expect, it } from "vitest";
+import { CONSENT_KEY, CONSENT_MS } from "./analytics-policy";
+import {
+  CONSENT_COOKIE,
+  CONSENT_COOKIE_STAGING,
+  CONSENT_LOCAL_KEY,
+  CONSENT_MAX_AGE_MS,
+  CONSENT_VERSION,
+  consentCookie,
+  consentScope,
+  cookieValues,
+  effectiveConsent,
+  parseConsentCookie,
+  parseLocalConsent,
+  resolveConsent,
+  serializeConsent,
+  serializeLocalConsent,
+  signalsDecline,
+} from "./consent";
+
+const NOW = Date.UTC(2026, 11, 5, 12);
+const DAY = 24 * 60 * 60 * 1000;
+const SIX_MONTHS_SECONDS = 183 * 24 * 60 * 60;
+
+describe("where a choice applies", () => {
+  it("shares one choice across every production Barrels site", () => {
+    for (const host of [
+      "barrels.gd",
+      "bookings.barrels.gd",
+      "auth.barrels.gd",
+      "Weather.Barrels.GD",
+    ])
+      expect(consentScope(host)).toEqual({
+        cookie: CONSENT_COOKIE,
+        domain: ".barrels.gd",
+      });
+  });
+
+  it("keeps staging apart from production, shared across staging sites", () => {
+    for (const host of ["staging.barrels.gd", "auth.staging.barrels.gd"])
+      expect(consentScope(host)).toEqual({
+        cookie: CONSENT_COOKIE_STAGING,
+        domain: ".staging.barrels.gd",
+      });
+    expect(CONSENT_COOKIE_STAGING).not.toBe(CONSENT_COOKIE);
+  });
+
+  it("gives every other host a choice of its own", () => {
+    for (const host of [
+      "localhost",
+      "babydollbeautybar.com",
+      "weather.gd",
+      // Look-alikes are not Barrels hosts.
+      "notbarrels.gd",
+      "barrels.gd.example.com",
+    ])
+      expect(consentScope(host)).toEqual({
+        cookie: CONSENT_COOKIE,
+        domain: null,
+      });
+  });
+});
+
+describe("the cookie", () => {
+  it("holds only the version, the choice and when it was made", () => {
+    const value = serializeConsent({ choice: "accepted", decidedAt: NOW });
+    expect(value).toBe(`${CONSENT_VERSION}.accepted.${NOW}`);
+    expect(parseConsentCookie(value, NOW)).toEqual({
+      choice: "accepted",
+      decidedAt: NOW,
+    });
+  });
+
+  it("is written for all of Barrels with the attributes a shared choice needs", () => {
+    const cookie = consentCookie(
+      { choice: "declined", decidedAt: NOW },
+      { hostname: "bookings.barrels.gd", protocol: "https:" },
+      NOW
+    );
+    expect(cookie.split("; ")).toEqual([
+      `${CONSENT_COOKIE}=${CONSENT_VERSION}.declined.${NOW}`,
+      `Max-Age=${SIX_MONTHS_SECONDS}`,
+      "Path=/",
+      "SameSite=Lax",
+      "Domain=.barrels.gd",
+      "Secure",
+    ]);
+  });
+
+  it("uses the staging name and domain on staging", () => {
+    const cookie = consentCookie(
+      { choice: "accepted", decidedAt: NOW },
+      { hostname: "account.staging.barrels.gd", protocol: "https:" },
+      NOW
+    );
+    expect(cookie).toContain(`${CONSENT_COOKIE_STAGING}=`);
+    expect(cookie).toContain("Domain=.staging.barrels.gd");
+    expect(cookie).toContain("Secure");
+  });
+
+  it("is host-only elsewhere, and not Secure on plain http", () => {
+    const cookie = consentCookie(
+      { choice: "accepted", decidedAt: NOW },
+      { hostname: "localhost", protocol: "http:" },
+      NOW
+    );
+    expect(cookie).not.toContain("Domain=");
+    expect(cookie).not.toContain("Secure");
+    expect(cookie).toContain("Path=/");
+    expect(cookie).toContain("SameSite=Lax");
+  });
+
+  it("never outlives the six months of the choice it carries", () => {
+    const cookie = consentCookie(
+      { choice: "accepted", decidedAt: NOW - 182 * DAY },
+      { hostname: "barrels.gd", protocol: "https:" },
+      NOW
+    );
+    expect(cookie).toContain(`Max-Age=${24 * 60 * 60};`);
+  });
+
+  it.each([
+    ["nothing", null],
+    ["an empty value", ""],
+    ["another version", `${CONSENT_VERSION + 1}.accepted.${NOW}`],
+    ["an unknown choice", `${CONSENT_VERSION}.maybe.${NOW}`],
+    ["extra fields", `${CONSENT_VERSION}.accepted.${NOW}.user-7`],
+    ["a time in the future", `${CONSENT_VERSION}.accepted.${NOW + 1}`],
+    [
+      "a choice six months old",
+      `${CONSENT_VERSION}.accepted.${NOW - CONSENT_MAX_AGE_MS}`,
+    ],
+    ["a time that is not a number", `${CONSENT_VERSION}.accepted.soon`],
+  ])("ignores %s", (_label, value) => {
+    expect(parseConsentCookie(value, NOW)).toBeNull();
+  });
+
+  it("still counts on the last day", () => {
+    const decidedAt = NOW - CONSENT_MAX_AGE_MS + 1;
+    expect(
+      parseConsentCookie(`${CONSENT_VERSION}.declined.${decidedAt}`, NOW)
+    ).toEqual({ choice: "declined", decidedAt });
+  });
+
+  it("reads every value of a repeated name", () => {
+    expect(
+      cookieValues("a=1; barrels_consent=x; b=2;barrels_consent=y", "a")
+    ).toEqual(["1"]);
+    expect(
+      cookieValues(
+        "a=1; barrels_consent=x; b=2;barrels_consent=y",
+        CONSENT_COOKIE
+      )
+    ).toEqual(["x", "y"]);
+    expect(cookieValues("", CONSENT_COOKIE)).toEqual([]);
+    // The staging name is not read as the production one.
+    expect(cookieValues("barrels_consent_staging=x", CONSENT_COOKIE)).toEqual(
+      []
+    );
+  });
+});
+
+describe("the local fallback", () => {
+  it("keeps the key and format the apps and barrels.gd already store", () => {
+    expect(CONSENT_LOCAL_KEY).toBe(CONSENT_KEY);
+    expect(CONSENT_MAX_AGE_MS).toBe(CONSENT_MS);
+    const raw = serializeLocalConsent({ choice: "declined", decidedAt: NOW });
+    expect(JSON.parse(raw)).toEqual({
+      value: "declined",
+      expires: NOW + CONSENT_MAX_AGE_MS,
+    });
+    expect(parseLocalConsent(raw, NOW)).toEqual({
+      choice: "declined",
+      decidedAt: NOW,
+    });
+  });
+
+  it.each([
+    ["nothing", null],
+    ["text that is not JSON", "accepted"],
+    ["a bare value", '"accepted"'],
+    ["an unknown choice", JSON.stringify({ value: "yes", expires: NOW + DAY })],
+    ["no expiry", JSON.stringify({ value: "accepted" })],
+    ["an expired choice", JSON.stringify({ value: "accepted", expires: NOW })],
+    [
+      "an expiry further off than six months",
+      JSON.stringify({
+        value: "accepted",
+        expires: NOW + CONSENT_MAX_AGE_MS + 1,
+      }),
+    ],
+  ])("ignores %s", (_label, raw) => {
+    expect(parseLocalConsent(raw, NOW)).toBeNull();
+  });
+});
+
+describe("the choice in force", () => {
+  const local = (choice: "accepted" | "declined", decidedAt: number) =>
+    serializeLocalConsent({ choice, decidedAt });
+  const cookie = (choice: "accepted" | "declined", decidedAt: number) =>
+    `${CONSENT_COOKIE}=${serializeConsent({ choice, decidedAt })}`;
+
+  it("is nothing until a choice is made", () => {
+    expect(
+      resolveConsent({ cookies: "", hostname: "barrels.gd", local: null }, NOW)
+    ).toBeNull();
+  });
+
+  it("honours a choice made on another Barrels site", () => {
+    expect(
+      resolveConsent(
+        {
+          cookies: `theme=dark; ${cookie("accepted", NOW - DAY)}`,
+          hostname: "account.barrels.gd",
+          local: null,
+        },
+        NOW
+      )
+    ).toEqual({ choice: "accepted", decidedAt: NOW - DAY });
+  });
+
+  it("falls back to this site's local key when the cookie is gone", () => {
+    expect(
+      resolveConsent(
+        {
+          cookies: "",
+          hostname: "account.barrels.gd",
+          local: local("declined", NOW - DAY),
+        },
+        NOW
+      )?.choice
+    ).toBe("declined");
+  });
+
+  it("lets a later withdrawal elsewhere beat an older local Accept", () => {
+    expect(
+      resolveConsent(
+        {
+          cookies: cookie("declined", NOW - DAY),
+          hostname: "bookings.barrels.gd",
+          local: local("accepted", NOW - 2 * DAY),
+        },
+        NOW
+      )?.choice
+    ).toBe("declined");
+    expect(
+      resolveConsent(
+        {
+          cookies: cookie("accepted", NOW - 2 * DAY),
+          hostname: "bookings.barrels.gd",
+          local: local("declined", NOW - DAY),
+        },
+        NOW
+      )?.choice
+    ).toBe("declined");
+  });
+
+  it("reads Decline when two choices carry the same time", () => {
+    expect(
+      resolveConsent(
+        {
+          cookies: `${cookie("accepted", NOW - DAY)}; ${cookie("declined", NOW - DAY)}`,
+          hostname: "barrels.gd",
+          local: null,
+        },
+        NOW
+      )?.choice
+    ).toBe("declined");
+  });
+
+  it("does not read the production cookie on staging, or the reverse", () => {
+    const production = cookie("accepted", NOW - DAY);
+    expect(
+      resolveConsent(
+        {
+          cookies: production,
+          hostname: "auth.staging.barrels.gd",
+          local: null,
+        },
+        NOW
+      )
+    ).toBeNull();
+    const staging = `${CONSENT_COOKIE_STAGING}=${serializeConsent({ choice: "accepted", decidedAt: NOW - DAY })}`;
+    expect(
+      resolveConsent(
+        { cookies: staging, hostname: "auth.barrels.gd", local: null },
+        NOW
+      )
+    ).toBeNull();
+    expect(
+      resolveConsent(
+        { cookies: staging, hostname: "auth.staging.barrels.gd", local: null },
+        NOW
+      )?.choice
+    ).toBe("accepted");
+  });
+
+  it("asks again after six months", () => {
+    const stored = {
+      cookies: cookie("accepted", NOW - CONSENT_MAX_AGE_MS),
+      hostname: "barrels.gd",
+      local: local("accepted", NOW - CONSENT_MAX_AGE_MS),
+    };
+    expect(resolveConsent(stored, NOW)).toBeNull();
+    expect(resolveConsent(stored, NOW - 1)?.choice).toBe("accepted");
+  });
+});
+
+describe("browser signals", () => {
+  it("counts Global Privacy Control and Do Not Track as Decline", () => {
+    expect(signalsDecline({ globalPrivacyControl: true })).toBe(true);
+    expect(signalsDecline({ doNotTrack: "1" })).toBe(true);
+    expect(signalsDecline({ doNotTrack: "0" })).toBe(false);
+    expect(signalsDecline({ doNotTrack: null })).toBe(false);
+    expect(signalsDecline({})).toBe(false);
+  });
+
+  it("overrides a saved Accept and never becomes one", () => {
+    expect(effectiveConsent("accepted", true)).toBe("declined");
+    expect(effectiveConsent(null, true)).toBe("declined");
+    expect(effectiveConsent("accepted", false)).toBe("accepted");
+    expect(effectiveConsent("declined", false)).toBe("declined");
+    expect(effectiveConsent(null, false)).toBeNull();
+  });
+});

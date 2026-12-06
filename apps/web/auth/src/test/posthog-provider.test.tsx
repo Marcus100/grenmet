@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
-import {
-  CookieSettingsButton,
-  PostHogProvider,
-} from "@barrelsgd/ui/components/posthog-provider";
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
+import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
 import {
   analyticsAllowedOnPath,
   CONSENT_KEY,
   CONSENT_MS,
-  readConsent,
   sanitizeEvent,
 } from "@barrelsgd/ui/lib/analytics-policy";
 import {
@@ -17,6 +14,9 @@ import {
   startAnalytics,
   stopAnalytics,
 } from "@barrelsgd/ui/lib/analytics-runtime";
+import { writeBrowserCookie } from "@barrelsgd/ui/lib/browser-cookie";
+import { CONSENT_COOKIE } from "@barrelsgd/ui/lib/consent";
+import { readConsent } from "@barrelsgd/ui/lib/consent-store";
 import {
   cleanup,
   fireEvent,
@@ -51,8 +51,6 @@ vi.mock("@barrelsgd/ui/lib/analytics-policy", async (importOriginal) => ({
   >()),
   configForOrigin: () => (state.configured ? config : null),
 }));
-const ANALYTICS_BOX = /Analytics cookies/u;
-const ESSENTIAL_BOX = /Essential cookies/u;
 const config = {
   app: "elections",
   environment: "development",
@@ -67,12 +65,16 @@ function accept() {
     JSON.stringify({ value: "accepted", expires: Date.now() + CONSENT_MS })
   );
 }
+/** Opens the prompt from the footer link instead of waiting for it to ask. */
+function openChoices() {
+  fireEvent.click(screen.getByRole("button", { name: "Privacy choices" }));
+}
 function show() {
   return render(
     <StrictMode>
       <PostHogProvider app="elections">
         <p>Content</p>
-        <CookieSettingsButton />
+        <PrivacyChoicesButton />
       </PostHogProvider>
     </StrictMode>
   );
@@ -80,8 +82,8 @@ function show() {
 beforeEach(() => {
   stopAnalytics();
   localStorage.clear();
-  // biome-ignore lint/suspicious/noDocumentCookie: test browser cookie cleanup.
-  document.cookie = "_ga=; Max-Age=0";
+  writeBrowserCookie("_ga=; Max-Age=0");
+  writeBrowserCookie(`${CONSENT_COOKIE}=; Max-Age=0; Path=/`);
   posthog.__loaded = false;
   vi.clearAllMocks();
   state.configured = true;
@@ -176,23 +178,23 @@ it("keeps GA available if the optional PostHog SDK fails", async () => {
     )
   ).toBe(true);
 });
-it("does not load or persist optional identifiers before consent; decline stays off", async () => {
+it("does not load or persist optional identifiers before consent; decline stays off", () => {
   show();
   expect(screen.getByText("Content")).toBeTruthy();
   expect(posthog.init).not.toHaveBeenCalled();
   expect(document.querySelector("script")).toBeNull();
   expect(localStorage.length).toBe(0);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Essential cookies only" })
-  );
+  expect(document.cookie).toBe("");
+  openChoices();
+  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
   expect(readConsent()).toBe("declined");
   expect(posthog.init).not.toHaveBeenCalled();
+  expect(document.querySelector("script")).toBeNull();
 });
 it("accepts once, deduplicates strict effects, and stops capture on withdrawal", async () => {
   const view = show();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Accept cookies" })
-  );
+  openChoices();
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
   await waitFor(() => expect(posthog.init).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(1));
   await startAnalytics(config);
@@ -202,21 +204,16 @@ it("accepts once, deduplicates strict effects, and stops capture on withdrawal",
   view.rerender(
     <PostHogProvider app="elections">
       <p>Content</p>
-      <CookieSettingsButton />
+      <PrivacyChoicesButton />
     </PostHogProvider>
   );
   await waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(2));
   localStorage.setItem("ph_test", "identifier");
-  // biome-ignore lint/suspicious/noDocumentCookie: test browser cookie cleanup.
-  document.cookie = "_ga=identifier";
-  fireEvent.click(screen.getByRole("button", { name: "Cookie settings" }));
-  // Reopening shows the settings with analytics ticked; untick and confirm.
-  const analytics = screen.getByRole("checkbox", { name: ANALYTICS_BOX });
-  expect(analytics).toBeChecked();
-  fireEvent.click(analytics);
-  fireEvent.click(
-    screen.getByRole("button", { name: "Confirm cookie settings" })
-  );
+  writeBrowserCookie("_ga=identifier");
+  // Withdrawing is one tap in the reopened prompt.
+  openChoices();
+  expect(screen.getByText("You accepted analytics.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
   captureEvent("csv_download_clicked", {});
   expect(posthog.capture).toHaveBeenCalledTimes(2);
   expect(localStorage.getItem("ph_test")).toBeNull();
@@ -248,9 +245,12 @@ it("honours browser opt-out, expiry, missing mappings and staff mounts", async (
   render(
     <PostHogProvider apiHost="https://us.i.posthog.com" apiKey="legacy">
       Sign in
+      <PrivacyChoicesButton />
     </PostHogProvider>
   );
-  expect(screen.queryByText("Privacy settings")).toBeNull();
+  // A staff mount has no prompt to open.
+  openChoices();
+  expect(screen.queryByRole("region", { name: "Privacy choices" })).toBeNull();
   expect(posthog.init).not.toHaveBeenCalled();
 });
 it("rejects unknown events and sensitive properties and scrubs provider-added fields", async () => {
@@ -285,131 +285,29 @@ it("rejects unknown events and sensitive properties and scrubs provider-added fi
     filterAnalyticsEvent({ uuid: "x", event: "$autocapture", properties: {} })
   ).toBeNull();
 });
-it("asks once in a popup, then reopens from the footer's cookie settings button", async () => {
-  show();
-  const dialog = await screen.findByRole("dialog", {
-    name: "Cookie preferences",
-  });
-  expect(dialog.className).toContain("fixed");
-  fireEvent.click(
-    screen.getByRole("button", { name: "Essential cookies only" })
-  );
-  expect(screen.queryByRole("dialog")).toBeNull();
-  // No floating button: it covered content on phones.
-  expect(screen.queryByRole("button", { name: "Privacy settings" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Cookie settings" }));
-  expect(
-    screen.getByRole("dialog", { name: "Cookie preferences" })
-  ).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
-  cleanup();
 
-  // A returning visitor with a saved choice sees no popup; the footer button
-  // opens straight on the settings.
-  accept();
-  show();
-  await waitFor(() => expect(screen.getByText("Content")).toBeTruthy());
-  expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Cookie settings" }));
-  expect(
-    await screen.findByText("Customise your cookie settings")
-  ).toBeTruthy();
-  cleanup();
-
-  // No optional analytics on this site: nothing to ask, nothing shown.
-  state.configured = false;
-  localStorage.clear();
-  show();
-  await waitFor(() => expect(screen.getByText("Content")).toBeTruthy());
-  expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Cookie settings" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
-});
-
-it("gives accepting and refusing the same button style, with settings as a link", async () => {
-  show();
-  await screen.findByRole("dialog", { name: "Cookie preferences" });
-  const accept = screen.getByRole("button", { name: "Accept cookies" });
-  const refuse = screen.getByRole("button", { name: "Essential cookies only" });
-  expect(refuse.className).toBe(accept.className);
-  expect(
-    screen.getByRole("button", { name: "Customise settings" }).className
-  ).not.toBe(accept.className);
-});
-
-it("opens on a first visit with browser opt-out while keeping analytics disabled", async () => {
-  Object.defineProperty(navigator, "globalPrivacyControl", {
-    value: true,
-    configurable: true,
-  });
-  show();
-  const dialog = await screen.findByRole("dialog", {
-    name: "Cookie preferences",
-  });
-  expect(dialog.parentElement).toBe(document.body);
-  expect(screen.getByRole("button", { name: "Accept cookies" })).toBeDisabled();
-  expect(posthog.init).not.toHaveBeenCalled();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Essential cookies only" })
-  );
-  expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent(window, new Event("focus"));
-  expect(screen.queryByRole("dialog")).toBeNull();
-});
-
-it("portals the first-visit popup outside transformed mobile layouts", async () => {
+it("keeps the prompt on Events routes where collection is off", () => {
+  // The footer link did nothing outside `/`, `/events*` and `/groups*` (#2703).
+  state.pathname = "/saved";
   render(
-    <div style={{ transform: "translateY(0)" }}>
-      <PostHogProvider app="elections">
-        <p>Mobile content</p>
-      </PostHogProvider>
-    </div>
-  );
-  const dialog = await screen.findByRole("dialog", {
-    name: "Cookie preferences",
-  });
-  expect(dialog.parentElement).toBe(document.body);
-  expect(screen.getByText("Do you accept our cookie policy?")).toBeVisible();
-});
-
-it("customises: essential always on, analytics off until ticked, privacy link when given", async () => {
-  render(
-    <PostHogProvider app="elections" privacyHref="/privacy">
-      <p>Content</p>
+    <PostHogProvider app="events">
+      <PrivacyChoicesButton />
     </PostHogProvider>
   );
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Customise settings" })
-  );
-  expect(screen.getByText("Customise your cookie settings")).toBeVisible();
-  expect(screen.getByRole("link", { name: "privacy policy" })).toHaveAttribute(
-    "href",
-    "/privacy"
-  );
-  const essential = screen.getByRole("checkbox", { name: ESSENTIAL_BOX });
-  expect(essential).toBeChecked();
-  expect(essential).toBeDisabled();
-  const analytics = screen.getByRole("checkbox", { name: ANALYTICS_BOX });
-  expect(analytics).not.toBeChecked();
-  // Confirming without ticking analytics declines it.
-  fireEvent.click(
-    screen.getByRole("button", { name: "Confirm cookie settings" })
-  );
-  expect(readConsent()).toBe("declined");
-  expect(posthog.init).not.toHaveBeenCalled();
-  cleanup();
-  localStorage.clear();
-
-  show();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Customise settings" })
-  );
-  expect(screen.queryByRole("link", { name: "privacy policy" })).toBeNull();
-  fireEvent.click(screen.getByRole("checkbox", { name: ANALYTICS_BOX }));
-  fireEvent.click(
-    screen.getByRole("button", { name: "Confirm cookie settings" })
-  );
+  openChoices();
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
   expect(readConsent()).toBe("accepted");
-  await waitFor(() => expect(posthog.init).toHaveBeenCalledTimes(1));
+  // Accepting here still starts nothing on a private route.
+  expect(document.getElementById("optional-google-analytics")).toBeNull();
+  expect(posthog.init).not.toHaveBeenCalled();
+});
+
+it("asks and stores the choice with no analytics configured for the site", () => {
+  state.configured = false;
+  show();
+  openChoices();
+  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+  expect(readConsent()).toBe("accepted");
+  expect(posthog.init).not.toHaveBeenCalled();
+  expect(document.querySelector("script")).toBeNull();
 });

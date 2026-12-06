@@ -1,0 +1,344 @@
+// @vitest-environment jsdom
+// The shared privacy prompt (#2703). It lives in @barrelsgd/ui, which has no
+// browser test environment, so its component tests run here, beside the
+// analytics provider's.
+import {
+  ASK_AFTER_INTERACTION_MS,
+  ASK_AFTER_MS,
+  CONSENT_COPY,
+  ConsentPrompt,
+  PrivacyChoicesButton,
+} from "@barrelsgd/ui/components/consent-prompt";
+import { writeBrowserCookie } from "@barrelsgd/ui/lib/browser-cookie";
+import {
+  CONSENT_COOKIE,
+  CONSENT_LOCAL_KEY,
+  CONSENT_MAX_AGE_MS,
+  CONSENT_VERSION,
+} from "@barrelsgd/ui/lib/consent";
+import { readConsent, readSavedConsent } from "@barrelsgd/ui/lib/consent-store";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@barrelsgd/ui/lib/browser-cookie", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@barrelsgd/ui/lib/browser-cookie")>();
+  return { writeBrowserCookie: vi.fn(actual.writeBrowserCookie) };
+});
+
+const REGION = { name: "Privacy choices" } as const;
+const SIX_MONTHS_SECONDS = 183 * 24 * 60 * 60;
+
+function signal(name: "globalPrivacyControl" | "doNotTrack", value: unknown) {
+  Object.defineProperty(navigator, name, { value, configurable: true });
+}
+
+function show(privacyHref: string | undefined = "https://barrels.gd/privacy") {
+  return render(
+    <>
+      <main>
+        <p>Content</p>
+        <PrivacyChoicesButton />
+      </main>
+      <ConsentPrompt privacyHref={privacyHref} />
+    </>
+  );
+}
+
+function wait(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
+function reopen() {
+  const link = screen.getByRole("button", { name: "Privacy choices" });
+  link.focus();
+  fireEvent.click(link);
+  return link;
+}
+
+function prompt() {
+  return screen.queryByRole("region", REGION);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  localStorage.clear();
+  writeBrowserCookie(`${CONSENT_COOKIE}=; Max-Age=0; Path=/`);
+  vi.mocked(writeBrowserCookie).mockClear();
+  signal("globalPrivacyControl", false);
+  signal("doNotTrack", null);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("when it asks", () => {
+  it("stays out of the way until the page has been usable for a few seconds", () => {
+    show();
+    expect(screen.getByText("Content")).toBeVisible();
+    expect(prompt()).toBeNull();
+    wait(ASK_AFTER_MS - 1);
+    expect(prompt()).toBeNull();
+    wait(1);
+    expect(prompt()).toBeVisible();
+  });
+
+  it("asks shortly after the first interaction, never under the tap itself", () => {
+    show();
+    fireEvent.pointerDown(document.body);
+    expect(prompt()).toBeNull();
+    wait(ASK_AFTER_INTERACTION_MS - 1);
+    expect(prompt()).toBeNull();
+    wait(1);
+    expect(prompt()).toBeVisible();
+  });
+
+  it.each(["keydown", "scroll"] as const)(
+    "counts %s as an interaction",
+    (name) => {
+      show();
+      fireEvent(window, new Event(name));
+      wait(ASK_AFTER_INTERACTION_MS);
+      expect(prompt()).toBeVisible();
+    }
+  );
+
+  it("does not take focus or block the page when it asks", () => {
+    show();
+    const link = screen.getByRole("button", { name: "Privacy choices" });
+    link.focus();
+    wait(ASK_AFTER_MS);
+    expect(prompt()).toBeVisible();
+    expect(link).toHaveFocus();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(prompt()).not.toHaveAttribute("aria-modal");
+  });
+
+  it("does not ask again once a choice is stored, for six months", () => {
+    const { unmount } = show();
+    wait(ASK_AFTER_MS);
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(prompt()).toBeNull();
+    unmount();
+
+    show();
+    wait(ASK_AFTER_MS);
+    expect(prompt()).toBeNull();
+    cleanup();
+
+    vi.setSystemTime(Date.now() + CONSENT_MAX_AGE_MS);
+    expect(readSavedConsent()).toBeNull();
+    show();
+    wait(ASK_AFTER_MS);
+    expect(prompt()).toBeVisible();
+  });
+
+  it("honours a choice made on another Barrels site (the shared cookie alone)", () => {
+    writeBrowserCookie(
+      `${CONSENT_COOKIE}=${CONSENT_VERSION}.accepted.${Date.now() - 1000}; Path=/`
+    );
+    expect(localStorage.getItem(CONSENT_LOCAL_KEY)).toBeNull();
+    show();
+    wait(ASK_AFTER_MS);
+    expect(prompt()).toBeNull();
+    expect(readConsent()).toBe("accepted");
+  });
+
+  it("closes when the choice arrives from another tab while it is asking", () => {
+    show();
+    wait(ASK_AFTER_MS);
+    expect(prompt()).toBeVisible();
+    localStorage.setItem(
+      CONSENT_LOCAL_KEY,
+      JSON.stringify({
+        value: "declined",
+        expires: Date.now() + CONSENT_MAX_AGE_MS,
+      })
+    );
+    fireEvent(window, new Event("storage"));
+    expect(prompt()).toBeNull();
+  });
+
+  it.each([
+    ["Global Privacy Control", "globalPrivacyControl", true],
+    ["Do Not Track", "doNotTrack", "1"],
+  ] as const)(
+    "treats %s as Decline and does not ask",
+    (_label, name, value) => {
+      signal(name, value);
+      show();
+      fireEvent.pointerDown(document.body);
+      wait(ASK_AFTER_MS);
+      expect(prompt()).toBeNull();
+      expect(readConsent()).toBe("declined");
+      // Nothing was stored on the person's behalf.
+      expect(readSavedConsent()).toBeNull();
+      expect(writeBrowserCookie).not.toHaveBeenCalled();
+    }
+  );
+});
+
+describe("what it shows", () => {
+  it("is one line, two equal buttons and a Details link, with no second layer", () => {
+    show("/privacy");
+    wait(ASK_AFTER_MS);
+    const region = screen.getByRole("region", REGION);
+    expect(region).toHaveTextContent(CONSENT_COPY);
+    expect(CONSENT_COPY).toBe(
+      "We use analytics to see what works and improve Barrels."
+    );
+    const buttons = screen
+      .getAllByRole("button")
+      .filter((button) => region.contains(button));
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "Accept",
+      "Decline",
+    ]);
+    const [accept, decline] = buttons;
+    expect(decline?.className).toBe(accept?.className);
+    expect(accept).toBeEnabled();
+    expect(decline).toBeEnabled();
+    expect(screen.getByRole("link", { name: "Details" })).toHaveAttribute(
+      "href",
+      "/privacy"
+    );
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    // Outside any transformed layout, so `fixed` holds on phones.
+    expect(region.parentElement).toBe(document.body);
+  });
+
+  it("leaves the Details link out on a site with no privacy page yet", () => {
+    render(<ConsentPrompt />);
+    wait(ASK_AFTER_MS);
+    expect(prompt()).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Details" })).toBeNull();
+  });
+
+  it("moves with CSS only and stands still for reduced motion", () => {
+    show();
+    wait(ASK_AFTER_MS);
+    const classes = prompt()?.className ?? "";
+    expect(classes).toContain("transition-");
+    expect(classes).toContain("motion-reduce:transition-none");
+    expect(prompt()).not.toHaveAttribute("style");
+  });
+});
+
+describe("choosing", () => {
+  it("stores Accept in the cookie and the local key, with nothing personal", () => {
+    vi.setSystemTime(new Date("2026-12-05T12:00:00Z"));
+    const now = Date.now();
+    show();
+    wait(ASK_AFTER_MS);
+    const decidedAt = Date.now();
+    expect(decidedAt).toBe(now + ASK_AFTER_MS);
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(prompt()).toBeNull();
+    expect(readConsent()).toBe("accepted");
+    // jsdom is http://localhost: a host-only cookie, without Secure.
+    expect(writeBrowserCookie).toHaveBeenCalledExactlyOnceWith(
+      `${CONSENT_COOKIE}=${CONSENT_VERSION}.accepted.${decidedAt}; Max-Age=${SIX_MONTHS_SECONDS}; Path=/; SameSite=Lax`
+    );
+    expect(document.cookie).toBe(
+      `${CONSENT_COOKIE}=${CONSENT_VERSION}.accepted.${decidedAt}`
+    );
+    expect(
+      JSON.parse(localStorage.getItem(CONSENT_LOCAL_KEY) ?? "null")
+    ).toEqual({ value: "accepted", expires: decidedAt + CONSENT_MAX_AGE_MS });
+    expect(localStorage.length).toBe(1);
+  });
+
+  it("stores Decline the same way", () => {
+    show();
+    wait(ASK_AFTER_MS);
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(readSavedConsent()).toBe("declined");
+    expect(document.cookie).toContain(`${CONSENT_VERSION}.declined.`);
+  });
+
+  it("keeps the choice when storage is blocked, through the cookie", () => {
+    const setItem = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("blocked");
+      });
+    show();
+    wait(ASK_AFTER_MS);
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    setItem.mockRestore();
+    expect(localStorage.getItem(CONSENT_LOCAL_KEY)).toBeNull();
+    expect(readConsent()).toBe("accepted");
+  });
+
+  it("is dismissed with Escape without storing a choice", () => {
+    show();
+    wait(ASK_AFTER_MS);
+    // Escape elsewhere on the page belongs to the page.
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(prompt()).toBeVisible();
+    const accept = screen.getByRole("button", { name: "Accept" });
+    accept.focus();
+    fireEvent.keyDown(accept, { key: "Escape" });
+    expect(prompt()).toBeNull();
+    expect(readSavedConsent()).toBeNull();
+  });
+});
+
+describe("reopening from the footer link", () => {
+  it("opens at once, takes focus, and gives focus back on Close", () => {
+    show();
+    const link = reopen();
+    const region = screen.getByRole("region", REGION);
+    expect(region).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(prompt()).toBeNull();
+    expect(link).toHaveFocus();
+    expect(readSavedConsent()).toBeNull();
+  });
+
+  it("withdraws in one tap and says what the choice was", () => {
+    show();
+    wait(ASK_AFTER_MS);
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    const link = reopen();
+    expect(screen.getByText("You accepted analytics.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(prompt()).toBeNull();
+    expect(readConsent()).toBe("declined");
+    expect(link).toHaveFocus();
+    reopen();
+    expect(screen.getByText("You declined analytics.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(readConsent()).toBe("accepted");
+  });
+
+  it("explains a browser signal and cannot turn it into an Accept", () => {
+    signal("globalPrivacyControl", true);
+    show();
+    reopen();
+    expect(
+      screen.getByText(
+        "Your browser asks sites not to track you, so analytics stays off."
+      )
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Accept" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(readConsent()).toBe("declined");
+  });
+
+  it("uses the label an app gives it", () => {
+    render(<PrivacyChoicesButton>Change my choice</PrivacyChoicesButton>);
+    expect(
+      screen.getByRole("button", { name: "Change my choice" })
+    ).toHaveAttribute("type", "button");
+  });
+});

@@ -1,4 +1,4 @@
-import { CookieSettingsButton } from "@barrelsgd/ui/components/posthog-provider";
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import {
   BARRELS_SUPPORT_EMAIL,
   BARRELS_SUPPORT_HREF,
@@ -43,7 +43,7 @@ export function SiteFooter() {
           >
             Sources and methods
           </Link>
-          <CookieSettingsButton className="inline-flex min-h-11 cursor-pointer items-center underline" />
+          <PrivacyChoicesButton className="inline-flex min-h-11 cursor-pointer items-center underline" />
         </nav>
         <p>
           Elections Grenada is an independent Barrels Grenada project. It is not

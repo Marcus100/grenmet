@@ -45,6 +45,10 @@ Every catalogue entry also carries `audiences` (a non-empty set of `personal`, `
 
 Every public site serves `robots.txt`, `sitemap.xml` and `llms.txt` (llmstxt.org; owner decision 28 Nov 2026: the company is AI-first, so AI crawlers are welcome everywhere). Build them with `lib/seo` (`robotsRules`, `absoluteUrl`, JSON-LD) and `lib/llms-txt` (`llmsText`, `llmsPlain`, `llmsTxtResponse`). Each app's `src/app/llms.txt/route.ts` lists the same pages as its sitemap, with titles and descriptions; business- or author-typed text goes through `llmsPlain`, and an answer built from a list that could not be read is sent with `complete = false` so no cache keeps it. A new public site ships all three.
 
+## Privacy prompt
+
+One prompt for every Barrels app (#2703): `components/consent-prompt` (`ConsentPrompt`, and `PrivacyChoicesButton` for the footer link that reopens it). The rules (cookie format, six-month expiry, which hosts share a choice, browser signals) are pure functions in `lib/consent`; `lib/consent-store` reads and writes the browser. Anything that needs consent gates on `readConsent()` from `lib/consent-store`, never on its own storage. The copy is the issue's one line: do not add a second layer, a third button or unequal Accept and Decline. `lib/browser-cookie` is the only place that assigns `document.cookie`. Component tests run in `apps/web/auth/src/test/consent-prompt.test.tsx` (this package has no browser test environment).
+
 ## App feel stylesheet
 
 `@barrelsgd/ui/styles/app-feel` holds brand-neutral, behaviour-only CSS that makes

@@ -1,4 +1,4 @@
-import { CookieSettingsButton } from "@barrelsgd/ui/components/posthog-provider";
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import { Mail, MapPin, Phone } from "lucide-react";
 import type { Route } from "next";
 import Image from "next/image";
@@ -99,7 +99,7 @@ export function SiteFooter() {
             >
               Privacy
             </Link>
-            <CookieSettingsButton className="cursor-pointer text-left transition-colors hover:text-white" />
+            <PrivacyChoicesButton className="cursor-pointer text-left transition-colors hover:text-white" />
             <Link
               className="transition-colors hover:text-white"
               href="/contact"

@@ -1,4 +1,4 @@
-import { CookieSettingsButton } from "@barrelsgd/ui/components/posthog-provider";
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
@@ -75,9 +75,9 @@ export default function PrivacyPage() {
           ]}
         />
         <p className="mt-3">
-          <CookieSettingsButton className="text-body-base text-gm-blue-ink leading-body-base font-semibold underline">
-            Cookie settings
-          </CookieSettingsButton>
+          <PrivacyChoicesButton className="text-body-base text-gm-blue-ink leading-body-base font-semibold underline">
+            Privacy choices
+          </PrivacyChoicesButton>
         </p>
       </PageSection>
       <PageSection heading="Sharing an update">

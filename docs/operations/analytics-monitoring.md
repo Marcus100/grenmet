@@ -98,9 +98,19 @@ and free quota can be verified; replay/profiling/log ingestion remain disabled.
 ## Public collection
 
 The shared provider serves Elections, GMS, Docs, Signal, MBIA and public Events discovery. It imports the
-existing PostHog SDK only after consent, and loads GA4 only after consent. Acceptance
-and decline have equal button treatment; a "Cookie settings" link in every app footer reopens the choice (no floating button).
-Consent is site-local for 183 days, with browser DNT/GPC taking precedence.
+existing PostHog SDK only after consent, and loads GA4 only after consent.
+
+The question is one shared prompt (#2703, `packages/ui/src/components/consent-prompt.tsx`): one line,
+Accept and Decline at the same size, a Details link, no dialog and no second layer. It is shown after the
+first interaction or a few seconds, on every route of the apps above and on Bookings, Account and sign-in
+(which start no optional collector yet), and needs no analytics key. A "Privacy choices" link in the app
+footer reopens it (no floating button); withdrawing is one tap there.
+The choice lasts 183 days and is stored as a first-party cookie shared by every `*.barrels.gd` site
+(`barrels_consent`; staging sites share `barrels_consent_staging` on `.staging.barrels.gd`; any other host
+keeps a host-only cookie) plus the site's local key as a fallback. The cookie holds the version, the choice
+and the time it was made, nothing else. Browser DNT/GPC count as Decline and are not asked. The rules are
+`packages/ui/src/lib/consent.ts`. The static barrels.gd site and the phone apps still use their own
+handling until their slices of #2703 land.
 Withdrawal stops adapters and removes managed/legacy analytics identifiers.
 No fallback IDs, user identity, arbitrary paths, queries, fragments, search text,
 form values, draft IDs or election predictions are sent. No campaign collection
