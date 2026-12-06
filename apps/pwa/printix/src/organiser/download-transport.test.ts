@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { downloadScanList } from "@/organiser/analytics-api";
 import {
   DOWNLOAD_CEILING_MS,
+  DOWNLOAD_HEADERS_MS,
   DOWNLOAD_IDLE_MS,
 } from "@/organiser/download-transport";
 import { problemMessage, problemOf } from "@/organiser/errors";
@@ -77,6 +78,50 @@ describe("the scan list download timeout", () => {
     const outcome = await done;
     expect(outcome.ok).toBe(true);
     expect(outcome.ok && outcome.value.startsWith(HEADER + ROW)).toBe(true);
+  });
+
+  it("waits for slow headers (70 s), then a steady body succeeds", async () => {
+    let feed: ReturnType<typeof streamedResponse> | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (request: Request) =>
+          new Promise<Response>((resolve) => {
+            setTimeout(() => {
+              feed = streamedResponse(request.signal);
+              resolve(feed.response);
+            }, 70_000);
+          })
+      )
+    );
+    const done = downloadScanList(session, "org-1", "event-1");
+    await vi.advanceTimersByTimeAsync(70_000);
+    feed?.send(HEADER);
+    await vi.advanceTimersByTimeAsync(10_000);
+    feed?.send(ROW + ROW + END);
+    feed?.end();
+    expect(await done).toEqual({ ok: true, value: HEADER + ROW + ROW });
+  });
+
+  it("gives up when no headers arrive by the header limit", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (request: Request) =>
+          new Promise<Response>((_resolve, reject) => {
+            request.signal.addEventListener("abort", () =>
+              reject(request.signal.reason)
+            );
+          })
+      )
+    );
+    const done = downloadScanList(session, "org-1", "event-1");
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_HEADERS_MS - 1000);
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(await done).toEqual({
+      ok: false,
+      problem: { kind: "download-too-slow" },
+    });
   });
 
   it("stops a stalled download with its own message, not No signal", async () => {

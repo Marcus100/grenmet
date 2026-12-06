@@ -13,6 +13,11 @@ type TransportResult = Awaited<ReturnType<Transport>>;
 
 /** Give up when nothing has arrived for this long. */
 export const DOWNLOAD_IDLE_MS = 30_000;
+/**
+ * The wait for the response headers. The server counts the scans first, under a 60 s
+ * database limit, before it sends anything: 60 s plus a margin.
+ */
+export const DOWNLOAD_HEADERS_MS = 90_000;
 /** The server stops an export after 600 s (EXPORT_MAX_SECONDS); never wait longer. */
 export const DOWNLOAD_CEILING_MS = 600_000;
 
@@ -50,7 +55,8 @@ async function readText(
 
 export async function idleTimeoutTransport(
   request: ResolvedRequest,
-  limits: { idleMs: number; ceilingMs: number } = {
+  limits: { headersMs: number; idleMs: number; ceilingMs: number } = {
+    headersMs: DOWNLOAD_HEADERS_MS,
     idleMs: DOWNLOAD_IDLE_MS,
     ceilingMs: DOWNLOAD_CEILING_MS,
   }
@@ -61,7 +67,8 @@ export async function idleTimeoutTransport(
     timedOut = true;
     controller.abort(downloadTimedOut());
   };
-  let idle = setTimeout(stop, limits.idleMs);
+  // Until the headers arrive the wait has its own, longer limit.
+  let idle = setTimeout(stop, limits.headersMs);
   const ceiling = setTimeout(stop, limits.ceilingMs);
   const touch = () => {
     clearTimeout(idle);
