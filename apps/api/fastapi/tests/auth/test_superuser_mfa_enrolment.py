@@ -160,7 +160,7 @@ async def test_enrolling_a_privileged_account_sends_one_alert(db_async, monkeypa
     monkeypatch.setattr(
         devices,
         "schedule_authenticator_added_alert",
-        lambda *, email_to: sent.append(email_to),
+        lambda *, email_to, **_ids: sent.append(email_to),
     )
     user = await make_user(db_async, superuser=True)
     await _activate(db_async, user)
@@ -172,7 +172,7 @@ async def test_enrolling_an_ordinary_account_sends_no_alert(db_async, monkeypatc
     monkeypatch.setattr(
         devices,
         "schedule_authenticator_added_alert",
-        lambda *, email_to: sent.append(email_to),
+        lambda *, email_to, **_ids: sent.append(email_to),
     )
     await _activate(db_async, await make_user(db_async))
     assert sent == []

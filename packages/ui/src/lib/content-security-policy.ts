@@ -85,9 +85,15 @@ interface AppSources {
 
 /**
  * Per-app extra sources, added to the shared baseline. Later apps add one
- * entry. The PostHog ingest hosts are listed only for the signed-in funnel
- * apps (bookings, events, account), which send cookieless funnel events
- * (`funnel-analytics.ts`). Other apps stay without PostHog.
+ * entry. The PostHog ingest hosts are listed for the signed-in funnel apps
+ * (bookings, events, account), which send cookieless funnel events
+ * (`funnel-analytics.ts`), and for the public sites whose consent prompt
+ * starts PostHog from the run-time key after a visitor accepts (events and
+ * signal; #2637). Connect only: the SDK is bundled, never loaded from
+ * PostHog. Other apps stay without PostHog: gms and mbia are GAA's and GMS's
+ * sites and wait for the owner's decision on a separate project and key per
+ * client (ADR-0033, #2672); docs and elections are static exports with no
+ * run-time key.
  */
 export const APP_SOURCES: Record<CspApp, AppSources> = {
   // The static docs site posts its feedback form from the browser to the API.
@@ -99,7 +105,7 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
   },
   signal: {
     script: [...GA_SCRIPT, TURNSTILE],
-    connect: [...GA_CONNECT, TURNSTILE],
+    connect: [...GA_CONNECT, TURNSTILE, ...POSTHOG_INGEST_HOSTS],
     img: GA_IMG,
     frame: [TURNSTILE],
   },
@@ -186,12 +192,12 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     img: [],
     frame: [],
   },
-  // GA4 in production (service-catalogue `events`); no consent-gated PostHog. The
+  // GA4 in production (service-catalogue `events`) and consent-gated PostHog. The
   // Turnstile widget guards the ticket purchase start (#2349) once a site key is
   // set. Event images and avatars are same-origin /files/<id> links that
   // redirect to the object store (UPLOADED_IMAGES); organiser uploads are
   // presigned PUTs to OBJECT_STORE.
-  // Cookieless funnel events to PostHog (connect only; no script loads).
+  // Cookieless funnel events and consent-gated PostHog (connect only; no script loads).
   events: {
     script: [...GA_SCRIPT, TURNSTILE],
     connect: [...GA_CONNECT, TURNSTILE, ...POSTHOG_INGEST_HOSTS, OBJECT_STORE],
@@ -209,10 +215,11 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     frame: ["'self'", "blob:"],
   },
   // GA4 in production (service-catalogue `gms`). Turnstile guards the
-  // newsletter and data-request forms. Click-to-load media embeds (YouTube
-  // no-cookie, Facebook video, SoundCloud) are the only iframes. Unoptimised
-  // images load straight from the CMS on staging (cms-images.ts), so the staging
-  // CMS media host is listed.
+  // newsletter and data-request forms: the widget is a frame, so the host is in
+  // frame-src as well as script-src and connect-src (#2726). The other iframes
+  // are the click-to-load media embeds (YouTube no-cookie, Facebook video,
+  // SoundCloud). Unoptimised images load straight from the CMS on staging
+  // (cms-images.ts), so the staging CMS media host is listed.
   gms: {
     script: [...GA_SCRIPT, TURNSTILE],
     connect: [...GA_CONNECT, TURNSTILE],
@@ -221,6 +228,7 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
       "https://www.youtube-nocookie.com",
       "https://www.facebook.com",
       "https://w.soundcloud.com",
+      TURNSTILE,
     ],
   },
   // Public GMS dashboard, server-rendered. Sentry only.

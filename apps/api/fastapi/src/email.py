@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr
+from enum import Enum
 from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -20,7 +21,15 @@ import resend
 from anyio.lowlevel import RunVar
 from jinja2 import Template
 from jwt.exceptions import InvalidTokenError
-from resend.exceptions import ResendError
+from resend.exceptions import (
+    ApplicationError,
+    InvalidApiKeyError,
+    MissingApiKeyError,
+    MissingRequiredFieldsError,
+    RateLimitError,
+    ResendError,
+    ValidationError,
+)
 
 from src import provider_health
 from src.auth.config import auth_settings
@@ -376,10 +385,19 @@ def send_email(
             params["text"] = text_content
         if reply:
             params["reply_to"] = reply
-        with provider_health.watch(
-            "resend", "send", errors=(ResendError, httpx.HTTPError, OSError)
-        ):
+        try:
             email_id = _resend_send(params, idempotency_key)
+        except (ResendError, httpx.HTTPError, OSError) as exc:
+            if classify_send_failure(exc) is SendFailure.PERMANENT:
+                # Resend refusing one message is the provider working, not
+                # failing: no provider warning, and it ends a failure streak like
+                # a success, because the provider answered (and correctly).
+                # The caller logs the refusal (``email.refused``).
+                provider_health.record_success("resend", "send")
+            else:
+                provider_health.record_failure("resend", "send", exc)
+            raise
+        provider_health.record_success("resend", "send")
         if email_id is None:
             # Treated as sent on the reading that Resend keeps keys only for
             # accepted sends; WARNING so a wrong reading shows up in Sentry Logs.
@@ -442,6 +460,129 @@ def send_email(
 
 class EmailBusyError(RuntimeError):
     """Every send slot stayed busy for ``SEND_SLOT_WAIT_SECONDS``."""
+
+
+# ── Send failures: give up, retry, or fix the configuration ───────────────────
+
+
+class SendFailure(str, Enum):
+    """What a failed send means for whoever owns the retry."""
+
+    #: The provider refused this one message or its recipient and will refuse it
+    #: every time (a bad address, a missing field): fail it once, never retry.
+    #: An allow-list: see ``classify_send_failure``.
+    PERMANENT = "permanent"
+    #: The provider or the network was not ready (timeout, connection error, 429,
+    #: 5xx, every send slot busy), or the failure is unknown: retry as before.
+    RETRYABLE = "retryable"
+    #: Our own setup is wrong (API key, sending domain, From address), or the
+    #: provider refused the request for a reason that is not on the permanent
+    #: allow-list and so may be systemic. It is retried, and it stays at error
+    #: level because someone must notice.
+    CONFIGURATION = "configuration"
+
+
+# Resend ``name`` values that blame our setup, whatever the status code: the API
+# key (401 and 403, and 400 for a malformed one) and our own From address.
+_RESEND_CONFIGURATION_TYPES = frozenset(
+    {
+        "missing_api_key",
+        "invalid_api_key",
+        "invalid_api_Key",
+        "restricted_api_key",
+        "invalid_from_address",
+    }
+)
+# ``name`` values that mean the provider or the path to it failed, whatever the
+# status: the SDK reports its own timeouts and connection errors as
+# ``HttpClientError`` and a non-JSON answer (a proxy's error page) as
+# ``application_error``.
+_RESEND_TRANSIENT_TYPES = frozenset(
+    {
+        "application_error",
+        "internal_server_error",
+        "HttpClientError",
+        "InternalServerError",
+    }
+)
+# Resend ``name`` values, besides the ``ValidationError`` and
+# ``MissingRequiredFieldsError`` classes, that are about this one message.
+_RESEND_MESSAGE_TYPES = frozenset({"invalid_attachment"})
+_HTTP_BAD_REQUEST = 400
+_HTTP_UNPROCESSABLE = 422
+_HTTP_UNAUTHORIZED = 401
+_HTTP_FORBIDDEN = 403
+# 408 timeout, 409 the same idempotency key still in flight, 429 rate or quota.
+_HTTP_RETRYABLE_REFUSALS = frozenset({408, 409, 429})
+_HTTP_CLIENT_ERRORS = range(400, 500)
+
+
+def is_mail_provider_error(error: BaseException) -> bool:
+    """True when ``error``, or an error it was raised from, came from the mail
+    provider (a Resend API answer, or an SMTP reply): its message can quote the
+    recipient address, so log the class only, never the text or a traceback.
+    The one test for this, so callers such as the outbox need not know the SDK."""
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        if isinstance(current, ResendError | smtplib.SMTPException):
+            return True
+        seen.add(id(current))
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def _resend_status(error: ResendError) -> int | None:
+    try:
+        return int(error.code)
+    except TypeError, ValueError:
+        return None
+
+
+def classify_send_failure(error: BaseException) -> SendFailure:
+    """Whether a failed :func:`send_email` can succeed on a retry. The one place
+    that decides: the outbox handlers, the legacy drains and the request-time
+    senders all read it (#2727).
+
+    Permanent is an allow-list of three: a ``ValidationError``
+    (``validation_error``) at 400 or 422, and at 422 only a
+    ``MissingRequiredFieldsError`` (``missing_required_field``) or
+    ``invalid_attachment``. Every other 4xx (404, 405, 413, 451,
+    ``invalid_parameter``, a 400 of the last two, a name or code added later) is a
+    configuration fault: retried and loud, so a systemic refusal can never turn
+    all mail into quiet one-line warnings. Anything that is not a Resend API
+    answer (timeouts, connection errors, EmailBusyError, SMTP, render failures,
+    unknown errors) is retryable, as it always was. Never log or store
+    ``str(error)``: a refusal quotes the address.
+    """
+    if not isinstance(error, ResendError):
+        return SendFailure.RETRYABLE
+    status = _resend_status(error)
+    if (
+        isinstance(error, MissingApiKeyError | InvalidApiKeyError)
+        or error.error_type in _RESEND_CONFIGURATION_TYPES
+        # A 401 or 403 is about who is asking, never about this message: a
+        # ``validation_error`` here is an unverified sending domain or a test key.
+        or status in (_HTTP_UNAUTHORIZED, _HTTP_FORBIDDEN)
+    ):
+        return SendFailure.CONFIGURATION
+    if (
+        isinstance(error, RateLimitError | ApplicationError)
+        or error.error_type in _RESEND_TRANSIENT_TYPES
+        or status in _HTTP_RETRYABLE_REFUSALS
+    ):
+        return SendFailure.RETRYABLE
+    if isinstance(error, ValidationError):
+        if status in (_HTTP_BAD_REQUEST, _HTTP_UNPROCESSABLE):
+            return SendFailure.PERMANENT
+    elif status == _HTTP_UNPROCESSABLE and (
+        isinstance(error, MissingRequiredFieldsError)
+        or error.error_type in _RESEND_MESSAGE_TYPES
+    ):
+        return SendFailure.PERMANENT
+    if status in _HTTP_CLIENT_ERRORS:
+        return SendFailure.CONFIGURATION
+    return SendFailure.RETRYABLE
 
 
 # One limiter per event loop (the API's, the worker's, each test's).

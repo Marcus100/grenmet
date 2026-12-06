@@ -1,4 +1,5 @@
 import "./page-transitions.css";
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import { JsonLd } from "@barrelsgd/ui/components/json-ld";
 import { websiteJsonLd } from "@barrelsgd/ui/lib/seo";
 import {
@@ -116,6 +117,9 @@ export default async function HomePage({
             {BARRELS_SUPPORT_EMAIL}
           </a>
           .
+        </p>
+        <p className="text-sm">
+          <PrivacyChoicesButton className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-4" />
         </p>
       </main>
       <BottomNav showTypes={showTypes} />

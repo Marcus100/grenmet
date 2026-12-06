@@ -117,3 +117,87 @@ async def test_backlog_gauges_overwrite_one_hash(monkeypatch):
     client.hset.side_effect = ConnectionError("down")
     await metrics.record_outbox_backlog(client, "events", dead=0, stale_pending=0)
     await metrics.record_outbox_backlog(None, "events", dead=0, stale_pending=0)
+
+
+def _counting_client(monkeypatch):
+    pipe = MagicMock()
+    pipe.execute = AsyncMock()
+    context = MagicMock()
+    context.__aenter__ = AsyncMock(return_value=pipe)
+    context.__aexit__ = AsyncMock(return_value=False)
+    client = MagicMock()
+    client.pipeline.return_value = context
+    monkeypatch.setattr(metrics, "_client", client)
+    return client, pipe
+
+
+@pytest.mark.asyncio
+async def test_refused_email_counter_is_disabled_by_default(monkeypatch):
+    monkeypatch.setattr(metrics.settings, "ENABLED", False)
+    client, _pipe = _counting_client(monkeypatch)
+    await metrics.record_email_refused("email.send", "ValidationError")
+    client.pipeline.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_refused_email_counter_is_daily_per_source_and_error_class(monkeypatch):
+    monkeypatch.setattr(metrics.settings, "ENABLED", True)
+    monkeypatch.setattr(metrics.settings, "ENVIRONMENT", "production")
+    _client, pipe = _counting_client(monkeypatch)
+    await metrics.record_email_refused("email.send", "ValidationError")
+    key, field, amount = pipe.hincrby.call_args.args
+    assert key.startswith("telemetry:v1:production:email-refused:")
+    assert (field, amount) == ("email.send|ValidationError", 1)
+    pipe.expire.assert_called_once_with(key, 14 * 86400)
+    # Only known sources and class-shaped names make a field: never an address.
+    await metrics.record_email_refused("someone-else", "ValidationError")
+    await metrics.record_email_refused("email.send", "reader@example.com")
+    assert pipe.hincrby.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_refused_email_counter_failure_is_swallowed(monkeypatch):
+    monkeypatch.setattr(metrics.settings, "ENABLED", True)
+    monkeypatch.setattr(metrics.settings, "ENVIRONMENT", "production")
+    client = MagicMock()
+    client.pipeline.side_effect = OSError("redis down")
+    monkeypatch.setattr(metrics, "_client", client)
+    await metrics.record_email_refused("email.deliver", "ValidationError")
+
+
+@pytest.mark.asyncio
+async def test_bulk_refusals_log_one_error_per_window(monkeypatch, caplog):
+    import logging
+
+    metrics.reset_email_refusals()
+    monkeypatch.setattr(metrics.settings, "ENABLED", False)
+    clock = [1000.0]
+    monkeypatch.setattr(metrics.time, "monotonic", lambda: clock[0])
+    burst = metrics.EMAIL_REFUSED_BURST
+
+    async def refuse(row: str) -> None:
+        await metrics.email_refused("email.deliver", "ValidationError", row_id=row)
+
+    def errors() -> int:
+        return len([r for r in caplog.records if r.levelno >= logging.ERROR])
+
+    with caplog.at_level(logging.INFO, logger="src.operational_metrics"):
+        # The same mail reported again is one mail, not a burst.
+        for _ in range(burst + 3):
+            await refuse("row-0")
+        assert errors() == 0
+        for index in range(1, burst):
+            await refuse(f"row-{index}")
+        assert errors() == 1
+        # More refusals inside the window stay quiet: one error says it.
+        for index in range(burst, burst * 3):
+            await refuse(f"row-{index}")
+        assert errors() == 1
+        # Slow refusals never add up: each has left the window before the next.
+        metrics.reset_email_refusals()
+        for index in range(burst * 2):
+            clock[0] += metrics.EMAIL_REFUSED_WINDOW_SECONDS + 1
+            await refuse(f"slow-{index}")
+        assert errors() == 1
+    assert "row-" not in caplog.text
+    metrics.reset_email_refusals()

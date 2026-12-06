@@ -80,6 +80,20 @@ variables only through the app's typed `src/env.ts`. The full reference is
   `apps/web/gaa-admin/src/test/nth.ts`. See `docs/adr/0019-workspace-toolchain-baseline.md`.
 - **Sentry** is wired through `instrumentation.ts` / `instrumentation-client.ts`
   in auth, docs, gaa-admin, gms, mbia, and signal. Do not remove these files.
+  In auth the browser SDK loads after the page is usable (#2718): browser code
+  calls `captureClientException` from `src/lib/client-error-monitor.ts` (built
+  on `@barrelsgd/ui/lib/deferred-error-monitor`), never `@sentry/nextjs`, and
+  errors raised before the SDK loads are buffered and sent once it has. The
+  first-page JavaScript budget for the sign-in page is
+  `apps/web/auth/first-load-js-budget.json`; after a production build,
+  `node scripts/first-load-js.mjs --report` (from `apps/web/auth`) checks it,
+  and the auth Dockerfile runs the same check, so the image build in CI fails
+  on a regression. Bookings follows the same pattern (#2745), with budgets for
+  its home page and business page in `apps/web/bookings/first-load-js-budget.json`;
+  its client components report a caught error with `reportClientError` from the
+  same file. The wiring both apps share is
+  `@barrelsgd/ui/lib/client-error-monitor` (`createClientErrorMonitor`): an app
+  passes its own dynamic import of the SDK and its own `init` options.
 
 ## User-guide screenshots
 

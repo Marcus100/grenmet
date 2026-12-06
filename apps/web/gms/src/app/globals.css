@@ -414,3 +414,31 @@ html:not([data-units="imperial"]) [data-units-only="imperial"],
 html[data-units="imperial"] [data-units-only="metric"] {
   display: none;
 }
+
+/*
+ * The phone menu (components/nav-drawer.tsx) fades in and out in 0.15 s.
+ * Only when the visitor has not asked for reduced motion: otherwise it
+ * appears and goes at once, and the component does not wait for a fade.
+ */
+@keyframes gm-menu-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes gm-menu-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Not when reopened during its fade-out: that would flash. */
+  .gm-menu-sheet[data-state="open"]:not([data-resumed]) {
+    animation: gm-menu-in 150ms ease-out;
+  }
+
+  .gm-menu-sheet[data-state="closed"] {
+    animation: gm-menu-out 150ms ease-out forwards;
+  }
+}

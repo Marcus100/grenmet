@@ -38,6 +38,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
+from src import email as email_module
 from src import operational_metrics
 from src.orm import Base
 from src.utils.datetime import utc_now
@@ -292,8 +293,7 @@ async def drain(
             # Handlers are arbitrary: any failure rolls back and retries.
             logger.error(
                 "Outbox handler failed",
-                extra={"topic": row.topic, "attempts": row.attempts},
-                exc_info=exc,
+                **_failure_log(exc, topic=row.topic, attempts=row.attempts),
             )
             await session.rollback()
             await _record_failure(session, message, exc, moment)
@@ -309,6 +309,16 @@ async def drain(
     return finished
 
 
+def _failure_log(error: Exception, **fields: Any) -> dict[str, Any]:
+    """Keyword arguments for the error log of a failed handler: the traceback,
+    except for a mail provider's error, whose message quotes the recipient
+    address. That one is logged by class only (#2727)."""
+    extra = {**fields, "error_type": type(error).__name__}
+    if email_module.is_mail_provider_error(error):
+        return {"extra": extra}
+    return {"extra": extra, "exc_info": error}
+
+
 async def _run_dead_handler(
     session: AsyncSession, message: OutboxMessage, error: Exception
 ) -> None:
@@ -321,8 +331,7 @@ async def _run_dead_handler(
     except Exception as exc:
         logger.error(
             "Outbox dead handler failed",
-            extra={"outbox_id": str(message.id), "topic": message.topic},
-            exc_info=exc,
+            **_failure_log(exc, outbox_id=str(message.id), topic=message.topic),
         )
 
 

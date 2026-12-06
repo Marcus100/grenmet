@@ -450,7 +450,7 @@ Guidelines to this lane:
 - **Targets:** ≥24px everywhere, ≥44px for primary touch targets.
 - **Non-text contrast:** controls whose boundary identifies them (inputs, checkboxes) need ≥3:1. `--input` resolves to `--gm-border-input` (3.56:1) in every GMS brand layer — never draw a control's outline with `--gm-border`.
 - **Colour is never the only signal:** pair with text or an icon (see Warning Pattern Checklist in `docs/design-system.md`).
-- **Motion:** only to show cause and effect; honour `prefers-reduced-motion` (the app's `MotionProvider` does); animate `opacity`/`transform` only; never `transition-all`.
+- **Motion:** only to show cause and effect; honour `prefers-reduced-motion` (CSS only: `motion-safe:`/`motion-reduce:` or a `prefers-reduced-motion` media query; the app loads no animation library); animate `opacity`/`transform` only; never `transition-all`.
 - **Forms:** visible labels, errors beside the field, focus the first error on submit, correct `type`/`inputmode`/`autocomplete`, never block paste, 16px inputs on mobile.
 - **Content:** plain language, sentence case, active voice, numerals for counts, `…` not `...`, times with a zone ("06:00 AST"), locale-aware dates.
 

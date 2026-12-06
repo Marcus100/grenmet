@@ -1,3 +1,4 @@
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import { MAIN_CONTENT_ID } from "@barrelsgd/ui/components/ui/skip-link";
 import {
   BARRELS_SUPPORT_EMAIL,
@@ -65,6 +66,9 @@ export function AuthShell({ children, sidebar, wide = false }: AuthShellProps) {
                 {BARRELS_SUPPORT_EMAIL}
               </a>
               .
+            </p>
+            <p className="text-muted-foreground text-center text-sm">
+              <PrivacyChoicesButton className="min-h-11 cursor-pointer underline underline-offset-4" />
             </p>
           </div>
         </main>

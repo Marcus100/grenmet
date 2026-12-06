@@ -524,6 +524,7 @@ const {
   FEATURED,
   NOTIFY_HREF,
   SELF_ID,
+  SHELVES,
   assertStoreCatalogue,
   launcherTiles,
   loadCatalogue,
@@ -543,9 +544,9 @@ const NO_LIVE_ERROR = /no live apps/u;
 const FEATURED_ERROR = /featured app/u;
 const HTTPS_ERROR = /not https/u;
 const ROW_LINK =
-  /<a class="button-link app-action" href="([^"]+)">(Open|Get)</u;
+  /<a class="button-link app-action" href="([^"]+)">(Open|Install)</u;
 
-test("every live app is a row that opens its own address (Get for a phone app)", () => {
+test("every live app is a row that opens its own address (Install for a phone app)", () => {
   const html = read("index.html");
   const rows = new Map(
     [...html.matchAll(LIVE_ROW)].map(([row, id]) => [id, row])
@@ -560,11 +561,15 @@ test("every live app is a row that opens its own address (Get for a phone app)",
       continue;
     }
     assert.equal(href, app.url, `${app.id} links its url`);
-    assert.equal(verb, app.kind === "pwa" ? "Get" : "Open", `${app.id} verb`);
+    assert.equal(
+      verb,
+      app.kind === "pwa" ? "Install" : "Open",
+      `${app.id} verb`
+    );
   }
   assert.ok(
-    rows.get("printix").includes(">Get<"),
-    "Printix, a phone app, says Get"
+    rows.get("printix").includes(">Install<"),
+    "Printix, a phone app, says Install"
   );
   assert.ok(!rows.has(SELF_ID), "the store does not list itself");
 });
@@ -946,12 +951,54 @@ test("empty sections stay on the page with a plain message", () => {
     { apps: [], categories: appCatalogue.categories },
     {}
   );
-  for (const heading of ["Featured", "Available now", "Coming soon"])
+  for (const heading of [
+    "Featured",
+    "For you",
+    "For your business",
+    "Available now",
+    "Coming soon",
+  ])
     assert.ok(empty.includes(`>${heading}</h2>`), `${heading} kept`);
-  assert.equal((empty.match(new RegExp(EMPTY_MESSAGE, "gu")) ?? []).length, 3);
-  // A category with no live apps keeps its heading in the built page.
+  // Every section of the store shows its empty message: featured, the two
+  // shelves and the two listings.
+  assert.equal(
+    (empty.match(new RegExp(EMPTY_MESSAGE, "gu")) ?? []).length,
+    5,
+    "five empty sections, each with its message"
+  );
+  // A category with no live apps is one honest line that names it (#2746),
+  // and stays on the page.
   const html = read("index.html");
-  assert.ok(html.includes(`<p class="empty">${EMPTY_MESSAGE}</p>`));
+  assert.ok(
+    html.includes(`<p class="empty-categories">${EMPTY_MESSAGE}: `),
+    "the empty categories line is on the page"
+  );
+  assert.ok(
+    html.includes(
+      '<span class="empty-category" data-category="health" id="available-health">Health</span>'
+    ),
+    "Health is named, with its nav target"
+  );
+  assert.ok(
+    !html.includes('<h3 id="available-health">'),
+    "no heading and gap for an empty category"
+  );
+});
+
+// The empty-category line for a catalogue with nothing in one category, so the
+// line names exactly the categories with no apps.
+test("the empty-category line names every empty category and no filled one", () => {
+  // Within Available now: the listing that the nav's category links point at.
+  const section = sectionOf(read("index.html"), "available");
+  const line = section.match(EMPTY_CATEGORY_LINE)?.[0];
+  assert.ok(line, "the line exists");
+  const named = [...line.matchAll(DATA_CATEGORY)].map(([, id]) => id);
+  const filled = new Set(
+    [...section.matchAll(GROUP_CATEGORY)].map(([, id]) => id)
+  );
+  for (const id of named) assert.ok(!filled.has(id), `${id} has no apps`);
+  for (const { id } of appCatalogue.categories)
+    assert.ok(named.includes(id) || filled.has(id), `${id} is shown`);
 });
 
 test("tile colours are read from the launcher, not silently neutral", () => {
@@ -999,14 +1046,366 @@ test("the build refuses a catalogue with no live apps, no featured app or a non-
 
 test("search hides unmatched groups and says when a section has no match", () => {
   const html = read("index.html");
+  // Every store section (featured, the shelves, the two listings) has its line.
   assert.equal(
     (html.match(/<p class="no-match" hidden>No apps match<\/p>/gu) ?? [])
       .length,
-    2
+    (html.match(/data-store-section="/gu) ?? []).length,
+    "each store section has a no-match line"
   );
   const script = read("store.mjs");
   assert.ok(script.includes("group.hidden"), "groups hide during a search");
   assert.ok(script.includes('".no-match"'), "no-match line toggles");
+});
+
+// The store home (#2701): a featured strip, shelves, the listing and the nav.
+// Each block is read from the built page by its section id.
+const sectionOf = (html, id) => {
+  const found = html.match(
+    new RegExp(`<section[^>]*\\bid="${id}"[\\s\\S]*?</section>`, "u")
+  );
+  assert.ok(found, `section #${id} is on the page`);
+  return found[0];
+};
+const idsIn = (text, pattern) =>
+  [...text.matchAll(pattern)].map(([, id]) => id);
+const CARD_APP_ID = /<article class="featured-card" data-app-id="([\w-]+)"/gu;
+const SHELF_APP_ID = /<li class="shelf-item" data-app-id="([\w-]+)"/gu;
+const ANY_APP_ID = /data-app-id="([\w-]+)"/gu;
+const NAV_TARGET = /<a href="#([\w-]+)"/gu;
+const PUBLIC_GUIDES_SHELF_TILE =
+  /<li class="shelf-item" data-app-id="public-guides"[\s\S]*?<\/li>/u;
+const STORE_NAV = /<nav aria-label="Store sections"[\s\S]*?<\/nav>/u;
+const LIVE_APPS = storeApps.filter((app) => app.status === "live");
+
+test("every catalogue app appears exactly once in the main listing", () => {
+  const html = read("index.html");
+  const listing = sectionOf(html, "available") + sectionOf(html, "coming-soon");
+  const listed = idsIn(listing, ANY_APP_ID);
+  const expected = [...LIVE_APPS, ...SOON_APPS].map((app) => app.id);
+  assert.equal(listed.length, expected.length, "one entry per app");
+  assert.deepEqual([...listed].sort(), [...expected].sort());
+  assert.ok(!listed.includes(SELF_ID), "the store does not list itself");
+});
+
+test("the featured strip holds each live app with an address once, weather first", () => {
+  const featured = idsIn(
+    sectionOf(read("index.html"), "featured"),
+    CARD_APP_ID
+  );
+  const expected = LIVE_APPS.filter((app) => app.url).map((app) => app.id);
+  assert.equal(featured[0], FEATURED.id, "the weather service leads");
+  assert.equal(new Set(featured).size, featured.length, "no app twice");
+  assert.deepEqual([...featured].sort(), [...expected].sort());
+});
+
+test("each shelf lists exactly the live apps it names, once", () => {
+  const html = read("index.html");
+  assert.equal(
+    SHELVES.length,
+    2,
+    "For you and For your business (the weather shelf was dropped, #2746)"
+  );
+  for (const shelf of SHELVES) {
+    const listed = idsIn(sectionOf(html, shelf.id), SHELF_APP_ID);
+    const expected = LIVE_APPS.filter(shelf.pick).map((app) => app.id);
+    assert.equal(new Set(listed).size, listed.length, `${shelf.id} once each`);
+    assert.deepEqual([...listed].sort(), [...expected].sort(), shelf.id);
+  }
+});
+
+test("an app with no address shows no action on its shelf", () => {
+  const html = read("index.html");
+  const tile = html.match(PUBLIC_GUIDES_SHELF_TILE)?.[0];
+  assert.ok(tile, "public guides is on the weather shelf");
+  assert.ok(!tile.includes("href="), "no guessed link");
+  assert.ok(tile.includes("shelf-static"), "drawn as text, not a link");
+});
+
+test("an empty shelf shows its empty state and no tiles", () => {
+  const withoutBusiness = {
+    apps: appCatalogue.apps.filter(
+      (app) => !app.audiences.includes("business")
+    ),
+    categories: appCatalogue.categories,
+  };
+  const shelf = sectionOf(renderStore(withoutBusiness, {}), SHELVES[1].id);
+  assert.ok(shelf.includes(`<p class="empty">${EMPTY_MESSAGE}</p>`));
+  assert.ok(!shelf.includes("shelf-item"), "no tiles when there are none");
+});
+
+test("the store nav links every section and every category to a place on the page", () => {
+  const html = read("index.html");
+  const nav = html.match(STORE_NAV)?.[0];
+  assert.ok(nav, "the nav is on the page");
+  const targets = idsIn(nav, NAV_TARGET);
+  const anchors = new Set(idsIn(html, ELEMENT_ID));
+  for (const id of targets)
+    assert.ok(anchors.has(id), `#${id} exists on the page`);
+  for (const { id } of appCatalogue.categories)
+    assert.ok(targets.includes(`available-${id}`), `${id} is in the nav`);
+  for (const id of ["featured", "for-you", "available", "coming-soon"])
+    assert.ok(targets.includes(id), `${id} section is in the nav`);
+});
+
+test("the store script hijacks no keys or wheel and does not auto-advance", () => {
+  const script = read("store.mjs");
+  assert.ok(script.includes("prefers-reduced-motion"), "reduced motion");
+  for (const hijack of ["wheel", "keydown", "preventDefault", "setInterval"])
+    assert.ok(!script.includes(hijack), `no ${hijack}`);
+});
+
+test("the featured strip, the shelves and the nav scroll sideways inside themselves", () => {
+  const rules = cssRules(read("style.css"));
+  for (const selector of [".strip", ".shelf", ".store-nav"]) {
+    assert.equal(
+      declarations(rules, selector)["overflow-x"],
+      "auto",
+      `${selector} scrolls inside itself`
+    );
+    // A positioned row clips its hidden children, so they cannot widen the page
+    // (the 390 px check found a headline placed 2799 px to the right).
+    assert.equal(
+      declarations(rules, selector).position,
+      "relative",
+      `${selector} contains its absolutely placed children`
+    );
+  }
+  assert.equal(
+    declarations(rules, ".strip-item > .featured-card").position,
+    "relative",
+    "a featured card holds its hidden headline"
+  );
+  assert.ok(
+    read("style.css").includes(".shelf-lg-8 {"),
+    "desktop shelves have a grid for every column count"
+  );
+});
+
+// Round 2 of the store review (#2746): the strip's end states, the skip link,
+// the shelf tile names, the nav's dead ends, the count-based grids and the
+// Coming soon slots. Pure rules are tested directly; the rendered page is
+// checked against its markup and CSS here, and at 390 by 844 by a browser run.
+// Patterns for the round 2 store tests (#2746), at module level for the linter.
+const EMPTY_CATEGORY_LINE = /<p class="empty-categories">[\s\S]*?<\/p>/u;
+const DATA_CATEGORY = /data-category="([\w-]+)"/gu;
+const GROUP_CATEGORY = /<div class="store-group" data-category="([\w-]+)"/gu;
+const SHELF_NAME = /<span class="shelf-name">([^<]+)<\/span>/u;
+const DESCRIBED_BY_ID = /aria-describedby="([\w-]+)"/u;
+const SHELF_GRID = /<ul class="shelf shelf-md-\d+ shelf-lg-(\d+)"/gu;
+const SOON_CARD_ID = /<li class="soon-card" data-app-id="([\w-]+)"/gu;
+const RAIL_HEIGHT = /calc\(100vh - 2rem\)/u;
+const SHELF_TILE =
+  /<span aria-hidden="true" class="app-tile[^"]*"><svg[\s\S]*?<\/svg><\/span>/u;
+const SHELF_LINK =
+  /<a class="shelf-link" href="[^"]+"([^>]*)>([\s\S]*?)<\/a>/gu;
+
+test("the strip state is refreshed after every search change, including clearing", () => {
+  const script = read("store.mjs");
+  assert.ok(script.includes("let refreshStrip"), "the strip refresh is shared");
+  assert.ok(
+    script.includes("const shown = filterStore(query);\n    refreshStrip();"),
+    "a search change refreshes the strip, and clearing the search is the same path"
+  );
+});
+
+test("the Featured head wraps rather than overflowing at 320 px", () => {
+  const rules = cssRules(read("style.css"));
+  assert.equal(declarations(rules, ".section-head")["flex-wrap"], "wrap");
+});
+
+test("the featured strip's Previous and Next are named, disabled at an end and hidden without overflow", () => {
+  const script = read("store.mjs");
+  for (const phrase of [
+    "Previous featured app",
+    "Next featured app",
+    "scrollend",
+    "previous.setAttribute",
+    "next.setAttribute",
+    "aria-disabled",
+    "controls.hidden",
+  ])
+    assert.ok(script.includes(phrase), `the script names or sets ${phrase}`);
+});
+
+test("a strip end keeps keyboard focus: aria-disabled, and the click does nothing", () => {
+  const script = read("store.mjs");
+  assert.ok(
+    !script.includes("previous.disabled"),
+    "no native disabled, which drops focus"
+  );
+  assert.ok(
+    script.includes('getAttribute("aria-disabled") !== "true"'),
+    "a click at an end is ignored"
+  );
+  assert.ok(
+    read("style.css").includes('.strip-controls button[aria-disabled="true"]'),
+    "an end looks disabled"
+  );
+});
+
+test("an opened Notify me form scrolls into view, with reduced motion respected, and widens its card without :has()", () => {
+  const forms = read("forms.mjs");
+  assert.ok(
+    forms.includes("form.scrollIntoView"),
+    "the form is brought into view"
+  );
+  assert.ok(
+    forms.includes('reducedMotion.matches ? "auto" : "smooth"'),
+    "reduced motion jumps"
+  );
+  assert.ok(
+    forms.includes('classList.toggle("is-open", open)'),
+    "the open class follows the toggle"
+  );
+  assert.ok(
+    read("style.css").includes(".soon-card.is-open {"),
+    "the class widens the card"
+  );
+});
+
+test("a skip link goes past the store nav to the store content, which stays visible while filtering", () => {
+  const html = read("index.html");
+  assert.ok(
+    html.includes('<a class="skip-link store-skip" href="#store-content">'),
+    "the skip link is there"
+  );
+  assert.ok(
+    html.indexOf('href="#store-content"') <
+      html.indexOf('<nav aria-label="Store sections"'),
+    "the skip link comes before the nav"
+  );
+  assert.equal(
+    (html.match(/id="store-content"/gu) ?? []).length,
+    1,
+    "the target is unique"
+  );
+  // A focusable container, not a card: a search cannot hide it.
+  assert.ok(
+    html.includes('id="store-content" tabindex="-1"'),
+    "it takes programmatic focus"
+  );
+  assert.ok(
+    !html.includes('id="first-featured-app"'),
+    "no card is the target any more"
+  );
+});
+
+test("each shelf tile's link is named by the app name, with its one line described by", () => {
+  const html = read("index.html");
+  const LINK = SHELF_LINK;
+  let checked = 0;
+  for (const [, attributes, inner] of html.matchAll(LINK)) {
+    const name = inner.match(SHELF_NAME)?.[1];
+    assert.ok(name, "the link holds the app name");
+    // The link holds the tile (aria-hidden) and the name, and nothing else.
+    assert.equal(
+      inner.replace(SHELF_TILE, "").trim(),
+      `<span class="shelf-name">${name}</span>`,
+      `${name} is the whole link name`
+    );
+    checked += 1;
+    if (attributes.includes("aria-describedby")) {
+      const id = attributes.match(DESCRIBED_BY_ID)?.[1];
+      assert.ok(html.includes(`id="${id}"`), `${name} line exists`);
+    }
+  }
+  assert.ok(checked >= 10, "the shelves have their links");
+});
+
+test("a category link the search hides is disabled, and the script restores it", () => {
+  const script = read("store.mjs");
+  for (const phrase of [
+    "dataset.href",
+    "aria-disabled",
+    'removeAttribute("href")',
+    "navGroup",
+  ])
+    assert.ok(script.includes(phrase), `the script handles ${phrase}`);
+  const html = read("index.html");
+  assert.equal(
+    (html.match(/data-nav-group="/gu) ?? []).length,
+    appCatalogue.categories.length,
+    "every category link says which group it opens"
+  );
+});
+
+test("shelf grids are sized to their own count, and Coming soon tiles fill the row by width", () => {
+  const html = read("index.html");
+  const css = read("style.css");
+  for (const [, n] of html.matchAll(SHELF_GRID))
+    assert.ok(css.includes(`.shelf-lg-${n} {`), `CSS defines shelf-lg-${n}`);
+  assert.ok(
+    css.includes(
+      "grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));"
+    ),
+    "Coming soon tiles fit the available width"
+  );
+  assert.ok(
+    !html.includes("soon-sm-"),
+    "no fixed Coming soon column count is left"
+  );
+  assert.ok(
+    css.includes(".soon-card {\n  padding: var(--line-height-caption);"),
+    "tiles keep room for Notify me"
+  );
+});
+
+test("shelfColumns fills every row: the largest count that divides the tiles, never a stacked column", async () => {
+  const { shelfColumns } = await import("./store.build.mjs");
+  assert.equal(shelfColumns(10, 8), 5, "ten tiles at 8 across: 5 and 5");
+  assert.equal(shelfColumns(5, 8), 5, "five tiles fill one row");
+  assert.equal(shelfColumns(7, 6), 6, "seven tiles at 6 across: 6 and 1");
+  assert.equal(shelfColumns(6, 4), 3, "six tiles at 4 across: 3 and 3");
+  assert.equal(shelfColumns(1, 2), 1, "one tile is one column");
+  assert.equal(shelfColumns(3, 2), 2, "three tiles at 2 across never stack");
+});
+
+test("a Coming soon form stays in its card, and an open card takes a full row", () => {
+  // The Notify me form is inside its own card (the Notify me tests read it
+  // there). The card spans the row while its form is open (#2746 review).
+  const section = sectionOf(read("index.html"), "coming-soon");
+  const cards = [...section.matchAll(SOON_CARD_ID)].map(([, id]) => id);
+  assert.ok(cards.length >= 20, "the Coming soon cards are on the page");
+  for (const id of cards) {
+    const start = section.indexOf(`<li class="soon-card" data-app-id="${id}"`);
+    const end = section.indexOf("</li>", start);
+    assert.ok(
+      section.slice(start, end).includes(`data-notify-form="${id}"`),
+      `${id} form is in its card`
+    );
+  }
+  assert.ok(
+    read("style.css").includes(".soon-card:has(.notify-form:not([hidden])) {"),
+    "an open card takes a full row"
+  );
+});
+
+test("the rail scrolls inside a short window and the phone lead line is dropped", () => {
+  const rules = cssRules(read("style.css"));
+  const desktop = mediaRules(rules, "(min-width: 64rem)");
+  const rail = declarations(desktop, ".store-nav");
+  assert.match(
+    rail["max-height"],
+    RAIL_HEIGHT,
+    "the rail is no taller than the window"
+  );
+  assert.equal(rail["overflow-y"], "auto", "its links scroll inside it");
+  const phone = mediaRules(rules, "not all and (min-width: 40rem)");
+  assert.equal(
+    declarations(phone, ".store-page .hero > .lead").display,
+    "none",
+    "the lead line is hidden below 40rem"
+  );
+  assert.equal(
+    declarations(phone, ".store-page .hero > .eyebrow").display,
+    "none",
+    "the eyebrow is hidden below 40rem, so the first card rises"
+  );
+  assert.ok(
+    read("style.css").includes(".store-skip:not(:focus) {"),
+    "the skip link is off screen until it is focused"
+  );
 });
 
 test("old products address redirects to the store home", () => {
@@ -2000,11 +2399,17 @@ function cssRules(css) {
   }
   return rules;
 }
-// Every declaration of the rules with exactly this selector, as one object.
+// The parts of a selector list, each tidied: ".a,\n.b" gives [".a", ".b"].
+const selectorParts = (text) => tidy(text).split(",").map(tidy);
+// Every declaration of the rules that name this selector (or selector list),
+// as one object. A rule grouped with other selectors still counts, and the
+// order of the parts and the line breaks do not matter (#2694 review).
 function declarations(rules, selector) {
   const found = {};
+  const wanted = selectorParts(selector);
   for (const rule of rules) {
-    if (rule.selector !== tidy(selector)) continue;
+    const named = selectorParts(rule.selector);
+    if (!wanted.every((part) => named.includes(part))) continue;
     for (const line of rule.body.split(";")) {
       const colon = line.indexOf(":");
       if (colon > 0)

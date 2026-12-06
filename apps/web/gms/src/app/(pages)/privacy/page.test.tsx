@@ -23,6 +23,6 @@ it("says what each sign-up, the data request and analytics keep", () => {
 it("offers the cookie settings from the analytics section", () => {
   render(<PrivacyPage />);
   expect(
-    screen.getByRole("button", { name: "Cookie settings" })
+    screen.getByRole("button", { name: "Privacy choices" })
   ).toBeInTheDocument();
 });

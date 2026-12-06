@@ -1,3 +1,4 @@
+import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import { ChevronLeft } from "@barrelsgd/ui/lib/icons";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -21,6 +22,9 @@ function FooterLinks({ className }: { readonly className?: string }) {
             </a>
           </li>
         ))}
+        <li>
+          <PrivacyChoicesButton className="inline-flex min-h-11 cursor-pointer items-center underline-offset-4 hover:underline" />
+        </li>
       </ul>
     </nav>
   );

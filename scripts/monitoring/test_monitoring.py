@@ -102,6 +102,42 @@ class MonitoringTests(unittest.TestCase):
         sent = opener.open.call_args.args[0]
         self.assertTrue(sent.get_header("Authorization").startswith("Basic "))
 
+    def test_staging_edge_credential_never_reaches_a_pages_host(self):
+        # Shop Keeper and Salesbus have staging hosts on Cloudflare Pages, which
+        # the staging Traefik does not serve and which ask for no credential.
+        services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}
+        with patch.dict(os.environ, {"STAGING_PROBE_CREDENTIALS": "probe:secret"}):
+            for app in ("shopkeeper", "salesbus"):
+                self.assertEqual(services[app]["platform"], "cloudflare-pages")
+                self.assertNotIn(
+                    "Authorization", request_headers(services[app], "staging")
+                )
+            # The same once the host is live and the check is really sent.
+            live = json.loads(json.dumps(services["shopkeeper"]))
+            live["environments"]["staging"]["deployment"] = "unverified"
+            opener = Mock()
+            opener.open.side_effect = OSError
+            check(live, "staging", opener)
+        sent = opener.open.call_args.args[0]
+        self.assertEqual(sent.full_url, "https://shopkeeper.staging.barrels.gd/")
+        self.assertIsNone(sent.get_header("Authorization"))
+
+    def test_pages_apps_that_are_not_live_are_listed_and_never_requested(self):
+        services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}
+        for app in ("shopkeeper", "salesbus"):
+            for environment, domain in (
+                ("staging", "staging.barrels.gd"),
+                ("production", "barrels.gd"),
+            ):
+                entry = services[app]["environments"][environment]
+                self.assertEqual(entry["origin"], f"https://{app}.{domain}")
+                if entry["deployment"] != "pending":
+                    continue  # switched on after launch (issue #2697)
+                opener = Mock()
+                result = check(services[app], environment, opener)
+                self.assertEqual(result["status"], "pending")
+                opener.open.assert_not_called()
+
     def test_synthetic_alert_stays_open_until_manual_recovery(self):
         api = Mock(return_value={"data": {"id": "123"}})
         report = exercise("staging", api)

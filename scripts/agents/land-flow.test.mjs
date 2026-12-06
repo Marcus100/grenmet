@@ -1,0 +1,564 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  ciRound,
+  cleanWorktree,
+  EXIT,
+  failedHeads,
+  failureLines,
+  parseArgs,
+  reviewRounds,
+  run,
+  waitForCi,
+  waitForDev,
+} from "./land-flow.mjs";
+
+const NEEDS_NUMBER = /number is needed/u;
+const POSITIVE = /positive/u;
+const REPO_RULE = /owner\/name/u;
+const UNEXPECTED = /unexpected/u;
+const SUMMARY =
+  /^LAND-SUMMARY pr=7 head=a{40} ci_rounds=0 review_rounds=0 wall=\d+s outcome=merged$/u;
+const MAIN_CHECKOUT = /main checkout/u;
+const NOT_EMPTY = /not empty/u;
+const REPO = "Marcus100/grenmet";
+const HEAD = "a".repeat(40);
+const H1 = "1".repeat(40);
+const H2 = "2".repeat(40);
+const MERGE_SHA = "c".repeat(40);
+const RUN_LINK = `https://github.com/${REPO}/actions/runs/555/job/9`;
+const ORDINARY = "apps/web/gms/src/app/page.tsx";
+
+const ME = "land-bot";
+const TRUST = { commits: new Set([H1, H2, HEAD]), login: ME };
+const marker = (head, login = ME) => ({
+  user: { login },
+  body: `CI failed.\n<!-- land-flow:ci-failed head=${head} -->`,
+});
+const ok = (value) => ({
+  status: 0,
+  stderr: "",
+  stdout: typeof value === "string" ? value : JSON.stringify(value),
+});
+const check = (name, bucket) => ({
+  bucket,
+  link: RUN_LINK,
+  name,
+  state: bucket.toUpperCase(),
+  workflow: "CI",
+});
+const GREEN = [check("CI Success", "pass"), check("Build Web Apps", "pass")];
+const RED = [check("CI Success", "fail"), check("Build Web Apps", "pass")];
+const PENDING = [check("CI Success", "pending")];
+const LOG =
+  "API tests\tRun pytest\t2026-12-05T10:00:00.1Z tests/a.py::test_x FAILED\n" +
+  "API tests\tRun pytest\t2026-12-05T10:00:01.1Z collecting ...\n" +
+  "API tests\tRun pytest\t2026-12-05T10:00:02.1Z E   AssertionError: 1 != 2\n";
+
+function pull(overrides = {}) {
+  return {
+    baseRefName: "dev",
+    body: "Summary",
+    changedFiles: 1,
+    headRefOid: HEAD,
+    isDraft: false,
+    labels: [{ name: "risk:standard" }],
+    mergeStateStatus: "CLEAN",
+    number: 7,
+    state: "OPEN",
+    title: "t",
+    ...overrides,
+  };
+}
+
+function fakeGh({
+  pr = pull(),
+  checks = [GREEN],
+  issueComments = [],
+  alerts = [],
+  devRuns = [
+    [{ conclusion: "success", databaseId: 1, name: "CI", status: "completed" }],
+  ],
+  inline = [],
+  commits = [HEAD, H1, H2],
+  commentFails = false,
+  userFails = false,
+  secondHead,
+} = {}) {
+  const calls = [];
+  const counters = { checks: 0, dev: 0 };
+  const gh = (args) => {
+    calls.push(args);
+    const [group, action] = args;
+    if (group === "pr" && action === "view") {
+      if (args.includes("mergeCommit"))
+        return ok({ mergeCommit: { oid: MERGE_SHA } });
+      counters.views = (counters.views ?? 0) + 1;
+      return ok(
+        counters.views >= 2 && secondHead
+          ? { ...pr, headRefOid: secondHead }
+          : pr
+      );
+    }
+    if (group === "pr" && action === "checks") {
+      const list = checks[Math.min(counters.checks++, checks.length - 1)];
+      return ok(list);
+    }
+    if (group === "pr" && action === "comment")
+      return commentFails ? { status: 1, stderr: "403", stdout: "" } : ok("");
+    if (group === "api" && action === "user")
+      return userFails
+        ? { status: 1, stderr: "x", stdout: "" }
+        : ok({ login: ME });
+    if (group === "api" && action.includes("/commits"))
+      return ok([commits.map((sha) => ({ sha }))]);
+    if (group === "run" && action === "view") return ok(LOG);
+    if (group === "run" && action === "list")
+      return ok(devRuns[Math.min(counters.dev++, devRuns.length - 1)]);
+    if (group === "api" && action.includes("/issues/"))
+      return ok([issueComments]);
+    if (
+      group === "api" &&
+      action.includes("/pulls/") &&
+      action.includes("/comments")
+    )
+      return ok([inline]);
+    if (group === "api" && action.includes("code-scanning"))
+      return alerts === null
+        ? { status: 1, stderr: "403", stdout: "" }
+        : ok(alerts);
+    if (group === "api" && action.endsWith("/files"))
+      return ok([[{ filename: ORDINARY, status: "modified" }]]);
+    if (group === "api" && args.includes(".changed_files")) return ok("1");
+    return { status: 1, stderr: `unexpected gh ${args.join(" ")}`, stdout: "" };
+  };
+  return { calls, gh };
+}
+
+function harness(overrides = {}, { land, cleaner } = {}) {
+  const fake = fakeGh(overrides);
+  const out = [];
+  let clock = 0;
+  const landCalls = [];
+  const code = (argv) =>
+    run(argv, {
+      clean: cleaner ?? (() => ({ removed: ["node_modules"], why: "" })),
+      gh: fake.gh,
+      land:
+        land ??
+        ((args, deps) => {
+          landCalls.push(args);
+          deps.log(
+            "Verdict\nGate: PASS (review-gate exit 0)\nMERGED 2026-12-05T18:00:00Z"
+          );
+          return EXIT.READY;
+        }),
+      log: (text) => out.push(text),
+      now: () => clock,
+      wait: (ms) => {
+        clock += ms;
+      },
+    });
+  return { ...fake, code, landCalls, out };
+}
+
+const has = (out, text) => out.some((line) => line.includes(text));
+const merges = (calls) =>
+  calls.filter((c) => c[0] === "pr" && c[1] === "merge");
+
+test("parseArgs reads the flags and rejects bad input", () => {
+  const options = parseArgs([
+    "7",
+    "--dry-run",
+    "--no-clean",
+    "--wait-minutes",
+    "3",
+  ]);
+  assert.equal(options.number, 7);
+  assert.equal(options.dryRun, true);
+  assert.equal(options.clean, false);
+  assert.equal(options.waitMinutes, 3);
+  assert.throws(() => parseArgs([]), NEEDS_NUMBER);
+  assert.throws(() => parseArgs(["7", "--wait-minutes", "0"]), POSITIVE);
+  assert.throws(() => parseArgs(["7", "--repo", "bad"]), REPO_RULE);
+  assert.throws(() => parseArgs(["7", "x"]), UNEXPECTED);
+});
+
+test("waitForCi polls in bounded foreground steps then passes", () => {
+  const { gh } = fakeGh({ checks: [PENDING, PENDING, GREEN] });
+  let clock = 0;
+  const waits = [];
+  const result = waitForCi(
+    gh,
+    { number: 7, pollSeconds: 30, repo: REPO, waitMinutes: 5 },
+    {
+      now: () => clock,
+      wait: (ms) => {
+        waits.push(ms);
+        clock += ms;
+      },
+    }
+  );
+  assert.equal(result.outcome, "pass");
+  assert.deepEqual(waits, [30_000, 30_000]);
+});
+
+test("waitForCi gives up at the deadline", () => {
+  const { gh } = fakeGh({ checks: [PENDING] });
+  let clock = 0;
+  const result = waitForCi(
+    gh,
+    { number: 7, pollSeconds: 60, repo: REPO, waitMinutes: 2 },
+    {
+      now: () => clock,
+      wait: (ms) => {
+        clock += ms;
+      },
+    }
+  );
+  assert.equal(result.state, "timeout");
+  assert.deepEqual(result.summary.pending, ["CI Success"]);
+});
+
+test("failureLines keeps the job and only failing lines, no timestamps", () => {
+  const jobs = failureLines(LOG);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].job, "API tests");
+  assert.deepEqual(jobs[0].lines, [
+    "tests/a.py::test_x FAILED",
+    "E   AssertionError: 1 != 2",
+  ]);
+});
+
+test("ciRound counts distinct failed heads and stops on the third", () => {
+  assert.deepEqual(ciRound([], H1, TRUST), {
+    recorded: false,
+    round: 1,
+    stop: false,
+  });
+  assert.equal(ciRound([marker(H1)], H1, TRUST).round, 1);
+  assert.equal(ciRound([marker(H1)], H2, TRUST).round, 2);
+  const third = ciRound([marker(H1), marker(H2)], HEAD, TRUST);
+  assert.equal(third.round, 3);
+  assert.equal(third.stop, true);
+  assert.equal(failedHeads([marker(H1), marker(H1)]).size, 1);
+});
+
+test("reviewRounds counts heads with a full review record", () => {
+  const record = (head) => ({
+    body: `Reviewer: x\nHead: ${head}\nVerdict: clean`,
+  });
+  assert.equal(
+    reviewRounds([record(H1), record(H1), record(H2), { body: "hi" }]),
+    2
+  );
+});
+
+test("a failing head prints job and lines, records the round, exits 6", () => {
+  const h = harness({ checks: [RED] });
+  assert.equal(h.code(["7"]), EXIT.CI_FAILED);
+  assert.ok(has(h.out, "[ci] job API tests"));
+  assert.ok(has(h.out, "AssertionError: 1 != 2"));
+  assert.ok(has(h.out, "repair round 1 of 2"));
+  const posted = h.calls.find((c) => c[0] === "pr" && c[1] === "comment");
+  assert.ok(posted?.at(-1).includes(`head=${HEAD}`));
+  assert.equal(merges(h.calls).length, 0);
+  assert.ok(h.out.at(-1).includes("ci_rounds=1"));
+});
+
+test("the third failed head says stop and report and posts nothing", () => {
+  const h = harness({ checks: [RED], issueComments: [marker(H1), marker(H2)] });
+  assert.equal(h.code(["7"]), EXIT.STOP);
+  assert.ok(has(h.out, "stop and report"));
+  assert.equal(
+    h.calls.some((c) => c[0] === "pr" && c[1] === "comment"),
+    false
+  );
+  assert.ok(h.out.at(-1).includes("ci_rounds=3"));
+});
+
+test("dry run on a failing head does not post the marker", () => {
+  const h = harness({ checks: [RED] });
+  assert.equal(h.code(["7", "--dry-run"]), EXIT.CI_FAILED);
+  assert.equal(
+    h.calls.some((c) => c[0] === "pr" && c[1] === "comment"),
+    false
+  );
+});
+
+test("a draft PR stops at the gates step with BLOCKED", () => {
+  const h = harness({ pr: pull({ isDraft: true }) });
+  assert.equal(h.code(["7"]), EXIT.BLOCKED);
+  assert.ok(has(h.out, "draft=yes"));
+  assert.equal(h.landCalls.length, 0);
+});
+
+test("a PR with the wrong base stops", () => {
+  const h = harness({ pr: pull({ baseRefName: "main" }) });
+  assert.equal(h.code(["7"]), EXIT.BLOCKED);
+  assert.ok(has(h.out, "base=main"));
+  assert.equal(h.landCalls.length, 0);
+});
+
+test("a risk:high PR without a review line is blocked", () => {
+  const h = harness({ pr: pull({ labels: [{ name: "risk:high" }] }) });
+  assert.equal(h.code(["7"]), EXIT.BLOCKED);
+  assert.ok(has(h.out, "line missing or stale"));
+});
+
+test("bot comments and CodeQL alerts for the head are listed", () => {
+  const h = harness({
+    alerts: [
+      {
+        most_recent_instance: {
+          commit_sha: HEAD,
+          location: { path: "a.js", start_line: 3 },
+        },
+        rule: { id: "js/xss", severity: "error" },
+      },
+      { most_recent_instance: { commit_sha: H1 }, rule: { id: "old" } },
+    ],
+    inline: [
+      {
+        body: "_Potential issue_ | _Major_",
+        original_commit_id: HEAD,
+        path: ORDINARY,
+        line: 12,
+        user: { login: "coderabbitai[bot]" },
+      },
+    ],
+  });
+  h.code(["7", "--dry-run"]);
+  assert.ok(has(h.out, "1 inline comment(s) on the head"));
+  assert.ok(has(h.out, "1 open CodeQL alert(s)"));
+  assert.ok(has(h.out, "CodeQL js/xss a.js:3"));
+  assert.ok(has(h.out, "coderabbitai[bot]"));
+});
+
+test("unreadable code scanning is reported, not fatal", () => {
+  const h = harness({ alerts: null });
+  h.code(["7", "--dry-run"]);
+  assert.ok(has(h.out, "CodeQL alerts unavailable"));
+});
+
+test("dry run asks land for the gate only and merges nothing", () => {
+  const h = harness();
+  assert.equal(h.code(["7", "--dry-run"]), EXIT.READY);
+  assert.ok(h.landCalls[0].includes("--gate"));
+  assert.ok(has(h.out, `--match-head-commit ${HEAD}`));
+  assert.ok(h.out.at(-1).endsWith("outcome=would-merge dry-run"));
+  assert.equal(merges(h.calls).length, 0);
+});
+
+test("a full run merges through land, checks dev, cleans and summarises", () => {
+  const cleaned = [];
+  const h = harness(
+    {},
+    {
+      cleaner: (path) => {
+        cleaned.push(path);
+        return { removed: [".next"], why: "" };
+      },
+    }
+  );
+  assert.equal(h.code(["7", "--worktree", "/tmp/wt"]), EXIT.READY);
+  assert.ok(h.landCalls[0].includes("--merge"));
+  assert.ok(has(h.out, "[merge] MERGED 2026-12-05T18:00:00Z"));
+  assert.ok(has(h.out, `[dev] clean on ${MERGE_SHA.slice(0, 12)}`));
+  assert.deepEqual(cleaned, ["/tmp/wt"]);
+  assert.match(h.out.at(-1), SUMMARY);
+});
+
+test("a refused merge from land is passed on and nothing is cleaned", () => {
+  let cleaned = false;
+  const h = harness(
+    {},
+    {
+      cleaner: () => {
+        cleaned = true;
+        return { removed: [], why: "" };
+      },
+      land: (_a, deps) => {
+        deps.log("Gate: FAIL\nREFUSED: the review gate did not pass");
+        return EXIT.BLOCKED;
+      },
+    }
+  );
+  assert.equal(h.code(["7"]), EXIT.BLOCKED);
+  assert.equal(cleaned, false);
+  assert.ok(has(h.out, "[merge] REFUSED"));
+});
+
+test("a failed dev run prints the failing job and does not clean", () => {
+  let cleaned = false;
+  const h = harness(
+    {
+      devRuns: [
+        [
+          {
+            conclusion: "failure",
+            databaseId: 555,
+            name: "CI",
+            status: "completed",
+          },
+        ],
+      ],
+    },
+    {
+      cleaner: () => {
+        cleaned = true;
+        return { removed: [], why: "" };
+      },
+    }
+  );
+  assert.equal(h.code(["7"]), EXIT.DEV_FAILED);
+  assert.ok(has(h.out, "[dev] FAIL"));
+  assert.ok(has(h.out, "AssertionError"));
+  assert.equal(cleaned, false);
+});
+
+test("waitForDev waits for completion", () => {
+  const { gh } = fakeGh({
+    devRuns: [
+      [{ conclusion: null, databaseId: 1, name: "CI", status: "in_progress" }],
+      [
+        {
+          conclusion: "success",
+          databaseId: 1,
+          name: "CI",
+          status: "completed",
+        },
+      ],
+    ],
+  });
+  let clock = 0;
+  const result = waitForDev(
+    gh,
+    { pollSeconds: 10, repo: REPO, waitMinutes: 5 },
+    MERGE_SHA,
+    {
+      now: () => clock,
+      wait: (ms) => {
+        clock += ms;
+      },
+    }
+  );
+  assert.equal(result.state, "pass");
+});
+
+test("cleanWorktree removes only in a linked, clean worktree", () => {
+  const removed = [];
+  const make =
+    ({ gitDir, common, status }) =>
+    (args) => {
+      if (args.includes("--absolute-git-dir"))
+        return { status: 0, stdout: `${gitDir}\n` };
+      if (args.includes("--git-common-dir"))
+        return { status: 0, stdout: `${common}\n` };
+      return { status: 0, stdout: status };
+    };
+  const exists = (path) =>
+    path.endsWith("node_modules") || path.endsWith(".next");
+  const list = (path) => (path === "/w/apps/web" ? ["gms"] : []);
+  const remove = (path) => removed.push(path);
+  const main = cleanWorktree("/w", {
+    exists,
+    kind: () => "directory",
+    list,
+    git: make({ common: "/m/.git", gitDir: "/m/.git", status: "" }),
+    remove,
+  });
+  assert.match(main.why, MAIN_CHECKOUT);
+  const dirty = cleanWorktree("/w", {
+    exists,
+    kind: () => "directory",
+    list,
+    git: make({
+      common: "/m/.git",
+      gitDir: "/m/.git/worktrees/w",
+      status: " M a\n",
+    }),
+    remove,
+  });
+  assert.match(dirty.why, NOT_EMPTY);
+  assert.equal(removed.length, 0);
+  const clean = cleanWorktree("/w", {
+    exists,
+    kind: () => "directory",
+    list,
+    git: make({ common: "/m/.git", gitDir: "/m/.git/worktrees/w", status: "" }),
+    remove,
+  });
+  assert.deepEqual(clean.removed, [
+    "node_modules",
+    ".next",
+    "apps/web/gms/node_modules",
+    "apps/web/gms/.next",
+  ]);
+  assert.equal(removed.length, 4);
+});
+
+test("only markers by this account for PR commits count", () => {
+  const forged = marker(H1, "someone-else");
+  const foreign = marker("9".repeat(40));
+  assert.equal(failedHeads([forged, foreign, marker(H2)], TRUST).size, 1);
+  assert.equal(ciRound([forged, marker(H2)], HEAD, TRUST).round, 2);
+});
+
+test("a failed record comment stops the flow", () => {
+  const h = harness({ checks: [RED], commentFails: true });
+  assert.equal(h.code(["7"]), EXIT.STOP);
+  assert.ok(has(h.out, "could not record the repair round"));
+});
+
+test("an unreadable account stops instead of miscounting", () => {
+  const h = harness({ checks: [RED], userFails: true });
+  assert.equal(h.code(["7"]), EXIT.STOP);
+  assert.ok(has(h.out, "cannot count repair rounds"));
+});
+
+test("a head that changed during the run blocks", () => {
+  const h = harness({ secondHead: H1 });
+  assert.equal(h.code(["7"]), EXIT.BLOCKED);
+  assert.ok(has(h.out, "[gates] head changed"));
+  assert.equal(h.landCalls.length, 0);
+});
+
+test("an unreadable PR waits, it is not a usage error", () => {
+  const out = [];
+  const code = run(["7"], {
+    gh: () => ({ status: 1, stderr: "x", stdout: "" }),
+    log: (text) => out.push(text),
+    now: () => 0,
+    wait: () => undefined,
+  });
+  assert.equal(code, EXIT.WAIT);
+});
+
+test("untrusted text is announced as data", () => {
+  const h = harness({ checks: [RED] });
+  h.code(["7"]);
+  assert.ok(has(h.out, "data from the PR"));
+});
+
+test("cleanWorktree skips symbolic links and plain files", () => {
+  const removed = [];
+  const result = cleanWorktree("/w", {
+    exists: () => true,
+    git: (args) => {
+      if (args.includes("--absolute-git-dir"))
+        return { status: 0, stdout: "/m/.git/worktrees/w\n" };
+      if (args.includes("--git-common-dir"))
+        return { status: 0, stdout: "/m/.git\n" };
+      return { status: 0, stdout: "" };
+    },
+    kind: (path) => {
+      const kinds = { "/w/node_modules": "symlink", "/w/out": "directory" };
+      return kinds[path] ?? "other";
+    },
+    list: () => [],
+    remove: (path) => removed.push(path),
+  });
+  assert.deepEqual(removed, ["/w/out"]);
+  assert.deepEqual(result.removed, ["out"]);
+});

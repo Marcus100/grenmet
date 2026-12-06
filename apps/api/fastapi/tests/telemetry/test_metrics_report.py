@@ -96,3 +96,24 @@ async def test_rolling_window_is_never_reported_complete(telemetry):
     telemetry(FakeRedis(ALL_JOBS))
     result = await metrics_report.report(1)
     assert result["completeness"] == "partial"
+
+
+@pytest.mark.asyncio
+async def test_rolling_window_reports_refused_email(telemetry):
+    fake = telemetry(FakeRedis({"email.deliver|ValidationError": "3"}))
+    result = await metrics_report.report(1)
+    assert result["emailRefused"] == {"email.deliver|ValidationError": 3}
+    assert any(":email-refused:" in key for key in fake.keys)
+
+
+@pytest.mark.asyncio
+async def test_refused_email_alone_does_not_make_a_window_partial(telemetry):
+    class OnlyRefused(FakeRedis):
+        async def hgetall(self, key):
+            self.keys.append(key)
+            return {"email.send|ValidationError": "1"} if "email-refused" in key else {}
+
+    telemetry(OnlyRefused())
+    result = await metrics_report.report(1)
+    assert result["emailRefused"] == {"email.send|ValidationError": 1}
+    assert (result["completeness"], result["jobs"]) == ("unknown", None)

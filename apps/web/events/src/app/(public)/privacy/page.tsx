@@ -38,6 +38,34 @@ export default function PrivacyPage() {
         </p>
       </section>
       <section className="space-y-2">
+        <h2 className="text-body-base font-semibold">Analytics and cookies</h2>
+        <p className="text-body-base text-muted-foreground">
+          We ask whether you accept analytics. Nothing in this paragraph runs
+          unless you choose &ldquo;Accept&rdquo;, and then only on the home page
+          and the event and group pages. If you accept, Google Analytics and
+          PostHog count which section of the site was opened and the version of
+          the site. Neither receives your name, your email address or anything
+          you type, and member and organiser pages are left out.
+        </p>
+        <p className="text-body-base text-muted-foreground">
+          Both services receive your IP address, because your browser contacts
+          them directly. PostHog uses it to deliver the request; we have
+          switched off its location lookup. Google Analytics sets cookies in
+          your browser, and PostHog stores an anonymous identifier in your
+          browser, until you withdraw your consent. There is no advertising and
+          no recording of your screen. You can change your choice at any time
+          with &ldquo;Privacy choices&rdquo; at the bottom of the page;
+          withdrawing removes those cookies and the identifier.
+        </p>
+        <p className="text-body-base text-muted-foreground">
+          Separately, event pages, ticket checkout and order confirmation send
+          PostHog a small count with no cookie and nothing stored in your
+          browser: the page type and the event&rsquo;s internal id. PostHog
+          receives your IP address with it. Do Not Track and Global Privacy
+          Control switch this off.
+        </p>
+      </section>
+      <section className="space-y-2">
         <h2 className="text-body-base font-semibold">Spam protection</h2>
         <p className="text-body-base text-muted-foreground">
           Forms that send email or store your details are protected by

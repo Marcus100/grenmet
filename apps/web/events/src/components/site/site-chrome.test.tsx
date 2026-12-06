@@ -21,8 +21,8 @@ vi.mock("./nav-link", () => ({
   HeaderNav: () => null,
   MobileNav: () => null,
 }));
-vi.mock("@barrelsgd/ui/components/posthog-provider", () => ({
-  CookieSettingsButton: () => null,
+vi.mock("@barrelsgd/ui/components/consent-prompt", () => ({
+  PrivacyChoicesButton: () => null,
 }));
 vi.mock("@/components/community/person-avatar", () => ({
   PersonAvatar: () => null,
