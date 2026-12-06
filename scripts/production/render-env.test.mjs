@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -495,11 +497,30 @@ test("staging and production pass integrations to the intended services", () => 
         model.services["web-auth"].environment.EMAIL_RENDER_SECRET,
         env.EMAIL_RENDER_SECRET
       );
-      for (const service of ["web-auth", "web-admin", "web-docs", "web-gms"]) {
+      // PostHog (#2637): the key and host reach the three funnel apps and the
+      // public sites whose consent prompt starts PostHog, and nothing else.
+      const posthogServices = [
+        "web-account",
+        "web-bookings",
+        "web-events",
+        "web-gms",
+        "web-mbia",
+        "web-signal",
+      ];
+      for (const [name, service] of Object.entries(model.services)) {
+        const expectPostHog = posthogServices.includes(name);
         assert.equal(
-          model.services[service].environment.NEXT_PUBLIC_POSTHOG_KEY,
-          undefined
+          service.environment?.NEXT_PUBLIC_POSTHOG_KEY,
+          expectPostHog ? env.NEXT_PUBLIC_POSTHOG_KEY : undefined,
+          name
         );
+        assert.equal(
+          service.environment?.NEXT_PUBLIC_POSTHOG_HOST,
+          expectPostHog ? env.NEXT_PUBLIC_POSTHOG_HOST : undefined,
+          name
+        );
+      }
+      for (const service of ["web-auth", "web-admin", "web-docs", "web-gms"]) {
         assert.equal(
           model.services[service].environment.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
           deploymentEnvironment
@@ -2459,4 +2480,111 @@ test("staging renders with all four Cloudflare Turnstile test keys", () => {
   assert.equal(result.status, 0, result.stderr);
   for (const [key, value] of Object.entries(TURNSTILE_TEST_KEYS))
     assert.equal(GENERATED_LINE(output, key), `${key}="${value}"`);
+});
+
+// #2637: a public site's consent prompt starts PostHog with the key its own
+// server hands over in /runtime-env.js. An app that mounts the prompt for a
+// site (`<PostHogProvider app="...">`) and is deployed from an image therefore
+// needs both names on its service. Static exports have no server at run time.
+const PROVIDER_MOUNT = /<PostHogProvider\s+app="([a-z-]+)"/u;
+const STATIC_EXPORT = /output:\s*"export"/u;
+const POSTHOG_KEY_IN_SERVICE =
+  /^ {6}NEXT_PUBLIC_POSTHOG_KEY: \$\{NEXT_PUBLIC_POSTHOG_KEY:-\}$/mu;
+const POSTHOG_HOST_IN_SERVICE =
+  /^ {6}NEXT_PUBLIC_POSTHOG_HOST: \$\{NEXT_PUBLIC_POSTHOG_HOST:-\}$/mu;
+const COMPOSE_SERVICE_START = /^ {2}([a-z][a-z0-9-]*):$/u;
+
+function composeServiceBlocks() {
+  const blocks = new Map();
+  let current = null;
+  for (const line of readFileSync(
+    "infra/docker/docker-compose.deploy.yml",
+    "utf8"
+  ).split("\n")) {
+    const start = COMPOSE_SERVICE_START.exec(line);
+    if (start) {
+      current = start[1];
+      blocks.set(current, "");
+    } else if (current) {
+      blocks.set(current, `${blocks.get(current)}${line}\n`);
+    }
+  }
+  return blocks;
+}
+
+function providerMounts() {
+  const mounted = new Set();
+  for (const app of readdirSync("apps/web")) {
+    const source = join("apps/web", app, "src");
+    if (!existsSync(source)) {
+      continue;
+    }
+    for (const entry of readdirSync(source, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      if (
+        entry.isFile() &&
+        entry.name.endsWith(".tsx") &&
+        !entry.name.includes(".test.") &&
+        PROVIDER_MOUNT.test(
+          readFileSync(join(entry.parentPath, entry.name), "utf8")
+        )
+      ) {
+        mounted.add(app);
+      }
+    }
+  }
+  return [...mounted].sort();
+}
+
+test("every image-deployed app that mounts the consent prompt gets the PostHog key and host", () => {
+  const blocks = composeServiceBlocks();
+  const served = [];
+  const staticExports = [];
+  for (const app of providerMounts()) {
+    if (
+      STATIC_EXPORT.test(readFileSync(`apps/web/${app}/next.config.ts`, "utf8"))
+    ) {
+      staticExports.push(app);
+      continue;
+    }
+    served.push(app);
+    const block = blocks.get(`web-${app}`);
+    assert.ok(block, `web-${app} is a deploy service`);
+    assert.match(block, POSTHOG_KEY_IN_SERVICE, `web-${app} key`);
+    assert.match(block, POSTHOG_HOST_IN_SERVICE, `web-${app} host`);
+    assert.ok(
+      existsSync(`apps/web/${app}/src/app/runtime-env.js/route.ts`),
+      `${app} serves /runtime-env.js`
+    );
+  }
+  // Written out so a new mount, or a site moving to a static export, is reviewed here.
+  assert.deepEqual(served, ["events", "gms", "mbia", "signal"]);
+  assert.deepEqual(staticExports, ["docs", "elections"]);
+});
+
+test("an unset PostHog host renders empty, so the apps fall back to the default host", () => {
+  const directory = mkdtempSync(join(tmpdir(), "posthog-host-"));
+  try {
+    const { env, config, destination } = fixture(directory);
+    execFileSync(
+      "python3",
+      ["scripts/production/render-env.py", config, destination],
+      {
+        env: {
+          ...env,
+          NEXT_PUBLIC_POSTHOG_KEY: "posthog_test_project_key_01",
+          NEXT_PUBLIC_POSTHOG_HOST: "",
+        },
+      }
+    );
+    const rendered = readFileSync(destination, "utf8");
+    assert.ok(
+      rendered.includes('NEXT_PUBLIC_POSTHOG_KEY="posthog_test_project_key_01"')
+    );
+    assert.ok(rendered.includes('NEXT_PUBLIC_POSTHOG_HOST=""'));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

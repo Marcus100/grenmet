@@ -22,7 +22,7 @@ function expected(sentry: boolean, app: "docs" | "signal" = "docs"): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com",
     "font-src 'self'",
-    `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} https://challenges.cloudflare.com${app === "docs" ? " https://api.barrels.gd https://api.staging.barrels.gd" : ""}${sentry ? " https://o1.ingest.sentry.io" : ""}`,
+    `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} https://challenges.cloudflare.com${app === "docs" ? " https://api.barrels.gd https://api.staging.barrels.gd" : " https://us.i.posthog.com https://eu.i.posthog.com"}${sentry ? " https://o1.ingest.sentry.io" : ""}`,
     "frame-src https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'self'",
@@ -204,7 +204,7 @@ describe("mbia policy (GA4 plus the contact form's Turnstile)", () => {
         "style-src 'self' 'unsafe-inline'",
         `img-src 'self' data: blob: ${GA_IMG}`,
         "font-src 'self'",
-        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE} ${SENTRY_CONNECT}`,
+        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE} ${POSTHOG_HOSTS} ${SENTRY_CONNECT}`,
         `frame-src ${TURNSTILE}`,
         "object-src 'none'",
         "base-uri 'self'",
@@ -223,7 +223,7 @@ describe("mbia policy (GA4 plus the contact form's Turnstile)", () => {
         "style-src 'self' 'unsafe-inline'",
         `img-src 'self' data: blob: ${GA_IMG}`,
         "font-src 'self'",
-        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE}`,
+        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE} ${POSTHOG_HOSTS}`,
         `frame-src ${TURNSTILE}`,
         "object-src 'none'",
         "base-uri 'self'",
@@ -353,7 +353,7 @@ const NEW_APP_EXTRAS: Record<
   "gaa-admin": { ...NO_EXTRAS, img: OBJECT_STORE, frame: "'self' blob:" },
   gms: {
     script: `${GA_SCRIPT} ${TURNSTILE}`,
-    connect: `${GA_CONNECT} ${TURNSTILE}`,
+    connect: `${GA_CONNECT} ${TURNSTILE} ${POSTHOG_HOSTS}`,
     img: `${GA_IMG} https://cms.staging.barrels.gd`,
     frame:
       "https://www.youtube-nocookie.com https://www.facebook.com https://w.soundcloud.com",
@@ -511,8 +511,17 @@ describe("Google Analytics measurement host", () => {
     }
   );
 
-  it("lists the PostHog ingest hosts only for the funnel apps", () => {
-    for (const app of ["bookings", "events", "account"] as const) {
+  // The funnel apps (bookings, events, account) and the public sites whose
+  // consent prompt starts PostHog from the run-time key (#2637).
+  it("lists the PostHog ingest hosts only for the apps that send to PostHog", () => {
+    for (const app of [
+      "bookings",
+      "events",
+      "account",
+      "gms",
+      "signal",
+      "mbia",
+    ] as const) {
       const policy = directivesOf(buildContentSecurityPolicy({ app }));
       expect(policy["connect-src"]).toContain("https://us.i.posthog.com");
       expect(policy["connect-src"]).toContain("https://eu.i.posthog.com");
@@ -521,7 +530,16 @@ describe("Google Analytics measurement host", () => {
         (policy["script-src"] ?? []).some((v) => v.includes("posthog"))
       ).toBe(false);
     }
-    for (const app of ["babydoll", "gms", "elections", "mbia"] as const) {
+    // Static exports (docs, elections) have no /runtime-env.js, so no key.
+    const others = (Object.keys(APP_SOURCES) as CspApp[]).filter(
+      (app) =>
+        !["bookings", "events", "account", "gms", "signal", "mbia"].includes(
+          app
+        )
+    );
+    expect(others).toContain("docs");
+    expect(others).toContain("elections");
+    for (const app of others) {
       const policy = directivesOf(buildContentSecurityPolicy({ app }));
       expect(
         (policy["connect-src"] ?? []).some((v) => v.includes("posthog"))
