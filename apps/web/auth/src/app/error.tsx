@@ -1,8 +1,8 @@
 "use client";
 
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import { captureException } from "@sentry/nextjs";
 import { useEffect } from "react";
+import { captureClientException } from "@/lib/client-error-monitor";
 
 // Renders inside the root layout, so site navigation stays usable.
 export default function RouteError({
@@ -13,7 +13,7 @@ export default function RouteError({
   retry: () => void;
 }) {
   useEffect(() => {
-    captureException(error, { tags: { digest: error.digest } });
+    captureClientException(error, { tags: { digest: error.digest } });
   }, [error]);
 
   return (

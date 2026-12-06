@@ -78,6 +78,9 @@ COPY packages/tsconfig/ packages/tsconfig/
 COPY packages/ui/ packages/ui/
 COPY apps/web/auth/ apps/web/auth/
 RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN pnpm exec turbo run build --filter=@barrelsgd/web-auth
+# First-page JavaScript budget for the sign-in page (#2718): fails the image
+# build when it grows past first-load-js-budget.json or contains the Sentry SDK.
+RUN node apps/web/auth/scripts/first-load-js.mjs --report
 RUN mkdir -p apps/web/auth/public
 
 FROM runtime-base AS runner
