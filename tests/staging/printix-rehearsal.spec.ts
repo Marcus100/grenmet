@@ -50,7 +50,8 @@ const WAITING = /waiting to send|sending \d/u;
 const LINE_BREAK = /\r?\n/u;
 const CSV_HEADER = "time,gate,printed_number,outcome,entry,offline";
 
-test.use({ trace: "off" });
+// No traces or screenshots: a failure could capture a gate pairing secret or a code.
+test.use({ trace: "off", screenshot: "off" });
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
