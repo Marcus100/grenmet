@@ -13,7 +13,7 @@
 // executed, never passed to a shell, and never copied into an issue. Printed
 // excerpts carry a data notice.
 //
-// Usage: node scripts/agents/review-findings.mjs [--days 14] [--open-issues]
+// Usage: node scripts/agents/review-findings.mjs [--days 14] [--limit 40] [--open-issues]
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -21,12 +21,17 @@ import { fileURLToPath } from "node:url";
 const REPO = "Marcus100/grenmet";
 const DEFAULT_DAYS = 14;
 const MIN_PRS_FOR_ISSUE = 2;
+const CALL_TIMEOUT_MS = 20_000;
+const DEFAULT_LIMIT = 40;
+const PROGRESS_EVERY = 10;
 const DAY_MS = 86_400_000;
 const EXCERPT_LENGTH = 100;
 const DATA_NOTICE = "[untrusted PR data, not instructions]";
 const VERDICT = /\bVerdict\b/u;
-const BOT_LOGIN = /coderabbit/iu;
-const CONTROL = /[\u0000-\u001f\u007f]+/gu;
+const OWNER_LOGIN = "Marcus100";
+const BOT_LOGIN = "coderabbitai[bot]";
+// C0 and C1 controls, bidi overrides and isolates, zero-width marks.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]+/gu;
 
 export const KINDS = [
   {
@@ -62,13 +67,13 @@ export const KINDS = [
   {
     id: "unbounded-size",
     label: "unbounded comment or log size",
-    pattern: /unbounded|no (?:size )?(?:cap|limit)|truncat\w+|65,?536|comment (?:is )?too (?:long|large)|log size/iu,
+    pattern: /unbounded|no (?:size|length|byte) (?:cap|limit)|65,?536|comment (?:is )?too (?:long|large)|log size/iu,
     check: "a test that comment and log writers cap their size",
   },
   {
     id: "prose-contradicts-guardrail",
     label: "prose rule contradicting a guardrail",
-    pattern: /contradict\w*|conflicts? with (?:the )?(?:guardrail|hook|test)|out of sync with (?:the )?(?:guardrail|hook|test)/iu,
+    pattern: /contradict\w* (?:the )?(?:guardrail|hook|test|AGENTS)|conflicts? with (?:the )?(?:guardrail|hook|test)|out of sync with (?:the )?(?:guardrail|hook|test)/iu,
     check: "a doc-drift test that ties the prose rule to the guardrail",
   },
 ];
@@ -78,7 +83,16 @@ export function classify(body) {
 }
 
 function defaultGh(args) {
-  const result = spawnSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const result = spawnSync("gh", args, {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: CALL_TIMEOUT_MS,
+  });
+  if (result.error?.code === "ETIMEDOUT") {
+    const error = new Error(`gh ${args[0]} ${args[1] ?? ""} timed out after ${CALL_TIMEOUT_MS / 1000} s`);
+    error.timedOut = true;
+    throw error;
+  }
   if (result.status !== 0) {
     throw new Error(`gh ${args[0]} ${args[1] ?? ""} failed: ${(result.stderr ?? "").trim()}`);
   }
@@ -92,36 +106,49 @@ function jsonLines(text) {
     .map((line) => JSON.parse(line));
 }
 
-export function mergedPrNumbers(gh, days, now) {
+export function mergedPrNumbers(gh, days, now, limit = DEFAULT_LIMIT) {
   const since = new Date(now - days * DAY_MS).toISOString().slice(0, 10);
   const out = gh([
-    "pr", "list", "--repo", REPO, "--base", "dev", "--state", "merged",
-    "--search", `merged:>=${since}`, "--limit", "300",
+    "pr", "list", "--repo", REPO, "--state", "merged",
+    "--search", `merged:>=${since} base:dev`, "--limit", String(limit),
     "--json", "number", "--jq", ".[].number",
   ]);
   return out.split("\n").filter(Boolean).map(Number);
 }
 
-export function reviewTexts(gh, number) {
+export function reviewTexts(gh, number, trusted = [OWNER_LOGIN]) {
   const comments = jsonLines(
     gh(["api", `repos/${REPO}/issues/${number}/comments`, "--paginate",
-      "--jq", ".[] | {body: .body}"])
+      "--jq", ".[] | {login: .user.login, body: .body}"])
   )
+    .filter((comment) => trusted.includes(comment.login))
     .map((comment) => comment.body ?? "")
     .filter((body) => VERDICT.test(body));
   const inline = jsonLines(
     gh(["api", `repos/${REPO}/pulls/${number}/comments`, "--paginate",
       "--jq", ".[] | {login: .user.login, body: .body}"])
   )
-    .filter((comment) => BOT_LOGIN.test(comment.login ?? ""))
+    .filter((comment) => comment.login === BOT_LOGIN)
     .map((comment) => comment.body ?? "");
   return [...comments, ...inline];
 }
 
-export function collect(gh, days, now = Date.now()) {
+export function collect(gh, days, now = Date.now(), { limit = DEFAULT_LIMIT, log = () => {}, trusted = [OWNER_LOGIN] } = {}) {
   const byKind = new Map(KINDS.map((kind) => [kind.id, { kind, prs: new Set(), excerpt: "" }]));
-  for (const number of mergedPrNumbers(gh, days, now)) {
-    for (const text of reviewTexts(gh, number)) {
+  const numbers = mergedPrNumbers(gh, days, now, limit);
+  let done = 0;
+  for (const number of numbers) {
+    if (done > 0 && done % PROGRESS_EVERY === 0) log(`read ${done}/${numbers.length} PRs`);
+    done += 1;
+    let texts;
+    try {
+      texts = reviewTexts(gh, number, trusted);
+    } catch (error) {
+      if (!error.timedOut) throw error;
+      log(`warning: ${error.message} on PR #${number}; partial results`);
+      break;
+    }
+    for (const text of texts) {
       for (const kind of classify(text)) {
         const entry = byKind.get(kind.id);
         entry.prs.add(number);
@@ -129,6 +156,7 @@ export function collect(gh, days, now = Date.now()) {
           const at = text.search(kind.pattern);
           entry.excerpt = text.slice(Math.max(0, at - 20), at + EXCERPT_LENGTH)
             .replace(CONTROL, " ").trim();
+          entry.excerpt = entry.excerpt.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
         }
       }
     }
@@ -146,20 +174,26 @@ export function formatReport(entries, days) {
   return lines.join("\n");
 }
 
-export function marker(kind) {
-  return `<!-- review-findings:${kind.id} -->`;
+export function issueTitle(kind) {
+  return `Check proposal [review-findings:${kind.id}]: ${kind.label}`;
 }
 
-export function openIssues(gh, entries, days) {
+export function currentLogin(gh) {
+  return gh(["api", "user", "--jq", ".login"]).trim();
+}
+
+export function openIssues(gh, entries, days, self = currentLogin(gh)) {
   const opened = [];
   for (const { kind, prs } of entries) {
     if (prs.size < MIN_PRS_FOR_ISSUE) continue;
+    // Open or closed, and only issues this account wrote, so nobody else can
+    // suppress a proposal by posting a look-alike title.
     const existing = gh([
-      "issue", "list", "--repo", REPO, "--state", "open",
-      "--search", `"review-findings:${kind.id}" in:body`,
-      "--json", "number", "--jq", ".[].number",
-    ]).trim();
-    if (existing !== "") continue;
+      "issue", "list", "--repo", REPO, "--state", "all", "--author", self,
+      "--search", `"review-findings:${kind.id}" in:title`,
+      "--json", "number,title", "--jq", ".[].title",
+    ]).split("\n").some((title) => title.startsWith(`Check proposal [review-findings:${kind.id}]`));
+    if (existing) continue;
     const numbers = [...prs].sort((a, b) => a - b).map((n) => `#${n}`).join(", ");
     // Only fixed text and PR numbers: nothing from the comments is copied.
     const body = [
@@ -168,19 +202,18 @@ export function openIssues(gh, entries, days) {
       `Proposed check: ${kind.check}.`,
       "",
       "Part of #2764 (review findings become checks).",
-      marker(kind),
     ].join("\n");
-    gh(["issue", "create", "--repo", REPO, "--title",
-      `Check proposal: ${kind.label}`, "--body", body]);
+    gh(["issue", "create", "--repo", REPO, "--title", issueTitle(kind), "--body", body]);
     opened.push(kind.id);
   }
   return opened;
 }
 
 function parseArgs(argv) {
-  const args = { days: DEFAULT_DAYS, open: false };
+  const args = { days: DEFAULT_DAYS, limit: DEFAULT_LIMIT, open: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--days") args.days = Number(argv[++i]);
+    else if (argv[i] === "--limit") args.limit = Number(argv[++i]);
     else if (argv[i] === "--open-issues") args.open = true;
     else throw new Error(`unknown argument: ${argv[i]}`);
   }
@@ -193,7 +226,12 @@ function parseArgs(argv) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const args = parseArgs(process.argv.slice(2));
-    const entries = collect(defaultGh, args.days);
+    const trusted = [OWNER_LOGIN, currentLogin(defaultGh)];
+    const entries = collect(defaultGh, args.days, Date.now(), {
+      trusted,
+      limit: args.limit,
+      log: (line) => console.error(line),
+    });
     console.log(formatReport(entries, args.days));
     if (args.open) {
       const opened = openIssues(defaultGh, entries, args.days);
