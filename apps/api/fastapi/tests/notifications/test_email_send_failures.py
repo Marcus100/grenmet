@@ -7,6 +7,7 @@ private topics bound to the real handlers.
 
 import json
 import logging
+import smtplib
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
@@ -67,11 +68,6 @@ def _rate_limit(_address: str) -> Exception:
 
 def _bad_key(_address: str) -> Exception:
     return _resend(403, "invalid_api_key", "API key is invalid")
-
-
-@pytest.fixture(autouse=True)
-def _no_refusals_counted() -> None:
-    operational_metrics.reset_email_refusals()
 
 
 @pytest.fixture
@@ -437,6 +433,84 @@ async def test_a_bad_api_key_is_retried_and_logged_as_an_error(
         db_async, now=moment + timedelta(seconds=61), only_topics=[topic]
     )
     assert calls == [address, address]
+
+
+def _unlisted(address: str) -> Exception:
+    return _resend(404, "not_found", f"No mailbox for {address}: provider text")
+
+
+@pytest.mark.usefixtures("configured")
+async def test_a_retried_mail_failure_is_logged_without_the_provider_text(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An unlisted 4xx is retried and logged as an error by the outbox drain. The
+    provider's message quotes the address, so neither it nor a traceback is
+    logged: only the class."""
+    address = _address()
+    _fail_sends(monkeypatch, _unlisted)
+    _email_id, topic = await _queued_deliver(db_async, monkeypatch, address)
+
+    with caplog.at_level(logging.INFO):
+        await outbox.drain(db_async, only_topics=[topic])
+
+    [error] = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert error.name == "src.outbox"
+    assert not error.exc_info
+    assert error.__dict__["error_type"] == "ResendError"
+    assert error.__dict__["topic"] == topic
+    for record in caplog.records:
+        assert address not in str(record.__dict__)
+        assert "provider text" not in str(record.__dict__)
+    assert address not in caplog.text
+    assert "provider text" not in caplog.text
+    assert (await _outbox_row(db_async, topic)).status == OutboxStatus.PENDING.value
+
+
+async def test_another_handler_failure_keeps_its_traceback(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    topic = f"test.{uuid.uuid4().hex[:12]}"
+
+    async def broken(_session: AsyncSession, _message: outbox.OutboxMessage) -> None:
+        raise RuntimeError("a bug in a handler")
+
+    monkeypatch.setitem(outbox._HANDLERS, topic, broken)
+    await outbox.enqueue(db_async, topic=topic, dedupe_key="k", payload={})
+    await db_async.commit()
+
+    with caplog.at_level(logging.INFO, logger="src.outbox"):
+        await outbox.drain(db_async, only_topics=[topic])
+
+    [error] = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert error.exc_info and isinstance(error.exc_info[1], RuntimeError)
+    assert "a bug in a handler" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (_resend(422, "validation_error"), True),
+        (smtplib.SMTPRecipientsRefused({"reader@example.com": (550, b"no")}), True),
+        (RuntimeError("bug"), False),
+        (TimeoutError("timed out"), False),
+    ],
+)
+def test_which_errors_may_quote_the_address(error: Exception, expected: bool) -> None:
+    assert email_module.is_mail_provider_error(error) is expected
+
+
+def test_a_wrapped_provider_error_may_quote_the_address_too() -> None:
+    try:
+        try:
+            raise _resend(422, "validation_error")
+        except resend_errors.ResendError as inner:
+            raise RuntimeError("wrapped") from inner
+    except RuntimeError as outer:
+        assert email_module.is_mail_provider_error(outer) is True
 
 
 class _Reply:

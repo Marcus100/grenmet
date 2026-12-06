@@ -508,6 +508,21 @@ _HTTP_RETRYABLE_REFUSALS = frozenset({408, 409, 429})
 _HTTP_CLIENT_ERRORS = range(400, 500)
 
 
+def is_mail_provider_error(error: BaseException) -> bool:
+    """True when ``error``, or an error it was raised from, came from the mail
+    provider (a Resend API answer, or an SMTP reply): its message can quote the
+    recipient address, so log the class only, never the text or a traceback.
+    The one test for this, so callers such as the outbox need not know the SDK."""
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        if isinstance(current, ResendError | smtplib.SMTPException):
+            return True
+        seen.add(id(current))
+        current = current.__cause__ or current.__context__
+    return False
+
+
 def _resend_status(error: ResendError) -> int | None:
     try:
         return int(error.code)
