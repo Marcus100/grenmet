@@ -15,7 +15,15 @@ from datetime import datetime
 
 from src.auth.models import User
 from src.config import settings
-from src.email import EmailData, _render_jinja2, render_remote, run_send, send_email
+from src.email import (
+    EmailData,
+    SendFailure,
+    _render_jinja2,
+    classify_send_failure,
+    render_remote,
+    run_send,
+    send_email,
+)
 from src.email_config import email_settings
 
 logger = logging.getLogger(__name__)
@@ -130,7 +138,16 @@ async def _deliver_alert(
             subject=message.subject,
             html_content=message.html_content,
         )
-    except Exception:  # noqa: BLE001 - an alert must never break the action it reports
+    except Exception as exc:  # noqa: BLE001 - an alert must never break the action it reports
+        if classify_send_failure(exc) is SendFailure.PERMANENT:
+            # The provider refused the address for good: nothing to fix on our
+            # side. Only the class: the message quotes the address.
+            logger.warning(
+                "%s refused by the provider",
+                what,
+                extra={"error_type": type(exc).__name__},
+            )
+            return
         logger.exception("%s could not be sent", what)
 
 

@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr
+from enum import Enum
 from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -20,7 +21,13 @@ import resend
 from anyio.lowlevel import RunVar
 from jinja2 import Template
 from jwt.exceptions import InvalidTokenError
-from resend.exceptions import ResendError
+from resend.exceptions import (
+    ApplicationError,
+    InvalidApiKeyError,
+    MissingApiKeyError,
+    RateLimitError,
+    ResendError,
+)
 
 from src import provider_health
 from src.auth.config import auth_settings
@@ -442,6 +449,94 @@ def send_email(
 
 class EmailBusyError(RuntimeError):
     """Every send slot stayed busy for ``SEND_SLOT_WAIT_SECONDS``."""
+
+
+# ── Send failures: give up, retry, or fix the configuration ───────────────────
+
+
+class SendFailure(str, Enum):
+    """What a failed send means for whoever owns the retry."""
+
+    #: The provider refused this message and will refuse it every time (a bad
+    #: recipient address, a missing field): fail it once, never retry.
+    PERMANENT = "permanent"
+    #: The provider or the network was not ready (timeout, connection error, 429,
+    #: 5xx, every send slot busy), or the failure is unknown: retry as before.
+    RETRYABLE = "retryable"
+    #: Our own setup is wrong (API key, sending domain, From address). Nothing is
+    #: wrong with the message, so it is retried, and it stays at error level
+    #: because someone must notice.
+    CONFIGURATION = "configuration"
+
+
+# Resend ``name`` values that blame our setup, whatever the status code: the API
+# key (401 and 403, and 400 for a malformed one) and our own From address.
+_RESEND_CONFIGURATION_TYPES = frozenset(
+    {
+        "missing_api_key",
+        "invalid_api_key",
+        "invalid_api_Key",
+        "restricted_api_key",
+        "invalid_from_address",
+    }
+)
+# ``name`` values that mean the provider or the path to it failed, whatever the
+# status: the SDK reports its own timeouts and connection errors as
+# ``HttpClientError`` and a non-JSON answer (a proxy's error page) as
+# ``application_error``.
+_RESEND_TRANSIENT_TYPES = frozenset(
+    {
+        "application_error",
+        "internal_server_error",
+        "HttpClientError",
+        "InternalServerError",
+    }
+)
+_HTTP_UNAUTHORIZED = 401
+_HTTP_FORBIDDEN = 403
+# 408 timeout, 409 the same idempotency key still in flight, 429 rate or quota.
+_HTTP_RETRYABLE_REFUSALS = frozenset({408, 409, 429})
+_HTTP_CLIENT_ERRORS = range(400, 500)
+
+
+def _resend_status(error: ResendError) -> int | None:
+    try:
+        return int(error.code)
+    except TypeError, ValueError:
+        return None
+
+
+def classify_send_failure(error: BaseException) -> SendFailure:
+    """Whether a failed :func:`send_email` can succeed on a retry. The one place
+    that decides: the outbox handlers, the legacy drains and the request-time
+    senders all read it (#2727).
+
+    Only a Resend refusal of the message itself is permanent: a 4xx other than the
+    ones listed above (validation errors, missing or invalid fields, not found).
+    Anything that is not a Resend API answer (timeouts, connection errors,
+    EmailBusyError, SMTP, render failures, unknown errors) is retryable, as it
+    always was. Never log or store ``str(error)``: a refusal quotes the address.
+    """
+    if not isinstance(error, ResendError):
+        return SendFailure.RETRYABLE
+    status = _resend_status(error)
+    if (
+        isinstance(error, MissingApiKeyError | InvalidApiKeyError)
+        or error.error_type in _RESEND_CONFIGURATION_TYPES
+        # A 401 or 403 is about who is asking, never about this message: a
+        # ``validation_error`` here is an unverified sending domain or a test key.
+        or status in (_HTTP_UNAUTHORIZED, _HTTP_FORBIDDEN)
+    ):
+        return SendFailure.CONFIGURATION
+    if (
+        isinstance(error, RateLimitError | ApplicationError)
+        or error.error_type in _RESEND_TRANSIENT_TYPES
+        or status in _HTTP_RETRYABLE_REFUSALS
+    ):
+        return SendFailure.RETRYABLE
+    if status in _HTTP_CLIENT_ERRORS:
+        return SendFailure.PERMANENT
+    return SendFailure.RETRYABLE
 
 
 # One limiter per event loop (the API's, the worker's, each test's).
