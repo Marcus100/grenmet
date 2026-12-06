@@ -34,6 +34,9 @@ readiness and closeout summaries from recorded rehearsal evidence.
 
 ### 2. The event (an organiser)
 
+- [ ] **The 14 Dec rehearsal on production uses a throwaway event, never the real one.**
+      Decide this before you create the event or import any tickets. Never import the real
+      tickets into it.
 - [ ] Choose the organisation if asked. On the events screen tap "New event".
 - [ ] Give the name, the event date and the closing time (Grenada time), then tap
       "Create event". The event date can be at most one year ahead. The closing time cannot
@@ -70,7 +73,6 @@ most 20 gate codes can be active for one event.
 - [ ] "Allow typed numbers" is for organisers only and is off by default. Leave it off unless
       the gate needs it. Typed numbers are checked only with signal. Allow them at one
       problem gate only (owner decision, 6 Dec).
-- [ ] The 14 Dec rehearsal on production uses a throwaway event, never the real one.
 - [ ] Tap "Make gate code". The QR code is shown **once**, full width. Scan it with the
       gate phone's camera straight away. It hides after two minutes, when you tap "Done",
       or when the page is hidden, and it cannot be shown again. If you miss it, cancel that

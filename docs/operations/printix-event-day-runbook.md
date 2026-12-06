@@ -213,11 +213,24 @@ workflow file before the event), and who holds the production approval on 26 Dec
       admitted by it, though each is logged. The phone shows them as conflicts. Do not
       wait for the queue to clear it. Treat the phone like an exception (next point). Read
       its `event_closed` rows in the scan list to see what it held.
+- [ ] **Not every late scan is refused, and a repeat keeps its first answer.** A phone
+      that sends the same waiting admission again gets the answer the server first stored
+      for it, even if the event has closed since. Only a scan the server has not seen is
+      checked against the deadline above.
+- [ ] **A phone can still hold scans the server put off.** One send answers at most 60
+      refusals (`already_admitted`, `void`, `unknown`, `event_closed`) a minute. The server
+      writes no row for the rest and tells the phone to wait. They stay queued and go on
+      the next try, about a minute later. New admissions are never put off. A phone still
+      has some when it keeps showing "sending N admissions" with signal, or "N admissions
+      waiting to send" without it, and N does not reach 0. Leave it online and wait; do
+      not unpair it. Put-off scans are not in the scan list until they are sent.
 - [ ] **A sync can reach the server and its answer be lost.** The phone then keeps those
       entries queued, though the server has them. If the code later expires, the waiting
       count includes admissions the server already holds. Before you record an estimate,
-      count that gate's rows in the scan list that came from a late sync (the "offline"
-      column) and take them off the waiting count. Mark the result "estimated".
+      count that gate's rows in the scan list that came from that one late sync (the
+      "offline" column, received when the answer was lost). Take only those off the
+      waiting count. Do not take off rows from the phone's earlier successful syncs: the
+      phone no longer counts them as waiting. Mark the result "estimated".
 - [ ] **A dead phone is not a lost phone.** Charge it and let it send before the deadline.
       Only a phone that cannot be recovered (lost, broken, or past its code's "Works
       until") becomes an exception. Do not hold the close-out for it. Record the gate, the
