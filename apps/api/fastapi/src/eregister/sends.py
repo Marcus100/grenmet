@@ -560,7 +560,10 @@ async def _settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
         for mail in mails
         if mail.status == OutboundEmailStatus.PENDING.value
         or (
+            # Failed with no retry time is final whatever the attempts: the
+            # provider refused the address for good (#2727).
             mail.status == OutboundEmailStatus.FAILED.value
+            and mail.next_retry_at is not None
             and mail.attempts < max_attempts
         )
     ]

@@ -25,8 +25,10 @@ from resend.exceptions import (
     ApplicationError,
     InvalidApiKeyError,
     MissingApiKeyError,
+    MissingRequiredFieldsError,
     RateLimitError,
     ResendError,
+    ValidationError,
 )
 
 from src import provider_health
@@ -457,15 +459,17 @@ class EmailBusyError(RuntimeError):
 class SendFailure(str, Enum):
     """What a failed send means for whoever owns the retry."""
 
-    #: The provider refused this message and will refuse it every time (a bad
-    #: recipient address, a missing field): fail it once, never retry.
+    #: The provider refused this one message or its recipient and will refuse it
+    #: every time (a bad address, a missing field): fail it once, never retry.
+    #: An allow-list: see ``classify_send_failure``.
     PERMANENT = "permanent"
     #: The provider or the network was not ready (timeout, connection error, 429,
     #: 5xx, every send slot busy), or the failure is unknown: retry as before.
     RETRYABLE = "retryable"
-    #: Our own setup is wrong (API key, sending domain, From address). Nothing is
-    #: wrong with the message, so it is retried, and it stays at error level
-    #: because someone must notice.
+    #: Our own setup is wrong (API key, sending domain, From address), or the
+    #: provider refused the request for a reason that is not on the permanent
+    #: allow-list and so may be systemic. It is retried, and it stays at error
+    #: level because someone must notice.
     CONFIGURATION = "configuration"
 
 
@@ -492,6 +496,11 @@ _RESEND_TRANSIENT_TYPES = frozenset(
         "InternalServerError",
     }
 )
+# Resend ``name`` values, besides the ``ValidationError`` and
+# ``MissingRequiredFieldsError`` classes, that are about this one message.
+_RESEND_MESSAGE_TYPES = frozenset({"invalid_attachment"})
+_HTTP_BAD_REQUEST = 400
+_HTTP_UNPROCESSABLE = 422
 _HTTP_UNAUTHORIZED = 401
 _HTTP_FORBIDDEN = 403
 # 408 timeout, 409 the same idempotency key still in flight, 429 rate or quota.
@@ -511,11 +520,15 @@ def classify_send_failure(error: BaseException) -> SendFailure:
     that decides: the outbox handlers, the legacy drains and the request-time
     senders all read it (#2727).
 
-    Only a Resend refusal of the message itself is permanent: a 4xx other than the
-    ones listed above (validation errors, missing or invalid fields, not found).
-    Anything that is not a Resend API answer (timeouts, connection errors,
-    EmailBusyError, SMTP, render failures, unknown errors) is retryable, as it
-    always was. Never log or store ``str(error)``: a refusal quotes the address.
+    Permanent is an allow-list: a Resend 400 or 422 that is a ``ValidationError``
+    (``validation_error``), a ``MissingRequiredFieldsError``
+    (``missing_required_field``) or ``invalid_attachment``. Every other 4xx (404,
+    405, 413, 451, ``invalid_parameter``, a name or code added later) is a
+    configuration fault: retried and loud, so a systemic refusal can never turn
+    all mail into quiet one-line warnings. Anything that is not a Resend API
+    answer (timeouts, connection errors, EmailBusyError, SMTP, render failures,
+    unknown errors) is retryable, as it always was. Never log or store
+    ``str(error)``: a refusal quotes the address.
     """
     if not isinstance(error, ResendError):
         return SendFailure.RETRYABLE
@@ -534,8 +547,13 @@ def classify_send_failure(error: BaseException) -> SendFailure:
         or status in _HTTP_RETRYABLE_REFUSALS
     ):
         return SendFailure.RETRYABLE
-    if status in _HTTP_CLIENT_ERRORS:
+    if status in (_HTTP_BAD_REQUEST, _HTTP_UNPROCESSABLE) and (
+        isinstance(error, ValidationError | MissingRequiredFieldsError)
+        or error.error_type in _RESEND_MESSAGE_TYPES
+    ):
         return SendFailure.PERMANENT
+    if status in _HTTP_CLIENT_ERRORS:
+        return SendFailure.CONFIGURATION
     return SendFailure.RETRYABLE
 
 

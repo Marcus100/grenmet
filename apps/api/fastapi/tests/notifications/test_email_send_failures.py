@@ -20,7 +20,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
-from src import outbox
+from src import operational_metrics, outbox
 from src.auth import devices
 from src.email import SendFailure, classify_send_failure
 from src.email_config import email_settings
@@ -69,6 +69,23 @@ def _bad_key(_address: str) -> Exception:
     return _resend(403, "invalid_api_key", "API key is invalid")
 
 
+@pytest.fixture(autouse=True)
+def _no_refusals_counted() -> None:
+    operational_metrics.reset_email_refusals()
+
+
+@pytest.fixture
+def counted(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    """The ``(source, error class)`` pairs sent to the refused-mail counter."""
+    seen: list[tuple[str, str]] = []
+
+    async def record(source: str, error_type: str) -> None:
+        seen.append((source, error_type))
+
+    monkeypatch.setattr(operational_metrics, "record_email_refused", record)
+    return seen
+
+
 # ── The classification ────────────────────────────────────────────────────────
 
 
@@ -83,11 +100,23 @@ def _bad_key(_address: str) -> Exception:
             "MissingRequiredFieldsError",
             SendFailure.PERMANENT,
         ),
-        (422, "invalid_parameter", "ResendError", SendFailure.PERMANENT),
+        (
+            422,
+            "missing_required_fields",
+            "MissingRequiredFieldsError",
+            SendFailure.PERMANENT,
+        ),
         (422, "invalid_attachment", "ResendError", SendFailure.PERMANENT),
-        (400, "invalid_idempotency_key", "ResendError", SendFailure.PERMANENT),
-        (404, "not_found", "ResendError", SendFailure.PERMANENT),
-        (451, "security_error", "ResendError", SendFailure.PERMANENT),
+        # Any other 4xx is not on the allow-list: it may be systemic (our code, our
+        # account, a new API rule), so it is retried and stays loud.
+        (422, "invalid_parameter", "ResendError", SendFailure.CONFIGURATION),
+        (400, "invalid_idempotency_key", "ResendError", SendFailure.CONFIGURATION),
+        (404, "not_found", "ResendError", SendFailure.CONFIGURATION),
+        (405, "method_not_allowed", "ResendError", SendFailure.CONFIGURATION),
+        (413, "payload_too_large", "ResendError", SendFailure.CONFIGURATION),
+        (451, "security_error", "ResendError", SendFailure.CONFIGURATION),
+        (422, "a_name_added_later", "ResendError", SendFailure.CONFIGURATION),
+        (418, "a_code_added_later", "ResendError", SendFailure.CONFIGURATION),
         # The key, the sending domain or our own From address: a configuration fault.
         (401, "missing_api_key", "MissingApiKeyError", SendFailure.CONFIGURATION),
         (403, "invalid_api_key", "InvalidApiKeyError", SendFailure.CONFIGURATION),
@@ -149,7 +178,14 @@ def test_every_installed_resend_error_class_has_a_decision() -> None:
         "ApplicationError",
         "RateLimitError",
         "NoContentError",
-    }
+    }, (
+        "The resend SDK's error classes changed. For each new class decide in "
+        "src/email.py classify_send_failure: PERMANENT only if the refusal is about "
+        "this one message or its recipient and can never succeed on a retry (add it "
+        "to the allow-list); RETRYABLE if the provider or network was not ready; "
+        "otherwise leave it CONFIGURATION (retried, error level). Then add a row to "
+        "test_each_resend_error_is_classified and update this set."
+    )
 
 
 # ── The platform outbox ───────────────────────────────────────────────────────
@@ -281,6 +317,7 @@ async def test_a_refused_outbound_email_fails_once_and_is_never_retried(
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
+    counted: list[tuple[str, str]],
 ) -> None:
     address = _address()
     calls = _fail_sends(monkeypatch, _validation)
@@ -290,6 +327,7 @@ async def test_a_refused_outbound_email_fails_once_and_is_never_retried(
     with caplog.at_level(logging.INFO):
         await outbox.drain(db_async, now=moment, only_topics=[topic])
 
+    assert counted == [("email.deliver", "ValidationError")]
     mail = await _email(db_async, email_id)
     assert mail.status == OutboundEmailStatus.FAILED.value
     assert mail.last_error == "Delivery failed: ValidationError"
@@ -320,6 +358,7 @@ async def test_a_refused_email_send_message_logs_one_failed_row(
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
+    counted: list[tuple[str, str]],
 ) -> None:
     address = _address()
     calls = _fail_sends(monkeypatch, _validation)
@@ -335,6 +374,7 @@ async def test_a_refused_email_send_message_logs_one_failed_row(
         await dispatch.process_outbound_emails(session=db_async, limit=10_000)
 
     assert calls == [address]
+    assert counted == [("email.send", "ValidationError")]
     logs = await _logged(db_async, address)
     assert [(m.status, m.last_error, m.html, m.props, m.attempts) for m in logs] == [
         ("failed", "Delivery failed: ValidationError", None, {}, 1)
@@ -465,7 +505,9 @@ def _only(address: str, failure: Failure, calls: list[str]) -> Callable[..., Non
 
 @pytest.mark.usefixtures("configured")
 async def test_the_legacy_drain_fails_a_refused_email_once(
-    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+    db_async: AsyncSession,
+    caplog: pytest.LogCaptureFixture,
+    counted: list[tuple[str, str]],
 ) -> None:
     address = _address()
     row = await _legacy_row(db_async, address)
@@ -479,6 +521,7 @@ async def test_the_legacy_drain_fails_a_refused_email_once(
             )
 
     assert calls == [address]
+    assert counted == [("outbound_email.legacy", "ValidationError")]
     mail = await _email(db_async, row.id)
     assert mail.status == OutboundEmailStatus.FAILED.value
     assert mail.last_error == "Delivery failed: ValidationError"
@@ -541,7 +584,9 @@ async def _notification_delivery(db: AsyncSession) -> tuple[str, NotificationDel
 
 @pytest.mark.usefixtures("notification_email_on")
 async def test_a_refused_notification_email_fails_once(
-    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+    db_async: AsyncSession,
+    caplog: pytest.LogCaptureFixture,
+    counted: list[tuple[str, str]],
 ) -> None:
     address, delivery = await _notification_delivery(db_async)
     calls: list[str] = []
@@ -554,6 +599,7 @@ async def test_a_refused_notification_email_fails_once(
             )
 
     assert calls == [address]
+    assert counted == [("notification_delivery", "ValidationError")]
     await db_async.refresh(delivery)
     assert delivery.status == DeliveryStatus.FAILED.value
     assert delivery.last_error == "Delivery failed: ValidationError"
@@ -582,7 +628,69 @@ async def test_a_notification_email_that_timed_out_is_still_retried(
     assert calls == [address, address]
 
 
+@pytest.mark.usefixtures("configured")
+async def test_the_legacy_drain_logs_a_configuration_fault_as_an_error(
+    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    address = _address()
+    row = await _legacy_row(db_async, address)
+    calls: list[str] = []
+    send = _only(address, _bad_key, calls)
+
+    with caplog.at_level(logging.INFO, logger="src.notifications.dispatch"):
+        await dispatch.process_outbound_emails(
+            session=db_async, limit=10_000, sender=send
+        )
+
+    [record] = _loud(caplog)
+    assert record.levelno == logging.ERROR
+    assert record.__dict__["error_type"] == "InvalidApiKeyError"
+    assert address not in caplog.text
+    mail = await _email(db_async, row.id)
+    assert mail.status == OutboundEmailStatus.FAILED.value
+    assert mail.next_retry_at is not None
+
+
+# ── Refusals in bulk ──────────────────────────────────────────────────────────
+
+
+@pytest.mark.usefixtures("configured", "counted")
+async def test_refusals_of_many_different_emails_raise_one_error(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """One bad address is a warning. Several different mails refused close together
+    is a fault of ours (a template, the sender, an imported list): one error."""
+    _fail_sends(monkeypatch, _validation)
+    burst = operational_metrics.EMAIL_REFUSED_BURST
+    addresses = [_address() for _ in range(burst + 2)]
+    topics = [
+        (await _queued_deliver(db_async, monkeypatch, address))[1]
+        for address in addresses
+    ]
+
+    with caplog.at_level(logging.INFO):
+        for topic in topics[: burst - 1]:
+            await outbox.drain(db_async, only_topics=[topic])
+        assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+        for topic in topics[burst - 1 :]:
+            await outbox.drain(db_async, only_topics=[topic])
+
+    [error] = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert error.name == "src.operational_metrics"
+    assert error.msg == operational_metrics.EMAIL_REFUSED_BULK_MESSAGE
+    assert error.args == (burst, int(operational_metrics.EMAIL_REFUSED_WINDOW_SECONDS))
+    assert error.__dict__["area"] == "email.refused_bulk"
+    for address in addresses:
+        assert address not in caplog.text
+    assert len([r for r in caplog.records if r.levelno == logging.WARNING]) == burst + 2
+
+
 # ── Mail sent straight from a request ─────────────────────────────────────────
+
+
+_ALERT_USER = uuid.uuid4()
 
 
 async def _alert(monkeypatch: pytest.MonkeyPatch, failure: Failure) -> None:
@@ -596,7 +704,9 @@ async def _alert(monkeypatch: pytest.MonkeyPatch, failure: Failure) -> None:
     async def build() -> email_module.EmailData:
         return email_module.EmailData(html_content="<p>x</p>", subject="New sign-in")
 
-    await devices._deliver_alert(build, email_to=address, what="New sign-in alert")
+    await devices._deliver_alert(
+        build, email_to=address, what="New sign-in alert", user_id=_ALERT_USER
+    )
 
 
 async def test_a_refused_alert_email_is_a_warning_without_the_address(
@@ -607,6 +717,7 @@ async def test_a_refused_alert_email_is_a_warning_without_the_address(
     [record] = _loud(caplog)
     assert record.levelno == logging.WARNING
     assert record.__dict__["error_type"] == "ValidationError"
+    assert record.__dict__["user_id"] == str(_ALERT_USER)
     assert "private.person" not in caplog.text
 
 

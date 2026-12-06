@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import uuid
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 
@@ -127,9 +128,16 @@ async def _new_sign_in_email(
 
 
 async def _deliver_alert(
-    build: Callable[[], Awaitable[EmailData]], *, email_to: str, what: str
+    build: Callable[[], Awaitable[EmailData]],
+    *,
+    email_to: str,
+    what: str,
+    user_id: uuid.UUID | None = None,
 ) -> None:
-    """Build and send one alert email; a failure is logged and never raised."""
+    """Build and send one alert email; a failure is logged and never raised.
+
+    ``user_id`` (the internal id, allowed in logs by ADR-0037) says whose alert
+    was refused; the address is never logged."""
     try:
         message = await build()
         await run_send(
@@ -145,7 +153,10 @@ async def _deliver_alert(
             logger.warning(
                 "%s refused by the provider",
                 what,
-                extra={"error_type": type(exc).__name__},
+                extra={
+                    "error_type": type(exc).__name__,
+                    "user_id": str(user_id) if user_id else None,
+                },
             )
             return
         logger.exception("%s could not be sent", what)
@@ -157,7 +168,12 @@ async def wait_for_pending_alerts() -> None:
 
 
 async def _send_new_sign_in_alert(
-    *, email_to: str, device: str, ip_address: str | None, signed_in_at: datetime
+    *,
+    email_to: str,
+    device: str,
+    ip_address: str | None,
+    signed_in_at: datetime,
+    user_id: uuid.UUID | None = None,
 ) -> None:
     await _deliver_alert(
         lambda: _new_sign_in_email(
@@ -165,11 +181,17 @@ async def _send_new_sign_in_alert(
         ),
         email_to=email_to,
         what="New sign-in alert",
+        user_id=user_id,
     )
 
 
 def schedule_new_sign_in_alert(
-    *, email_to: str, device: str, ip_address: str | None, signed_in_at: datetime
+    *,
+    email_to: str,
+    device: str,
+    ip_address: str | None,
+    signed_in_at: datetime,
+    user_id: uuid.UUID | None = None,
 ) -> None:
     """Send the warning in the background so sign-in never waits on email."""
     if not email_settings.emails_enabled:
@@ -180,6 +202,7 @@ def schedule_new_sign_in_alert(
             device=device,
             ip_address=ip_address,
             signed_in_at=signed_in_at,
+            user_id=user_id,
         )
     )
     _pending_alerts.add(task)
@@ -205,22 +228,27 @@ async def _authenticator_added_email() -> EmailData:
     return EmailData(html_content=html, subject=title)
 
 
-async def _send_authenticator_added_alert(*, email_to: str) -> None:
+async def _send_authenticator_added_alert(
+    *, email_to: str, user_id: uuid.UUID | None = None
+) -> None:
     await _deliver_alert(
         _authenticator_added_email,
         email_to=email_to,
         what="Authenticator-added alert",
+        user_id=user_id,
     )
 
 
-def schedule_authenticator_added_alert(*, email_to: str) -> None:
+def schedule_authenticator_added_alert(
+    *, email_to: str, user_id: uuid.UUID | None = None
+) -> None:
     """Warn the account owner, in the background, that an authenticator was added.
 
     Detection only: it names no secret and no code."""
     if not email_settings.emails_enabled:
         return
     task = asyncio.get_running_loop().create_task(
-        _send_authenticator_added_alert(email_to=email_to)
+        _send_authenticator_added_alert(email_to=email_to, user_id=user_id)
     )
     _pending_alerts.add(task)
     task.add_done_callback(_pending_alerts.discard)
