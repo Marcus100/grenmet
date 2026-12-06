@@ -1,0 +1,48 @@
+---
+title: One privacy prompt, a store front for barrels.gd and faster pages
+summary: Version 1.22.0 asks about analytics once for every Barrels app, turns barrels.gd into a store front, makes the Apps page a grid and speeds up several sites.
+date: 2026-12-06
+release: 1.22.0
+---
+
+Version 1.22.0 carries the work merged after v1.21.0. It asks one privacy
+question for all of Barrels, gives barrels.gd a proper store front and trims
+what several sites send to your browser.
+
+### Privacy
+
+Bookings, Account and sign-in now ask once, with Accept and Decline, after
+your first tap or scroll. One answer counts on every Barrels app, and
+"Privacy choices" in the footer lets you change it. barrels.gd keeps its own
+prompt for now.
+
+### The Barrels store
+
+barrels.gd is now a store front: a featured strip, shelves by category and a
+store menu, on phones, tablets and desktops.
+
+### Your account
+
+- The Apps page shows your apps as a grid of logos, with a sheet for each one.
+- A note that only applied to airport staff is gone from Personal info.
+
+### Faster pages
+
+- Bookings and sign-in load error monitoring after the page is ready to use.
+- The weather site no longer ships an animation library and loads search only
+  when you open it.
+- This blog sends a much smaller cut of its display font.
+
+### Behind the scenes
+
+- An email the provider refuses now fails once instead of being retried again
+  and again.
+- Ticket sales at the door record the buyer as a contact, ready for an older
+  copy of that data to be removed.
+- The ticket scanner's export streams in small batches.
+- The bot check on the weather site's data request form works again.
+- Shop Keeper and Salesbus are ready for their own addresses.
+
+### A rollback note
+
+This release has no database changes.
