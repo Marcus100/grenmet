@@ -568,7 +568,9 @@ async def _build_profile_response(
         identity=ProfileIdentityPublic(
             username=user.username,
             email=user.email,
-            phone=profile.phone,
+            # One phone number: the Account number (#2732). user_profile.phone is no
+            # longer read or written; a later migration drops it.
+            phone=user.contact_phone,
             avatar_url=avatar_url,
             status=UserStatus.ACTIVE if user.is_active else UserStatus.INACTIVE,
         ),
@@ -650,11 +652,24 @@ async def update_profile_details(
     profile_data: dict[str, object],
 ) -> UserProfile:
     profile = await _get_or_create_profile(session=session, user=user)
+    if "phone" in profile_data:
+        # The one phone number lives on the account (#2732). The GMS portal keeps
+        # sending ``phone`` here, so its save lands in the Account number.
+        phone = profile_data["phone"]
+        user.contact_phone = phone if isinstance(phone, str) else None
+        session.add(user)
     safe_profile_data = {
         key: value
         for key, value in profile_data.items()
         if key
-        not in {"title", "first_name", "middle_name", "last_name", "display_name"}
+        not in {
+            "title",
+            "first_name",
+            "middle_name",
+            "last_name",
+            "display_name",
+            "phone",
+        }
     }
     for key, value in safe_profile_data.items():
         setattr(profile, key, value)
