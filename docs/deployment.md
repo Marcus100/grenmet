@@ -606,6 +606,22 @@ is set but `out/_headers` has no `report-uri`. Sign-in is removed for now (owner
 30 Nov 2026); `DOCS_SSO_CLIENT_SECRET` can be deleted from the environments after the Pages
 switch.
 
+## Pull request previews (Cloudflare Pages)
+
+`.github/workflows/pages-preview.yml` (#2760) builds a pull request into `dev` that changes
+`apps/web/barrels` or `apps/web/commit` and uploads it with `wrangler pages deploy --branch
+pr-<number>` to that site's existing Pages project, so it is a branch preview at
+`https://pr-<number>.<project>.pages.dev`, never production (the production branch is `main`).
+The build job runs the pull request's code and has no secret; the deploy job runs no
+repository code and is the only place `CLOUDFLARE_API_TOKEN` (with the variable
+`CLOUDFLARE_ACCOUNT_ID`) is read. Fork and Dependabot pull requests are skipped. One comment
+per pull request carries the address and the result of the UI smoke, which runs against the
+preview (`UI_SMOKE_BASE_URL`). To add an app, add it to `PREVIEW_APPS` in
+`scripts/ci/pages-preview/plan.mjs` once its Pages project name and build variables are
+checked. Docs, Elections, Babydoll, Shop Keeper and Salesbus are listed there as not yet.
+Cleanup: nothing needs to run for previews to work. Pages keeps every preview deployment;
+delete old ones in the dashboard or through the Pages deployments API if the list grows.
+
 ## Shop Keeper and Salesbus (Cloudflare Pages)
 
 `apps/pwa/shopkeeper` and `apps/pwa/salesbus` are static exports (`output: "export"`):

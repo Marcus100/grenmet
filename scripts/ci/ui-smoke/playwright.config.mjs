@@ -5,7 +5,10 @@ import { defineConfig, devices } from "@playwright/test";
 
 const app = process.env.UI_SMOKE_APP ?? "";
 const port = process.env.UI_SMOKE_PORT ?? "3000";
-const baseURL = `http://localhost:${port}`;
+// UI_SMOKE_BASE_URL points the smoke at an already deployed site (a Cloudflare
+// Pages preview, #2760): nothing is started locally.
+const remote = process.env.UI_SMOKE_BASE_URL;
+const baseURL = remote ?? `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: ".",
@@ -15,11 +18,13 @@ export default defineConfig({
   timeout: 90_000,
   workers: 1,
   use: { baseURL },
-  webServer: {
-    command: `pnpm --filter @barrelsgd/web-${app} start`,
-    url: baseURL,
-    reuseExistingServer: false,
-    timeout: 180_000,
-  },
+  webServer: remote
+    ? undefined
+    : {
+        command: `pnpm --filter @barrelsgd/web-${app} start`,
+        url: baseURL,
+        reuseExistingServer: false,
+        timeout: 180_000,
+      },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });
