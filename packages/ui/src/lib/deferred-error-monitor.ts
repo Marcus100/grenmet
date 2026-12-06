@@ -120,6 +120,12 @@ export function createDeferredErrorMonitor<Sdk extends ErrorMonitorSdk>(
     }
   }
 
+  function turnOff() {
+    state = "off";
+    stopListening();
+    buffer = [];
+  }
+
   function keep(entry: Buffered) {
     if (buffer.length < MAX_BUFFERED_ERRORS) buffer.push(entry);
     // An error is the best reason to load now: the visitor may be leaving.
@@ -134,16 +140,30 @@ export function createDeferredErrorMonitor<Sdk extends ErrorMonitorSdk>(
     loading = options
       .load()
       .then((loaded) => {
-        options.init(loaded);
+        try {
+          options.init(loaded);
+        } catch {
+          // A second init after a partial first run could create a second
+          // client, so a throwing init ends monitoring for this page.
+          turnOff();
+          return;
+        }
         // The SDK's own global handlers are attached now; ours would report twice.
         stopListening();
         sdk = loaded;
         const pending = buffer;
         buffer = [];
-        for (const entry of pending) send(loaded, entry);
+        for (const entry of pending) {
+          try {
+            send(loaded, entry);
+          } catch {
+            // One error the SDK cannot take must not lose the rest.
+          }
+        }
       })
       .catch(() => {
-        // Monitoring must never break the page. The buffer is kept for a retry.
+        // The download failed. Monitoring must never break the page; the
+        // buffer is kept for a retry.
       })
       .finally(() => {
         loading = null;
@@ -152,9 +172,7 @@ export function createDeferredErrorMonitor<Sdk extends ErrorMonitorSdk>(
 
   function arm() {
     if (!options.enabled()) {
-      state = "off";
-      stopListening();
-      buffer = [];
+      turnOff();
       return;
     }
     state = "armed";

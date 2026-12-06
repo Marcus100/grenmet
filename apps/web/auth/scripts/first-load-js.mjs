@@ -93,7 +93,7 @@ function main(argv) {
   const report = argv.includes("--report");
   if (!existsSync(join(APP_DIR, STATS_PATH))) {
     console.error(
-      `first-load-js: ${STATS_PATH} not found. Run a production build first (pnpm exec turbo run build --filter=@barrelsgd/web-auth).`
+      `first-load-js: ${STATS_PATH} not found. Either there is no production build yet (pnpm exec turbo run build --filter=@barrelsgd/web-auth), or this Next.js version no longer writes .next/diagnostics/route-bundle-stats.json or has moved it: after a Next upgrade, update STATS_PATH in apps/web/auth/scripts/first-load-js.mjs.`
     );
     return 2;
   }

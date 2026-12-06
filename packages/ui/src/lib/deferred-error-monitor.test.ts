@@ -66,6 +66,11 @@ function setup({ enabled = true, envReady = true } = {}) {
       finishLoad(sdk);
       await vi.waitFor(() => expect(monitor.loaded()).toBe(sdk));
     },
+    /** The download succeeds; for tests where init then throws. */
+    deliverSdk: async () => {
+      finishLoad(sdk);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    },
     idle: () => idle(),
     init,
     load,
@@ -257,5 +262,49 @@ describe("createDeferredErrorMonitor", () => {
     expect(load).toHaveBeenCalledTimes(1);
     await finishLoad();
     expect(sdk.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  // Vitest fails the run on an unhandled rejection, so this also proves the
+  // throwing init does not leave one behind.
+  it("stops for good when init throws: no second init and nothing sent", async () => {
+    const { monitor, load, target, deliverSdk, init, sdk } = setup();
+    init.mockImplementation(() => {
+      throw new Error("init failed half way");
+    });
+    monitor.start();
+    target.dispatchEvent(errorEvent(new Error("before init")));
+    await deliverSdk();
+    expect(init).toHaveBeenCalledTimes(1);
+    expect(monitor.loaded()).toBeNull();
+
+    // Later errors, calls and interactions neither load nor init again.
+    target.dispatchEvent(errorEvent(new Error("after init failed")));
+    target.dispatchEvent(new Event("pointerdown"));
+    monitor.captureException(new Error("caught after init failed"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(init).toHaveBeenCalledTimes(1);
+    expect(sdk.captureException).not.toHaveBeenCalled();
+  });
+
+  it("still delivers the rest of the buffer when one send throws", async () => {
+    const { monitor, target, finishLoad, sdk } = setup();
+    const first = new Error("first");
+    const poison = new Error("the SDK throws on this one");
+    const last = new Error("last");
+    sdk.captureException.mockImplementation((error) => {
+      if (error === poison) throw new Error("capture failed");
+    });
+    monitor.start();
+    target.dispatchEvent(errorEvent(first));
+    target.dispatchEvent(errorEvent(poison));
+    target.dispatchEvent(rejectionEvent(last));
+    await finishLoad();
+    expect(sdk.captureException.mock.calls).toEqual([
+      [first, UNHANDLED_ERROR],
+      [poison, UNHANDLED_ERROR],
+      [last, UNHANDLED_REJECTION],
+    ]);
+    expect(monitor.loaded()).toBe(sdk);
   });
 });

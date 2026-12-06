@@ -11,7 +11,6 @@ const CSP_REFUSAL = /content security policy/iu;
 const UNHANDLED_ERROR = "auto.browser.global_handlers.onerror";
 const EARLY_ERROR = "e2e error raised before the monitoring SDK loaded";
 
-/** Sentry's global marker: present only once the SDK has been loaded and started. */
 /** The settings object inside the body of /runtime-env.js. */
 function publicSettings(body: string): Record<string, string> {
   return JSON.parse(PUBLIC_ENV.exec(body)?.groups?.values ?? "{}") as Record<
@@ -20,6 +19,7 @@ function publicSettings(body: string): Record<string, string> {
   >;
 }
 
+/** Sentry's global marker: present only once the SDK has been loaded and started. */
 const sdkLoaded = (page: Page) => page.evaluate(() => "__SENTRY__" in window);
 
 /**
