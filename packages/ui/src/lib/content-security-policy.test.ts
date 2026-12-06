@@ -906,7 +906,11 @@ const HOSTS_BY_APP: Record<CspApp, AppHosts> = {
     ...GA_AND_TURNSTILE,
     connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...API_HOSTS],
   },
-  signal: GA_AND_TURNSTILE,
+  // Consent-gated PostHog starts after a visitor accepts (#2637): connect only.
+  signal: {
+    ...GA_AND_TURNSTILE,
+    connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...POSTHOG],
+  },
   // Booking form Turnstile; logos, covers and gallery pictures from the API's
   // public file route, which redirects to the object store; Studio uploads.
   bookings: {
@@ -968,6 +972,17 @@ describe("#2726 each app allows the hosts it uses and nothing broader", () => {
   const sorted = (values: readonly string[] | undefined) =>
     [...(values ?? [])].sort();
 
+  /**
+   * True when the directive's parsed source list has this exact entry. Each
+   * source is compared whole, never as a substring of the policy text.
+   */
+  function listsSource(app: CspApp, directive: string, source: string) {
+    const sources = directivesOf(buildContentSecurityPolicy({ app }))[
+      directive
+    ];
+    return new Set(sources ?? []).has(source);
+  }
+
   it.each(CSP_APPS)("%s lists exactly its own hosts", (app) => {
     const policy = directivesOf(buildContentSecurityPolicy({ app, dsn: DSN }));
     const hosts = HOSTS_BY_APP[app];
@@ -1000,19 +1015,15 @@ describe("#2726 each app allows the hosts it uses and nothing broader", () => {
   it.each(CSP_APPS)(
     "%s allows Turnstile in script-src, connect-src and frame-src together or not at all",
     (app) => {
-      const policy = directivesOf(buildContentSecurityPolicy({ app }));
-      const allows = (directive: string) =>
-        (policy[directive] ?? []).includes(TURNSTILE);
-      expect(allows("connect-src")).toBe(allows("script-src"));
-      expect(allows("frame-src")).toBe(allows("script-src"));
+      const inScript = listsSource(app, "script-src", TURNSTILE);
+      expect(listsSource(app, "connect-src", TURNSTILE)).toBe(inScript);
+      expect(listsSource(app, "frame-src", TURNSTILE)).toBe(inScript);
     }
   );
 
   it("allows Turnstile on every app that renders the widget", () => {
     const widgetApps = CSP_APPS.filter((app) =>
-      (
-        directivesOf(buildContentSecurityPolicy({ app }))["frame-src"] ?? []
-      ).includes(TURNSTILE)
+      listsSource(app, "frame-src", TURNSTILE)
     );
     expect(widgetApps.sort()).toEqual([
       "auth",
@@ -1055,9 +1066,7 @@ describe("#2726 each app allows the hosts it uses and nothing broader", () => {
 
   it("names the object store for uploads only on the apps that upload from the browser", () => {
     const uploaders = CSP_APPS.filter((app) =>
-      (
-        directivesOf(buildContentSecurityPolicy({ app }))["connect-src"] ?? []
-      ).includes(OBJECT_STORE)
+      listsSource(app, "connect-src", OBJECT_STORE)
     );
     expect(uploaders.sort()).toEqual(["account", "bookings", "events"]);
   });
