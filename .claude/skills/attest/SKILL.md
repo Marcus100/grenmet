@@ -1,6 +1,6 @@
 ---
 name: attest
-description: "Writes the Security review line in a PR body (no open findings, naming the reviewer and the full head sha) for the exact head a reviewer passed, replacing any stale line, and refuses when the reviewed head is not the live head. Use when a security review of a pull request has just come back clean, when land or the review gate reports a missing or stale Security review line, or after a push moved the head of a reviewed PR."
+description: "Writes the Security review line in a PR body for the exact head a reviewer passed, replacing a stale line. Use when a security review just came back clean, when land or the review gate reports a missing or stale Security review line, or after a push moved a reviewed head."
 disable-model-invocation: true
 ---
 
