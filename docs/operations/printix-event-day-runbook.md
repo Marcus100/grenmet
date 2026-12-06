@@ -210,9 +210,10 @@ workflow file before the event), and who holds the production approval on 26 Dec
       (next point).
 - [ ] **A phone back after 12 hours with its code still valid** (a code can last up to 24
       hours). It can send, but the server refuses every scan as `event_closed`: no guest is
-      admitted by it, though each is logged as it is sent (at most 60 a minute, see
-      the put-off point below, so a long queue takes several minutes). The phone shows
-      them as conflicts. Do not wait for the queue to clear it. Treat the phone like an exception (next point). Read
+      admitted by it. Each of these refusals is logged as it is sent, but refusals are
+      capped at 60 a minute (admissions never are; see the put-off point below), so a
+      long queue takes several minutes. The phone shows them as conflicts. Do not wait
+      for the queue to clear it. Treat the phone like an exception (next point). Read
       its `event_closed` rows in the scan list to see what it held.
 - [ ] **Not every late scan is refused, and a repeat keeps its first answer.** A phone
       that sends the same waiting admission again gets the answer the server first stored
