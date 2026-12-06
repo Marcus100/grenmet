@@ -6,6 +6,7 @@
 // The only third-party script is Cloudflare Turnstile, loaded on pages with
 // a form and only when a site key was configured at build time.
 
+import { APP_NAMES } from "./app-names.mjs";
 import {
   awaitingToken,
   CHECK_FAILED_TEXT,
@@ -17,7 +18,6 @@ import {
   statusPageText,
   withToken,
 } from "./form-logic.mjs";
-import { APP_NAMES } from "./app-names.mjs";
 import { TURNSTILE_SITE_KEY } from "./turnstile-config.mjs";
 
 // Production API. Local preview talks to a locally running FastAPI.
@@ -150,8 +150,8 @@ function setupTurnstile(form, { deferred = false } = {}) {
     },
     reset() {
       gate.clear();
-      if (state.widget !== undefined) window.turnstile?.reset(state.widget);
-      else state.start();
+      if (state.widget === undefined) state.start();
+      else window.turnstile?.reset(state.widget);
     },
   };
   if (!deferred) state.start();
@@ -304,6 +304,8 @@ if (statusText) {
 // Opening starts the Turnstile widget and moves focus to the email field. A
 // second click, Close or Escape closes the form and returns focus to the link.
 // Nothing is sent until the form submits.
+// Reduced motion turns the scroll into a jump (#2746 review).
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 for (const form of document.querySelectorAll("form[data-notify-form]")) {
   const id = form.dataset.notifyForm;
   const opener = document.getElementById(`notify-open-${id}`);
@@ -321,6 +323,9 @@ for (const form of document.querySelectorAll("form[data-notify-form]")) {
   const show = (open) => {
     form.hidden = !open;
     opener.setAttribute("aria-expanded", String(open));
+    // Browsers without :has() widen the card by this class instead, so the form
+    // is never squeezed into a narrow tile (#2746 review).
+    form.closest(".soon-card")?.classList.toggle("is-open", open);
   };
   const hide = () => {
     show(false);
@@ -335,6 +340,11 @@ for (const form of document.querySelectorAll("form[data-notify-form]")) {
     }
     show(true);
     start();
+    // An open card takes a full row, so bring the form into view.
+    form.scrollIntoView({
+      block: "nearest",
+      behavior: reducedMotion.matches ? "auto" : "smooth",
+    });
     email.focus();
   });
   close.addEventListener("click", hide);
