@@ -1,6 +1,6 @@
 ---
 name: factory-improve
-description: "Runs the factory's self-improvement loop: scores recent agent sessions with the LLM-judge scorers, groups repeated failures, skill-trigger misses and friction into a brief, and proposes the smallest change to a skill, AGENTS.md rule, scorer or check that would stop the top problem recurring. Use when the user asks to improve the factory or the agents, review agent quality, act on scorer results, or runs the weekly factory review."
+description: "Runs the factory's self-improvement loop: scores recent sessions, groups repeated failures and friction, proposes the smallest skill, AGENTS.md rule, scorer or check change. Use when asked to improve the factory or agents, review agent quality, act on scorer results, or run the weekly factory review."
 ---
 
 # Factory improve

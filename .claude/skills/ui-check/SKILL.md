@@ -1,6 +1,6 @@
 ---
 name: ui-check
-description: "Implements or refines a UI component against a design reference (Claude Design canvas, screenshot or written description): maps intent onto the --gm-* token contract, lists discrepancies, applies token-legal changes and iterates on screenshots. Use when the user shares a design or screenshot to match, or asks to make a component look like a reference."
+description: "Implements or refines a UI component against a design reference (Claude Design canvas, screenshot or description): maps intent onto the --gm-* token contract, lists discrepancies, applies token-legal changes, iterates on screenshots. Use when the user shares a design or screenshot to match, or asks to make a component look like a reference."
 allowed-tools: Bash(pnpm dev:*), Bash(pnpm design-system:*), Bash(pnpm ui:screenshots *), Read, Edit, Glob, Grep
 ---
 
