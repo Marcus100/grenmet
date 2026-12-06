@@ -20,12 +20,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from sqlalchemy import Select, and_, cast, func, literal, select, union_all
+from sqlalchemy import Select, cast, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Text
 
-from src.bookings.models import Booking, BookingEvent, BookingStatus, Customer
-from src.contacts.models import Contact
+from src.bookings import completions as booking_completions
 from src.events.models import Admission, Order, Ticket
 from src.events.transitions import OrderStatus, TicketStatus
 
@@ -121,42 +120,14 @@ def _events_admission(user_id: uuid.UUID) -> Select[Any]:
 
 
 def _bookings_completed(user_id: uuid.UUID) -> Select[Any]:
-    """Completed bookings a business marked by hand (#2729 review).
-
-    The system's own completion (``bookings.lifecycle``, 48 hours after the end)
-    passes ``earns_reward=False`` and writes its completion event with no actor.
-    Only a completion with a staff actor earns, the same rule as
-    ``bookings.public.transition``. The completion time is that event's
-    ``created_at``, not the scheduled end.
-    """
-    completion = BookingEvent
-    return (
-        select(
-            _text(sources.BOOKINGS_COMPLETED).label("source_type"),
-            cast(Booking.id, Text).label("source_id"),
-            completion.created_at.label("occurred_at"),
-        )
-        .join(Customer, Customer.id == Booking.customer_id)
-        .join(
-            Contact,
-            and_(
-                Contact.id == Customer.contact_id,
-                Contact.organisation_id == Booking.organisation_id,
-            ),
-        )
-        .join(
-            completion,
-            and_(
-                completion.booking_id == Booking.id,
-                completion.to_status == BookingStatus.COMPLETED.value,
-                completion.actor_user_id.is_not(None),
-            ),
-        )
-        .where(
-            Contact.user_id == user_id,
-            Contact.erased_at.is_(None),
-            Booking.status == BookingStatus.COMPLETED.value,
-        )
+    """Completions Bookings says earn a reward (see ``bookings.completions``)."""
+    completions = booking_completions.staff_marked_completions(user_id).subquery(
+        "completions"
+    )
+    return select(
+        _text(sources.BOOKINGS_COMPLETED).label("source_type"),
+        cast(completions.c.booking_id, Text).label("source_id"),
+        completions.c.completed_at.label("occurred_at"),
     )
 
 
