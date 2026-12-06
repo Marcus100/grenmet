@@ -185,7 +185,9 @@ Red and grey result screens stay until you tap "Scan next". The pairing screen s
       them.
 - [ ] **Download the scan list:** in "After the event", under "Scan list", tap "Save the
       scan list". The button says "Preparing the scan list…" while the server sends the
-      file in batches (a big event takes longer; wait for it). It saves a CSV file named
+      file in batches. The phone gives up after one minute and says the download stopped
+      early (#2809); if that happens, tap it again on a laptop or a strong connection, and
+      report it. It saves a CSV file named
       `printix-scans-<event date>.csv` with every scan: time, gate, printed number, what
       happened, whether it was typed or sent late. Barcodes are never in it. Keep it
       private; it has printed numbers. The screen saves the file only if the whole list
