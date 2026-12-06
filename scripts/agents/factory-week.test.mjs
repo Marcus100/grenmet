@@ -50,10 +50,18 @@ test("isoWeek labels dates", () => {
   assert.equal(isoWeek(new Date("2027-01-01T00:00:00Z")), "2026-W53");
 });
 
-test("prRecord trusts only the owner's comment about that PR", () => {
-  assert.equal(prRecord(pull(1, record(1), "Marcus100"), OWNER).pr, 1);
-  assert.equal(prRecord(pull(1, record(1), "intruder"), OWNER), undefined);
-  assert.equal(prRecord(pull(2, record(1)), OWNER), undefined);
+const TRUSTED = new Set([OWNER]);
+
+test("prRecord trusts listed authors and counts the skipped ones", () => {
+  assert.equal(prRecord(pull(1, record(1), "Marcus100"), TRUSTED).record.pr, 1);
+  const stranger = prRecord(pull(1, record(1), "intruder"), TRUSTED);
+  assert.equal(stranger.record, undefined);
+  assert.equal(stranger.skipped, 1);
+  assert.equal(prRecord(pull(2, record(1)), TRUSTED).record, undefined);
+});
+
+test("parseArgs reads --trust", () => {
+  assert.deepEqual(parseArgs(["--trust", "A,b"]).trust, ["a", "b"]);
 });
 
 test("recordTokens sums roles and leaves unrecorded as undefined", () => {
@@ -72,18 +80,42 @@ test("recordTokens sums roles and leaves unrecorded as undefined", () => {
   );
 });
 
-test("revertedPrs reads revert PR titles and Revert commit subjects", () => {
-  const pulls = [
-    { body: "Reverts Marcus100/grenmet#10", number: 20, title: 'Revert "x"' },
-    { body: "", number: 10, title: "x" },
-    { body: "", number: 11, title: "y" },
-  ];
-  const named = revertedPrs(
-    pulls,
-    ['Revert "Merge pull request #11 from a/b"', 'Revert "Merge #99"'],
-    new Set([10, 11])
+const MERGE_SHA = "d".repeat(40);
+const merged = [
+  { mergeCommit: { oid: MERGE_SHA }, number: 10, title: "feat: ten" },
+  { mergeCommit: { oid: "e".repeat(40) }, number: 11, title: "fix: eleven" },
+  { mergeCommit: null, number: 12, title: "Revert to the old layout" },
+  { mergeCommit: null, number: 13, title: "chore: thirteen" },
+];
+
+test("revertedPrs matches own number, exact title or merge commit only", () => {
+  const { named, unmatched } = revertedPrs(
+    [
+      { body: "Reverts Marcus100/grenmet#10", subject: 'Revert "x"' },
+      { body: "", subject: 'Revert "fix: eleven"' },
+      { body: `This reverts commit ${MERGE_SHA}.`, subject: 'Revert "y"' },
+      { body: "", subject: 'Revert "Merge pull request #13 from a/b"' },
+      { body: "", subject: 'Revert "something else (see #999)"' },
+      { body: "mentions #12 in passing", subject: 'Revert "unknown"' },
+    ],
+    merged
   );
-  assert.deepEqual([...named].sort(), [10, 11]);
+  assert.deepEqual([...named].sort(), [10, 11, 13]);
+  assert.equal(unmatched, 2);
+});
+
+test("a title like Revert to ... is ordinary work, not a revert", () => {
+  const pulls = [
+    {
+      body: "",
+      comments: [],
+      mergeCommit: null,
+      number: 12,
+      title: "Revert to the old layout",
+    },
+  ];
+  const result = summarise(pulls, [], TRUSTED);
+  assert.equal(result.merged, 1);
 });
 
 test("summarise computes the rates and counts PRs without records", () => {
@@ -97,9 +129,9 @@ test("summarise computes the rates and counts PRs without records", () => {
     ),
     pull(2, record(2, { ci_rounds: 2, review_rounds: 1 })),
     pull(3, undefined),
-    { ...pull(4, undefined, "x", 'Revert "work 2"'), body: "Reverts #2" },
+    { ...pull(4, undefined, "x", 'Revert "work 2"'), body: "" },
   ];
-  const result = summarise(pulls, [], OWNER);
+  const result = summarise(pulls, [], TRUSTED);
   assert.equal(result.merged, 3);
   assert.equal(result.recorded, 2);
   assert.equal(result.noRecord, 1);
@@ -122,13 +154,20 @@ test("run prints by default and writes only with --write", () => {
       stdout: JSON.stringify([pull(1, record(1))]),
     };
   };
-  const git = () => ({ status: 0, stdout: "" });
+  const git = () => ({
+    status: 0,
+    stdout: 'Revert "work 1"\u001f\u001e\nRevert "nothing"\u001fbody\u001e',
+  });
   const out = [];
   const now = new Date("2026-12-06T12:00:00Z");
   run(["--since", "2026-11-29"], { gh, git, now, out: (t) => out.push(t) });
   assert.ok(out[0].includes("Factory report 2026-W49"));
   assert.ok(out[0].includes("not recorded"));
   assert.equal(out.length, 1);
+  assert.ok(out[0].includes("reverted: #1"));
+  assert.ok(out[0].includes("1 revert(s) named no merged PR"));
+  assert.ok(out[0].includes("Records skipped for an untrusted author: 0"));
+  assert.ok(out[0].includes("record without tokens"));
   assert.ok(calls[0].includes("merged:>=2026-11-29"));
 });
 

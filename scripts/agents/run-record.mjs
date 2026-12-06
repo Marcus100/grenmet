@@ -54,7 +54,10 @@ const FIELDS = {
     wall_minutes: [isNonNegative, "a non-negative number"],
   },
   pr: {
-    browser_check: [(v) => typeof v === "boolean", "a boolean"],
+    browser_check: [
+      (v) => typeof v === "boolean" || v === "unknown",
+      'a boolean or "unknown"',
+    ],
     ci_rounds: [isCount, "a non-negative integer"],
     head: [(v) => typeof v === "string" && FULL_SHA.test(v), "a full sha"],
     pr: [isCount, "a non-negative integer"],

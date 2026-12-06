@@ -76,7 +76,7 @@ zero. `node scripts/agents/factory-week.mjs [--since YYYY-MM-DD] [--write]`
 reads merged PRs' records and reverts and prints merged PRs, tokens per merged
 PR (and how many had none), first-pass review rate, CI rounds, revert rate and
 browser-check share; `--write` saves it to `docs/agents/factory-reports/<week>.md`.
-Only records by the repository owner's account are read. `scripts/agents/` is
+`browser_check` is `true` only when the UI smoke run's head is the merged head, `false` when there is no smoke run, and `"unknown"` when it cannot be tied to the head. Review rounds and run records count only `--trust <login,...>` authors (default: the repository owner and the signed-in `gh` account); the report prints how many records were skipped. Reverts match a merged PR by its own number, exact title or merge commit, so the revert rate is a floor. `scripts/agents/` is
 owner-merge.
 
 ## Reading the numbers

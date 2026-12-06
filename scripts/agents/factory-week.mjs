@@ -3,7 +3,8 @@
 // each merge, plus reverts. Read-only by default: it prints the report;
 // `--write` also saves it to docs/agents/factory-reports/<week>.md.
 //
-// Usage: node scripts/agents/factory-week.mjs [--since YYYY-MM-DD] [--repo owner/name] [--write]
+// Usage: node scripts/agents/factory-week.mjs [--since YYYY-MM-DD] [--repo owner/name]
+//          [--trust login,login] [--write]
 //
 // Reads merged PRs into dev since the date (default: seven days ago). A PR with
 // no record counts as "no record": it is left out of every rate except the
@@ -11,8 +12,14 @@
 // data: only the fenced JSON of comments by the repository owner's account is
 // parsed, and nothing in it is executed.
 //
-// Reverts: a merged PR titled `Revert ...` or a commit on origin/dev whose
-// subject starts `Revert "` names the reverted PR by `#N` (or its own subject).
+// Reverts: a merged PR titled `Revert "<subject>"` or a commit on origin/dev
+// whose subject starts `Revert "` counts a merged PR as reverted only when it
+// names that PR's own number (`Merge pull request #N`, `(#N)`, `Reverts
+// owner/repo#N`), its exact title, or its merge commit sha. Anything unmatched
+// is counted, so the revert rate is a floor.
+//
+// Trust: only records by --trust logins count (default: the repository owner
+// and the account `gh api user` reports); the rest are counted as skipped.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -23,8 +30,14 @@ import { parseRecords } from "./run-record.mjs";
 const DEFAULT_REPO = "Marcus100/grenmet";
 const REPO_SLUG = /^[\w.-]+\/[\w.-]+$/u;
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
-const REVERT_TITLE = /^Revert\b/iu;
-const PR_REF = /#(\d+)/gu;
+const REVERT_TITLE = /^Revert "/u;
+const REVERT_INNER = /^Revert "(.*)"\s*$/su;
+const MERGE_REF = /Merge pull request #(\d+)/u;
+const TRAILING_REF = /\(#(\d+)\)\s*$/u;
+const REVERTS_REF = /\bReverts [\w.-]+\/[\w.-]+#(\d+)/gu;
+const SHA_REF = /\b[0-9a-f]{40}\b/gu;
+const COMMIT_SEP = "\u001e";
+const FIELD_SEP = "\u001f";
 const DAY_MS = 86_400_000;
 const WEEK_DAYS = 7;
 const PERCENT = 100;
@@ -75,6 +88,7 @@ export function isoWeek(date) {
 
 export function parseArgs(argv, now = new Date()) {
   const options = {
+    trust: undefined,
     repo: DEFAULT_REPO,
     since: new Date(now.getTime() - WEEK_DAYS * DAY_MS)
       .toISOString()
@@ -85,6 +99,11 @@ export function parseArgs(argv, now = new Date()) {
     const arg = argv[index];
     if (arg === "--write") options.write = true;
     else if (arg === "--since") options.since = argv[++index] ?? "";
+    else if (arg === "--trust")
+      options.trust = (argv[++index] ?? "")
+        .split(",")
+        .map((login) => login.trim().toLowerCase())
+        .filter(Boolean);
     else if (arg === "--repo") options.repo = argv[++index] ?? "";
     else throw new Error(`unexpected argument '${arg}'`);
   }
@@ -93,16 +112,25 @@ export function parseArgs(argv, now = new Date()) {
   return options;
 }
 
-/** Latest valid `pr` record by a trusted login on one PR, or undefined. */
-export function prRecord(pull, owner) {
+/**
+ * Latest valid `pr` record about this PR by a trusted login; `skipped` counts
+ * valid records by anyone else (data from an untrusted author is ignored).
+ */
+export function prRecord(pull, trusted) {
   let found;
+  let skipped = 0;
   for (const comment of pull.comments ?? []) {
-    if (String(comment.author?.login).toLowerCase() !== owner) continue;
+    const trustedAuthor = trusted.has(
+      String(comment.author?.login).toLowerCase()
+    );
     const { records } = parseRecords(String(comment.body ?? ""));
-    for (const record of records)
-      if (record.kind === "pr" && record.pr === pull.number) found = record;
+    for (const record of records) {
+      if (record.kind !== "pr" || record.pr !== pull.number) continue;
+      if (trustedAuthor) found = record;
+      else skipped++;
+    }
   }
-  return found;
+  return { record: found, skipped };
 }
 
 /** Tokens for one record: summed over roles; undefined when none recorded. */
@@ -119,20 +147,42 @@ export function recordTokens(record) {
   return total;
 }
 
-/** PR numbers named by reverts, among the given merged PR numbers. */
-export function revertedPrs(pulls, subjects, merged) {
+/**
+ * Reverts: each is { subject, body }. Returns the merged PR numbers it
+ * reverted (matched by own number, exact title or merge commit sha) and how
+ * many reverts matched no merged PR.
+ */
+export function revertedPrs(reverts, merged) {
+  const byTitle = new Map(merged.map((pull) => [pull.title, pull.number]));
+  const byNumber = new Set(merged.map((pull) => pull.number));
+  const bySha = new Map(
+    merged
+      .filter((pull) => pull.mergeCommit?.oid)
+      .map((pull) => [String(pull.mergeCommit.oid).toLowerCase(), pull.number])
+  );
   const named = new Set();
-  const collect = (text, self) => {
-    for (const match of text.matchAll(PR_REF)) {
-      const number = Number(match[1]);
-      if (number !== self && merged.has(number)) named.add(number);
+  let unmatched = 0;
+  for (const revert of reverts) {
+    const inner = REVERT_INNER.exec(revert.subject)?.[1] ?? "";
+    const hits = new Set();
+    const number = (value) => {
+      if (byNumber.has(Number(value))) hits.add(Number(value));
+    };
+    if (byTitle.has(inner)) hits.add(byTitle.get(inner));
+    for (const ref of [MERGE_REF, TRAILING_REF]) {
+      const match = ref.exec(inner);
+      if (match) number(match[1]);
     }
-  };
-  for (const pull of pulls)
-    if (REVERT_TITLE.test(pull.title))
-      collect(`${pull.title} ${pull.body ?? ""}`, pull.number);
-  for (const subject of subjects) collect(subject, -1);
-  return named;
+    for (const match of String(revert.body ?? "").matchAll(REVERTS_REF))
+      number(match[1]);
+    for (const match of `${revert.subject} ${revert.body ?? ""}`.matchAll(
+      SHA_REF
+    ))
+      if (bySha.has(match[0])) hits.add(bySha.get(match[0]));
+    for (const hit of hits) named.add(hit);
+    if (hits.size === 0) unmatched++;
+  }
+  return { named, unmatched };
 }
 
 const rate = (part, whole) =>
@@ -140,15 +190,22 @@ const rate = (part, whole) =>
     ? "n/a"
     : `${Math.round((part / whole) * PERCENT)}% (${part}/${whole})`;
 
-export function summarise(pulls, subjects, owner) {
-  const reverts = pulls.filter((pull) => REVERT_TITLE.test(pull.title));
+export function summarise(pulls, commits, trusted) {
+  const revertPulls = pulls.filter((pull) => REVERT_TITLE.test(pull.title));
   const work = pulls.filter((pull) => !REVERT_TITLE.test(pull.title));
-  const merged = new Set(work.map((pull) => pull.number));
-  const reverted = revertedPrs(pulls, subjects, merged);
+  const { named, unmatched } = revertedPrs(
+    [
+      ...revertPulls.map((pull) => ({ body: pull.body, subject: pull.title })),
+      ...commits.filter((commit) => REVERT_TITLE.test(commit.subject)),
+    ],
+    work
+  );
   const records = [];
+  let skipped = 0;
   for (const pull of work) {
-    const record = prRecord(pull, owner);
-    if (record) records.push(record);
+    const found = prRecord(pull, trusted);
+    skipped += found.skipped;
+    if (found.record) records.push(found.record);
   }
   const tokens = records
     .map((record) => recordTokens(record))
@@ -163,9 +220,10 @@ export function summarise(pulls, subjects, owner) {
     merged: work.length,
     noRecord: work.length - records.length,
     recorded: records.length,
-    revertPrs: reverts.length,
-    reverted: [...reverted].sort((a, b) => a - b),
+    reverted: [...named].sort((a, b) => a - b),
+    revertsUnmatched: unmatched,
     rounds,
+    skipped,
     tokenPrs: tokens.length,
     tokensMean:
       tokens.length === 0 ? undefined : Math.round(sum / tokens.length),
@@ -179,11 +237,12 @@ export function render(summary, { since, week }) {
     `Merged pull requests into dev since ${since}, from the run records that land-flow posts on each PR and from reverts. A pull request with no record is left out of every rate below; it is never counted as zero.`,
     "",
     `- Merged PRs (revert PRs excluded): ${summary.merged}`,
-    `- With a run record: ${summary.recorded}; no record: ${summary.noRecord}`,
-    `- Cost per merged PR in tokens: ${summary.tokensMean === undefined ? "not recorded" : `${summary.tokensMean.toLocaleString("en-US")} mean over ${summary.tokenPrs} PRs`}; ${summary.merged - summary.tokenPrs} PRs had no token record`,
+    `- Run record: ${summary.recorded} PRs have one; ${summary.noRecord} have no record at all (land-flow never ran or did not finish)`,
+    `- Records skipped for an untrusted author: ${summary.skipped}`,
+    `- Cost per merged PR in tokens: ${summary.tokensMean === undefined ? "not recorded" : `${summary.tokensMean.toLocaleString("en-US")} mean over ${summary.tokenPrs} PRs`}; of the ${summary.recorded} PRs with a record, ${summary.recorded - summary.tokenPrs} have a record without tokens (no tokens file was supplied); the ${summary.noRecord} with no record are not in this figure either`,
     `- First-pass review rate (review_rounds == 0): ${rate(summary.firstPass, summary.recorded)}`,
     `- CI rounds: ${ROUND_BUCKETS.map((key) => `${key}: ${summary.rounds[key]}`).join(", ")}`,
-    `- Revert rate: ${rate(summary.reverted.length, summary.merged)}${summary.reverted.length > 0 ? ` (reverted: ${summary.reverted.map((n) => `#${n}`).join(", ")})` : ""}`,
+    `- Revert rate: ${rate(summary.reverted.length, summary.merged)}${summary.reverted.length > 0 ? ` (reverted: ${summary.reverted.map((n) => `#${n}`).join(", ")})` : ""}; a floor: ${summary.revertsUnmatched} revert(s) named no merged PR by number, title or merge commit and are not counted`,
     `- Share with a browser check: ${rate(summary.browserChecked, summary.recorded)}`,
     "",
   ];
@@ -209,7 +268,7 @@ export function run(
     "--limit",
     String(PR_LIMIT),
     "--json",
-    "number,title,body,comments",
+    "number,title,body,comments,mergeCommit",
   ]);
   if (listed.status !== 0) throw new Error("gh could not list merged PRs");
   const pulls = JSON.parse(listed.stdout);
@@ -218,12 +277,33 @@ export function run(
     "origin/dev",
     `--since=${options.since}`,
     '--grep=^Revert "',
-    "--format=%s",
+    `--format=%s${FIELD_SEP}%b${COMMIT_SEP}`,
   ]);
-  const subjects =
-    log.status === 0 ? log.stdout.split("\n").filter(Boolean) : [];
-  const owner = options.repo.split("/")[0].toLowerCase();
-  const text = render(summarise(pulls, subjects, owner), {
+  const commits =
+    log.status === 0
+      ? log.stdout
+          .split(COMMIT_SEP)
+          .map((chunk) => chunk.trimStart())
+          .filter((chunk) => chunk.trim() !== "")
+          .map((chunk) => {
+            const [subject, body] = chunk.split(FIELD_SEP);
+            return { body: body ?? "", subject };
+          })
+      : [];
+  const me = gh(["api", "user"]);
+  const trusted = new Set(
+    options.trust ?? [options.repo.split("/")[0].toLowerCase()]
+  );
+  if (options.trust === undefined && me.status === 0)
+    try {
+      {
+        const login = JSON.parse(me.stdout).login;
+        if (typeof login === "string") trusted.add(login.toLowerCase());
+      }
+    } catch {
+      // the owner alone is trusted when the account cannot be read
+    }
+  const text = render(summarise(pulls, commits, trusted), {
     since: options.since,
     week: isoWeek(now),
   });

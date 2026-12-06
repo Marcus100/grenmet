@@ -17,7 +17,7 @@ import {
   waitForCi,
   waitForDev,
 } from "./land-flow.mjs";
-import { parseRecords } from "./run-record.mjs";
+import { formatRecord, parseRecords } from "./run-record.mjs";
 
 const NEEDS_NUMBER = /number is needed/u;
 const POSITIVE = /positive/u;
@@ -90,6 +90,7 @@ function fakeGh({
   commentFails = false,
   userFails = false,
   secondHead,
+  runHead = HEAD,
 } = {}) {
   const calls = [];
   const posts = [];
@@ -123,6 +124,10 @@ function fakeGh({
         : ok({ login: ME });
     if (group === "api" && action.includes("/commits"))
       return ok([commits.map((sha) => ({ sha }))]);
+    if (group === "api" && action.includes("/actions/runs/"))
+      return runHead === null
+        ? { status: 1, stderr: "404", stdout: "" }
+        : ok({ head_sha: runHead });
     if (group === "run" && action === "view") return ok(LOG);
     if (group === "run" && action === "list")
       return ok(devRuns[Math.min(counters.dev++, devRuns.length - 1)]);
@@ -574,28 +579,70 @@ test("cleanWorktree skips symbolic links and plain files", () => {
   assert.deepEqual(result.removed, ["out"]);
 });
 
-const smoke = (text) => ({
-  body: `<!-- ui-smoke -->\n### ${text}`,
+const smoke = (text, runId = 4242) => ({
+  body: `<!-- ui-smoke -->\n### ${text}\n[run](https://github.com/${REPO}/actions/runs/${runId})`,
   user: { login: "github-actions[bot]" },
 });
 
-test("hasBrowserCheck needs the bot's smoke comment, and one that ran", () => {
-  assert.equal(hasBrowserCheck([]), false);
-  assert.equal(hasBrowserCheck([smoke("UI smoke: 3 journeys passed")]), true);
-  assert.equal(hasBrowserCheck([smoke("UI smoke: did not run")]), false);
+test("hasBrowserCheck ties the smoke comment to the merged head", () => {
+  const good = fakeGh({ runHead: HEAD }).gh;
+  const stale = fakeGh({ runHead: H1 }).gh;
+  const unreadable = fakeGh({ runHead: null }).gh;
+  const passed = [smoke("UI smoke: 3 journeys passed")];
+  assert.equal(hasBrowserCheck([], HEAD, good, REPO), false);
+  assert.equal(hasBrowserCheck(passed, HEAD, good, REPO), true);
+  assert.equal(hasBrowserCheck(passed, HEAD, stale, REPO), false);
+  assert.equal(hasBrowserCheck(passed, HEAD, unreadable, REPO), "unknown");
   assert.equal(
-    hasBrowserCheck([smoke("UI smoke: no covered app changed")]),
+    hasBrowserCheck(
+      [{ body: "<!-- ui-smoke -->\n### UI smoke: ok", user: { login: "bot" } }],
+      HEAD,
+      good,
+      REPO
+    ),
     false
   );
   assert.equal(
-    hasBrowserCheck([
-      {
-        body: "<!-- ui-smoke -->\n### UI smoke: ok",
-        user: { login: "someone" },
-      },
-    ]),
+    hasBrowserCheck(
+      [
+        {
+          body: "<!-- ui-smoke -->\n### UI smoke: ok",
+          user: { login: "github-actions[bot]" },
+        },
+      ],
+      HEAD,
+      good,
+      REPO
+    ),
+    "unknown"
+  );
+  assert.equal(
+    hasBrowserCheck([smoke("UI smoke: did not run")], HEAD, good, REPO),
     false
   );
+  assert.equal(
+    hasBrowserCheck(
+      [smoke("UI smoke: no covered app changed")],
+      HEAD,
+      good,
+      REPO
+    ),
+    false
+  );
+});
+
+test("reviewRounds counts only trusted authors when given a list", () => {
+  const rec = (head, login) => ({
+    body: `Reviewer: r\nHead: ${head}\nVerdict: ok`,
+    user: { login },
+  });
+  const comments = [rec(H1, "owner-a"), rec(H2, "stranger")];
+  assert.equal(reviewRounds(comments), 2);
+  assert.equal(reviewRounds(comments, new Set(["owner-a"])), 1);
+});
+
+test("parseArgs reads --trust", () => {
+  assert.deepEqual(parseArgs(["7", "--trust", "A, b"]).trust, ["a", "b"]);
 });
 
 test("readRoles accepts a list or an object and never invents zero", () => {
@@ -657,6 +704,29 @@ test("without a tokens file the record says not recorded and has no roles", () =
   assert.equal(record.browser_check, false);
   assert.equal("roles" in record, false);
   assert.ok(has(h.out, "not recorded"));
+});
+
+test("a re-run reuses the first rounds and wall time for the same head", () => {
+  const first = {
+    browser_check: false,
+    ci_rounds: 2,
+    head: HEAD,
+    kind: "pr",
+    pr: 7,
+    review_rounds: 1,
+    wall_seconds: 900,
+  };
+  const prior = {
+    body: formatRecord(first),
+    id: 5,
+    user: { login: ME },
+  };
+  const h = harness({ issueComments: [prior] });
+  h.code(["7"]);
+  const [record] = parseRecords(h.posts[0].body).records;
+  assert.equal(record.ci_rounds, 2);
+  assert.equal(record.review_rounds, 1);
+  assert.equal(record.wall_seconds, 900);
 });
 
 test("an existing record by this account is updated, not duplicated", () => {
