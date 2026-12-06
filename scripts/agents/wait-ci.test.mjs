@@ -59,3 +59,19 @@ test("a commit sha reads check runs and statuses", () => {
   assert.equal(checks[2].state, "FAILURE");
   assert.equal(seen.length, 2);
 });
+
+test("--minutes is capped and must be finite", () => {
+  assert.ok(parseArgs(["5", "--minutes", "121"]).error);
+  assert.ok(parseArgs(["5", "--minutes", "Infinity"]).error);
+  assert.ok(parseArgs(["5", "--minutes", "NaN"]).error);
+  assert.ok(parseArgs(["5", "--poll-seconds", "Infinity"]).error);
+  assert.equal(parseArgs(["5", "--minutes", "120"]).minutes, 120);
+});
+
+test("every gh call has a 60 second timeout", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("./wait-ci.mjs", import.meta.url), "utf8");
+  assert.match(source, /timeout: GH_TIMEOUT_MS/u);
+  const { GH_TIMEOUT_MS } = await import("./wait-ci.mjs");
+  assert.equal(GH_TIMEOUT_MS, 60_000);
+});

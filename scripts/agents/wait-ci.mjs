@@ -12,14 +12,18 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { checkResult } from "./pr-queue.mjs";
 
+const GH_TIMEOUT_MS = 60_000;
+const MAX_MINUTES = 120;
 const DEFAULT_REPO = "Marcus100/grenmet";
 const MS = 1000;
 const MINUTE = 60;
 const PR_NUMBER = /^#?\d{1,6}$/u;
 const SHA = /^[0-9a-f]{7,40}$/iu;
 
+export { GH_TIMEOUT_MS, MAX_MINUTES };
+
 export function defaultGh(args) {
-  const done = spawnSync("gh", args, { encoding: "utf8", maxBuffer: 1 << 26 });
+  const done = spawnSync("gh", args, { encoding: "utf8", maxBuffer: 1 << 26, timeout: GH_TIMEOUT_MS });
   return { status: done.status ?? 1, stdout: done.stdout ?? "" };
 }
 
@@ -34,7 +38,7 @@ export function parseArgs(argv) {
       out.target = arg.replace("#", "");
     else return { error: `unknown argument ${arg}` };
   }
-  if (!out.target || !out.repo || !(out.minutes > 0) || !(out.poll > 0))
+  if (!out.target || !out.repo || !Number.isFinite(out.minutes) || out.minutes <= 0 || out.minutes > MAX_MINUTES || !Number.isFinite(out.poll) || out.poll <= 0)
     return { error: "usage: wait-ci.mjs <pr|sha> [--repo r] [--minutes N] [--poll-seconds N]" };
   out.kind = PR_NUMBER.test(out.target) && out.target.length < 7 && !/[a-f]/iu.test(out.target) ? "pr" : "sha";
   return out;
