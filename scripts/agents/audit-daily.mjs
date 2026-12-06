@@ -26,6 +26,15 @@ const SENTRY_PROVENANCE = new Set(["sentry-mcp", "sentry-api"]);
 export function runnerOwnsDailySources(config) {
   return config?.dailySources === "runner";
 }
+// Environments a source may deliberately not be checked in. Only backups on
+// staging: staging is throwaway and has no backup bucket (owner decision,
+// 5 December 2026, issue #648). Production is never listed, so it can never be
+// skipped. `scripts/monitoring/daily_receipts.py` holds the matching list.
+// A test in audit-runner-publish.test.mjs keeps the two lists equal.
+export const NOT_APPLICABLE = { backups: ["staging"] };
+export function mayBeNotApplicable(source, environment) {
+  return NOT_APPLICABLE[source]?.includes(environment) === true;
+}
 function gap(source) {
   return observation(
     `coverage:daily:${source}`,
@@ -39,6 +48,8 @@ function gap(source) {
 }
 // Aggregate receipts are produced by trusted read-only adapters, including the Sentry MCP.
 // A receipt is scoped to both environments, timestamped, and contains counts only.
+// An environment entry of exactly `{ notApplicable: true }` is accepted only where
+// `mayBeNotApplicable` allows it; it emits no count and never passes by itself.
 export function aggregateReceipt(source, receipt, now = Date.now()) {
   if (
     receipt?.source !== source ||
@@ -50,9 +61,22 @@ export function aggregateReceipt(source, receipt, now = Date.now()) {
   )
     return [gap(source)];
   const results = [];
+  const skipped = [];
   for (const environment of ["staging", "production"]) {
     const data = receipt.environments?.[environment];
-    if (!(data && Number.isSafeInteger(data.failures)) || data.failures < 0)
+    if (
+      data?.notApplicable === true &&
+      Object.keys(data).length === 1 &&
+      mayBeNotApplicable(source, environment)
+    ) {
+      skipped.push(environment);
+      continue;
+    }
+    if (
+      !(data && Number.isSafeInteger(data.failures)) ||
+      data.failures < 0 ||
+      data.notApplicable !== undefined
+    )
       return [gap(source)];
     results.push(
       observation(
@@ -68,13 +92,21 @@ export function aggregateReceipt(source, receipt, now = Date.now()) {
       )
     );
   }
+  // At least one environment must have been counted for the source to pass.
+  if (!results.length) return [gap(source)];
   results.push(
     observation(
       `coverage:daily:${source}`,
       `Daily ${source} monitoring needs configuration`,
       "pass",
       `read-only aggregate collector: ${source}`,
-      "Complete fresh counts are available for staging and production.",
+      skipped.length
+        ? `Complete fresh counts are available for ${results
+            .map((item) => item.key.split(":").at(-1))
+            .join(" and ")}. Not applicable, so not checked: ${skipped.join(
+            " and "
+          )}.`
+        : "Complete fresh counts are available for staging and production.",
       "normal",
       "owner"
     )

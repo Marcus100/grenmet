@@ -164,6 +164,11 @@ jobs:
       - name: Test repository guardrails
         run: pnpm test:guardrails
 
+      # Standard library only, on the runner's own python3: nothing is installed.
+      - name: Test monitoring scripts
+        working-directory: scripts/monitoring
+        run: python3 -m unittest discover
+
       - name: Check pull request range
         if: github.event_name == 'pull_request'
         run: |
