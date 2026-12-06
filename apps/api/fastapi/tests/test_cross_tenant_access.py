@@ -1717,3 +1717,40 @@ async def test_another_tenant_is_refused(
             f"control: A's own {case.method} {case.path} did not succeed: "
             f"{own.status_code} {own.text[:300]}"
         )
+
+
+async def test_rewards_summary_reads_only_the_callers_points(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    events_db: SessionFactory,
+    world_setup: pytest.MonkeyPatch,
+) -> None:
+    """``GET /rewards/me/summary`` has no path parameter, so the matrix above does
+    not generate it. This case pins the same rule: A's check-in is invisible to B."""
+    w = World(
+        db=db_async,
+        client=async_client,
+        events=events_db,
+        monkeypatch=world_setup,
+        a=await _tenant(db_async, "Tenant A"),
+        b=await _tenant(db_async, "Tenant B"),
+    )
+    venue = await _venue(w)
+    db_async.add(
+        CheckIn(
+            user_id=w.a.person.id,
+            venue_id=venue.id,
+            local_date=date(2026, 10, 20),
+        )
+    )
+    await db_async.commit()
+
+    url = f"{API}/rewards/me/summary"
+    theirs = await async_client.get(url, headers=_headers(w.b, "account"))
+    assert theirs.status_code == 200, theirs.text
+    assert theirs.json()["points"] == 0
+    assert theirs.json()["recent"] == []
+
+    mine = await async_client.get(url, headers=_headers(w.a, "account"))
+    assert mine.status_code == 200, mine.text
+    assert mine.json()["points"] == 5

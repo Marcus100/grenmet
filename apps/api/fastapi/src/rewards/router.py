@@ -16,7 +16,7 @@ from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUN
 from src.pagination import PaginationDep
 from src.utils.datetime import utc_now
 
-from . import badges, service
+from . import badges, service, summary
 from .dependencies import (
     RewardsManager,
     RewardsOrgAdmin,
@@ -44,6 +44,7 @@ from .schemas import (
     RewardCardPublic,
     RewardEntryListPublic,
     RewardEntryPublic,
+    RewardsSummaryPublic,
 )
 from .schemas_gamification import RewardsOrgEntryListPublic, RewardsOrgEntryPublic
 
@@ -181,6 +182,26 @@ async def list_my_tickets(
     *, session: SessionDep, current_user: OwnAccountAnyUser
 ) -> Any:
     return await events_service.my_tickets(session, current_user)
+
+
+@router.get(
+    "/me/summary",
+    response_model=RewardsSummaryPublic,
+    summary="My Barrels level and points",
+    description=(
+        "The signed-in person's level and points from real, non-reversed actions "
+        "in every Barrels app (event admissions, completed bookings, paid invoices, "
+        "successful payments, venue check-ins), with points by app and the last ten "
+        "actions. Derived on every read; nothing is stored. Points are status only: "
+        "not redeemable, not transferable, not purchasable. Nothing is earned for "
+        "opening the app, signing in or viewing a page, and a payment's size does "
+        "not change its points. Reads only the signed-in person's own records."
+    ),
+    operation_id="rewardsMySummary",
+    responses={**AUTHENTICATED},
+)
+async def my_summary(*, session: SessionDep, current_user: OwnAccountAnyUser) -> Any:
+    return await summary.summary_for(session, current_user.id)
 
 
 # --- organisation programmes and staff redemption ------------------------------

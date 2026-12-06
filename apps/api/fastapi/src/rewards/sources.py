@@ -21,27 +21,49 @@ class QualifyingSource:
     key: str
     label: str
     description: str
+    #: Barrels ID points for one action (#2729). Fixed here, never per amount.
+    points: int
+    #: The Barrels app the action happened in (``summary.APPS``).
+    app: str
 
 
 QUALIFYING_SOURCES: dict[str, QualifyingSource] = {
     source.key: source
     for source in (
         QualifyingSource(
-            EVENTS_ADMISSION, "Event admission", "A ticket scanned at the door."
+            EVENTS_ADMISSION,
+            "Event admission",
+            "A ticket scanned at the door.",
+            points=10,
+            app="events",
         ),
         QualifyingSource(
-            BOOKINGS_COMPLETED, "Completed booking", "An appointment that took place."
+            BOOKINGS_COMPLETED,
+            "Completed booking",
+            "An appointment that took place.",
+            points=10,
+            app="bookings",
         ),
         QualifyingSource(
-            BILLING_INVOICE_PAID, "Paid invoice", "An invoice settled in full."
+            BILLING_INVOICE_PAID,
+            "Paid invoice",
+            "An invoice settled in full.",
+            points=5,
+            app="billing",
         ),
         QualifyingSource(
-            PAYMENTS_SUCCEEDED, "Successful payment", "A payment that succeeded."
+            PAYMENTS_SUCCEEDED,
+            "Successful payment",
+            "A payment that succeeded.",
+            points=5,
+            app="payments",
         ),
         QualifyingSource(
             VENUE_CHECK_IN,
             "Venue check-in",
             "A visit proven by scanning the venue's rotating QR code.",
+            points=5,
+            app="check-ins",
         ),
     )
 }

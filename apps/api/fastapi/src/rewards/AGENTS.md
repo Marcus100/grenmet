@@ -41,6 +41,12 @@ Events admissions credit stamps in the admission's own transaction: `events/rewa
 - **Outbox:** `service.emit_qualifying_action(session, source_type, source_id, organisation_id, user_id)` enqueues topic `rewards.qualifying_action` in the caller's transaction (dedupe key `<source_type>:<source_id>:<user_id>`; no commit; unknown source types raise). `outbox_handlers.py` registers the handler (imported by `worker.main` startup and `drain_outbox`): it skips deleted accounts and calls `record_qualifying_action`, which is idempotent. Bookings emits `bookings.completed` on completion.
 - **API keys:** `GET /rewards/programs` (`rewards.read`) and `POST /rewards/redemptions/confirm` (`rewards.write`) also accept an organisation API key (`RewardsOrgRead`/`RewardsOrgStaff`); a key-confirmed redemption has `settled_by_user_id` NULL and a system audit actor.
 
+## Barrels-wide summary (#2729, `summary.py`)
+
+- `GET /rewards/me/summary` (account zone, `OwnAccountAnyUser`) derives a level and points on every read. Each source is read from its own record (events admissions through tickets and orders, completed bookings through the contact link, venue check-ins), and the other catalogue sources from `rewards.entry` earns that are not reversed, counted once per source id. A new catalogue source is read from the ledger until it gets a direct reader.
+- Points per source are fixed in `sources.py` (`points`), and the app per source is `app`. Payment size never changes points.
+- Nothing is stored. A test asserts the statement count does not grow with activity.
+
 ## Tests
 `tests/rewards/test_gamification.py` (+ `test_gamification_migration.py`): sources catalogue, idempotent replay, QR validity/expiry/tamper, Grenada-midnight check-in boundary, streaks, trail progress, achievement idempotency, isolation and entitlement, organisation ledger views, seed. `tests/rewards/test_rewards.py`: ledger invariants (append-only trigger, idempotent earn, reversal, uniqueness), pending/confirmed, velocity flag, redemption flow and cross-organisation denial, caps, programme roles, `rewards.manage` permission and audit, adjustments, flag review, badge derivation and degradation, tickets bridge. `tests/rewards/conftest.py` reuses the Events disposable database fixture.
 
