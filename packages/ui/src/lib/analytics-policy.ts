@@ -17,6 +17,11 @@ export interface AnalyticsConfig {
   posthog: { key: string; host: string } | null;
   release: string;
 }
+/** The PostHog key and host the app's own server supplies when it runs. */
+export interface RuntimePostHog {
+  host?: string;
+  key?: string;
+}
 export const SCHEMA_VERSION = 1;
 export const CONSENT_KEY = "barrels-analytics-consent-v1";
 export const CONSENT_MS = 183 * 24 * 60 * 60 * 1000;
@@ -29,13 +34,46 @@ const PUBLIC_APPS = new Set([
   "events",
   "mbia",
 ]);
+// Kept in this file (not imported) for the same reason as the release below.
+const POSTHOG_HOSTS = ["https://us.i.posthog.com", "https://eu.i.posthog.com"];
+// The public project-key prefix: a personal API key set by mistake switches
+// PostHog off instead of being used.
+const POSTHOG_KEY = /^phc_[A-Za-z0-9_]{8,128}$/u;
+// Barrels' own sites only. Weather (gms) and MBIA are GAA's and GMS's sites and
+// wait for the owner's decision on a separate project and key per client
+// (ADR-0033, #2672); a key reaching their service by mistake starts nothing.
+const RUNTIME_POSTHOG_APPS = ["events", "signal"];
+const TRAILING_SLASHES = /\/+$/u;
+/**
+ * The PostHog destination from the run-time settings (#2637). The project key
+ * is supplied by the environment, never stored in the repository. Off for
+ * apps outside the reviewed list and without a well-formed public project key
+ * (`phc_...`); an unset host means PostHog's US cloud; a host outside the
+ * allow-list switches PostHog off instead of falling back.
+ */
+function postHogFromRuntime(
+  app: string,
+  runtime: RuntimePostHog | undefined
+): AnalyticsConfig["posthog"] {
+  const key = runtime?.key?.trim() ?? "";
+  if (!(RUNTIME_POSTHOG_APPS.includes(app) && POSTHOG_KEY.test(key)))
+    return null;
+  const host = (runtime?.host?.trim() || POSTHOG_HOSTS[0] || "").replace(
+    TRAILING_SLASHES,
+    ""
+  );
+  return POSTHOG_HOSTS.includes(host) ? { key, host } : null;
+}
 export function configForOrigin(
   app: string,
   origin: string,
   // The deployed release (NEXT_PUBLIC_RELEASE, #2637). Passed in by the caller:
   // this file is also copied into the static barrels.gd build, which has no
   // public-env module, so it must stay import-free apart from the catalogue.
-  runtimeRelease?: string
+  runtimeRelease?: string,
+  // NEXT_PUBLIC_POSTHOG_KEY and _HOST, read by the caller like the release.
+  // Used only for an origin this catalogue already approves for analytics.
+  runtimePostHog?: RuntimePostHog
 ): AnalyticsConfig | null {
   const service = catalogue.services.find((entry) => entry.id === app);
   if (!(service?.publicAnalytics && PUBLIC_APPS.has(app))) return null;
@@ -59,7 +97,7 @@ export function configForOrigin(
       origin,
       release: runtimeRelease?.trim() || entry.release || "unknown",
       ga4: mapping.ga4,
-      posthog: mapping.posthog,
+      posthog: mapping.posthog ?? postHogFromRuntime(app, runtimePostHog),
     };
   }
   return null;

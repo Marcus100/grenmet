@@ -50,7 +50,8 @@ and eleven public settings are read when the app runs, not when the image is bui
   gaa-admin) must let `/runtime-env.js` through.
 - **Exceptions.** Elections (Cloudflare Pages) is not part of the shared images and keeps
   build-time settings. `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` are
-  run-time for bookings, events and account (#2637), served through `/runtime-env.js`.
+  run-time for bookings, events, account and Signal (#2637), served through
+  `/runtime-env.js`.
   `scripts/guardrails/runtime-env.test.mjs` lists the apps that must serve the
   script and the one exception.
 - **Still build-time.** Pages prerendered at build keep the build's site address in
@@ -88,8 +89,9 @@ text are never sent.
   other public settings. Deployment wiring (passing them to the web containers
   in `infra/docker/docker-compose.deploy.yml` and the GitHub environment) is a
   separate change; until it lands they are unset and nothing is sent.
-- GA4 and the consent-gated PostHog provider on public sites are separate and
-  unchanged. Set the key only in production. Staging and previews must stay
+- GA4 and the consent-gated PostHog provider on public sites are separate. The
+  provider reads `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` at run
+  time and starts only after a visitor accepts, on production hosts (#2637). Set the key only in production. Staging and previews must stay
   without it, as the production-only browser analytics policy requires (see
   `docs/operations/analytics-monitoring.md`).
 
@@ -877,7 +879,7 @@ configuration, not provider-side connectivity or successful delivery.
 bundles, so configure them in the build's GitHub environment and rebuild the image
 after changes. The exception is the eight settings listed in "Public settings at
 run time": the container supplies those, and a redeploy is
-enough. PostHog keys stay build-time. Never put Stripe secret keys, webhook secrets,
+enough. The PostHog key and host are among them (#2637). Never put Stripe secret keys, webhook secrets,
 Sentry upload tokens, or storage credentials in public variables.
 
 The September 2026 release audit found Sentry and Resend secret names in both
@@ -917,7 +919,10 @@ credentials into staging.
   `docker-compose.deploy.yml` passes them to the three apps at run time; staging
   hosts never send. `deploy.yml` passes both names to the render step (#2637), so a
   stored value takes effect on the next deploy; no build argument is needed. The public sites'
-  consent-gated PostHog reads the service catalogue, not these values.
+  consent-gated PostHog reads the same two run-time values on Events and Signal only
+  (their services receive both names; weather and MBIA wait for the owner's decision on a
+  separate project per client); an unset host means the US cloud. See
+  `docs/operations/analytics-monitoring.md`, "Consent-gated PostHog".
 - Stripe app subscriptions (ADR-0065): `BILLING_STRIPE_SECRET_KEY`,
   `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together (the deploy
   refuses a partial set or a malformed price map). `BILLING_STRIPE_PRICE_ID` and
@@ -999,9 +1004,8 @@ never a value).
 ### Observability activation
 
 Use separate staging and production projects for PostHog and Sentry. The browser
-Sentry DSN is read at run time (see Public settings at run time). The PostHog key
-is still embedded during the web image build: adding it requires rebuilding the
-images, not just restarting containers.
+Sentry DSN and the PostHog key are read at run time (see Public settings at run
+time): a stored value takes effect on the next deploy, without rebuilding images.
 PostHog remains disabled without its project key. Its shared provider disables
 session recording, autocapture and person profiles and sends only allowlisted
 page-section counts; preserve these controls when activating it.

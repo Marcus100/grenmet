@@ -52,6 +52,23 @@ export function CookieSettingsButton({
   );
 }
 
+/**
+ * This origin's analytics settings. The release and the PostHog project key
+ * come from the app's own server at run time (`/runtime-env.js`, #2637): the
+ * image is built once without them and re-tagged for each environment.
+ */
+function configForBrowser(app: PublicApp) {
+  return configForOrigin(
+    app,
+    location.origin,
+    readPublicEnv("NEXT_PUBLIC_RELEASE"),
+    {
+      key: readPublicEnv("NEXT_PUBLIC_POSTHOG_KEY"),
+      host: readPublicEnv("NEXT_PUBLIC_POSTHOG_HOST"),
+    }
+  );
+}
+
 function PublicAnalytics({
   app,
   privacyHref,
@@ -72,14 +89,7 @@ function PublicAnalytics({
     const update = () => {
       const value = readConsent();
       setPreference(value);
-      setOpen(
-        readSavedConsent() === null &&
-          configForOrigin(
-            app,
-            location.origin,
-            readPublicEnv("NEXT_PUBLIC_RELEASE")
-          ) !== null
-      );
+      setOpen(readSavedConsent() === null && configForBrowser(app) !== null);
       if (value !== "accepted") stopAnalytics();
       setReady(true);
     };
@@ -96,11 +106,7 @@ function PublicAnalytics({
   }, [app]);
   useEffect(() => {
     let active = true;
-    const config = configForOrigin(
-      app,
-      location.origin,
-      readPublicEnv("NEXT_PUBLIC_RELEASE")
-    );
+    const config = configForBrowser(app);
     if (preference === "accepted" && config)
       startAnalytics(config).then(() => {
         if (!(active && pathname)) return;
@@ -145,13 +151,7 @@ function PublicAnalytics({
     setPreference(readConsent());
     setOpen(false);
   }
-  const config = ready
-    ? configForOrigin(
-        app,
-        location.origin,
-        readPublicEnv("NEXT_PUBLIC_RELEASE")
-      )
-    : null;
+  const config = ready ? configForBrowser(app) : null;
   // Nothing optional can run here, so there is nothing to ask about.
   if (!config) return null;
   const optedOut = browserOptOut();
@@ -312,7 +312,10 @@ function AnalyticsForRoute({
     <PublicAnalytics app={app} privacyHref={privacyHref} />
   ) : null;
 }
-/** Legacy keys are deliberately ignored; staff mounts never collect browser analytics. */
+/**
+ * The `apiKey` and `apiHost` props are deliberately ignored: a site's PostHog
+ * key comes from `/runtime-env.js`. Staff mounts (no `app`) never collect.
+ */
 export function PostHogProvider({
   children,
   app,
