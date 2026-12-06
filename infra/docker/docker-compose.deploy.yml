@@ -1380,11 +1380,11 @@ services:
       - "traefik.http.routers.traefik-dashboard${ROUTER_SUFFIX}.service=api@internal"
       - "traefik.http.routers.traefik-dashboard${ROUTER_SUFFIX}.middlewares=dashboard-auth${ROUTER_SUFFIX}"
       - "traefik.http.middlewares.dashboard-auth${ROUTER_SUFFIX}.basicauth.users=${USERNAME}:${HASHED_PASSWORD}"
-      # Global security headers. HSTS starts at 30 days (raise once proven);
+      # Global security headers. HSTS is one year (#2348);
       # SAMEORIGIN (not DENY) so apps can iframe their own pages (print previews).
       # No app uses camera, microphone, geolocation, Payment Request or WebUSB.
       # COOP keeps OAuth/print popups working while isolating the opener.
-      - "traefik.http.middlewares.secure-headers${ROUTER_SUFFIX}.headers.stsSeconds=2592000"
+      - "traefik.http.middlewares.secure-headers${ROUTER_SUFFIX}.headers.stsSeconds=31536000"
       - "traefik.http.middlewares.secure-headers${ROUTER_SUFFIX}.headers.stsIncludeSubdomains=true"
       - "traefik.http.middlewares.secure-headers${ROUTER_SUFFIX}.headers.contentTypeNosniff=true"
       - "traefik.http.middlewares.secure-headers${ROUTER_SUFFIX}.headers.customFrameOptionsValue=SAMEORIGIN"
