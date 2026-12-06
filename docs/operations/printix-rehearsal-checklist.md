@@ -195,10 +195,11 @@ Red and grey result screens stay until you tap "Scan next". The pairing screen s
       them.
 - [ ] **Download the scan list:** in "After the event", under "Scan list", tap "Save the
       scan list". The button says "Preparing the scan list…" while the server sends the
-      file in batches. The screen gives up after one minute on any device, phone or laptop,
-      and shows "No signal" even when the connection is fine (#2809). If that happens, try
-      again on a faster connection (changing device does not lift the limit), and report
-      it. It saves a CSV file named
+      file in batches. The screen keeps waiting while the list is still arriving (up to ten
+      minutes in all, as long as the server allows). It gives up only if nothing arrives for
+      30 seconds, or after ten minutes, and then says "The scan list is taking too long. Try
+      again on a faster connection." (not "No signal", which means the connection is lost). If
+      that happens, try again on a faster connection and report it. It saves a CSV file named
       `printix-scans-<event date>.csv` with every scan: time, gate, printed number, what
       happened, whether it was typed or sent late. Barcodes are never in it. Keep it
       private; it has printed numbers. The screen saves the file only if the whole list
