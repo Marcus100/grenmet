@@ -49,7 +49,10 @@ passes or fails on production's result alone. The staging collector must still
 run and report: a missing or stale staging receipt is still a gap. This applies
 to backups on staging only. Production can never be skipped: with no backup
 kinds in production the source stays "needs configuration", so removing the
-variable everywhere cannot make the check pass.
+variable everywhere cannot make the check pass. Residual risk: if
+`MONITORING_BACKUP_KINDS` is unset on staging by mistake, staging's backups are
+skipped without an issue, and the only sign is "not applicable" in the staging
+job summary.
 
 Nothing is collected or published until
 `MONITORING_DAILY_ENABLED=true` is set (step 8). Because the jobs run on the

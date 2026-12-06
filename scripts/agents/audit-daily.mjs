@@ -30,7 +30,8 @@ export function runnerOwnsDailySources(config) {
 // staging: staging is throwaway and has no backup bucket (owner decision,
 // 5 December 2026, issue #648). Production is never listed, so it can never be
 // skipped. `scripts/monitoring/daily_receipts.py` holds the matching list.
-const NOT_APPLICABLE = { backups: ["staging"] };
+// A test in audit-runner-publish.test.mjs keeps the two lists equal.
+export const NOT_APPLICABLE = { backups: ["staging"] };
 export function mayBeNotApplicable(source, environment) {
   return NOT_APPLICABLE[source]?.includes(environment) === true;
 }

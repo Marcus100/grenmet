@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { aggregateReceipt } from "./audit-daily.mjs";
+import { aggregateReceipt, NOT_APPLICABLE } from "./audit-daily.mjs";
 import {
   BOT_LOGIN,
   main,
@@ -23,6 +23,8 @@ import {
 const CLOSED_FIRST_LIVE_ISSUE = /closed: #644/u;
 const NOT_CHECKED_ON_STAGING =
   /counts are available for production\. Not applicable, so not checked: staging\./u;
+const PYTHON_BACKUPS_OPTIONAL =
+  /^BACKUPS_OPTIONAL = frozenset\(\{([^}]*)\}\)$/mu;
 const NO_COLLECTOR_PATTERN = /No collector reported/u;
 const NOW = Date.parse("2026-10-31T04:55:00Z");
 const OBSERVED = "2026-10-31T04:50:00+00:00";
@@ -334,7 +336,7 @@ test("dead-man's switch: a missing or crashed collector publishes a gap and fail
 
 // Owner decision, 5 December 2026 (#648): staging is throwaway and has no
 // backup bucket, so its collector reports backups as not applicable.
-const NOT_APPLICABLE = {
+const SKIPPED = {
   complete: false,
   notApplicable: true,
   reason: "no backup kinds declared",
@@ -356,7 +358,7 @@ function backupStatuses(halves) {
 
 test("backups pass on production alone when staging is not applicable", () => {
   const halves = {
-    staging: withBackups("staging", NOT_APPLICABLE),
+    staging: withBackups("staging", SKIPPED),
     production: half("production"),
   };
   assert.deepEqual(mergedReceipt("backups", halves).environments, {
@@ -383,7 +385,7 @@ test("backups pass on production alone when staging is not applicable", () => {
 test("a production backup failure still fails when staging is not applicable", () => {
   assert.deepEqual(
     backupStatuses({
-      staging: withBackups("staging", NOT_APPLICABLE),
+      staging: withBackups("staging", SKIPPED),
       production: withBackups("production", { complete: true, failures: 1 }),
     }),
     { "daily:backups:production": "fail", "coverage:daily:backups": "pass" }
@@ -391,7 +393,7 @@ test("a production backup failure still fails when staging is not applicable", (
   // Production's own gap (for example no kinds declared there) stays a gap.
   assert.deepEqual(
     backupStatuses({
-      staging: withBackups("staging", NOT_APPLICABLE),
+      staging: withBackups("staging", SKIPPED),
       production: withBackups("production", {
         complete: false,
         reason: "backup kinds required in production",
@@ -405,14 +407,14 @@ test("backups never pass when no environment declares backup kinds", () => {
   const gap = { "coverage:daily:backups": "fail" };
   // Production can never be skipped, whatever its receipt claims.
   for (const production of [
-    NOT_APPLICABLE,
+    SKIPPED,
     { notApplicable: true },
     { complete: true, notApplicable: true },
     { complete: true, failures: 0, notApplicable: true },
   ])
     assert.deepEqual(
       backupStatuses({
-        staging: withBackups("staging", NOT_APPLICABLE),
+        staging: withBackups("staging", SKIPPED),
         production: withBackups("production", production),
       }),
       gap
@@ -420,13 +422,13 @@ test("backups never pass when no environment declares backup kinds", () => {
   assert.deepEqual(
     backupStatuses({
       staging: half("staging"),
-      production: withBackups("production", NOT_APPLICABLE),
+      production: withBackups("production", SKIPPED),
     }),
     gap
   );
   // A not-applicable half alone is not a result: production must report.
   assert.deepEqual(
-    backupStatuses({ staging: withBackups("staging", NOT_APPLICABLE) }),
+    backupStatuses({ staging: withBackups("staging", SKIPPED) }),
     gap
   );
   // A malformed skip is an incomplete half, not a skip.
@@ -447,7 +449,7 @@ test("backups never pass when no environment declares backup kinds", () => {
 test("only backups can be not applicable", () => {
   for (const source of SOURCES.filter((name) => name !== "backups")) {
     const staging = half("staging");
-    staging.sources[source] = NOT_APPLICABLE;
+    staging.sources[source] = SKIPPED;
     assert.equal(
       mergedReceipt(source, { staging, production: half("production") })
         .complete,
@@ -478,6 +480,26 @@ test("only backups can be not applicable", () => {
   }
 });
 
+test("the collector and the merge allow the same environments to skip backups", () => {
+  // The allow-list lives twice: in the Python collector on the droplets and in
+  // the JavaScript merge. Read the Python constant so they cannot drift apart.
+  const source = readFileSync(
+    new URL("../monitoring/daily_receipts.py", import.meta.url),
+    "utf8"
+  );
+  const match = PYTHON_BACKUPS_OPTIONAL.exec(source);
+  assert.ok(match, "BACKUPS_OPTIONAL = frozenset({...}) not found");
+  const python = match[1]
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => JSON.parse(item));
+  assert.deepEqual(python.sort(), [...NOT_APPLICABLE.backups].sort());
+  // Backups are the only source either side may skip, and never production.
+  assert.deepEqual(Object.keys(NOT_APPLICABLE), ["backups"]);
+  assert.equal(python.includes("production"), false);
+});
+
 test("publication closes the backups issue on production's result alone", async (t) => {
   const issues = [liveIssue(648, LIVE[648])];
   const closes = (runGh) =>
@@ -486,10 +508,7 @@ test("publication closes the backups issue on production's result alone", async 
   const result = await main(
     [
       "--input-dir",
-      directory(t, [
-        withBackups("staging", NOT_APPLICABLE),
-        half("production"),
-      ]),
+      directory(t, [withBackups("staging", SKIPPED), half("production")]),
       "--publish",
     ],
     { env: ENV, runGh, now: NOW }
@@ -500,14 +519,11 @@ test("publication closes the backups issue on production's result alone", async 
 
   // An unknown or missing receipt still never closes it.
   for (const halves of [
-    [withBackups("staging", NOT_APPLICABLE)],
-    [withBackups("staging", NOT_APPLICABLE), placeholder("production")],
+    [withBackups("staging", SKIPPED)],
+    [withBackups("staging", SKIPPED), placeholder("production")],
+    [withBackups("staging", SKIPPED), withBackups("production", SKIPPED)],
     [
-      withBackups("staging", NOT_APPLICABLE),
-      withBackups("production", NOT_APPLICABLE),
-    ],
-    [
-      withBackups("staging", NOT_APPLICABLE),
+      withBackups("staging", SKIPPED),
       withBackups("production", { complete: true }),
     ],
   ]) {
