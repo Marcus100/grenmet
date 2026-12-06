@@ -215,7 +215,8 @@ export function summarise(pulls, commits, trusted) {
     rounds[record.ci_rounds >= 3 ? "3+" : String(record.ci_rounds)]++;
   const sum = tokens.reduce((a, b) => a + b, 0);
   return {
-    browserChecked: records.filter((record) => record.browser_check).length,
+    browserChecked: records.filter((record) => record.browser_check === true)
+      .length,
     firstPass: records.filter((record) => record.review_rounds === 0).length,
     merged: work.length,
     noRecord: work.length - records.length,
