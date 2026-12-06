@@ -2,7 +2,7 @@
 
 **Status:** Active checklist; every item below is open until the owner ticks it  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-11-14 (provider settings table re-checked; the rest of the page is unchanged)
+**Last updated:** 2026-12-05 (backups are not checked on staging, [#648](https://github.com/Marcus100/grenmet/issues/648); provider settings table last re-checked 2026-11-14)
 
 Planned launch was about 10 November 2026 (that date has passed; the launch plan itself is in the [launch checklist](launch-checklist.md)). The five daily monitoring issues
 ([#644](https://github.com/Marcus100/grenmet/issues/644) sentry,
@@ -39,7 +39,19 @@ day at 04:50 UTC, from `main` only:
 
 Both environments are needed for a source to pass: a missing, stale or
 incomplete half keeps the issue open as "needs configuration". An unknown result
-never closes an issue. Nothing is collected or published until
+never closes an issue.
+
+One exception (owner decision, 5 December 2026): **backups are not checked on
+staging.** Staging is throwaway and has no backup bucket. While staging has no
+`MONITORING_BACKUP_KINDS`, its receipt reports backups as "not applicable"
+(shown that way in the job summary, and different from "incomplete"), and #648
+passes or fails on production's result alone. The staging collector must still
+run and report: a missing or stale staging receipt is still a gap. This applies
+to backups on staging only. Production can never be skipped: with no backup
+kinds in production the source stays "needs configuration", so removing the
+variable everywhere cannot make the check pass.
+
+Nothing is collected or published until
 `MONITORING_DAILY_ENABLED=true` is set (step 8). Because the jobs run on the
 droplets, they work while the owner's PC is off.
 
@@ -80,7 +92,8 @@ enough, and who watches the inbox; see
 
 Do the steps in order. Each environment is independent; you can finish staging
 first and test it with `environment=staging` (step 9), but the five issues only
-close once production is complete too.
+close once production is complete too. Backups are the exception: staging needs
+no backup inputs at all (see "How these issues are produced").
 
 ### Step 1: create two monitoring environments
 
@@ -197,6 +210,9 @@ To use a different role name, set `MONITORING_DB_ROLE` (step 5).
 
 ### Step 3: create a read-only Spaces key (per environment)
 
+Production only for now: staging has no backup bucket, so skip this step for
+staging (its backups are "not applicable", see step 5).
+
 - [ ] DigitalOcean control panel, Spaces Object Storage, Access Keys, Create
   Access Key. Choose **Limited Access**, select only the backup bucket, and give it
   **Read** permission. Name it `grenmet-monitoring-read-staging` (and
@@ -234,7 +250,7 @@ unless the table says otherwise. Use `gh variable set <name> --env <environment>
 | `MONITORING_SPACES_KEY_ID` | secret | Key ID from step 3 |
 | `MONITORING_SPACES_SECRET_KEY` | secret | Secret from step 3 |
 | `MONITORING_SPACES_REGION` | variable, optional | Spaces region; default `us-east-1`, which Spaces accepts |
-| `MONITORING_BACKUP_KINDS` | variable | Comma-separated kinds that are genuinely backed up in that environment: any of `core`, `weather`, `objects`, `sutron` (start with `core`). Listing a kind that is not backed up fails the check |
+| `MONITORING_BACKUP_KINDS` | variable | **Production: required.** Comma-separated kinds that are genuinely backed up in that environment: any of `core`, `weather`, `objects`, `sutron` (start with `core`). Listing a kind that is not backed up fails the check. **Staging: leave unset** (and skip the four `MONITORING_SPACES_*` secrets there): backups are then "not applicable" on staging and #648 follows production alone. If staging ever gets backups, set the kinds and the Spaces secrets there and it is checked like production. Unset or empty in production is never a skip: #648 stays open |
 | `MONITORING_SECRET_EXPIRY_DATES` | variable | Comma-separated expiry dates of every credential in that environment that expires, each an ISO timestamp with a timezone, for example `2027-01-31T00:00:00Z,2027-03-15T00:00:00Z`. Dates only, never names. Any date within 21 days counts as a failure |
 | `MONITORING_DB_ROLE` | variable, optional | Role from step 2; default `grenmet_monitor` |
 | `MONITORING_DAILY_ENABLED` | variable | `true`, set last (step 8) |
@@ -344,7 +360,7 @@ The issue covers `worker-jobs` and `notification-sweeps`.
 
 | Field | Detail |
 | --- | --- |
-| Inputs | `MONITORING_BACKUP_KINDS` and the four `MONITORING_SPACES_*` secrets per environment (steps 3 and 5). |
+| Inputs | `MONITORING_BACKUP_KINDS` and the four `MONITORING_SPACES_*` secrets in production (steps 3 and 5). Staging needs none of them: with no backup kinds there, staging is "not applicable" and the issue closes on production's result alone. |
 | What is counted | Each kind's `latest-success.json` marker in Spaces, checked by the same rules as `scripts/production/check-backup-age.py` (under 24 hours old, full coverage). A readable but stale or incomplete marker is a failure; an unreadable marker leaves the issue open as "needs configuration". |
 | Production backup workflow inputs | Environment `production-backup` already holds `DO_SPACES_*` and `POSTGRES_USER`. Still unset on 2026-11-14: variable `BACKUP_MARKERS_ENABLED`, and variables `WEATHER_BACKUP_ENABLED` and `SUTRON_BACKUP_ENABLED` if those backups are wanted. Variable `CMS_BACKUP_ENABLED` exists. |
 | Maintenance workflow inputs | `monitoring-maintenance.yml` (scheduled backup and weekly restore test) is off until variables `MONITORING_MAINTENANCE_ENABLED`, `MONITORING_REVISION` (a full approved commit SHA that matches the installed monitoring revision) and `MONITORING_STORAGE_VERIFIED=true` are set, and secret `BACKUP_HEARTBEAT_URL` exists in the production environment. Staging maintenance runs in the `staging-backup` environment (no branch rule, because schedules run from `main`, which the `staging` environment refuses): put the variables and the backup-storage secrets (`DO_SPACES_BUCKET`, `DO_SPACES_ENDPOINT`, `DO_SPACES_ACCESS_KEY_ID`, `DO_SPACES_SECRET_ACCESS_KEY`, `DO_SPACES_REGION`, `BACKUP_HEARTBEAT_URL`) there. Production maintenance stays in `production`, which does not have the heartbeat secret yet. It must be a different heartbeat from the one `backup-database.yml` pings from the `production-backup` environment. |

@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { aggregateReceipt } from "./audit-daily.mjs";
 import {
   BOT_LOGIN,
   main,
@@ -20,6 +21,8 @@ import {
 } from "./audit-runner-publish.mjs";
 
 const CLOSED_FIRST_LIVE_ISSUE = /closed: #644/u;
+const NOT_CHECKED_ON_STAGING =
+  /counts are available for production\. Not applicable, so not checked: staging\./u;
 const NO_COLLECTOR_PATTERN = /No collector reported/u;
 const NOW = Date.parse("2026-10-31T04:55:00Z");
 const OBSERVED = "2026-10-31T04:50:00+00:00";
@@ -326,6 +329,195 @@ test("dead-man's switch: a missing or crashed collector publishes a gap and fail
     );
     // The live issues are rewritten as coverage gaps, never closed.
     assert.ok(result.updated > 0);
+  }
+});
+
+// Owner decision, 5 December 2026 (#648): staging is throwaway and has no
+// backup bucket, so its collector reports backups as not applicable.
+const NOT_APPLICABLE = {
+  complete: false,
+  notApplicable: true,
+  reason: "no backup kinds declared",
+};
+
+function withBackups(environment, backups) {
+  const receipt = half(environment);
+  receipt.sources.backups = backups;
+  return receipt;
+}
+
+function backupStatuses(halves) {
+  return Object.fromEntries(
+    runnerObservations(halves, NOW)
+      .filter((item) => item.key.includes("backups"))
+      .map((item) => [item.key, item.status])
+  );
+}
+
+test("backups pass on production alone when staging is not applicable", () => {
+  const halves = {
+    staging: withBackups("staging", NOT_APPLICABLE),
+    production: half("production"),
+  };
+  assert.deepEqual(mergedReceipt("backups", halves).environments, {
+    staging: { notApplicable: true },
+    production: { failures: 0 },
+  });
+  // No count is invented for the environment that was not checked.
+  assert.deepEqual(backupStatuses(halves), {
+    "daily:backups:production": "pass",
+    "coverage:daily:backups": "pass",
+  });
+  const coverage = runnerObservations(halves, NOW).find(
+    (item) => item.key === "coverage:daily:backups"
+  );
+  assert.match(coverage.summary, NOT_CHECKED_ON_STAGING);
+  // Every other source still needs both halves, and they all pass here.
+  assert.ok(
+    runnerObservations(halves, NOW)
+      .filter((item) => item.key.startsWith("coverage:"))
+      .every((item) => item.status === "pass")
+  );
+});
+
+test("a production backup failure still fails when staging is not applicable", () => {
+  assert.deepEqual(
+    backupStatuses({
+      staging: withBackups("staging", NOT_APPLICABLE),
+      production: withBackups("production", { complete: true, failures: 1 }),
+    }),
+    { "daily:backups:production": "fail", "coverage:daily:backups": "pass" }
+  );
+  // Production's own gap (for example no kinds declared there) stays a gap.
+  assert.deepEqual(
+    backupStatuses({
+      staging: withBackups("staging", NOT_APPLICABLE),
+      production: withBackups("production", {
+        complete: false,
+        reason: "backup kinds required in production",
+      }),
+    }),
+    { "coverage:daily:backups": "fail" }
+  );
+});
+
+test("backups never pass when no environment declares backup kinds", () => {
+  const gap = { "coverage:daily:backups": "fail" };
+  // Production can never be skipped, whatever its receipt claims.
+  for (const production of [
+    NOT_APPLICABLE,
+    { notApplicable: true },
+    { complete: true, notApplicable: true },
+    { complete: true, failures: 0, notApplicable: true },
+  ])
+    assert.deepEqual(
+      backupStatuses({
+        staging: withBackups("staging", NOT_APPLICABLE),
+        production: withBackups("production", production),
+      }),
+      gap
+    );
+  assert.deepEqual(
+    backupStatuses({
+      staging: half("staging"),
+      production: withBackups("production", NOT_APPLICABLE),
+    }),
+    gap
+  );
+  // A not-applicable half alone is not a result: production must report.
+  assert.deepEqual(
+    backupStatuses({ staging: withBackups("staging", NOT_APPLICABLE) }),
+    gap
+  );
+  // A malformed skip is an incomplete half, not a skip.
+  for (const staging of [
+    { complete: false, notApplicable: "true" },
+    { complete: true, notApplicable: true },
+    { complete: false, notApplicable: true, failures: 0 },
+  ])
+    assert.deepEqual(
+      backupStatuses({
+        staging: withBackups("staging", staging),
+        production: half("production"),
+      }),
+      gap
+    );
+});
+
+test("only backups can be not applicable", () => {
+  for (const source of SOURCES.filter((name) => name !== "backups")) {
+    const staging = half("staging");
+    staging.sources[source] = NOT_APPLICABLE;
+    assert.equal(
+      mergedReceipt(source, { staging, production: half("production") })
+        .complete,
+      false,
+      source
+    );
+  }
+  // The shared reader refuses a hand-made receipt that skips anything else.
+  const receipt = (source, environments) => ({
+    source,
+    complete: true,
+    observedAt: OBSERVED,
+    environments,
+  });
+  const skipped = { notApplicable: true };
+  const counted = { failures: 0 };
+  for (const [source, environments] of [
+    ["secrets", { staging: skipped, production: counted }],
+    ["backups", { staging: counted, production: skipped }],
+    ["backups", { staging: skipped, production: skipped }],
+    ["backups", { staging: { ...skipped, failures: 0 }, production: counted }],
+  ]) {
+    const result = aggregateReceipt(source, receipt(source, environments), NOW);
+    assert.deepEqual(
+      result.map((item) => [item.key, item.status]),
+      [[`coverage:daily:${source}`, "fail"]]
+    );
+  }
+});
+
+test("publication closes the backups issue on production's result alone", async (t) => {
+  const issues = [liveIssue(648, LIVE[648])];
+  const closes = (runGh) =>
+    runGh.calls.filter((args) => args[0] === "issue" && args[1] === "close");
+  const runGh = fakeGh(issues);
+  const result = await main(
+    [
+      "--input-dir",
+      directory(t, [
+        withBackups("staging", NOT_APPLICABLE),
+        half("production"),
+      ]),
+      "--publish",
+    ],
+    { env: ENV, runGh, now: NOW }
+  );
+  assert.equal(result.healthy, true);
+  assert.equal(result.closed, 1);
+  assert.equal(closes(runGh)[0][2], "648");
+
+  // An unknown or missing receipt still never closes it.
+  for (const halves of [
+    [withBackups("staging", NOT_APPLICABLE)],
+    [withBackups("staging", NOT_APPLICABLE), placeholder("production")],
+    [
+      withBackups("staging", NOT_APPLICABLE),
+      withBackups("production", NOT_APPLICABLE),
+    ],
+    [
+      withBackups("staging", NOT_APPLICABLE),
+      withBackups("production", { complete: true }),
+    ],
+  ]) {
+    const unknown = fakeGh(issues);
+    const outcome = await main(
+      ["--input-dir", directory(t, halves), "--publish"],
+      { env: ENV, runGh: unknown, now: NOW }
+    );
+    assert.equal(outcome.closed, 0);
+    assert.deepEqual(closes(unknown), []);
   }
 });
 
