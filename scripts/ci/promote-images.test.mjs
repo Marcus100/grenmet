@@ -114,7 +114,7 @@ function fakeDocker(
   return { docker, calls, tags };
 }
 
-const repos = imageRepositories("Marcus100", "Marcus100/grenmet");
+const repos = imageRepositories("barrelsgd", "barrelsgd/grenmet");
 
 function allTagged(tag) {
   return Object.fromEntries(
@@ -123,7 +123,7 @@ function allTagged(tag) {
 }
 
 test("repositories are lower-case, API first, then every web image", () => {
-  assert.equal(repos[0].repo, "ghcr.io/marcus100/grenmet");
+  assert.equal(repos[0].repo, "ghcr.io/barrelsgd/grenmet");
   assert.equal(repos.length, webImages.length + 1);
   assert.ok(repos.every(({ repo }) => repo === repo.toLowerCase()));
 });
@@ -151,8 +151,8 @@ test("staging promotes the dev digests for the tree without building", () => {
     git: fakeGit(),
     gh: fakeGh(),
     docker: registry.docker,
-    owner: "Marcus100",
-    repository: "Marcus100/grenmet",
+    owner: "barrelsgd",
+    repository: "barrelsgd/grenmet",
     rulesetsAt,
   });
   assert.equal(result.source, DEV);
@@ -177,8 +177,8 @@ test("promotion refuses a dev commit whose required checks did not pass", () => 
         git: fakeGit(),
         gh: fakeGh({ "Type Check": "failure" }),
         docker: registry.docker,
-        owner: "Marcus100",
-        repository: "Marcus100/grenmet",
+        owner: "barrelsgd",
+        repository: "barrelsgd/grenmet",
         rulesetsAt,
       }),
     FAILED_CHECKS
@@ -202,8 +202,8 @@ test("staging waits for the dev build, then fails when images stay missing", () 
         git: fakeGit(),
         gh: fakeGh(),
         docker: registry.docker,
-        owner: "Marcus100",
-        repository: "Marcus100/grenmet",
+        owner: "barrelsgd",
+        repository: "barrelsgd/grenmet",
         rulesetsAt,
         waitSeconds: 0,
         sleep: () => {
@@ -227,8 +227,8 @@ test("production promotes only digests staging verified for the tree", () => {
     git: fakeGit(),
     gh: fakeGh(),
     docker: verified.docker,
-    owner: "Marcus100",
-    repository: "Marcus100/grenmet",
+    owner: "barrelsgd",
+    repository: "barrelsgd/grenmet",
     rulesetsAt,
   });
   for (const { repo, digest: expected } of result.digests) {
@@ -244,8 +244,8 @@ test("production promotes only digests staging verified for the tree", () => {
         git: fakeGit(),
         gh: fakeGh(),
         docker: unverified.docker,
-        owner: "Marcus100",
-        repository: "Marcus100/grenmet",
+        owner: "barrelsgd",
+        repository: "barrelsgd/grenmet",
         rulesetsAt,
       }),
     NOT_VERIFIED
@@ -262,8 +262,8 @@ test("a retag that resolves to another digest fails", () => {
         git: fakeGit(),
         gh: fakeGh(),
         docker: registry.docker,
-        owner: "Marcus100",
-        repository: "Marcus100/grenmet",
+        owner: "barrelsgd",
+        repository: "barrelsgd/grenmet",
         rulesetsAt,
       }),
     RETAG_MISMATCH
@@ -279,8 +279,8 @@ test("dev plan builds changed images and reuses the rest by digest", () => {
       diff: "apps/web/docs/src/app/page.tsx\0",
     }),
     docker: registry.docker,
-    owner: "Marcus100",
-    repository: "Marcus100/grenmet",
+    owner: "barrelsgd",
+    repository: "barrelsgd/grenmet",
   });
   assert.equal(result.tree, TREE);
   assert.equal(result.api, false);
@@ -294,7 +294,7 @@ test("dev plan builds changed images and reuses the rest by digest", () => {
 
 test("dev plan builds an image the previous tree lacks", () => {
   const tags = allTagged(`tree-${PREVIOUS_TREE}`);
-  delete tags[`ghcr.io/marcus100/grenmet:tree-${PREVIOUS_TREE}`];
+  delete tags[`ghcr.io/barrelsgd/grenmet:tree-${PREVIOUS_TREE}`];
   const result = plan({
     event: { before: BEFORE, after: DEV },
     git: fakeGit({
@@ -302,8 +302,8 @@ test("dev plan builds an image the previous tree lacks", () => {
       diff: "docs/readme-only.md\0",
     }),
     docker: fakeDocker(tags).docker,
-    owner: "Marcus100",
-    repository: "Marcus100/grenmet",
+    owner: "barrelsgd",
+    repository: "barrelsgd/grenmet",
   });
   assert.equal(result.api, true);
   assert.deepEqual(result.web, []);
@@ -314,8 +314,8 @@ test("dev plan without a trustworthy base builds everything", () => {
     event: { before: "0".repeat(40), after: DEV },
     git: fakeGit(),
     docker: fakeDocker({}).docker,
-    owner: "Marcus100",
-    repository: "Marcus100/grenmet",
+    owner: "barrelsgd",
+    repository: "barrelsgd/grenmet",
   });
   assert.equal(result.api, true);
   assert.equal(result.web.length, webImages.length);
@@ -323,7 +323,7 @@ test("dev plan without a trustworthy base builds everything", () => {
 });
 
 test("deploy digest lists round-trip and reject malformed entries", () => {
-  const digests = [{ repo: "ghcr.io/marcus100/grenmet", digest: digest(1) }];
+  const digests = [{ repo: "ghcr.io/barrelsgd/grenmet", digest: digest(1) }];
   assert.deepEqual(parseDigests(formatDigests(digests)), digests);
   assert.throws(() => parseDigests("ghcr.io/x:latest"));
 });
@@ -348,8 +348,8 @@ function stage(overrides = {}) {
         git: overrides.extra?.git ?? fakeGit(),
         gh: overrides.gh ?? fakeGh(),
         docker: registry.docker,
-        owner: "Marcus100",
-        repository: "Marcus100/grenmet",
+        owner: "barrelsgd",
+        repository: "barrelsgd/grenmet",
         rulesetsAt: overrides.rulesetsAt ?? rulesetsAt,
         ...overrides.extra,
       }),
@@ -520,8 +520,8 @@ test("a dev plan skips images that already exist for the tree", () => {
       diff: "apps/web/docs/x.ts\0",
     }),
     docker: registry.docker,
-    owner: "Marcus100",
-    repository: "Marcus100/grenmet",
+    owner: "barrelsgd",
+    repository: "barrelsgd/grenmet",
   });
   assert.equal(result.api, false);
   assert.deepEqual(result.web, []);

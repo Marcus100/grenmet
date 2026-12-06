@@ -6,7 +6,7 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const API = "https://api.github.com";
-export const REPOSITORY = "Marcus100/grenmet";
+export const REPOSITORY = "barrelsgd/grenmet";
 export const STATUS_CONTEXTS = new Set([
   "Factory review",
   "Factory security review",

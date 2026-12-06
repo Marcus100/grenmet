@@ -76,7 +76,7 @@ agent instructions. Nothing here relaxes a root rule.
   (`gh pr create --base dev`) with the `/commit` step 7 recap as its body. The
   agent merges its own PR into `dev` once CI is green on the PR head and a
   fresh-context review has no open blocking finding
-  (`gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`); agents never push
+  (`gh pr merge <num> --repo barrelsgd/grenmet --merge --match-head-commit <full head sha>`); agents never push
   `dev`. Before merging, run `gh pr checks <num> --watch --fail-fast` until it
   exits 0 on that head, and leave the fresh-context review as a PR comment that
   names the reviewer. A `risk:high` PR also gets a `security-reviewer` pass with
@@ -138,7 +138,7 @@ Every PR, in this order:
    `gh pr create` has no `--ready` flag on the pinned `gh`, and `gh pr ready`
    exits 0 on a PR that is already ready. A cloud sandbox cannot clear the flag
    — `gh pr` is blocked there and REST cannot unset `draft` — so read
-   `gh api repos/Marcus100/grenmet/pulls/<num> --jq .draft` and, when it is
+   `gh api repos/barrelsgd/grenmet/pulls/<num> --jq .draft` and, when it is
    `true`, stop and report it under step 5 rather than retrying.
 1. CI is green on the PR head.
 2. A fresh-context review of that head has no open blocking finding, posted as
@@ -149,9 +149,9 @@ Every PR, in this order:
 3. Run `node scripts/agents/review-gate.mjs <num>` ([Review layers](#review-layers))
    and continue only on exit 0, with one exception: its `risk:high`
    cross-family failure is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner). Merge, pinned to the reviewed head:
-   `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
+   `gh pr merge <num> --repo barrelsgd/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
    `gh pr` is blocked, so use the REST form, which the hook checks the same way:
-   `gh api -X PUT repos/Marcus100/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`.
+   `gh api -X PUT repos/barrelsgd/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`.
    The other REST forms are in [tool-usage.md](tool-usage.md) → Cloud sessions.
 4. Send the owner a phone alert: the PR number, title and link.
 5. **If the PR did not merge, say so just as loudly.** Owner-merge, a draft you
@@ -362,13 +362,13 @@ owner-merge whatever any review says; an agent does not write a
   3 Dec 2026; the 28 Nov rule left such PRs open).
 - Ordinary and `risk:low` PRs keep one fresh-context review.
 
-The merge command names the repository (`--repo Marcus100/grenmet`), pins the
+The merge command names the repository (`--repo barrelsgd/grenmet`), pins the
 full 40-character sha of the PR's current head, and runs alone: no other git or
 gh command in the same command line.
 
 **Read the sha; never reconstruct one.** Take the head from
 `gh pr view <num> --json headRefOid --jq .headRefOid` (cloud:
-`gh api repos/Marcus100/grenmet/pulls/<num> --jq .head.sha`), and check it is
+`gh api repos/barrelsgd/grenmet/pulls/<num> --jq .head.sha`), and check it is
 still the sha CI and the review named. An agent that extended a 9-character
 prefix to 40 characters instead got it wrong and the hook refused the merge; a
 sha is never retyped, extended or inferred.
@@ -424,7 +424,7 @@ exist until the owner creates it ([factory.md](factory.md) → Follow-ups), so a
 session without the tool says in its report that no alert was sent. Once the
 issue exists, post the same text as a comment on it: write the text to a file
 and run
-`gh api repos/Marcus100/grenmet/issues/<n>/comments -F body=@<file>`.
+`gh api repos/barrelsgd/grenmet/issues/<n>/comments -F body=@<file>`.
 
 The body lines are the agent's own record that the reviews happened, which the
 hook can check; they are not proof. The backstop is GitHub's branch rulesets,
@@ -550,7 +550,7 @@ before `-c` (`bash -lc`, `bash --login -c`). `gh pr merge` is allowed only in
 one exact shape, read the way the shell reads it (quotes and line continuations
 removed, so `gh pr "merge"` is still a merge; wrappers such as `xargs`, `env`,
 `sudo`, `timeout`, `nice` and `heavy`, `if`, `!`, subshells and `-R` before `merge` are
-looked through): `gh pr merge <number|url> --repo Marcus100/grenmet [--merge]
+looked through): `gh pr merge <number|url> --repo barrelsgd/grenmet [--merge]
 [--delete-branch] --match-head-commit <full head sha>`, alone in its command. Anything else blocks: `--admin`,
 `--auto`, `--squash`, `--body`, another repository (`-R`, `--repo`, a PR URL,
 `GH_REPO`), a chained `gh pr edit --base`, a `cd`, a PR not named in the
@@ -563,7 +563,7 @@ for the head is present, and the hook blocks the merge while it is missing — a
 rule it states, not one it can prove, since the line is self-attested
 (see [Merging into dev](#merging-into-dev)). The
 REST merge is accepted in one shape only, under the same rules:
-`gh api -X PUT repos/Marcus100/grenmet/pulls/<number>/merge -f sha=<full head sha> -f merge_method=merge`
+`gh api -X PUT repos/barrelsgd/grenmet/pulls/<number>/merge -f sha=<full head sha> -f merge_method=merge`
 (plus `--jq`, `--silent` or a redirect). `gh alias`, GraphQL merge mutations,
 `gh api …/merges` and any other call to a merge endpoint block. Known gaps: a
 tag pushed by its bare name (`git push origin v1.2.3`), a bare push after `cd`

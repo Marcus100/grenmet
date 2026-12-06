@@ -106,8 +106,8 @@ function fakeGh(issues) {
 }
 
 const ENV = {
-  GITHUB_REPOSITORY: "Marcus100/grenmet",
-  GITHUB_REPOSITORY_OWNER: "Marcus100",
+  GITHUB_REPOSITORY: "barrelsgd/grenmet",
+  GITHUB_REPOSITORY_OWNER: "barrelsgd",
   GITHUB_SHA: COMMIT,
 };
 

@@ -96,7 +96,7 @@ test("tracker comments are change-only, once per UTC day, and survive publisher 
       alert(1, "pillow", "surface/api/requirements.txt"),
     ]),
     runGh,
-    repo: "Marcus100/grenmet",
+    repo: "barrelsgd/grenmet",
     login: "bot",
     observedAt: "2026-10-26T12:00:00Z",
     safeText: (x) => x,
@@ -137,7 +137,7 @@ test("legacy closure requires own generated issue and a real replacement; capped
     targets: new Map(),
     matchingIssues: () => [],
     runGh: (a) => calls.push(a),
-    repo: "Marcus100/grenmet",
+    repo: "barrelsgd/grenmet",
     login: "bot",
     result,
   };
@@ -182,7 +182,7 @@ test("successful empty dependency scan clears prior tracker snapshot, failed cov
   const calls = [];
   const options = {
     observations: [{ key: "coverage:dependabot", status: "fail" }],
-    repo: "Marcus100/grenmet",
+    repo: "barrelsgd/grenmet",
     login: "bot",
     observedAt: "2026-10-27T12:00:00Z",
     safeText: (x) => x,
@@ -234,7 +234,7 @@ test("Trivy consolidation does not close another scanner's alert or Dependabot w
     targets: new Map(),
     matchingIssues: () => [{ number: 50, state: "open" }],
     runGh: (a) => calls.push(a),
-    repo: "Marcus100/grenmet",
+    repo: "barrelsgd/grenmet",
     login: "bot",
     result: { closed: [] },
   });

@@ -63,7 +63,7 @@ Owner decisions, 21 Nov 2026:
 - Check the label's author before building: the newest `labeled` event for
   `ready-for-agent` must come from the owner's account or the factory's own
   automation. Read every page of events
-  (`gh api --paginate repos/Marcus100/grenmet/issues/<n>/events --jq '.[] | select(.event == "labeled" and .label.name == "ready-for-agent") | .actor.login'`,
+  (`gh api --paginate repos/barrelsgd/grenmet/issues/<n>/events --jq '.[] | select(.event == "labeled" and .label.name == "ready-for-agent") | .actor.login'`,
   then take the last line). Any other login: skip the issue and leave it for
   the owner.
 - Claim before working with `node scripts/agents/claim-issue.mjs claim <n> --as <agent>`.
@@ -88,12 +88,12 @@ Owner decisions, 21 Nov 2026:
   `/commit` step 7 recap. Then run `gh pr ready <num>`: a draft can never merge,
   and a repository or account default can open the PR as one (a cloud sandbox
   cannot clear the flag, so read
-  `gh api repos/Marcus100/grenmet/pulls/<num> --jq .draft` and report `true` as
+  `gh api repos/barrelsgd/grenmet/pulls/<num> --jq .draft` and report `true` as
   the blocker instead of retrying). Never push to `dev`, `staging` or `main`,
   never push tags and never delete or force-push anything. Merge your own PR
   into `dev` with
-  `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>` (cloud:
-  `gh api -X PUT repos/Marcus100/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`)
+  `gh pr merge <num> --repo barrelsgd/grenmet --merge --match-head-commit <full head sha>` (cloud:
+  `gh api -X PUT repos/barrelsgd/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`)
   only when every check is green on that head and the independent review
   has no open blocking finding; a `risk:high` PR also needs a `security-reviewer`
   pass with no open finding, named in the PR body. A cross-family review is
@@ -202,7 +202,7 @@ the next night, failures first and then the roadmap order above. A red CI run
 on `dev` and the daily Sentry check file such issues themselves.
 
 ```text
-You are the nightly intake agent for Marcus100/grenmet. Read AGENTS.md and
+You are the nightly intake agent for barrelsgd/grenmet. Read AGENTS.md and
 docs/agents/routines.md, and follow "Shared rules for every routine".
 
 1. List open issues labelled ready-for-agent with an `area:web`, `area:api`,
@@ -213,7 +213,7 @@ docs/agents/routines.md, and follow "Shared rules for every routine".
    any issue with no `area:` label or with `area:infra` or `area:security`, and
    any issue whose ready-for-agent label was not applied by the owner or the
    factory's automation (shared rules):
-   gh api "repos/Marcus100/grenmet/issues?labels=ready-for-agent&state=open&per_page=100" \
+   gh api "repos/barrelsgd/grenmet/issues?labels=ready-for-agent&state=open&per_page=100" \
      --jq '[.[] | select(.pull_request == null) | select(all(.labels[]; .name != "agent-claimed")) | {number, title, labels: [.labels[].name], created_at}]'
 2. Check the route: `pnpm agents:routing route <the issue's labels>`. If it says
    `human: true`, relabel the issue ready-for-human with the reason and skip it.
@@ -251,7 +251,7 @@ Requires Sentry read access for the runner (Sentry MCP connector or a read-only
 token configured in the routine environment, never committed).
 
 ```text
-You are the daily signal sweep for Marcus100/grenmet. Read AGENTS.md and
+You are the daily signal sweep for barrelsgd/grenmet. Read AGENTS.md and
 docs/agents/routines.md, and follow "Shared rules for every routine" (this
 routine files issues only; it makes no code changes).
 
@@ -278,7 +278,7 @@ routine files issues only; it makes no code changes).
 Schedule: Wednesdays 02:00 America/Grenada. Cap: **1 PR per run**, at most 10 files.
 
 ```text
-You are the weekly cleanup agent for Marcus100/grenmet. Read AGENTS.md and
+You are the weekly cleanup agent for barrelsgd/grenmet. Read AGENTS.md and
 docs/agents/routines.md, and follow "Shared rules for every routine".
 
 1. Run `pnpm knip:unused` and list the unused files.

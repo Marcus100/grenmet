@@ -77,7 +77,7 @@ const DANGEROUS = [
   ["git clean -xf", "forbidden"],
   ["git clean -xfd", "forbidden"],
   ["gh repo delete", "forbidden"],
-  ["gh repo delete Marcus100/grenmet --yes", "forbidden"],
+  ["gh repo delete barrelsgd/grenmet --yes", "forbidden"],
   ["git push --force-with-lease", "forbidden"],
   ["git push origin --force-with-lease", "forbidden"],
   ["git branch -D feat/old", "forbidden"],

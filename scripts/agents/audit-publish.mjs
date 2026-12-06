@@ -28,7 +28,7 @@ export async function publishReport(path, publish) {
   const report = JSON.parse(readFileSync(path, "utf8"));
   return await publishObservations({
     ...report,
-    repo: "Marcus100/grenmet",
+    repo: "barrelsgd/grenmet",
     dryRun: !publish,
     // The droplet runner workflow publishes the same keys as this identity, so
     // either path can update the other's issues instead of opening duplicates.

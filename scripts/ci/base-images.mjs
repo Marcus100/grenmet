@@ -13,14 +13,14 @@
 //   base-images.mjs bump  [--root DIR] [--apply]     move pinned digests to the mirror's current tag
 //
 // Mapping (same digest, so pinning is preserved):
-//   docker.io/library/node@sha256:X        -> ghcr.io/marcus100/base/node@sha256:X
-//   docker.io/postgis/postgis@sha256:X     -> ghcr.io/marcus100/base/postgis/postgis@sha256:X
+//   docker.io/library/node@sha256:X        -> ghcr.io/barrelsgd/base/node@sha256:X
+//   docker.io/postgis/postgis@sha256:X     -> ghcr.io/barrelsgd/base/postgis/postgis@sha256:X
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const DEFAULT_OWNER = "marcus100";
+export const DEFAULT_OWNER = "barrelsgd";
 const HUB = "docker.io";
 const GHCR = "ghcr.io";
 

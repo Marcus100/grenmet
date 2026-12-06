@@ -67,7 +67,7 @@ import {
 } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const REPO = "Marcus100/grenmet";
+export const REPO = "barrelsgd/grenmet";
 export const EXIT_CLEAN = 0;
 export const EXIT_BLOCKING = 1;
 export const EXIT_ERROR = 2;

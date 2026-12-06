@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const SNAPSHOT_PATH = "infra/github/rulesets.json";
-const DEFAULT_REPO = "Marcus100/grenmet";
+const DEFAULT_REPO = "barrelsgd/grenmet";
 const API = "https://api.github.com";
 // Per-ruleset identity and timestamps change without any rule changing.
 const VOLATILE_FIELDS = new Set([

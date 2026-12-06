@@ -10,7 +10,7 @@ import {
   validateSecurityMetadata,
 } from "./audit-security-report.mjs";
 
-const EXPECTED_REPO = "Marcus100/grenmet";
+const EXPECTED_REPO = "barrelsgd/grenmet";
 const LABEL = "codex-audit";
 const GENERATED_HEADER = "## Advisory audit observation";
 const LOGIN_PATTERN = /^[a-zA-Z0-9-]{1,39}$/u;
@@ -31,7 +31,7 @@ const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/giu;
 const URL_PATTERN = /https?:\/\/[^\s)<>]+/giu;
 const URL_TRAILING_PUNCTUATION_PATTERN = /[.,;:!?]+$/u;
 const SAFE_GITHUB_PATH_PATTERN =
-  /^\/(?:Marcus100\/grenmet\/actions\/runs\/\d+(?:\/job\/\d+)?|Marcus100\/grenmet\/issues\/\d+)$/u;
+  /^\/(?:barrelsgd\/grenmet\/actions\/runs\/\d+(?:\/job\/\d+)?|barrelsgd\/grenmet\/issues\/\d+)$/u;
 const ABSOLUTE_PATH_PATTERN =
   /(?:[A-Za-z]:\\|\\\\|\/(?:home|Users|private|tmp|var|etc|mnt|workspace|root)\/)[^\s`<>]*/gu;
 const WHITESPACE_PATTERN = /[\r\n\t]+/gu;
