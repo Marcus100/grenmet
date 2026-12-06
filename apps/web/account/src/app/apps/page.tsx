@@ -2,13 +2,14 @@ import { readSessionCookie } from "@barrelsgd/auth/server";
 import type { Metadata } from "next";
 import { AccountPage } from "@/components/account-page";
 import {
-  SettingsRow,
-  SettingsSection,
-  StatusBadge,
-} from "@/components/settings-rows";
+  APPS_DESCRIPTION,
+  AppTile,
+  SHELF_GRID,
+} from "@/components/app-gallery/app-tile";
+import { accountAppUrls } from "@/lib/account-app-urls";
 import { listAccountApps } from "@/lib/account-apps";
+import { type GalleryAccountApp, galleryTile } from "@/lib/app-gallery";
 import { getAuthConfig } from "@/lib/auth-config";
-import { formatDate } from "@/lib/format-date";
 import { requireSession } from "@/lib/session";
 import { joinAppFromAccount, leaveAppFromAccount } from "./actions";
 
@@ -24,48 +25,42 @@ const NOTICES: Readonly<Record<string, string>> = {
     "You left the app, but an administrator still gives you access through a role.",
 };
 
-const BUTTON =
-  "rounded-lg border border-border px-3 py-1.5 font-medium text-foreground text-sm transition hover:bg-muted";
+const ACTIONS = { join: joinAppFromAccount, leave: leaveAppFromAccount };
 
-type AccountApp = Awaited<ReturnType<typeof listAccountApps>>[number];
-
-function describe(app: AccountApp): string {
-  // The leave note belongs to an app the person has joined and may leave.
-  if (app.joined && app.can_leave) {
-    return "Leaving ends your sessions in this app. You can join again any time.";
-  }
-  if (!app.can_join || app.joined) {
-    return "Access is given by an administrator.";
-  }
-  return app.pending
-    ? "Your request is waiting for an administrator to approve it."
-    : "Join to ask for access. An administrator approves it.";
-}
-
-function badge(app: AccountApp): {
-  label: string;
-  tone: "on" | "off" | "neutral";
-} {
-  if (app.joined) return { label: "Joined", tone: "on" };
-  if (app.pending) return { label: "Waiting for approval", tone: "neutral" };
-  return { label: "Not joined", tone: "off" };
-}
-
-// How a connection was made, in plain words. "backfill" (an old connection
-// recorded later) has no wording.
-const SOURCE_WORDS: Readonly<Record<string, string>> = {
-  sign_in: "when you signed in",
-  store: "from the store",
-  invite: "by invitation",
-  account: "from your account",
-};
-
-/** "Joined 1 December 2026 from the store", or null with no date. */
-function joinedLine(app: AccountApp): string | null {
-  if (!app.connected_at) return null;
-  const date = formatDate(app.connected_at, "America/Grenada");
-  const words = app.source ? SOURCE_WORDS[app.source] : undefined;
-  return words ? `Joined ${date} ${words}` : `Joined ${date}`;
+/** One shelf of tiles. It always renders: an empty one says so in a line. */
+function Shelf({
+  apps,
+  empty,
+  id,
+  title,
+}: {
+  readonly apps: readonly GalleryAccountApp[];
+  readonly empty: string;
+  readonly id: string;
+  readonly title: string;
+}) {
+  const urls = accountAppUrls();
+  return (
+    <section aria-labelledby={id} className="space-y-3">
+      <h2 className="text-foreground text-lg font-semibold" id={id}>
+        {title}
+      </h2>
+      {apps.length > 0 ? (
+        <ul className={SHELF_GRID}>
+          {apps.map((app) => (
+            <AppTile
+              actions={ACTIONS}
+              app={app}
+              key={app.key}
+              tile={galleryTile(app, urls)}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground text-sm">{empty}</p>
+      )}
+    </section>
+  );
 }
 
 interface PageProps {
@@ -84,55 +79,24 @@ export default async function AppsPage({ searchParams }: PageProps) {
     : undefined;
 
   return (
-    <AccountPage
-      current="apps"
-      description="Join an app to use it, or leave one you no longer need. Each app keeps its own sign-in."
-      title="Apps"
-    >
+    <AccountPage current="apps" description={APPS_DESCRIPTION} title="Apps">
       {notice ? (
         <p className="text-muted-foreground text-sm" role="status">
           {notice}
         </p>
       ) : null}
-      <SettingsSection title="Your apps">
-        {apps.map((app) => {
-          const canLeave = app.joined && app.can_leave;
-          const canJoin = !(app.joined || app.pending) && app.can_join;
-          const joined = joinedLine(app);
-          return (
-            <SettingsRow
-              action={
-                canLeave || canJoin ? (
-                  <form
-                    action={canLeave ? leaveAppFromAccount : joinAppFromAccount}
-                  >
-                    <input name="app" type="hidden" value={app.key} />
-                    <button className={BUTTON} type="submit">
-                      {canLeave ? "Leave" : "Join"}
-                    </button>
-                  </form>
-                ) : null
-              }
-              description={
-                joined ? (
-                  <>
-                    {describe(app)}
-                    <span className="block">{joined}</span>
-                  </>
-                ) : (
-                  describe(app)
-                )
-              }
-              key={app.key}
-              title={app.label}
-            >
-              <StatusBadge tone={badge(app).tone}>
-                {badge(app).label}
-              </StatusBadge>
-            </SettingsRow>
-          );
-        })}
-      </SettingsSection>
+      <Shelf
+        apps={apps.filter((app) => app.joined)}
+        empty="You have not joined an app yet. Pick one under More apps."
+        id="your-apps"
+        title="Your apps"
+      />
+      <Shelf
+        apps={apps.filter((app) => !app.joined)}
+        empty="There are no more apps to join just now."
+        id="more-apps"
+        title="More apps"
+      />
     </AccountPage>
   );
 }

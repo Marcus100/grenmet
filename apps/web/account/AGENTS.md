@@ -62,7 +62,7 @@ src/app/
   security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)
   security/password/page.tsx   ← change password (asks for the current one; every session ends)
   security/sessions/page.tsx   ← devices signed in, sign one out, sign out everywhere
-  apps/page.tsx                ← my apps: join or leave an app (`apps/actions.ts`, `lib/account-apps.ts`); the API's session is this app's cookie
+  apps/page.tsx                ← my apps (#2728): a logo grid in two shelves, "Your apps" and "More apps" (both always shown); a joined tile with a known address opens the app, any other tile opens its sheet (native `<dialog>`, `components/app-gallery/`); Join, Leave and the wording live in the sheet (`apps/actions.ts`, `lib/account-apps.ts`, `lib/app-gallery.ts`); the API's session is this app's cookie
   access/page.tsx              ← my access: roles and permissions (`getEffectiveAccess` from `@barrelsgd/auth/server`; `lib/permissions.ts` groups keys)
   rewards/page.tsx             ← rewards: venue check-in, streak, passport, achievements, stamp cards with redeem, trust badges (`components/rewards-panels.tsx`, `actions.ts`, `loading.tsx`)
   tickets/page.tsx             ← my Events tickets, read-only (the Events link only when `EVENTS_APP_URL` is set)
