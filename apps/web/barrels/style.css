@@ -1008,7 +1008,7 @@ main.store-page h1 {
 }
 .section-head {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: var(--line-height-caption) var(--line-height-body-base);
   align-items: center;
   justify-content: space-between;
@@ -1375,48 +1375,6 @@ main.store-page h1 {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
-/* Coming soon tiles: 2 across on phones, 4 on tablets, 6 on desktop, fewer when
-   a category has fewer apps. */
-.soon-sm-1 {
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-}
-.soon-sm-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-@media (min-width: 40rem) {
-  .soon-md-1 {
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-  }
-  .soon-md-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .soon-md-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .soon-md-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@media (min-width: 64rem) {
-  .soon-lg-1 {
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-  }
-  .soon-lg-2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .soon-lg-3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .soon-lg-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .soon-lg-5 {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  .soon-lg-6 {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
 /* While its Notify me form is open, a Coming soon card takes a full row, so the
    form opens beneath the tile at full width. Closed, the card is one tile. */
 .soon-card:has(.notify-form:not([hidden])) {
@@ -1465,3 +1423,14 @@ main.store-page h1 {
 .soon-card .button-link-quiet {
   white-space: nowrap;
 }
+/* Coming soon tiles fill the row by the width available: as many 9.5rem tiles as
+   fit, stretched to the row when a category has few apps. One column at 320 px,
+   two at 390 px, six on a wide desktop row (#2746 review). */
+.soon-cards {
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+.soon-card {
+  padding: var(--line-height-caption);
+}
+/* The store content is the skip link's target: when the link is used it takes
+   focus and keeps the focus ring, so keyboard users see where they landed. */

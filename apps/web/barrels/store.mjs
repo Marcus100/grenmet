@@ -19,6 +19,9 @@ const WHITESPACE = /\s+/u;
 const LISTING = "listing";
 const sections = [...document.querySelectorAll("[data-store-section]")];
 const navLinks = [...document.querySelectorAll("[data-nav-group]")];
+// The strip's Previous/Next state, set once the strip exists (below). A search
+// changes which cards show, so it must be refreshed without a scroll event.
+let refreshStrip = () => undefined;
 
 // Shows the items that match every word, with their slots; returns the counts.
 function markItems(section, words) {
@@ -79,6 +82,7 @@ if (input && status) {
   input.addEventListener("input", () => {
     const query = input.value.trim().toLowerCase();
     const shown = filterStore(query);
+    refreshStrip();
     status.textContent = query
       ? `${shown} ${shown === 1 ? "app matches" : "apps match"}`
       : "";
@@ -135,4 +139,5 @@ if (strip && controls) {
   strip.addEventListener("scrollend", update);
   window.addEventListener("resize", update);
   update();
+  refreshStrip = update;
 }

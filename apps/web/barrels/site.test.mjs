@@ -1192,8 +1192,6 @@ const DATA_CATEGORY = /data-category="([\w-]+)"/gu;
 const GROUP_CATEGORY = /<div class="store-group" data-category="([\w-]+)"/gu;
 const SHELF_NAME = /<span class="shelf-name">([^<]+)<\/span>/u;
 const DESCRIBED_BY_ID = /aria-describedby="([\w-]+)"/u;
-const SOON_GRID =
-  /<ul class="soon-cards soon-sm-(\d+) soon-md-(\d+) soon-lg-(\d+)"/gu;
 const SHELF_GRID = /<ul class="shelf shelf-md-\d+ shelf-lg-(\d+)"/gu;
 const SOON_CARD_ID = /<li class="soon-card" data-app-id="([\w-]+)"/gu;
 const RAIL_HEIGHT = /calc\(100vh - 2rem\)/u;
@@ -1201,6 +1199,20 @@ const SHELF_TILE =
   /<span aria-hidden="true" class="app-tile[^"]*"><svg[\s\S]*?<\/svg><\/span>/u;
 const SHELF_LINK =
   /<a class="shelf-link" href="[^"]+"([^>]*)>([\s\S]*?)<\/a>/gu;
+
+test("the strip state is refreshed after every search change, including clearing", () => {
+  const script = read("store.mjs");
+  assert.ok(script.includes("let refreshStrip"), "the strip refresh is shared");
+  assert.ok(
+    script.includes("const shown = filterStore(query);\n    refreshStrip();"),
+    "a search change refreshes the strip, and clearing the search is the same path"
+  );
+});
+
+test("the Featured head wraps rather than overflowing at 320 px", () => {
+  const rules = cssRules(read("style.css"));
+  assert.equal(declarations(rules, ".section-head")["flex-wrap"], "wrap");
+});
 
 test("the featured strip's Previous and Next are named, disabled at an end and hidden without overflow", () => {
   const script = read("store.mjs");
@@ -1252,24 +1264,30 @@ test("an opened Notify me form scrolls into view, with reduced motion respected,
   );
 });
 
-test("a skip link goes past the store nav to the first featured card", () => {
+test("a skip link goes past the store nav to the store content, which stays visible while filtering", () => {
   const html = read("index.html");
   assert.ok(
-    html.includes(
-      '<a class="skip-link store-skip" href="#first-featured-app">'
-    ),
+    html.includes('<a class="skip-link store-skip" href="#store-content">'),
     "the skip link is there"
   );
   assert.ok(
-    html.indexOf('href="#first-featured-app"') <
+    html.indexOf('href="#store-content"') <
       html.indexOf('<nav aria-label="Store sections"'),
     "the skip link comes before the nav"
   );
-  assert.ok(html.includes('id="first-featured-app"'), "its target exists");
   assert.equal(
-    (html.match(/id="first-featured-app"/gu) ?? []).length,
+    (html.match(/id="store-content"/gu) ?? []).length,
     1,
     "the target is unique"
+  );
+  // A focusable container, not a card: a search cannot hide it.
+  assert.ok(
+    html.includes('id="store-content" tabindex="-1"'),
+    "it takes programmatic focus"
+  );
+  assert.ok(
+    !html.includes('id="first-featured-app"'),
+    "no card is the target any more"
   );
 });
 
@@ -1312,20 +1330,25 @@ test("a category link the search hides is disabled, and the script restores it",
   );
 });
 
-test("shelf and Coming soon grids are sized to their own count, from 2 across on phones to 6 on desktop", () => {
+test("shelf grids are sized to their own count, and Coming soon tiles fill the row by width", () => {
   const html = read("index.html");
   const css = read("style.css");
-  for (const [, a, b, c] of html.matchAll(SOON_GRID)) {
-    assert.ok(
-      Number(a) <= 2 && Number(b) <= 4 && Number(c) <= 6,
-      "soon columns within 2, 4 and 6"
-    );
-    for (const cls of [`.soon-sm-${a} {`, `.soon-md-${b} {`, `.soon-lg-${c} {`])
-      assert.ok(css.includes(cls), `CSS defines ${cls}`);
-  }
   for (const [, n] of html.matchAll(SHELF_GRID))
     assert.ok(css.includes(`.shelf-lg-${n} {`), `CSS defines shelf-lg-${n}`);
-  assert.ok(css.includes(".soon-cards {"), "Coming soon is a grid");
+  assert.ok(
+    css.includes(
+      "grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));"
+    ),
+    "Coming soon tiles fit the available width"
+  );
+  assert.ok(
+    !html.includes("soon-sm-"),
+    "no fixed Coming soon column count is left"
+  );
+  assert.ok(
+    css.includes(".soon-card {\n  padding: var(--line-height-caption);"),
+    "tiles keep room for Notify me"
+  );
 });
 
 test("shelfColumns fills every row: the largest count that divides the tiles, never a stacked column", async () => {

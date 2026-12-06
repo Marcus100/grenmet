@@ -259,7 +259,7 @@ const navLink = (href, text, icon = "", extra = "") =>
 // featured card (the nav is a long list of links on desktop).
 const navigation = (
   categories
-) => `<a class="skip-link store-skip" href="#first-featured-app">Skip the store sections</a>
+) => `<a class="skip-link store-skip" href="#store-content">Skip the store sections</a>
 <nav aria-label="Store sections" class="store-nav" id="store-nav">
 <div class="store-nav-part">
 <p class="store-nav-title">Sections</p>
@@ -328,14 +328,10 @@ const featuredSection = (live, categories, tiles) => {
     apps.length > 0
       ? `<ul aria-label="Featured apps" class="strip" data-strip id="featured-strip">
 ${apps
-  .map((app, index) => {
-    // The first card carries the id the skip link points at.
-    const card = featuredCard(app, labelOf(categories, app.category), tiles);
-    // The id goes after the existing attributes, so the card's opening tag keeps its shape.
-    const first =
-      index === 0 ? card.replace('">', '" id="first-featured-app">') : card;
-    return `<li class="strip-item" data-search="${searchText(app, labelOf(categories, app.category))}">${first}</li>`;
-  })
+  .map(
+    (app) =>
+      `<li class="strip-item" data-search="${searchText(app, labelOf(categories, app.category))}">${featuredCard(app, labelOf(categories, app.category), tiles)}</li>`
+  )
   .join("\n")}
 </ul>`
       : `<p class="empty">${EMPTY_MESSAGE}</p>`;
@@ -417,10 +413,9 @@ ${emptyOr(
     soon,
     categories,
     (app, label) => soonCard(app, label, tiles, notify),
-    // Tiles per row follow the group's own count (see shelfColumns): 2 across
-    // on phones, up to 4 on tablets and 6 on desktop, stretched to the row.
-    (count) =>
-      `soon-cards soon-sm-${shelfColumns(count, 2)} soon-md-${shelfColumns(count, 4)} soon-lg-${shelfColumns(count, 6)}`,
+    // The tiles fill the row by the width available (auto-fit in the CSS): one
+    // column at 320, two at 390, six on a desktop row (#2746 review).
+    () => "soon-cards",
     ""
   )
 )}
@@ -430,7 +425,7 @@ ${emptyOr(
   ).join("\n");
   return `<div class="store-layout">
 ${navigation(categories)}
-<div class="store-main">
+<div class="store-main" id="store-content" tabindex="-1">
 ${featuredSection(live, categories, tiles)}
 ${shelves}
 ${listing}
