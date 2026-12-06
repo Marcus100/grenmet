@@ -14,9 +14,11 @@ from uuid import UUID
 import httpx
 import pytest
 from sqlalchemy import func, select
+from starlette.requests import Request
 
 from src import turnstile
 from src.auth.models import User
+from src.config import settings
 from src.events.models import Order
 from tests.events.support import BASE, SessionFactory, client_as, make_user
 from tests.events.test_tickets import _event
@@ -272,3 +274,147 @@ async def test_an_empty_hostname_allowlist_fails_closed(
     resp = await _post(make_user("Buyer"), event["slug"], event["tier"], token="t")
     assert resp.status_code == 400
     assert await _orders(events_db) == 0
+
+
+# Cloudflare's published always-pass test secret (staging runs on it, #2635) and
+# the answer siteverify gives for it, whatever site the widget was shown on.
+_TEST_SECRET = "1x0000000000000000000000000000000AA"
+_TEST_KEY_ANSWER: dict[str, object] = {
+    "success": True,
+    "error-codes": [],
+    "challenge_ts": "2026-12-05T12:00:00.000Z",
+    "hostname": "example.com",
+    "metadata": {"result_with_testing_key": True},
+}
+
+
+def _test_key_answer(monkeypatch: pytest.MonkeyPatch) -> list[httpx.Request]:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json=_TEST_KEY_ANSWER)
+
+    monkeypatch.setattr(turnstile, "_transport", httpx.MockTransport(handler))
+    return calls
+
+
+def _environment(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.setattr(settings, "ENVIRONMENT", name)
+
+
+async def _check(token: str = "t") -> turnstile.TurnstileOutcome:
+    """The Events policy's verdict on a token, without the claim route."""
+    request = Request({"type": "http", "headers": [], "client": ("203.0.113.9", 1)})
+    return await turnstile.check_turnstile(
+        request, token, turnstile.events_turnstile_policy()
+    )
+
+
+@pytest.mark.parametrize(
+    ("environment", "slug"),
+    [("staging", "ts-testkey-stg"), ("local", "ts-testkey-local")],
+)
+async def test_a_test_secret_claim_passes_outside_production(
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    environment: str,
+    slug: str,
+) -> None:
+    # Issue #2721: a test secret is answered with hostname example.com, which is
+    # never an Events host, so every staging claim was refused.
+    _environment(monkeypatch, environment)
+    _enable(monkeypatch, secret=_TEST_SECRET)
+    calls = _test_key_answer(monkeypatch)
+    event = await _event(events_db, slug=slug)
+    resp = await _post(make_user("Buyer"), event["slug"], event["tier"], token="t")
+    assert resp.status_code == 201, resp.text
+    assert len(calls) == 1  # Cloudflare is still asked
+    assert await _orders(events_db) == 1
+
+
+async def test_a_test_secret_still_needs_cloudflare_to_say_yes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The always-fail test secret (2x...) answers success false: still refused.
+    _environment(monkeypatch, "staging")
+    _enable(monkeypatch, secret="2x0000000000000000000000000000000AA")
+    _cloudflare(monkeypatch, passed=False, hostname="example.com")
+    assert await _check() is turnstile.TurnstileOutcome.REJECTED
+
+
+async def test_a_test_secret_still_needs_a_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _environment(monkeypatch, "staging")
+    _enable(monkeypatch, secret=_TEST_SECRET)
+    calls = _test_key_answer(monkeypatch)
+    assert await _check(token="") is turnstile.TurnstileOutcome.REJECTED
+    assert calls == []
+
+
+@pytest.mark.parametrize("environment", ["local", "staging", "production"])
+async def test_the_test_key_answer_with_a_real_secret_is_refused(
+    monkeypatch: pytest.MonkeyPatch, environment: str
+) -> None:
+    # What the answer says about itself is not trusted: only the secret in use
+    # decides, so example.com under a real secret is another site's token.
+    _environment(monkeypatch, environment)
+    _enable(monkeypatch)
+    _test_key_answer(monkeypatch)
+    assert await _check() is turnstile.TurnstileOutcome.REJECTED
+
+
+async def test_a_real_secret_claim_from_example_com_is_refused_on_staging(
+    events_db: SessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _environment(monkeypatch, "staging")
+    _enable(monkeypatch)
+    _test_key_answer(monkeypatch)
+    event = await _event(events_db, slug="ts-realkey-example")
+    resp = await _post(make_user("Buyer"), event["slug"], event["tier"], token="t")
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "Verification failed"
+    assert await _orders(events_db) == 0
+
+
+async def test_production_keeps_the_hostname_rule_for_a_test_secret(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Readiness already refuses a test secret in production; if one got there
+    # anyway, the claim is refused too rather than waved through.
+    _environment(monkeypatch, "production")
+    _enable(monkeypatch, secret=_TEST_SECRET)
+    _test_key_answer(monkeypatch)
+    assert turnstile.production_test_key_settings() == [
+        "TURNSTILE_SECRET_KEY is a Cloudflare test key"
+    ]
+    policy = turnstile.events_turnstile_policy()
+    assert policy.hostnames == turnstile.turnstile_settings.events_turnstile_hostnames
+    assert await _check() is turnstile.TurnstileOutcome.REJECTED
+
+
+@pytest.mark.parametrize("environment", ["local", "staging", "production"])
+async def test_a_real_secret_keeps_the_hostname_rule_everywhere(
+    monkeypatch: pytest.MonkeyPatch, environment: str
+) -> None:
+    _environment(monkeypatch, environment)
+    _enable(monkeypatch)
+    policy = turnstile.events_turnstile_policy()
+    assert policy.hostnames == turnstile.turnstile_settings.events_turnstile_hostnames
+    _cloudflare(monkeypatch, passed=True, hostname="events.barrels.gd")
+    assert await _check() is turnstile.TurnstileOutcome.PASSED
+    _cloudflare(monkeypatch, passed=True, hostname="barrels.gd")
+    assert await _check() is turnstile.TurnstileOutcome.REJECTED
+
+
+def test_only_the_events_policy_of_a_test_secret_drops_the_rule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _environment(monkeypatch, "staging")
+    _enable(monkeypatch, secret=_TEST_SECRET)
+    assert turnstile.events_turnstile_policy() == turnstile.FixedPolicy(
+        "enforce", _TEST_SECRET, None
+    )
+    # No setting switches the rule off: the allowlist is still configured.
+    assert turnstile.turnstile_settings.events_turnstile_hostnames
