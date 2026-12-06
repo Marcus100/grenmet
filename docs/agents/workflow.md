@@ -172,6 +172,8 @@ Every PR, in this order:
 
 `node scripts/agents/land-flow.mjs <num> [--dry-run]` runs the whole routine in code, one `[step]` status line each and no model calls: bounded foreground CI wait, failing job and test lines only, bot comments and CodeQL alerts for the head, the `land.mjs` verdict and gate, the pinned merge, the dev run of the merge commit, worktree cleanup (linked worktree, empty `git status`) and a `LAND-SUMMARY` line for the run record. CI repair is capped at two rounds: a failed head is marked once on the PR (`<!-- land-flow:ci-failed head=<sha> -->`), and a third failed head prints "stop and report" (exit 7); do not retry it.
 
+A PR that changes a covered web app is refused unless the CI bot's UI smoke comment says `passed`, lists every changed covered app with 0 failing, and links a run that is the `e2e.yml` workflow on the PR head, concluded `success`, with a successful `UI smoke - run` step (`[ui]` step; an edited comment is refused). Which apps count as covered is read from `origin/dev`'s `scripts/ci/ui-smoke/plan.mjs`, never from the PR. `--no-ui-check "<reason>"` overrides it: warning, a PR comment with the reason posted before the merge, and `ui_check_skipped` in `LAND-SUMMARY`. Uncovered apps, `apps/pwa` and `packages/ui` never block: they print `[ui] not covered: <apps>` and record `ui_check="not-covered:<apps>"`, so the weekly report counts unchecked UI work. A covered app's routes that redirected to sign-in are recorded as `ui_not_rendered="<apps>"`, not blocked (the smoke is signed out, so most gated pages would otherwise make the PR unmergeable).
+
 ### Review layers
 
 Each layer checks something the others miss, and every result lives on GitHub,

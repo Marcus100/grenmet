@@ -3,6 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { buildPlan } from "../ci/ui-smoke/plan.mjs";
 import {
   ciRound,
   cleanWorktree,
@@ -10,16 +11,20 @@ import {
   failedHeads,
   failureLines,
   hasBrowserCheck,
+  loadDevPlan,
   parseArgs,
   readRoles,
   reviewRounds,
   run,
+  uiCheck,
   waitForCi,
   waitForDev,
 } from "./land-flow.mjs";
 import { formatRecord, parseRecords } from "./run-record.mjs";
 
 const NEEDS_NUMBER = /number is needed/u;
+const TAKES_REASON = /takes a reason/u;
+const CANNOT_READ = /cannot read/u;
 const POSITIVE = /positive/u;
 const REPO_RULE = /owner\/name/u;
 const UNEXPECTED = /unexpected/u;
@@ -90,7 +95,10 @@ function fakeGh({
   commentFails = false,
   userFails = false,
   secondHead,
+  files = ["docs/note.md"],
   runHead = HEAD,
+  runOverrides = {},
+  jobOverrides = {},
 } = {}) {
   const calls = [];
   const posts = [];
@@ -124,10 +132,6 @@ function fakeGh({
         : ok({ login: ME });
     if (group === "api" && action.includes("/commits"))
       return ok([commits.map((sha) => ({ sha }))]);
-    if (group === "api" && action.includes("/actions/runs/"))
-      return runHead === null
-        ? { status: 1, stderr: "404", stdout: "" }
-        : ok({ head_sha: runHead });
     if (group === "run" && action === "view") return ok(LOG);
     if (group === "run" && action === "list")
       return ok(devRuns[Math.min(counters.dev++, devRuns.length - 1)]);
@@ -143,9 +147,33 @@ function fakeGh({
       return alerts === null
         ? { status: 1, stderr: "403", stdout: "" }
         : ok(alerts);
-    if (group === "api" && action.endsWith("/files"))
-      return ok([[{ filename: ORDINARY, status: "modified" }]]);
-    if (group === "api" && args.includes(".changed_files")) return ok("1");
+    if (group === "api" && action.includes("/files"))
+      return ok([files.map((filename) => ({ filename, status: "modified" }))]);
+    if (group === "api" && action.endsWith("/jobs"))
+      return ok({
+        jobs: [
+          {
+            conclusion: "success",
+            name: "Browser journeys",
+            steps: [{ conclusion: "success", name: "UI smoke - run" }],
+            ...jobOverrides,
+          },
+        ],
+      });
+    if (group === "api" && action.includes("/actions/runs/"))
+      return runHead === null
+        ? { status: 1, stderr: "404", stdout: "" }
+        : ok({
+            conclusion: "success",
+            head_repository: { full_name: REPO },
+            head_sha: runHead,
+            path: ".github/workflows/e2e.yml",
+            repository: { full_name: REPO },
+            updated_at: "2026-12-06T10:00:00Z",
+            ...runOverrides,
+          });
+    if (group === "api" && args.includes(".changed_files"))
+      return ok(String(files.length));
     return { status: 1, stderr: `unexpected gh ${args.join(" ")}`, stdout: "" };
   };
   return { calls, gh, posts };
@@ -160,6 +188,7 @@ function harness(overrides = {}, { land, cleaner } = {}) {
     run(argv, {
       clean: cleaner ?? (() => ({ removed: ["node_modules"], why: "" })),
       gh: fake.gh,
+      planOf: () => buildPlan,
       land:
         land ??
         ((args, deps) => {
@@ -579,7 +608,208 @@ test("cleanWorktree skips symbolic links and plain files", () => {
   assert.deepEqual(result.removed, ["out"]);
 });
 
-const smoke = (text, runId = 4242) => ({
+const SMOKE_RUN = `https://github.com/${REPO}/actions/runs/777`;
+const smoke = ({
+  verdict = "passed",
+  lines = "- **gms**: `/` (4 loads, 0 failing)",
+  extra = "",
+  updated = "2026-12-06T09:00:00Z",
+} = {}) => ({
+  body: `<!-- ui-smoke -->\n### UI smoke: ${verdict}\n\n${lines}\n${extra}\n\nScreenshots: artifact \`ui-smoke\` on [the run](${SMOKE_RUN}).`,
+  updated_at: updated,
+  user: { login: "github-actions[bot]" },
+});
+const UI_FILES = ["apps/web/gms/src/app/page.tsx"];
+const posted = (calls) =>
+  calls.filter((c) => c[0] === "pr" && c[1] === "comment");
+
+test("ui gate: no UI files means no browser check", () => {
+  const h = harness();
+  assert.equal(h.code(["7"]), EXIT.READY);
+  assert.ok(has(h.out, "[ui] no UI files changed"));
+});
+
+test("ui gate: a passing smoke on the head lets a UI change merge", () => {
+  const h = harness({ files: UI_FILES, issueComments: [smoke()] });
+  assert.equal(h.code(["7"]), EXIT.READY);
+  assert.ok(has(h.out, "UI smoke passed on this head"));
+  assert.equal(h.landCalls.length, 1);
+});
+
+test("ui gate: missing, failed, unlisted app, bad bot, old head, bad run block", () => {
+  const cases = [
+    [{ issueComments: [] }, "no UI smoke comment"],
+    [{ issueComments: [smoke({ verdict: "failed" })] }, 'verdict is "failed"'],
+    [
+      {
+        issueComments: [
+          smoke({ lines: "- **cap**: `/` (4 loads, 0 failing)" }),
+        ],
+      },
+      "does not list gms",
+    ],
+    [
+      {
+        issueComments: [
+          smoke({ lines: "- **gms**: `/` (4 loads, 1 failing)" }),
+        ],
+      },
+      "does not list gms",
+    ],
+    [
+      { issueComments: [{ ...smoke(), user: { login: "someone" } }] },
+      "no UI smoke comment",
+    ],
+    [{ issueComments: [smoke()], runHead: "9".repeat(40) }, "older head"],
+    [
+      { issueComments: [smoke()], runOverrides: { conclusion: "failure" } },
+      "concluded failure",
+    ],
+    [
+      {
+        issueComments: [smoke()],
+        runOverrides: { path: ".github/workflows/evil.yml" },
+      },
+      "not the e2e workflow",
+    ],
+    [
+      {
+        issueComments: [smoke()],
+        runOverrides: { head_repository: { full_name: "x/fork" } },
+      },
+      "another repository",
+    ],
+    [
+      { issueComments: [smoke({ updated: "2026-12-06T11:00:00Z" })] },
+      "edited after the run",
+    ],
+    [
+      {
+        issueComments: [smoke()],
+        jobOverrides: {
+          steps: [{ conclusion: "skipped", name: "UI smoke - run" }],
+        },
+      },
+      "did not succeed",
+    ],
+  ];
+  for (const [overrides, reason] of cases) {
+    const h = harness({ files: UI_FILES, ...overrides });
+    assert.equal(h.code(["7"]), EXIT.BLOCKED, reason);
+    assert.ok(has(h.out, reason), reason);
+    assert.equal(h.landCalls.length, 0);
+    assert.ok(has(h.out, "outcome=ui-check-missing"));
+  }
+});
+
+test("ui gate: uncovered apps and packages/ui do not block, they are recorded", () => {
+  for (const [file, name] of [
+    ["packages/ui/src/a.tsx", "packages/ui"],
+    ["apps/pwa/printix/src/a.ts", "printix"],
+    ["apps/web/account/src/app/page.tsx", "account"],
+  ]) {
+    const h = harness({ files: [file] });
+    assert.equal(h.code(["7"]), EXIT.READY);
+    assert.ok(has(h.out, `[ui] not covered: ${name}`));
+    assert.ok(has(h.out, `ui_check="not-covered:${name}"`));
+    assert.equal(h.landCalls.length, 1);
+  }
+});
+
+test("ui gate: gms plus account passes on gms and records account as uncovered", () => {
+  const h = harness({
+    files: [...UI_FILES, "apps/web/account/src/app/page.tsx"],
+    issueComments: [smoke()],
+  });
+  assert.equal(h.code(["7"]), EXIT.READY);
+  assert.ok(has(h.out, 'ui_check="not-covered:account"'));
+});
+
+test("ui gate: uncovered apps named by the comment are recorded too", () => {
+  const h = harness({
+    files: UI_FILES,
+    issueComments: [
+      smoke({
+        extra: "Not covered (no Playwright setup, so NOT checked): `hr`",
+      }),
+    ],
+  });
+  assert.equal(h.code(["7"]), EXIT.READY);
+  assert.ok(has(h.out, 'ui_check="not-covered:hr"'));
+});
+
+test("ui gate: not-rendered routes of a covered app are recorded, not blocked", () => {
+  const h = harness({
+    files: UI_FILES,
+    issueComments: [
+      smoke({
+        extra:
+          "Not rendered (redirected to sign-in, so only the sign-in page was checked): `gms` `/desk`",
+      }),
+    ],
+  });
+  assert.equal(h.code(["7"]), EXIT.READY);
+  assert.ok(has(h.out, 'ui_not_rendered="gms"'));
+});
+
+test("ui gate: coverage comes from the dev plan, not the PR", () => {
+  const h = harness({ files: UI_FILES });
+  const fake = fakeGh({ files: UI_FILES });
+  // A plan that says nothing is covered would let it through; the dev plan decides.
+  assert.ok(h.code(["7"]) === EXIT.BLOCKED);
+  assert.equal(
+    uiCheck(fake.gh, REPO, 7, HEAD, [], null).reason,
+    "cannot load the coverage plan from origin/dev"
+  );
+});
+
+test("loadDevPlan reads plan.mjs from origin/dev and null when unreadable", () => {
+  const calls = [];
+  const git = (args) => {
+    calls.push(args.join(" "));
+    return {
+      status: 0,
+      stdout: 'console.log(\'{"apps":[],"unsupported":["x"]}\')',
+    };
+  };
+  const plan = loadDevPlan("/nowhere", { git });
+  assert.ok(calls.includes("show origin/dev:scripts/ci/ui-smoke/plan.mjs"));
+  assert.deepEqual(plan(["apps/web/x/a.ts"]).unsupported, ["x"]);
+  assert.equal(
+    loadDevPlan("/nowhere", { git: () => ({ status: 1, stdout: "" }) }),
+    null
+  );
+});
+
+test("ui gate: --no-ui-check warns, posts the reason, lands and is in the summary", () => {
+  const h = harness({ files: UI_FILES });
+  assert.equal(h.code(["7", "--no-ui-check", "copy only"]), EXIT.READY);
+  assert.ok(has(h.out, "WARNING: UI check skipped (copy only)"));
+  assert.ok(has(h.out, 'ui_check_skipped="copy only"'));
+  const comments = posted(h.calls);
+  assert.equal(comments.length, 1);
+  assert.ok(comments[0].at(-1).includes("copy only"));
+  assert.throws(() => parseArgs(["7", "--no-ui-check"]), TAKES_REASON);
+});
+
+test("ui gate: a dry run posts no override comment", () => {
+  const h = harness({ files: UI_FILES });
+  h.code(["7", "--dry-run", "--no-ui-check", "copy only"]);
+  assert.equal(posted(h.calls).length, 0);
+});
+
+test("ui gate: an override that cannot be recorded does not merge", () => {
+  const h = harness({ files: UI_FILES, commentFails: true });
+  assert.equal(h.code(["7", "--no-ui-check", "copy only"]), EXIT.BLOCKED);
+  assert.equal(h.landCalls.length, 0);
+});
+
+test("uiCheck reports unreadable files", () => {
+  const gh = () => ({ status: 1, stderr: "x", stdout: "" });
+  assert.match(uiCheck(gh, REPO, 7, HEAD, [], buildPlan).reason, CANNOT_READ);
+});
+
+const devSmoke = (text, runId = 4242) => ({
   body: `<!-- ui-smoke -->\n### ${text}\n[run](https://github.com/${REPO}/actions/runs/${runId})`,
   user: { login: "github-actions[bot]" },
 });
@@ -588,7 +818,7 @@ test("hasBrowserCheck ties the smoke comment to the merged head", () => {
   const good = fakeGh({ runHead: HEAD }).gh;
   const stale = fakeGh({ runHead: H1 }).gh;
   const unreadable = fakeGh({ runHead: null }).gh;
-  const passed = [smoke("UI smoke: 3 journeys passed")];
+  const passed = [devSmoke("UI smoke: 3 journeys passed")];
   assert.equal(hasBrowserCheck([], HEAD, good, REPO), false);
   assert.equal(hasBrowserCheck(passed, HEAD, good, REPO), true);
   assert.equal(hasBrowserCheck(passed, HEAD, stale, REPO), false);
@@ -617,12 +847,12 @@ test("hasBrowserCheck ties the smoke comment to the merged head", () => {
     "unknown"
   );
   assert.equal(
-    hasBrowserCheck([smoke("UI smoke: did not run")], HEAD, good, REPO),
+    hasBrowserCheck([devSmoke("UI smoke: did not run")], HEAD, good, REPO),
     false
   );
   assert.equal(
     hasBrowserCheck(
-      [smoke("UI smoke: no covered app changed")],
+      [devSmoke("UI smoke: no covered app changed")],
       HEAD,
       good,
       REPO
@@ -682,7 +912,7 @@ test("a merge posts one PR run record with rounds, browser check and tokens", ()
     JSON.stringify({ builder: { model: "m1", total_tokens: 1200 } })
   );
   const h = harness({
-    issueComments: [smoke("UI smoke: 2 journeys passed")],
+    issueComments: [devSmoke("UI smoke: 2 journeys passed")],
   });
   assert.equal(h.code(["7", "--tokens-file", file]), EXIT.READY);
   assert.equal(h.posts.length, 1);
