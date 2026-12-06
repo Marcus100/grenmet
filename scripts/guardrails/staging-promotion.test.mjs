@@ -98,8 +98,11 @@ test("promotion is off by default and the hold switch stops it", () => {
   );
   assert.ok(promote.includes("vars.PROMOTE_STAGING_ENABLED"));
   assert.ok(promote.includes("concurrency:"));
-  // Two cuts a day: 09:00 and 17:00 Grenada time (UTC-4).
+  // Morning cut 09:17 Grenada time (UTC-4) plus two backup slots in case
+  // GitHub drops the first (#2537), and the evening cut at 17:17.
   assert.ok(promote.includes('cron: "17 13 * * *"'));
+  assert.ok(promote.includes('cron: "47 13 * * *"'));
+  assert.ok(promote.includes('cron: "17 14 * * *"'));
   assert.ok(promote.includes('cron: "17 21 * * *"'));
 });
 
@@ -497,12 +500,14 @@ function fakeGh({
   failEdit = false,
   securityMissing = false,
   redAfterArm = false,
+  ahead = "3",
+  openPr = true,
 } = {}) {
   const calls = [];
   let revParse = 0;
   let isArmed = false;
   deps.git = (args) => {
-    if (args[0] === "rev-list") return "3";
+    if (args[0] === "rev-list") return ahead;
     if (args[0] === "rev-parse")
       return `sha${++revParse > 1 && redAfterArm ? 2 : 1}`;
     if (args[0] === "log") return "Merge pull request #5 from x/y";
@@ -536,7 +541,8 @@ function fakeGh({
       return JSON.stringify({
         autoMergeRequest: isArmed || armed ? { x: 1 } : null,
       });
-    if (line.startsWith("pr list")) return '[{"number":9}]';
+    if (line.startsWith("pr list")) return openPr ? '[{"number":9}]' : "[]";
+    if (line.startsWith("pr create")) return "https://github.com/x/y/pull/9";
     if (line.includes("--disable-auto")) {
       isArmed = false;
       return "";
@@ -598,4 +604,35 @@ test("any failure after arming disables auto-merge", () => {
 test("a still-armed PR after disabling fails loudly", () => {
   fakeGh({ armed: true, securityMissing: true });
   assert.throws(() => withEnv(() => main()), STILL_ARMED);
+});
+
+test("a backup slot after the PR merged does nothing (dev not ahead)", () => {
+  const calls = fakeGh({ ahead: "0" });
+  withEnv(() => main());
+  assert.deepEqual(
+    calls.filter((c) => /^pr (list|create|edit|merge)/u.test(c)),
+    []
+  );
+});
+
+test("a backup slot reuses the open promotion PR and never opens a second", () => {
+  const calls = fakeGh({ openPr: true });
+  withEnv(() => main());
+  assert.equal(
+    calls.some((c) => c.startsWith("pr create")),
+    false
+  );
+  assert.ok(calls.some((c) => c.startsWith("pr edit 9")));
+  // Arming is idempotent and always pinned to the head it was planned for.
+  assert.ok(
+    calls
+      .filter((c) => c.includes("--auto"))
+      .every((c) => c.includes("--match-head-commit sha1"))
+  );
+});
+
+test("the first slot opens exactly one PR when none exists", () => {
+  const calls = fakeGh({ openPr: false });
+  withEnv(() => main());
+  assert.equal(calls.filter((c) => c.startsWith("pr create")).length, 1);
 });

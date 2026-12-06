@@ -11,8 +11,12 @@ only reviews the result on staging. This covers `staging` only. `staging` to
 
 ## What runs
 
-1. `promote-staging.yml` runs every day at 13:00 and 21:00 UTC (09:00 and 17:00
-   in Grenada) and on demand. It does nothing unless `PROMOTE_STAGING_ENABLED` is `true` and
+1. `promote-staging.yml` runs every day at 13:17, 13:47 and 14:17 UTC (09:17, 09:47 and
+   10:17 in Grenada: the morning cut and two backups, because GitHub sometimes
+   drops a scheduled slot, #2537) and at 21:17 UTC (17:17 in Grenada), and on
+   demand. A backup run is harmless: if the morning PR already merged, `dev` is
+   not ahead of `staging` and the run skips; if the PR is still open it is
+   updated, never duplicated. It does nothing unless `PROMOTE_STAGING_ENABLED` is `true` and
    `PROMOTE_STAGING_HOLD` is not `true`. It then checks that `dev` is ahead of
    `staging`, that CI is green at the `dev` head (workflows `ci-api.yml`,
    `ci-web.yml`, `ci-api-client.yml`), creates or updates the one open
