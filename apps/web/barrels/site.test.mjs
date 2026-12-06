@@ -1197,6 +1197,8 @@ const SOON_GRID =
 const SHELF_GRID = /<ul class="shelf shelf-md-\d+ shelf-lg-(\d+)"/gu;
 const SOON_CARD_ID = /<li class="soon-card" data-app-id="([\w-]+)"/gu;
 const RAIL_HEIGHT = /calc\(100vh - 2rem\)/u;
+const SHELF_TILE =
+  /<span aria-hidden="true" class="app-tile[^"]*"><svg[\s\S]*?<\/svg><\/span>/u;
 const SHELF_LINK =
   /<a class="shelf-link" href="[^"]+"([^>]*)>([\s\S]*?)<\/a>/gu;
 
@@ -1241,9 +1243,10 @@ test("each shelf tile's link is named by the app name, with its one line describ
   for (const [, attributes, inner] of html.matchAll(LINK)) {
     const name = inner.match(SHELF_NAME)?.[1];
     assert.ok(name, "the link holds the app name");
+    // The link holds the tile (aria-hidden) and the name, and nothing else.
     assert.equal(
-      inner.replace(/<[^>]+>/gu, "").trim(),
-      name,
+      inner.replace(SHELF_TILE, "").trim(),
+      `<span class="shelf-name">${name}</span>`,
       `${name} is the whole link name`
     );
     checked += 1;
