@@ -64,6 +64,8 @@ export async function openPasswordSignIn(page: Page): Promise<void> {
     page.getByRole("heading", { name: PASSWORD_HEADING })
   ).toBeVisible();
   await expect(page.getByLabel(EMAIL).first()).toBeEnabled();
+  // Only the password view has this field; the code-first view also has Email.
+  await expect(page.getByLabel(PASSWORD).first()).toBeVisible();
 }
 
 /**
@@ -80,5 +82,7 @@ export async function signInWithPassword(
   await email.fill(account.email);
   await expect(email).toHaveValue(account.email);
   await page.getByLabel(PASSWORD).first().fill(account.password);
+  // Retries, so a late reset of the form is caught before submitting.
+  await expect(email).toHaveValue(account.email);
   await page.getByRole("button", { name: SIGN_IN }).click();
 }
