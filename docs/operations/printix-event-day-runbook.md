@@ -26,8 +26,10 @@ Anything marked **to confirm** is not settled in the repository. Settle it befor
       scanner keeps the screen awake, which uses battery.
 - [ ] **Check the venue signal** with the real phones, standing at each gate. Watch the
       Online/Offline badge. Write down every gate that says Offline.
-- [ ] **Pair every gate phone by Fri 25 Dec.** Make one gate code per gate phone group
-      and scan the QR code straight away (it is shown once). Do not scan a real
+- [ ] **Pair every gate phone by Fri 25 Dec.** Make one gate code per phone,
+      never one code shared by two phones, and scan the QR code straight away (it is shown
+      once). Cancelling a shared code for a lost phone would also stop the other phone from
+      sending its waiting admissions. Do not scan a real
       ticket to test: a successful scan marks that ticket admitted for good, and it
       cannot be undone. Test only on a throwaway event
       (not the real one). An admitted ticket cannot be voided, so there is no safe test
@@ -193,12 +195,19 @@ workflow file before the event), and who holds the production approval on 26 Dec
       (by default 6 hours after the event closes, at most 24 hours), and 12 hours after the
       close (the earlier of the closing time and the organiser's close). Read each gate
       code's "Works until" on the event page. Wait until every phone shows nothing waiting
-      to send. Then unpair them.
-- [ ] **A phone that is lost or dead** cannot send. Do not hold the close-out for it.
-      Record it as an exception: the gate, the phone, and the missing admissions. Those
-      admissions are on neither the server nor the paper sheet, which holds manual
-      admissions only. The organiser records the gate's estimated count (from the gate
-      staff and the last "let in" number the phone showed) and marks it "estimated".
+      to send. Then unpair them. If a code has already expired, its phone cannot send: the
+      server refuses the whole request and records nothing, so the waiting admissions stay
+      on the phone and never empty. Do not wait for them. Record that phone as an exception
+      (next point).
+- [ ] **A dead phone is not a lost phone.** Charge it and let it send before the deadline.
+      Only a phone that cannot be recovered (lost, broken, or past its code's "Works
+      until") becomes an exception. Do not hold the close-out for it. Record the gate, the
+      phone, and the missing admissions. Those admissions are on neither the server nor the
+      paper sheet, which holds manual admissions only. The organiser records the gate's
+      estimated count and marks it "estimated". Take it from the number the phone showed
+      as waiting to send, or from the gate lead's tally. Do not use the big "in" number on
+      the scanner: it is the server total for all gates, not this gate's missing
+      admissions.
 - [ ] **Check the late-sync conflicts.** A phone that was offline can let a guest in whose
       row later comes back `already_admitted` (another gate admitted the ticket first),
       `void`, `unknown` or `event_closed`. The person was let in at the gate. Treat these

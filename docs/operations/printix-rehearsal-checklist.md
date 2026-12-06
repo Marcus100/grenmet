@@ -90,9 +90,14 @@ most 20 gate codes can be active for one event.
       pair there. Keep that tab open at the gate. Safari deletes a site's saved data and
       cached app after about 7 days without use, so open the scanner online in the week
       before the event and pair again if it says "Pair this phone". If a phone was already
-      installed from an earlier test, first open it where there is signal and wait until it
-      shows nothing waiting to send (deleting it loses unsent admissions), then delete that
-      app and pair in Safari.
+      installed from an earlier test, first open it where there is signal and wait until
+      "Loading the ticket list…" has gone: while it shows, no waiting count is shown, even
+      if admissions are saved. Then wait until nothing is "sending" or "waiting to send"
+      (deleting it loses unsent admissions). If the phone says it cannot keep the ticket
+      list, do not delete the app: call the supervisor. A refused offline admission leaves
+      the waiting count and becomes a conflict kept on the phone, so zero waiting can still
+      hide an admission the server did not record. Report any conflicts listed to the
+      supervisor before deleting the app. Then delete the app and pair in Safari.
 - [ ] Open the app online once, pair it (see "On the day"), and wait until the line under
       Online/Offline says "Ticket list from <time>". Do this at least a day before the event.
 - [ ] **Charge every phone** to full, and bring a power bank. The scanner keeps the screen
