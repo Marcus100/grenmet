@@ -37,6 +37,17 @@ export const PUBLIC_ENV_PATH = "/runtime-env.js";
 export const PUBLIC_ENV_READY_EVENT = "barrels:public-env";
 const PUBLIC_ENV_GLOBAL = "__BARRELS_PUBLIC_ENV__";
 const LESS_THAN = /</gu;
+// PostHog's public project keys start with `phc_`. Anything else in that
+// variable (a personal API key set by mistake) is never sent to browsers.
+const POSTHOG_PROJECT_KEY = /^phc_[A-Za-z0-9_]{8,128}$/u;
+
+function publishable(key: PublicEnvKey, value: string): boolean {
+  return (
+    key !== "NEXT_PUBLIC_POSTHOG_KEY" ||
+    value === "" ||
+    POSTHOG_PROJECT_KEY.test(value.trim())
+  );
+}
 
 type PublicEnvWindow = Window & { [PUBLIC_ENV_GLOBAL]?: PublicEnv };
 type EnvSource = Record<string, string | undefined>;
@@ -83,7 +94,7 @@ export function publicEnvScript(source: EnvSource = serverEnv()): string {
   const values: PublicEnv = {};
   for (const key of PUBLIC_ENV_KEYS) {
     const value = source[key];
-    if (value !== undefined) {
+    if (value !== undefined && publishable(key, value)) {
       values[key] = value;
     }
   }

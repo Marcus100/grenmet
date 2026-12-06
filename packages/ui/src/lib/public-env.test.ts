@@ -99,4 +99,15 @@ describe("PostHog values in /runtime-env.js (#2637)", () => {
     expect(script).toContain("https://us.i.posthog.com");
     expect(script).not.toContain("never");
   });
+
+  it("never serves a value without the public project-key prefix", () => {
+    // A personal API key (phx_) put in the variable by mistake.
+    const script = publicEnvScript({
+      NEXT_PUBLIC_POSTHOG_KEY: "phx_test_personal_key_01",
+      NEXT_PUBLIC_POSTHOG_HOST: "https://us.i.posthog.com",
+    });
+    expect(script).not.toContain("phx_test_personal_key_01");
+    expect(script).not.toContain("NEXT_PUBLIC_POSTHOG_KEY");
+    expect(script).toContain("https://us.i.posthog.com");
+  });
 });

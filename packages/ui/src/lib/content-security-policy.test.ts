@@ -22,7 +22,7 @@ function expected(sentry: boolean, app: "docs" | "signal" = "docs"): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com",
     "font-src 'self'",
-    `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} https://challenges.cloudflare.com${app === "docs" ? " https://api.barrels.gd https://api.staging.barrels.gd" : ""}${sentry ? " https://o1.ingest.sentry.io" : ""}`,
+    `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} https://challenges.cloudflare.com${app === "docs" ? " https://api.barrels.gd https://api.staging.barrels.gd" : " https://us.i.posthog.com https://eu.i.posthog.com"}${sentry ? " https://o1.ingest.sentry.io" : ""}`,
     "frame-src https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'self'",
@@ -510,8 +510,10 @@ describe("Google Analytics measurement host", () => {
     }
   );
 
-  it("lists the PostHog ingest hosts only for the funnel apps", () => {
-    for (const app of ["bookings", "events", "account"] as const) {
+  // The funnel apps (bookings, events, account) and the Barrels sites whose
+  // consent prompt starts PostHog from the run-time key (events, signal; #2637).
+  it("lists the PostHog ingest hosts only for the apps that send to PostHog", () => {
+    for (const app of ["bookings", "events", "account", "signal"] as const) {
       const policy = directivesOf(buildContentSecurityPolicy({ app }));
       expect(policy["connect-src"]).toContain("https://us.i.posthog.com");
       expect(policy["connect-src"]).toContain("https://eu.i.posthog.com");
@@ -520,7 +522,16 @@ describe("Google Analytics measurement host", () => {
         (policy["script-src"] ?? []).some((v) => v.includes("posthog"))
       ).toBe(false);
     }
-    for (const app of ["babydoll", "gms", "elections", "mbia"] as const) {
+    // gms and mbia are GAA's and GMS's sites: no shared PostHog project until
+    // the owner decides (ADR-0033, #2672). Static exports (docs, elections)
+    // have no /runtime-env.js, so no key.
+    const others = (Object.keys(APP_SOURCES) as CspApp[]).filter(
+      (app) => !["bookings", "events", "account", "signal"].includes(app)
+    );
+    for (const app of ["gms", "mbia", "docs", "elections"] as const) {
+      expect(others).toContain(app);
+    }
+    for (const app of others) {
       const policy = directivesOf(buildContentSecurityPolicy({ app }));
       expect(
         (policy["connect-src"] ?? []).some((v) => v.includes("posthog"))

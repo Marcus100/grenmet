@@ -919,6 +919,10 @@ services:
       NEXT_PUBLIC_API_URL: https://api.${BASE_DOMAIN}
       NEXT_PUBLIC_ENVIRONMENT: ${ENVIRONMENT}
       NEXT_PUBLIC_RELEASE: ${SENTRY_RELEASE:-}
+      # Consent-gated PostHog (#2637): starts only after a visitor accepts analytics, on
+      # production hosts. The project key is public by design.
+      NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
+      NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-}
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
       NEXT_PUBLIC_SENTRY_DSN: ${SENTRY_DSN_SIGNAL:-}
       AUTH_API_URL: http://api:8000

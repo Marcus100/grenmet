@@ -10,6 +10,8 @@ directly. Every source is read-only:
 - Worker jobs and notification sweeps: one `HGETALL` of the previous full UTC
   day's job-counter hash.
 - Backups: each kind's `latest-success.json` marker with a read-only Spaces key.
+  A throwaway environment that declares no backup kinds reports backups as not
+  applicable; production never can (issue #648).
 - Secrets: owner-maintained expiry dates (no names, no values).
 - Sentry: counts of new and regressed issues through a read-only API token.
 
@@ -63,6 +65,11 @@ SOURCES = (
     "backups",
 )
 COMPOSE_PROJECTS = {"staging": "grenmet-staging", "production": "grenmet"}
+# Environments that may run without backups (owner decision, 5 December 2026,
+# issue #648: staging is throwaway and has no backup bucket). An allow-list, so
+# production, and any environment added later, must declare its backup kinds.
+# `scripts/agents/audit-daily.mjs` holds the matching list for the merge.
+BACKUPS_OPTIONAL = frozenset({"staging"})
 ROLE = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 SLUG = re.compile(r"[a-z0-9][a-z0-9_-]{0,49}")
 BUCKET = re.compile(r"[a-z0-9][a-z0-9.-]{1,62}")
@@ -82,6 +89,11 @@ SENTRY_QUERIES = (
     "is:unresolved firstSeen:-24h",
     "is:unresolved is:regressed lastSeen:-24h",
 )
+
+
+class NotApplicable(Exception):
+    """A source this environment is deliberately not checked for; never a pass."""
+
 
 Runner = Callable[..., Any]
 Fetch = Callable[[str, str], Any]
@@ -218,10 +230,12 @@ def backup_failures(
 ) -> int:
     kinds = [kind.strip() for kind in env.get("MONITORING_BACKUP_KINDS", "").split(",")]
     kinds = [kind for kind in kinds if kind]
-    if (
-        not kinds
-        or len(set(kinds)) != len(kinds)
-        or any(kind not in ops.BACKUP_KINDS for kind in kinds)
+    if not kinds:
+        if environment in BACKUPS_OPTIONAL:
+            raise NotApplicable("no backup kinds declared")
+        raise Unavailable(f"backup kinds required in {environment}")
+    if len(set(kinds)) != len(kinds) or any(
+        kind not in ops.BACKUP_KINDS for kind in kinds
     ):
         raise Unavailable("backup coverage config unavailable")
     bucket = env.get("MONITORING_SPACES_BUCKET", "")
@@ -381,6 +395,14 @@ def collect(
             ):
                 raise Unavailable("aggregate result incomplete")
             sources[source] = {"complete": True, "failures": failures}
+        except NotApplicable as exc:
+            # Explicit and distinct from a gap: the publish job skips this half
+            # only for the sources and environments on its own allow-list.
+            sources[source] = {
+                "complete": False,
+                "notApplicable": True,
+                "reason": str(exc),
+            }
         except Unavailable as exc:
             # Fixed category strings only; never command output or values.
             sources[source] = {"complete": False, "reason": str(exc)}
@@ -403,8 +425,11 @@ def summary(receipt: dict[str, Any]) -> str:
         "| --- | --- | --- | --- |",
     ]
     for source, item in receipt["sources"].items():
+        state = "yes" if item["complete"] else "no"
+        if item.get("notApplicable"):
+            state = "not applicable"
         rows.append(
-            f"| {source} | {'yes' if item['complete'] else 'no'} "
+            f"| {source} | {state} "
             f"| {item.get('failures', '')} | {item.get('reason', '')} |"
         )
     return "\n".join(rows) + "\n"
@@ -430,8 +455,13 @@ def main(
         sys.stderr.write("Daily monitoring receipt could not be written.\n")
         return 2
     complete = sum(item["complete"] for item in receipt["sources"].values())
+    skipped = sum(
+        bool(item.get("notApplicable")) for item in receipt["sources"].values()
+    )
     sys.stdout.write(
-        f"Daily monitoring receipt written: {complete}/{len(SOURCES)} sources complete.\n"
+        f"Daily monitoring receipt written: {complete}/{len(SOURCES)} sources complete"
+        + (f", {skipped} not applicable" if skipped else "")
+        + ".\n"
     )
     return 0
 
