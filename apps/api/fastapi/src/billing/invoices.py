@@ -406,10 +406,19 @@ async def issue(
     transitions.move_invoice(invoice, "issue", at=utc_now())
     await session.flush()
 
-    # The number and the issued status commit together (a gapless number never
-    # outlives its issue), and the counter and invoice locks are released before the
-    # PDF is rendered and uploaded: S3 must not run under the year's counter lock
-    # (#2842). The object key is the invoice id, so the upload is idempotent.
+    # The number, the issued status and the customer email commit together: a crash
+    # after this commit cannot leave an issued invoice nobody was told about, and a
+    # gapless number never outlives its issue. The counter and invoice locks are gone
+    # before the PDF is rendered and uploaded (#2842). The mail does not wait for the
+    # PDF: it offers another copy on request. The object key is the invoice id, so
+    # the upload is idempotent.
+    emails.queue_invoice_email(
+        session,
+        invoice=invoice,
+        to_email=invoice.customer.billing_email,
+        pdf_url=None,
+        organisation_id=invoice.customer.organisation_id,
+    )
     organisation = await session.get(
         PlatformOrganisation, invoice.customer.organisation_id
     )
@@ -426,21 +435,15 @@ async def issue(
             )
             pdf_key = key
     except Exception:
-        # The invoice is issued and numbered; the mail offers another copy on request.
         logger.exception(
             "Invoice PDF could not be stored", extra={"invoice_id": str(invoice_id)}
         )
     audit_service.set_actor(session, actor.id)
     invoice = await _load(session, invoice_id, lock=True)
-    if pdf_key is not None:
+    # Only an invoice still just issued takes the stored copy: one voided or paid in
+    # the gap is left as it is.
+    if pdf_key is not None and invoice.status == InvoiceStatus.ISSUED.value:
         invoice.pdf_key = pdf_key
-    emails.queue_invoice_email(
-        session,
-        invoice=invoice,
-        to_email=invoice.customer.billing_email,
-        pdf_url=download_url(invoice),
-        organisation_id=invoice.customer.organisation_id,
-    )
     await session.flush()
     logger.info(
         "Invoice issued",
