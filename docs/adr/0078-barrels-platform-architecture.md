@@ -72,7 +72,8 @@ of the shape:
 ### 2. A module declares itself in one manifest
 
 Each module's `register.py` manifest (ADR-0031) becomes the single description
-of the module. Today it holds mounts, schemas, models, registrations and jobs.
+of the module. Today it holds mounts, schemas, models, registrations, worker
+modules and jobs.
 It grows to also declare:
 - its **entitlement key and label**, if organisations can switch it on;
 - its **permission keys**, instead of the central list in
@@ -125,8 +126,10 @@ means adding or deleting one package and one line in `src/domains.py`.
   vocabulary (the analytics vocabulary proposed in ADR-0075).
 - Reports, dashboards and AI read an analytics copy built from those events.
   They never query a module's live tables.
-- Data ownership follows [ADR-0033](0033-data-ownership.md): each customer
-  organisation owns its data, and Barrels processes it.
+- Data ownership follows [ADR-0033](0033-data-ownership.md) as amended:
+  - GAA and GMS own their data, and Barrels processes it for them;
+  - health practices (ADR-0062) and commerce businesses (ADR-0063) control
+    their own records.
 - Analysis across customers uses only anonymised or aggregate data.
 
 ### 6. Split a service out only for a concrete reason
