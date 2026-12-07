@@ -153,12 +153,14 @@ export function blockers(pr) {
 const TITLE_MAX = 80;
 const CONTROL = /[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]+/gu;
 const BACKTICK = /`/gu;
+const BACKSLASH = /\\/gu;
 
 /** A PR title as an inert code span: no mentions, HTML, links or table breaks. */
 const cell = (text) => {
   const clean = String(text)
     .replace(CONTROL, " ")
     .replace(BACKTICK, "'")
+    .replace(BACKSLASH, "/")
     .trim();
   const short =
     clean.length > TITLE_MAX ? `${clean.slice(0, TITLE_MAX - 3)}...` : clean;

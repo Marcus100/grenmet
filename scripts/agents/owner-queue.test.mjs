@@ -124,6 +124,14 @@ test("titles cannot ping, hide the table or inject markup", () => {
   assert.match(tick, /`a'b`/u);
 });
 
+test("backslashes in a title cannot swallow the pipe escape", () => {
+  const text = render(collect([pr(50, [HOOK], { title: "a\\| b\\" })]), {
+    now: NOW,
+  });
+  const row = text.split("\n").find((line) => line.startsWith("| #50"));
+  assert.match(row, /^\| #50 \| `a\/\\\| b\/` \|/u);
+});
+
 test("--repo is not accepted", () => {
   assert.throws(() => parseArgs(["--repo", "evil/repo"]), /unexpected/u);
 });
