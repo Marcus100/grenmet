@@ -130,11 +130,12 @@ changes nothing for visitors.
 2. **SSL/TLS → Edge Certificates → Always Use HTTPS: On** (live setting,
    checked 7 Dec 2026). Cloudflare does not redirect Let's Encrypt's
    `/.well-known/acme-challenge/` path: over plain HTTP that path reaches
-   Traefik (404 for an unknown token), while any other path gets Cloudflare's
-   301 to HTTPS. The HTTP challenge therefore keeps renewing origin
-   certificates. Check both behaviours with `curl -sI http://<host>/x` (301)
-   and `curl -sI http://<host>/.well-known/acme-challenge/x` (404, no
-   `Location`) after any zone change. Minimum TLS version 1.2 stays. Leave
+   Traefik (404 for an unknown token), while any other path is redirected to
+   HTTPS (301 from Cloudflare, or 308 from Traefik if the request reaches the
+   droplet; both are healthy). The HTTP challenge therefore keeps renewing
+   origin certificates. After any zone change, the check that matters is
+   `curl -sI http://<host>/.well-known/acme-challenge/x`: 404 with no
+   `Location` header. Minimum TLS version 1.2 stays. Leave
    Cloudflare's HSTS setting off: Traefik sends HSTS.
 3. **Security → Bots:** Bot Fight Mode **Off** (decision 3 above).
 4. **Browser Integrity Check: exempt the machine clients.** It is on by default

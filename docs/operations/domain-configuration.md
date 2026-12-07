@@ -10,10 +10,10 @@ DigitalOcean applications.
 
 ## Completed
 
-- Both zones: Full (strict) SSL, minimum TLS 1.2, Always Use HTTPS enabled (the ACME challenge path is not redirected; see the proxy runbook). barrels.gd DNSSEC is signed but pending: the DS record is not at the registrar yet (#2942).
+- Both zones: Full (strict) SSL, minimum TLS 1.2, Always Use HTTPS enabled (barrels.gd read on 7 Dec 2026; the ACME challenge path is not redirected, see the proxy runbook).
   Production has been behind the Cloudflare proxy since 17 November 2026
   (`CLOUDFLARE_PROXY_ENABLED=true`); the origin firewall was applied on 18 Nov 2026 (only Cloudflare's ranges reach 80/443). HSTS preload was not enabled.
-- DNSSEC signing enabled on both zones, pending registrar DS publication.
+- DNSSEC signing enabled on both zones, pending registrar DS publication (barrels.gd still pending on 7 Dec 2026; #2942).
 - Removed obsolete apex NS records `ns1.onlydomains.com`, `ns2.onlydomains.com`,
   and `ns3.onlydomains.com` from the Cloudflare `barrels.gd` zone after public
   delegation confirmed `asa.ns.cloudflare.com` and `kipp.ns.cloudflare.com`.
