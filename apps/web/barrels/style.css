@@ -558,37 +558,21 @@ button:focus-visible {
   outline-offset: var(--font-size-caption);
 }
 /* Room beneath the page while the bar is open, so no footer link stays
-   hidden behind it: one row on a wide screen, text above the buttons on a
-   phone (more again for the analytics-off note). */
+   hidden behind it. One size for every width: the bar wraps to text above
+   the buttons below about 960px, and the analytics-off note adds lines. */
 body:has(.privacy-card:not([hidden])) {
   padding-bottom: calc(
     var(--line-height-heading-lg) *
-    3 +
+    8 +
     env(safe-area-inset-bottom, 0px)
   );
 }
 html:has(.privacy-card:not([hidden])) {
   scroll-padding-bottom: calc(
     var(--line-height-heading-lg) *
-    3 +
+    8 +
     env(safe-area-inset-bottom, 0px)
   );
-}
-@media not all and (min-width: 640px) {
-  body:has(.privacy-card:not([hidden])) {
-    padding-bottom: calc(
-      var(--line-height-heading-lg) *
-      7 +
-      env(safe-area-inset-bottom, 0px)
-    );
-  }
-  html:has(.privacy-card:not([hidden])) {
-    scroll-padding-bottom: calc(
-      var(--line-height-heading-lg) *
-      7 +
-      env(safe-area-inset-bottom, 0px)
-    );
-  }
 }
 
 #analytics-decline {

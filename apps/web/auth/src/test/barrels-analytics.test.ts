@@ -32,6 +32,7 @@ it("static Barrels uses the shared consent and Google protocol with no preview c
     .replaceAll('"status":"intentionally-disabled"', '"status":"configured"')
     .replaceAll('"retentionVerified":false', '"retentionVerified":true')
     .replaceAll('"accessVerified":false', '"accessVerified":true');
+  const consent = read("consent.js");
   const transport = read("google-analytics.js");
   const entry = read("analytics.mjs").replace(
     /^import[\s\S]*?from ["'][^"']+["'];/gmu,
@@ -44,7 +45,9 @@ it("static Barrels uses the shared consent and Google protocol with no preview c
     });
     try {
       dom.window.eval(
-        [configured, transport, entry].join("\n").replace(/\bexport /gu, "")
+        [configured, consent, transport, entry]
+          .join("\n")
+          .replace(/\bexport /gu, "")
       );
       // Even a stale verified staging ID must not activate collection.
       expect(

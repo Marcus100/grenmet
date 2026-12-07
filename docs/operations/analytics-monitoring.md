@@ -111,7 +111,7 @@ The static barrels.gd site uses the same prompt and the same cookie (#2703 slice
 writes `barrels_consent` with the rules in `consent.ts`, which `build.mjs` copies to `dist/consent.js`, and its
 "Privacy choices" link is in the footer. An Accept or Decline made on another Barrels site counts on barrels.gd
 and the reverse. Its Google Analytics stays behind Accept. The prompt is a bar on the bottom edge at every width
-(#2800). The phone apps on `pwa-kit` show no prompt yet.
+(#2800). Elections is the one exception: it keeps a local-only choice and neither reads nor writes the shared cookie. The phone apps on `pwa-kit` show no prompt yet.
 
 What the choice controls today, per app:
 

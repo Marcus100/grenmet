@@ -74,7 +74,7 @@ const PADDING_BOTTOM_HEADING =
 const PADDING_TOP_BODY =
   /padding-top: max\(\s*var\(--line-height-body-base\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u;
 const PADDING_BOTTOM_PRIVACY =
-  /padding-bottom: calc\(\s*var\(--line-height-heading-lg\)\s*\*\s*3\s*\+\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u;
+  /padding-bottom: calc\(\s*var\(--line-height-heading-lg\)\s*\*\s*8\s*\+\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u;
 const LEGAL_H1 = /<h1>(Terms of service|Privacy policy)<\/h1>/u;
 const WHITESPACE_RUN = /\s+/gu;
 const FILE_EXTENSION = /\.[a-z0-9]+$/iu;
@@ -2521,22 +2521,16 @@ test("the privacy prompt is anchored to the bottom edge at every width", () => {
 
 test("the page keeps room under its content only while the prompt is open", () => {
   const rules = cssRules(read("style.css"));
-  const phone = mediaRules(rules, PHONE);
-  for (const [name, found] of [
-    ["wide", rules],
-    ["phone", phone],
-  ]) {
-    assert.ok(
-      declarations(found, `body:has(${CARD_OPEN})`)["padding-bottom"]?.includes(
-        "env(safe-area-inset-bottom"
-      ),
-      `${name}: body keeps room with the bottom inset`
-    );
-    assert.ok(
-      declarations(found, `html:has(${CARD_OPEN})`)["scroll-padding-bottom"],
-      `${name}: focus scrolls clear of the bar`
-    );
-  }
+  assert.ok(
+    declarations(rules, `body:has(${CARD_OPEN})`)["padding-bottom"]?.includes(
+      "env(safe-area-inset-bottom"
+    ),
+    "body keeps room with the bottom inset, at every width"
+  );
+  assert.ok(
+    declarations(rules, `html:has(${CARD_OPEN})`)["scroll-padding-bottom"],
+    "focus scrolls clear of the bar"
+  );
   assert.equal(
     declarations(rules, ".privacy-card[hidden], .privacy-choices[hidden]")
       .display,
@@ -2545,24 +2539,25 @@ test("the page keeps room under its content only while the prompt is open", () =
   );
 });
 
-test("the reserved room covers the phone bar, text and buttons stacked", () => {
+test("the reserved room covers the stacked bar with its opt-out note", () => {
   const tokens = read("tokens.css");
   const rules = cssRules(read("style.css"));
-  const phone = mediaRules(rules, PHONE);
   const px = (found, property) => pixels(found[property], tokens);
   const line = pixels("var(--line-height-body-base)", tokens);
   const bar = declarations(rules, ".privacy-card");
   const row = declarations(rules, ".privacy-actions button");
-  // Padding top and bottom, up to three text lines, the gap, one button row.
+  // Padding top and bottom, three text lines, the opt-out note's three
+  // lines, two gaps, one button row.
   const height =
     2 * pixels("var(--line-height-caption)", tokens) +
-    3 * line +
+    6 * line +
+    pixels("var(--line-height-caption)", tokens) +
     pixels("var(--line-height-caption)", tokens) +
     px(row, "min-height") +
     1;
   assert.ok(bar.gap, "the bar spaces its rows");
   const reserved = px(
-    declarations(phone, `body:has(${CARD_OPEN})`),
+    declarations(rules, `body:has(${CARD_OPEN})`),
     "padding-bottom"
   );
   assert.ok(
@@ -2570,7 +2565,7 @@ test("the reserved room covers the phone bar, text and buttons stacked", () => {
     `reserved ${reserved}px covers a stacked bar ${height}px`
   );
   assert.equal(
-    px(declarations(phone, `html:has(${CARD_OPEN})`), "scroll-padding-bottom"),
+    px(declarations(rules, `html:has(${CARD_OPEN})`), "scroll-padding-bottom"),
     reserved,
     "focus scrolling keeps the same room"
   );
@@ -2976,6 +2971,22 @@ test("Accept writes the shared cookie, starts analytics, and the footer link reo
       "withdrawing is one tap"
     );
   });
+});
+
+test("Do Not Track in any form beats a shared Accept cookie: no Google Analytics", async () => {
+  for (const navigator of [
+    { doNotTrack: "yes" },
+    { doNotTrack: "1" },
+    { msDoNotTrack: "1" },
+    { globalPrivacyControl: true },
+  ])
+    await withStandInPage(
+      sharedCookie("accepted"),
+      ({ loaded }) => {
+        assert.equal(googleLoaded(loaded), false, JSON.stringify(navigator));
+      },
+      { navigator }
+    );
 });
 
 test("a browser opt-out signal blocks Accept and stores nothing", async () => {

@@ -1,9 +1,10 @@
-import { browserOptOut, configForOrigin } from "./analytics-policy.js";
+import { configForOrigin } from "./analytics-policy.js";
 import {
   CONSENT_LOCAL_KEY,
   consentCookie,
   resolveConsent,
   serializeLocalConsent,
+  signalsDecline,
 } from "./consent.js";
 import {
   captureGoogleEvent,
@@ -35,7 +36,16 @@ function readSavedConsent(now = Date.now()) {
     )?.choice ?? null
   );
 }
-// A browser signal always reads as Decline.
+// Global Privacy Control and Do Not Track in every form the shared rules
+// know (not only "1"): a signal always reads as Decline.
+function browserOptOut() {
+  return signalsDecline({
+    doNotTrack: navigator.doNotTrack,
+    globalPrivacyControl: navigator.globalPrivacyControl,
+    msDoNotTrack: navigator.msDoNotTrack,
+    windowDoNotTrack: window.doNotTrack,
+  });
+}
 function readConsent() {
   return browserOptOut() ? "declined" : readSavedConsent();
 }
