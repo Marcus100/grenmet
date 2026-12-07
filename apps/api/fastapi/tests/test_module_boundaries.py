@@ -6,13 +6,21 @@ Reads every file under ``src/`` with ``ast`` (nothing is imported) and checks:
 2. Kernel files import no module (the composition roots excepted).
 3. Platform modules never import a product module.
 4. Product modules never import another product module.
-5. No two platform modules import each other.
+5. No two platform modules import each other (direct pairs; longer cycles are
+   a later slice of #2873).
+
+Limits: string imports (``importlib.import_module("src.x")``, ``__import__``)
+are not seen. Only the composition roots and kernel loaders use them today;
+a module must not use them to step around this test.
 
 Today's violations are listed in ``tests/snapshots/module_boundaries_allowlist.json``.
 The list may only shrink: a new violation fails, and so does an entry that no
-longer happens (delete it). After a rename, regenerate the list with
-``MODULE_BOUNDARIES_UPDATE=1 uv run --frozen --package fast-back pytest
-tests/test_module_boundaries.py``; the diff must not add a new kind of link.
+longer happens (delete it).
+
+``MODULE_BOUNDARIES_UPDATE=1`` rewrites the list with stale entries removed and
+never adds one. Only for a package rename, ``MODULE_BOUNDARIES_UPDATE=rename``
+writes the current violations as they are; the review must see that the diff
+only renames entries.
 """
 
 from __future__ import annotations
@@ -41,7 +49,7 @@ def _packages() -> set[str]:
     return {
         p.name
         for p in SRC.iterdir()
-        if p.is_dir() and (p / "__init__.py").exists() and not p.name.startswith("_")
+        if p.is_dir() and not p.name.startswith(("_", ".")) and any(p.rglob("*.py"))
     }
 
 
@@ -136,9 +144,19 @@ def test_every_package_is_classified() -> None:
 
 def test_module_boundaries_only_shrink() -> None:
     current = _violations()
-    if os.environ.get("MODULE_BOUNDARIES_UPDATE") == "1":
-        ALLOWLIST.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
     allowed: dict[str, list[str]] = json.loads(ALLOWLIST.read_text(encoding="utf-8"))
+    mode = os.environ.get("MODULE_BOUNDARIES_UPDATE")
+    if mode in {"1", "rename"}:
+        if mode == "1":
+            current_shrunk = {
+                rule: [e for e in entries if e in set(allowed.get(rule, []))]
+                for rule, entries in current.items()
+            }
+            written = {rule: e for rule, e in current_shrunk.items() if e}
+        else:
+            written = current
+        ALLOWLIST.write_text(json.dumps(written, indent=2) + "\n", encoding="utf-8")
+        allowed = written
     new = {
         rule: sorted(set(entries) - set(allowed.get(rule, [])))
         for rule, entries in current.items()

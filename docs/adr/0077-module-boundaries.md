@@ -82,6 +82,14 @@ Every package under `src/` is in exactly one layer, recorded in
 - **Front ends compose.** A screen that needs HR and bus data calls both APIs. The
   backend never builds a combined answer by reaching across modules.
 
+**The goal, as a test (owner, 7 Dec):** "we can delete a module and everything
+else should operate properly."
+- Deleting any product module, meaning its package and its one registration
+  line, leaves the app starting and every other module's tests passing.
+- A platform module is a foundation. It can be deleted once no product uses it.
+- A later slice of #2873 runs this deletion check for every product in CI.
+  Until then, the import ratchet below is the guard.
+
 **Enforcement:** `tests/test_module_boundaries.py` reads every file with `ast`,
 so nothing is imported, and fails when:
 - a package is unclassified;
