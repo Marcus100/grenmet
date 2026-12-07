@@ -72,6 +72,8 @@ vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 import Home, { generateMetadata } from "./page";
 
+const FOR_BARRELS_ACCOUNT = /for Barrels account/u;
+
 it("shows a fresh sign-in despite an existing session when MFA reauthentication is requested", async () => {
   const returnTo = "/continue?app=gaa-admin&state=verified-handoff-state";
   render(
@@ -167,6 +169,25 @@ it("names the app a handoff is for, from the registry and not from ?app=", async
       name: "Sign in or create an account for Barrels Bookings",
     })
   ).toBeInTheDocument();
+});
+
+it("says 'a Barrels account' when the handoff is for the account itself", async () => {
+  directoryName.mockReturnValueOnce(null);
+  fetchAppLabel.mockResolvedValueOnce("Barrels account");
+  render(
+    await Home({
+      searchParams: Promise.resolve({
+        app: "gaa-admin",
+        returnTo: `/continue?app=account&state=${"s".repeat(32)}`,
+      }),
+    })
+  );
+  expect(
+    screen.getByRole("heading", { name: "Sign in or create a Barrels account" })
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: FOR_BARRELS_ACCOUNT })
+  ).toBeNull();
 });
 
 it("hides the emailed-code link on a reauthentication step", async () => {
