@@ -42,3 +42,21 @@ def no_shared_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(modern_service, name, disabled())
     for name in ("password_recovery_send_limit", "password_recovery_ip_limit"):
         monkeypatch.setattr(login, name, disabled())
+
+
+@pytest.fixture
+def reusable_authenticator_codes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let one authenticator code be used more than once (opt-in).
+
+    Codes are single-use (#2917): a second code inside the same 30-second step is
+    a replay. Tests about something else (enrolment, sessions, recovery codes)
+    use several codes from ``pyotp.TOTP(secret).now()`` within one step, so they
+    opt in here. The code is still checked; only the used-step record is
+    skipped. The replay rule itself is tested in ``test_totp_replay.py``.
+    """
+    from src.auth import totp
+
+    async def always(*_args: object) -> bool:
+        return True
+
+    monkeypatch.setattr(totp, "_claim_step", always)

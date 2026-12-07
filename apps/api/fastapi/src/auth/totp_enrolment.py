@@ -105,6 +105,7 @@ async def begin_totp_setup(
     secret = totp.generate_secret()
     user.totp_secret = totp.encrypt_secret(secret)
     user.totp_enabled = False
+    user.totp_last_step = None
     session.add(user)
     if not code_needed:
         await session.commit()
@@ -286,9 +287,7 @@ async def activate_totp(
             # sign-in has aged out since. Nothing was sent, so start again (not counted).
             raise AppException(ENROLMENT_RESTART_MESSAGE, 400)
         await _check_enrolment_code(session, user, email_code)
-    if not user.totp_secret or not totp.verify_code(
-        secret=totp.decrypt_secret(user.totp_secret), code=code
-    ):
+    if not user.totp_secret or not await totp.accept_code(session, user, code):
         await record_factor_failure(session, user)
         return False
     await factor_lockout.reset(str(user.id))
