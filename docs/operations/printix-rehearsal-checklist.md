@@ -2,7 +2,7 @@
 
 **Status:** Active guide  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-19
+**Last updated:** 2026-12-06
 
 For Barrels and Printix staff running the rehearsal on 14 Dec 2026 and the event on
 26 Dec 2026. Plain steps, in order. Tick each one off. Every screen name and button below
@@ -12,6 +12,9 @@ are at `scan.barrels.gd/organiser`.
 Two roles are used. An **organiser** sets up events, imports tickets, voids tickets and
 makes gate codes. A **gate lead** can only make and cancel gate codes. Gate staff need no
 sign-in: their phone is paired with a gate code.
+
+For the week before, the paper fallback, escalation, rollback and the close-out, use the
+[event-day runbook](printix-event-day-runbook.md).
 
 Use the [operations brief pilot](./printix-operations-brief-pilot.md) to compare
 readiness and closeout summaries from recorded rehearsal evidence.
@@ -31,6 +34,9 @@ readiness and closeout summaries from recorded rehearsal evidence.
 
 ### 2. The event (an organiser)
 
+- [ ] **The 14 Dec rehearsal on production uses a throwaway event, never the real one.**
+      Decide this before you create the event or import any tickets. Never import the real
+      tickets into it.
 - [ ] Choose the organisation if asked. On the events screen tap "New event".
 - [ ] Give the name, the event date and the closing time (Grenada time), then tap
       "Create event". The event date can be at most one year ahead. The closing time cannot
@@ -65,7 +71,8 @@ most 20 gate codes can be active for one event.
 - [ ] In Gate codes, tap "New gate code". Type the "Gate name".
 - [ ] "Works until" can stay blank (it then works until six hours after the event closes).
 - [ ] "Allow typed numbers" is for organisers only and is off by default. Leave it off unless
-      the gate needs it. Typed numbers are checked only with signal.
+      the gate needs it. Typed numbers are checked only with signal. Allow them at one
+      problem gate only (owner decision, 6 Dec).
 - [ ] Tap "Make gate code". The QR code is shown **once**, full width. Scan it with the
       gate phone's camera straight away. It hides after two minutes, when you tap "Done",
       or when the page is hidden, and it cannot be shown again. If you miss it, cancel that
@@ -76,18 +83,25 @@ most 20 gate codes can be active for one event.
 
 ### 5. Phones (each gate person, on their own phone)
 
-- [ ] **Android:** open `scan.barrels.gd` in Chrome. Open the browser menu, then "Install
-      app" or "Add to Home screen".
-- [ ] **iPhone:** open `scan.barrels.gd` in Safari. Tap the Share button, then "Add to Home
-      Screen".
-- [ ] **iPhone warning:** Safari and the Home Screen app keep their data apart, and the
-      scanner is paired by opening the gate code from the phone's camera, which opens a
-      browser, not the installed app. The scanner has no screen to type a code. So a phone
-      paired in Safari is not paired in the Home Screen app. Test this on a real iPhone at the
-      rehearsal and write down which way worked. If the Home Screen app cannot be paired, use
-      the scanner in a Safari tab on that phone. Safari deletes a site's saved data and
+- [ ] **Android:** open `scan.barrels.gd` in Chrome. On the welcome screen tap "Install"
+      under "Install the scanner" once Chrome offers it (or use the browser menu, then
+      "Install app" or "Add to Home screen").
+- [ ] **iPhone and iPad: do not install the scanner.** Gate staff pair and scan in a
+      **Safari tab**. The scanner shows no install card on an iPhone, and an installed
+      Home Screen app cannot be paired yet (#2705): pairing is by opening the gate code
+      from the phone's camera, which opens Safari, and the Home Screen app keeps its own
+      data and has nowhere to type or paste a code. Open `scan.barrels.gd` in Safari and
+      pair there. Keep that tab open at the gate. Safari deletes a site's saved data and
       cached app after about 7 days without use, so open the scanner online in the week
-      before the event.
+      before the event and pair again if it says "Pair this phone". If a phone was already
+      installed from an earlier test, first open it where there is signal and wait until
+      "Loading the ticket list…" has gone: while it shows, no waiting count is shown, even
+      if admissions are saved. Then wait until nothing is "sending" or "waiting to send"
+      (deleting it loses unsent admissions). If the phone says it cannot keep the ticket
+      list, do not delete the app: call the supervisor. A refused offline admission leaves
+      the waiting count and becomes a conflict kept on the phone, so zero waiting can still
+      hide an admission the server did not record. Report any conflicts listed to the
+      supervisor before deleting the app. Then delete the app and pair in Safari.
 - [ ] Open the app online once, pair it (see "On the day"), and wait until the line under
       Online/Offline says "Ticket list from <time>". Do this at least a day before the event.
 - [ ] **Charge every phone** to full, and bring a power bank. The scanner keeps the screen
@@ -125,8 +139,11 @@ Open the event page and look at "Live at the gates". It refreshes every 10 secon
 
 ### Typed numbers
 
-- [ ] If a barcode will not scan, tap "Type a number", type the printed number (up to six
-      digits) and tap "Check ticket".
+- [ ] If a barcode will not scan, tap "Type a number". The sheet "Type the printed number"
+      opens: type the printed number (only a number of one to six digits is
+      looked up as a typed number) and tap "Check ticket". The button is always on the scanning screen, even
+      when this gate cannot take typed numbers. The gate code's card in Gate codes shows
+      "Typed numbers on" or "Typed numbers off".
 - [ ] A typed number works only if the gate code was made with "Allow typed numbers" on
       and only with signal. If it says "Not on this event", check the number, then check
       that typed numbers are on for this gate.
@@ -141,7 +158,10 @@ Open the event page and look at "Live at the gates". It refreshes every 10 secon
       too short or equal to the printed numbers (see Tickets above). With no signal the
       screen says "No signal: cannot check tickets". Use the paper list.
 - [ ] Do not unpair a phone while "N admissions waiting to send" is showing: unpairing
-      deletes them. Move to where there is signal and wait until none are waiting.
+      deletes them. Move to where there is signal and wait until none are waiting. If you
+      must unpair, write down the waiting count first.
+- [ ] If the old gate code has expired, the grey pairing screen shows only the count never
+      sent, not stored conflicts. Do not delete the app: call the supervisor.
 - [ ] "Conflicts" on the phone means someone was let in with no signal but the server did not
       record it (for example, the ticket was already used at another gate). Tell the
       supervisor, then tap "Supervisor told: clear the list".
@@ -179,11 +199,23 @@ Red and grey result screens stay until you tap "Scan next". The pairing screen s
       the last guest is in.
 - [ ] **Let phones send.** Phones that were offline send their waiting admissions when they
       have signal. Wait until every phone shows nothing waiting to send, then you can unpair
-      them.
-- [ ] **Download the scan list:** in "After the event" tap "Save the scan list". It saves a
-      CSV file named `printix-scans-<event date>.csv` with every scan: time, gate, printed
-      number, what happened, whether it was typed or sent late. Keep it private; it has
-      printed numbers.
+      them. A phone back more than 12 hours after the close is refused for every scan
+      (`event_closed`) even if its code is still valid: see "After the event" in the
+      runbook.
+- [ ] **Download the scan list:** in "After the event", under "Scan list", tap "Save the
+      scan list". The button says "Preparing the scan list…" while the server sends the
+      file in batches. The screen keeps waiting while the list is still arriving (up to ten
+      minutes in all, as long as the server allows). It gives up only if nothing arrives for
+      30 seconds, or after ten minutes, and then says "The scan list is taking too long. Try
+      again on a faster connection." (not "No signal", which means the connection is lost). If
+      that happens, try again on a faster connection and report it. It saves a CSV file named
+      `printix-scans-<event date>.csv` with every scan: time, gate, printed number, what
+      happened, whether it was typed or sent late. Barcodes are never in it. Keep it
+      private; it has printed numbers. The screen saves the file only if the whole list
+      arrived: if it says "The download stopped early, so the file is not complete and was
+      not saved", tap the button again. "This event has more scans than one download can
+      hold" means over 200,000 scans: ask Barrels engineering for a full export. At most 6
+      downloads start a minute.
 - [ ] **Read the report** in the same section: tickets issued, void tickets, people let in,
       no-shows, first and last let in, the busiest 15 minutes, and the share of arrivals by
       gate. After closing, the numbers are final.
@@ -207,4 +239,5 @@ Red and grey result screens stay until you tap "Scan next". The pairing screen s
 | A gate shows "has not scanned for N minutes" | Phone asleep, flat, offline or unpaired | Call the gate and check the phone. |
 | Typed number says "Not on this event" | Wrong number, or typed numbers off for this gate | Check the number. Make a new gate code with "Allow typed numbers" on, or scan the barcode. |
 | "Too many scans" | One phone scanned about 120 times in a minute, or typed numbers more than 20 a minute | Wait the seconds shown. |
-| Phone paired in Safari, not in the Home Screen app (iPhone) | They keep separate data | See "Phones" above. |
+| Installed iPhone app says "Pair this phone" and the gate code does not help (iPhone) | An installed iPhone app cannot be paired yet (#2705) | Delete the app. Open `scan.barrels.gd` in a Safari tab and pair there. See "Phones" above. |
+| Scan list says "The download stopped early" | The connection dropped or the server stopped part way, so the file was not saved | Tap "Save the scan list" again. |

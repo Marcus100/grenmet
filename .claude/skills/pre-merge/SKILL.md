@@ -1,6 +1,6 @@
 ---
 name: pre-merge
-description: "Runs the pre-merge checklist (types, lint, Docker image names, env drift, OpenAPI and API client sync, GitHub Actions SHA pinning) and reports each failure with its exact fix; applies the fixes when the agent is landing its own branch, and stays read-only when asked for a review. Use when about to merge or promote a branch, or when the user asks whether a branch is ready to merge."
+description: "Runs the pre-merge checklist (types, lint, Docker image names, env drift, OpenAPI and client sync, Actions SHA pinning) and reports each failure with its fix; applies fixes only when landing your own branch. Use when about to merge or promote a branch, or asked whether a branch is ready to merge."
 allowed-tools: Bash(pnpm *), Bash(turbo run *), Bash(gh *), Bash(git *), Bash(uv run *), Bash(cd apps/api/fastapi *)
 ---
 

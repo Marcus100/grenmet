@@ -205,3 +205,34 @@ test("token fields must be counts", () => {
   });
   assert.deepEqual(problems, ["total_tokens must be a non-negative integer"]);
 });
+
+test("effort is an optional run field and must be text", () => {
+  assert.deepEqual(validateRecord({ ...RUN, effort: "high" }), []);
+  assert.ok(validateRecord({ ...RUN, effort: "" }).length > 0);
+});
+
+const PR_RECORD = {
+  browser_check: true,
+  ci_rounds: 1,
+  head: "a".repeat(40),
+  kind: "pr",
+  pr: 5,
+  review_rounds: 0,
+  wall_seconds: 120,
+};
+
+test("pr records validate, round-trip, and keep missing tokens missing", () => {
+  assert.deepEqual(validateRecord(PR_RECORD), []);
+  const withRoles = {
+    ...PR_RECORD,
+    roles: [{ effort: "high", model: "m", role: "builder", total_tokens: 10 }],
+  };
+  assert.deepEqual(parseRecords(formatRecord(withRoles)).records, [withRoles]);
+  assert.ok(validateRecord({ ...PR_RECORD, head: "abc" }).length > 0);
+  assert.ok(
+    validateRecord({
+      ...PR_RECORD,
+      roles: [{ model: "m", role: "x", total_tokens: -1 }],
+    }).length > 0
+  );
+});

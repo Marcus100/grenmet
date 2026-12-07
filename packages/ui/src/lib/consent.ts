@@ -52,7 +52,7 @@ export interface ConsentScope {
  * Where a choice made on `hostname` applies. The apps on `*.barrels.gd` that
  * use this module share one choice, staging shares its own, and any other host
  * (a client's own domain, localhost) keeps a choice of its own. The static
- * barrels.gd site does not use this module yet and keeps a per-site choice.
+ * barrels.gd site uses this module too, built to `dist/consent.js`.
  */
 export function consentScope(hostname: string): ConsentScope {
   const host = hostname.toLowerCase();

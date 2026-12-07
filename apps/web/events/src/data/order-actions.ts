@@ -254,6 +254,7 @@ export async function cancelEventWithRefund(
     ordersKept: result.orders_kept ?? 0,
     refundsFailed: result.refunds_failed ?? 0,
     ordersReleased: result.orders_released ?? 0,
+    ordersPending: result.orders_pending ?? 0,
   });
   const paths = ["/dash/events", "/events"];
   const context = await resolveOrgContext();

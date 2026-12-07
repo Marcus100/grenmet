@@ -11,6 +11,10 @@ on:
     # Grenada is UTC-4 all year (no daylight saving). Production goes out from
     # 21:00 (docs/scrum.md, daily release train).
     - cron: "17 13 * * *" # 09:17 America/Grenada, morning cut (off the :00 peak, which GitHub drops)
+    # Backup morning slots (#2537): GitHub sometimes drops a slot. Later runs are
+    # safe no-ops: dev not ahead of staging skips, an open PR is updated, never duplicated.
+    - cron: "47 13 * * *" # 09:47 America/Grenada, first backup
+    - cron: "17 14 * * *" # 10:17 America/Grenada, second backup
     - cron: "17 21 * * *" # 17:17 America/Grenada, evening cut for tonight's release
   workflow_dispatch:
     inputs:

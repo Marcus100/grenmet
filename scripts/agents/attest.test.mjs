@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { missingReviewLines } from "../../.claude/hooks/block-dangerous-git.mjs";
+import { codeReviews, securityReviews } from "./review-lines.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import { EXIT, parseArgs, reviewLine, rewriteBody, run } from "./attest.mjs";
 
@@ -84,7 +86,7 @@ function fakeGh({
     }
     if (group === "pr" && action === "edit") {
       if (editFails) return { status: 1, stderr: "denied\n", stdout: "" };
-      pr.body = options.input;
+      pr.body = readFileSync(args[args.indexOf("--body-file") + 1], "utf8");
       if (headMovesTo) pr.head = headMovesTo;
       return ok("");
     }
@@ -123,14 +125,13 @@ test("a body with no line gets one appended, alone on its line", () => {
   assert.match(text, NO_REVIEW_RAN);
   assert.ok(text.includes(`+ ${LINE}`));
   assert.doesNotMatch(text, SECRET);
-  assert.deepEqual(edits[0].args, [
+  assert.deepEqual(edits[0].args.slice(0, 6), [
     "pr",
     "edit",
     "7",
     "--repo",
     REPO,
     "--body-file",
-    "-",
   ]);
   assert.equal(hasSecurityReview(pr.body, HEAD), true);
   assert.deepEqual(missingReviewLines(pr.body, HEAD), []);
@@ -372,4 +373,87 @@ test("run as a command: bad arguments exit 2 with the usage line", () => {
   const result = spawnSync("node", [SCRIPT, "7"], { encoding: "utf8" });
   assert.equal(result.status, EXIT.USAGE);
   assert.match(result.stderr, USAGE);
+});
+
+test("a Code review line is appended in the strict form and parses back", () => {
+  const { edits, exitCode, pr } = attest(
+    ["--kind", "code"],
+    {},
+    HEAD,
+    "code-reviewer"
+  );
+  assert.equal(exitCode, EXIT.OK);
+  assert.equal(edits.length, 1);
+  assert.match(
+    pr.body,
+    new RegExp(`^Code review: no blocking findings \\(code-reviewer, ${HEAD}\\)$`, "mu")
+  );
+  assert.deepEqual(codeReviews(pr.body), [
+    { reviewer: "code-reviewer", sha: HEAD },
+  ]);
+  assert.deepEqual(securityReviews(pr.body), []);
+});
+
+test("the reviewer code-reviewer defaults to a Code review line", () => {
+  const { pr } = attest([], {}, HEAD, "code-reviewer");
+  assert.equal(codeReviews(pr.body).length, 1);
+});
+
+test("a Code review line replaces the earlier one and leaves the Security line", () => {
+  const body = `Summary.\n\n${LINE}\n${reviewLine("code-reviewer", OLD, "code")}\n`;
+  const { pr } = attest(["--kind", "code"], { body }, HEAD, "code-reviewer");
+  assert.deepEqual(codeReviews(pr.body), [
+    { reviewer: "code-reviewer", sha: HEAD },
+  ]);
+  assert.deepEqual(securityReviews(pr.body), [
+    { reviewer: "security-reviewer", sha: HEAD },
+  ]);
+});
+
+test("a scope paragraph is added, then replaced with its line", () => {
+  const first = attest(["--scope", "api routes only"], {});
+  assert.match(
+    first.pr.body,
+    new RegExp(`${HEAD}\\)\\n\\nScope of that review: api routes only\\n$`, "u")
+  );
+  assert.equal(securityReviews(first.pr.body).length, 1);
+  const second = attest(["--scope", "all files"], {
+    body: first.pr.body.replaceAll(HEAD, OLD),
+  });
+  assert.equal(second.pr.body.match(/Scope of that review:/gu).length, 1);
+  assert.match(second.pr.body, /Scope of that review: all files/u);
+  assert.deepEqual(securityReviews(second.pr.body), [
+    { reviewer: "security-reviewer", sha: HEAD },
+  ]);
+});
+
+test("a Code review line refuses --carry-over and a findings verdict writes nothing", () => {
+  const carry = attest(["--kind", "code", "--carry-over"], {}, OLD, "code-reviewer");
+  assert.equal(carry.exitCode, EXIT.REFUSED);
+  assert.equal(carry.edits.length, 0);
+  const findings = attest(["--verdict", "findings"], {});
+  assert.equal(findings.exitCode, EXIT.REFUSED);
+  assert.equal(findings.edits.length, 0);
+  assert.match(findings.text, /the verdict is 'findings'/u);
+});
+
+test("the body reaches gh from a temp file, not stdin, and a bad scope is refused", () => {
+  const { calls } = attest([], {});
+  const edit = calls.find(({ args }) => args[1] === "edit");
+  assert.notEqual(edit.args[edit.args.indexOf("--body-file") + 1], "-");
+  assert.equal(edit.input, undefined);
+  assert.throws(
+    () => parseArgs(["7", "--reviewer", "codex", "--reviewed-head", HEAD, "--scope", "a\nb"]),
+    /--scope takes one line/u
+  );
+});
+
+test("a scope that could open a comment or a fence is refused", () => {
+  for (const scope of ["a <!-- b", "a --> b", "a --!> b", "a <! b", "a ``` b", "a ~~~ b"]) {
+    assert.throws(
+      () => parseArgs(["7", "--reviewer", "codex", "--reviewed-head", HEAD, "--scope", scope]),
+      /--scope takes one line/u,
+      scope
+    );
+  }
 });

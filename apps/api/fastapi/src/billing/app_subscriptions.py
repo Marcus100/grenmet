@@ -25,6 +25,7 @@ from src.audit import service as audit_service
 from src.auth.models import User
 from src.bookings import paused
 from src.bookings.config import bookings_settings
+from src.db_io import end_transaction
 from src.utils.secret_value import secret_value
 
 from .app_subscription_transitions import move_app_subscription
@@ -178,9 +179,13 @@ async def _resume_pending(
     ):
         raise AppSubscriptionAlreadyExistsError()
 
+    # Release the row lock and the connection while Stripe answers (#2596), then
+    # lock the row again and check it did not move meanwhile.
+    checkout_session_id = pending.checkout_session_id
+    await end_transaction(session)
     state: CheckoutSessionState = await run_in_threadpool(
         gateway.get_app_subscription_checkout,
-        session_id=pending.checkout_session_id,
+        session_id=checkout_session_id,
     )
     if state.status == "open" and state.url:
         logger.info(
@@ -196,6 +201,12 @@ async def _resume_pending(
     if state.status != "expired":
         raise AppSubscriptionAlreadyExistsError()
 
+    await session.refresh(pending, with_for_update=True)
+    if (
+        pending.status != _INCOMPLETE.value
+        or pending.checkout_session_id != checkout_session_id
+    ):
+        raise AppSubscriptionAlreadyExistsError()
     move_app_subscription(pending, _CANCELED)
     await session.flush()
     logger.info(
@@ -252,9 +263,11 @@ async def create_billing_portal_session(
     return_url = studio_plan_url(organisation_slug)
     if return_url is None:
         raise BillingNotConfiguredError()
+    stripe_customer_id = customer.stripe_customer_id
+    await end_transaction(session)  # no connection held while Stripe answers (#2596)
     url: str = await run_in_threadpool(
         gateway.create_billing_portal_session,
-        customer_id=customer.stripe_customer_id,
+        customer_id=stripe_customer_id,
         return_url=return_url,
     )
     logger.info(
@@ -347,8 +360,9 @@ async def start_checkout(
 
     Every refusal (unknown plan, no price, no Stripe price id, a live subscription
     already) happens before the provider is called. The billing customer row (if
-    new) is flushed before the call and the subscription row after it. If the call
-    fails the router does not commit, so neither row is kept. The return URLs are
+    new) is committed before the call, so no transaction or lock is open while Stripe
+    answers; the subscription row is written after it. If the call fails, no
+    subscription row is kept. The return URLs are
     this organisation's studio plan page (``checkout_return_urls``)."""
     plan = await session.get(Plan, payload.plan_key)
     if plan is None or not plan.active:
@@ -398,6 +412,13 @@ async def start_checkout(
     trial_days = await _trial_days(
         session, organisation_id=organisation_id, plan_key=plan.key
     )
+    stripe_customer_id = customer.stripe_customer_id
+    billing_email = customer.billing_email
+    # Commit the customer row and release every lock before Stripe is called, so a
+    # slow answer holds no transaction (#2596). Stripe's request is keyed by the new
+    # subscription id, so a retry is safe; a concurrent checkout that wins the live-row
+    # index makes the insert below a 409 and leaves an unpaid Stripe session to expire.
+    await end_transaction(session)
     checkout: CheckoutSessionResult = await run_in_threadpool(
         gateway.create_app_subscription_checkout,
         subscription_id=str(subscription_id),
@@ -405,8 +426,8 @@ async def start_checkout(
         plan_key=plan.key,
         app_key=plan.app_key,
         price_id=price_id,
-        customer_id=customer.stripe_customer_id,
-        customer_email=None if customer.stripe_customer_id else customer.billing_email,
+        customer_id=stripe_customer_id,
+        customer_email=None if stripe_customer_id else billing_email,
         trial_period_days=trial_days,
         success_url=success_url,
         cancel_url=cancel_url,

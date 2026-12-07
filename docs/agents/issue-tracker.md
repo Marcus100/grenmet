@@ -13,7 +13,7 @@ Issues and PRDs for this repo live as GitHub issues in `Marcus100/grenmet`. Use 
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Comment on an issue**: write the comment to a file, then `gh issue comment <number> --body-file <file>`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`. Who may apply `ready-for-agent`: [triage-labels.md](triage-labels.md).
-- **Close**: `gh issue close <number> --comment "..."`
+- **Close**: `gh issue close <number> --comment "Evidence: <run url | sha | endpoint | screenshot>"`; check the evidence in the same session (#2794)
 
 Infer the repo from `git remote -v` — `gh` does this automatically when run inside a clone.
 
@@ -36,3 +36,10 @@ Create a GitHub issue.
 ## When a skill says "fetch the relevant ticket"
 
 Run `gh issue view <number> --comments`.
+
+## Closing issues (moved from the root `AGENTS.md`, #2765)
+
+A `Fixes #N` in a commit message closes the issue when the commit reaches `dev`
+(the `close-issues-on-dev` workflow; GitHub alone only closes on `main`). Triage
+labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`,
+`wontfix` (`docs/agents/triage-labels.md`).

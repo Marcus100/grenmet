@@ -690,8 +690,8 @@ test("a review line inside a code fence is an example, not the line", () => {
   const fenced = `Sample:\n\`\`\`text\n${line("security-reviewer", HEAD)}\n\`\`\`\n`;
   assert.equal(
     hasSecurityReview(fenced, HEAD),
-    true,
-    "the staging gate alone would accept it"
+    false,
+    "the staging gate ignores fenced lines too"
   );
   assert.equal(reviewLineState(fenced, HEAD).present, false);
   assert.equal(reviewLineState(fenced, HEAD).lines, 0);
