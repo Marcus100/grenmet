@@ -67,7 +67,7 @@ function route(
     pathname === "/signin" &&
     request.nextUrl.searchParams.get("sign_in") !== "expired"
   ) {
-    return startAppSignIn(getAuthConfig(), request);
+    return withCsp(startAppSignIn(getAuthConfig(), request));
   }
   if (isPublicPath(pathname) || pathname === "/auth/logout") {
     return next();

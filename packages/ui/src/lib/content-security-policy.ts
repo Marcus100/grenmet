@@ -427,7 +427,9 @@ export function contentSecurityPolicyHeaders(
 
 /** A fresh nonce: 128 random bits, base64. Call once per request. */
 export function generateNonce(): string {
-  return btoa(crypto.randomUUID());
+  return btoa(
+    String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))
+  );
 }
 
 /**

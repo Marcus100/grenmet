@@ -105,6 +105,14 @@ describe("proxy content security policy (nonce)", () => {
     }
   });
 
+  it("sends the policy on the signed-out redirect to sign-in", () => {
+    const response = call("/signin", undefined, true);
+    expect(response.headers.get("location")).not.toBeNull();
+    expect(response.headers.get("content-security-policy")).toContain(
+      "'nonce-"
+    );
+  });
+
   it("forwards the same policy to Next on the request, and on redirects", () => {
     {
       const pass = call("/signin?sign_in=expired", undefined, true);

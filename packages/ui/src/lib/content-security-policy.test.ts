@@ -651,6 +651,10 @@ describe("nonce apps (admin)", () => {
   it("generates a different nonce each call", () => {
     expect(generateNonce()).not.toBe(generateNonce());
   });
+
+  it("makes the nonce from 16 random bytes, base64", () => {
+    expect(atob(generateNonce())).toHaveLength(16);
+  });
 });
 
 describe("the enforcing apps send an enforcing policy", () => {
