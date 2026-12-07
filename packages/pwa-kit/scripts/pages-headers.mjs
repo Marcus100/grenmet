@@ -122,6 +122,27 @@ export function headersWithScriptHashes(headers, hashes) {
 }
 
 /**
+ * Cloudflare Pages ignores a `_headers` line longer than this, so a policy
+ * line past it would silently drop (each script hash adds about 72 characters).
+ */
+export const PAGES_HEADER_LINE_LIMIT = 2000;
+
+/**
+ * Why `headers` would not survive Cloudflare Pages, or null when every line
+ * fits. Names the first line over the limit (1-based) and its header.
+ */
+export function headerLineProblem(headers) {
+  const lines = headers.split("\n");
+  for (const [index, line] of lines.entries()) {
+    if (line.length > PAGES_HEADER_LINE_LIMIT) {
+      const name = line.split(":", 1)[0].trim();
+      return `Cloudflare Pages ignores a _headers line over ${PAGES_HEADER_LINE_LIMIT} characters: line ${index + 1} (${name}) is ${line.length} characters. Fewer inline scripts, or move them to files.`;
+    }
+  }
+  return null;
+}
+
+/**
  * The https origin of `value`, or null when it is unset, not a URL, or not
  * https. Plain http (a local API) is never written into a deployed policy.
  */
@@ -218,6 +239,10 @@ export function finishExport(appDir, env) {
     headersForApi(readFileSync(built, "utf8"), env.NEXT_PUBLIC_API_URL),
     exportScriptHashes(resolve(appDir, "out"))
   );
+  const tooLong = headerLineProblem(headers);
+  if (tooLong !== null) {
+    throw new Error(tooLong);
+  }
   writeFileSync(built, headers);
   return apiOriginIn(headers);
 }

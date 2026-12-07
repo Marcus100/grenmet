@@ -11,10 +11,12 @@ import {
   apiOriginIn,
   exportScriptHashes,
   finishExport,
+  headerLineProblem,
   headersForApi,
   headersWithScriptHashes,
   httpsOriginOf,
   inlineScriptHashes,
+  PAGES_HEADER_LINE_LIMIT,
   pagesBuildProblem,
 } from "./pages-headers.mjs";
 
@@ -41,6 +43,10 @@ const TEMPLATE_MISMATCH = /public\/_headers allows/u;
 const SPACES = /\s+/u;
 const MISSING = /is missing; run the build first/u;
 const NO_SCRIPT_SRC = /no script-src/u;
+const LINE_3_TOO_LONG =
+  /line 3 \(Content-Security-Policy\) is 2001 characters/u;
+const TOO_LONG =
+  /Cloudflare Pages ignores a _headers line over 2000 characters/u;
 
 /** A made-up app folder with a built `out/`. */
 function app(headers = HEADERS) {
@@ -355,4 +361,33 @@ test("the Shop Keeper and Salesbus policies allow no inline script", () => {
       name
     );
   }
+});
+
+test("a line up to the Pages limit passes; one character more is named and refused", () => {
+  assert.equal(PAGES_HEADER_LINE_LIMIT, 2000);
+  const header = "  Content-Security-Policy: ";
+  const fits = `${header}${"a".repeat(PAGES_HEADER_LINE_LIMIT - header.length)}`;
+  assert.equal(headerLineProblem(`/*\n${fits}\n`), null);
+  const problem = headerLineProblem(`# comment\n/*\n${fits}b\n`);
+  assert.match(problem, TOO_LONG);
+  assert.match(problem, LINE_3_TOO_LONG);
+});
+
+test("an export with too many inline scripts fails instead of shipping a dropped policy", () => {
+  const dir = app();
+  const scripts = Array.from(
+    { length: 40 },
+    (_, index) => `<script>step(${index})</script>`
+  ).join("");
+  writeFileSync(join(dir, "out/index.html"), `<!doctype html>${scripts}`);
+  assert.throws(() => finishExport(dir, {}), TOO_LONG);
+  // Nothing is written: out/_headers stays as the build wrote it.
+  assert.equal(built(dir), HEADERS);
+  const refused = spawnSync(process.execPath, [SCRIPT], {
+    cwd: dir,
+    encoding: "utf8",
+    env: { PATH: process.env.PATH },
+  });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, TOO_LONG);
 });
