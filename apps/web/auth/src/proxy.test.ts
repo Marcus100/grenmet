@@ -72,8 +72,17 @@ describe("auth proxy content security policy (nonce, #2348)", () => {
     }
   });
 
+  it("marks every response no-transform, so Cloudflare adds no un-nonced script", () => {
+    for (const path of ["/", "/code", "/forgot-password"]) {
+      const cacheControl = call(path).headers.get("cache-control") ?? "";
+      expect(cacheControl, path).toContain("no-transform");
+      expect(cacheControl, path).toContain("no-store");
+    }
+  });
+
   it("sends no policy outside production (Next dev needs eval)", () => {
     const response = call("/", false);
+    expect(response.headers.get("cache-control")).toBeNull();
     expect(response.headers.get("content-security-policy")).toBeNull();
     expect(
       response.headers.get("content-security-policy-report-only")

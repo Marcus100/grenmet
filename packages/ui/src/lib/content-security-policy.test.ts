@@ -8,6 +8,7 @@ import {
   ENFORCED_APPS,
   generateNonce,
   NONCE_APPS,
+  noTransformCacheControl,
   scriptNonceFromHeaders,
   sentryReporting,
 } from "./content-security-policy";
@@ -684,6 +685,22 @@ describe("nonce apps (admin, account, auth)", () => {
 
   it("makes the nonce from 16 random bytes, base64", () => {
     expect(atob(generateNonce())).toHaveLength(16);
+  });
+});
+
+describe("noTransformCacheControl (Cloudflare rewrites, #2348)", () => {
+  it("adds no-transform to Next's dynamic page value when none is set", () => {
+    expect(noTransformCacheControl(null)).toBe(
+      "private, no-cache, no-store, max-age=0, must-revalidate, no-transform"
+    );
+    expect(noTransformCacheControl("  ")).toContain("no-transform");
+  });
+
+  it("keeps an existing value and appends no-transform once", () => {
+    expect(noTransformCacheControl("no-store")).toBe("no-store, no-transform");
+    expect(noTransformCacheControl("no-store, No-Transform")).toBe(
+      "no-store, No-Transform"
+    );
   });
 });
 

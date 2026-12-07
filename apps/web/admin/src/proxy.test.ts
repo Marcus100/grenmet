@@ -128,6 +128,18 @@ describe("proxy content security policy (nonce)", () => {
     );
   });
 
+  it("marks every response no-transform, keeping the sign-in hand-off no-store", () => {
+    // Cloudflare Email Obfuscation injects a script without the nonce; the
+    // address would show as "[email protected]" (#2348).
+    expect(
+      call("/", "barrels_admin_session=abc", true).headers.get("cache-control")
+    ).toContain("no-transform");
+    expect(call("/signin", undefined, true).headers.get("cache-control")).toBe(
+      "no-store, no-transform"
+    );
+    expect(call("/organisations").headers.get("cache-control")).toBeNull();
+  });
+
   it("forwards the same policy to Next on the request, and on redirects", () => {
     {
       const pass = call("/signin?sign_in=expired", undefined, true);

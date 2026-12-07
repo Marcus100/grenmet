@@ -115,6 +115,16 @@ describe("proxy content security policy (nonce, #2348)", () => {
     );
   });
 
+  it("marks pages and the sign-in redirect no-transform (Cloudflare rewrites)", () => {
+    for (const response of [
+      production("/", "account_session=abc"),
+      production("/account-deleted"),
+      production("/security"),
+    ]) {
+      expect(response.headers.get("cache-control")).toContain("no-transform");
+    }
+  });
+
   it("keeps the profile photo hosts allowed when enforcing", () => {
     const policy =
       production("/", "account_session=abc").headers.get(

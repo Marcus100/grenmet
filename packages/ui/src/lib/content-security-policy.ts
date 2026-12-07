@@ -472,6 +472,27 @@ export function contentSecurityPolicyNonceHeaders(
   return headers;
 }
 
+/**
+ * What Next sends for a page rendered per request, plus `no-transform`.
+ * Next keeps a Cache-Control the proxy has already set.
+ */
+const DYNAMIC_PAGE_CACHE_CONTROL =
+  "private, no-cache, no-store, max-age=0, must-revalidate";
+
+/**
+ * The Cache-Control for a response that carries a nonce policy: the existing
+ * value (or Next's dynamic-page value) with `no-transform` added. Cloudflare
+ * skips its HTML rewrites (Email Obfuscation, which injects
+ * `/cdn-cgi/.../email-decode.min.js` without the nonce) when a response has
+ * `no-transform`; under `'strict-dynamic'` that script is blocked and visitors
+ * see "[email protected]" instead of the address (#2348).
+ */
+export function noTransformCacheControl(existing: string | null): string {
+  const value = existing?.trim() || DYNAMIC_PAGE_CACHE_CONTROL;
+  const directives = value.split(",").map((part) => part.trim().toLowerCase());
+  return directives.includes("no-transform") ? value : `${value}, no-transform`;
+}
+
 const NONCE_SOURCE = /^'nonce-([A-Za-z0-9+/_-]+={0,2})'$/u;
 const WHITESPACE = /\s+/u;
 

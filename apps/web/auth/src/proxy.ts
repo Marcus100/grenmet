@@ -1,6 +1,7 @@
 import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
+  noTransformCacheControl,
 } from "@barrelsgd/ui/lib/content-security-policy";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -30,6 +31,14 @@ export function proxy(request: NextRequest) {
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   for (const { key, value } of csp) {
     response.headers.set(key, value);
+  }
+  if (csp.length > 0) {
+    // Stop Cloudflare's HTML rewrites (Email Obfuscation on the support
+    // address), whose injected scripts carry no nonce and would be blocked.
+    response.headers.set(
+      "Cache-Control",
+      noTransformCacheControl(response.headers.get("Cache-Control"))
+    );
   }
   return response;
 }
