@@ -388,6 +388,8 @@ Files fall into three groups:
 | Agent rules | skills, role briefs and anything else under `.claude/` or `.agents/` not listed as enforcement, `docs/agents/`, the root `AGENTS.md`, guardrail tests (`scripts/guardrails/*.test.mjs`) | the owner, after the security review below |
 | Enforcement | `.claude/hooks/`, `.claude/settings.json`, `.codex/`, `.agents/` settings, `.github/` (workflows, dependabot, CODEOWNERS), `infra/github/`, any `CODEOWNERS`, `.husky/`, `.devcontainer/`, `.vscode/`, `.mcp.json`, `.gitleaks.toml`, `skills-lock.json`, the root `package.json`, `pnpm-workspace.yaml`, `.npmrc`, `pnpm-lock.yaml`, `scripts/agents/`, `scripts/ci/`, `scripts/production/`, `scripts/ops/`, `scripts/monitoring/`, `scripts/verification/`, the guardrail scripts that are not tests | the owner, always; the hook refuses an agent merge whatever the PR body says |
 
+Weekly owner batch (#2624): before the Sunday sprint review, run `node scripts/agents/owner-queue.mjs` (add `--post <issue>` to comment the table). It lists the open owner-merge PRs with CI, mergeable state, the Security review line for the exact head and shared files, and suggests a merge order with overlapping PRs adjacent. It only reports; the owner merges, one sitting a week.
+
 The lockfile and workspace files are owner-merge on their own, so dependency
 bumps, Dependabot's included, go to the owner.
 Agents do not edit the hooks, `.claude/settings.json`, `.codex/` or
