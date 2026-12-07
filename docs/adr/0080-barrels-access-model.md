@@ -53,7 +53,9 @@ The owner's intent (7 Dec 2026):
 - Roles and permissions follow modern best practice, belong to modules and are
   safe for a data-driven platform.
 - Apps have their own names, and one Barrels account signs a person into all of
-  them, the way one account works across a family of consumer apps.
+  them, the way one account works across a family of consumer apps. *Later on
+  7 Dec the owner replaced this with organisation-owned work accounts and an
+  account switcher (#2925, see Status).*
 
 The first real users are Grenada Airports Authority (GAA) staff and the Grenada
 Meteorological Service (GMS). GAA staff include duty managers, supervisors,
@@ -245,7 +247,9 @@ module and one helper, and no route skips a layer.
 
 - One account per person signs into every Barrels app (ADR-0016, ADR-0017,
   ADR-0059, ADR-0072). Apps have their own names; the account is shared.
-  *Matches today.*
+  *Matches today.* *Superseded by the work-accounts decision (#2925, see
+  Status): an account belongs to a person or to an organisation, and every app
+  has an account switcher.*
 - **Passkeys** (the WebAuthn standard) are added, first as a second step and
   then as a way to sign in without a password or code. *New.* This needs a
   Python dependency (open question 5).

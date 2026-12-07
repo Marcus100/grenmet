@@ -6,7 +6,8 @@ Accepted 25 November 2026, when the owner said build. The operations log
 (#1911) and incidents (#1915) are built, API only; the case engine has its own
 record, ADR-0069. Extended by [ADR-0079](0079-airport-and-met-ecosystem.md)
 (7 Dec 2026): the Operations Center, department apps and events between these
-modules. Proposed earlier the same day. The owner asked for
+modules; per its 7 Dec amendment, Janitor and Bus are crew apps whose first
+customers are contractors serving the airport. Proposed earlier the same day. The owner asked for
 as many airport-operations features as possible to be built into this
 repository and left the product question open. Programme:
 `docs/products/airport-operations-programme.md`.
