@@ -62,6 +62,10 @@ async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
         *worker_modules(),
     ):
         import_module(module)
+    # Integration event consumers (#2886): a broken manifest path stops here.
+    from src import integration_events
+
+    integration_events.install()
     from src.config import settings
 
     if settings.SENTRY_DSN and settings.ENVIRONMENT != "local":
@@ -198,7 +202,7 @@ async def send_outbound_emails(ctx: dict[str, Any]) -> int:
 )
 async def drain_outbox(ctx: dict[str, Any]) -> int:
     """Run due platform outbox rows (email.send, ...); see ADR-0026."""
-    from src import outbox
+    from src import integration_events, outbox
     from src.database import async_session_factory
 
     # Importing these modules registers their outbox handlers (email.send,
@@ -217,6 +221,7 @@ async def drain_outbox(ctx: dict[str, Any]) -> int:
         *worker_modules(),
     ):
         import_module(module)
+    integration_events.install()
 
     async with async_session_factory() as session:
         try:

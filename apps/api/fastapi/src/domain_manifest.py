@@ -75,6 +75,40 @@ class WorkerJob:
 
 
 @dataclass(frozen=True)
+class EventDef:
+    """One integration event a module publishes (#2886, ADR-0078, ADR-0079).
+
+    ``name`` is ``<domain>.<what_happened>`` in snake case, past tense
+    (``wxwatch.warning_issued``); it starts with the publishing domain's name.
+    ``schema`` is the ``"module:Model"`` path of the ``src.models.BaseModel``
+    that every payload must satisfy. ``version`` goes up when a change would
+    break a consumer; add a new event instead of changing a published one.
+    ``src/integration_events.py`` refuses to publish an event no manifest
+    declares.
+    """
+
+    name: str
+    schema: str
+    version: int = 1
+
+
+@dataclass(frozen=True)
+class EventConsumer:
+    """One module's handler for another module's integration event.
+
+    ``event`` is the declared event's name; ``handler`` is the
+    ``"module:function"`` path of an ``async`` function taking the session and
+    an ``IntegrationEvent``. The handler runs in the worker, in the same
+    transaction that records the event as received, so writes to the main
+    database happen once even when the event arrives again. A handler that
+    reaches anything else (mail, a provider) must tolerate a repeat.
+    """
+
+    event: str
+    handler: str
+
+
+@dataclass(frozen=True)
 class Mount:
     """One router and the slot it fills in ``MOUNT_ORDER``.
 
@@ -100,6 +134,8 @@ class Domain:
     outbox drain (outbox handlers register on import). ``jobs``: its arq jobs.
     ``permissions``: the permission keys it owns; each key is declared by exactly
     one module, and a module left out of ``DOMAINS`` takes its keys with it.
+    ``events``: the integration events it publishes; ``consumes``: its handlers
+    for other modules' events (``src/integration_events.py``).
     """
 
     name: str
@@ -110,3 +146,5 @@ class Domain:
     worker_modules: tuple[str, ...] = ()
     jobs: tuple[WorkerJob, ...] = ()
     permissions: tuple[PermissionDef, ...] = ()
+    events: tuple[EventDef, ...] = ()
+    consumes: tuple[EventConsumer, ...] = ()
