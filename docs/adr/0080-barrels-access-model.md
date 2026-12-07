@@ -78,7 +78,7 @@ Constraints:
 - **Frontline reality.** Cleaners and drivers use their own phones, often
   outdoors, and some are contractor workers. Sign-in must not block a shift.
 
-The OWASP ASVS 5.0 Level 2 audit for #2914 (7 Dec 2026) found the sign-in base
+The audit against the OWASP Application Security Verification Standard (ASVS) 5.0 Level 2 for #2914 (7 Dec 2026) found the sign-in base
 strong and filed its gaps as #2915 to #2924, with passkeys (#960) and
 row-level security (#2194) as existing issues.
 
@@ -133,7 +133,7 @@ row-level security (#2194) as existing issues.
    - Organisation owners and admins are not covered.
 
    (high)
-10. Step-up (`session.step_up_verified_at`, a 10-minute window) is accepted only
+10. Step-up (`session.step_up_verified_at`, 10 minutes by default through `AUTH_STEP_UP_MAX_AGE_MINUTES`) is accepted only
     on `barrels-admin` sessions (ADR-0070). (high per ADR; medium as built)
 11. There is no passkey (WebAuthn) code in `src/`. (high, searched)
 12. Access reviews (`src/auth/access.py`):
@@ -159,8 +159,8 @@ row-level security (#2194) as existing issues.
 16. Organisation API keys carry `<product>.read|write` scopes, which are
     organisation-bound and never wider than their creator (ADR-0029,
     `src/organisations/api_key_scopes.py`). (high)
-17. The HR organisation tree (`hr.organisation`, moved into `src/staff` by
-    #2873 slice 2) sits beside `org.organisation`. ADR-0078 names it as the
+17. The HR organisation tree (`hr.organisation`, which #2873 slice 2 in PR
+    #2882, still open, moves into a platform `staff` module) sits beside `org.organisation`. ADR-0078 names it as the
     first duplicate to remove. (high for the ADR; medium for the current link
     between the two GAA rows)
 
@@ -260,7 +260,7 @@ module and one helper, and no route skips a layer.
   - Frontline roles are open question 1.
 - **Step-up for sensitive actions works in every app.** The ADR-0070 endpoint
   and the `step_up_verified_at` stamp extend to any app session. A key marked
-  `privileged` needs a step-up no older than 10 minutes at the moment of use.
+  `privileged` needs a step-up no older than that window (10 minutes by default) at the moment of use.
   The ADR-0070 access rule decides what is privileged: granting or removing
   access, changing who can sign in, moving money, changing secrets, and starting
   emergency access.
@@ -404,7 +404,7 @@ module and one helper, and no route skips a layer.
   - Rows hold IDs only and no personal values (ADR-0037, ADR-0070). The audit
     table is protected from update and delete at the database level (#2920).
 - **Quarterly access reviews per organisation.**
-  - A scheduled job (ARQ worker) opens a review listing every live grant,
+  - A scheduled job (the ARQ background worker) opens a review listing every live grant,
     organisation role holder, staff role, API key and agent credential.
   - The organisation owner, or a holder of `<org>.access.review`, keeps or
     revokes each one. Revoking uses step-up.
@@ -483,7 +483,7 @@ module and one helper, and no route skips a layer.
 
 ## Migration plan
 
-Each slice is one pull request. Each is additive and tested, and regenerates
+Slices S0 to S9 below are the build steps; each is one pull request. Each is additive and tested, and regenerates
 `openapi.json` and the client only when it changes routes. Slices touching
 `auth` or `organisations` need a security review (`risk:high`).
 
@@ -509,7 +509,8 @@ Each slice is one pull request. Each is additive and tested, and regenerates
    admins, and Barrels staff. Frontline roles that touch only their own records
    sign in with a passkey or an emailed code. Small-business owners (Bookings,
    Events) are asked, not forced, until passkeys ship, and then required.
-2. **The superuser shortcut.** Superusers today pass every global check.
+2. **The superuser shortcut.** *Settled by the owner on 7 Dec: two superusers
+   only (see Status).* Superusers today pass every global check.
    *Recommended:* keep it for Barrels platform administration. Remove it for
    client business data (GAA, GMS, businesses) once emergency access exists,
    so a superuser reaching client records does so only through a time-limited,
