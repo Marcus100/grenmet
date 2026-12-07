@@ -1193,8 +1193,11 @@ async def list_account_apps(
         if app.key == ACCOUNT_APP_KEY:
             continue
         joined = await _uses_app(session, user, app)
+        # A staff access request covers the tools it can admit; superuser-only
+        # tools never take one, so they never show as waiting.
         pending = (
             app.scope == "staff"
+            and _can_join(app)
             and not joined
             and user.registration_pending
             and user.staff_access_requested_at is not None

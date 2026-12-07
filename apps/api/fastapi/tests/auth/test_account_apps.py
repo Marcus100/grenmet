@@ -323,8 +323,12 @@ async def test_list_offers_only_apps_a_person_can_use_or_join(
 
     requested = await _start(async_client, secret, _state(), join=True, base=ADMIN)
     assert requested.status_code == 403
-    waiting = _by_key(await _list(async_client, secret))["gaa-admin"]
-    assert waiting["pending"] is True and waiting["joined"] is False
+    waiting = _by_key(await _list(async_client, secret))
+    assert waiting["gaa-admin"]["pending"] is True
+    assert waiting["gaa-admin"]["joined"] is False
+    # The request covers GAA Admin only: admin-only tools stay hidden.
+    assert "barrels-admin" not in waiting
+    assert "cms" not in waiting
 
 
 async def test_staff_see_the_staff_tools_they_use(
