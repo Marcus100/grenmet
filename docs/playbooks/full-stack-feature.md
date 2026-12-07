@@ -27,8 +27,9 @@ publications, identify the applicable law and acceptance check using the
 - Which database? Main application DB (`alembic.ini`) or a separate domain DB
   (`src/<domain>/alembic.ini`: wxproducts, wxwatch, eregister, janitorial,
   transport).
-- Which permission gates it? Find or add the key in
-  `apps/api/fastapi/src/auth/permissions.py`.
+- Which permission gates it? Find or add the key in the module's manifest
+  (`apps/api/fastapi/src/<module>/register.py`); `src/auth/permissions.py`
+  collects every manifest's keys and holds the default roles.
 
 ## 1. Model and migration (backend)
 

@@ -1,0 +1,110 @@
+"""What the auth module adds to the app (ADR-0031 manifest).
+
+Permission keys only for now (#2883): its routers, models and
+registrations are still wired in ``src/main.py`` and ``src/database.py``.
+Import paths only: ``src.database`` reads this file (see
+``src/domain_manifest.py``).
+"""
+
+from src.domain_manifest import Domain, PermissionDef
+
+DOMAIN = Domain(
+    name="auth",
+    permissions=(
+        # Accounts — delegated administration (superuser-only actions are enforced
+        # in routes: granting superuser, editing role/permission definitions)
+        PermissionDef(
+            "user.manage",
+            "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser",
+        ),
+        PermissionDef(
+            "user.username.change",
+            "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)",
+        ),
+        # Admin console (ADR-0070). Held through the console-* roles; superusers pass
+        # everywhere. The new admin-zone people route honours user.read.all only while
+        # the admin-console-roles flag is on. The existing keys the console roles also
+        # carry (feature_flags.manage, audit.entries.read, billing.manage) are honoured
+        # by their legacy routes whatever the flag says.
+        PermissionDef(
+            "app.barrels-admin.access",
+            "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key",
+        ),
+        PermissionDef(
+            "platform.health.read",
+            "Read platform health in the admin console: service status and queue depth",
+        ),
+        PermissionDef(
+            "platform.logs.read",
+            "Read platform logs in the admin console",
+        ),
+        PermissionDef(
+            "organisations.api_keys.read",
+            "See the API keys of any organisation in the admin console (names, scopes and last use; never the secret)",
+        ),
+        PermissionDef(
+            "organisations.api_keys.revoke",
+            "Revoke an organisation's API key in the admin console; needs two-step sign-in",
+        ),
+        PermissionDef(
+            "organisations.platform.manage",
+            "Manage organisations across the platform in the admin console: status, apps and verification",
+        ),
+        PermissionDef(
+            "moderation.organisers.read",
+            "Read organiser moderation requests in the admin console",
+        ),
+        PermissionDef(
+            "moderation.organisers.decide",
+            "Approve, reject or unverify organisers in the admin console",
+        ),
+        PermissionDef(
+            "user.read.all",
+            "List people across every organisation in the admin console (name, email, organisations, roles and status; every read is logged)",
+        ),
+        PermissionDef(
+            "user.support.manage",
+            "Resend invitations and issue sign-in setup links in the admin console, within the existing privilege ceiling; never impersonation",
+        ),
+        PermissionDef(
+            "billing.invoice.read",
+            "Read Barrels invoices and receivables in the admin console",
+        ),
+        # CMS editorial publishing
+        PermissionDef("cms.article.create", "Create CMS articles"),
+        PermissionDef("cms.article.edit.own", "Edit own CMS article drafts"),
+        PermissionDef("cms.article.edit.all", "Edit all CMS articles"),
+        PermissionDef("cms.article.submit", "Submit CMS articles for review"),
+        PermissionDef("cms.publish.desk-updates", "Publish From the Desk updates"),
+        PermissionDef("cms.publish.stories", "Publish Stories"),
+        PermissionDef("cms.publish.questions", "Publish Questions about the weather"),
+        PermissionDef(
+            "cms.publish.discover", "Publish Sky, history and a little fun entries"
+        ),
+        PermissionDef("cms.publish.report-notes", "Publish Latest reports write-ups"),
+        PermissionDef("cms.publish.live-posts", "Publish Weather now live posts"),
+        PermissionDef(
+            "cms.weather-now.note",
+            "Post the Weather now forecaster's note (published immediately)",
+        ),
+        PermissionDef(
+            "cms.homepage.manage", "Choose featured and hidden homepage sections"
+        ),
+        PermissionDef("cms.article.unpublish", "Unpublish CMS articles"),
+        PermissionDef("cms.article.social.manage", "Manage CMS social publishing"),
+        PermissionDef("cms.article.manage", "Manage CMS editorial settings"),
+        # Public sites with "Sign in" (ADR-0017); joined automatically on first visit
+        PermissionDef(
+            "app.weather.access",
+            "Sign in to the Grenada Meteorological Service website",
+        ),
+        PermissionDef(
+            "app.mbia.access", "Sign in to the Grenada Airports Authority website"
+        ),
+        PermissionDef("app.signal.access", "Sign in to Grenada Signal"),
+        PermissionDef("app.docs.access", "Sign in to GMS Documentation"),
+        PermissionDef("app.elections.access", "Sign in to Elections Grenada"),
+        PermissionDef("app.gmsdash.access", "Sign in to the GMS Dashboard"),
+        PermissionDef("app.account.access", "Sign in to your Barrels account"),
+    ),
+)

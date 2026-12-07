@@ -1,9 +1,9 @@
 """The scope vocabulary of organisation API keys (ADR-0029, PF5).
 
 A scope is ``<product>.<read|write>`` for a platform product in
-``entitlements.PRODUCTS``, and it is a permission key defined in
-``src/auth/permissions.py`` (one list). A pair missing from that catalogue is
-not grantable. Scopes are product-level on purpose: they say which
+``entitlements.PRODUCTS``, and it is a permission key the product declares in
+its manifest (collected in ``src/auth/permissions.py``). A pair missing from
+that catalogue is not grantable. Scopes are product-level on purpose: they say which
 product API a key may call, while the organisation's entitlement and the key's
 creator role bound what it can ever hold.
 """

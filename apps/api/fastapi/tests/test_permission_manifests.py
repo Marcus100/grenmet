@@ -1,0 +1,273 @@
+"""Permission keys come from the module manifests (#2883, ADR-0078 decision 2).
+
+Each module declares the keys it owns in ``src/<module>/register.py``;
+``src/auth/permissions.py`` only collects them. These tests check that one
+module declares each key, that every key the code checks is declared, and that
+a module left out of ``DOMAINS`` takes its keys with it without breaking
+seeding or start-up. ``tests/auth/test_permission_catalogue_snapshot.py``
+proves the move changed no key and no role.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import os
+import subprocess
+import sys
+from collections import defaultdict
+from collections.abc import Iterable
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from src.auth.models import Permission, Role
+from src.auth.permissions import (
+    ALL_PERMISSION_KEYS,
+    DEFAULT_ROLES,
+    LATE_BUNDLE_KEYS,
+    PERMISSIONS,
+    seed_permissions_and_roles_async,
+)
+from src.domain_manifest import Domain, PermissionDef
+from src.domains import DOMAINS, permission_catalogue
+from src.organisations.role_bundles import ROLE_BUNDLES
+
+API_ROOT = Path(__file__).resolve().parents[1]
+SRC = API_ROOT / "src"
+
+# Calls whose positional arguments are permission keys.
+_KEY_CALLS = frozenset(
+    {
+        "require_org_permission",
+        "require_org_any_permission",
+        "require_org_permission_or_staff",
+    }
+)
+# Keyword arguments that hold a permission key or a tuple of them.
+_KEY_KEYWORDS = frozenset({"permission_key", "permission_keys"})
+
+# A product no other module depends on (#2873 audit).
+SWITCHED_OFF = "janitorial"
+
+
+def _without(name: str) -> tuple[Domain, ...]:
+    assert any(domain.name == name for domain in DOMAINS), name
+    return tuple(domain for domain in DOMAINS if domain.name != name)
+
+
+def _switched_off() -> Domain:
+    return next(domain for domain in DOMAINS if domain.name == SWITCHED_OFF)
+
+
+def _call_name(call: ast.Call) -> str:
+    if isinstance(call.func, ast.Name):
+        return call.func.id
+    if isinstance(call.func, ast.Attribute):
+        return call.func.attr
+    return ""
+
+
+def _strings(node: ast.AST) -> Iterable[str]:
+    """A literal key, or the literal keys of a tuple, list or set."""
+    items = node.elts if isinstance(node, ast.Tuple | ast.List | ast.Set) else [node]
+    for item in items:
+        if isinstance(item, ast.Constant) and isinstance(item.value, str):
+            yield item.value
+
+
+def _keys_checked_in_code() -> dict[str, set[str]]:
+    """Literal keys the code checks, with the files that check them."""
+    used: dict[str, set[str]] = defaultdict(set)
+    for path in SRC.rglob("*.py"):
+        rel = path.relative_to(SRC).as_posix()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            values: list[ast.AST] = [
+                kw.value for kw in node.keywords if kw.arg in _KEY_KEYWORDS
+            ]
+            if _call_name(node) in _KEY_CALLS:
+                values.extend(node.args)
+            for value in values:
+                for key in _strings(value):
+                    used[key].add(rel)
+    return used
+
+
+def _keys_used() -> dict[str, set[str]]:
+    """Every key the code checks or a role bundle grants."""
+    used = _keys_checked_in_code()
+    for role_name, (_description, keys) in DEFAULT_ROLES.items():
+        for key in keys:
+            used[key].add(f"DEFAULT_ROLES[{role_name!r}]")
+    for role_name, key in LATE_BUNDLE_KEYS:
+        used[key].add(f"LATE_BUNDLE_KEYS[{role_name!r}]")
+    for role_key, bundle in ROLE_BUNDLES.items():
+        for key in bundle:
+            used[key].add(f"ROLE_BUNDLES[{role_key!r}]")
+    return used
+
+
+def _undeclared(catalogue: Iterable[PermissionDef]) -> dict[str, list[str]]:
+    declared = {p.key for p in catalogue}
+    return {
+        key: sorted(where)
+        for key, where in sorted(_keys_used().items())
+        if key not in declared
+    }
+
+
+def test_the_catalogue_is_the_manifests_keys() -> None:
+    assert PERMISSIONS == permission_catalogue(DOMAINS)
+    assert len(ALL_PERMISSION_KEYS) == len(PERMISSIONS)
+
+
+def test_every_key_is_declared_by_exactly_one_manifest() -> None:
+    owners: dict[str, list[str]] = defaultdict(list)
+    for domain in DOMAINS:
+        for permission in domain.permissions:
+            owners[permission.key].append(domain.name)
+    assert {key: names for key, names in owners.items() if len(names) > 1} == {}
+    assert set(owners) == ALL_PERMISSION_KEYS
+
+
+def test_keys_are_declared_only_in_manifests() -> None:
+    """No hand-kept list again: ``PermissionDef(...)`` lives in register.py only."""
+    outside = sorted(
+        path.relative_to(SRC).as_posix()
+        for path in SRC.rglob("*.py")
+        if path.name != "register.py"
+        and any(
+            isinstance(node, ast.Call) and _call_name(node) == "PermissionDef"
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        )
+    )
+    assert outside == []
+
+
+def test_a_key_declared_by_two_modules_fails() -> None:
+    first = Domain("first", permissions=(PermissionDef("x.read", "Read x"),))
+    second = Domain("second", permissions=(PermissionDef("x.read", "Read x too"),))
+    with pytest.raises(ValueError, match="declared by 'first' and 'second'"):
+        permission_catalogue((first, second))
+
+
+def test_a_key_declared_twice_in_one_manifest_fails() -> None:
+    twice = Domain(
+        "first",
+        permissions=(PermissionDef("x.read", "Read x"), PermissionDef("x.read", "x")),
+    )
+    with pytest.raises(ValueError, match="declared by 'first' and 'first'"):
+        permission_catalogue((twice,))
+
+
+def test_every_used_key_is_declared() -> None:
+    assert _undeclared(PERMISSIONS) == {}, (
+        "declare these keys in their module's manifest (src/<module>/register.py)"
+    )
+
+
+def test_a_used_key_left_undeclared_fails() -> None:
+    """The scan above bites: a module's checked keys vanish with its manifest."""
+    missing = _undeclared(permission_catalogue(_without(SWITCHED_OFF)))
+    assert "janitorial.view" in missing
+    assert any(where.startswith("janitorial/") for where in missing["janitorial.view"])
+
+
+def test_switching_a_module_off_drops_only_its_keys() -> None:
+    own = {p.key for p in _switched_off().permissions}
+    assert own
+    remaining = {p.key for p in permission_catalogue(_without(SWITCHED_OFF))}
+    assert remaining == ALL_PERMISSION_KEYS - own
+
+
+async def _role_keys(session: AsyncSession) -> dict[str, set[str]]:
+    roles = (
+        (
+            await session.execute(
+                select(Role)
+                .where(Role.name.in_(DEFAULT_ROLES))
+                .options(selectinload(Role.permissions))
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {role.name: {p.key for p in role.permissions} for role in roles}
+
+
+def _expected_roles(known: set[str]) -> dict[str, set[str]]:
+    expected: dict[str, set[str]] = {}
+    for name, (_description, keys) in DEFAULT_ROLES.items():
+        granted = set(keys) & known
+        if keys and not granted:
+            continue
+        expected[name] = granted
+    for name, key in LATE_BUNDLE_KEYS:
+        if name in expected and key in known:
+            expected[name].add(key)
+    return expected
+
+
+async def test_seeding_with_a_module_switched_off_and_back_on(
+    db_async: AsyncSession,
+) -> None:
+    catalogue = permission_catalogue(_without(SWITCHED_OFF))
+    known = {p.key for p in catalogue}
+    await seed_permissions_and_roles_async(db_async, catalogue=catalogue)
+
+    seeded = set((await db_async.execute(select(Permission.key))).scalars())
+    assert seeded == known
+    roles = await _role_keys(db_async)
+    assert roles == _expected_roles(known)
+    # A role made only of the module's keys waits for it instead of being empty.
+    assert "janitorial-cleaner" not in roles
+
+    # Back on: the waiting roles arrive with their keys.
+    await seed_permissions_and_roles_async(db_async)
+    seeded = set((await db_async.execute(select(Permission.key))).scalars())
+    assert seeded == ALL_PERMISSION_KEYS
+    roles = await _role_keys(db_async)
+    assert roles["janitorial-cleaner"] == {"janitorial.work"}
+    assert set(roles) == set(DEFAULT_ROLES)
+
+
+def test_the_app_starts_with_a_module_switched_off(tmp_path: Path) -> None:
+    """Import the whole app in a fresh interpreter with janitorial's line removed."""
+    assert SWITCHED_OFF == "janitorial"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import json\n"
+            "import src.domains as domains\n"
+            "domains.DOMAINS = tuple(\n"
+            "    d for d in domains.DOMAINS if d.name != 'janitorial'\n"
+            ")\n"
+            "from src.auth.permissions import ALL_PERMISSION_KEYS\n"
+            "from src.main import app\n"
+            "print(json.dumps({\n"
+            "    'keys': len(ALL_PERMISSION_KEYS),\n"
+            "    'module_keys': sorted(\n"
+            "        k for k in ALL_PERMISSION_KEYS if k.startswith('janitorial.')\n"
+            "    ),\n"
+            "    'paths': len(app.openapi()['paths']),\n"
+            "}))\n",
+        ],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(API_ROOT)},
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert result.returncode == 0, result.stderr[-4000:]
+    started = json.loads(result.stdout.strip().splitlines()[-1])
+    assert started["module_keys"] == []
+    assert started["keys"] == len(ALL_PERMISSION_KEYS) - len(
+        _switched_off().permissions
+    )
+    assert started["paths"] > 0
