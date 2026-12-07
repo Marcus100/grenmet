@@ -84,7 +84,7 @@ def check(service, environment, opener=None):
             result["status"] = "up" if good else "down"
     except urllib.error.HTTPError as error:
         result.update(status="down", httpStatus=error.code)
-    except (OSError, ValueError, urllib.error.URLError):
+    except (OSError, ValueError, urllib.error.URLError):  # fmt: skip
         result["status"] = "down"
     return result
 
@@ -128,7 +128,7 @@ def check_scan_api(api_service, environment, opener=None):
         result.update(
             status="up" if error.code == 401 else "down", httpStatus=error.code
         )
-    except (OSError, ValueError, urllib.error.URLError):
+    except (OSError, ValueError, urllib.error.URLError):  # fmt: skip
         result["status"] = "down"
     return result
 
@@ -256,7 +256,7 @@ def main():
                     reconcile(state[key], args.environment, result["app"], persist)
                     and incident_delivery
                 )
-            except (OSError, ValueError, KeyError):
+            except (OSError, ValueError, KeyError):  # fmt: skip
                 incident_delivery = False
         persist()
     # This path contains only this runner's new governed journal; never legacy data.
@@ -298,7 +298,7 @@ def main():
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError):  # fmt: skip
         raise SystemExit(
             "Probe execution or monitoring delivery failed; no credential-bearing endpoint was logged."
         ) from None
