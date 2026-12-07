@@ -23,7 +23,7 @@ tooling. Start with `docs/technical-overview.md`.
 | `apps/web/barrels/AGENTS.md` | barrels.gd, becoming Grenada's app store (#2475) |
 | `apps/web/babydoll/AGENTS.md` | Babydoll Beauty Bar client website (Next.js, Cloudflare Pages) |
 | `apps/web/commit/AGENTS.md` | Commit, the Barrels engineering blog (one post per release; static, Cloudflare Pages) |
-| `apps/pwa/<app>/AGENTS.md` | Phone apps on `packages/pwa-kit` (`pnpm new:pwa`; script `dev:pwa:<app>`): printix (the ticket scanner, becoming `events-scanner`, the Barrels Events Scanner, ADR-0076; 3064), shopkeeper, salesbus |
+| `apps/pwa/<app>/AGENTS.md` | Phone apps on `packages/pwa-kit` (`pnpm new:pwa`; script `dev:pwa:<app>`): printix (the ticket scanner, becoming `events-scanner`, the Barrels Events Scanner, ADR-0076; 3064), shopkeeper, salesbus, janitor |
 | `packages/bookings-web/AGENTS.md` | Public booking flow (slot picker, booking form, manage-booking, Turnstile) used by the bookings app; host owns server calls |
 | `packages/<pkg>/AGENTS.md` | api-client, auth, bookings-web, email-templates, gms, pwa-kit, theme, ui |
 | `docs/playbooks/full-stack-feature.md` | End-to-end: model → migration → route → OpenAPI → client → UI → tests |
