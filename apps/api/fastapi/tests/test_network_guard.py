@@ -45,7 +45,8 @@ def test_blocked_call_inside_fail_open_except_exception_still_fails() -> None:
     try:
         try:
             socket.create_connection(("example.net", 80), timeout=1)
-        except Exception:  # noqa: BLE001 - mimics src/auth/lockout.py fail-open
+        except Exception:
+            # Mimics the fail-open handlers in src/auth/lockout.py.
             swallowed = True
     except NetworkBlockedError:
         pass

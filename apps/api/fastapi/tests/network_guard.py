@@ -20,7 +20,7 @@ _real_create_connection = socket.create_connection
 _real_sendto = socket.socket.sendto
 
 
-class NetworkBlockedError(BaseException):  # noqa: N818
+class NetworkBlockedError(BaseException):
     """BaseException on purpose: app code that fails open with ``except Exception``
     (e.g. src/auth/lockout.py) must not swallow a blocked call silently."""
 
@@ -107,15 +107,15 @@ def block_network(allowed: frozenset[str]) -> Iterator[None]:
         return _real_create_connection(address, *args, **kwargs)
 
     socket.getaddrinfo = guarded_getaddrinfo
-    setattr(socket.socket, "connect", guarded_connect)
-    setattr(socket.socket, "connect_ex", guarded_connect_ex)
-    setattr(socket.socket, "sendto", guarded_sendto)
+    socket.socket.connect = guarded_connect
+    socket.socket.connect_ex = guarded_connect_ex
+    socket.socket.sendto = guarded_sendto
     socket.create_connection = guarded_create_connection
     try:
         yield
     finally:
         socket.getaddrinfo = _real_getaddrinfo
-        setattr(socket.socket, "connect", _real_connect)
-        setattr(socket.socket, "connect_ex", _real_connect_ex)
-        setattr(socket.socket, "sendto", _real_sendto)
+        socket.socket.connect = _real_connect
+        socket.socket.connect_ex = _real_connect_ex
+        socket.socket.sendto = _real_sendto
         socket.create_connection = _real_create_connection
