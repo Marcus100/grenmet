@@ -5,8 +5,10 @@ import {
   APPS_DESCRIPTION,
   SHELF_GRID,
   type ShelfKind,
+  STORE_LINK,
   TILE_HEIGHTS,
 } from "@/components/app-gallery/app-tile";
+import { textLinkClass } from "@/components/form-styles";
 
 const YOUR_APPS = ["first", "second", "third", "fourth"] as const;
 const MORE_APPS = ["first", "second", "third", "fourth", "fifth", "sixth"];
@@ -54,6 +56,9 @@ export default function Loading() {
       <div className="flex flex-col gap-5">
         <ShelfSkeleton keys={YOUR_APPS} shelf="yours" title="Your apps" />
         <ShelfSkeleton keys={MORE_APPS} shelf="more" title="More apps" />
+        <a className={textLinkClass} href={STORE_LINK.href}>
+          {STORE_LINK.label}
+        </a>
       </div>
     </AccountPageSkeleton>
   );
