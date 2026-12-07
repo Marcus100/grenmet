@@ -648,6 +648,23 @@ describe("nonce apps (admin)", () => {
     ).toEqual([]);
   });
 
+  it("sends only Report-Only, still nonced, for an app not in ENFORCED_APPS", () => {
+    // The rollback path: removing admin from ENFORCED_APPS has this effect.
+    expect(ENFORCED_APPS.has("cap")).toBe(false);
+    const headers = contentSecurityPolicyNonceHeaders({
+      app: "cap",
+      isProduction: true,
+      nonce: "n1",
+    });
+    expect(headers.map((h) => h.key)).toEqual([
+      "Content-Security-Policy-Report-Only",
+    ]);
+    expect(headers[0]?.value).toContain("'nonce-n1'");
+    expect(headers[0]?.value).not.toContain(
+      "script-src 'self' 'unsafe-inline'"
+    );
+  });
+
   it("generates a different nonce each call", () => {
     expect(generateNonce()).not.toBe(generateNonce());
   });

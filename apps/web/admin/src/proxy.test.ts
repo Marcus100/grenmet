@@ -4,16 +4,31 @@ import { GET as startRoute } from "@/app/auth/start/route";
 import { env } from "@/lib/env";
 import { proxy } from "@/proxy";
 
+// The proxy reads production from the typed env module; switch it per call.
+const mode = vi.hoisted(() => ({ nodeEnv: "test" }));
+vi.mock("@/lib/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/env")>();
+  return {
+    ...original,
+    env: new Proxy(original.env, {
+      get: (target, key, receiver) =>
+        key === "NODE_ENV" ? mode.nodeEnv : Reflect.get(target, key, receiver),
+    }),
+  };
+});
+
 // startAppSignIn is server-only; the proxy test runs in node, not the RSC layer.
 vi.mock("server-only", () => ({}));
 
 function call(path: string, cookie?: string, isProduction = false) {
-  return proxy(
+  mode.nodeEnv = isProduction ? "production" : "test";
+  // Next calls proxy(request, event); the event is not a flag.
+  return (proxy as (request: NextRequest, event: unknown) => Response)(
     new NextRequest(`http://localhost:3012${path}`, {
       headers: cookie ? { cookie } : {},
     }),
-    isProduction
-  );
+    {}
+  ) as ReturnType<typeof proxy>;
 }
 
 const STATE_PARAM = /state=[^&]+/u;

@@ -26,22 +26,21 @@ function isPublicPath(pathname: string): boolean {
  * is allowed in (an active Barrels superuser) is decided on the server per
  * request in `lib/staff-gate.ts`, and FastAPI checks it again on every call.
  */
-export function proxy(
-  request: NextRequest,
-  isProduction = env.NODE_ENV === "production"
-) {
+export function proxy(request: NextRequest) {
   const nonce = generateNonce();
   const csp = contentSecurityPolicyNonceHeaders({
     app: "admin",
     dsn: env.NEXT_PUBLIC_SENTRY_DSN,
     environment: env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
-    isProduction,
+    isProduction: env.NODE_ENV === "production",
     nonce,
   });
   const requestHeaders = new Headers(request.headers);
-  const enforcing = csp.find((h) => h.key === "Content-Security-Policy");
-  if (enforcing) {
-    requestHeaders.set(enforcing.key, enforcing.value);
+  // Next reads the nonce from the request's CSP header (enforcing, or
+  // Report-Only when the app is not enforced).
+  const forwarded = csp[0];
+  if (forwarded) {
+    requestHeaders.set(forwarded.key, forwarded.value);
   }
   const withCsp = (response: NextResponse): NextResponse => {
     for (const { key, value } of csp) {

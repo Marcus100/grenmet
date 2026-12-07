@@ -436,13 +436,22 @@ export function generateNonce(): string {
  * CSP headers for an app in `NONCE_APPS`, built in its proxy for one request.
  * Set the enforcing value on the forwarded request headers too: Next reads the
  * nonce from the request's `Content-Security-Policy` header and puts it on its
- * own scripts. Empty outside production (Next dev needs `'unsafe-eval'`).
+ * own scripts. An app not in `ENFORCED_APPS` gets only the Report-Only
+ * header (the rollback path). Empty outside production (Next dev needs `'unsafe-eval'`).
  */
 export function contentSecurityPolicyNonceHeaders(
   options: CspOptions & { isProduction: boolean; nonce: string }
 ): HeaderEntry[] {
   if (!options.isProduction) {
     return [];
+  }
+  const reportOnly: HeaderEntry = {
+    key: "Content-Security-Policy-Report-Only",
+    value: buildContentSecurityPolicy(options),
+  };
+  // Rollback: an app removed from ENFORCED_APPS is report-only, still nonced.
+  if (!ENFORCED_APPS.has(options.app)) {
+    return [reportOnly];
   }
   const headers: HeaderEntry[] = [
     {
@@ -451,10 +460,7 @@ export function contentSecurityPolicyNonceHeaders(
     },
   ];
   if (sentryReporting(options.dsn, options.environment)) {
-    headers.push({
-      key: "Content-Security-Policy-Report-Only",
-      value: buildContentSecurityPolicy(options),
-    });
+    headers.push(reportOnly);
   }
   return headers;
 }
