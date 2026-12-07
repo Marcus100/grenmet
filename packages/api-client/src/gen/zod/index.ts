@@ -1476,8 +1476,8 @@ export { binaryFileSchema } from "./binaryFileSchema.js";
 export { bodyAuthLoginAccessTokenSchema } from "./bodyAuthLoginAccessTokenSchema.js";
 export { bodyHrImportTerminalPunchesSchema } from "./bodyHrImportTerminalPunchesSchema.js";
 export { bodyHrUploadDocumentSchema } from "./bodyHrUploadDocumentSchema.js";
-export { bodyPrintixImportOrgTicketsSchema } from "./bodyPrintixImportOrgTicketsSchema.js";
-export { bodyPrintixImportTicketsSchema } from "./bodyPrintixImportTicketsSchema.js";
+export { bodyTicketingImportOrgTicketsSchema } from "./bodyTicketingImportOrgTicketsSchema.js";
+export { bodyTicketingImportTicketsSchema } from "./bodyTicketingImportTicketsSchema.js";
 export { bookingAddOnLineSchema } from "./bookingAddOnLineSchema.js";
 export { bookingAgendaDaySchema } from "./bookingAgendaDaySchema.js";
 export { bookingAgendaItemSchema } from "./bookingAgendaItemSchema.js";
@@ -10388,497 +10388,6 @@ export { priceCreateSchema } from "./priceCreateSchema.js";
 export { pricePublicSchema } from "./pricePublicSchema.js";
 export { principalPhasePropertiesPhaseEnumSchema } from "./principalPhasePropertiesPhaseEnumSchema.js";
 export { principalPhaseSchema } from "./principalPhaseSchema.js";
-export { printixAccessSchema } from "./printixAccessSchema.js";
-export {
-  printixAddMemberBodySchema,
-  printixAddMemberErrorSchema,
-  printixAddMemberPathOrganisationIdSchema,
-  printixAddMemberPathSchema,
-  printixAddMemberResponseSchema,
-  printixAddMemberStatus201Schema,
-  printixAddMemberStatus401Schema,
-  printixAddMemberStatus403Schema,
-  printixAddMemberStatus404Schema,
-  printixAddMemberStatus409Schema,
-  printixAddMemberStatus422Schema,
-} from "./printixAddMemberSchema.js";
-export {
-  printixAdmitTicketBodySchema,
-  printixAdmitTicketErrorSchema,
-  printixAdmitTicketResponseSchema,
-  printixAdmitTicketStatus200Schema,
-  printixAdmitTicketStatus401Schema,
-  printixAdmitTicketStatus403Schema,
-  printixAdmitTicketStatus422Schema,
-  printixAdmitTicketStatus429Schema,
-} from "./printixAdmitTicketSchema.js";
-export { printixArrivalBucketSchema } from "./printixArrivalBucketSchema.js";
-export { printixBusyPeriodSchema } from "./printixBusyPeriodSchema.js";
-export {
-  printixCloseEventErrorSchema,
-  printixCloseEventPathEventIdSchema,
-  printixCloseEventPathSchema,
-  printixCloseEventResponseSchema,
-  printixCloseEventStatus200Schema,
-  printixCloseEventStatus401Schema,
-  printixCloseEventStatus403Schema,
-  printixCloseEventStatus404Schema,
-  printixCloseEventStatus422Schema,
-} from "./printixCloseEventSchema.js";
-export {
-  printixCloseOrgEventErrorSchema,
-  printixCloseOrgEventHeadersSchema,
-  printixCloseOrgEventHeaderXBarrelsOrganisationSchema,
-  printixCloseOrgEventPathEventIdSchema,
-  printixCloseOrgEventPathSchema,
-  printixCloseOrgEventResponseSchema,
-  printixCloseOrgEventStatus200Schema,
-  printixCloseOrgEventStatus400Schema,
-  printixCloseOrgEventStatus401Schema,
-  printixCloseOrgEventStatus403Schema,
-  printixCloseOrgEventStatus404Schema,
-  printixCloseOrgEventStatus422Schema,
-} from "./printixCloseOrgEventSchema.js";
-export {
-  printixCreateEventBodySchema,
-  printixCreateEventErrorSchema,
-  printixCreateEventResponseSchema,
-  printixCreateEventStatus201Schema,
-  printixCreateEventStatus401Schema,
-  printixCreateEventStatus403Schema,
-  printixCreateEventStatus422Schema,
-} from "./printixCreateEventSchema.js";
-export {
-  printixCreateOrgEventBodySchema,
-  printixCreateOrgEventErrorSchema,
-  printixCreateOrgEventHeadersSchema,
-  printixCreateOrgEventHeaderXBarrelsOrganisationSchema,
-  printixCreateOrgEventResponseSchema,
-  printixCreateOrgEventStatus201Schema,
-  printixCreateOrgEventStatus400Schema,
-  printixCreateOrgEventStatus401Schema,
-  printixCreateOrgEventStatus403Schema,
-  printixCreateOrgEventStatus422Schema,
-} from "./printixCreateOrgEventSchema.js";
-export {
-  printixCreateOrgPairingBodySchema,
-  printixCreateOrgPairingErrorSchema,
-  printixCreateOrgPairingHeadersSchema,
-  printixCreateOrgPairingHeaderXBarrelsOrganisationSchema,
-  printixCreateOrgPairingPathEventIdSchema,
-  printixCreateOrgPairingPathSchema,
-  printixCreateOrgPairingResponseSchema,
-  printixCreateOrgPairingStatus201Schema,
-  printixCreateOrgPairingStatus400Schema,
-  printixCreateOrgPairingStatus401Schema,
-  printixCreateOrgPairingStatus403Schema,
-  printixCreateOrgPairingStatus404Schema,
-  printixCreateOrgPairingStatus409Schema,
-  printixCreateOrgPairingStatus422Schema,
-} from "./printixCreateOrgPairingSchema.js";
-export {
-  printixCreatePairingBodySchema,
-  printixCreatePairingErrorSchema,
-  printixCreatePairingPathEventIdSchema,
-  printixCreatePairingPathSchema,
-  printixCreatePairingResponseSchema,
-  printixCreatePairingStatus201Schema,
-  printixCreatePairingStatus401Schema,
-  printixCreatePairingStatus403Schema,
-  printixCreatePairingStatus404Schema,
-  printixCreatePairingStatus409Schema,
-  printixCreatePairingStatus422Schema,
-} from "./printixCreatePairingSchema.js";
-export { printixEventAnalyticsSchema } from "./printixEventAnalyticsSchema.js";
-export { printixEventCreateSchema } from "./printixEventCreateSchema.js";
-export { printixEventOrganisationUpdateSchema } from "./printixEventOrganisationUpdateSchema.js";
-export { printixEventPageSchema } from "./printixEventPageSchema.js";
-export { printixEventPublicSchema } from "./printixEventPublicSchema.js";
-export { printixEventStatusSchema } from "./printixEventStatusSchema.js";
-export {
-  printixEventSummaryErrorSchema,
-  printixEventSummaryPathEventIdSchema,
-  printixEventSummaryPathSchema,
-  printixEventSummaryResponseSchema,
-  printixEventSummarySchema,
-  printixEventSummaryStatus200Schema,
-  printixEventSummaryStatus401Schema,
-  printixEventSummaryStatus403Schema,
-  printixEventSummaryStatus404Schema,
-  printixEventSummaryStatus422Schema,
-} from "./printixEventSummarySchema.js";
-export {
-  printixExportOrgScansErrorSchema,
-  printixExportOrgScansHeadersSchema,
-  printixExportOrgScansHeaderXBarrelsOrganisationSchema,
-  printixExportOrgScansPathEventIdSchema,
-  printixExportOrgScansPathSchema,
-  printixExportOrgScansResponseSchema,
-  printixExportOrgScansStatus200Schema,
-  printixExportOrgScansStatus400Schema,
-  printixExportOrgScansStatus401Schema,
-  printixExportOrgScansStatus403Schema,
-  printixExportOrgScansStatus404Schema,
-  printixExportOrgScansStatus413Schema,
-  printixExportOrgScansStatus422Schema,
-} from "./printixExportOrgScansSchema.js";
-export { printixGateAnalyticsSchema } from "./printixGateAnalyticsSchema.js";
-export { printixGateCountSchema } from "./printixGateCountSchema.js";
-export { printixGatePhoneSchema } from "./printixGatePhoneSchema.js";
-export { printixImportIssueSchema } from "./printixImportIssueSchema.js";
-export {
-  printixImportOrgTicketsBodySchema,
-  printixImportOrgTicketsErrorSchema,
-  printixImportOrgTicketsHeadersSchema,
-  printixImportOrgTicketsHeaderXBarrelsOrganisationSchema,
-  printixImportOrgTicketsPathEventIdSchema,
-  printixImportOrgTicketsPathSchema,
-  printixImportOrgTicketsQueryAllowNumberAsBarcodeSchema,
-  printixImportOrgTicketsQueryDryRunSchema,
-  printixImportOrgTicketsQuerySchema,
-  printixImportOrgTicketsResponseSchema,
-  printixImportOrgTicketsStatus200Schema,
-  printixImportOrgTicketsStatus400Schema,
-  printixImportOrgTicketsStatus401Schema,
-  printixImportOrgTicketsStatus403Schema,
-  printixImportOrgTicketsStatus404Schema,
-  printixImportOrgTicketsStatus409Schema,
-  printixImportOrgTicketsStatus413Schema,
-  printixImportOrgTicketsStatus422Schema,
-} from "./printixImportOrgTicketsSchema.js";
-export { printixImportReportSchema } from "./printixImportReportSchema.js";
-export {
-  printixImportTicketsBodySchema,
-  printixImportTicketsErrorSchema,
-  printixImportTicketsPathEventIdSchema,
-  printixImportTicketsPathSchema,
-  printixImportTicketsQueryAllowNumberAsBarcodeSchema,
-  printixImportTicketsQueryDryRunSchema,
-  printixImportTicketsQuerySchema,
-  printixImportTicketsResponseSchema,
-  printixImportTicketsStatus200Schema,
-  printixImportTicketsStatus401Schema,
-  printixImportTicketsStatus403Schema,
-  printixImportTicketsStatus404Schema,
-  printixImportTicketsStatus409Schema,
-  printixImportTicketsStatus413Schema,
-  printixImportTicketsStatus422Schema,
-} from "./printixImportTicketsSchema.js";
-export {
-  printixListEventsErrorSchema,
-  printixListEventsQueryPageSchema,
-  printixListEventsQuerySchema,
-  printixListEventsQuerySizeSchema,
-  printixListEventsResponseSchema,
-  printixListEventsStatus200Schema,
-  printixListEventsStatus401Schema,
-  printixListEventsStatus403Schema,
-  printixListEventsStatus422Schema,
-} from "./printixListEventsSchema.js";
-export {
-  printixListMemberAccessErrorSchema,
-  printixListMemberAccessPathOrganisationIdSchema,
-  printixListMemberAccessPathSchema,
-  printixListMemberAccessQueryPageSchema,
-  printixListMemberAccessQuerySchema,
-  printixListMemberAccessQuerySizeSchema,
-  printixListMemberAccessResponseSchema,
-  printixListMemberAccessStatus200Schema,
-  printixListMemberAccessStatus401Schema,
-  printixListMemberAccessStatus403Schema,
-  printixListMemberAccessStatus404Schema,
-  printixListMemberAccessStatus422Schema,
-} from "./printixListMemberAccessSchema.js";
-export {
-  printixListMyOrganiserOrganisationsErrorSchema,
-  printixListMyOrganiserOrganisationsResponseSchema,
-  printixListMyOrganiserOrganisationsStatus200Schema,
-  printixListMyOrganiserOrganisationsStatus401Schema,
-  printixListMyOrganiserOrganisationsStatus403Schema,
-  printixListMyOrganiserOrganisationsStatus422Schema,
-} from "./printixListMyOrganiserOrganisationsSchema.js";
-export {
-  printixListOrgEventsErrorSchema,
-  printixListOrgEventsHeadersSchema,
-  printixListOrgEventsHeaderXBarrelsOrganisationSchema,
-  printixListOrgEventsQueryPageSchema,
-  printixListOrgEventsQuerySchema,
-  printixListOrgEventsQuerySizeSchema,
-  printixListOrgEventsResponseSchema,
-  printixListOrgEventsStatus200Schema,
-  printixListOrgEventsStatus400Schema,
-  printixListOrgEventsStatus401Schema,
-  printixListOrgEventsStatus403Schema,
-  printixListOrgEventsStatus422Schema,
-} from "./printixListOrgEventsSchema.js";
-export {
-  printixListOrgPairingsErrorSchema,
-  printixListOrgPairingsHeadersSchema,
-  printixListOrgPairingsHeaderXBarrelsOrganisationSchema,
-  printixListOrgPairingsPathEventIdSchema,
-  printixListOrgPairingsPathSchema,
-  printixListOrgPairingsResponseSchema,
-  printixListOrgPairingsStatus200Schema,
-  printixListOrgPairingsStatus400Schema,
-  printixListOrgPairingsStatus401Schema,
-  printixListOrgPairingsStatus403Schema,
-  printixListOrgPairingsStatus404Schema,
-  printixListOrgPairingsStatus422Schema,
-} from "./printixListOrgPairingsSchema.js";
-export {
-  printixListOrgScansErrorSchema,
-  printixListOrgScansHeadersSchema,
-  printixListOrgScansHeaderXBarrelsOrganisationSchema,
-  printixListOrgScansPathEventIdSchema,
-  printixListOrgScansPathSchema,
-  printixListOrgScansQueryPageSchema,
-  printixListOrgScansQuerySchema,
-  printixListOrgScansQuerySizeSchema,
-  printixListOrgScansResponseSchema,
-  printixListOrgScansStatus200Schema,
-  printixListOrgScansStatus400Schema,
-  printixListOrgScansStatus401Schema,
-  printixListOrgScansStatus403Schema,
-  printixListOrgScansStatus404Schema,
-  printixListOrgScansStatus422Schema,
-} from "./printixListOrgScansSchema.js";
-export {
-  printixListOrgTicketsErrorSchema,
-  printixListOrgTicketsHeadersSchema,
-  printixListOrgTicketsHeaderXBarrelsOrganisationSchema,
-  printixListOrgTicketsPathEventIdSchema,
-  printixListOrgTicketsPathSchema,
-  printixListOrgTicketsQueryAdmittedSchema,
-  printixListOrgTicketsQueryPageSchema,
-  printixListOrgTicketsQuerySchema,
-  printixListOrgTicketsQuerySizeSchema,
-  printixListOrgTicketsQueryStatusSchema,
-  printixListOrgTicketsResponseSchema,
-  printixListOrgTicketsStatus200Schema,
-  printixListOrgTicketsStatus400Schema,
-  printixListOrgTicketsStatus401Schema,
-  printixListOrgTicketsStatus403Schema,
-  printixListOrgTicketsStatus404Schema,
-  printixListOrgTicketsStatus422Schema,
-} from "./printixListOrgTicketsSchema.js";
-export {
-  printixListPairingsErrorSchema,
-  printixListPairingsPathEventIdSchema,
-  printixListPairingsPathSchema,
-  printixListPairingsResponseSchema,
-  printixListPairingsStatus200Schema,
-  printixListPairingsStatus401Schema,
-  printixListPairingsStatus403Schema,
-  printixListPairingsStatus404Schema,
-  printixListPairingsStatus422Schema,
-} from "./printixListPairingsSchema.js";
-export {
-  printixListTicketsErrorSchema,
-  printixListTicketsPathEventIdSchema,
-  printixListTicketsPathSchema,
-  printixListTicketsQueryAdmittedSchema,
-  printixListTicketsQueryPageSchema,
-  printixListTicketsQuerySchema,
-  printixListTicketsQuerySizeSchema,
-  printixListTicketsQueryStatusSchema,
-  printixListTicketsResponseSchema,
-  printixListTicketsStatus200Schema,
-  printixListTicketsStatus401Schema,
-  printixListTicketsStatus403Schema,
-  printixListTicketsStatus404Schema,
-  printixListTicketsStatus422Schema,
-} from "./printixListTicketsSchema.js";
-export { printixMemberAccessPageSchema } from "./printixMemberAccessPageSchema.js";
-export { printixMemberAccessSchema } from "./printixMemberAccessSchema.js";
-export { printixMemberAccessUpdateSchema } from "./printixMemberAccessUpdateSchema.js";
-export { printixMemberAddSchema } from "./printixMemberAddSchema.js";
-export { printixOfflineAdmissionResultSchema } from "./printixOfflineAdmissionResultSchema.js";
-export { printixOfflineAdmissionSchema } from "./printixOfflineAdmissionSchema.js";
-export {
-  printixOfflineAdmissionsBodySchema,
-  printixOfflineAdmissionsErrorSchema,
-  printixOfflineAdmissionsResponseSchema,
-  printixOfflineAdmissionsStatus200Schema,
-  printixOfflineAdmissionsStatus401Schema,
-  printixOfflineAdmissionsStatus403Schema,
-  printixOfflineAdmissionsStatus409Schema,
-  printixOfflineAdmissionsStatus422Schema,
-  printixOfflineAdmissionsStatus429Schema,
-} from "./printixOfflineAdmissionsSchema.js";
-export { printixOfflineAnalyticsSchema } from "./printixOfflineAnalyticsSchema.js";
-export { printixOfflineListSchema } from "./printixOfflineListSchema.js";
-export { printixOfflineSyncRequestSchema } from "./printixOfflineSyncRequestSchema.js";
-export { printixOfflineSyncResultSchema } from "./printixOfflineSyncResultSchema.js";
-export { printixOfflineTicketSchema } from "./printixOfflineTicketSchema.js";
-export { printixOfflineTicketStateSchema } from "./printixOfflineTicketStateSchema.js";
-export {
-  printixOfflineTicketsErrorSchema,
-  printixOfflineTicketsResponseSchema,
-  printixOfflineTicketsStatus200Schema,
-  printixOfflineTicketsStatus401Schema,
-  printixOfflineTicketsStatus403Schema,
-  printixOfflineTicketsStatus409Schema,
-  printixOfflineTicketsStatus422Schema,
-  printixOfflineTicketsStatus429Schema,
-} from "./printixOfflineTicketsSchema.js";
-export { printixOfflineUnavailableBodySchema } from "./printixOfflineUnavailableBodySchema.js";
-export { printixOrganiserOrganisationSchema } from "./printixOrganiserOrganisationSchema.js";
-export {
-  printixOrgEventAnalyticsErrorSchema,
-  printixOrgEventAnalyticsHeadersSchema,
-  printixOrgEventAnalyticsHeaderXBarrelsOrganisationSchema,
-  printixOrgEventAnalyticsPathEventIdSchema,
-  printixOrgEventAnalyticsPathSchema,
-  printixOrgEventAnalyticsResponseSchema,
-  printixOrgEventAnalyticsStatus200Schema,
-  printixOrgEventAnalyticsStatus400Schema,
-  printixOrgEventAnalyticsStatus401Schema,
-  printixOrgEventAnalyticsStatus403Schema,
-  printixOrgEventAnalyticsStatus404Schema,
-  printixOrgEventAnalyticsStatus422Schema,
-} from "./printixOrgEventAnalyticsSchema.js";
-export { printixOrgEventCreateSchema } from "./printixOrgEventCreateSchema.js";
-export {
-  printixOrgEventSummaryErrorSchema,
-  printixOrgEventSummaryHeadersSchema,
-  printixOrgEventSummaryHeaderXBarrelsOrganisationSchema,
-  printixOrgEventSummaryPathEventIdSchema,
-  printixOrgEventSummaryPathSchema,
-  printixOrgEventSummaryResponseSchema,
-  printixOrgEventSummaryStatus200Schema,
-  printixOrgEventSummaryStatus400Schema,
-  printixOrgEventSummaryStatus401Schema,
-  printixOrgEventSummaryStatus403Schema,
-  printixOrgEventSummaryStatus404Schema,
-  printixOrgEventSummaryStatus422Schema,
-} from "./printixOrgEventSummarySchema.js";
-export { printixPairingCreatedSchema } from "./printixPairingCreatedSchema.js";
-export { printixPairingCreateSchema } from "./printixPairingCreateSchema.js";
-export { printixPairingPublicSchema } from "./printixPairingPublicSchema.js";
-export {
-  printixPairingSummaryErrorSchema,
-  printixPairingSummaryResponseSchema,
-  printixPairingSummaryStatus200Schema,
-  printixPairingSummaryStatus401Schema,
-  printixPairingSummaryStatus403Schema,
-  printixPairingSummaryStatus422Schema,
-  printixPairingSummaryStatus429Schema,
-} from "./printixPairingSummarySchema.js";
-export { printixRefusalCountPropertiesReasonEnumSchema } from "./printixRefusalCountPropertiesReasonEnumSchema.js";
-export { printixRefusalCountSchema } from "./printixRefusalCountSchema.js";
-export {
-  printixRevokeOrgPairingErrorSchema,
-  printixRevokeOrgPairingHeadersSchema,
-  printixRevokeOrgPairingHeaderXBarrelsOrganisationSchema,
-  printixRevokeOrgPairingPathPairingIdSchema,
-  printixRevokeOrgPairingPathSchema,
-  printixRevokeOrgPairingResponseSchema,
-  printixRevokeOrgPairingStatus200Schema,
-  printixRevokeOrgPairingStatus400Schema,
-  printixRevokeOrgPairingStatus401Schema,
-  printixRevokeOrgPairingStatus403Schema,
-  printixRevokeOrgPairingStatus404Schema,
-  printixRevokeOrgPairingStatus422Schema,
-} from "./printixRevokeOrgPairingSchema.js";
-export {
-  printixRevokePairingErrorSchema,
-  printixRevokePairingPathPairingIdSchema,
-  printixRevokePairingPathSchema,
-  printixRevokePairingResponseSchema,
-  printixRevokePairingStatus200Schema,
-  printixRevokePairingStatus401Schema,
-  printixRevokePairingStatus403Schema,
-  printixRevokePairingStatus404Schema,
-  printixRevokePairingStatus422Schema,
-} from "./printixRevokePairingSchema.js";
-export { printixScanItemSchema } from "./printixScanItemSchema.js";
-export { printixScanOutcomeSchema } from "./printixScanOutcomeSchema.js";
-export { printixScanPageSchema } from "./printixScanPageSchema.js";
-export { printixScanRequestSchema } from "./printixScanRequestSchema.js";
-export { printixScanResultSchema } from "./printixScanResultSchema.js";
-export {
-  printixSetEventOrganisationBodySchema,
-  printixSetEventOrganisationErrorSchema,
-  printixSetEventOrganisationPathEventIdSchema,
-  printixSetEventOrganisationPathSchema,
-  printixSetEventOrganisationResponseSchema,
-  printixSetEventOrganisationStatus200Schema,
-  printixSetEventOrganisationStatus401Schema,
-  printixSetEventOrganisationStatus403Schema,
-  printixSetEventOrganisationStatus404Schema,
-  printixSetEventOrganisationStatus422Schema,
-} from "./printixSetEventOrganisationSchema.js";
-export {
-  printixSetMemberAccessBodySchema,
-  printixSetMemberAccessErrorSchema,
-  printixSetMemberAccessPathMembershipIdSchema,
-  printixSetMemberAccessPathOrganisationIdSchema,
-  printixSetMemberAccessPathSchema,
-  printixSetMemberAccessResponseSchema,
-  printixSetMemberAccessStatus200Schema,
-  printixSetMemberAccessStatus401Schema,
-  printixSetMemberAccessStatus403Schema,
-  printixSetMemberAccessStatus404Schema,
-  printixSetMemberAccessStatus409Schema,
-  printixSetMemberAccessStatus422Schema,
-} from "./printixSetMemberAccessSchema.js";
-export { printixTicketPageSchema } from "./printixTicketPageSchema.js";
-export { printixTicketPublicSchema } from "./printixTicketPublicSchema.js";
-export { printixTicketStatusSchema } from "./printixTicketStatusSchema.js";
-export {
-  printixUnvoidOrgTicketErrorSchema,
-  printixUnvoidOrgTicketHeadersSchema,
-  printixUnvoidOrgTicketHeaderXBarrelsOrganisationSchema,
-  printixUnvoidOrgTicketPathSchema,
-  printixUnvoidOrgTicketPathTicketIdSchema,
-  printixUnvoidOrgTicketResponseSchema,
-  printixUnvoidOrgTicketStatus200Schema,
-  printixUnvoidOrgTicketStatus400Schema,
-  printixUnvoidOrgTicketStatus401Schema,
-  printixUnvoidOrgTicketStatus403Schema,
-  printixUnvoidOrgTicketStatus404Schema,
-  printixUnvoidOrgTicketStatus409Schema,
-  printixUnvoidOrgTicketStatus422Schema,
-} from "./printixUnvoidOrgTicketSchema.js";
-export {
-  printixUnvoidTicketErrorSchema,
-  printixUnvoidTicketPathSchema,
-  printixUnvoidTicketPathTicketIdSchema,
-  printixUnvoidTicketResponseSchema,
-  printixUnvoidTicketStatus200Schema,
-  printixUnvoidTicketStatus401Schema,
-  printixUnvoidTicketStatus403Schema,
-  printixUnvoidTicketStatus404Schema,
-  printixUnvoidTicketStatus409Schema,
-  printixUnvoidTicketStatus422Schema,
-} from "./printixUnvoidTicketSchema.js";
-export {
-  printixVoidOrgTicketErrorSchema,
-  printixVoidOrgTicketHeadersSchema,
-  printixVoidOrgTicketHeaderXBarrelsOrganisationSchema,
-  printixVoidOrgTicketPathSchema,
-  printixVoidOrgTicketPathTicketIdSchema,
-  printixVoidOrgTicketResponseSchema,
-  printixVoidOrgTicketStatus200Schema,
-  printixVoidOrgTicketStatus400Schema,
-  printixVoidOrgTicketStatus401Schema,
-  printixVoidOrgTicketStatus403Schema,
-  printixVoidOrgTicketStatus404Schema,
-  printixVoidOrgTicketStatus409Schema,
-  printixVoidOrgTicketStatus422Schema,
-} from "./printixVoidOrgTicketSchema.js";
-export {
-  printixVoidTicketErrorSchema,
-  printixVoidTicketPathSchema,
-  printixVoidTicketPathTicketIdSchema,
-  printixVoidTicketResponseSchema,
-  printixVoidTicketStatus200Schema,
-  printixVoidTicketStatus401Schema,
-  printixVoidTicketStatus403Schema,
-  printixVoidTicketStatus404Schema,
-  printixVoidTicketStatus409Schema,
-  printixVoidTicketStatus422Schema,
-} from "./printixVoidTicketSchema.js";
 export { probeReportSchema } from "./probeReportSchema.js";
 export { productAccessCurrentSchema } from "./productAccessCurrentSchema.js";
 export { productAccessInputSchema } from "./productAccessInputSchema.js";
@@ -12337,6 +11846,497 @@ export { threadDetailPropertiesKindEnumSchema } from "./threadDetailPropertiesKi
 export { threadDetailSchema } from "./threadDetailSchema.js";
 export { threadSummarySchema } from "./threadSummarySchema.js";
 export { ticketDetailSchema } from "./ticketDetailSchema.js";
+export { ticketingAccessSchema } from "./ticketingAccessSchema.js";
+export {
+  ticketingAddMemberBodySchema,
+  ticketingAddMemberErrorSchema,
+  ticketingAddMemberPathOrganisationIdSchema,
+  ticketingAddMemberPathSchema,
+  ticketingAddMemberResponseSchema,
+  ticketingAddMemberStatus201Schema,
+  ticketingAddMemberStatus401Schema,
+  ticketingAddMemberStatus403Schema,
+  ticketingAddMemberStatus404Schema,
+  ticketingAddMemberStatus409Schema,
+  ticketingAddMemberStatus422Schema,
+} from "./ticketingAddMemberSchema.js";
+export {
+  ticketingAdmitTicketBodySchema,
+  ticketingAdmitTicketErrorSchema,
+  ticketingAdmitTicketResponseSchema,
+  ticketingAdmitTicketStatus200Schema,
+  ticketingAdmitTicketStatus401Schema,
+  ticketingAdmitTicketStatus403Schema,
+  ticketingAdmitTicketStatus422Schema,
+  ticketingAdmitTicketStatus429Schema,
+} from "./ticketingAdmitTicketSchema.js";
+export { ticketingArrivalBucketSchema } from "./ticketingArrivalBucketSchema.js";
+export { ticketingBusyPeriodSchema } from "./ticketingBusyPeriodSchema.js";
+export {
+  ticketingCloseEventErrorSchema,
+  ticketingCloseEventPathEventIdSchema,
+  ticketingCloseEventPathSchema,
+  ticketingCloseEventResponseSchema,
+  ticketingCloseEventStatus200Schema,
+  ticketingCloseEventStatus401Schema,
+  ticketingCloseEventStatus403Schema,
+  ticketingCloseEventStatus404Schema,
+  ticketingCloseEventStatus422Schema,
+} from "./ticketingCloseEventSchema.js";
+export {
+  ticketingCloseOrgEventErrorSchema,
+  ticketingCloseOrgEventHeadersSchema,
+  ticketingCloseOrgEventHeaderXBarrelsOrganisationSchema,
+  ticketingCloseOrgEventPathEventIdSchema,
+  ticketingCloseOrgEventPathSchema,
+  ticketingCloseOrgEventResponseSchema,
+  ticketingCloseOrgEventStatus200Schema,
+  ticketingCloseOrgEventStatus400Schema,
+  ticketingCloseOrgEventStatus401Schema,
+  ticketingCloseOrgEventStatus403Schema,
+  ticketingCloseOrgEventStatus404Schema,
+  ticketingCloseOrgEventStatus422Schema,
+} from "./ticketingCloseOrgEventSchema.js";
+export {
+  ticketingCreateEventBodySchema,
+  ticketingCreateEventErrorSchema,
+  ticketingCreateEventResponseSchema,
+  ticketingCreateEventStatus201Schema,
+  ticketingCreateEventStatus401Schema,
+  ticketingCreateEventStatus403Schema,
+  ticketingCreateEventStatus422Schema,
+} from "./ticketingCreateEventSchema.js";
+export {
+  ticketingCreateOrgEventBodySchema,
+  ticketingCreateOrgEventErrorSchema,
+  ticketingCreateOrgEventHeadersSchema,
+  ticketingCreateOrgEventHeaderXBarrelsOrganisationSchema,
+  ticketingCreateOrgEventResponseSchema,
+  ticketingCreateOrgEventStatus201Schema,
+  ticketingCreateOrgEventStatus400Schema,
+  ticketingCreateOrgEventStatus401Schema,
+  ticketingCreateOrgEventStatus403Schema,
+  ticketingCreateOrgEventStatus422Schema,
+} from "./ticketingCreateOrgEventSchema.js";
+export {
+  ticketingCreateOrgPairingBodySchema,
+  ticketingCreateOrgPairingErrorSchema,
+  ticketingCreateOrgPairingHeadersSchema,
+  ticketingCreateOrgPairingHeaderXBarrelsOrganisationSchema,
+  ticketingCreateOrgPairingPathEventIdSchema,
+  ticketingCreateOrgPairingPathSchema,
+  ticketingCreateOrgPairingResponseSchema,
+  ticketingCreateOrgPairingStatus201Schema,
+  ticketingCreateOrgPairingStatus400Schema,
+  ticketingCreateOrgPairingStatus401Schema,
+  ticketingCreateOrgPairingStatus403Schema,
+  ticketingCreateOrgPairingStatus404Schema,
+  ticketingCreateOrgPairingStatus409Schema,
+  ticketingCreateOrgPairingStatus422Schema,
+} from "./ticketingCreateOrgPairingSchema.js";
+export {
+  ticketingCreatePairingBodySchema,
+  ticketingCreatePairingErrorSchema,
+  ticketingCreatePairingPathEventIdSchema,
+  ticketingCreatePairingPathSchema,
+  ticketingCreatePairingResponseSchema,
+  ticketingCreatePairingStatus201Schema,
+  ticketingCreatePairingStatus401Schema,
+  ticketingCreatePairingStatus403Schema,
+  ticketingCreatePairingStatus404Schema,
+  ticketingCreatePairingStatus409Schema,
+  ticketingCreatePairingStatus422Schema,
+} from "./ticketingCreatePairingSchema.js";
+export { ticketingEventAnalyticsSchema } from "./ticketingEventAnalyticsSchema.js";
+export { ticketingEventCreateSchema } from "./ticketingEventCreateSchema.js";
+export { ticketingEventOrganisationUpdateSchema } from "./ticketingEventOrganisationUpdateSchema.js";
+export { ticketingEventPageSchema } from "./ticketingEventPageSchema.js";
+export { ticketingEventPublicSchema } from "./ticketingEventPublicSchema.js";
+export { ticketingEventStatusSchema } from "./ticketingEventStatusSchema.js";
+export {
+  ticketingEventSummaryErrorSchema,
+  ticketingEventSummaryPathEventIdSchema,
+  ticketingEventSummaryPathSchema,
+  ticketingEventSummaryResponseSchema,
+  ticketingEventSummarySchema,
+  ticketingEventSummaryStatus200Schema,
+  ticketingEventSummaryStatus401Schema,
+  ticketingEventSummaryStatus403Schema,
+  ticketingEventSummaryStatus404Schema,
+  ticketingEventSummaryStatus422Schema,
+} from "./ticketingEventSummarySchema.js";
+export {
+  ticketingExportOrgScansErrorSchema,
+  ticketingExportOrgScansHeadersSchema,
+  ticketingExportOrgScansHeaderXBarrelsOrganisationSchema,
+  ticketingExportOrgScansPathEventIdSchema,
+  ticketingExportOrgScansPathSchema,
+  ticketingExportOrgScansResponseSchema,
+  ticketingExportOrgScansStatus200Schema,
+  ticketingExportOrgScansStatus400Schema,
+  ticketingExportOrgScansStatus401Schema,
+  ticketingExportOrgScansStatus403Schema,
+  ticketingExportOrgScansStatus404Schema,
+  ticketingExportOrgScansStatus413Schema,
+  ticketingExportOrgScansStatus422Schema,
+} from "./ticketingExportOrgScansSchema.js";
+export { ticketingGateAnalyticsSchema } from "./ticketingGateAnalyticsSchema.js";
+export { ticketingGateCountSchema } from "./ticketingGateCountSchema.js";
+export { ticketingGatePhoneSchema } from "./ticketingGatePhoneSchema.js";
+export { ticketingImportIssueSchema } from "./ticketingImportIssueSchema.js";
+export {
+  ticketingImportOrgTicketsBodySchema,
+  ticketingImportOrgTicketsErrorSchema,
+  ticketingImportOrgTicketsHeadersSchema,
+  ticketingImportOrgTicketsHeaderXBarrelsOrganisationSchema,
+  ticketingImportOrgTicketsPathEventIdSchema,
+  ticketingImportOrgTicketsPathSchema,
+  ticketingImportOrgTicketsQueryAllowNumberAsBarcodeSchema,
+  ticketingImportOrgTicketsQueryDryRunSchema,
+  ticketingImportOrgTicketsQuerySchema,
+  ticketingImportOrgTicketsResponseSchema,
+  ticketingImportOrgTicketsStatus200Schema,
+  ticketingImportOrgTicketsStatus400Schema,
+  ticketingImportOrgTicketsStatus401Schema,
+  ticketingImportOrgTicketsStatus403Schema,
+  ticketingImportOrgTicketsStatus404Schema,
+  ticketingImportOrgTicketsStatus409Schema,
+  ticketingImportOrgTicketsStatus413Schema,
+  ticketingImportOrgTicketsStatus422Schema,
+} from "./ticketingImportOrgTicketsSchema.js";
+export { ticketingImportReportSchema } from "./ticketingImportReportSchema.js";
+export {
+  ticketingImportTicketsBodySchema,
+  ticketingImportTicketsErrorSchema,
+  ticketingImportTicketsPathEventIdSchema,
+  ticketingImportTicketsPathSchema,
+  ticketingImportTicketsQueryAllowNumberAsBarcodeSchema,
+  ticketingImportTicketsQueryDryRunSchema,
+  ticketingImportTicketsQuerySchema,
+  ticketingImportTicketsResponseSchema,
+  ticketingImportTicketsStatus200Schema,
+  ticketingImportTicketsStatus401Schema,
+  ticketingImportTicketsStatus403Schema,
+  ticketingImportTicketsStatus404Schema,
+  ticketingImportTicketsStatus409Schema,
+  ticketingImportTicketsStatus413Schema,
+  ticketingImportTicketsStatus422Schema,
+} from "./ticketingImportTicketsSchema.js";
+export {
+  ticketingListEventsErrorSchema,
+  ticketingListEventsQueryPageSchema,
+  ticketingListEventsQuerySchema,
+  ticketingListEventsQuerySizeSchema,
+  ticketingListEventsResponseSchema,
+  ticketingListEventsStatus200Schema,
+  ticketingListEventsStatus401Schema,
+  ticketingListEventsStatus403Schema,
+  ticketingListEventsStatus422Schema,
+} from "./ticketingListEventsSchema.js";
+export {
+  ticketingListMemberAccessErrorSchema,
+  ticketingListMemberAccessPathOrganisationIdSchema,
+  ticketingListMemberAccessPathSchema,
+  ticketingListMemberAccessQueryPageSchema,
+  ticketingListMemberAccessQuerySchema,
+  ticketingListMemberAccessQuerySizeSchema,
+  ticketingListMemberAccessResponseSchema,
+  ticketingListMemberAccessStatus200Schema,
+  ticketingListMemberAccessStatus401Schema,
+  ticketingListMemberAccessStatus403Schema,
+  ticketingListMemberAccessStatus404Schema,
+  ticketingListMemberAccessStatus422Schema,
+} from "./ticketingListMemberAccessSchema.js";
+export {
+  ticketingListMyOrganiserOrganisationsErrorSchema,
+  ticketingListMyOrganiserOrganisationsResponseSchema,
+  ticketingListMyOrganiserOrganisationsStatus200Schema,
+  ticketingListMyOrganiserOrganisationsStatus401Schema,
+  ticketingListMyOrganiserOrganisationsStatus403Schema,
+  ticketingListMyOrganiserOrganisationsStatus422Schema,
+} from "./ticketingListMyOrganiserOrganisationsSchema.js";
+export {
+  ticketingListOrgEventsErrorSchema,
+  ticketingListOrgEventsHeadersSchema,
+  ticketingListOrgEventsHeaderXBarrelsOrganisationSchema,
+  ticketingListOrgEventsQueryPageSchema,
+  ticketingListOrgEventsQuerySchema,
+  ticketingListOrgEventsQuerySizeSchema,
+  ticketingListOrgEventsResponseSchema,
+  ticketingListOrgEventsStatus200Schema,
+  ticketingListOrgEventsStatus400Schema,
+  ticketingListOrgEventsStatus401Schema,
+  ticketingListOrgEventsStatus403Schema,
+  ticketingListOrgEventsStatus422Schema,
+} from "./ticketingListOrgEventsSchema.js";
+export {
+  ticketingListOrgPairingsErrorSchema,
+  ticketingListOrgPairingsHeadersSchema,
+  ticketingListOrgPairingsHeaderXBarrelsOrganisationSchema,
+  ticketingListOrgPairingsPathEventIdSchema,
+  ticketingListOrgPairingsPathSchema,
+  ticketingListOrgPairingsResponseSchema,
+  ticketingListOrgPairingsStatus200Schema,
+  ticketingListOrgPairingsStatus400Schema,
+  ticketingListOrgPairingsStatus401Schema,
+  ticketingListOrgPairingsStatus403Schema,
+  ticketingListOrgPairingsStatus404Schema,
+  ticketingListOrgPairingsStatus422Schema,
+} from "./ticketingListOrgPairingsSchema.js";
+export {
+  ticketingListOrgScansErrorSchema,
+  ticketingListOrgScansHeadersSchema,
+  ticketingListOrgScansHeaderXBarrelsOrganisationSchema,
+  ticketingListOrgScansPathEventIdSchema,
+  ticketingListOrgScansPathSchema,
+  ticketingListOrgScansQueryPageSchema,
+  ticketingListOrgScansQuerySchema,
+  ticketingListOrgScansQuerySizeSchema,
+  ticketingListOrgScansResponseSchema,
+  ticketingListOrgScansStatus200Schema,
+  ticketingListOrgScansStatus400Schema,
+  ticketingListOrgScansStatus401Schema,
+  ticketingListOrgScansStatus403Schema,
+  ticketingListOrgScansStatus404Schema,
+  ticketingListOrgScansStatus422Schema,
+} from "./ticketingListOrgScansSchema.js";
+export {
+  ticketingListOrgTicketsErrorSchema,
+  ticketingListOrgTicketsHeadersSchema,
+  ticketingListOrgTicketsHeaderXBarrelsOrganisationSchema,
+  ticketingListOrgTicketsPathEventIdSchema,
+  ticketingListOrgTicketsPathSchema,
+  ticketingListOrgTicketsQueryAdmittedSchema,
+  ticketingListOrgTicketsQueryPageSchema,
+  ticketingListOrgTicketsQuerySchema,
+  ticketingListOrgTicketsQuerySizeSchema,
+  ticketingListOrgTicketsQueryStatusSchema,
+  ticketingListOrgTicketsResponseSchema,
+  ticketingListOrgTicketsStatus200Schema,
+  ticketingListOrgTicketsStatus400Schema,
+  ticketingListOrgTicketsStatus401Schema,
+  ticketingListOrgTicketsStatus403Schema,
+  ticketingListOrgTicketsStatus404Schema,
+  ticketingListOrgTicketsStatus422Schema,
+} from "./ticketingListOrgTicketsSchema.js";
+export {
+  ticketingListPairingsErrorSchema,
+  ticketingListPairingsPathEventIdSchema,
+  ticketingListPairingsPathSchema,
+  ticketingListPairingsResponseSchema,
+  ticketingListPairingsStatus200Schema,
+  ticketingListPairingsStatus401Schema,
+  ticketingListPairingsStatus403Schema,
+  ticketingListPairingsStatus404Schema,
+  ticketingListPairingsStatus422Schema,
+} from "./ticketingListPairingsSchema.js";
+export {
+  ticketingListTicketsErrorSchema,
+  ticketingListTicketsPathEventIdSchema,
+  ticketingListTicketsPathSchema,
+  ticketingListTicketsQueryAdmittedSchema,
+  ticketingListTicketsQueryPageSchema,
+  ticketingListTicketsQuerySchema,
+  ticketingListTicketsQuerySizeSchema,
+  ticketingListTicketsQueryStatusSchema,
+  ticketingListTicketsResponseSchema,
+  ticketingListTicketsStatus200Schema,
+  ticketingListTicketsStatus401Schema,
+  ticketingListTicketsStatus403Schema,
+  ticketingListTicketsStatus404Schema,
+  ticketingListTicketsStatus422Schema,
+} from "./ticketingListTicketsSchema.js";
+export { ticketingMemberAccessPageSchema } from "./ticketingMemberAccessPageSchema.js";
+export { ticketingMemberAccessSchema } from "./ticketingMemberAccessSchema.js";
+export { ticketingMemberAccessUpdateSchema } from "./ticketingMemberAccessUpdateSchema.js";
+export { ticketingMemberAddSchema } from "./ticketingMemberAddSchema.js";
+export { ticketingOfflineAdmissionResultSchema } from "./ticketingOfflineAdmissionResultSchema.js";
+export { ticketingOfflineAdmissionSchema } from "./ticketingOfflineAdmissionSchema.js";
+export {
+  ticketingOfflineAdmissionsBodySchema,
+  ticketingOfflineAdmissionsErrorSchema,
+  ticketingOfflineAdmissionsResponseSchema,
+  ticketingOfflineAdmissionsStatus200Schema,
+  ticketingOfflineAdmissionsStatus401Schema,
+  ticketingOfflineAdmissionsStatus403Schema,
+  ticketingOfflineAdmissionsStatus409Schema,
+  ticketingOfflineAdmissionsStatus422Schema,
+  ticketingOfflineAdmissionsStatus429Schema,
+} from "./ticketingOfflineAdmissionsSchema.js";
+export { ticketingOfflineAnalyticsSchema } from "./ticketingOfflineAnalyticsSchema.js";
+export { ticketingOfflineListSchema } from "./ticketingOfflineListSchema.js";
+export { ticketingOfflineSyncRequestSchema } from "./ticketingOfflineSyncRequestSchema.js";
+export { ticketingOfflineSyncResultSchema } from "./ticketingOfflineSyncResultSchema.js";
+export { ticketingOfflineTicketSchema } from "./ticketingOfflineTicketSchema.js";
+export { ticketingOfflineTicketStateSchema } from "./ticketingOfflineTicketStateSchema.js";
+export {
+  ticketingOfflineTicketsErrorSchema,
+  ticketingOfflineTicketsResponseSchema,
+  ticketingOfflineTicketsStatus200Schema,
+  ticketingOfflineTicketsStatus401Schema,
+  ticketingOfflineTicketsStatus403Schema,
+  ticketingOfflineTicketsStatus409Schema,
+  ticketingOfflineTicketsStatus422Schema,
+  ticketingOfflineTicketsStatus429Schema,
+} from "./ticketingOfflineTicketsSchema.js";
+export { ticketingOfflineUnavailableBodySchema } from "./ticketingOfflineUnavailableBodySchema.js";
+export { ticketingOrganiserOrganisationSchema } from "./ticketingOrganiserOrganisationSchema.js";
+export {
+  ticketingOrgEventAnalyticsErrorSchema,
+  ticketingOrgEventAnalyticsHeadersSchema,
+  ticketingOrgEventAnalyticsHeaderXBarrelsOrganisationSchema,
+  ticketingOrgEventAnalyticsPathEventIdSchema,
+  ticketingOrgEventAnalyticsPathSchema,
+  ticketingOrgEventAnalyticsResponseSchema,
+  ticketingOrgEventAnalyticsStatus200Schema,
+  ticketingOrgEventAnalyticsStatus400Schema,
+  ticketingOrgEventAnalyticsStatus401Schema,
+  ticketingOrgEventAnalyticsStatus403Schema,
+  ticketingOrgEventAnalyticsStatus404Schema,
+  ticketingOrgEventAnalyticsStatus422Schema,
+} from "./ticketingOrgEventAnalyticsSchema.js";
+export { ticketingOrgEventCreateSchema } from "./ticketingOrgEventCreateSchema.js";
+export {
+  ticketingOrgEventSummaryErrorSchema,
+  ticketingOrgEventSummaryHeadersSchema,
+  ticketingOrgEventSummaryHeaderXBarrelsOrganisationSchema,
+  ticketingOrgEventSummaryPathEventIdSchema,
+  ticketingOrgEventSummaryPathSchema,
+  ticketingOrgEventSummaryResponseSchema,
+  ticketingOrgEventSummaryStatus200Schema,
+  ticketingOrgEventSummaryStatus400Schema,
+  ticketingOrgEventSummaryStatus401Schema,
+  ticketingOrgEventSummaryStatus403Schema,
+  ticketingOrgEventSummaryStatus404Schema,
+  ticketingOrgEventSummaryStatus422Schema,
+} from "./ticketingOrgEventSummarySchema.js";
+export { ticketingPairingCreatedSchema } from "./ticketingPairingCreatedSchema.js";
+export { ticketingPairingCreateSchema } from "./ticketingPairingCreateSchema.js";
+export { ticketingPairingPublicSchema } from "./ticketingPairingPublicSchema.js";
+export {
+  ticketingPairingSummaryErrorSchema,
+  ticketingPairingSummaryResponseSchema,
+  ticketingPairingSummaryStatus200Schema,
+  ticketingPairingSummaryStatus401Schema,
+  ticketingPairingSummaryStatus403Schema,
+  ticketingPairingSummaryStatus422Schema,
+  ticketingPairingSummaryStatus429Schema,
+} from "./ticketingPairingSummarySchema.js";
+export { ticketingRefusalCountPropertiesReasonEnumSchema } from "./ticketingRefusalCountPropertiesReasonEnumSchema.js";
+export { ticketingRefusalCountSchema } from "./ticketingRefusalCountSchema.js";
+export {
+  ticketingRevokeOrgPairingErrorSchema,
+  ticketingRevokeOrgPairingHeadersSchema,
+  ticketingRevokeOrgPairingHeaderXBarrelsOrganisationSchema,
+  ticketingRevokeOrgPairingPathPairingIdSchema,
+  ticketingRevokeOrgPairingPathSchema,
+  ticketingRevokeOrgPairingResponseSchema,
+  ticketingRevokeOrgPairingStatus200Schema,
+  ticketingRevokeOrgPairingStatus400Schema,
+  ticketingRevokeOrgPairingStatus401Schema,
+  ticketingRevokeOrgPairingStatus403Schema,
+  ticketingRevokeOrgPairingStatus404Schema,
+  ticketingRevokeOrgPairingStatus422Schema,
+} from "./ticketingRevokeOrgPairingSchema.js";
+export {
+  ticketingRevokePairingErrorSchema,
+  ticketingRevokePairingPathPairingIdSchema,
+  ticketingRevokePairingPathSchema,
+  ticketingRevokePairingResponseSchema,
+  ticketingRevokePairingStatus200Schema,
+  ticketingRevokePairingStatus401Schema,
+  ticketingRevokePairingStatus403Schema,
+  ticketingRevokePairingStatus404Schema,
+  ticketingRevokePairingStatus422Schema,
+} from "./ticketingRevokePairingSchema.js";
+export { ticketingScanItemSchema } from "./ticketingScanItemSchema.js";
+export { ticketingScanOutcomeSchema } from "./ticketingScanOutcomeSchema.js";
+export { ticketingScanPageSchema } from "./ticketingScanPageSchema.js";
+export { ticketingScanRequestSchema } from "./ticketingScanRequestSchema.js";
+export { ticketingScanResultSchema } from "./ticketingScanResultSchema.js";
+export {
+  ticketingSetEventOrganisationBodySchema,
+  ticketingSetEventOrganisationErrorSchema,
+  ticketingSetEventOrganisationPathEventIdSchema,
+  ticketingSetEventOrganisationPathSchema,
+  ticketingSetEventOrganisationResponseSchema,
+  ticketingSetEventOrganisationStatus200Schema,
+  ticketingSetEventOrganisationStatus401Schema,
+  ticketingSetEventOrganisationStatus403Schema,
+  ticketingSetEventOrganisationStatus404Schema,
+  ticketingSetEventOrganisationStatus422Schema,
+} from "./ticketingSetEventOrganisationSchema.js";
+export {
+  ticketingSetMemberAccessBodySchema,
+  ticketingSetMemberAccessErrorSchema,
+  ticketingSetMemberAccessPathMembershipIdSchema,
+  ticketingSetMemberAccessPathOrganisationIdSchema,
+  ticketingSetMemberAccessPathSchema,
+  ticketingSetMemberAccessResponseSchema,
+  ticketingSetMemberAccessStatus200Schema,
+  ticketingSetMemberAccessStatus401Schema,
+  ticketingSetMemberAccessStatus403Schema,
+  ticketingSetMemberAccessStatus404Schema,
+  ticketingSetMemberAccessStatus409Schema,
+  ticketingSetMemberAccessStatus422Schema,
+} from "./ticketingSetMemberAccessSchema.js";
+export { ticketingTicketPageSchema } from "./ticketingTicketPageSchema.js";
+export { ticketingTicketPublicSchema } from "./ticketingTicketPublicSchema.js";
+export { ticketingTicketStatusSchema } from "./ticketingTicketStatusSchema.js";
+export {
+  ticketingUnvoidOrgTicketErrorSchema,
+  ticketingUnvoidOrgTicketHeadersSchema,
+  ticketingUnvoidOrgTicketHeaderXBarrelsOrganisationSchema,
+  ticketingUnvoidOrgTicketPathSchema,
+  ticketingUnvoidOrgTicketPathTicketIdSchema,
+  ticketingUnvoidOrgTicketResponseSchema,
+  ticketingUnvoidOrgTicketStatus200Schema,
+  ticketingUnvoidOrgTicketStatus400Schema,
+  ticketingUnvoidOrgTicketStatus401Schema,
+  ticketingUnvoidOrgTicketStatus403Schema,
+  ticketingUnvoidOrgTicketStatus404Schema,
+  ticketingUnvoidOrgTicketStatus409Schema,
+  ticketingUnvoidOrgTicketStatus422Schema,
+} from "./ticketingUnvoidOrgTicketSchema.js";
+export {
+  ticketingUnvoidTicketErrorSchema,
+  ticketingUnvoidTicketPathSchema,
+  ticketingUnvoidTicketPathTicketIdSchema,
+  ticketingUnvoidTicketResponseSchema,
+  ticketingUnvoidTicketStatus200Schema,
+  ticketingUnvoidTicketStatus401Schema,
+  ticketingUnvoidTicketStatus403Schema,
+  ticketingUnvoidTicketStatus404Schema,
+  ticketingUnvoidTicketStatus409Schema,
+  ticketingUnvoidTicketStatus422Schema,
+} from "./ticketingUnvoidTicketSchema.js";
+export {
+  ticketingVoidOrgTicketErrorSchema,
+  ticketingVoidOrgTicketHeadersSchema,
+  ticketingVoidOrgTicketHeaderXBarrelsOrganisationSchema,
+  ticketingVoidOrgTicketPathSchema,
+  ticketingVoidOrgTicketPathTicketIdSchema,
+  ticketingVoidOrgTicketResponseSchema,
+  ticketingVoidOrgTicketStatus200Schema,
+  ticketingVoidOrgTicketStatus400Schema,
+  ticketingVoidOrgTicketStatus401Schema,
+  ticketingVoidOrgTicketStatus403Schema,
+  ticketingVoidOrgTicketStatus404Schema,
+  ticketingVoidOrgTicketStatus409Schema,
+  ticketingVoidOrgTicketStatus422Schema,
+} from "./ticketingVoidOrgTicketSchema.js";
+export {
+  ticketingVoidTicketErrorSchema,
+  ticketingVoidTicketPathSchema,
+  ticketingVoidTicketPathTicketIdSchema,
+  ticketingVoidTicketResponseSchema,
+  ticketingVoidTicketStatus200Schema,
+  ticketingVoidTicketStatus401Schema,
+  ticketingVoidTicketStatus403Schema,
+  ticketingVoidTicketStatus404Schema,
+  ticketingVoidTicketStatus409Schema,
+  ticketingVoidTicketStatus422Schema,
+} from "./ticketingVoidTicketSchema.js";
 export { ticketSummarySchema } from "./ticketSummarySchema.js";
 export { tideEventPropertiesEventTypeEnumSchema } from "./tideEventPropertiesEventTypeEnumSchema.js";
 export { tideEventSchema } from "./tideEventSchema.js";

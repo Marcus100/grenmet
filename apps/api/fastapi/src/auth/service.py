@@ -637,9 +637,9 @@ async def delete_user(
     from src.notifications import address_log
     from src.notifications.models import Notification, NotificationPreference
     from src.organisations import grants as organisation_grants
-    from src.printix import app_role as printix_app_role
     from src.profile_images import service as profile_images
     from src.rewards import service as rewards_service
+    from src.ticketing import app_role as ticketing_app_role
 
     # The account lock is first (#1523): every path that creates or reactivates a
     # membership for this person takes it before its roster lock, so after it is held
@@ -698,8 +698,8 @@ async def delete_user(
     await _end_access_links(session, user_id, now)
     # Who holds Printix access in those organisations now: the deletion ends grants
     # the account issued, which can end a recipient's last access (#1564).
-    printix_holders: dict[str, set[uuid.UUID]] = {
-        organisation_id: await printix_app_role.holders_of(session, organisation_id)
+    ticketing_holders: dict[str, set[uuid.UUID]] = {
+        organisation_id: await ticketing_app_role.holders_of(session, organisation_id)
         for organisation_id in locked_organisations
     }
     # A self-created Bookings business whose last owner this is closes online booking
@@ -714,8 +714,8 @@ async def delete_user(
     await organisation_grants.end_grants_of_deleted_account(
         session, user_id=user_id, actor_id=actor_id
     )
-    for organisation_id, before in printix_holders.items():
-        await printix_app_role.release_lost(
+    for organisation_id, before in ticketing_holders.items():
+        await ticketing_app_role.release_lost(
             session, organisation_id, before - {user_id}
         )
     await _clear_hr_personal_details(session, user_id, now)

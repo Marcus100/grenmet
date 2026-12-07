@@ -2,11 +2,11 @@ import secrets
 import warnings
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 #: Single sign-on client secret per registered app (src/auth/apps.py, ADR-0017).
-#: An empty secret switches single sign-on off for that app. Printix has none.
+#: An empty secret switches single sign-on off for that app. Ticketing has none.
 SSO_CLIENT_SECRET_FIELDS: dict[str, str] = {
     "events": "EVENTS_SSO_CLIENT_SECRET",
     "gaa-admin": "GAA_ADMIN_SSO_CLIENT_SECRET",
@@ -95,7 +95,11 @@ class AuthConfig(BaseSettings):
     ACCOUNT_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     # Printix scanner and organiser app (ADR-0061): browser-only, no client secret,
     # so it never takes part in single sign-on. Sign-in is from its own pages.
-    PRINTIX_APP_URL: str = "https://scan.barrels.gd"
+    # Issue #2851: the old PRINTIX_APP_URL is still read when the new name is unset.
+    TICKETING_APP_URL: str = Field(
+        default="https://scan.barrels.gd",
+        validation_alias=AliasChoices("TICKETING_APP_URL", "PRINTIX_APP_URL"),
+    )
     # Shop Keeper till app (ADR-0063): browser-only, no client secret, email-code
     # sign-in, 12-hour session cap. Its own pages, never single sign-on.
     SHOPKEEPER_APP_URL: str = "https://shopkeeper.barrels.gd"

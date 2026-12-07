@@ -107,7 +107,7 @@ class JobRule:
 
 def job_rules() -> tuple[JobRule, ...]:
     """Windows are about twice each job's interval, so one late or slow run is not
-    an alert. Schedules are in ``src/worker/main.py`` (and ``src/printix/register.py``
+    an alert. Schedules are in ``src/worker/main.py`` (and ``src/ticketing/register.py``
     for ``purge_scan_log``); keep the two in step.
 
     Sentry Crons already alerts on a missed run (``SENTRY_CRONS_ENABLED=true`` in

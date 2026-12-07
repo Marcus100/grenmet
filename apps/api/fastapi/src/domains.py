@@ -28,8 +28,8 @@ from src.flights.register import DOMAIN as FLIGHTS
 from src.incidents.register import DOMAIN as INCIDENTS
 from src.monitoring.register import DOMAIN as MONITORING
 from src.opslog.register import DOMAIN as OPSLOG
-from src.printix.register import DOMAIN as PRINTIX
 from src.profile_images.register import DOMAIN as PROFILE_IMAGES
+from src.ticketing.register import DOMAIN as TICKETING
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
 
 # Registered manifests, one line per migrated domain.
@@ -38,7 +38,7 @@ DOMAINS: tuple[Domain, ...] = (
     CONTACTS,
     FLIGHTS,
     PROFILE_IMAGES,
-    PRINTIX,
+    TICKETING,
     MONITORING,
     OPSLOG,
     INCIDENTS,
@@ -121,10 +121,10 @@ MOUNT_ORDER: tuple[str, ...] = (
     "baseline.staff_setup",
     "hr.dashboard",
     "baseline.governance",
-    "printix.admin",
-    "printix.scanner",
-    "printix.org",
-    "printix.me",
+    "ticketing.admin",
+    "ticketing.scanner",
+    "ticketing.org",
+    "ticketing.me",
     "monitoring.admin",
     "opslog.org",
     "incidents.org",

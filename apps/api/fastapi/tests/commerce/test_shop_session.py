@@ -147,7 +147,7 @@ async def test_shop_session_without_the_app_role_is_refused(
     assert resp.status_code == 401, resp.text
 
 
-@pytest.mark.parametrize("app", ["printix", "events"])
+@pytest.mark.parametrize("app", ["ticketing", "events"])
 async def test_other_app_sessions_are_refused(
     app: str, async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

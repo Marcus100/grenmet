@@ -318,7 +318,7 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     # Printix ticket registry (ADR-0060). Only superusers with two-step sign-in
     # reach the routes; a role holding this key does not reach them.
     PermissionDef(
-        "printix.manage",
+        "ticketing.manage",
         "Printix ticket registry: events, ticket import, gate pairings (superuser with two-step sign-in only)",
     ),
     # Barrels Commerce (ADR-0063, slice 0): organisation-bound, held by owners and
@@ -365,21 +365,21 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     ),
     # Printix organiser access (ADR-0060 amendment). The app key lets a person sign
     # in to the Printix app; the two organisation keys are held per organisation.
-    PermissionDef("app.printix.access", "Sign in to Printix"),
+    PermissionDef("app.ticketing.access", "Sign in to Printix"),
     PermissionDef("app.shopkeeper.access", "Sign in to Shop Keeper"),
     PermissionDef("app.salesbus.access", "Sign in to Salesbus"),
     PermissionDef(
-        "printix.events.manage",
+        "ticketing.events.manage",
         "Printix: set up events, import tickets, void and restore tickets, close events and read them",
         binding="organisation",
     ),
     PermissionDef(
-        "printix.gates.manage",
+        "ticketing.gates.manage",
         "Printix: make, list and cancel gate QR codes and read the live summary",
         binding="organisation",
     ),
     PermissionDef(
-        "printix.team.manage",
+        "ticketing.team.manage",
         "Give organisation members Printix roles you hold yourself",
         binding="organisation",
     ),
@@ -1014,9 +1014,9 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("app.gmsdash.access",),
     ),
     # Printix app access. Not self-service (no sign-up): a Barrels admin grants it.
-    "printix-member": (
+    "ticketing-member": (
         "Printix app member: sign in to Printix; organisation roles are separate",
-        ("app.printix.access",),
+        ("app.ticketing.access",),
     ),
     # Shop Keeper app access (ADR-0063). Not self-service: a Barrels admin grants it.
     "shopkeeper-member": (

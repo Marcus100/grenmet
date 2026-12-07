@@ -7,7 +7,7 @@ import * as z from "zod";
 
 export const clientErrorReportSchema = z
   .strictObject({
-    app: z.enum(["printix"]),
+    app: z.enum(["printix", "events-scanner"]),
     area: z
       .string()
       .max(40)

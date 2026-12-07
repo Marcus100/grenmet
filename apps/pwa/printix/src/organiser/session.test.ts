@@ -2,7 +2,7 @@
 import {
   configureApiClient,
   getApiClientConfig,
-  printixListMyOrganiserOrganisations,
+  ticketingListMyOrganiserOrganisations,
 } from "@barrelsgd/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -44,7 +44,7 @@ function authorisationOf(request: Request): string | null {
 }
 
 function listOrganisations() {
-  return printixListMyOrganiserOrganisations().then(
+  return ticketingListMyOrganiserOrganisations().then(
     (response) => response.data
   );
 }
