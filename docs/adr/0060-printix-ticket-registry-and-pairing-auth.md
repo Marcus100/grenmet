@@ -1,5 +1,7 @@
 # ADR-0060: Printix ticket registry and gate pairing authentication
 
+Amended by [ADR-0076](0076-barrels-events-scanner-replaces-printix.md) (Printix renamed to the Barrels Events Scanner; names and compatibility only).
+
 ## Status
 
 Accepted; amended by [ADR-0064](0064-one-ticket-registry-for-all-tickets.md) (one registry for every ticket). The owner chose pairing QR codes for gate staff on 15 Nov 2026. Built
