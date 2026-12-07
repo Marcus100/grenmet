@@ -172,13 +172,16 @@ QUERY_CANCELED_SQLSTATE = "57014"
 
 async def query_timeout_handler(
     request: Request,
-    exc: DBAPIError,
+    exc: Exception,
 ) -> JSONResponse:
     """Answer 503 when Postgres cancelled a query at ``statement_timeout``; re-raise the rest.
 
     The limit is ``DB_STATEMENT_TIMEOUT_SECONDS``. The route is logged so a slow
     query is easy to find; any other database error still ends in the logged 500.
+    Starlette types handlers as ``Exception``, so the DBAPIError is narrowed here.
     """
+    if not isinstance(exc, DBAPIError):
+        raise exc
     orig = exc.orig
     sqlstate = getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
     if sqlstate != QUERY_CANCELED_SQLSTATE:

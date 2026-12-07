@@ -693,7 +693,7 @@ _mount_routers()
 app.add_exception_handler(AppException, app_exception_handler)  # type: ignore[arg-type]
 app.add_exception_handler(RequestValidationError, request_validation_exception_handler)
 app.add_exception_handler(IntegrityError, integrity_error_handler)  # type: ignore[arg-type]
-app.add_exception_handler(DBAPIError, query_timeout_handler)  # type: ignore[arg-type]
+app.add_exception_handler(DBAPIError, query_timeout_handler)
 
 # Include private router for local development. It mounts after every
 # MOUNT_ORDER router, so a path it shares with one of them loses (ADR-0031).
