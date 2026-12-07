@@ -1,6 +1,6 @@
 ---
 name: attest
-description: "Writes the Security review line in a PR body for the exact head a reviewer passed, replacing a stale line. Use when a security review just came back clean, when land or the review gate reports a missing or stale Security review line, or after a push moved a reviewed head."
+description: "Writes the Security review or Code review line (with an optional scope paragraph) in a PR body for the exact head a reviewer passed, replacing a stale line. Use when a security, code or Codex review just came back clean, when land or the review gate reports a missing or stale review line, or after a push moved a reviewed head."
 disable-model-invocation: true
 ---
 
@@ -42,6 +42,13 @@ All three must be true; otherwise stop:
 | `REFUSED: the PR body or head changed while attest was running` | Someone edited the PR during the run. | Run it again. |
 | `attest writes only to Marcus100/grenmet` (exit 2) | `--repo` names another repository. | Add `--allow-other-repo` only when the user asked for that repository. |
 | `NOT CONFIRMED` (exit 5) | The head moved during the write, or the line landed inside an HTML comment. | Run `land`, then start again from the review. |
+
+## Code review line and scope
+
+- `--kind code` (the default when the reviewer is `code-reviewer`) writes `Code review: no blocking findings (<reviewer>, <sha>)` instead; `--kind security` is the default for `security-reviewer` and `codex`. `--carry-over` is for Security lines only.
+- `--scope "<one line>"` adds a separate `Scope of that review: <text>` paragraph under the line and replaces the old one with it.
+- `--verdict findings` refuses and writes nothing: a line records only a clean review.
+- The result is re-read and checked with `scripts/agents/review-lines.mjs` before it reports `WROTE`.
 
 ## Carry-over
 

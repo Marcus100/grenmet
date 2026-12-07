@@ -24,13 +24,27 @@ const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/gu;
 const CODE_FENCE =
   /^ {0,3}(`{3,}|~{3,})[^\n]*$[\s\S]*?(?:^ {0,3}\1[ \t]*\r?$|(?![\s\S]))/gmu;
 
-/** Every well-formed review line in the visible body: { reviewer, sha }. */
-export function securityReviews(body) {
+// The code-review twin (#2401): same shape, "Code review: no blocking findings".
+// No gate reads it yet; attest writes it and this parser proves it round-trips.
+export const CODE_REVIEW_LINE =
+  /^Code review: no blocking findings \(([^(),\n]+),[ \t]*([0-9a-f]{40})(?:;[^()\n]*)?\)\.?[ \t]*\r?$/gimu;
+
+function visibleReviews(body, pattern) {
   const visible = String(body ?? "").replace(HTML_COMMENT, "").replace(CODE_FENCE, "");
-  return [...visible.matchAll(SECURITY_REVIEW_LINE)].map((match) => ({
+  return [...visible.matchAll(pattern)].map((match) => ({
     reviewer: match[1].trim(),
     sha: match[2].toLowerCase(),
   }));
+}
+
+/** Every well-formed review line in the visible body: { reviewer, sha }. */
+export function securityReviews(body) {
+  return visibleReviews(body, SECURITY_REVIEW_LINE);
+}
+
+/** Every well-formed "Code review:" line in the visible body. */
+export function codeReviews(body) {
+  return visibleReviews(body, CODE_REVIEW_LINE);
 }
 
 /** The head sha named by the last well-formed review line, or null. */
