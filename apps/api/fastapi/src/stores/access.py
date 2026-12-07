@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.auth.policy import has_permission
-from src.hr.models import Department, EmploymentRecord, EmploymentStatus
 from src.hr.organisations import permitted_departments
+from src.staff.models import Department, EmploymentRecord, EmploymentStatus
 
 from .exceptions import StoresPermissionError
 

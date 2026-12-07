@@ -27,17 +27,17 @@ from src.exceptions import AppException
 from src.hr import employment_status as hr_employment_status
 from src.hr.leave import ledger
 from src.hr.leave.models import UNTRACKED_LEAVE_TYPES
-from src.hr.models import (
+from src.hr.organisations import (
+    department_for,
+    validate_service_facts,
+    validate_supervisor,
+)
+from src.staff.models import (
     Department,
     EmploymentRecord,
     EmploymentStatus,
     Grade,
     Organisation,
-)
-from src.hr.organisations import (
-    department_for,
-    validate_service_facts,
-    validate_supervisor,
 )
 from src.utils.datetime import utc_now
 

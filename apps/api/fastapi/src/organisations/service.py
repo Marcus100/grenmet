@@ -17,7 +17,6 @@ from src.audit import service as audit_service
 from src.auth.email_verification import require_verified_or_admin_activated
 from src.auth.models import User
 from src.exceptions import AppException
-from src.hr.models import Organisation as HrOrganisation
 from src.organisations import entitlements, grants
 from src.organisations.exceptions import (
     OrganisationAppNotEntitledError,
@@ -39,6 +38,7 @@ from src.organisations.models import (
     new_membership_id,
     new_organisation_id,
 )
+from src.staff.models import Organisation as HrOrganisation
 from src.ticketing import app_role as ticketing_app_role
 from src.utils.datetime import utc_now
 from src.utils.reserved_names import is_reserved

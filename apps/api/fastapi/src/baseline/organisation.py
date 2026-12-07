@@ -15,7 +15,7 @@ from src.baseline.schemas import OrganisationPreview as OrganisationPreview
 from src.baseline.schemas import PositionSpec as PositionSpec
 from src.baseline.schemas import UnitSpec as UnitSpec
 from src.exceptions import AppException
-from src.hr.models import Department, EmploymentRecord, Grade
+from src.staff.models import Department, EmploymentRecord, Grade
 
 CATALOGUE = OrganisationCatalogue.model_validate_json(
     Path(__file__).with_name("gaa-organisation.json").read_text()

@@ -102,7 +102,7 @@ async def eligible_user_ids_for_app(
         UserRoleLink,
     )
     from src.auth.policy import ACCOUNT_APP_ROLE, active_assignments_of
-    from src.hr.models import EmploymentRecord, live_employment_clause
+    from src.staff.models import EmploymentRecord, live_employment_clause
     from src.utils.timezones import local_today
 
     open_users = [
