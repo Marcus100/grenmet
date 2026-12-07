@@ -526,3 +526,32 @@ async def test_oversize_filename_is_rejected_before_storage(
             payload=_payload(user_id=user.id),
             upload=_upload(filename="x" * 256),
         )
+
+
+async def test_document_is_stored_with_no_transaction_open(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2842: the access checks only read, so their transaction ends before the put;
+    no connection is held while storage answers. The row goes in afterwards."""
+    from src.db_io import assert_no_open_transaction
+
+    stored: list[tuple[str, str]] = []
+
+    async def checking_store(*, key: str, upload: DocumentUpload) -> None:
+        assert_no_open_transaction(db_async)
+        stored.append((key, upload.filename))
+
+    monkeypatch.setattr(documents_service, "_store_object", checking_store)
+    user = await _uploader(db_async)
+
+    document = await create_document(
+        session=db_async,
+        current_user=user,
+        payload=_payload(user_id=user.id),
+        upload=_upload(),
+    )
+
+    assert stored == [(document.object_key, "certificate.pdf")]
+    listed, total = await list_documents(session=db_async, current_user=user)
+    assert total == 1
+    assert [row.id for row in listed] == [document.id]

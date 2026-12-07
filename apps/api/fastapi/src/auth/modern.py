@@ -208,7 +208,9 @@ async def revoke_security_session(
 async def account_email_code_start(
     *, request: Request, session: SessionDep, body: AccountEmailCodeStart
 ) -> Message:
-    await require_turnstile(request, body.turnstile_token, auth_turnstile_policy())
+    await require_turnstile(
+        request, body.turnstile_token, auth_turnstile_policy(), session=session
+    )
     return await app_service.account_email_code_start(
         session=session, body=body, client_ip=mail_limit_address(request)
     )

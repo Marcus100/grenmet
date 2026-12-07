@@ -275,14 +275,23 @@ async def test_a_failed_send_does_not_use_up_a_try(async_client, db_async, monke
     monkeypatch.setattr(totp_enrolment, "_send_enrolment_code", failing)
     for _ in range(totp_enrolment.ENROLMENT_CODES_PER_WINDOW + 1):
         assert (await async_client.post(SETUP, headers=headers)).status_code == 503
-    assert await _count(db_async, user, totp_enrolment.ENROLMENT_CODE_SENT) == 0
+    assert await _tries_used(db_async, user) == 0
+    # The undelivered code is deleted, so activation asks for a new set-up.
+    assert await enrolment_challenges(db_async) == []
 
     sent: list[str] = []
     monkeypatch.setattr(
         totp_enrolment, "_send_enrolment_code", lambda **kw: _record(sent, kw["code"])
     )
     assert (await async_client.post(SETUP, headers=headers)).status_code == 200
-    assert await _count(db_async, user, totp_enrolment.ENROLMENT_CODE_SENT) == 1
+    assert await _tries_used(db_async, user) == 1
+
+
+async def _tries_used(db, user) -> int:
+    """Codes counted less the ones a failed send gave back."""
+    return await _count(db, user, totp_enrolment.ENROLMENT_CODE_SENT) - await _count(
+        db, user, totp_enrolment.ENROLMENT_CODE_UNSENT
+    )
 
 
 async def _count(db, user, action: str) -> int:
@@ -369,10 +378,9 @@ async def test_parallel_setups_share_the_window_cap(
 ):
     """Issue #952: parallel setup calls for one account cannot all pass the count.
 
-    The send is slowed so a request that saw the lock released early would count
-    before the first request's ``enrol_code_sent`` row exists. The row lock is held
-    through the send, so the calls run one after another and exactly the window
-    cap of codes goes out."""
+    The send is slowed. Each try is counted under the row lock and committed before
+    its send (#2842), so a later call always sees the earlier tries and exactly the
+    window cap of codes goes out."""
     sent: list[str] = []
 
     async def slow_send(**kwargs: str) -> None:
@@ -396,19 +404,22 @@ async def test_parallel_setups_share_the_window_cap(
 async def test_a_hung_send_does_not_queue_other_setups(
     async_client, db_async, monkeypatch
 ):
-    """#952 review M1: while one setup holds the account lock through a hung mail
-    send, other setups give up after the lock wait with 429 instead of queuing (and
-    holding database connections). The first setup still finishes once the send
-    returns."""
+    """#952 review M1, #2842: a hung mail send holds no account lock and no
+    transaction, so other setups go ahead at once instead of queuing. The hung try
+    still counts toward the window cap, and it finishes once the send returns."""
     monkeypatch.setattr(totp_enrolment, "ENROLMENT_LOCK_WAIT", "200ms")
     entered = asyncio.Event()
     release = asyncio.Event()
+    calls = 0
 
-    async def hung_send(**_kwargs: str) -> None:
-        entered.set()
-        await release.wait()
+    async def first_send_hangs(**_kwargs: str) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            entered.set()
+            await release.wait()
 
-    monkeypatch.setattr(totp_enrolment, "_send_enrolment_code", hung_send)
+    monkeypatch.setattr(totp_enrolment, "_send_enrolment_code", first_send_hangs)
     user = await make_user(db_async, superuser=True)
     headers = await bearer(async_client, user)
     first = asyncio.create_task(async_client.post(SETUP, headers=headers))
@@ -420,8 +431,8 @@ async def test_a_hung_send_does_not_queue_other_setups(
     )
     elapsed = time.monotonic() - started
 
-    assert [response.status_code for response in others] == [429, 429, 429]
-    assert all("already in progress" in r.json()["detail"] for r in others)
+    # The hung try is counted, so two more fit in the window and the third is capped.
+    assert sorted(response.status_code for response in others) == [200, 200, 429]
     assert elapsed < 2.0
     release.set()
     assert (await first).status_code == 200
@@ -430,9 +441,8 @@ async def test_a_hung_send_does_not_queue_other_setups(
 async def test_busy_send_slots_bound_the_lock_hold_and_count_nothing(
     async_client, db_async, monkeypatch
 ):
-    """The code is sent under the account lock. When every send slot is taken (a
-    hung provider), the setup gives up after SEND_SLOT_WAIT_SECONDS with 503, so the
-    lock is not held for the provider's full timeout, and the try is not counted."""
+    """When every send slot is taken (a hung provider), the setup gives up after
+    SEND_SLOT_WAIT_SECONDS with 503 and the try is given back."""
     import anyio
 
     import src.email as email_module
@@ -454,7 +464,7 @@ async def test_busy_send_slots_bound_the_lock_hold_and_count_nothing(
     assert response.status_code == 503
     assert time.monotonic() - started < 2.0
     assert sent == []
-    assert await _count(db_async, user, totp_enrolment.ENROLMENT_CODE_SENT) == 0
+    assert await _tries_used(db_async, user) == 0
 
 
 async def test_old_codes_outside_the_window_do_not_count(async_client, db_async):
@@ -537,3 +547,29 @@ async def test_service_level_activation_needs_the_emailed_code_for_privileged(
         code=pyotp.TOTP(secret).now(),
         email_code=CODE,
     )
+
+
+async def test_the_code_is_mailed_with_no_transaction_open(db_async, monkeypatch):
+    """#2842: the try is committed (and the account lock released) before the mail
+    goes out, so no connection or lock is held while the provider answers."""
+    from src.database import async_session_factory
+    from src.db_io import assert_no_open_transaction
+
+    user = await make_user(db_async, superuser=True)
+    sent: list[str] = []
+
+    async with async_session_factory() as session:
+
+        async def checking_send(**kwargs: str) -> None:
+            assert_no_open_transaction(session)
+            sent.append(kwargs["code"])
+
+        monkeypatch.setattr(totp_enrolment, "_send_enrolment_code", checking_send)
+        signed_in = await session.get(type(user), user.id)
+        assert signed_in is not None
+        secret = await totp_enrolment.begin_totp_setup(session=session, user=signed_in)
+
+    assert secret
+    assert sent == [CODE]
+    assert await _tries_used(db_async, user) == 1
+    assert len(await enrolment_challenges(db_async)) == 1
