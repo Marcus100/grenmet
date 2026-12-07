@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { signInHeaderRules } from "./src/sign-in-headers";
 
 const nextConfig: NextConfig = {
   // Link hrefs are checked against the app's routes at build time.
@@ -21,9 +22,11 @@ const nextConfig: NextConfig = {
       environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
       isProduction: process.env.NODE_ENV === "production",
     });
-    return Promise.resolve(
-      headers.length > 0 ? [{ source: "/:path*", headers }] : []
-    );
+    return Promise.resolve([
+      // The invitation token travels in /signin?returnTo=: send no referrer.
+      ...signInHeaderRules,
+      ...(headers.length > 0 ? [{ source: "/:path*", headers }] : []),
+    ]);
   },
 };
 
