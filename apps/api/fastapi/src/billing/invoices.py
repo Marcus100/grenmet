@@ -20,6 +20,7 @@ from sqlalchemy.orm import selectinload
 
 from src.audit import service as audit_service
 from src.auth.models import User
+from src.db_io import end_transaction
 from src.exceptions import AppValidationError
 from src.organisations.models import PlatformOrganisation
 from src.storage.config import storage_settings
@@ -405,17 +406,34 @@ async def issue(
     transitions.move_invoice(invoice, "issue", at=utc_now())
     await session.flush()
 
+    # The number and the issued status commit together (a gapless number never
+    # outlives its issue), and the counter and invoice locks are released before the
+    # PDF is rendered and uploaded: S3 must not run under the year's counter lock
+    # (#2842). The object key is the invoice id, so the upload is idempotent.
     organisation = await session.get(
         PlatformOrganisation, invoice.customer.organisation_id
     )
     name = organisation.name if organisation else invoice.customer.organisation_id
-    data = await run_in_threadpool(pdf.render_invoice_pdf, document_for(invoice, name))
-    if storage_settings.enabled:
-        key = f"billing/invoices/{invoice.id}.pdf"
-        await run_in_threadpool(
-            storage_service.put_object, key, data, content_type="application/pdf"
+    document = document_for(invoice, name)
+    await end_transaction(session)
+    pdf_key: str | None = None
+    try:
+        data = await run_in_threadpool(pdf.render_invoice_pdf, document)
+        if storage_settings.enabled:
+            key = f"billing/invoices/{invoice_id}.pdf"
+            await run_in_threadpool(
+                storage_service.put_object, key, data, content_type="application/pdf"
+            )
+            pdf_key = key
+    except Exception:
+        # The invoice is issued and numbered; the mail offers another copy on request.
+        logger.exception(
+            "Invoice PDF could not be stored", extra={"invoice_id": str(invoice_id)}
         )
-        invoice.pdf_key = key
+    audit_service.set_actor(session, actor.id)
+    invoice = await _load(session, invoice_id, lock=True)
+    if pdf_key is not None:
+        invoice.pdf_key = pdf_key
     emails.queue_invoice_email(
         session,
         invoice=invoice,

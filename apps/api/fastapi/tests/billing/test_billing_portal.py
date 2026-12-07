@@ -482,9 +482,7 @@ def test_an_inactive_marked_configuration_is_skipped(
 def test_only_inactive_marked_configurations_make_a_new_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    state = _portal_client(
-        monkeypatch, existing=[_marked("bpc_off", 1, active=False)]
-    )
+    state = _portal_client(monkeypatch, existing=[_marked("bpc_off", 1, active=False)])
 
     _open_portal(_gateway())
 

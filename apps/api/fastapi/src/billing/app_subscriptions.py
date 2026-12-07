@@ -404,8 +404,21 @@ async def start_checkout(
             organisation_id=organisation_id,
             billing_email=str(user.email).lower(),
         )
-        session.add(customer)
-        await session.flush()
+        try:
+            # Added inside the savepoint: opening one flushes pending rows first, which
+            # would run the insert outside it and poison the whole transaction.
+            async with session.begin_nested():
+                session.add(customer)
+                await session.flush()
+        except IntegrityError:
+            # A concurrent first checkout for this organisation inserted the row
+            # first (unique on organisation_id, #2848): drop our insert and use theirs.
+            # The savepoint's rollback already detached the pending insert.
+            customer = await session.scalar(
+                select(Customer).where(Customer.organisation_id == organisation_id)
+            )
+            if customer is None:
+                raise
 
     subscription_id = uuid.uuid4()
     success_url, cancel_url = checkout_return_urls(organisation_slug)
