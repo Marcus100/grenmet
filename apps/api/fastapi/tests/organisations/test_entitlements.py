@@ -23,6 +23,14 @@ def test_catalogue_covers_apps_and_products() -> None:
         require_org_app("nope")
 
 
+def test_each_entitlement_is_offered_once() -> None:
+    """Bookings is both a registered app and a product; the admin App access
+    list showed it twice (#2817)."""
+    keys = [option.key for option in entitlements.options()]
+    assert len(keys) == len(set(keys))
+    assert keys.count("bookings") == 1
+
+
 @pytest.mark.parametrize(
     ("url", "app_key"), [(BOOKINGS, "bookings"), (REWARDS, "rewards")]
 )
