@@ -276,6 +276,7 @@ async def test_create_leave_request(
     assert resp.status_code == 201
 ```
 
+- Tests cannot reach the network: an autouse guard (`tests/network_guard.py`) allows only loopback, the database host and Redis, and fails with the host name otherwise. Mock the call; `@pytest.mark.allow_network` is for the rare exception.
 - Authenticate with real JWTs (`superuser_token_headers_async`, `normal_user_token_headers_async`); use `app.dependency_overrides` only for external services or forced error paths (see `TESTING.md`).
 - Use a real database (the `db_async` fixture hits the actual DB). Don't mock `AsyncSession`.
 - `tests/test_api_fuzz.py` (Schemathesis, marked `fuzz`; skipped by default, CI runs
