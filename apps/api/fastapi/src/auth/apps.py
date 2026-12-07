@@ -278,6 +278,20 @@ def _apps() -> dict[str, AppDefinition]:
         scope="app",
         max_session_hours=12,
     )
+    # Janitor (ADR-0079 decision 2, #2891): the cleaner's phone app, same rules as
+    # Salesbus. A contractor admin or a Barrels admin gives the janitor-member role.
+    janitor = AppDefinition(
+        key="janitor",
+        label="Janitor",
+        url=auth_settings.JANITOR_APP_URL.rstrip("/"),
+        self_signup=False,
+        default_role="janitor-member",
+        google_redirect_uri="",
+        methods=frozenset({"email_code"}),
+        client_secret="",
+        scope="app",
+        max_session_hours=12,
+    )
     sites = [
         AppDefinition(
             key=key,
@@ -347,6 +361,7 @@ def _apps() -> dict[str, AppDefinition]:
             ticketing,
             shopkeeper,
             salesbus,
+            janitor,
             *sites,
         )
     }

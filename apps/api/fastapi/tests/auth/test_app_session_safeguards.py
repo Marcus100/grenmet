@@ -403,7 +403,7 @@ def test_every_other_registered_app_defaults_to_the_unchanged_behaviour():
     no cap and no required authenticator. The control plane alone adds the enrolment
     rule for holders of its access key (ADR-0070), which a superuser already follows."""
     for app in apps.all_apps():
-        if app.key in {"ticketing", "shopkeeper", "salesbus"}:
+        if app.key in {"ticketing", "shopkeeper", "salesbus", "janitor"}:
             continue
         assert app.max_session_hours is None, app.key
         assert app.require_authenticator is False, app.key

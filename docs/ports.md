@@ -84,7 +84,7 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3042 | `@barrelsgd/web-health` (Barrels Health, ADR-0062) | Reserved (product, not built; the host and reserved-name move land with ADR-0062 build step 1) |
 | 3043 | `@barrelsgd/pwa-shopkeeper` (Shop Keeper PWA, `apps/pwa/shopkeeper`) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3060 | `@barrelsgd/web-gaa` (GAA corporate site) | Reserved (client) |
-| 3061 | `@barrelsgd/pwa-janitor` (Janitor PWA, `apps/pwa/janitor`, `janitor.barrels.gd/<org>`, ADR-0079) | Reserved (Barrels product) |
+| 3061 | `@barrelsgd/pwa-janitor` (Janitor PWA, `apps/pwa/janitor`, `janitor.barrels.gd/<org>`, ADR-0079) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3062 | `@barrelsgd/pwa-bus` (Bus PWA, `apps/pwa/bus`, `bus.barrels.gd/<org>`, ADR-0079) | Reserved (Barrels product) |
 | 3063 | `@barrelsgd/web-gms-pwa` (GMS PWA) | Reserved (client) |
 | 3064 | `@barrelsgd/pwa-printix` (Printix ticket scanner PWA, `apps/pwa/printix`) | Live at `scan.barrels.gd`. Filed as a client app; Printix is now a Barrels collaboration (ADR-0064), but the port stays because ports are never renumbered |
@@ -190,7 +190,7 @@ record pointing at Pages, overriding the DigitalOcean wildcard.
 | babydoll (`apps/web/babydoll`, dev port 3014; Babydoll Beauty Bar client site) | `babydollbeautybar.com` (client domain, its own Cloudflare zone) and `babydoll.barrels.gd` (explicit DNS record; overrides the DigitalOcean wildcard); one Pages project |
 | commit (`apps/web/commit`, dev port 3019; Barrels engineering blog) | `commit.barrels.gd` |
 
-The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are set up for Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`), but the projects are not created yet: settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages, as the `printix-scanner` project, at the address given in `apps/pwa/printix/AGENTS.md` (`scan.staging.barrels.gd` also answered 200 on 30 Nov 2026). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are set up for Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`), and so is Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`), but the projects are not created yet: settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
 ### Planned host changes and new hosts
 
@@ -215,7 +215,7 @@ the Status says so.
 | `developers.barrels.gd` | Developer portal | 3020 | Reserved; redirects to the homepage at the Cloudflare edge (302) |
 | `status.barrels.gd` | Status page | 3021 | Reserved; redirects to the homepage until built (#1657) |
 | `mail.barrels.gd` | Reserved mail name, no app | — | Reserved; redirects to the homepage (#1657) |
-| `janitor.barrels.gd` | GAA janitor PWA (owner decision 22 Nov 2026, #1656) | 3061 | Planned, not built; redirects to the homepage at the Cloudflare edge (302) until it launches and joins the redirect rule's allowlist (#1657) |
+| `janitor.barrels.gd` | Janitor: the cleaners' app (ADR-0079), a Barrels product for any cleaning organisation, browser-only, `apps/pwa/janitor`; the organisation is a path (`janitor.barrels.gd/<org>`) | 3061 | Built and ready for Cloudflare Pages; not live. Production and staging (`janitor.staging.barrels.gd`) redirect to the homepage at the Cloudflare edge (302) until the owner creates the Pages projects, custom domains and allowlist entries (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2891) |
 
 ### Host classes and rules
 

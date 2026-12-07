@@ -29,5 +29,7 @@ DOMAIN = Domain(
             "Grant buildings to supervisors; act on every building",
         ),
         PermissionDef("janitorial.work", "Record cleaning work in the janitor app"),
+        # Sign-in to apps/pwa/janitor (ADR-0079, #2891); held through janitor-member.
+        PermissionDef("app.janitor.access", "Sign in to the Janitor app"),
     ),
 )

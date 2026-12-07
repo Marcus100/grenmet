@@ -36,6 +36,10 @@
       "binding": "global",
       "description": "Sign in to the GMS Dashboard"
     },
+    "app.janitor.access": {
+      "binding": "global",
+      "description": "Sign in to the Janitor app"
+    },
     "app.mbia.access": {
       "binding": "global",
       "description": "Sign in to the Grenada Airports Authority website"
@@ -1130,6 +1134,12 @@
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
+      ]
+    },
+    "janitor-member": {
+      "description": "Janitor app member: sign in to the Janitor app; janitorial roles are separate",
+      "keys": [
+        "app.janitor.access"
       ]
     },
     "janitorial-cleaner": {
