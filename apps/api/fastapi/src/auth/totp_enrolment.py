@@ -85,7 +85,13 @@ async def begin_totp_setup(
     tries of the ones before them (issue #952). That commit comes before the send, so
     no lock or connection is held while the mail provider answers (#2842). A failed
     send then gives the try back and deletes the code it could not deliver
-    (``_give_back_unsent_code``)."""
+    (``_give_back_unsent_code``).
+
+    The inactive ``totp_secret`` and the ``enrol_code_sent`` row commit together
+    before the send. A failed send keeps the inactive secret, which is harmless:
+    activation needs the emailed code, and that code is gone. A crash, or an error
+    other than ``AppException``, after the commit keeps the try counted, which fails
+    safe (one try fewer, never one more)."""
     from src.auth import totp
     from src.auth.account_security import record_security
     from src.exceptions import AppException

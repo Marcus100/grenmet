@@ -187,9 +187,12 @@ async def test_connected_account_is_created_with_no_transaction_open(
     assert row.stripe_account_id == "acct_test_no_txn"
 
 
-async def _wait_for_a_blocked_statement(task: asyncio.Task[Any]) -> None:
-    """Return once a statement in this database waits on a lock (our insert waiting
-    on the winner's uncommitted key), or fail after five seconds."""
+async def _wait_for_a_blocked_statement(
+    task: asyncio.Task[Any], *, blocker_pid: int
+) -> None:
+    """Return once our customer insert waits on the winner's uncommitted key (a
+    backend blocked by ``blocker_pid``, running that insert), or fail after five
+    seconds. Lock waits of parallel tests never match."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + 5
     async with async_session_factory() as probe:
@@ -197,8 +200,10 @@ async def _wait_for_a_blocked_statement(task: asyncio.Task[Any]) -> None:
             waiting = await probe.scalar(
                 text(
                     "SELECT count(*) FROM pg_stat_activity "
-                    "WHERE datname = current_database() AND wait_event_type = 'Lock'"
-                )
+                    "WHERE :blocker = ANY(pg_blocking_pids(pid)) "
+                    "AND query ILIKE '%INSERT INTO billing.customer%'"
+                ),
+                {"blocker": blocker_pid},
             )
             await probe.rollback()
             if waiting:
@@ -226,11 +231,13 @@ async def test_losing_a_first_customer_insert_race_reuses_the_winners_row(
             Customer(organisation_id=org.id, billing_email="winner@example.test")
         )
         await winner.flush()
+        winner_pid = await winner.scalar(text("SELECT pg_backend_pid()"))
+        assert winner_pid is not None
         try:
             async with async_session_factory() as session:
                 gateway = TxnCheckingGateway(session)
                 checkout = asyncio.create_task(_checkout(session, gateway, user, org))
-                await _wait_for_a_blocked_statement(checkout)
+                await _wait_for_a_blocked_statement(checkout, blocker_pid=winner_pid)
                 await winner.commit()
                 await checkout
         finally:
