@@ -584,7 +584,9 @@ def cors_options(origins: list[str]) -> dict[str, Any]:
             ORGANISATION_HEADER,
             idempotency.HEADER_NAME,
         ],
-        "expose_headers": [REQUEST_ID_HEADER],
+        # Response headers a browser caller may read: the request ID, and the
+        # back-off on a 429 so the phone apps wait as long as the API asks.
+        "expose_headers": [REQUEST_ID_HEADER, "Retry-After"],
     }
 
 

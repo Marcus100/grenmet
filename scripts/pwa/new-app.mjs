@@ -183,7 +183,9 @@ function packageJson(plan) {
     type: "module",
     scripts: {
       dev: `${copy}next dev --turbopack --port ${plan.port}`,
-      build: `${copy}next build`,
+      // pwa-kit-pages-headers finishes the export for Cloudflare Pages: the
+      // build's API origin and the inline-script hashes in out/_headers.
+      build: `${copy}next build && pwa-kit-pages-headers`,
       lint: "biome lint .",
       "lint:fix": "biome lint --write .",
       format: "biome format --write .",
