@@ -33,7 +33,7 @@ from src.hr.organisations import (
     validate_supervisor,
 )
 from src.utils.datetime import utc_now
-from src.utils.phone import grenada_local_phone
+from src.utils.phone import grenada_local_phone, normalise_phone
 from src.utils.timezones import local_today
 
 from . import constants as hr_constants
@@ -569,9 +569,9 @@ async def _build_profile_response(
         identity=ProfileIdentityPublic(
             username=user.username,
             email=user.email,
-            # The Account number (#2732). A value kept as typed in the legacy column
-            # (no Account number yet) is shown when there is no Account number.
-            phone=user.contact_phone or profile.phone,
+            # The phone the person saved on the HR profile (#2732): free text kept in
+            # the legacy column is what they see; otherwise the Account number.
+            phone=profile.phone or user.contact_phone,
             avatar_url=avatar_url,
             status=UserStatus.ACTIVE if user.is_active else UserStatus.INACTIVE,
         ),
@@ -646,22 +646,31 @@ async def read_profile_for_user(
     )
 
 
-def _save_hr_phone(*, user: User, profile: UserProfile, phone: object) -> None:
-    """Save the HR phone (#2732). A recognised Grenadian form is the Account number.
+def _e164_or_none(text: str) -> str | None:
+    try:
+        return normalise_phone(text)
+    except ValueError:
+        return None
 
-    Anything else is kept as typed in the legacy ``user_profile.phone`` column, as
-    before this change, and the Account number is left alone. Blank removes both.
+
+def _save_hr_phone(*, user: User, profile: UserProfile, phone: object) -> None:
+    """Save the HR phone (#2732). Never raises.
+
+    A recognised Grenadian local form, or any valid E.164 number, is the Account
+    number: it goes to ``user.contact_phone`` and ``profile.phone`` is cleared. Any
+    other text is kept as typed in ``profile.phone`` and the Account number is left
+    alone (it may drive reminders). Blank clears both.
     """
-    if phone is None or (isinstance(phone, str) and not phone.strip()):
+    if not isinstance(phone, str) or not phone.strip():
         user.contact_phone = None
         profile.phone = None
         return
-    number = grenada_local_phone(phone) if isinstance(phone, str) else None
+    number = grenada_local_phone(phone) or _e164_or_none(phone)
     if number is not None:
         user.contact_phone = number
         profile.phone = None
         return
-    profile.phone = phone if isinstance(phone, str) else None
+    profile.phone = phone
 
 
 async def update_profile_details(

@@ -362,10 +362,12 @@ async def read_hr_profile_me(session: SessionDep, current_user: CurrentUser) -> 
     description=(
         "Update the current user's HR profile (identity, address, preferences). "
         "`profile.phone`: a Grenadian local form (for example 440 1234 or "
-        "+1 473 440 1234) is saved to the person's Barrels account number, the one "
-        "Account shows, and is normalised to E.164. Any other value is accepted and "
-        "kept as typed, not refused. Blank removes the number. `identity.phone` reads "
-        "the account number back. The GMS portal keeps sending `profile.phone`. #2732."
+        "+1 473 440 1234) or a valid E.164 number is saved to the person's Barrels "
+        "account number, the one Account shows, and is normalised to E.164. Any other "
+        "text is accepted and kept as typed, not refused, and is shown in place of the "
+        "account number until a number is saved. Blank removes the number. "
+        "`identity.phone` shows that value. The GMS portal keeps sending "
+        "`profile.phone`. #2732."
     ),
     responses={
         status.HTTP_200_OK: {"description": "Profile updated"},
