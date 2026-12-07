@@ -13,7 +13,7 @@ from src.baseline.department import GMS_DEPARTMENT_IDS, is_gms_department
 from src.baseline.models import BaselineAudit, ProductAccessPolicy, StaffCredential
 from src.baseline.schemas import ProductAccessInput, ProductAccessPublic
 from src.exceptions import AppException
-from src.hr.models import EmploymentRecord, Grade, live_employment_clause
+from src.staff.models import EmploymentRecord, Grade, live_employment_clause
 from src.utils import timezones
 
 logger = logging.getLogger(__name__)

@@ -2,9 +2,10 @@
 
 ## Status
 
-Proposed 7 Dec 2026 (issue #2914, part 2). Nothing here is built beyond what the
-"Evidence" section says exists. The owner decides the open questions at the end
-before the matching slice is built.
+Accepted 7 Dec 2026 (issue #2914, part 2). The owner accepted the record the
+same day and approved the recommended answers to the open questions at the end
+(question 2 was settled more strictly; see below). Nothing here is built beyond
+what the "Evidence" section says exists.
 
 Builds on:
 - [ADR-0077](0077-module-boundaries.md): module boundaries;
@@ -30,7 +31,7 @@ Proposed) as they are.
 
 ### Owner decisions after this draft (7 Dec 2026)
 
-These change the draft below and are folded in before it is accepted:
+These change the draft below; where the draft differs, they govern:
 
 - **Work accounts (#2925).** Staff get an account owned by their organisation,
   separate from any personal Barrels account, with an account switcher in every
@@ -53,7 +54,9 @@ The owner's intent (7 Dec 2026):
 - Roles and permissions follow modern best practice, belong to modules and are
   safe for a data-driven platform.
 - Apps have their own names, and one Barrels account signs a person into all of
-  them, the way one account works across a family of consumer apps.
+  them, the way one account works across a family of consumer apps. *Later on
+  7 Dec the owner replaced this with organisation-owned work accounts and an
+  account switcher (#2925, see Status).*
 
 The first real users are Grenada Airports Authority (GAA) staff and the Grenada
 Meteorological Service (GMS). GAA staff include duty managers, supervisors,
@@ -243,9 +246,14 @@ module and one helper, and no route skips a layer.
 
 ### 1. Authentication: one Barrels account
 
+This decision is superseded by the 7 Dec work-accounts decision (#2925) in the
+Status section: an account belongs to a person or to an organisation.
+
 - One account per person signs into every Barrels app (ADR-0016, ADR-0017,
   ADR-0059, ADR-0072). Apps have their own names; the account is shared.
-  *Matches today.*
+  *Matches today.* *Superseded by the work-accounts decision (#2925, see
+  Status): an account belongs to a person or to an organisation, and every app
+  has an account switcher.*
 - **Passkeys** (the WebAuthn standard) are added, first as a second step and
   then as a way to sign in without a password or code. *New.* This needs a
   Python dependency (open question 5).
@@ -509,6 +517,7 @@ Slices S0 to S9 below are the build steps; each is one pull request. Each is add
    admins, and Barrels staff. Frontline roles that touch only their own records
    sign in with a passkey or an emailed code. Small-business owners (Bookings,
    Events) are asked, not forced, until passkeys ship, and then required.
+   *Decided 7 Dec: as recommended.*
 2. **The superuser shortcut.** *Settled by the owner on 7 Dec: two superusers
    only (see Status).* Superusers today pass every global check.
    *Recommended:* keep it for Barrels platform administration. Remove it for
@@ -520,12 +529,19 @@ Slices S0 to S9 below are the build steps; each is one pull request. Each is add
    with a step-up and a record in their audit history. Barrels support may help
    from the admin console, recorded as Barrels staff. This gives clients back
    the self-service that ADR-0070 removed, inside safe limits.
+   *Decided 7 Dec: as recommended.* Each organisation's admins build job roles
+   only from Barrels templates, with a step-up and an audit record.
 4. **An access review nobody completes.**
    *Recommended:* remind the reviewer at 14 days, then escalate to the
    organisation owner and Barrels admin at 30 days. Nothing is removed
    automatically in the first year. Contractor grants already end on their own
    expiry.
+   *Decided 7 Dec: as recommended.*
 5. **Passkeys need a new Python library** (a maintained WebAuthn server
    library).
    *Recommended:* approve one, after a security review of the library, to ship
    passkeys in January 2027 before most GAA staff are enrolled.
+   *Decided 7 Dec: as recommended.* One maintained WebAuthn server library is
+   approved in principle. It is named and security-reviewed in the passkeys
+   issue before it is added; it is still a new Python dependency, so the
+   dependency PR itself needs that review.

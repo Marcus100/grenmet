@@ -1005,7 +1005,7 @@ the origin header is re-applied for each environment, and `hr` and
 
 Cloudflare wildcard A records point `*.barrels.gd` to the production droplet and
 `*.staging.barrels.gd` to the staging droplet (IPs: see the DigitalOcean dashboard). Staging has been behind the Cloudflare proxy since 1 Nov 2026 and production since 17 Nov 2026
-(`CLOUDFLARE_PROXY_ENABLED=true`); the origin firewall step is still to do.
+(`CLOUDFLARE_PROXY_ENABLED=true`); the origin firewall was applied on 18 Nov 2026 and checked from outside on 6 Dec 2026.
 Traefik obtains host certificates through the existing ACME challenge. See the
 [Cloudflare proxy runbook](operations/cloudflare-proxy.md).
 

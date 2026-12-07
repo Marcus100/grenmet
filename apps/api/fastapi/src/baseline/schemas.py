@@ -6,8 +6,8 @@ from typing import Literal
 from pydantic import Field
 
 from src.hr.leave.models import LeaveType
-from src.hr.models import EmploymentType
 from src.models import BaseModel, UtcDateTime
+from src.staff.models import EmploymentType
 
 
 class StaffCard(BaseModel):

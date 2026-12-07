@@ -1,15 +1,35 @@
 """What the hr module adds to the app (ADR-0031 manifest).
 
-Permission keys only for now (#2883): its routers, models and
-registrations are still wired in ``src/main.py`` and ``src/database.py``.
+Routers and permission keys so far (#2873): its models and registrations
+are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="hr",
+    mounts=(
+        Mount("hr.profile", "src.hr.routers.profile:router"),
+        Mount("hr.workflow", "src.hr.workflow.router:router"),
+        Mount("hr.roster", "src.hr.roster.router:router"),
+        Mount("hr.calendar", "src.hr.calendar.router:router"),
+        Mount("hr.timesheet", "src.hr.timesheet.router:router"),
+        Mount("hr.clock", "src.hr.attendance.clock_router:router"),
+        Mount("hr.attendance", "src.hr.attendance.router:router"),
+        Mount("hr.terminal", "src.hr.attendance.terminal_router:router"),
+        Mount("hr.payroll", "src.hr.payroll.router:router"),
+        Mount("hr.training", "src.hr.training.router:router"),
+        Mount("hr.signatures", "src.hr.signatures.router:router"),
+        Mount("hr.leave", "src.hr.leave.router:router"),
+        Mount("hr.absentee", "src.hr.absentee.router:router"),
+        Mount("hr.exchange", "src.hr.exchange.router:router"),
+        Mount("hr.dailystatus", "src.hr.dailystatus.router:router"),
+        Mount("hr.parking", "src.hr.parking.router:router"),
+        Mount("hr.documents", "src.hr.documents.router:router"),
+        Mount("hr.dashboard", "src.hr.dashboard.router:router"),
+    ),
     permissions=(
         # HR — employment & profile
         PermissionDef("hr.employment.manage", "Manage employment records"),

@@ -4,7 +4,9 @@
 // else. It never touches main, tags or production.
 //
 // Env: GH_TOKEN, GH_REPO, PROMOTE_STAGING_ENABLED, PROMOTE_STAGING_HOLD,
-//      IGNORE_ENABLED_SWITCH, RESPECT_HOLD, DRY_RUN, GITHUB_STEP_SUMMARY.
+//      IGNORE_ENABLED_SWITCH, RESPECT_HOLD, DRY_RUN, GITHUB_STEP_SUMMARY,
+//      PROMOTE_CI_WAIT_MINUTES (how long a slot waits for dev CI that is still
+//      running; default 25, 0 turns waiting off).
 
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
@@ -28,6 +30,29 @@ export function assertStagingOnly(base = BASE, head = HEAD) {
       `Refusing: this automation only promotes dev into staging (got ${head} -> ${base}).`
     );
   }
+}
+
+const PENDING_CI = /: (latest run still running|no run for this commit yet)$/u;
+export const CI_POLL_MS = 60_000;
+const DEFAULT_CI_WAIT_MINUTES = 25;
+
+/**
+ * True when every CI problem is a run that has not finished yet. A slot waits
+ * for these (#2849); a failed or cancelled run is never waited for.
+ */
+export function onlyPending(problems) {
+  return problems.length > 0 && problems.every((p) => PENDING_CI.test(p));
+}
+
+/** How long a slot waits for running dev CI, in milliseconds. */
+export function ciWaitMs(env) {
+  const raw = env.PROMOTE_CI_WAIT_MINUTES;
+  const minutes =
+    raw === undefined || raw === "" ? DEFAULT_CI_WAIT_MINUTES : Number(raw);
+  if (!Number.isFinite(minutes) || minutes < 0) {
+    return DEFAULT_CI_WAIT_MINUTES * 60_000;
+  }
+  return Math.min(minutes, 35) * 60_000;
 }
 
 /** Decides whether to run. The switch and hold are always honoured. */
@@ -185,7 +210,15 @@ function defaultGh(args, options = {}) {
 function defaultGit(args) {
   return execFileSync("git", args, { encoding: "utf8" }).trim();
 }
-export const deps = { gh: defaultGh, git: defaultGit };
+function defaultSleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+export const deps = {
+  gh: defaultGh,
+  git: defaultGit,
+  sleep: defaultSleep,
+  now: () => Date.now(),
+};
 const gh = (args, options) => deps.gh(args, options);
 const git = (args) => deps.git(args);
 const lines = (text) => (text ? text.split("\n") : []);
@@ -226,19 +259,32 @@ function devCiGreen(sha) {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** Returns { skip } or { sha, title, body, missing }. */
-function plan() {
+/**
+ * Returns { skip } or { sha, title, body, missing }. With waitForCi, a slot
+ * that finds dev CI still running polls until it finishes, following dev's
+ * head as merges land, for at most ciWaitMs (#2849). The promotion PR's head is
+ * the dev branch, so only dev's current head can be promoted and armed.
+ */
+function plan({ waitForCi = false } = {}) {
   git(["fetch", "--quiet", "origin", BASE, HEAD]);
   const range = `origin/${BASE}..origin/${HEAD}`;
-  const total = Number(git(["rev-list", "--count", range]));
-  if (total === 0) {
+  if (Number(git(["rev-list", "--count", range])) === 0) {
     return { skip: "dev is not ahead of staging." };
   }
-  const sha = git(["rev-parse", `origin/${HEAD}`]);
-  const ci = devCiGreen(sha);
-  if (ci.length > 0) {
-    return { skip: `dev CI is not green.\n- ${ci.join("\n- ")}` };
+  let sha = git(["rev-parse", `origin/${HEAD}`]);
+  let ci = devCiGreen(sha);
+  const deadline = deps.now() + (waitForCi ? ciWaitMs(process.env) : 0);
+  while (onlyPending(ci) && deps.now() < deadline) {
+    deps.sleep(CI_POLL_MS);
+    git(["fetch", "--quiet", "origin", HEAD]);
+    sha = git(["rev-parse", `origin/${HEAD}`]);
+    ci = devCiGreen(sha);
   }
+  if (ci.length > 0) {
+    const waited = waitForCi && onlyPending(ci) ? " after waiting" : "";
+    return { skip: `dev CI is not green${waited}.\n- ${ci.join("\n- ")}` };
+  }
+  const total = Number(git(["rev-list", "--count", range]));
   const pulls = pullNumbers(
     lines(git(["log", "--merges", "--format=%s", range]))
   ).map((number) =>
@@ -360,7 +406,7 @@ function main() {
       "PROMOTE_STAGING_TOKEN is missing. Add a fine-grained token as that repository secret (see docs/operations/staging-promotion-automation.md)."
     );
   }
-  const first = plan();
+  const first = plan({ waitForCi: true });
   if (first.skip) {
     summary(`Promotion skipped: ${first.skip}`);
     return;

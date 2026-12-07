@@ -23,7 +23,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import Permission, Role, RolePermissionLink, User
 from src.baseline.department import GMS_DEPARTMENT_IDS
-from src.hr.models import EmploymentRecord, EmploymentStatus
 from src.hr.roster.models import (
     ROSTER_VISIBLE_PERIOD_STATUSES,
     RosterAssignment,
@@ -31,6 +30,7 @@ from src.hr.roster.models import (
     ShiftCatalog,
     ShiftCategory,
 )
+from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.utils.timezones import GRENADA
 from src.wxwatch.config import wxwatch_settings
 

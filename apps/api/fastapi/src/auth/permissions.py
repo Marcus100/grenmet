@@ -496,7 +496,10 @@ def _granted(keys: Sequence[str], known: dict[str, Permission]) -> list[Permissi
 # A default role seeded while some of its keys' modules were switched off gets a
 # ``role-pending:<role>:<key>`` BaselineStep per missing key. Each later seed grants a
 # pending key once its module is back and then deletes the marker, so the role is
-# topped up exactly once and an owner's later removal sticks.
+# topped up exactly once and an owner's later removal sticks. A marker whose key never
+# returns (its module retired, or the key removed from its manifest) stays in
+# ``baseline_step`` for good; that is harmless: it grants nothing, and each seed only
+# skips it.
 _PENDING = "role-pending:"
 
 

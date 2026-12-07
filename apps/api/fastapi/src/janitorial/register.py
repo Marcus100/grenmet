@@ -1,15 +1,16 @@
 """What the janitorial module adds to the app (ADR-0031 manifest).
 
-Permission keys only for now (#2883): its routers, models and
-registrations are still wired in ``src/main.py`` and ``src/database.py``.
+Routers and permission keys so far (#2873): its models and registrations
+are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="janitorial",
+    mounts=(Mount("janitorial.janitorial", "src.janitorial.router:router"),),
     permissions=(
         # Janitorial — cleaning programme (admin portal, janitor app). Where a user
         # may act is further limited by building grants (src/janitorial/access.py).

@@ -509,6 +509,10 @@ target health. Uncertain incident creation is reconciled by a persisted episode 
 it is never blindly retried. `PROBE_MAINTENANCE` declares app-keyed UTC start/end
 windows (maximum 48 hours), suppressing incident changes during maintenance.
 
+The probe runner also runs the signed-in live API contract subset as
+`api-contract-*` targets once its account is configured; see
+[live contract checks](live-contract-checks.md).
+
 The probe runner retains its new journal for 14 days and sanitized monthly
 sample totals for at most 24 calendar months in the same atomic journal. No cleanup applies to old datasets. The owner installed the probe
 service through SSH; CI/CD adoption is prepared below. Worker settings and scheduled

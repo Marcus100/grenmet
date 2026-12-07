@@ -11,12 +11,12 @@ from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import get_password_hash
 from src.baseline.department import GMS_DEPARTMENT_IDS
 from src.baseline.models import ApprovalPolicy, BaselineStep, StaffCredential
-from src.hr.models import Department, EmploymentRecord, Grade
 from src.hr.workflow.models import (
     DEPARTMENT_WORKFLOW_TYPES,
     WorkflowStepTemplate,
     WorkflowTemplate,
 )
+from src.staff.models import Department, EmploymentRecord, Grade
 
 KEY = "gaa-gms-production-v1"
 

@@ -52,6 +52,7 @@ PLATFORM_MODULES: frozenset[str] = frozenset(
         "profile_images",
         "push",
         "rewards",
+        "staff",
         "storage",
         "subscriptions",
         "webhooks",
