@@ -3,9 +3,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from src.hr.models import Organisation
 from src.organisations import service as organisations_service
 from src.organisations import sites as organisations_sites
+from src.staff.models import Organisation
 
 GAA_ORGANISATION_ID = "gaa"
 GAA_ORGANISATION_NAME = "Grenada Airports Authority"

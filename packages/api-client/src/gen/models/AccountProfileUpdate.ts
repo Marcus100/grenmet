@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { Title } from "./Title.js";
+
 /**
  * @description The fields a person fills in after a quick sign-up. A field left out is not
  * changed; a blank or null ``phone`` removes the number. A one-word name is
@@ -12,6 +14,8 @@
 export type AccountProfileUpdate = {
   first_name?: string | null;
   last_name?: string | null;
+  title?: Title | null;
+  middle_name?: string | null;
   /**
    * @description With the country code, e.g. +1 473 440 1234. Stored as E.164.
    */

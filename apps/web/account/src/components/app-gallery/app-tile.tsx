@@ -28,6 +28,16 @@ export const SHELF_GRID =
 export type ShelfKind = "yours" | "more";
 
 /**
+ * Under More apps, on the page and its loading frame: the barrels.gd store
+ * lists every Barrels app, including ones this page does not offer (owner,
+ * 7 Dec 2026).
+ */
+export const STORE_LINK = {
+  href: "https://barrels.gd",
+  label: "See every Barrels app at barrels.gd",
+} as const;
+
+/**
  * Every tile of a shelf, and its placeholder while loading, is this tall.
  * "Your apps" (132 px): 4 px, the 48 px logo, 4 px, two 16 px name lines and
  * the 44 px options button. "More apps" (108 px): the same with a 16 px caption

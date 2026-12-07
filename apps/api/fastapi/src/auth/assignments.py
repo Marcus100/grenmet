@@ -66,8 +66,8 @@ async def create_user_role_assignment(
 ) -> UserRoleAssignment:
     """Create an assignment. ``commit=False`` flushes only, so the caller can add
     its own audit row and commit once."""
-    from src.hr.models import EmploymentRecord, Organisation
     from src.hr.organisations import department_for
+    from src.staff.models import EmploymentRecord, Organisation
 
     data = assignment_in.model_dump()
     employment = await session.scalar(
@@ -259,8 +259,8 @@ async def get_user_role_assignments(
 async def require_assignment_management(
     session: AsyncSession, actor: User, assignment: UserRoleAssignment
 ) -> None:
-    from src.hr.models import EmploymentRecord
     from src.hr.organisations import require_organisation_permission
+    from src.staff.models import EmploymentRecord
 
     department_id = (
         assignment.department_id
@@ -309,7 +309,7 @@ async def delegation_authority(
 
     from src.auth.delegation import ordinary_role, permission_keys
     from src.auth.policy import _active_assignments
-    from src.hr.models import EmploymentRecord, live_employment_clause
+    from src.staff.models import EmploymentRecord, live_employment_clause
     from src.utils.timezones import local_today
 
     if actor.id == assignment.user_id:

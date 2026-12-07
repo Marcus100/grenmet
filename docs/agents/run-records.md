@@ -8,12 +8,13 @@ Every agent run, from Claude Code or Codex, leaves one structured comment so the
 factory can be measured instead of guessed at. `scripts/agents/run-record.mjs`
 builds and validates the comment; `scripts/agents/run-report.mjs` reads them.
 
-## Three kinds of record
+## Four kinds of record
 
 | Kind | Posted by | When | Key fields |
 | --- | --- | --- | --- |
-| `run` | the agent | at the end of every task | `agent`, `model`, `task`, `outcome`, `verify`, `retries`, `wall_minutes`, `tier`, `friction`; optional `pr`, `benchmark`, `session`, `input_tokens`, `output_tokens`, `total_tokens` |
+| `run` | the agent | at the end of every task | `agent`, `model`, `task`, `outcome`, `verify`, `retries`, `wall_minutes`, `tier`, `friction`; optional `pr`, `benchmark`, `session`, `effort`, `input_tokens`, `output_tokens`, `total_tokens` |
 | `review` | you | when you merge or close an agent PR | `pr`, `accepted`, `review_minutes` |
+| `pr` | `land-flow.mjs`, after the merge | `pr`, `head`, `ci_rounds`, `review_rounds`, `wall_seconds`, `browser_check`; optional `roles` (role, model, effort, tokens) |
 | `usage` | you | once a week | `agent`, `week` (like `2026-W42`), `percent` of the plan allowance used |
 
 `outcome` is `success`, `flawed` (shipped but needed rework or left gaps), `blocked`
@@ -57,6 +58,26 @@ node scripts/agents/run-record.mjs --kind usage --agent codex --week 2026-W42 --
 ```
 
 Never put secrets, client data or issue text in a record: it is a public comment.
+
+## The PR record and the weekly report
+
+After a successful merge `scripts/agents/land-flow.mjs` posts one `pr` record on
+the PR (or updates the one it already posted): head, CI rounds, review rounds,
+wall time, and `browser_check` (yes when the UI smoke comment from CI exists and
+ran). Pass `--tokens-file <json>` to add tokens and model per role; the
+orchestrator writes it, as a list or an object keyed by role:
+
+```json
+{ "builder": { "model": "claude-sonnet-5-5", "effort": "high", "total_tokens": 120000 } }
+```
+
+No file, or an invalid one, means "not recorded": the field is left out, never
+zero. `node scripts/agents/factory-week.mjs [--since YYYY-MM-DD] [--write]`
+reads merged PRs' records and reverts and prints merged PRs, tokens per merged
+PR (and how many had none), first-pass review rate, CI rounds, revert rate and
+browser-check share; `--write` saves it to `docs/agents/factory-reports/<week>.md`.
+`browser_check` is `true` only when the UI smoke run's head is the merged head, `false` when there is no smoke run, and `"unknown"` when it cannot be tied to the head. Review rounds and run records count only `--trust <login,...>` authors (default: the repository owner and the signed-in `gh` account); the report prints how many records were skipped. Reverts match a merged PR by its own number, exact title or merge commit, so the revert rate is a floor. `scripts/agents/` is
+owner-merge.
 
 ## Reading the numbers
 

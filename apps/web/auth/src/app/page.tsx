@@ -84,6 +84,8 @@ function signedOutNotice(
   return null;
 }
 
+const BARRELS_ACCOUNT_LABEL = "Barrels account";
+
 /**
  * "Sign in or create an account", for the app when one is named. An app the
  * sign-in page has no name for (Bookings) is named from the app registry, and
@@ -96,9 +98,11 @@ async function codeFirstHeading(
   const label =
     directoryLabel ??
     (handoffApp ? await fetchAppLabel(handoffApp, APP_LABEL_TIMEOUT_MS) : null);
-  return label
-    ? `Sign in or create an account for ${label}`
-    : "Sign in or create an account";
+  if (!label) return "Sign in or create an account";
+  // The account itself is not an app you make an account "for" (#2797).
+  if (label.trim().toLowerCase() === BARRELS_ACCOUNT_LABEL.toLowerCase())
+    return "Sign in or create a Barrels account";
+  return `Sign in or create an account for ${label}`;
 }
 
 /**

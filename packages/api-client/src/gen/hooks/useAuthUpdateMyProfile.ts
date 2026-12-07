@@ -52,7 +52,7 @@ export function authUpdateMyProfileMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Save the signed-in person's own first name, last name and phone number. A field left out is not changed. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. Accepts an account token or the account app's session.
+ * @description Save the signed-in person's own title, first name, middle name, last name and phone number. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. Accepts an account token or the account app's session.
  * @summary Update my profile
  * {@link /api/v1/auth/users/me/profile}
  */

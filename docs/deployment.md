@@ -667,6 +667,7 @@ Settings the four projects share (`<app>` is `shopkeeper` or `salesbus`):
 | Variables | `NODE_VERSION` = `24` and `NEXT_PUBLIC_API_URL` from the table above, in the project's Production environment. Nothing else and no secret: the app id is fixed in the code, and sign-in is the API's emailed code, so there is no auth origin to set |
 | pnpm | Read from `packageManager` in the root `package.json` (pnpm 12.18.0), as for the docs and Elections projects, which set no pnpm variable. If a build log shows another version, add `PNPM_VERSION` = `12.18.0` |
 | Preview deployments | None, so pull requests and other branches never build |
+| Production branch check | In each production project (`barrels-shopkeeper`, `barrels-salesbus`), confirm in Settings > Builds that the production branch is `main` and that preview deployments are off for every branch, before the host goes live. The build step also refuses any branch but `main` and `staging` (`pwa-kit-pages-headers`), so a preview build fails instead of deploying |
 | Build watch paths | `apps/pwa/<app>/**`, `packages/pwa-kit/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
 
 How a build gets its environment:
@@ -889,12 +890,12 @@ the end of this section after a host change.
 | Adminer database browser | 8080 | None (staging profile only) | https://adminer.staging.barrels.gd | Barrels | DigitalOcean | Staging 401 (basic auth); `adminer.barrels.gd` answers 302 to the homepage from the `unused-host` router |
 | Barrels HR (`apps/web/hr`), scaffolded | 3016 | https://hr.barrels.gd (not deployed) | https://hr.staging.barrels.gd (not deployed) | Barrels | DigitalOcean, planned | 302 to barrels.gd (Cloudflare rule) on production and staging; the old 403 is [resolved](#hrbarrelsgd-403-resolved) |
 | Shopkeeping, reserved | 3008 | https://shop.barrels.gd (planned) | https://shop.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
-| Bus app or PWA (3038 sector product or 3062 GAA bus PWA) | — | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | To be decided (issue #1656) | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
+| Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
 | Status page, reserved | 3021 | https://status.barrels.gd (planned) | https://status.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
 | Reserved mail name, no app | — | https://mail.barrels.gd (reserved) | https://mail.staging.barrels.gd (reserved) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd (not live) | https://shopkeeper.staging.barrels.gd (not live) | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`), ready, projects not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 302 to barrels.gd (Cloudflare rule) on production and staging, re-checked 5 Dec 2026 |
 | Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd (not live) | https://salesbus.staging.barrels.gd (not live) | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`), ready, projects not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 302 to barrels.gd (Cloudflare rule) on production and staging, re-checked 5 Dec 2026 |
-| Janitor PWA, not built | 3061 | https://janitor.barrels.gd (planned) | https://janitor.staging.barrels.gd (planned) | GAA (client) | Planned (a PWA) | 302 to barrels.gd (Cloudflare rule) on production and staging |
+| Janitor PWA (`apps/pwa/janitor`, ADR-0079), not built | 3061 | https://janitor.barrels.gd (planned) | https://janitor.staging.barrels.gd (planned) | Barrels | Planned (a PWA) | 302 to barrels.gd (Cloudflare rule) on production and staging |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
 | Any other `*.barrels.gd` or `*.staging.barrels.gd` name, including the retired ones | — | None | None | — | Cloudflare Redirect Rule in the `barrels.gd` zone, ahead of the DigitalOcean wildcard | 302 to barrels.gd (Cloudflare rule); only `/.well-known/` paths reach the origin |
 
@@ -908,7 +909,7 @@ Redirect Rule answers them with a 302 to `https://barrels.gd/` at the edge
 answered 403 (`hr`) or Cloudflare error 526 (the rest).
 Planned moves (owner decisions, 22 Nov 2026, issue #1656): the whole CAP module
 moves to `cap.barrels.gd`, salesbus to `salesbus.barrels.gd`, janitor to
-`janitor.barrels.gd` (a PWA) and bus to its own app or PWA. Domains held by
+`janitor.barrels.gd` (a PWA) and bus to its own app or PWA. ADR-0079 (7 Dec 2026) settles both: Janitor and Bus PWAs, Barrels products with the organisation in the path. Domains held by
 others, not controlled by Barrels yet: `weather.gd` (timed out on 30 Nov 2026)
 and `gaa.gd` (answers 200 from a host Barrels does not run).
 
@@ -1013,7 +1014,7 @@ the origin header is re-applied for each environment, and `hr` and
 
 Cloudflare wildcard A records point `*.barrels.gd` to the production droplet and
 `*.staging.barrels.gd` to the staging droplet (IPs: see the DigitalOcean dashboard). Staging has been behind the Cloudflare proxy since 1 Nov 2026 and production since 17 Nov 2026
-(`CLOUDFLARE_PROXY_ENABLED=true`); the origin firewall step is still to do.
+(`CLOUDFLARE_PROXY_ENABLED=true`); the origin firewall was applied on 18 Nov 2026 and checked from outside on 6 Dec 2026.
 Traefik obtains host certificates through the existing ACME challenge. See the
 [Cloudflare proxy runbook](operations/cloudflare-proxy.md).
 

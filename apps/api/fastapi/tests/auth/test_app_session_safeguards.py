@@ -403,7 +403,7 @@ def test_every_other_registered_app_defaults_to_the_unchanged_behaviour():
     no cap and no required authenticator. The control plane alone adds the enrolment
     rule for holders of its access key (ADR-0070), which a superuser already follows."""
     for app in apps.all_apps():
-        if app.key in {"printix", "shopkeeper", "salesbus"}:
+        if app.key in {"ticketing", "shopkeeper", "salesbus"}:
             continue
         assert app.max_session_hours is None, app.key
         assert app.require_authenticator is False, app.key
@@ -419,7 +419,7 @@ def test_shopkeeper_has_the_session_cap_and_email_code_only():
 
 
 def test_printix_has_the_three_safeguards_switched_on():
-    printix = apps.get_app("printix")
+    printix = apps.get_app("ticketing")
     assert printix.max_session_hours == 12
     assert printix.require_authenticator is True
     assert printix.privileged_members is True
@@ -701,7 +701,7 @@ async def test_a_new_address_is_refused_before_an_account_exists_and_the_code_is
 
 # --- Printix switch-on (max_session_hours=12, require_authenticator, privileged_members)
 
-PRINTIX_BASE = "/api/v1/auth/apps/printix"
+TICKETING_BASE = "/api/v1/auth/apps/ticketing"
 
 
 async def grant_role(db, user, role_name: str) -> None:
@@ -711,11 +711,11 @@ async def grant_role(db, user, role_name: str) -> None:
 
 
 async def printix_code_sign_in(client, email: str, totp_code: str | None = None):
-    await client.post(f"{PRINTIX_BASE}/email-code/start", json={"email": email})
+    await client.post(f"{TICKETING_BASE}/email-code/start", json={"email": email})
     body: dict[str, str] = {"email": email, "code": CODE}
     if totp_code is not None:
         body["totp_code"] = totp_code
-    return await client.post(f"{PRINTIX_BASE}/email-code/verify", json=body)
+    return await client.post(f"{TICKETING_BASE}/email-code/verify", json=body)
 
 
 @pytest.mark.usefixtures("roles")
@@ -723,7 +723,7 @@ async def test_printix_sessions_are_capped_at_twelve_hours(
     async_client, db_async, clock
 ):
     user = await make_user(db_async)
-    await grant_role(db_async, user, "printix-member")
+    await grant_role(db_async, user, "ticketing-member")
     secret = await enrol_authenticator(db_async, user)
     signed_in = clock["at"]
 
@@ -733,7 +733,7 @@ async def test_printix_sessions_are_capped_at_twelve_hours(
 
     assert response.status_code == 200, response.text
     row = await stored(db_async, response.json()["session_token"])
-    assert row.app_name == "printix"
+    assert row.app_name == "ticketing"
     assert row.signed_in_at == signed_in
     assert row.expires_at == signed_in + timedelta(hours=12)
 
@@ -743,7 +743,7 @@ async def test_a_printix_member_without_an_authenticator_cannot_sign_in(
     async_client, db_async
 ):
     user = await make_user(db_async)
-    await grant_role(db_async, user, "printix-member")
+    await grant_role(db_async, user, "ticketing-member")
 
     refused = await printix_code_sign_in(async_client, user.email)
 
@@ -765,9 +765,9 @@ async def test_a_printix_member_follows_the_privileged_enrolment_rules(
 ):
     sent = await _capture_enrolment_codes(monkeypatch)
     user = await make_user(db_async)
-    await grant_role(db_async, user, "printix-member")
+    await grant_role(db_async, user, "ticketing-member")
     old, _ = await service.create_session(
-        session=db_async, user=user, app_name="printix"
+        session=db_async, user=user, app_name="ticketing"
     )
 
     # Sign-in enforcement is unchanged for this holder; enrolment treats them as privileged.

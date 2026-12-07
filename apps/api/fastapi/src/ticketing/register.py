@@ -1,0 +1,51 @@
+"""What the printix domain adds to the app (ADR-0031 manifest).
+
+Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
+"""
+
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+
+DOMAIN = Domain(
+    name="ticketing",
+    mounts=(
+        Mount("ticketing.admin", "src.ticketing.admin_router:router"),
+        Mount("ticketing.scanner", "src.ticketing.scanner_router:router"),
+        Mount("ticketing.org", "src.ticketing.org_router:router"),
+        Mount("ticketing.me", "src.ticketing.me_router:router"),
+    ),
+    schemas=("printix",),
+    model_modules=("src.ticketing.models",),
+    registrations=("src.ticketing.audit",),
+    jobs=(
+        # Nightly scan-log retention (ADR-0060): 90 days after an event closes.
+        WorkerJob(
+            "src.ticketing.jobs:purge_scan_log", cron={"hour": {3}, "minute": {40}}
+        ),
+    ),
+    permissions=(
+        # Printix ticket registry (ADR-0060). Only superusers with two-step sign-in
+        # reach the routes; a role holding this key does not reach them.
+        PermissionDef(
+            "ticketing.manage",
+            "Printix ticket registry: events, ticket import, gate pairings (superuser with two-step sign-in only)",
+        ),
+        # Printix organiser access (ADR-0060 amendment). The app key lets a person sign
+        # in to the Printix app; the two organisation keys are held per organisation.
+        PermissionDef("app.ticketing.access", "Sign in to Printix"),
+        PermissionDef(
+            "ticketing.events.manage",
+            "Printix: set up events, import tickets, void and restore tickets, close events and read them",
+            binding="organisation",
+        ),
+        PermissionDef(
+            "ticketing.gates.manage",
+            "Printix: make, list and cancel gate QR codes and read the live summary",
+            binding="organisation",
+        ),
+        PermissionDef(
+            "ticketing.team.manage",
+            "Give organisation members Printix roles you hold yourself",
+            binding="organisation",
+        ),
+    ),
+)

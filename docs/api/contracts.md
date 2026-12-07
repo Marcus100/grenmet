@@ -1380,8 +1380,8 @@ thing again: it notices the worker being down, not one job failing.
 ## Phone app error intake (monitoring, 30 Nov 2026, #1703)
 
 `POST /api/v1/monitoring/public/client-errors` (`monitoringReportClientError`) is the
-public, anonymous, cookie-less intake for errors the phone apps catch (Printix first).
-Body is strict JSON (`extra` refused): `app` (`printix`), `area` (short code), `error_class`
+public, anonymous, cookie-less intake for errors the phone apps catch (Printix first; `events-scanner` from #2851).
+Body is strict JSON (`extra` refused): `app` (`ClientErrorApp`: `printix` or `events-scanner`), `area` (short code), `error_class`
 (class name), optional `digest` (hex) and `release`, `occurred_at` (within the last 24 h,
 not in the future), `count` (1 to 50 coalesced repeats). Over 2 KB is 413, a broken rule
 is 422 with no echo, 30 a minute and 300 an hour per address is 429 (the shared
@@ -3495,10 +3495,10 @@ Public links (#1623): `PATCH /events/manage/organiser` also takes `website_url` 
 
 | Call | Behaviour |
 | --- | --- |
-| `GET /auth/users/me/profile` | `{email, first_name, last_name, name_is_placeholder, phone}`. `name_is_placeholder` is true while the first name is blank, or is the stand-in a nameless sign-up stores (the part of the email before the @, compared without case) with no last name; any other first name counts as a name, with or without a last name. `phone` is the contact number in E.164, or null |
-| `PATCH /auth/users/me/profile` | Any of `first_name` (1 to 100 characters after trimming; 422 when empty or null), `last_name` (up to 100; blank or null stores an empty last name, so a one-word name is allowed) and `phone`; control and invisible characters are removed from names. A field left out is not changed; any other field is refused (422, `additionalProperties: false`). A value that is not text is a 422. `phone` is normalised to E.164 (spaces, dots, dashes and brackets removed, `00` read as `+`; 422 with a sentence for the person otherwise) and a blank or null value removes it. At most 10 a minute per account (429) |
+| `GET /auth/users/me/profile` | `{email, first_name, last_name, name_is_placeholder, phone, title, middle_name}`. `name_is_placeholder` is true while the first name is blank, or is the stand-in a nameless sign-up stores (the part of the email before the @, compared without case) with no last name; any other first name counts as a name, with or without a last name. `phone` is the contact number in E.164, or null |
+| `PATCH /auth/users/me/profile` | Any of `first_name` (1 to 100 characters after trimming; 422 when empty or null), `last_name` (up to 100; blank or null stores an empty last name, so a one-word name is allowed), `title` (`MR`, `MRS`, `MS`, `MISS` or `DR`, the HR profile's enum; other values 422; null clears it) and `middle_name` (up to 100 characters; blank or null clears it, #2732) and `phone`; control and invisible characters are removed from names. A field left out is not changed; any other field is refused (422, `additionalProperties: false`). A value that is not text is a 422. `phone` is normalised to E.164 (spaces, dots, dashes and brackets removed, `00` read as `+`; 422 with a sentence for the person otherwise) and a blank or null value removes it. At most 10 a minute per account (429) |
 
-`phone` is `user.contact_phone`: a contact detail the person typed. It is not unique (two accounts may hold the same number, so there is no conflict answer), never verified, and nothing is sent. It is separate from the sign-in number (`phone_e164`, `phone_verified_at`), which these routes never read or write. Account deletion clears it.
+`phone` is `user.contact_phone`, the one phone number of the person (#2732): `GET` and `PATCH /hr/profile/me` read and write the same value (`identity.phone`, and `profile.phone` on the PATCH, which the GMS portal keeps sending; a Grenadian local form such as `440 1234` or `473 440 1234`, or a valid E.164 number, is saved as E.164 to the account number; any other text is accepted and kept as typed in the legacy `user_profile.phone` (no new refusal; the 30-character limit is unchanged) and `identity.phone` shows it in place of the account number). `title` and `middle_name` are the user's own name fields, the same ones the HR profile reads. A contact detail the person typed. It is not unique (two accounts may hold the same number, so there is no conflict answer), never verified, and nothing is sent. It is separate from the sign-in number (`phone_e164`, `phone_verified_at`), which these routes never read or write. Account deletion clears it.
 
 ## Profile photos (#1303)
 
@@ -3557,12 +3557,14 @@ registry, or when another observation already holds the hour. A WIS2 file is
 never queued twice, so `resend` no longer repeats a queued or sent publish. The
 request and response shapes are unchanged; the optional request body is accepted and ignored.
 
-## Printix ticket registry (ADR-0060)
+## Ticketing: Barrels Events Scanner (ADR-0060, renamed #2851)
 
-Four route zones, all under `/api/v1/printix/`.
+Retired `/api/v1/printix/*` paths remain as hidden aliases (not in OpenAPI) that run the same handlers and answer with `Deprecation: true`, `Sunset: Wed, 30 Jun 2027 00:00:00 GMT` and a `Link` to the successor. They are removed in the schema-move cleanup (slice 7), after two releases and 14 days with no `/printix` traffic.
+
+Four route zones, all under `/api/v1/ticketing/`.
 
 - **`admin/*`** (superuser with an enrolled authenticator and an MFA session, plus
-  `printix.manage`): create and close events (`POST /events`, `POST /events/{id}/close`),
+  `ticketing.manage`): create and close events (`POST /events`, `POST /events/{id}/close`),
   the event summary (`GET /events/{id}/summary`), the ticket import
   (`POST /events/{id}/tickets/import`, multipart CSV with a `number` column and an
   optional `barcode` column; `dry_run` defaults to true and reports every problem with
@@ -3575,7 +3577,7 @@ Four route zones, all under `/api/v1/printix/`.
   (10 to 500 characters): `GET /organisations/{id}/members` lists active members with `access`
   (`none`, `gate_lead`, `organiser`), `full_access` (owner or admin) and `can_sign_in`, plus
   `entitled`; `PUT /organisations/{id}/members/{membership_id}/access` with `{access, reason}`
-  sets the member's Printix bundle and gives or removes the `printix-member` sign-in role in one
+  sets the member's Printix bundle and gives or removes the `ticketing-member` sign-in role in one
   transaction (removed only when no other Printix access remains, ending their Printix sessions;
   owners and admins take no bundle, any value gives them sign-in only and `none` is 409);
   `POST /organisations/{id}/members` with `{email|user_id, access, reason}` adds an existing
@@ -3584,7 +3586,7 @@ Four route zones, all under `/api/v1/printix/`.
   granter (`granted_by` NULL). Guide: `docs/operations/printix-onboarding.md`.
 - **`org/*`** (organiser access, ADR-0060 organiser amendment; ADR-0025 zone `org`): an
   organisation member signed in to the `printix` app, with `X-Barrels-Organisation` set,
-  holding `printix.events.manage` or `printix.gates.manage` (either admits a read), an enrolled
+  holding `ticketing.events.manage` or `ticketing.gates.manage` (either admits a read), an enrolled
   authenticator and a session that passed it (checked on every call, whatever
   `AUTH_PRIVILEGED_MFA_MODE` says). Read-only so far: `GET /org/events` (paginated, the
   organisation's events only, newest date first) and `GET /org/events/{id}/summary` (the admin
@@ -3592,12 +3594,12 @@ Four route zones, all under `/api/v1/printix/`.
   bypass: a superuser without membership is 404. A non-member is 404, a member without a key
   is 403, an account or other-app session is refused (403 and 401). The admin list
   Writes (slices 4 and 5, all with the authenticator step and a per-user limit of 30 a minute;
-  reads 120 a minute): `printix.events.manage` makes `POST /org/events` (the organisation is the
+  reads 120 a minute): `ticketing.events.manage` makes `POST /org/events` (the organisation is the
   caller's, never the body's), `POST /org/events/{id}/close`, `POST /org/events/{id}/tickets/import`
   (multipart CSV; `dry_run` defaults to true and writes nothing; the report carries
   `short_barcodes` (under 12 characters) and `barcode_equals_number`, for the offline warning),
   `GET /org/events/{id}/tickets`, and `POST /org/tickets/{id}/void` and `/unvoid`.
-  `printix.gates.manage` makes gate QR codes: `POST /org/events/{id}/pairings` (201, the `secret`
+  `ticketing.gates.manage` makes gate QR codes: `POST /org/events/{id}/pairings` (201, the `secret`
   once; expiry defaults to six hours after close; `allow_typed_numbers` defaults to false),
   `GET /org/events/{id}/pairings` (never a secret) and `POST /org/pairings/{id}/revoke`. A gate
   lead holds only the gate key. Every event, ticket and pairing is looked up through its event's
@@ -3612,7 +3614,7 @@ Four route zones, all under `/api/v1/printix/`.
   typed, offline) and `GET /org/events/{id}/scans/export` (`text/csv` stream of every scan,
   oldest first, printed numbers only, cells that start with `=`, `+`, `-` or `@` get a leading
   apostrophe, also after leading spaces; ends with the line `# end,<rows> rows` (a completeness check: the organiser screen verifies it and saves the file without it); read in batches of 5,000, each on a database session of its own that is closed before the batch is sent, so a slow download holds no connection (#2700); every scan in the log when the download began appears exactly once, and a scan logged meanwhile appears only if it sorts after the last row read; 60 s database timeout a batch and 600 s for the whole download, also when the client has stopped reading, after which the file is cut short with no end line; 413 above 200,000 scans; its own limit of 6 a minute and at most 2 downloads open at once per organiser, a third is 429; when Redis is down the cap is counted per API process instead of lifted).
-  Review fixes: only an organiser (`printix.events.manage`) may set `allow_typed_numbers`
+  Review fixes: only an organiser (`ticketing.events.manage`) may set `allow_typed_numbers`
   (a gate lead gets 403 with `PrintixTypedNumbersNotAllowed`); an event holds at most 20 active
   gate codes (a 409 when full; a revoked or expired code frees its place); a pairing create
   answers `Cache-Control: no-store`. An organiser-made event is dated at most a year ahead and
@@ -3626,14 +3628,14 @@ Four route zones, all under `/api/v1/printix/`.
   optional `organisation_id`. Either call refuses an organisation that is suspended or not
   entitled to `printix` with 422 (`PrintixOrganisationIneligible`); an unknown event is 404
   before any organisation is checked. Owners and admins of an entitled organisation hold both
-  organisation keys implicitly (ADR-0044), so with the `printix-member` role they can use these
-  routes. Bundle grants need `printix.team.manage` (owners and admins hold it). The event's
+  organisation keys implicitly (ADR-0044), so with the `ticketing-member` role they can use these
+  routes. Bundle grants need `ticketing.team.manage` (owners and admins hold it). The event's
   organisation foreign key has no `ON DELETE` rule: an organisation that owns events cannot be
   deleted until they are moved or cleared. A per-user rate limit is planned with the write slices.
 - **`me/*`** (a `printix` app session that passed the authenticator; no organisation header):
   `GET /me/organisations` lists the organisations where the person is an active member, the
-  organisation is entitled to `printix`, and they hold `printix.events.manage` or
-  `printix.gates.manage`. Each item has `id`, `name`, `can_manage_events` and `can_manage_gates`.
+  organisation is entitled to `printix`, and they hold `ticketing.events.manage` or
+  `ticketing.gates.manage`. Each item has `id`, `name`, `can_manage_events` and `can_manage_gates`.
   An empty list for non-members. Another app's token is 401; an account session or a session
   without the authenticator step is 403.
 - **`public/*`** (no account; `Authorization: Bearer <pairing secret>`, checked on every

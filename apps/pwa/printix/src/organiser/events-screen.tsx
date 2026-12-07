@@ -1,7 +1,7 @@
 import type {
-  PrintixEventPage,
-  PrintixEventPublic,
-  PrintixOrganiserOrganisation,
+  TicketingEventPage,
+  TicketingEventPublic,
+  TicketingOrganiserOrganisation,
 } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { roleLabel } from "@/organiser/choose-organisation";
@@ -19,14 +19,14 @@ import {
 
 type ListState =
   | { readonly kind: "loading" }
-  | { readonly kind: "list"; readonly page: PrintixEventPage }
+  | { readonly kind: "list"; readonly page: TicketingEventPage }
   | { readonly kind: "problem"; readonly problem: Problem };
 
 interface EventsScreenProps {
   /** Opens the create-event screen; shown to organisers only. */
   readonly onCreate: () => void;
-  readonly onOpen: (event: PrintixEventPublic) => void;
-  readonly organisation: PrintixOrganiserOrganisation;
+  readonly onOpen: (event: TicketingEventPublic) => void;
+  readonly organisation: TicketingOrganiserOrganisation;
   readonly session: OrganiserSession;
 }
 
@@ -133,8 +133,8 @@ function EventsPage({
   onNext,
   onPrevious,
 }: {
-  readonly page: PrintixEventPage;
-  readonly onOpen: (event: PrintixEventPublic) => void;
+  readonly page: TicketingEventPage;
+  readonly onOpen: (event: TicketingEventPublic) => void;
   readonly onNext: () => void;
   readonly onPrevious: () => void;
 }) {

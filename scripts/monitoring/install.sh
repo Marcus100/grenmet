@@ -12,11 +12,14 @@ fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
 getent passwd deploy >/dev/null
 release="/opt/grenmet/monitoring-releases/$GITHUB_SHA"
-install -d -m 0755 "$release/scripts/monitoring" "$release/packages/ui/src/lib"
+install -d -m 0755 "$release/scripts/monitoring" "$release/packages/ui/src/lib" "$release/apps/api/fastapi"
 install -d -m 0700 /etc/grenmet
 install -d -o deploy -g deploy -m 0700 /var/lib/grenmet-monitoring
 install -m 0644 "$root"/scripts/monitoring/*.py "$release/scripts/monitoring/"
 install -m 0644 "$root/packages/ui/src/lib/service-catalogue.json" "$release/packages/ui/src/lib/service-catalogue.json"
+# The live contract subset (#2927) checks replies against the deployed commit's contract.
+install -m 0644 "$root/scripts/monitoring/contract-checks.json" "$release/scripts/monitoring/contract-checks.json"
+install -m 0644 "$root/apps/api/fastapi/openapi.json" "$release/apps/api/fastapi/openapi.json"
 previous=$(readlink /opt/grenmet/monitoring-current || true)
 snapshot=$(mktemp -d /etc/grenmet/monitoring-rollback.XXXXXX)
 for file in /etc/grenmet/monitoring.conf /etc/systemd/system/probes.service /etc/systemd/system/probes.timer; do
@@ -52,7 +55,9 @@ for app, window in windows.items():
     if not start.tzinfo or not end.tzinfo or not timedelta(0) < end - start <= timedelta(hours=48):
         raise ValueError('Maintenance must be timezone-aware and at most 48 hours')
 with open('/etc/grenmet/monitoring.conf', 'a') as output:
-    for key in ('BETTERSTACK_API_TOKEN', 'PROBE_INCIDENTS_ENABLED', 'STAGING_PROBE_CREDENTIALS'):
+    for key in ('BETTERSTACK_API_TOKEN', 'PROBE_INCIDENTS_ENABLED', 'STAGING_PROBE_CREDENTIALS',
+                'CONTRACT_MEMBER_EMAIL', 'CONTRACT_MEMBER_PASSWORD',
+                'PROBE_ACCESS_CLIENT_ID', 'PROBE_ACCESS_CLIENT_SECRET'):
         value = os.environ.get(key, '')
         if any(char in value for char in '\n\r\x00'):
             raise ValueError('Invalid configuration value')

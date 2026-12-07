@@ -381,9 +381,9 @@ services:
       - "traefik.http.routers.traefik-dashboard-staging.service=api@internal"
       - "traefik.http.routers.traefik-dashboard-staging.middlewares=dashboard-auth-staging"
       - "traefik.http.middlewares.dashboard-auth-staging.basicauth.users=${USERNAME}:${HASHED_PASSWORD}"
-      # Global security headers. HSTS starts at 30 days (raise once proven);
+      # Global security headers. HSTS is one year (#2348);
       # SAMEORIGIN (not DENY) so apps can iframe their own pages (print previews).
-      - "traefik.http.middlewares.secure-headers-staging.headers.stsSeconds=2592000"
+      - "traefik.http.middlewares.secure-headers-staging.headers.stsSeconds=31536000"
       - "traefik.http.middlewares.secure-headers-staging.headers.stsIncludeSubdomains=true"
       - "traefik.http.middlewares.secure-headers-staging.headers.contentTypeNosniff=true"
       - "traefik.http.middlewares.secure-headers-staging.headers.customFrameOptionsValue=SAMEORIGIN"

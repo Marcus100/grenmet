@@ -40,7 +40,10 @@ async def send_contact_message(
     site_key = body.site.value
     site = await sites.resolve_public_site(session, site_key)
     await require_turnstile(
-        request, body.turnstile_token, site.turnstile if site else None
+        request,
+        body.turnstile_token,
+        site.turnstile if site else None,
+        session=session,
     )
     await service.submit_message(
         session=session, payload=body, site_key=site_key, site=site
@@ -72,7 +75,9 @@ async def send_site_contact_message(
     site = await sites.require_public_site(session, site_key)
     if not site.accepts_contact:
         raise PublicSiteNotFoundError()
-    await require_turnstile(request, body.turnstile_token, site.turnstile)
+    await require_turnstile(
+        request, body.turnstile_token, site.turnstile, session=session
+    )
     await service.submit_message(
         session=session, payload=body, site_key=site.key, site=site
     )
@@ -95,6 +100,6 @@ async def send_site_contact_message(
 async def send_data_request(
     *, request: Request, session: SessionDep, body: DataRequestCreate
 ) -> ContactMessageAccepted:
-    await require_turnstile(request, body.turnstile_token)
+    await require_turnstile(request, body.turnstile_token, session=session)
     await service.submit_data_request(session=session, payload=body)
     return ContactMessageAccepted(ok=True)

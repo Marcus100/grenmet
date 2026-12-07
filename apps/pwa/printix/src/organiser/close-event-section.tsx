@@ -1,4 +1,4 @@
-import type { PrintixOrganiserOrganisation } from "@barrelsgd/api-client";
+import type { TicketingOrganiserOrganisation } from "@barrelsgd/api-client";
 import { useRef, useState } from "react";
 import { type Problem, problemMessage } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
@@ -10,7 +10,7 @@ interface CloseEventSectionProps {
   readonly eventId: string;
   readonly onAnnounce: (text: string) => void;
   readonly onClosed: () => void;
-  readonly organisation: PrintixOrganiserOrganisation;
+  readonly organisation: TicketingOrganiserOrganisation;
   readonly session: OrganiserSession;
 }
 

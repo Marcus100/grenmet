@@ -1,0 +1,24 @@
+"""What the wxproducts module adds to the app (ADR-0031 manifest).
+
+Routers and permission keys so far (#2873): its models and registrations
+are still wired in ``src/database.py``.
+Import paths only: ``src.database`` reads this file (see
+``src/domain_manifest.py``).
+"""
+
+from src.domain_manifest import Domain, Mount, PermissionDef
+
+DOMAIN = Domain(
+    name="wxproducts",
+    mounts=(Mount("wxproducts.wxproducts", "src.wxproducts.router:router"),),
+    # The source of aerodrome reports for other modules (#2888).
+    registrations=("src.wxproducts.aerodrome_reports",),
+    permissions=(
+        # GMS tropical systems: renaming, linking, merging, closing or reopening a
+        # tracked system (owner decision 29 Nov 2026). Separate from outlook access.
+        PermissionDef(
+            "wxproducts.systems.manage",
+            "Rename, link NHC identifiers, merge, close or reopen a tracked tropical system (outlook access alone does not allow it)",
+        ),
+    ),
+)

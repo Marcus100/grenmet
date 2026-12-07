@@ -133,8 +133,12 @@ INVENTORY: dict[str, Decision] = {
     ),
     "src/events/models.py:Order.status": _EVENTS,
     "src/events/models.py:Ticket.status": _EVENTS,
-    "src/printix/models.py:PrintixEvent.status": _table("src/printix/transitions.py"),
-    "src/printix/models.py:PrintixTicket.status": _table("src/printix/transitions.py"),
+    "src/ticketing/models.py:TicketingEvent.status": _table(
+        "src/ticketing/transitions.py"
+    ),
+    "src/ticketing/models.py:TicketingTicket.status": _table(
+        "src/ticketing/transitions.py"
+    ),
     "src/incidents/models.py:Incident.status": _table("src/incidents/transitions.py"),
     "src/cases/models.py:Case.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseAction.status": _table("src/cases/transitions.py"),
@@ -146,7 +150,7 @@ INVENTORY: dict[str, Decision] = {
     "src/hr/dailystatus/models.py:StatusReport.status": _HR_REQUEST,
     "src/hr/exchange/models.py:ShiftSwapRequest.status": _HR_REQUEST,
     "src/hr/leave/models.py:LeaveRequest.status": _HR_REQUEST,
-    "src/hr/models.py:EmploymentRecord.status": _switch(
+    "src/staff/models.py:EmploymentRecord.status": _switch(
         "HR sets active, inactive or terminated in any order; "
         "hr/employment_status.py makes the change and ends the roles with it "
         "(hr/service.py then re-applies the same value with the rest of the form)"

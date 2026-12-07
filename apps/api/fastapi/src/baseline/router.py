@@ -27,8 +27,8 @@ from src.baseline.schemas import (
     StaffSetup,
 )
 from src.dependencies import ConsoleStepUp, CurrentUser, SessionDep, TokenDep
-from src.hr.models import Department, Grade
 from src.models import ApiError, Message
+from src.staff.models import Department, Grade
 
 router = APIRouter(
     prefix="/hr",

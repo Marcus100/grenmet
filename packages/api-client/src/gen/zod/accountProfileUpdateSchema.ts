@@ -4,11 +4,14 @@
  */
 
 import * as z from "zod";
+import { titleSchema } from "./titleSchema.js";
 
 export const accountProfileUpdateSchema = z
   .strictObject({
     first_name: z.union([z.string().max(100), z.null()]).optional(),
     last_name: z.union([z.string().max(100), z.null()]).optional(),
+    title: z.union([titleSchema, z.null()]).optional(),
+    middle_name: z.union([z.string().max(100), z.null()]).optional(),
     phone: z
       .union([z.string().max(40), z.null()])
       .optional()

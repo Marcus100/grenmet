@@ -345,6 +345,10 @@ async def update_account_profile(
         user.first_name = profile_in.first_name
     if "last_name" in fields and profile_in.last_name is not None:
         user.last_name = profile_in.last_name
+    if "title" in fields:
+        user.title = profile_in.title
+    if "middle_name" in fields:
+        user.middle_name = profile_in.middle_name
     if "phone" in fields:
         user.contact_phone = profile_in.phone
     session.add(user)
@@ -482,7 +486,7 @@ async def require_no_live_employment(session: AsyncSession, user: User) -> None:
     14 Nov 2026), whatever its status: a record with no end date, or an end date today
     or later, blocks. Only a record whose end date has passed lets the person delete
     their account. HR ends the employment first."""
-    from src.hr.models import EmploymentRecord
+    from src.staff.models import EmploymentRecord
     from src.utils.timezones import local_today
 
     live = await session.scalar(
@@ -512,7 +516,8 @@ async def _clear_hr_personal_details(
 
     Core statements, not ORM changes: the HR audit tracks these tables, and an ORM
     change would store the old phone number or birth date in the audit trail."""
-    from src.hr.models import EmploymentRecord, UserAddress, UserProfile
+    from src.hr.models import UserAddress, UserProfile
+    from src.staff.models import EmploymentRecord
 
     employed_before = (
         await session.scalar(
@@ -588,7 +593,8 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.title = None
     user.phone_e164 = None
     user.phone_verified_at = None
-    user.contact_phone = None
+    # contact_phone is cleared with a Core statement in delete_user (an ORM change here
+    # would write the old number into the account_contact audit history).
     user.email_verified_at = None
     user.email_verification_required = False
     user.password_setup_pending = False
@@ -637,9 +643,9 @@ async def delete_user(
     from src.notifications import address_log
     from src.notifications.models import Notification, NotificationPreference
     from src.organisations import grants as organisation_grants
-    from src.printix import app_role as printix_app_role
     from src.profile_images import service as profile_images
     from src.rewards import service as rewards_service
+    from src.ticketing import app_role as ticketing_app_role
 
     # The account lock is first (#1523): every path that creates or reactivates a
     # membership for this person takes it before its roster lock, so after it is held
@@ -677,6 +683,8 @@ async def delete_user(
     # The username and the names still held stay unavailable to everyone for 90 days,
     # as keyed hashes that do not point at this account (#2685).
     await usernames.hold_for_deleted_account(session, user=user, now=now)
+    # The audit rows of its username changes keep the names too: redact them (#2692).
+    await usernames.redact_audit_names(session, user_id=user_id)
     # A migration's log of this account's earlier name (#2680, #2693) names it too.
     await session.execute(
         delete(UsernameRename).where(UsernameRename.user_id == user_id)
@@ -696,8 +704,8 @@ async def delete_user(
     await _end_access_links(session, user_id, now)
     # Who holds Printix access in those organisations now: the deletion ends grants
     # the account issued, which can end a recipient's last access (#1564).
-    printix_holders: dict[str, set[uuid.UUID]] = {
-        organisation_id: await printix_app_role.holders_of(session, organisation_id)
+    ticketing_holders: dict[str, set[uuid.UUID]] = {
+        organisation_id: await ticketing_app_role.holders_of(session, organisation_id)
         for organisation_id in locked_organisations
     }
     # A self-created Bookings business whose last owner this is closes online booking
@@ -712,8 +720,8 @@ async def delete_user(
     await organisation_grants.end_grants_of_deleted_account(
         session, user_id=user_id, actor_id=actor_id
     )
-    for organisation_id, before in printix_holders.items():
-        await printix_app_role.release_lost(
+    for organisation_id, before in ticketing_holders.items():
+        await ticketing_app_role.release_lost(
             session, organisation_id, before - {user_id}
         )
     await _clear_hr_personal_details(session, user_id, now)
@@ -760,6 +768,11 @@ async def delete_user(
     )
     await session.execute(
         delete(NotificationPreference).where(NotificationPreference.user_id == user_id)
+    )
+    # Core statement, not an ORM change: the HR audit tracks the User row's contact
+    # number, and an ORM change would store the old number in the audit trail.
+    await session.execute(
+        update(User).where(User.id == user_id).values(contact_phone=None)
     )
     _anonymise_fields(user, token, now)
     # An anonymised superuser's open invitations must not outlive them (ADR-0059).

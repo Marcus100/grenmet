@@ -3,14 +3,15 @@
 // screen shows it. The server never sends a barcode; none is read here either.
 
 import {
-  type PrintixEventAnalytics,
-  type PrintixScanPage,
-  printixExportOrgScans,
-  printixListOrgScans,
-  printixListOrgScansResponseSchema,
-  printixOrgEventAnalytics,
-  printixOrgEventAnalyticsResponseSchema,
+  type TicketingEventAnalytics,
+  type TicketingScanPage,
+  ticketingExportOrgScans,
+  ticketingListOrgScans,
+  ticketingListOrgScansResponseSchema,
+  ticketingOrgEventAnalytics,
+  ticketingOrgEventAnalyticsResponseSchema,
 } from "@barrelsgd/api-client";
+import { idleTimeoutTransport } from "@/organiser/download-transport";
 import { failed, type Outcome } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
 import { settle } from "@/organiser/write-api";
@@ -19,13 +20,11 @@ import { settle } from "@/organiser/write-api";
 export const RECENT_SCANS = 20;
 
 const REQUEST_TIMEOUT_MS = 20_000;
-/** The list is long, so a download gets more time than a read. */
-const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 /** Everything the live dashboard shows, from two reads taken together. */
 export interface Dashboard {
-  readonly analytics: PrintixEventAnalytics;
-  readonly scans: PrintixScanPage;
+  readonly analytics: TicketingEventAnalytics;
+  readonly scans: TicketingScanPage;
 }
 
 function organisationHeader(organisationId: string): Record<string, string> {
@@ -36,17 +35,17 @@ export function readAnalytics(
   session: OrganiserSession,
   organisationId: string,
   eventId: string
-): Promise<Outcome<PrintixEventAnalytics>> {
+): Promise<Outcome<TicketingEventAnalytics>> {
   return settle(
     session,
     "organiser-analytics",
     () =>
-      printixOrgEventAnalytics({
+      ticketingOrgEventAnalytics({
         path: { event_id: eventId },
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
-    printixOrgEventAnalyticsResponseSchema
+    ticketingOrgEventAnalyticsResponseSchema
   );
 }
 
@@ -54,18 +53,18 @@ export function readRecentScans(
   session: OrganiserSession,
   organisationId: string,
   eventId: string
-): Promise<Outcome<PrintixScanPage>> {
+): Promise<Outcome<TicketingScanPage>> {
   return settle(
     session,
     "organiser-recent-scans",
     () =>
-      printixListOrgScans({
+      ticketingListOrgScans({
         path: { event_id: eventId },
         query: { page: 1, size: RECENT_SCANS },
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
-    printixListOrgScansResponseSchema
+    ticketingListOrgScansResponseSchema
   );
 }
 
@@ -148,10 +147,11 @@ export async function downloadScanList(
 ): Promise<Outcome<string>> {
   try {
     const text = await session.call(async () => {
-      const response = await printixExportOrgScans({
+      const response = await ticketingExportOrgScans({
         path: { event_id: eventId },
         headers: organisationHeader(organisationId),
-        signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+        // Times out on silence, not on length: see download-transport.ts.
+        transport: idleTimeoutTransport,
       });
       return response.data;
     });

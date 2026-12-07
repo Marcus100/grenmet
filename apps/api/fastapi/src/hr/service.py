@@ -33,6 +33,7 @@ from src.hr.organisations import (
     validate_supervisor,
 )
 from src.utils.datetime import utc_now
+from src.utils.phone import grenada_local_phone, normalise_phone
 from src.utils.timezones import local_today
 
 from . import constants as hr_constants
@@ -568,7 +569,9 @@ async def _build_profile_response(
         identity=ProfileIdentityPublic(
             username=user.username,
             email=user.email,
-            phone=profile.phone,
+            # The phone the person saved on the HR profile (#2732): free text kept in
+            # the legacy column is what they see; otherwise the Account number.
+            phone=profile.phone or user.contact_phone,
             avatar_url=avatar_url,
             status=UserStatus.ACTIVE if user.is_active else UserStatus.INACTIVE,
         ),
@@ -643,6 +646,33 @@ async def read_profile_for_user(
     )
 
 
+def _e164_or_none(text: str) -> str | None:
+    try:
+        return normalise_phone(text)
+    except ValueError:
+        return None
+
+
+def _save_hr_phone(*, user: User, profile: UserProfile, phone: object) -> None:
+    """Save the HR phone (#2732). Never raises.
+
+    A recognised Grenadian local form, or any valid E.164 number, is the Account
+    number: it goes to ``user.contact_phone`` and ``profile.phone`` is cleared. Any
+    other text is kept as typed in ``profile.phone`` and the Account number is left
+    alone (it may drive reminders). Blank clears both.
+    """
+    if not isinstance(phone, str) or not phone.strip():
+        user.contact_phone = None
+        profile.phone = None
+        return
+    number = grenada_local_phone(phone) or _e164_or_none(phone)
+    if number is not None:
+        user.contact_phone = number
+        profile.phone = None
+        return
+    profile.phone = phone
+
+
 async def update_profile_details(
     *,
     session: AsyncSession,
@@ -650,11 +680,21 @@ async def update_profile_details(
     profile_data: dict[str, object],
 ) -> UserProfile:
     profile = await _get_or_create_profile(session=session, user=user)
+    if "phone" in profile_data:
+        _save_hr_phone(user=user, profile=profile, phone=profile_data["phone"])
+        session.add(user)
     safe_profile_data = {
         key: value
         for key, value in profile_data.items()
         if key
-        not in {"title", "first_name", "middle_name", "last_name", "display_name"}
+        not in {
+            "title",
+            "first_name",
+            "middle_name",
+            "last_name",
+            "display_name",
+            "phone",
+        }
     }
     for key, value in safe_profile_data.items():
         setattr(profile, key, value)

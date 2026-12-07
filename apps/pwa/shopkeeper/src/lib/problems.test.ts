@@ -2,7 +2,12 @@
 
 import { ERROR_REPORT_EVENT } from "@barrelsgd/pwa-kit/lib/report-error";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { invalidResponse, problemMessage, problemOf } from "@/lib/problems";
+import {
+  invalidResponse,
+  problemMessage,
+  problemOf,
+  voidProblemMessage,
+} from "@/lib/problems";
 
 function httpError(status: number, retryAfter?: string): Error {
   const error = new Error("http");
@@ -82,6 +87,20 @@ describe("problemMessage", () => {
     expect(
       problemMessage({ kind: "rate-limited", retryAfterSeconds: 45 })
     ).toBe("Too many tries. Try again in 45 seconds.");
+  });
+
+  it("words a conflict about a void as a void, not as an edited sale", () => {
+    expect(voidProblemMessage({ kind: "conflict" })).toContain("void");
+    expect(problemMessage({ kind: "conflict" })).not.toContain("void");
+    expect(voidProblemMessage({ kind: "forbidden" })).toBe(
+      problemMessage({ kind: "forbidden" })
+    );
+  });
+
+  it("says when the products have not loaded", () => {
+    expect(problemMessage({ kind: "catalogue-missing" })).toContain(
+      "Products have not loaded yet"
+    );
   });
 
   it("never shows a raw error", () => {

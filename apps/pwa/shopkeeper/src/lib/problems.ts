@@ -18,6 +18,7 @@ export type Problem =
   | { readonly kind: "conflict" }
   | { readonly kind: "unavailable" }
   | { readonly kind: "no-unit" }
+  | { readonly kind: "catalogue-missing" }
   | { readonly kind: "session-ended" }
   | { readonly kind: "no-signal" }
   | { readonly kind: "failed" };
@@ -160,6 +161,8 @@ export function problemMessage(problem: Problem): string {
       return "Something went wrong. Try again.";
     case "no-unit":
       return "This product has no unit set up, so it cannot be sold here. Ask the owner.";
+    case "catalogue-missing":
+      return "Products have not loaded yet, so this sale was not sent. Go back, wait for the products, then try again.";
     case "session-ended":
       return "Your Shop Keeper session has ended. Sign in again.";
     case "no-signal":
@@ -169,6 +172,14 @@ export function problemMessage(problem: Problem): string {
     default:
       return assertNever(problem);
   }
+}
+
+/** Like problemMessage, but a conflict is about a void here, not about a sale being edited. */
+export function voidProblemMessage(problem: Problem): string {
+  if (problem.kind === "conflict") {
+    return "The server refused this void: the sale may already be voided. Check the receipt.";
+  }
+  return problemMessage(problem);
 }
 
 function assertNever(value: never): never {

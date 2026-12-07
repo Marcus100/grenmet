@@ -1,6 +1,24 @@
+import {
+  type CspApp,
+  ENFORCED_APPS,
+  scriptNonceFromHeaders,
+} from "@barrelsgd/ui/lib/content-security-policy";
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { isPublicPath, proxy } from "@/proxy";
+
+// The proxy reads production from the typed env module; switch it per call.
+const mode = vi.hoisted(() => ({ nodeEnv: "test" }));
+vi.mock("@/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/env")>();
+  return {
+    ...original,
+    env: new Proxy(original.env, {
+      get: (target, key, receiver) =>
+        key === "NODE_ENV" ? mode.nodeEnv : Reflect.get(target, key, receiver),
+    }),
+  };
+});
 
 function request(path: string, cookie?: string) {
   const headers = new Headers();
@@ -43,5 +61,163 @@ describe("proxy", () => {
     expect(isPublicPath("/account-deletedx")).toBe(false);
     expect(isPublicPath("/delete-account")).toBe(false);
     expect(isPublicPath("/")).toBe(false);
+  });
+});
+
+const SCRIPT_NONCE = /'nonce-([A-Za-z0-9+/=]+)'/u;
+
+describe("proxy content security policy (nonce, #2348)", () => {
+  function production(path: string, cookie?: string) {
+    mode.nodeEnv = "production";
+    try {
+      return proxy(request(path, cookie));
+    } finally {
+      mode.nodeEnv = "test";
+    }
+  }
+
+  function scriptSrc(value: string | null): string {
+    return (
+      (value ?? "")
+        .split("; ")
+        .find((part) => part.startsWith("script-src ")) ?? ""
+    );
+  }
+
+  it("sets a fresh nonce per request and no unsafe-inline in script-src", () => {
+    const policyA = production("/", "account_session=abc").headers.get(
+      "content-security-policy"
+    );
+    const policyB = production("/", "account_session=abc").headers.get(
+      "content-security-policy"
+    );
+    const nonceA = SCRIPT_NONCE.exec(scriptSrc(policyA))?.[1];
+    const nonceB = SCRIPT_NONCE.exec(scriptSrc(policyB))?.[1];
+    expect(nonceA).toBeTruthy();
+    expect(nonceB).toBeTruthy();
+    expect(nonceA).not.toBe(nonceB);
+    expect(scriptSrc(policyA)).toContain("'strict-dynamic'");
+    expect(scriptSrc(policyA)).not.toContain("unsafe-inline");
+    expect(scriptSrc(policyA)).not.toContain("unsafe-eval");
+  });
+
+  it("forwards the same policy to Next on the request", () => {
+    for (const path of ["/signin", "/account-deleted"]) {
+      const response = production(path);
+      expect(response.status, path).toBe(200);
+      expect(
+        response.headers.get("x-middleware-request-content-security-policy"),
+        path
+      ).toBe(response.headers.get("content-security-policy"));
+    }
+  });
+
+  it("sends the policy on the signed-out redirect to sign-in", () => {
+    const response = production("/security");
+    expect(response.status).toBe(307);
+    expect(response.headers.get("content-security-policy")).toContain(
+      "'nonce-"
+    );
+  });
+
+  it("marks pages and the sign-in redirect no-transform (Cloudflare rewrites)", () => {
+    for (const response of [
+      production("/", "account_session=abc"),
+      production("/account-deleted"),
+      production("/security"),
+    ]) {
+      expect(response.headers.get("cache-control")).toContain("no-transform");
+    }
+  });
+
+  it("keeps the profile photo hosts allowed when enforcing", () => {
+    const policy =
+      production("/", "account_session=abc").headers.get(
+        "content-security-policy"
+      ) ?? "";
+    expect(policy).toContain("https://nyc3.digitaloceanspaces.com");
+  });
+
+  it("sends no policy outside production (Next dev needs eval)", () => {
+    const response = proxy(request("/", "account_session=abc"));
+    expect(response.headers.get("content-security-policy")).toBeNull();
+    expect(
+      response.headers.get("x-middleware-request-content-security-policy")
+    ).toBeNull();
+  });
+});
+
+// A client may send its own CSP request header. It must never reach Next or
+// decide the theme-script nonce, enforced or on the Report-Only rollback path.
+const SPOOFED_POLICY = "script-src 'nonce-c3Bvb2ZlZA==' 'unsafe-inline'";
+
+describe("proxy drops a client-sent CSP request header (#2348)", () => {
+  function spoofed() {
+    mode.nodeEnv = "production";
+    try {
+      return proxy(
+        new NextRequest("http://localhost:3018/", {
+          headers: {
+            cookie: "account_session=abc",
+            "content-security-policy": SPOOFED_POLICY,
+            "content-security-policy-report-only": SPOOFED_POLICY,
+          },
+        })
+      );
+    } finally {
+      mode.nodeEnv = "test";
+    }
+  }
+
+  /** The request headers Next will see, rebuilt from the proxy's response. */
+  function forwardedTo(response: Response): Headers {
+    const names = (
+      response.headers.get("x-middleware-override-headers") ?? ""
+    ).split(",");
+    const headers = new Headers();
+    for (const name of names.filter(Boolean)) {
+      const value = response.headers.get(`x-middleware-request-${name}`);
+      if (value !== null) {
+        headers.set(name, value);
+      }
+    }
+    return headers;
+  }
+
+  function expectOwnNonceOnly(response: Response) {
+    const forwarded = forwardedTo(response);
+    const sent =
+      response.headers.get("content-security-policy") ??
+      response.headers.get("content-security-policy-report-only") ??
+      "";
+    expect(JSON.stringify([...forwarded.entries()])).not.toContain(
+      "c3Bvb2ZlZA=="
+    );
+    const nonce = scriptNonceFromHeaders(forwarded);
+    expect(nonce).toBeTruthy();
+    expect(nonce).not.toBe("c3Bvb2ZlZA==");
+    expect(sent).toContain(`'nonce-${nonce}'`);
+  }
+
+  it("forwards only its own policy when enforced", () => {
+    expect(ENFORCED_APPS.has("account")).toBe(true);
+    const response = spoofed();
+    expectOwnNonceOnly(response);
+    expect(
+      forwardedTo(response).get("content-security-policy-report-only")
+    ).toBeNull();
+  });
+
+  it("forwards only its own Report-Only policy on the rollback path", () => {
+    const enforced = ENFORCED_APPS as Set<CspApp>;
+    enforced.delete("account");
+    try {
+      const response = spoofed();
+      expect(response.headers.get("content-security-policy")).toBeNull();
+      expect(forwardedTo(response).get("content-security-policy")).toBeNull();
+      expectOwnNonceOnly(response);
+    } finally {
+      enforced.add("account");
+    }
   });
 });

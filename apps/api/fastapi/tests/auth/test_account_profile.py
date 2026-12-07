@@ -12,6 +12,7 @@ from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.schemas import AccountProfileUpdate
 from src.auth.utils import create_access_token
+from src.config import settings
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
@@ -82,6 +83,8 @@ async def test_the_account_app_reads_and_saves_its_own_profile(
         "last_name": "Member",
         "name_is_placeholder": False,
         "phone": None,
+        "title": None,
+        "middle_name": None,
     }
 
     saved = await async_client.patch(
@@ -291,3 +294,69 @@ async def test_the_service_keeps_fields_that_were_not_sent(
         profile_in=AccountProfileUpdate(last_name="Mitchell"),
     )
     assert (updated.first_name, updated.last_name) == (first, "Mitchell")
+
+
+async def test_title_and_middle_name_save_and_read_back(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    headers = _headers(user)
+
+    saved = await async_client.patch(
+        URL, headers=headers, json={"title": "DR", "middle_name": "  Ann  "}
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["title"] == "DR"
+    assert saved.json()["middle_name"] == "Ann"
+    read = await async_client.get(URL, headers=headers)
+    assert read.json()["title"] == "DR"
+    assert read.json()["middle_name"] == "Ann"
+
+    cleared = await async_client.patch(
+        URL, headers=headers, json={"title": None, "middle_name": ""}
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["title"] is None
+    assert cleared.json()["middle_name"] is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"title": "PROF"},
+        {"title": "mr"},
+        {"middle_name": "M" * 101},
+        {"middle_name": 7},
+    ],
+)
+async def test_a_bad_title_or_middle_name_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, body: dict[str, object]
+) -> None:
+    user = await make_user(db_async)
+    user.title, user.middle_name = None, "Ann"
+    await db_async.commit()
+
+    refused = await async_client.patch(URL, headers=_headers(user), json=body)
+
+    assert refused.status_code == 422, refused.text
+    await db_async.refresh(user)
+    assert user.title is None
+    assert user.middle_name == "Ann"
+
+
+async def test_title_and_middle_name_are_the_hr_profile_names(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """One store: the HR profile reads the same title and middle name the account saves."""
+    user = await make_user(db_async)
+    await async_client.patch(
+        URL, headers=_headers(user), json={"title": "MS", "middle_name": "Jane"}
+    )
+
+    hr = await async_client.get(
+        f"{settings.API_V1_STR}/hr/profile/me", headers=_headers(user)
+    )
+
+    assert hr.status_code == 200, hr.text
+    assert hr.json()["profile"]["title"] == "MS"
+    assert hr.json()["profile"]["middle_name"] == "Jane"

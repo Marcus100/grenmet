@@ -1,6 +1,6 @@
 import {
-  type PrintixScanResult,
-  printixScanOutcome,
+  type TicketingScanResult,
+  ticketingScanOutcome,
 } from "@barrelsgd/api-client";
 import type { PairingProblem, ScanAnswer } from "@/lib/scan-api";
 
@@ -46,7 +46,7 @@ function verdict(
   return { pairingProblem: null, ...fields };
 }
 
-function admittedVerdict(result: PrintixScanResult): Verdict {
+function admittedVerdict(result: TicketingScanResult): Verdict {
   return verdict({
     tone: "admitted",
     title: "Admitted",
@@ -58,7 +58,7 @@ function admittedVerdict(result: PrintixScanResult): Verdict {
   });
 }
 
-function alreadyAdmittedVerdict(result: PrintixScanResult): Verdict {
+function alreadyAdmittedVerdict(result: TicketingScanResult): Verdict {
   const time = result.admitted_at ? formatTime(result.admitted_at) : null;
   const gate = result.admitted_gate?.trim() || null;
   let detail = "Already admitted. The time was not recorded.";
@@ -89,13 +89,16 @@ function unknownVerdict(source: Source): Verdict {
   });
 }
 
-function scanResultVerdict(result: PrintixScanResult, source: Source): Verdict {
+function scanResultVerdict(
+  result: TicketingScanResult,
+  source: Source
+): Verdict {
   switch (result.outcome) {
-    case printixScanOutcome.admitted:
+    case ticketingScanOutcome.admitted:
       return admittedVerdict(result);
-    case printixScanOutcome.already_admitted:
+    case ticketingScanOutcome.already_admitted:
       return alreadyAdmittedVerdict(result);
-    case printixScanOutcome.void:
+    case ticketingScanOutcome.void:
       return verdict({
         tone: "refused",
         title: "Void ticket",
@@ -103,9 +106,9 @@ function scanResultVerdict(result: PrintixScanResult, source: Source): Verdict {
         autoDismissMs: null,
         sound: "refused",
       });
-    case printixScanOutcome.unknown:
+    case ticketingScanOutcome.unknown:
       return unknownVerdict(source);
-    case printixScanOutcome.event_closed:
+    case ticketingScanOutcome.event_closed:
       return verdict({
         tone: "refused",
         title: "Event closed",

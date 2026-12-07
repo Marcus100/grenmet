@@ -12,13 +12,13 @@ from src.baseline.department import is_gms_department
 from src.baseline.models import ApprovalPolicy, BaselineAudit
 from src.baseline.schemas import CataloguePreview
 from src.exceptions import AppException
-from src.hr.models import Department, Grade
 from src.hr.workflow.models import (
     DEPARTMENT_WORKFLOW_TYPES,
     WorkflowStepTemplate,
     WorkflowTemplate,
     WorkflowType,
 )
+from src.staff.models import Department, Grade
 
 GRADE_SPECS = json.loads(Path(__file__).with_name("gms-grades.json").read_text())
 

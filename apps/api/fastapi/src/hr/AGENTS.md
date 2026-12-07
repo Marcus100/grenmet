@@ -1,6 +1,6 @@
 # hr domain — agent context
 
-**Owner:** GAA staff platform (piloted in GMS). Delivered by Barrels; GAA is the acceptance authority. Not a Barrels product.
+**Owner:** Barrels HR, a Barrels product (ADR-0079). GAA is its first customer and the acceptance authority for GAA use; GMS is the pilot department.
 
 ## Layout
 Sub-packages, each with its own `router.py`/`service.py`/`schemas.py`/`models.py`:
@@ -9,13 +9,15 @@ All tables live in the `hr` schema of the main database (main Alembic history).
 
 ## Invariants
 - **Approvals go through `workflow/`** (named approvers, ADR-0008). Do not add ad-hoc approval state to a form model.
+- **No safety data:** `hr` (and the `staff` directory) never imports `cases` or `incidents`. ICAO Annex 19 protects safety reports from use against the people who file them (ADR-0079 decision 9). `NEVER_IMPORTS` in `src/module_layers.py` holds the rule and `tests/test_module_boundaries.py` enforces it, with no allowlist.
 - **Organisation boundary:** records are scoped by organisation/department (`docs/hr/organisation-boundary.md`). Use `src.auth.policy.can_act_on_user…` for cross-user access; never trust a client-supplied user or department ID.
 - **Declared state machines.** Workflow instances (`workflow/transitions.py`, which also maps the request status they mirror), timesheets (`timesheet/transitions.py`), clock punches (`attendance/transitions.py`) and roster periods (`roster/transitions.py`: publish, close, the refusal messages and `EDITABLE`; `RosterPeriodPublic.allowed_actions` is computed from it and is what the duty roster screen reads) each have one declared table. Every status write goes through that module's `move_*` function. Roster periods that staff can see are `roster.models.ROSTER_VISIBLE_PERIOD_STATUSES`; do not copy the pair. Tests: `tests/hr/test_*transitions.py`, `tests/hr/test_roster_visible_statuses.py`.
 - **Change history:** models registered in `hr/audit.py` (`registry.track`) are audited automatically on flush. Register new HR models that hold personal or approval data; mark sensitive fields.
 - **Terminal punches (ADR-0040):** `attendance/terminal_service.py` imports a fingerprint or fob export. Only the device user ID and the punch time are stored, never biometric data. Every write is made as the employee through `save_attendance` (the phone-punch path), and only after the HR actor passes `timesheet.submit.proxy` and `can_act_on_user` for that employee; otherwise the punch is REFUSED and nothing is written. A refusal does not stop the upload, and REFUSED punches are decided again by reprocess. Departures use the midpoint between the open shift's end and the next rostered start; arrivals must not be nearer the end, and wait while an earlier punch of the same device is UNMAPPED or PENDING (never NO_SHIFT, which would chain). One scan at a seamless handover opens the next shift and leaves the earlier record open for HR. Re-runs are idempotent by (department, normalised terminal label, device ID, punch time). Each punch is its own transaction (save_attendance commits). Parser: `terminal_parser.py`; tests `tests/hr/test_terminal_*.py`.
 - **Self-read:** `GET /hr/me/employment` returns only the caller's own live employment and leave balances for one organisation. It takes no user ID and has no superuser shortcut (`docs/api/contracts.md`). `GET /hr/leave-requests/me?organisation_id=` follows the same rule for own leave requests.
 - **Notifications:** HR events are declared in `hr/notifications.py` and sent via `src.notifications.service.notify` inside the same transaction.
-- Permission keys (`roster.*`, `timesheet.*`, `leave.*`, `calendar.*`, …) live in `src/auth/permissions.py`.
+- **One phone number (#2732):** `user.contact_phone` (the Account number) is the only stored number that Account and reminders use. `PATCH /hr/profile/me` (`profile.phone`) saves a Grenadian local form or a valid E.164 number there and clears `user_profile.phone`. Any other text is kept as typed in `user_profile.phone` and the Account number is left alone; nothing is refused. `identity.phone` shows `user_profile.phone` when set, else the Account number. Logic: `hr/service._save_hr_phone`, `utils/phone.grenada_local_phone`. Tests: `tests/hr/routers/test_contact_phone.py`.
+- Permission keys (`roster.*`, `timesheet.*`, `leave.*`, `calendar.*`, …) are declared in `src/hr/register.py`; default roles stay in `src/auth/permissions.py`.
 
 ## Adding a form module
 Follow `docs/hr/adding-a-form-module.md`; map paper forms with `docs/hr/forms-inventory.md`.

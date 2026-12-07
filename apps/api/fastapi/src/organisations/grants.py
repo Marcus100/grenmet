@@ -50,7 +50,7 @@ from src.organisations.models import (
     OrganisationApp,
     new_grant_id,
 )
-from src.printix import app_role as printix_app_role
+from src.ticketing import app_role as ticketing_app_role
 from src.utils.datetime import utc_now
 
 if TYPE_CHECKING:
@@ -61,9 +61,10 @@ logger = logging.getLogger(__name__)
 
 #: Every organisation key a product owns: bound keys minus API-key scope aliases.
 #: Scope aliases (``bookings.read`` ...) are bounded by the creator of an API key
-#: (ADR-0029), not by a member's roles.
+#: (ADR-0029), not by a member's roles. Both sets are declared ones, so a
+#: switched-off product's scopes never count as member grants (#2883).
 _PRODUCT_KEYS: frozenset[str] = frozenset(
-    ORGANISATION_BOUND_KEYS - set(api_key_scopes.all_scopes())
+    ORGANISATION_BOUND_KEYS - set(api_key_scopes.declared_scopes())
 )
 
 
@@ -528,7 +529,7 @@ async def revoke_grant_detailed(
     refused: the revoker's membership is re-read after the roster lock."""
     audit_service.set_actor(session, context.user.id)
     await lock_roster(session, context.organisation_id)
-    printix_holders = await printix_app_role.holders_of(
+    ticketing_holders = await ticketing_app_role.holders_of(
         session, context.organisation_id
     )
     revoker = await session.get(
@@ -601,7 +602,7 @@ async def revoke_grant_detailed(
         await session.flush()
     # A revoked Printix bundle (or one that fell with it) may be someone's last
     # Printix access: the sign-in role goes with it (#1564).
-    await printix_app_role.release_lost(session, organisation_id, printix_holders)
+    await ticketing_app_role.release_lost(session, organisation_id, ticketing_holders)
     logger.info(
         "organisation grant revoked",
         extra={"organisation_id": organisation_id, "cascaded": len(victims)},
