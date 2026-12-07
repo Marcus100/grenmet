@@ -9,13 +9,16 @@ storage call is isolated behind ``_store_object`` so a future switch to
 presigned uploads is a change to this module alone.
 """
 
+import asyncio
 import logging
 import mimetypes
 import uuid
 from datetime import date
 
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -36,7 +39,7 @@ from src.hr.exceptions import (
     HRValidationError,
 )
 from src.hr.models import EmploymentRecord
-from src.storage.service import storage_service
+from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils.datetime import utc_now
 
 from .access import LAUNCH_CATEGORIES, SUPERVISOR_CATEGORIES, resolve_access
@@ -124,6 +127,60 @@ async def _store_object(*, key: str, upload: DocumentUpload) -> None:
     )
 
 
+#: Seconds a clean-up waits before checking for a row, so a commit already sent
+#: by a cancelled request lands first.
+ORPHAN_RECHECK_DELAY_SECONDS = 5.0
+
+#: Held so the clean-ups are not garbage-collected before they finish.
+_ORPHAN_CLEANUPS: set[asyncio.Task[None]] = set()
+
+
+async def _remove_if_unreferenced(document_id: uuid.UUID, key: str) -> None:
+    """Delete a stored document object once no row points at it (#2862).
+
+    Runs on its own session: after a failed commit the request's session may be
+    unusable, and the commit may even have reached the database before a
+    cancellation. The row decides, so a saved document's file is never removed.
+    """
+    from src.database import async_session_factory
+
+    await asyncio.sleep(ORPHAN_RECHECK_DELAY_SECONDS)
+    try:
+        async with async_session_factory() as fresh:
+            referenced = await fresh.scalar(
+                select(EmployeeDocument.id).where(EmployeeDocument.object_key == key)
+            )
+            await fresh.rollback()
+    except SQLAlchemyError, OSError:
+        logger.warning(
+            "Employee document clean-up not checked",
+            extra={"document_id": str(document_id)},
+        )
+        return
+    if referenced is not None:
+        return
+    try:
+        await run_in_threadpool(storage_service.delete_object, key)
+    except StorageNotConfiguredError, BotoCoreError, ClientError, OSError:
+        logger.warning(
+            "Employee document object not deleted",
+            extra={"document_id": str(document_id)},
+        )
+
+
+def _schedule_orphan_cleanup(*, document_id: uuid.UUID, key: str) -> None:
+    # No await here: a cancelled request cannot interrupt scheduling.
+    task = asyncio.create_task(_remove_if_unreferenced(document_id, key))
+    _ORPHAN_CLEANUPS.add(task)
+    task.add_done_callback(_ORPHAN_CLEANUPS.discard)
+
+
+async def wait_for_orphan_cleanups() -> None:
+    """Tests: let scheduled clean-ups finish."""
+    while _ORPHAN_CLEANUPS:
+        await asyncio.gather(*_ORPHAN_CLEANUPS)
+
+
 async def ensure_can_read(
     *, session: AsyncSession, current_user: User, document: EmployeeDocument
 ) -> None:
@@ -202,7 +259,15 @@ async def create_document(
         uploaded_by_user_id=current_user.id,
     )
     session.add(document)
-    await session.commit()
+    committed = False
+    try:
+        await session.commit()
+        committed = True
+    finally:
+        if not committed:
+            # The bytes are stored but may have no row: remove them unless a row
+            # turns out to point at them (#2862).
+            _schedule_orphan_cleanup(document_id=document_id, key=key)
     await session.refresh(document)
     logger.info(
         "Employee document stored",
