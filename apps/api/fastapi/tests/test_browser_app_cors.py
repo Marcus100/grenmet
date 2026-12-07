@@ -166,3 +166,31 @@ def test_preflight_allows_every_header_the_apps_send() -> None:
         },
     )
     assert refused.status_code == 400
+
+
+def test_a_429_exposes_its_retry_after_to_the_browser() -> None:
+    """A phone app reads the back-off on a 429 only if CORS exposes it (#2855)."""
+
+    async def limited(_request: object) -> PlainTextResponse:
+        return PlainTextResponse(
+            "slow down", status_code=429, headers={"Retry-After": "60"}
+        )
+
+    app = Starlette(
+        routes=[Route(SALE_PATH, limited, methods=["POST"])],
+        middleware=[
+            Middleware(
+                CORSMiddleware, **cors_options(["https://shopkeeper.barrels.gd"])
+            )
+        ],
+    )
+    response = TestClient(app).post(
+        SALE_PATH, headers={"Origin": "https://shopkeeper.barrels.gd"}
+    )
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "60"
+    exposed = {
+        name.strip().lower()
+        for name in response.headers["access-control-expose-headers"].split(",")
+    }
+    assert {"retry-after", "x-request-id"} <= exposed
