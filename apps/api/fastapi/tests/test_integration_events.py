@@ -1,6 +1,7 @@
 """Typed integration events (#2886): declared, validated, handled once."""
 
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from pydantic import ValidationError
@@ -69,6 +70,17 @@ def test_the_live_manifests_form_a_valid_catalogue() -> None:
     for declared in events.events.values():
         integration_events.resolve_schema(declared.schema)
     integration_events.install(events)
+
+
+def test_event_names_may_have_more_than_one_part() -> None:
+    events = EventCatalogue.from_domains(
+        (
+            Domain(
+                name="met", events=(EventDef("met.aerodrome_warning.issued", _SCHEMA),)
+            ),
+        )
+    )
+    assert "met.aerodrome_warning.issued" in events.events
 
 
 @pytest.mark.parametrize(
@@ -304,3 +316,36 @@ async def test_a_failed_handler_leaves_no_receipt_and_is_retried(
         select(EventReceipt).where(EventReceipt.event_id == identifier)
     )
     assert receipt is None
+
+
+async def test_an_erased_payload_is_dead_at_once(db_async: AsyncSession) -> None:
+    events, _, _ = _catalogue()
+    integration_events.install(events)
+    topic = events.routes[0].topic
+    assert await outbox.enqueue(db_async, topic=topic, payload={}, dedupe_key="x")
+    await db_async.commit()
+    assert await outbox.drain(db_async, only_topics={topic}) == 0
+    row = await db_async.scalar(
+        select(Outbox)
+        .where(Outbox.topic == topic)
+        .execution_options(populate_existing=True)
+    )
+    assert row is not None
+    assert row.status == OutboxStatus.DEAD.value
+
+
+async def test_an_aware_time_is_stored_as_naive_utc(db_async: AsyncSession) -> None:
+    events, publisher, event = _catalogue()
+    await integration_events.publish(
+        db_async,
+        publisher=publisher,
+        event=event,
+        data=Reading(station="78958", rain_mm=1),
+        key="obs-1",
+        occurred_at=datetime(2026, 12, 7, 8, 0, tzinfo=timezone(timedelta(hours=-4))),
+        events=events,
+    )
+    await db_async.commit()
+    row = await db_async.scalar(select(Outbox).where(Outbox.topic.like(f"%:{event}")))
+    assert row is not None
+    assert row.payload["occurred_at"] == "2026-12-07T12:00:00"

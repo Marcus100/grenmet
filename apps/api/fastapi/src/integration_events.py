@@ -38,13 +38,12 @@ import re
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import cache
 from importlib import import_module
 from typing import Any
 
 from pydantic import BaseModel as PydanticBaseModel
-from pydantic import ValidationError
 from sqlalchemy import String
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -56,7 +55,7 @@ from src.orm import Base
 from src.utils.datetime import utc_now
 
 TOPIC_PREFIX = "event:"
-_EVENT_NAME = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
+_EVENT_NAME = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 # Event ids are uuid5(name:key) in this namespace, so one occurrence has one id
 # however many times it is published.
 _NAMESPACE = uuid.UUID("6f1c2d4e-8b0a-4c55-9a8e-2886e2886e28")
@@ -143,7 +142,7 @@ class EventCatalogue:
                 name = definition.name
                 if not _EVENT_NAME.match(name):
                     raise EventCatalogueError(
-                        f"event {name!r} must be '<domain>.<what_happened>'"
+                        f"event {name!r} must be '<domain>.<what_happened>' in lower snake case"
                     )
                 if name.split(".", 1)[0] != domain.name:
                     raise EventCatalogueError(
@@ -228,12 +227,15 @@ async def publish(
     else:
         model = schema.model_validate(dict(data))
     identifier = event_id(event, key)
+    moment = occurred_at or utc_now()
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(UTC).replace(tzinfo=None)
     envelope = {
         "id": str(identifier),
         "name": event,
         "version": declared.version,
         "publisher": publisher,
-        "occurred_at": (occurred_at or utc_now()).isoformat(),
+        "occurred_at": moment.isoformat(),
         "data": model.model_dump(mode="json"),
     }
     for route in found.routes_for(event):
@@ -277,20 +279,21 @@ async def _deliver(session: AsyncSession, message: outbox.OutboxMessage) -> None
     installed = _INSTALLED[message.topic]
     envelope = message.payload
     try:
-        data = resolve_schema(installed.schema).model_validate(envelope["data"])
-    except ValidationError as exc:
+        event = IntegrationEvent(
+            id=uuid.UUID(envelope["id"]),
+            name=envelope["name"],
+            version=int(envelope["version"]),
+            publisher=envelope["publisher"],
+            organisation_id=message.organisation_id,
+            occurred_at=datetime.fromisoformat(envelope["occurred_at"]),
+            data=resolve_schema(installed.schema).model_validate(envelope["data"]),
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        # An erased payload or one that no longer fits its schema
+        # (ValidationError is a ValueError): no retry can fix it.
         raise outbox.TerminalFailure(
-            f"{installed.route.event} payload no longer fits its schema"
+            f"{installed.route.event} payload is missing or no longer fits"
         ) from exc
-    event = IntegrationEvent(
-        id=uuid.UUID(envelope["id"]),
-        name=envelope["name"],
-        version=int(envelope["version"]),
-        publisher=envelope["publisher"],
-        organisation_id=message.organisation_id,
-        occurred_at=datetime.fromisoformat(envelope["occurred_at"]),
-        data=data,
-    )
     claimed = await session.execute(
         pg_insert(EventReceipt)
         .values(
