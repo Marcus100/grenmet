@@ -9,7 +9,6 @@ additions need no edit, a deliberate removal does.
 
 import ast
 import json
-import re
 from importlib import import_module
 from pathlib import Path
 from types import ModuleType
@@ -54,12 +53,39 @@ def test_only_cap_public_feeds_mount_outside_the_versioned_prefix() -> None:
 
 
 def test_main_mounts_no_router_by_hand() -> None:
-    """Every router comes from a manifest: main.py imports none (#2873)."""
-    source = (Path(__file__).parents[1] / "src" / "main.py").read_text()
-    assert "include_router(" in source
-    hand_wired = re.findall(
-        r"^from src\.[\w.]+ import \w+ as (\w*router)$", source, re.M
-    )
+    """Every router comes from a manifest (#2873): main.py calls include_router only
+    inside ``_mount_routers``, plus the optional local-only private router."""
+    tree = ast.parse((Path(__file__).parents[1] / "src" / "main.py").read_text())
+    calls: list[tuple[str | None, str]] = []
+
+    def visit(node: ast.AST, function: str | None) -> None:
+        for child in ast.iter_child_nodes(node):
+            inside = (
+                child.name
+                if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef)
+                else function
+            )
+            if (
+                isinstance(child, ast.Call)
+                and isinstance(child.func, ast.Attribute)
+                and child.func.attr == "include_router"
+            ):
+                first = child.args[0] if child.args else None
+                name = (
+                    first.id
+                    if isinstance(first, ast.Name)
+                    else ast.dump(first or child)
+                )
+                calls.append((function, name))
+            visit(child, inside)
+
+    visit(tree, None)
+    assert ("_mount_routers", "router") in calls
+    hand_wired = [
+        call
+        for call in calls
+        if call[0] != "_mount_routers" and call != (None, "private_router")
+    ]
     assert hand_wired == []
 
 
