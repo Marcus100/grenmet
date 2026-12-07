@@ -376,7 +376,7 @@ _ACCOUNT: dict[int | str, dict[str, Any]] = {
     response_model=list[AccountAppPublic],
     status_code=status.HTTP_200_OK,
     summary="List the apps on this account",
-    description="Which single sign-on apps this account can use, and which it may leave. Needs the auth.barrels.gd account session, not an app session.",
+    description="The single sign-on apps this account uses, is waiting for, or can join by itself, and which it may leave. Staff and admin tools appear only once an administrator gives access or while an access request waits. Needs the auth.barrels.gd account session, not an app session.",
     responses={401: _ACCOUNT[401]},
 )
 @limiter.limit("60/minute")

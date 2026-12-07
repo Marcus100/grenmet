@@ -336,9 +336,9 @@ async def test_barrels_admin_refuses_approved_staff_who_are_not_superusers(
     assert started.status_code == 403
     assert "Barrels staff only" in started.text
 
+    # Not admitted: the console is left off the account app list (7 Dec 2026).
     listed = await _list_apps(async_client, secret)
-    assert listed["barrels-admin"]["joined"] is False
-    assert listed["barrels-admin"]["can_join"] is False
+    assert "barrels-admin" not in listed
     joined = await async_client.post(
         "/api/v1/auth/account/apps/barrels-admin/join",
         json={"session_token": secret},
