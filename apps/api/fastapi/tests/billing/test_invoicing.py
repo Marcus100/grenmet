@@ -395,6 +395,10 @@ async def test_pdf_render_and_upload_run_with_no_transaction_open(
     assert stored is not None
     assert stored.status == "issued"
     assert stored.pdf_key == uploads[0]
+    mail = (await db_async.scalars(select(OutboundEmail))).one()
+    mail_html = payload_html({"props": mail.props})
+    assert "Download invoice (PDF)" in mail_html
+    assert f"https://files.test/{uploads[0]}" in mail_html
 
 
 async def test_failed_upload_still_leaves_a_numbered_issued_invoice(
@@ -438,6 +442,14 @@ async def test_failed_upload_still_leaves_a_numbered_issued_invoice(
     )
     assert stored is not None
     assert stored.pdf_key is None
+    mail = (
+        await db_async.scalars(
+            select(OutboundEmail).where(OutboundEmail.subject.contains("BG-2034-0001"))
+        )
+    ).one()
+    mail_html = payload_html({"props": mail.props})
+    assert "Download invoice (PDF)" not in mail_html
+    assert "another copy of the invoice" in mail_html
 
 
 async def _setup_two_drafts(

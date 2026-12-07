@@ -412,7 +412,7 @@ async def issue(
     # before the PDF is rendered and uploaded (#2842). The mail does not wait for the
     # PDF: it offers another copy on request. The object key is the invoice id, so
     # the upload is idempotent.
-    emails.queue_invoice_email(
+    issue_mail = emails.queue_invoice_email(
         session,
         invoice=invoice,
         to_email=invoice.customer.billing_email,
@@ -424,6 +424,8 @@ async def issue(
     )
     name = organisation.name if organisation else invoice.customer.organisation_id
     document = document_for(invoice, name)
+    await session.flush()
+    mail_id = issue_mail.id
     await end_transaction(session)
     pdf_key: str | None = None
     try:
@@ -444,6 +446,9 @@ async def issue(
     # the gap is left as it is.
     if pdf_key is not None and invoice.status == InvoiceStatus.ISSUED.value:
         invoice.pdf_key = pdf_key
+        link = download_url(invoice)
+        if link is not None:
+            await emails.add_pdf_link(session, mail_id, invoice=invoice, pdf_url=link)
     await session.flush()
     logger.info(
         "Invoice issued",
