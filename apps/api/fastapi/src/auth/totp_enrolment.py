@@ -7,8 +7,9 @@ email-code store in ``app_service`` (hashed, expiring, single use, locked after 
 wrong guesses). Limits, all counted from the audit trail so no table or migration is
 needed:
 
-* three codes per account in 15 minutes and ten per 24 hours. Only a code that was
-  sent successfully counts, so a failed send does not use up a try;
+* three codes per account in 15 minutes and ten per 24 hours. A code is counted
+  (``enrol_code_sent``) under the account lock before it is mailed, and a failed
+  send gives the try back (``enrol_code_unsent``), so it does not use one up;
 * five wrong codes lock the enrolment for 30 minutes. Setup must then start again.
 
 A privileged account that has no authenticator also cannot change its email address
@@ -43,6 +44,7 @@ logger = logging.getLogger(__name__)
 ENROLMENT_CODE_PURPOSE = "2fa-enrolment"
 # Audit actions (``AuditEntry.action`` holds 20 characters at most).
 ENROLMENT_CODE_SENT = "enrol_code_sent"
+ENROLMENT_CODE_UNSENT = "enrol_code_unsent"
 ENROLMENT_CODE_REJECTED = "enrol_code_bad"
 # Rate limits on codes sent to one account.
 ENROLMENT_CODES_PER_WINDOW = 3
@@ -78,10 +80,18 @@ async def begin_totp_setup(
     session (``keep_session_id``) proves the mailbox (ADR-0059 rule 2). Setup is refused
     while the enrolment is locked or the rate limits are used up.
 
-    The user row lock is held from the count to the commit, through the send, so
-    parallel setup calls for one account run one after another and each sees the
-    ``enrol_code_sent`` rows of the ones before it (issue #952). A failed send rolls
-    the transaction back, which releases the lock and counts nothing."""
+    The user row lock is held from the count to the commit of the try's
+    ``enrol_code_sent`` row, so parallel setup calls for one account each see the
+    tries of the ones before them (issue #952). That commit comes before the send, so
+    no lock or connection is held while the mail provider answers (#2842). A failed
+    send then gives the try back and deletes the code it could not deliver
+    (``_give_back_unsent_code``).
+
+    The inactive ``totp_secret`` and the ``enrol_code_sent`` row commit together
+    before the send. A failed send keeps the inactive secret, which is harmless:
+    activation needs the emailed code, and that code is gone. A crash, or an error
+    other than ``AppException``, after the commit keeps the try counted, which fails
+    safe (one try fewer, never one more)."""
     from src.auth import totp
     from src.auth.account_security import record_security
     from src.exceptions import AppException
@@ -101,27 +111,51 @@ async def begin_totp_setup(
         await session.refresh(user)
         return secret
     code = await _issue_enrolment_code(session, user)
+    # Counted under the lock, so a parallel setup sees this try, then committed so
+    # the lock and the connection are released before the mail goes out.
+    await record_security(session, user, ENROLMENT_CODE_SENT)
+    await session.commit()
     try:
         await _send_enrolment_code(email=user.email, code=code)
     except AppException:
-        await session.rollback()
+        await _give_back_unsent_code(session, user, code)
         raise
-    # Counted only once the email went out, still under the lock: a failed send
-    # uses no try.
-    await record_security(session, user, ENROLMENT_CODE_SENT)
-    await session.commit()
     await session.refresh(user)
     return secret
+
+
+async def _give_back_unsent_code(session: AsyncSession, user: User, code: str) -> None:
+    """After a failed send: delete the undelivered code and give the try back.
+
+    The code is matched by its own hash, so a newer setup's code is never deleted.
+    Without a code, activation asks the person to start the set-up again."""
+    from src.auth import app_service
+    from src.auth.account_security import record_security
+
+    challenge = await session.scalar(
+        select(AuthChallenge)
+        .where(
+            AuthChallenge.token_hash
+            == app_service._challenge_key(ENROLMENT_CODE_PURPOSE, user.email),
+            AuthChallenge.purpose == ENROLMENT_CODE_PURPOSE,
+        )
+        .with_for_update()
+    )
+    if challenge is not None and challenge.data.get("code") == app_service._code_hash(
+        user.email, code
+    ):
+        await session.delete(challenge)
+    await record_security(session, user, ENROLMENT_CODE_UNSENT)
+    await session.commit()
 
 
 async def _lock_account_for_setup(session: AsyncSession, user: User) -> None:
     """Lock the account row for a setup, waiting at most ``ENROLMENT_LOCK_WAIT``.
 
-    The lock is held through the emailed send (#952), so a slow or hung mail server
-    would otherwise queue every other setup, and each waiting request would hold a
-    database connection (#952 review, M1). A waiter that cannot get the lock in time
-    gets 429 and releases its connection. The timeout applies to this transaction
-    only (``is_local``)."""
+    The lock is held from the count to the commit of the try (#952), never through
+    the send (#2842). A waiter that cannot get the lock in time gets 429 and
+    releases its connection. The timeout applies to this transaction only
+    (``is_local``)."""
     from src.exceptions import AppException
 
     await session.execute(
@@ -323,12 +357,19 @@ async def _count_audit(
     return int(count or 0)
 
 
+async def _codes_counted(session: AsyncSession, user: User, since: timedelta) -> int:
+    """Tries used in the last ``since``: codes counted less the ones given back."""
+    sent = await _count_audit(session, user, ENROLMENT_CODE_SENT, since)
+    unsent = await _count_audit(session, user, ENROLMENT_CODE_UNSENT, since)
+    return max(sent - unsent, 0)
+
+
 async def _ensure_may_send_code(session: AsyncSession, user: User) -> None:
     from src.exceptions import AppException
 
     await _ensure_not_locked(session, user)
     if (
-        await _count_audit(session, user, ENROLMENT_CODE_SENT, ENROLMENT_CODE_WINDOW)
+        await _codes_counted(session, user, ENROLMENT_CODE_WINDOW)
         >= ENROLMENT_CODES_PER_WINDOW
     ):
         raise AppException(
@@ -336,7 +377,7 @@ async def _ensure_may_send_code(session: AsyncSession, user: User) -> None:
             429,
         )
     if (
-        await _count_audit(session, user, ENROLMENT_CODE_SENT, ENROLMENT_DAY_WINDOW)
+        await _codes_counted(session, user, ENROLMENT_DAY_WINDOW)
         >= ENROLMENT_CODES_PER_DAY
     ):
         raise AppException(
@@ -362,7 +403,7 @@ async def _ensure_not_locked(session: AsyncSession, user: User) -> None:
 async def _issue_enrolment_code(session: AsyncSession, user: User) -> str:
     """Store a new one-time code for this account, replacing any outstanding one.
 
-    Not counted here: ``begin_totp_setup`` counts it once the email has gone out."""
+    Not counted here: ``begin_totp_setup`` counts it before the email goes out."""
     from src.auth import app_service
 
     return await app_service._issue_code(
@@ -407,8 +448,8 @@ async def _check_enrolment_code(
 
 async def _send_enrolment_code(*, email: str, code: str) -> None:
     """Email the code. Bounded (``email.run_send``): at most ``SEND_SLOT_WAIT_SECONDS``
-    for a send slot, then the provider's 10 s timeout, while the caller holds the
-    account lock."""
+    for a send slot, then the provider's 10 s timeout. The caller holds no
+    transaction while it runs (#2842)."""
     from src.auth import app_service
     from src.auth.config import auth_settings
     from src.email import run_send, send_email

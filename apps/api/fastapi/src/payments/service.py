@@ -22,7 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import db_timeouts, outbox
 from src.auth.models import User
 from src.organisations.models import PlatformOrganisation
 from src.utils.datetime import utc_now
@@ -2129,6 +2129,7 @@ async def reconciliation(
     """Per organisation and currency: opening balance, movements by kind in the
     period (Grenada days, both ends inclusive), closing balance, and intents that
     succeeded without a ledger charge. All sums are computed in SQL."""
+    await db_timeouts.extend_statement_timeout(session)
     if end_date < start_date:
         raise PaymentsValidationError("end_date must not be before start_date")
     start = local_to_utc(start_date, time.min, GRENADA)

@@ -713,6 +713,7 @@ Settings the four projects share (`<app>` is `shopkeeper` or `salesbus`):
 | Variables | `NODE_VERSION` = `24` and `NEXT_PUBLIC_API_URL` from the table above, in the project's Production environment. Nothing else and no secret: the app id is fixed in the code, and sign-in is the API's emailed code, so there is no auth origin to set |
 | pnpm | Read from `packageManager` in the root `package.json` (pnpm 12.18.0), as for the docs and Elections projects, which set no pnpm variable. If a build log shows another version, add `PNPM_VERSION` = `12.18.0` |
 | Preview deployments | None, so pull requests and other branches never build |
+| Production branch check | In each production project (`barrels-shopkeeper`, `barrels-salesbus`), confirm in Settings > Builds that the production branch is `main` and that preview deployments are off for every branch, before the host goes live. The build step also refuses any branch but `main` and `staging` (`pwa-kit-pages-headers`), so a preview build fails instead of deploying |
 | Build watch paths | `apps/pwa/<app>/**`, `packages/pwa-kit/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
 
 How a build gets its environment:

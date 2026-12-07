@@ -1,5 +1,7 @@
 # ADR-0061: Sign-in for browser-only apps
 
+Amended by [ADR-0076](0076-barrels-events-scanner-replaces-printix.md) (Printix renamed to the Barrels Events Scanner; names and compatibility only).
+
 ## Status
 
 Accepted 16 Nov 2026 (owner decisions in the session that designed the Printix

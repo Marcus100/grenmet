@@ -185,6 +185,7 @@ async def create_leave_request_endpoint(
 | Sync-only library (no async client exists) | `def` — FastAPI runs it in threadpool |
 | Mix: async route + one sync call | `async def` + `await run_in_threadpool(fn, *args)` |
 | CPU-heavy or retryable work | Enqueue for the ARQ worker (`src/worker/`) |
+| Call to an external host (Stripe, S3, Resend, Turnstile) | Never inside an open transaction (#2596): read first, `await end_transaction(session)` from `src/db_io.py`, call, then write the result in a short second transaction with an idempotency key. Tests: `assert_no_open_transaction(session)` in the fake client |
 
 ```python
 # Don't — blocks the event loop
@@ -275,6 +276,7 @@ async def test_create_leave_request(
     assert resp.status_code == 201
 ```
 
+- Tests cannot reach the network: an autouse guard (`tests/network_guard.py`) allows only loopback, the database host and Redis, and fails with the host name otherwise. Mock the call; `@pytest.mark.allow_network` is for the rare exception.
 - Authenticate with real JWTs (`superuser_token_headers_async`, `normal_user_token_headers_async`); use `app.dependency_overrides` only for external services or forced error paths (see `TESTING.md`).
 - Use a real database (the `db_async` fixture hits the actual DB). Don't mock `AsyncSession`.
 - `tests/test_api_fuzz.py` (Schemathesis, marked `fuzz`; skipped by default, CI runs

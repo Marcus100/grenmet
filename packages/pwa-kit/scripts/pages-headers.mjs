@@ -6,7 +6,10 @@
 // build copies it into `out/`. A staging build must call the staging API
 // instead, without the committed file ever allowing it. So this step rewrites
 // that one origin in `out/_headers` from the build's NEXT_PUBLIC_API_URL, and
-// nothing else. A production build is byte-identical to the committed file.
+// nothing else. It also replaces `'unsafe-inline'` in `script-src` with the
+// SHA-256 hash of every inline script in the export's HTML pages (the static
+// export's bootstrap scripts), so the session token in `sessionStorage` is not
+// exposed to injected scripts. The committed file never allows inline scripts.
 //
 // On Cloudflare Pages (CF_PAGES=1) it also refuses a build that would go live
 // broken or pointed at the wrong environment. Only two builds pass, and the
@@ -18,8 +21,9 @@
 // refused. No value here is a secret: the API origin is
 // written into the browser bundle by the build anyway.
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 // On Node before 24.2 `import.meta.main` is undefined and the step at the end
 // of this file would be skipped without a word. Fail loudly instead.
@@ -39,6 +43,83 @@ export const PAGES_API_ORIGINS = Object.freeze({
 });
 
 const CONNECT_SRC = /(connect-src 'self') (https:\/\/[^\s;]+)/u;
+
+// The end tag matches as the browser ends a script: `</script` then anything up to `>`.
+const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/giu;
+const SRC_ATTRIBUTE = /\ssrc\s*=/iu;
+const TYPE_ATTRIBUTE = /\stype\s*=\s*["']?([^"'\s>]*)/iu;
+// Only the policy line: a comment may mention script-src too.
+const SCRIPT_SRC = /(Content-Security-Policy:[^\n]*?\bscript-src)([^;\n]*)/u;
+const UNSAFE_INLINE = /\s+'unsafe-inline'/gu;
+const EXECUTED_TYPES = new Set([
+  "",
+  "module",
+  "text/javascript",
+  "application/javascript",
+]);
+
+/** The `'sha256-...'` source for one inline script's exact text. */
+export function scriptHash(text) {
+  return `'sha256-${createHash("sha256").update(text, "utf8").digest("base64")}'`;
+}
+
+/**
+ * Hash sources for every inline script that the browser would run in `html`.
+ * Scripts with a `src`, and data blocks (`application/json`), are not governed
+ * by the hashes and are skipped.
+ */
+export function inlineScriptHashes(html) {
+  const hashes = new Set();
+  for (const [, attributes, text] of html.matchAll(INLINE_SCRIPT)) {
+    if (SRC_ATTRIBUTE.test(attributes)) {
+      continue;
+    }
+    const type = (attributes.match(TYPE_ATTRIBUTE)?.[1] ?? "").toLowerCase();
+    if (EXECUTED_TYPES.has(type) && text.length > 0) {
+      hashes.add(scriptHash(text));
+    }
+  }
+  return hashes;
+}
+
+/** Every `.html` file under `dir`, as paths. */
+function htmlFilesIn(dir) {
+  const files = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...htmlFilesIn(path));
+    } else if (entry.name.endsWith(".html")) {
+      files.push(path);
+    }
+  }
+  return files;
+}
+
+/** Sorted hash sources of the inline scripts of every page in `outDir`. */
+export function exportScriptHashes(outDir) {
+  const hashes = new Set();
+  for (const file of htmlFilesIn(outDir)) {
+    for (const hash of inlineScriptHashes(readFileSync(file, "utf8"))) {
+      hashes.add(hash);
+    }
+  }
+  return [...hashes].sort();
+}
+
+/**
+ * Drops `'unsafe-inline'` from `script-src` and adds the given hash sources.
+ * Throws when there is no `script-src` to change. `style-src` is not touched.
+ */
+export function headersWithScriptHashes(headers, hashes) {
+  if (!SCRIPT_SRC.test(headers)) {
+    throw new Error("_headers has no script-src directive");
+  }
+  return headers.replace(SCRIPT_SRC, (_, name, sources) => {
+    const kept = sources.replace(UNSAFE_INLINE, "");
+    return `${name}${kept}${hashes.map((hash) => ` ${hash}`).join("")}`;
+  });
+}
 
 /**
  * The https origin of `value`, or null when it is unset, not a URL, or not
@@ -133,9 +214,9 @@ export function finishExport(appDir, env) {
   if (problem !== null) {
     throw new Error(problem);
   }
-  const headers = headersForApi(
-    readFileSync(built, "utf8"),
-    env.NEXT_PUBLIC_API_URL
+  const headers = headersWithScriptHashes(
+    headersForApi(readFileSync(built, "utf8"), env.NEXT_PUBLIC_API_URL),
+    exportScriptHashes(resolve(appDir, "out"))
   );
   writeFileSync(built, headers);
   return apiOriginIn(headers);
