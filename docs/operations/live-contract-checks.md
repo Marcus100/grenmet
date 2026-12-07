@@ -37,7 +37,25 @@ not list that status. The route refuses as designed, so the run stays green and
 the summary lists the gap under "contract gaps"; fix it by adding the status to
 the route's `responses`.
 
-The sweep leaves out, and lists in the summary, GETs that need a path or
+The sweep only calls **reviewed** paths: `sweep.approved` in
+`contract-checks.json` lists every parameterless GET someone has checked for
+side effects and heavy work. A new GET stays out (listed as "not reviewed yet")
+until it is added, and `test_contract.py` fails in CI when the repository
+contract gains one that is neither approved nor in `sweep.skip`. Exports and
+downloads (`/api/v1/cap/statistics/export.csv`, the profile photo) and routes
+that call out and store the answer (`/api/v1/payments/org/connect`) are skipped.
+The `admin` role only calls its own short allowlist, `sweep.roleScope.admin`.
+
+Contract paths are data from the commit under test, so only plain API paths
+are ever called: a path must start with `/api/` and may hold only letters,
+digits, `.`, `_`, `~`, `-`, `/` and `{}` (no `..` or `//`). Anything else is
+refused before any request, reported as a failure, and the built URL is
+checked again against the allowlisted origin before the token is attached.
+Text from the contract appears in the summary and the issue only inside code
+spans, with backticks replaced and `@` broken, so it cannot add markup or
+mention anyone.
+
+The sweep also leaves out, and lists in the summary, GETs that need a path or
 required query parameter, stream events, or take another credential (an
 organisation API key, a scanner pairing). To bring a parameterised route in, add
 known staging values under `sweep.params` in `contract-checks.json`, for example
@@ -67,7 +85,7 @@ and never follows a redirect.
 | `STAGING_CONTRACT_MEMBER_EMAIL`, `STAGING_CONTRACT_MEMBER_PASSWORD` | Repository secrets | Nightly sweep, role `member`: a personal account with no staff role |
 | `STAGING_CONTRACT_STAFF_EMAIL`, `STAGING_CONTRACT_STAFF_PASSWORD` | Repository secrets | Nightly sweep, role `staff`: approved staff with read-only roles in a staging test organisation |
 | `STAGING_CONTRACT_STAFF_ORGANISATION` | Repository variable (optional) | The staff account's organisation ID, when it belongs to more than one |
-| `STAGING_CONTRACT_ADMIN_EMAIL`, `STAGING_CONTRACT_ADMIN_PASSWORD` | Repository secrets (optional) | Nightly sweep, role `admin`: a staging-only superuser for the admin routes. Never create one on production |
+| `STAGING_CONTRACT_ADMIN_EMAIL`, `STAGING_CONTRACT_ADMIN_PASSWORD` | Repository secrets (optional) | Nightly sweep, role `admin`: a staging-only superuser that calls only `sweep.roleScope.admin`. Never create one on production |
 | `CONTRACT_MEMBER_EMAIL`, `CONTRACT_MEMBER_PASSWORD` | `staging` and `production` environment secrets | The scheduled subset. `deploy.yml` passes them to `scripts/monitoring/install.sh`, which writes them to `/etc/grenmet/monitoring.conf` (mode 0600) |
 
 Production uses a member account only: no staff role, no organisation, so a

@@ -25,6 +25,7 @@ from datetime import UTC, date, datetime
 import json
 import os
 from pathlib import Path
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -55,6 +56,11 @@ MAX_PROBLEMS = 5
 MAX_DEPTH = 64
 RETRY_AFTER_CAP = 30
 MAX_UNREACHABLE = 3
+# Contract paths are data from the commit under test. Only plain API paths are
+# ever called: no "@", "\\", "#", "?", "%", ":", whitespace or control characters,
+# so a crafted path can never move the request (and its token) to another host.
+SAFE_PATH = re.compile(r"/api/[A-Za-z0-9._~{}/-]*")
+CONTROL = re.compile(r"[\x00-\x1f\x7f\u2028\u2029]")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -431,15 +437,35 @@ def streams(operation):
     return False
 
 
+def path_problem(path):
+    """Why a contract path must not be called, or None when it is a plain API path."""
+    if not isinstance(path, str) or not SAFE_PATH.fullmatch(path):
+        return "not a plain /api/ path"
+    if ".." in path or "//" in path:
+        return "has a '..' or '//' segment"
+    return None
+
+
 def sweep_plan(spec, config):
-    """Every GET the sweep can call without guessing, plus why the rest are left out."""
+    """Return (planned, left_out, refused) for the nightly sweep.
+
+    Only reviewed paths are called: a parameterless GET that is not in
+    ``sweep.approved`` is left out until someone checks it has no side effect
+    and adds it (test_contract.py fails when the repository contract gains one).
+    A path that is not a plain API path is refused and reported as a problem.
+    """
     sweep = config.get("sweep", {})
     skip = {entry["path"]: entry["reason"] for entry in sweep.get("skip", [])}
+    approved = set(sweep.get("approved", []))
     supplied = sweep.get("params", {})
-    planned, left_out = [], []
+    planned, left_out, refused = [], [], []
     for path in sorted(spec["paths"]):
         operation = spec["paths"][path].get("get")
         if not operation:
+            continue
+        problem = path_problem(path)
+        if problem:
+            refused.append({"path": path, "reason": f"path refused: {problem}"})
             continue
         reason = skip.get(path)
         security = operation.get("security")
@@ -457,6 +483,10 @@ def sweep_plan(spec, config):
         ]
         if reason is None and missing:
             reason = "needs " + ", ".join(missing)
+        if reason is None and path not in approved:
+            reason = (
+                "not reviewed yet (add it to sweep.approved once it is safe to call)"
+            )
         if reason:
             left_out.append({"path": path, "reason": reason})
             continue
@@ -468,15 +498,40 @@ def sweep_plan(spec, config):
                 "query": values.get("query", {}),
             }
         )
-    return planned, left_out
+    return planned, left_out, refused
+
+
+def role_checks(planned, config, role):
+    """A role listed in sweep.roleScope only calls its own allowlist."""
+    scope = config.get("sweep", {}).get("roleScope", {}).get(role)
+    if scope is None:
+        return planned
+    allowed = set(scope)
+    return [check for check in planned if check["path"] in allowed]
 
 
 def build_url(origin, check):
+    """The request URL, or ValueError when it would leave the allowlisted origin."""
+    problem = path_problem(check["path"])
+    if problem:
+        raise ValueError(f"path refused: {problem}")
     path = check["path"]
     for name, value in check.get("pathParams", {}).items():
         path = path.replace("{" + name + "}", urllib.parse.quote(str(value), safe=""))
     query = urllib.parse.urlencode(check.get("query", {}), doseq=True)
-    return origin + path + (f"?{query}" if query else "")
+    url = origin + path + (f"?{query}" if query else "")
+    parsed = urllib.parse.urlsplit(url)
+    if (
+        f"{parsed.scheme}://{parsed.hostname}" != origin
+        or parsed.port is not None
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+        or not parsed.path.startswith("/api/")
+        or not url.startswith(origin + "/api/")
+    ):
+        raise ValueError("path refused: the URL leaves the API origin")
+    return url
 
 
 def call(
@@ -492,9 +547,6 @@ def call(
 ):
     """One GET; returns a result dict. Retries once on 429 after Retry-After."""
     sleep = sleep or time.sleep
-    operation = get_operation(spec, check["path"])
-    url = build_url(origin, check)
-    headers = base_headers(token, organisation)
     result = {
         "id": check["id"],
         "path": check["path"],
@@ -505,6 +557,14 @@ def call(
         "gaps": [],
         "network": False,
     }
+    try:
+        url = build_url(checked_origin(origin), check)
+    except ValueError as error:
+        # Refused before any request: the token never leaves this process.
+        result["problems"] = [str(error)]
+        return result
+    operation = get_operation(spec, check["path"])
+    headers = base_headers(token, organisation)
     try:
         reply = transport("GET", url, headers)
         if reply.status == 429:
@@ -540,9 +600,9 @@ def run_sweep(
     sleep=None,
     clock=time.monotonic,
 ):
-    """Return {roles: [...], leftOut: [...], planned: n}. Never raises on a bad reply."""
+    """Return {roles, leftOut, refused, planned}. Never raises on a bad reply."""
     origin = checked_origin(origin)
-    planned, left_out = sweep_plan(spec, config)
+    planned, left_out, refused = sweep_plan(spec, config)
     pause = config.get("sweep", {}).get("pauseSeconds", 0.1)
     roles = [{"role": "anonymous", "configured": True, "signIn": None, "results": []}]
     roles += [
@@ -563,7 +623,7 @@ def run_sweep(
             token, organisation = session.token, creds["organisation"]
         try:
             unreachable, signed_at = 0, clock()
-            for check in planned:
+            for check in role_checks(planned, config, entry["role"]):
                 if session and clock() - signed_at > REFRESH_SECONDS:
                     if not refresh(origin, session, transport):
                         entry["stopped"] = "the access token could not be renewed"
@@ -589,7 +649,12 @@ def run_sweep(
         finally:
             if session:
                 sign_out(origin, session, transport)
-    return {"roles": roles, "leftOut": left_out, "planned": len(planned)}
+    return {
+        "roles": roles,
+        "leftOut": left_out,
+        "refused": refused,
+        "planned": len(planned),
+    }
 
 
 def run_subset(
@@ -694,7 +759,10 @@ def endpoint(result):
 
 
 def sweep_failures(report):
-    failures = []
+    failures = [
+        ("contract", f"GET {item['path']}", [item["reason"]])
+        for item in report.get("refused", [])
+    ]
     for entry in report["roles"]:
         if entry["signIn"]:
             failures.append((entry["role"], f"POST {SIGN_IN_PATH}", entry["signIn"]))
@@ -707,7 +775,16 @@ def sweep_failures(report):
 
 
 def cell(text):
-    return str(text).replace("|", "\\|").replace("\n", " ")
+    """Contract text as an inert code span for the summary and the public issue.
+
+    Paths, parameter names and enum values come from the contract under test.
+    Inside a code span Markdown and HTML do not render; backticks are replaced
+    so the span cannot be closed early, "@" gets a zero-width space so nobody is
+    mentioned, and "|" is escaped for the table.
+    """
+    text = CONTROL.sub(" ", str(text)).replace("`", "'").replace("@", "@\u200b")
+    text = text.replace("|", "\\|").strip()
+    return f"`{text}`" if text else ""
 
 
 def render_sweep(report, *, environment, contract_sha="", run_date=""):
@@ -719,7 +796,9 @@ def render_sweep(report, *, environment, contract_sha="", run_date=""):
             part
             for part in (
                 run_date,
-                f"contract `{contract_sha[:9]}`" if contract_sha else "",
+                f"contract {cell(re.sub('[^0-9a-f]', '', contract_sha)[:9])}"
+                if contract_sha
+                else "",
             )
             if part
         ),
@@ -729,7 +808,7 @@ def render_sweep(report, *, environment, contract_sha="", run_date=""):
     ]
     for entry in report["roles"]:
         if not entry["configured"]:
-            lines.append(f"| {entry['role']} | not configured | 0 | 0 | |")
+            lines.append(f"| {cell(entry['role'])} | not configured | 0 | 0 | |")
             continue
         results = entry["results"]
         bad = sum(not result["ok"] for result in results)
@@ -742,12 +821,14 @@ def render_sweep(report, *, environment, contract_sha="", run_date=""):
         )
         slow = f"{cell(endpoint(slowest))} {slowest['latencyMs']} ms" if slowest else ""
         lines.append(
-            f"| {entry['role']} | {signed} | {len(results)} | {bad} | {slow} |"
+            f"| {cell(entry['role'])} | {signed} | {len(results)} | {bad} | {slow} |"
         )
     if failures:
         lines += ["", "| Role | Endpoint | Problem |", "| --- | --- | --- |"]
         for role, name, problems in failures:
-            lines.append(f"| {role} | {cell(name)} | {cell('; '.join(problems))} |")
+            lines.append(
+                f"| {cell(role)} | {cell(name)} | {cell('; '.join(problems))} |"
+            )
     gaps = sorted(
         {
             (endpoint(result), "; ".join(result["gaps"]))
@@ -763,14 +844,14 @@ def render_sweep(report, *, environment, contract_sha="", run_date=""):
             "an auth refusal the route's contract does not list</summary>",
             "",
         ]
-        lines += [f"- `{name}`: {detail}" for name, detail in gaps]
+        lines += [f"- {cell(name)}: {cell(detail)}" for name, detail in gaps]
         lines += ["", "</details>"]
     missing = [entry["role"] for entry in report["roles"] if not entry["configured"]]
     if missing:
         lines += [
             "",
             "Role accounts not configured (skipped, not failed): "
-            + ", ".join(missing)
+            + ", ".join(cell(role) for role in missing)
             + ". See docs/operations/live-contract-checks.md.",
         ]
     lines += [
@@ -778,7 +859,9 @@ def render_sweep(report, *, environment, contract_sha="", run_date=""):
         f"<details><summary>{len(report['leftOut'])} GET operations not called</summary>",
         "",
     ]
-    lines += [f"- `{item['path']}`: {item['reason']}" for item in report["leftOut"]]
+    lines += [
+        f"- {cell(item['path'])}: {cell(item['reason'])}" for item in report["leftOut"]
+    ]
     lines += ["", "</details>"]
     return "\n".join(lines)
 
@@ -799,7 +882,7 @@ def render_subset(results, *, environment, targets=None):
         if budget and result["latencyMs"] and result["latencyMs"] > budget:
             latency += f" (over {budget} ms)"
         lines.append(
-            f"| {result['id']} | {cell(endpoint(result))} | {mark} | {latency} | "
+            f"| {cell(result['id'])} | {cell(endpoint(result))} | {mark} | {latency} | "
             f"{cell('; '.join(result['problems']))} |"
         )
     if not results:

@@ -336,8 +336,9 @@ class JudgeTests(unittest.TestCase):
 
 class PlanTests(unittest.TestCase):
     def test_the_sweep_calls_every_get_it_can_without_guessing(self):
-        planned, left_out = sweep_plan(SPEC, CONFIG)
+        planned, left_out, refused = sweep_plan(SPEC, CONFIG)
         gets = [p for p, item in SPEC["paths"].items() if "get" in item]
+        self.assertEqual(refused, [])
         self.assertEqual(len(planned) + len(left_out), len(gets))
         self.assertGreater(len(planned), 150)
         for check in planned:
@@ -375,14 +376,17 @@ class PlanTests(unittest.TestCase):
             if x.get("required")
         )
         config = copy.deepcopy(CONFIG)
-        config["sweep"]["params"] = {path: {"path": {name: "a/b"}}}
-        planned, _ = sweep_plan(SPEC, config)
+        config["sweep"]["params"] = {path: {"path": {name: "a/b@evil.example"}}}
+        planned, left_out, _ = sweep_plan(SPEC, config)
+        self.assertNotIn(path, [check["path"] for check in planned], "not reviewed")
+        config["sweep"]["approved"].append(path)
+        planned, _, _ = sweep_plan(SPEC, config)
         check = next(check for check in planned if check["path"] == path)
+        url = contract.build_url(STAGING, check)
         self.assertTrue(
-            contract.build_url(STAGING, check).endswith(
-                path.replace("{" + name + "}", "a%2Fb")
-            )
+            url.endswith(path.replace("{" + name + "}", "a%2Fb%40evil.example"))
         )
+        self.assertEqual(urlsplit(url).hostname, "api.staging.barrels.gd")
 
     def test_the_subset_and_its_targets_match_the_real_contract(self):
         self.assertIn("post", SPEC["paths"][SIGN_IN_PATH])
@@ -403,6 +407,196 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(set(CONFIG["roles"]), {"member", "staff", "admin"})
 
 
+class ReviewedListTests(unittest.TestCase):
+    """Security review of #2935: the sweep only calls paths a person reviewed."""
+
+    sweep = CONFIG["sweep"]
+
+    def test_every_parameterless_get_is_reviewed_or_skipped(self):
+        """A new GET fails here until it is added to sweep.approved or sweep.skip."""
+        _, left_out, refused = sweep_plan(SPEC, CONFIG)
+        self.assertEqual(refused, [])
+        unreviewed = sorted(
+            item["path"]
+            for item in left_out
+            if item["reason"].startswith("not reviewed")
+        )
+        self.assertEqual(
+            unreviewed,
+            [],
+            "check each for side effects and heavy work, then add it to "
+            "sweep.approved or sweep.skip in contract-checks.json",
+        )
+
+    def test_the_approved_list_has_no_stale_skipped_or_download_entries(self):
+        approved = self.sweep["approved"]
+        planned = {check["path"] for check in sweep_plan(SPEC, CONFIG)[0]}
+        self.assertEqual(len(approved), len(set(approved)))
+        self.assertEqual(sorted(approved), approved)
+        self.assertEqual(set(approved) & {s["path"] for s in self.sweep["skip"]}, set())
+        downloads = {"text/csv", "application/pdf", "application/octet-stream"}
+        for path in approved:
+            with self.subTest(path):
+                self.assertIn(path, planned, "stale entry")
+                self.assertIsNone(contract.path_problem(path))
+                self.assertNotIn("export", path)
+                types = {
+                    media
+                    for entry in SPEC["paths"][path]["get"]["responses"].values()
+                    for media in (entry.get("content") or {})
+                }
+                self.assertFalse(
+                    types & downloads or any(t.startswith("image/") for t in types)
+                )
+        for path in (
+            "/api/v1/cap/statistics/export.csv",
+            "/api/v1/profile-images/me/image",
+            "/api/v1/payments/org/connect",
+        ):
+            self.assertNotIn(path, approved)
+
+    def test_the_admin_role_only_calls_its_allowlist(self):
+        scope = self.sweep["roleScope"]["admin"]
+        self.assertTrue(set(scope) <= set(self.sweep["approved"]))
+        self.assertLessEqual(len(scope), 20)
+        self.assertFalse([p for p in scope if "audit" in p or "people" in p])
+        api = FakeApi()
+        environ = dict(
+            MEMBER,
+            CONTRACT_ADMIN_EMAIL="contract-admin@example.test",
+            CONTRACT_ADMIN_PASSWORD=PASSWORD,
+        )
+        report = run_sweep(SPEC, CONFIG, STAGING, api, environ, sleep=lambda _: None)
+        roles = {entry["role"]: entry for entry in report["roles"]}
+        self.assertEqual(
+            sorted(r["path"] for r in roles["admin"]["results"]), sorted(scope)
+        )
+        self.assertEqual(len(roles["member"]["results"]), report["planned"])
+
+
+HOSTILE_PATHS = (
+    "@evil.example/x",
+    ".evil.example/x",
+    "/api/../x",
+    "/api/x?y",
+    "/api/x\\@evil.example",
+    "/api/x#y",
+    "/api/x y",
+    "/api/x\nHost: evil.example",
+    "//evil.example/api/x",
+)
+
+
+class HostilePathTests(unittest.TestCase):
+    """Security review of #2935: a crafted contract path never carries the token away."""
+
+    def hostile_spec(self, path):
+        spec = copy.deepcopy(SPEC)
+        spec["paths"][path] = {"get": copy.deepcopy(ME)}
+        return spec
+
+    def test_the_sweep_refuses_and_reports_hostile_paths_without_a_request(self):
+        for path in HOSTILE_PATHS:
+            with self.subTest(path=path):
+                spec = self.hostile_spec(path)
+                config = copy.deepcopy(CONFIG)
+                config["sweep"]["approved"].append(path)
+                config["sweep"]["roleScope"] = {}
+                api = FakeApi(spec=spec)
+                report = run_sweep(
+                    spec, config, STAGING, api, MEMBER, sleep=lambda _: None
+                )
+                for _, url, _, _ in api.calls:
+                    self.assertTrue(url.startswith(STAGING + "/api/"), url)
+                    self.assertNotIn("evil", url)
+                self.assertNotIn(path, [urlsplit(c[1]).path for c in api.gets()])
+                failures = sweep_failures(report)
+                self.assertIn(
+                    ("contract", f"GET {path}"), [(r, n) for r, n, _ in failures]
+                )
+                self.assertIn("FAILED", render_sweep(report, environment="staging"))
+
+    def test_a_single_call_with_a_hostile_path_never_reaches_the_transport(self):
+        def transport(*_args, **_kwargs):
+            raise AssertionError("no request may be made")
+
+        for path in HOSTILE_PATHS:
+            with self.subTest(path=path):
+                result = contract.call(
+                    self.hostile_spec(path),
+                    STAGING,
+                    {"id": "x", "path": path},
+                    transport,
+                    token=TOKEN,
+                    organisation="org-test-01",
+                )
+                self.assertFalse(result["ok"])
+                self.assertTrue(result["problems"][0].startswith("path refused"))
+
+    def test_the_subset_refuses_hostile_paths_too(self):
+        for path in HOSTILE_PATHS:
+            with self.subTest(path=path):
+                config = copy.deepcopy(CONFIG)
+                config["subset"]["checks"] = [{"id": "x", "path": path}]
+                api = FakeApi(spec=self.hostile_spec(path))
+                results = run_subset(
+                    self.hostile_spec(path), config, STAGING, api, MEMBER
+                )
+                self.assertFalse(results[1]["ok"])
+                self.assertEqual(api.gets(), [])
+
+    def test_the_built_url_must_stay_on_the_origin(self):
+        with self.assertRaises(ValueError):
+            contract.build_url(STAGING, {"path": "@evil.example/x"})
+        url = contract.build_url(
+            STAGING, {"path": "/api/v1/{x}", "pathParams": {"x": "../@evil.example"}}
+        )
+        self.assertEqual(urlsplit(url).hostname, "api.staging.barrels.gd")
+        self.assertTrue(urlsplit(url).path.startswith("/api/v1/"))
+
+    def test_summary_text_from_the_contract_cannot_inject_markup_or_mentions(self):
+        hostile = "`<img src=x onerror=alert(1)>` @maintainer | **bold**\n# heading"
+        report = {
+            "roles": [
+                {
+                    "role": "anonymous",
+                    "configured": True,
+                    "signIn": None,
+                    "results": [
+                        {
+                            "id": "x",
+                            "path": "/api/x",
+                            "ok": False,
+                            "status": 200,
+                            "latencyMs": 1,
+                            "problems": [hostile],
+                            "gaps": [hostile],
+                            "network": False,
+                        }
+                    ],
+                }
+            ],
+            "leftOut": [{"path": "/api/y", "reason": hostile}],
+            "refused": [{"path": hostile, "reason": "path refused"}],
+            "planned": 1,
+        }
+        text = output_of(
+            render_sweep(report, environment="staging", contract_sha="`@x`" + "a" * 40),
+            render_subset(report["roles"][0]["results"], environment="staging"),
+        )
+        self.assertNotIn("@maintainer", text)
+        self.assertNotIn("@x", text)
+        self.assertIn("@\u200bmaintainer", text)
+        self.assertNotIn("\n# heading", text)
+        for line in text.splitlines():
+            if "img" in line:
+                # Every hostile fragment sits inside one code span on its line.
+                self.assertNotIn("`<img", line)
+                self.assertIn("'<img src=x onerror=alert(1)>'", line)
+        self.assertEqual(contract.cell(""), "")
+        self.assertEqual(contract.cell("a|b"), "`a\\|b`")
+
+
 class SweepTests(unittest.TestCase):
     def run_sweep(self, api, environ):
         return run_sweep(SPEC, CONFIG, STAGING, api, environ, sleep=lambda _: None)
@@ -416,7 +610,7 @@ class SweepTests(unittest.TestCase):
         self.assertFalse(roles["staff"]["configured"])
         summary = render_sweep(report, environment="staging", contract_sha="a" * 40)
         self.assertIn("## Live API contract (staging): passed", summary)
-        self.assertIn("| staff | not configured | 0 | 0 | |", summary)
+        self.assertIn("| `staff` | not configured | 0 | 0 | |", summary)
         # The session is revoked after the run.
         self.assertEqual(api.calls[-1][1], STAGING + SIGN_OUT_PATH)
         self.assertEqual(json.loads(api.calls[-1][3]), {"session_token": SECRET})
@@ -434,7 +628,8 @@ class SweepTests(unittest.TestCase):
         summary = render_sweep(report, environment="staging")
         self.assertIn("## Live API contract (staging): FAILED", summary)
         self.assertIn(
-            "| member | GET /api/v1/auth/users/me | $: missing required field", summary
+            "| `member` | `GET /api/v1/auth/users/me` | `$: missing required field",
+            summary,
         )
         with (
             patch.dict("os.environ", MEMBER, clear=False),
