@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import re
 from binascii import Error as Base32Error
 from datetime import UTC, datetime
 
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 ISSUER = "Barrels account"
 ENCRYPTED_PREFIX = secret_box.ENCRYPTED_PREFIX
+_SIX_DIGITS = re.compile(r"[0-9]{6}")
 
 
 def generate_secret() -> str:
@@ -72,7 +74,9 @@ def matching_step(*, secret: str, code: str, now: datetime | None = None) -> int
     """The time step whose code ``code`` is, allowing one step of clock skew either
     side; ``None`` when it matches none."""
     candidate = (code or "").strip()
-    if not secret or not candidate:
+    # Six ASCII digits only: anything else (including other scripts' digits,
+    # which compare_digest refuses) is simply a wrong code.
+    if not secret or not _SIX_DIGITS.fullmatch(candidate):
         return None
     try:
         totp = pyotp.TOTP(secret)

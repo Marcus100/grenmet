@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service, totp
 from src.auth.config import auth_settings
+from src.auth.models import User
+from src.database import async_session_factory
 from tests.factories import make_user
 
 STEP = timedelta(seconds=30)
@@ -42,6 +44,7 @@ def test_a_code_matches_its_own_step_and_one_either_side() -> None:
         is None
     )
     assert totp.matching_step(secret=secret, code="", now=moment) is None
+    assert totp.matching_step(secret=secret, code="٠٠٠٠٠٠", now=moment) is None
     assert totp.matching_step(secret="", code="123456", now=moment) is None
 
 
@@ -103,3 +106,18 @@ async def test_a_new_authenticator_starts_with_no_used_step(
     await service.disable_totp(session=db_async, user=user)
     await service.begin_totp_setup(session=db_async, user=user)
     assert user.totp_last_step is None
+
+
+async def test_the_database_decides_not_the_loaded_user(
+    db_async: AsyncSession,
+) -> None:
+    """A second request holding a stale copy of the user is still refused."""
+    user, secret = await _user_with_authenticator(db_async)
+    code = _code(secret, datetime.now(UTC))
+    async with async_session_factory() as other:
+        stale = await other.get(User, user.id)
+        assert stale is not None
+        assert stale.totp_last_step is None
+        assert await totp.accept_code(db_async, user, code) is True
+        await db_async.commit()
+        assert await totp.accept_code(other, stale, code) is False
