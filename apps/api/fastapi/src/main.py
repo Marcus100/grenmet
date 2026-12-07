@@ -26,20 +26,8 @@ from src import database as main_database
 from src import idempotency, operational_metrics, rls, turnstile
 from src.almanac.router import router as almanac_router
 from src.auth import app_service, devices, modern_service
-from src.auth.app_router import account_router as account_apps_router
-from src.auth.app_router import router as app_auth_router
-from src.auth.browser import router as browser_auth_router
 from src.auth.config import auth_settings
 from src.auth.lockout import rate_limit_store_warning
-from src.auth.modern import router as modern_auth_router
-from src.auth.onboarding_router import router as onboarding_router
-from src.auth.routers.admin import router as auth_admin_router
-from src.auth.routers.login import router as login_router
-from src.auth.routers.permissions import router as permissions_router
-from src.auth.routers.role_assignments import router as role_assignments_router
-from src.auth.routers.roles import router as roles_router
-from src.auth.routers.twofa import router as twofa_router
-from src.auth.routers.users import router as users_router
 from src.config import settings
 from src.contact.router import router as contact_router
 from src.content_distribution.router import router as content_distribution_router
@@ -56,24 +44,6 @@ from src.exceptions import (
     request_validation_exception_handler,
 )
 from src.feedback.router import router as feedback_router
-from src.hr.absentee.router import router as hr_absentee_router
-from src.hr.attendance.clock_router import router as hr_clock_router
-from src.hr.attendance.router import router as hr_attendance_router
-from src.hr.attendance.terminal_router import router as hr_terminal_router
-from src.hr.calendar.router import router as hr_calendar_router
-from src.hr.dailystatus.router import router as hr_dailystatus_router
-from src.hr.dashboard.router import router as hr_dashboard_router
-from src.hr.documents.router import router as hr_documents_router
-from src.hr.exchange.router import router as hr_exchange_router
-from src.hr.leave.router import router as hr_leave_router
-from src.hr.parking.router import router as hr_parking_router
-from src.hr.payroll.router import router as hr_payroll_router
-from src.hr.roster.router import router as hr_roster_router
-from src.hr.routers.profile import router as hr_profile_router
-from src.hr.signatures.router import router as hr_signatures_router
-from src.hr.timesheet.router import router as hr_timesheet_router
-from src.hr.training.router import router as hr_training_router
-from src.hr.workflow.router import router as hr_workflow_router
 from src.janitorial import database as janitorial_database
 from src.logging_config import configure_logging
 from src.models import ValidationErrorResponse
@@ -580,30 +550,6 @@ def _legacy(key: str, router: APIRouter, *, versioned: bool = True) -> Mount:
 _LEGACY_MOUNTS: dict[str, Mount] = {
     mount.key: mount
     for mount in (
-        _legacy("auth.login", login_router),
-        _legacy("auth.users", users_router),
-        _legacy("auth.twofa", twofa_router),
-        _legacy("auth.roles", roles_router),
-        _legacy("auth.permissions", permissions_router),
-        _legacy("auth.role_assignments", role_assignments_router),
-        _legacy("auth.admin", auth_admin_router),
-        _legacy("hr.profile", hr_profile_router),
-        _legacy("hr.workflow", hr_workflow_router),
-        _legacy("hr.roster", hr_roster_router),
-        _legacy("hr.calendar", hr_calendar_router),
-        _legacy("hr.timesheet", hr_timesheet_router),
-        _legacy("hr.clock", hr_clock_router),
-        _legacy("hr.attendance", hr_attendance_router),
-        _legacy("hr.terminal", hr_terminal_router),
-        _legacy("hr.payroll", hr_payroll_router),
-        _legacy("hr.training", hr_training_router),
-        _legacy("hr.signatures", hr_signatures_router),
-        _legacy("hr.leave", hr_leave_router),
-        _legacy("hr.absentee", hr_absentee_router),
-        _legacy("hr.exchange", hr_exchange_router),
-        _legacy("hr.dailystatus", hr_dailystatus_router),
-        _legacy("hr.parking", hr_parking_router),
-        _legacy("hr.documents", hr_documents_router),
         _legacy("organisations.organisations", organisations_router),
         _legacy("utils.utils", utils_router),
         _legacy("storage.weather_images", weather_images_router),
@@ -621,12 +567,6 @@ _LEGACY_MOUNTS: dict[str, Mount] = {
         _legacy("wxwatch.public", wxwatch_public_router),
         _legacy("wxwatch.nhc", nhc_router),
         _legacy("wxwatch.ingestion", wxwatch_ingestion_router),
-        _legacy("auth.browser", browser_auth_router),
-        _legacy("auth.onboarding", onboarding_router),
-        _legacy("auth.modern", modern_auth_router),
-        _legacy("auth.app", app_auth_router),
-        _legacy("auth.account_apps", account_apps_router),
-        _legacy("hr.dashboard", hr_dashboard_router),
     )
 }
 
