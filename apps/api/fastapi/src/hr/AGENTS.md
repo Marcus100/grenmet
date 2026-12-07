@@ -1,6 +1,6 @@
 # hr domain — agent context
 
-**Owner:** GAA staff platform (piloted in GMS). Delivered by Barrels; GAA is the acceptance authority. Not a Barrels product.
+**Owner:** Barrels HR, a Barrels product (ADR-0079). GAA is its first customer and the acceptance authority for GAA use; GMS is the pilot department.
 
 ## Layout
 Sub-packages, each with its own `router.py`/`service.py`/`schemas.py`/`models.py`:
