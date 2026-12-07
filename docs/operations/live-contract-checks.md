@@ -1,6 +1,11 @@
 # Live API contract checks
 
-Issue #2927. CI fuzzes every endpoint against a test database, the staging smoke
+**Status:** Built, not yet switched on: it waits for the test accounts and secrets listed under "Owner steps to switch it on"  
+**Owner:** Barrels Grenada engineering (operator: repository owner)  
+**Last updated:** 2026-12-07  
+**Issue:** #2927
+
+CI fuzzes every endpoint against a test database, the staging smoke
 checks a fixed page list and production has uptime monitors, but none of them
 checks the live API's signed-in replies against the contract. These checks do.
 They are read-only: the only writes are the sign-in that opens a session and the
