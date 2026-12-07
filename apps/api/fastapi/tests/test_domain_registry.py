@@ -41,10 +41,6 @@ FLOOR = json.loads(
 )
 
 
-def _legacy_without(*keys: str) -> dict[str, Mount]:
-    return {k: v for k, v in _LEGACY_MOUNTS.items() if k not in keys}
-
-
 def test_every_router_has_one_slot_in_mount_order() -> None:
     mounts = ordered_mounts(_LEGACY_MOUNTS)
     assert [mount.key for mount in mounts] == list(MOUNT_ORDER)
@@ -71,7 +67,8 @@ def test_a_router_missing_from_mount_order_fails() -> None:
 
 def test_a_mount_order_key_with_no_router_fails() -> None:
     with pytest.raises(ValueError, match="no router for"):
-        ordered_mounts(_legacy_without("auth.login"))
+        # auth's routers stay in MOUNT_ORDER, but its manifest is left out.
+        ordered_mounts(_LEGACY_MOUNTS, tuple(d for d in DOMAINS if d.name != "auth"))
 
 
 def test_a_mount_must_carry_its_domain_name() -> None:
