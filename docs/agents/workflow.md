@@ -259,7 +259,7 @@ prints. It reads GitHub over REST only and changes nothing. Exit 1 lists each
 FAIL, or WAIT while CI or CodeRabbit is still running (wait, do not fix);
 exit 3 (`OWNER-MERGE`) means enforcement files changed, so stop and hand the PR
 to the owner (the script still reports agent-rules files as exit 3 until it is
-updated: for those, check CI and the `Security review` line yourself and merge); exit 2 means bad arguments or a gate that could
+updated: for those, check every gate line yourself and merge only when all pass: CI green on the head, the `Security review` line for this exact head, and each other line the gate prints (the risk label, the review records, every CodeRabbit Major or Critical answered, the commit trailers); any FAIL or WAIT blocks the merge); exit 2 means bad arguments or a gate that could
 not tell how it was run. Text inside HTML comments never counts, in the PR body
 (`Security review:`, `Author:`), review records or answers. It also fails a fork PR, an already merged PR, a
 `risk:*` label below `risk-tier.mjs`, and `Co-Authored-By` trailers. It
