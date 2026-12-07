@@ -8,6 +8,7 @@ session so the assertion looks at the very session that did the reads.
 
 # ruff: noqa: F401, F811  (sibling-module pytest fixtures: registered by import, requested by name)
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -19,6 +20,7 @@ from src.billing.models import AppSubscription, Customer
 from src.billing.schemas import AppSubscriptionCheckoutCreate
 from src.bookings.config import bookings_settings
 from src.database import async_session_factory
+from src.exceptions import AppException
 from src.db_io import assert_no_open_transaction, end_transaction
 from src.organisations.models import MembershipRole
 from tests.billing.test_app_subscriptions import (
@@ -183,3 +185,67 @@ async def test_connected_account_is_created_with_no_transaction_open(
     )
     assert row is not None
     assert row.stripe_account_id == "acct_test_no_txn"
+
+
+@pytest.mark.usefixtures("plan_seed")
+async def test_losing_a_first_customer_insert_race_reuses_the_winners_row(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2848: the customer lookup finds nothing, a concurrent checkout commits the
+    row, then our insert hits the unique key. It must reuse their row, not 500."""
+    user, org = await _org(db_async, MembershipRole.ADMIN)
+    async with async_session_factory() as session:
+        real_scalar = session.scalar
+        raced = False
+
+        async def racing_scalar(statement: Any, *args: Any, **kwargs: Any) -> Any:
+            nonlocal raced
+            result = await real_scalar(statement, *args, **kwargs)
+            if result is None and "billing.customer" in str(statement) and not raced:
+                raced = True
+                async with async_session_factory() as other:
+                    other.add(
+                        Customer(
+                            organisation_id=org.id, billing_email="winner@example.test"
+                        )
+                    )
+                    await other.commit()
+            return result
+
+        monkeypatch.setattr(session, "scalar", racing_scalar)
+        gateway = TxnCheckingGateway(session)
+        await _checkout(session, gateway, user, org)
+
+    assert raced
+    customers = (
+        await db_async.scalars(
+            select(Customer).where(Customer.organisation_id == org.id)
+        )
+    ).all()
+    assert [c.billing_email for c in customers] == ["winner@example.test"]
+    assert len(gateway.calls) == 1
+
+
+@pytest.mark.usefixtures("plan_seed")
+async def test_two_simultaneous_first_checkouts_never_return_a_server_error(
+    db_async: AsyncSession,
+) -> None:
+    user, org = await _org(db_async, MembershipRole.ADMIN)
+
+    async def attempt() -> Any:
+        async with async_session_factory() as session:
+            try:
+                return await _checkout(session, TxnCheckingGateway(session), user, org)
+            except AppException as exc:
+                return exc
+
+    results = await asyncio.gather(attempt(), attempt())
+    for result in results:
+        assert not isinstance(result, AppException) or result.status_code == 409
+    assert any(not isinstance(r, AppException) for r in results)
+    customers = (
+        await db_async.scalars(
+            select(Customer).where(Customer.organisation_id == org.id)
+        )
+    ).all()
+    assert len(customers) == 1
