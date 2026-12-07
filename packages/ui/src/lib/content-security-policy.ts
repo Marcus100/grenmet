@@ -7,8 +7,9 @@
  * Reporting-Endpoints header when a report URL exists). Apps in
  * `ENFORCED_APPS` also send an enforcing Content-Security-Policy.
  *
- * The apps are statically rendered, so per-request nonces are impossible and
- * the policy uses `'unsafe-inline'` for scripts (Next inlines flight data).
+ * Most apps are statically rendered, so per-request nonces are impossible and
+ * their policy uses `'unsafe-inline'` for scripts (Next inlines flight data).
+ * Apps in `NONCE_APPS` set a nonce policy per request in their proxy instead.
  * The Report-Only header never blocks anything; an enforcing header is sent
  * only for apps in `ENFORCED_APPS`, after their report window is clean.
  *
@@ -302,12 +303,27 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "auth",
 ]);
 
+/**
+ * Apps whose proxy sets the policy per request with a fresh nonce
+ * (`contentSecurityPolicyNonceHeaders`): `script-src` has `'nonce-<n>'` and
+ * `'strict-dynamic'` and no `'unsafe-inline'`. `contentSecurityPolicyHeaders`
+ * sends no CSP header for them, because a static header could not carry the
+ * nonce. Nonces make every page of the app dynamically rendered (#2348).
+ */
+export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>(["admin"]);
+
 export interface CspOptions {
   app: CspApp;
   /** Raw `NEXT_PUBLIC_SENTRY_DSN`; optional. */
   dsn?: string;
   /** `NEXT_PUBLIC_SENTRY_ENVIRONMENT`; optional. */
   environment?: string;
+  /**
+   * Per-request nonce. When set, `script-src` is `'self' 'nonce-<n>'
+   * 'strict-dynamic'` plus the host list (which strict-dynamic browsers
+   * ignore) and has no `'unsafe-inline'`.
+   */
+  nonce?: string;
   /**
    * Default true. When false the policy has no `report-uri` or `report-to`.
    * Only the enforcing header uses it: the Report-Only header of the same
@@ -323,17 +339,26 @@ export function buildContentSecurityPolicy({
   dsn,
   environment,
   reporting = true,
+  nonce,
 }: CspOptions): string {
   const extra = APP_SOURCES[app];
   const sentry = sentryReporting(dsn, environment);
   const directives: Record<string, readonly string[]> = {
     "default-src": ["'self'"],
-    "script-src": [
-      "'self'",
-      "'unsafe-inline'",
-      CLOUDFLARE_INSIGHTS_SCRIPT,
-      ...extra.script,
-    ],
+    "script-src": nonce
+      ? [
+          "'self'",
+          `'nonce-${nonce}'`,
+          "'strict-dynamic'",
+          CLOUDFLARE_INSIGHTS_SCRIPT,
+          ...extra.script,
+        ]
+      : [
+          "'self'",
+          "'unsafe-inline'",
+          CLOUDFLARE_INSIGHTS_SCRIPT,
+          ...extra.script,
+        ],
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", ...extra.img],
     "font-src": ["'self'"],
@@ -378,21 +403,55 @@ export function contentSecurityPolicyHeaders(
     return [];
   }
   const headers: HeaderEntry[] = [];
-  if (ENFORCED_APPS.has(options.app)) {
+  if (ENFORCED_APPS.has(options.app) && !NONCE_APPS.has(options.app)) {
     headers.push({
       key: "Content-Security-Policy",
       value: buildContentSecurityPolicy({ ...options, reporting: false }),
     });
   }
-  headers.push({
-    key: "Content-Security-Policy-Report-Only",
-    value: buildContentSecurityPolicy(options),
-  });
+  if (!NONCE_APPS.has(options.app)) {
+    headers.push({
+      key: "Content-Security-Policy-Report-Only",
+      value: buildContentSecurityPolicy(options),
+    });
+  }
   const sentry = sentryReporting(options.dsn, options.environment);
   if (sentry) {
     headers.push({
       key: "Reporting-Endpoints",
       value: `csp-endpoint="${sentry.reportUrl}"`,
+    });
+  }
+  return headers;
+}
+
+/** A fresh nonce: 128 random bits, base64. Call once per request. */
+export function generateNonce(): string {
+  return btoa(crypto.randomUUID());
+}
+
+/**
+ * CSP headers for an app in `NONCE_APPS`, built in its proxy for one request.
+ * Set the enforcing value on the forwarded request headers too: Next reads the
+ * nonce from the request's `Content-Security-Policy` header and puts it on its
+ * own scripts. Empty outside production (Next dev needs `'unsafe-eval'`).
+ */
+export function contentSecurityPolicyNonceHeaders(
+  options: CspOptions & { isProduction: boolean; nonce: string }
+): HeaderEntry[] {
+  if (!options.isProduction) {
+    return [];
+  }
+  const headers: HeaderEntry[] = [
+    {
+      key: "Content-Security-Policy",
+      value: buildContentSecurityPolicy({ ...options, reporting: false }),
+    },
+  ];
+  if (sentryReporting(options.dsn, options.environment)) {
+    headers.push({
+      key: "Content-Security-Policy-Report-Only",
+      value: buildContentSecurityPolicy(options),
     });
   }
   return headers;

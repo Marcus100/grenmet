@@ -7,11 +7,12 @@ import { proxy } from "@/proxy";
 // startAppSignIn is server-only; the proxy test runs in node, not the RSC layer.
 vi.mock("server-only", () => ({}));
 
-function call(path: string, cookie?: string) {
+function call(path: string, cookie?: string, isProduction = false) {
   return proxy(
     new NextRequest(`http://localhost:3012${path}`, {
       headers: cookie ? { cookie } : {},
-    })
+    }),
+    isProduction
   );
 }
 
@@ -71,6 +72,50 @@ describe("proxy", () => {
   });
 
   it("keeps the expired sign-in message on the sign-in page", () => {
-    expect(call("/signin?sign_in=expired").headers.get("location")).toBeNull();
+    expect(
+      call("/signin?sign_in=expired", undefined, true).headers.get("location")
+    ).toBeNull();
+  });
+});
+
+const SCRIPT_NONCE = /'nonce-([A-Za-z0-9+/=]+)'/u;
+
+describe("proxy content security policy (nonce)", () => {
+  function scriptSrc(value: string | null): string {
+    const directive = (value ?? "")
+      .split("; ")
+      .find((part) => part.startsWith("script-src "));
+    return directive ?? "";
+  }
+
+  it("sets a fresh nonce per request and no unsafe-inline in script-src", () => {
+    {
+      const a = call("/signin?sign_in=expired", undefined, true);
+      const b = call("/signin?sign_in=expired", undefined, true);
+      const policyA = a.headers.get("content-security-policy");
+      const policyB = b.headers.get("content-security-policy");
+      const nonceA = SCRIPT_NONCE.exec(scriptSrc(policyA))?.[1];
+      const nonceB = SCRIPT_NONCE.exec(scriptSrc(policyB))?.[1];
+      expect(nonceA).toBeTruthy();
+      expect(nonceB).toBeTruthy();
+      expect(nonceA).not.toBe(nonceB);
+      expect(scriptSrc(policyA)).toContain("'strict-dynamic'");
+      expect(scriptSrc(policyA)).not.toContain("unsafe-inline");
+      expect(scriptSrc(policyA)).not.toContain("unsafe-eval");
+    }
+  });
+
+  it("forwards the same policy to Next on the request, and on redirects", () => {
+    {
+      const pass = call("/signin?sign_in=expired", undefined, true);
+      expect(
+        pass.headers.get("x-middleware-request-content-security-policy")
+      ).toBe(pass.headers.get("content-security-policy"));
+      const redirect = call("/organisations", undefined, true);
+      expect(redirect.status).toBe(307);
+      expect(redirect.headers.get("content-security-policy")).toContain(
+        "'nonce-"
+      );
+    }
   });
 });
