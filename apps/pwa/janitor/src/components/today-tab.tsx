@@ -19,10 +19,10 @@ export function TodayTab() {
           Your zone and shift
         </h3>
         <p className="text-lg" role="status">
-          Your shift list is not available yet. It arrives with issue #2892.
+          Your shifts and areas will show here. Not available yet.
         </p>
         <p className="text-pwa-muted text-base">
-          Until then, your supervisor tells you your zone and shift.
+          Until then, your supervisor will tell you your zone and shift.
         </p>
       </section>
       <InstallHint

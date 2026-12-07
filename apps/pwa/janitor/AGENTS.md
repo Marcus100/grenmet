@@ -54,12 +54,16 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 - Calls use `@barrelsgd/api-client` only; a response must pass the generated Zod
   schema or it is a failure, never data.
 - Never name a customer organisation in code, tests or docs.
+- Words a cleaner reads never carry issue numbers; keep issue references in code
+  comments (`src/components/janitor-app.test.tsx` checks the screens).
 - Colours: `--color-pwa-*` in `src/styles/app.css` only. Never `--gm-*`.
 - `public/_headers` allows the production API origin in `connect-src` and nothing
   else; the build ends with `pwa-kit-pages-headers`, which writes the build's API
   into `out/_headers` and refuses a wrong-environment build on Pages. Never write
-  a staging origin into `public/_headers`. The camera is off
-  (`Permissions-Policy`); area scans (#2893) switch it on with the kit's reader.
+  a staging origin into `public/_headers`. `public/_headers` sets
+  `Permissions-Policy: camera=()`, so the camera is off; when area scans with
+  photo proof land (#2893), it must allow `camera=(self)` (and update
+  `src/pages-files.test.ts`), using the kit's reader.
 - Hosting files: `/_next/static/*` is cached for good, the manifest is `no-cache`,
   and there is no service worker. Do not add `public/_redirects`.
   `src/pages-files.test.ts` checks all of this.

@@ -50,7 +50,7 @@ export function MeTab({ busy, onSignOut, person }: MeTabProps) {
           ))}
         </ul>
         <p className="text-pwa-muted text-base">
-          Not available yet. They arrive with the shared Me tab (issue #2890).
+          Not available yet. They will show here when they are ready.
         </p>
       </section>
       <button

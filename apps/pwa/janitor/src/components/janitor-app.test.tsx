@@ -16,8 +16,11 @@ const LOGOUT = "POST /api/v1/auth/sessions/logout";
 const AUTH_START = "POST /api/v1/auth/apps/janitor/email-code/start";
 const AUTH_VERIFY = "POST /api/v1/auth/apps/janitor/email-code/verify";
 
-const RE_NOT_AVAILABLE_YET = /not available yet\. It arrives with issue #2892/u;
-const RE_SHARED_ME_TAB = /shared Me tab \(issue #2890\)/u;
+const RE_NOT_AVAILABLE_YET =
+  /Your shifts and areas will show here\. Not available yet\./u;
+const RE_COMING_NOT_YET = /Not available yet\. They will show here/u;
+// Cleaners never read an issue number; those stay in code comments.
+const RE_ISSUE_NUMBER = /#\d/u;
 const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
 const RE_NOT_CONNECTED = /not connected to its service/u;
 const RE_SESSION_ENDED = /session has ended/u;
@@ -124,6 +127,7 @@ describe("Janitor Today", () => {
       name: "Your zone and shift",
     });
     expect(shift).toHaveTextContent(RE_NOT_AVAILABLE_YET);
+    expect(document.body.textContent).not.toMatch(RE_ISSUE_NUMBER);
     // Resuming is the only call: one refresh, and nothing under /janitorial.
     expect(spy).toHaveBeenCalledTimes(1);
     expect(countCalls(spy, REFRESH)).toBe(1);
@@ -154,7 +158,8 @@ describe("Janitor Me", () => {
     expect(screen.getByText("cleaner@example.test")).toBeInTheDocument();
     const coming = screen.getByRole("region", { name: "Coming to Me" });
     expect(coming).toHaveTextContent("Clock in and out");
-    expect(coming).toHaveTextContent(RE_SHARED_ME_TAB);
+    expect(coming).toHaveTextContent(RE_COMING_NOT_YET);
+    expect(document.body.textContent).not.toMatch(RE_ISSUE_NUMBER);
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
