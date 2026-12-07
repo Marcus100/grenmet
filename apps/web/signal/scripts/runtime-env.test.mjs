@@ -8,8 +8,16 @@ import { buildRuntimeEnv } from "./pages-headers.mjs";
 import { PUBLIC_ENV_KEYS, publicEnvScript } from "./runtime-env.mjs";
 import { isRuntimeEnvRequest } from "./serve-out.mjs";
 
+const FROZEN_VALUES = /Object\.freeze\((\{.*\})\);/u;
 const NOT_WRITTEN = /no-secret|UNLISTED|DATABASE/u;
 const NO_POSTHOG_KEY = /POSTHOG_KEY/u;
+/** The settings object a script publishes. */
+function published(script) {
+  const match = FROZEN_VALUES.exec(script);
+  assert.ok(match, "the script freezes a settings object");
+  return JSON.parse(match[1]);
+}
+
 const POSTHOG_KEY = "phc_testkey12345678";
 const SOURCE = {
   NEXT_PUBLIC_API_URL: "https://api.staging.barrels.gd",
@@ -49,10 +57,15 @@ test("the Pages build writes the branch's API origin and keeps the other variabl
     CF_PAGES_BRANCH: "main",
     NEXT_PUBLIC_POSTHOG_KEY: POSTHOG_KEY,
   });
-  assert.ok(script.includes('"NEXT_PUBLIC_API_URL":"https://api.barrels.gd"'));
-  assert.ok(script.includes(POSTHOG_KEY));
-  assert.ok(
-    buildRuntimeEnv({}).includes("https://api.staging.barrels.gd"),
+  const values = published(script);
+  assert.equal(
+    new URL(values.NEXT_PUBLIC_API_URL).origin,
+    "https://api.barrels.gd"
+  );
+  assert.equal(values.NEXT_PUBLIC_POSTHOG_KEY, POSTHOG_KEY);
+  assert.equal(
+    new URL(published(buildRuntimeEnv({})).NEXT_PUBLIC_API_URL).origin,
+    "https://api.staging.barrels.gd",
     "non-main builds use staging"
   );
 });
