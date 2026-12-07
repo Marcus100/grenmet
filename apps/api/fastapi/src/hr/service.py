@@ -33,6 +33,7 @@ from src.hr.organisations import (
     validate_supervisor,
 )
 from src.utils.datetime import utc_now
+from src.utils.phone import grenada_local_phone
 from src.utils.timezones import local_today
 
 from . import constants as hr_constants
@@ -568,9 +569,9 @@ async def _build_profile_response(
         identity=ProfileIdentityPublic(
             username=user.username,
             email=user.email,
-            # One phone number: the Account number (#2732). user_profile.phone is no
-            # longer read or written; a later migration drops it.
-            phone=user.contact_phone,
+            # The Account number (#2732). A value kept as typed in the legacy column
+            # (no Account number yet) is shown when there is no Account number.
+            phone=user.contact_phone or profile.phone,
             avatar_url=avatar_url,
             status=UserStatus.ACTIVE if user.is_active else UserStatus.INACTIVE,
         ),
@@ -645,6 +646,24 @@ async def read_profile_for_user(
     )
 
 
+def _save_hr_phone(*, user: User, profile: UserProfile, phone: object) -> None:
+    """Save the HR phone (#2732). A recognised Grenadian form is the Account number.
+
+    Anything else is kept as typed in the legacy ``user_profile.phone`` column, as
+    before this change, and the Account number is left alone. Blank removes both.
+    """
+    if phone is None or (isinstance(phone, str) and not phone.strip()):
+        user.contact_phone = None
+        profile.phone = None
+        return
+    number = grenada_local_phone(phone) if isinstance(phone, str) else None
+    if number is not None:
+        user.contact_phone = number
+        profile.phone = None
+        return
+    profile.phone = phone if isinstance(phone, str) else None
+
+
 async def update_profile_details(
     *,
     session: AsyncSession,
@@ -653,10 +672,7 @@ async def update_profile_details(
 ) -> UserProfile:
     profile = await _get_or_create_profile(session=session, user=user)
     if "phone" in profile_data:
-        # The one phone number lives on the account (#2732). The GMS portal keeps
-        # sending ``phone`` here, so its save lands in the Account number.
-        phone = profile_data["phone"]
-        user.contact_phone = phone if isinstance(phone, str) else None
+        _save_hr_phone(user=user, profile=profile, phone=profile_data["phone"])
         session.add(user)
     safe_profile_data = {
         key: value

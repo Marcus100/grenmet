@@ -11,7 +11,7 @@ import type {
 } from "../models/HrUpdateHrProfileMe.js";
 
 /**
- * @description Update the current user's HR profile (identity, address, preferences). `profile.phone` is the person's one phone number: it is saved to their Barrels account number (the one Account shows), and `identity.phone` reads that number back. The GMS portal keeps sending `profile.phone`; the number must include its country code (E.164), blank removes it. #2732.
+ * @description Update the current user's HR profile (identity, address, preferences). `profile.phone`: a Grenadian local form (for example 440 1234 or +1 473 440 1234) is saved to the person's Barrels account number, the one Account shows, and is normalised to E.164. Any other value is accepted and kept as typed, not refused. Blank removes the number. `identity.phone` reads the account number back. The GMS portal keeps sending `profile.phone`. #2732.
  * @summary Update my HR profile
  * {@link /api/v1/hr/profile/me}
  */

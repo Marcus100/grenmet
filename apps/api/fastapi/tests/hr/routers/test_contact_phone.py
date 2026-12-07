@@ -40,20 +40,26 @@ async def test_the_hr_read_returns_the_account_phone(
     assert response.json()["identity"]["phone"] == "+14735550199"
 
 
-async def test_the_hr_read_ignores_the_legacy_profile_phone(
+async def test_the_hr_read_shows_a_legacy_value_only_without_an_account_number(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     user = await make_user(db_async)
     await async_client.get(URL, headers=_headers(user))  # creates the HR profile row
     await db_async.execute(
-        text("UPDATE hr.user_profile SET phone = '+14734401234' WHERE user_id = :id"),
+        text(
+            "UPDATE hr.user_profile SET phone = 'call the office' WHERE user_id = :id"
+        ),
         {"id": user.id},
     )
     await db_async.commit()
 
     response = await async_client.get(URL, headers=_headers(user))
+    assert response.json()["identity"]["phone"] == "call the office"
 
-    assert response.json()["identity"]["phone"] is None
+    user.contact_phone = "+14735550199"
+    await db_async.commit()
+    response = await async_client.get(URL, headers=_headers(user))
+    assert response.json()["identity"]["phone"] == "+14735550199"
 
 
 async def test_the_hr_write_updates_the_account_phone_and_not_the_legacy_column(
@@ -91,7 +97,7 @@ async def test_a_blank_hr_phone_removes_the_account_phone(
     assert user.contact_phone is None
 
 
-async def test_a_short_hr_phone_is_refused_and_nothing_is_saved(
+async def test_a_short_hr_phone_is_kept_as_typed_and_the_account_number_is_untouched(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     user = await make_user(db_async)
@@ -102,9 +108,10 @@ async def test_a_short_hr_phone_is_refused_and_nothing_is_saved(
         URL, headers=_headers(user), json={"profile": {"phone": "440 12"}}
     )
 
-    assert response.status_code == 422, response.text
+    assert response.status_code == 200, response.text
     await db_async.refresh(user)
     assert user.contact_phone == "+14735550199"
+    assert await _legacy_profile_phone(db_async, user.id) == "440 12"
 
 
 async def test_an_hr_write_changes_only_the_callers_own_phone(
@@ -150,10 +157,13 @@ async def test_grenada_local_forms_are_saved_as_e164(
     assert response.json()["identity"]["phone"] == "+14734401234"
     await db_async.refresh(user)
     assert user.contact_phone == "+14734401234"
+    assert await _legacy_profile_phone(db_async, user.id) is None
 
 
-@pytest.mark.parametrize("typed", ["call me", "12345", "2125551234", "+0 473 440 1234"])
-async def test_an_invalid_hr_phone_is_refused_with_the_expected_form(
+@pytest.mark.parametrize(
+    "typed", ["call me", "12345", "2125551234", "+0 473 440 1234", "+44 20 7946 0958"]
+)
+async def test_an_unrecognised_hr_phone_is_accepted_and_kept_as_typed(
     async_client: httpx.AsyncClient, db_async: AsyncSession, typed: str
 ) -> None:
     user = await make_user(db_async)
@@ -164,11 +174,22 @@ async def test_an_invalid_hr_phone_is_refused_with_the_expected_form(
         URL, headers=_headers(user), json={"profile": {"phone": typed}}
     )
 
-    assert response.status_code == 422, response.text
-    assert "Phone number" in response.text
-    assert "440 1234" in response.text, "the message gives the expected local form"
+    assert response.status_code == 200, response.text
     await db_async.refresh(user)
     assert user.contact_phone == "+14735550199"
+    assert await _legacy_profile_phone(db_async, user.id) == typed
+
+
+async def test_an_hr_phone_over_thirty_characters_is_still_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+
+    response = await async_client.patch(
+        URL, headers=_headers(user), json={"profile": {"phone": "9" * 31}}
+    )
+
+    assert response.status_code == 422, response.text
 
 
 async def test_hr_middle_name_is_cleaned_like_the_account_name(

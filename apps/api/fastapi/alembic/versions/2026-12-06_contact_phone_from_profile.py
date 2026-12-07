@@ -1,12 +1,13 @@
 """One phone number: copy hr.user_profile.phone into user.contact_phone (#2732).
 
 Revision ID: contactphone20261206
-Revises: trimusernames20261205
+Revises: redactusernames20261206
 
 The Account app saves a person's phone in ``user.contact_phone``; the GMS portal saved
-its own copy in ``hr.user_profile.phone``. From this release ``contact_phone`` is the
-only source: the HR profile reads and writes it. This revision carries the numbers the
-portal saved over to the account, where the account has none.
+its own copy in ``hr.user_profile.phone``. From this release a recognised Grenadian local
+form typed on the HR profile is saved to ``contact_phone``; any other value is kept as
+typed in ``user_profile.phone``, as before. This revision carries the numbers the portal
+saved over to the account, where the account has none.
 
 The rule, for every person with a non-blank ``hr.user_profile.phone``:
 
@@ -60,7 +61,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "contactphone20261206"
-down_revision = "trimusernames20261205"
+down_revision = "redactusernames20261206"
 branch_labels = None
 depends_on = None
 
@@ -128,8 +129,11 @@ def copy_profile_phones(connection: sa.Connection) -> dict[str, int]:
     return counts
 
 
+# Reviewed: copy_profile_phones only SELECTs, and its one write is UPDATE "user" SET
+# contact_phone for a blank number. Nothing is dropped, renamed, retyped or made NOT NULL.
+# The safety check cannot read inside the helper, so the call is waived by hand.
 def upgrade() -> None:
-    counts = copy_profile_phones(op.get_bind())
+    counts = copy_profile_phones(op.get_bind())  # migration-safety: no destructive ops
     logger.info("contactphone20261206 counts: %s", counts)
 
 

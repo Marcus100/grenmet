@@ -258,6 +258,9 @@ def register() -> None:
         label="Account contact",
         exclude=_OTHER_USER_COLUMNS,
         sensitive=("contact_phone",),
+        # A new user row (sign-up, seeds, the test factory) is not an Account number
+        # change: only later changes to the number are recorded (#2732).
+        record_create=False,
     )
     registry.track(
         UserAddress,

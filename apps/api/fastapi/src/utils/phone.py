@@ -42,27 +42,27 @@ def normalise_phone(value: object) -> str | None:
 
 #: Grenada's country code, for local numbers typed without one (the GMS portal's form).
 GRENADA_CODE = "+1473"
-_DIGITS = re.compile(r"[0-9]+")
 
 
-def normalise_grenada_phone(value: object) -> str | None:
-    """Like ``normalise_phone``, and also read the Grenadian local forms.
+_LOCAL_SEVEN = re.compile(r"[0-9]{7}")
+_AREA_TEN = re.compile(r"473[0-9]{7}")
+_CODE_ELEVEN = re.compile(r"1473[0-9]{7}")
+_FULL = re.compile(r"\+1473[0-9]{7}")
 
-    ``440 1234`` (seven digits) becomes ``+1473 440 1234``; ``473 440 1234`` and
-    ``1473 440 1234`` (ten or eleven digits starting with the area code) get the
-    ``+`` added. Spaces, dashes, dots and brackets are ignored. Anything else goes
-    through ``normalise_phone``, so an international number is checked as before.
+
+def grenada_local_phone(value: str) -> str | None:
+    """The E.164 number for a recognised Grenadian form, else ``None``. Never raises.
+
+    Recognised: ``440 1234`` (seven digits, +1 473 added), ``473 440 1234``,
+    ``1473 440 1234`` and ``+1 473 440 1234``. Spaces, dashes, dots and brackets are
+    ignored. Anything else returns ``None``: the caller keeps the value as typed.
     Used by the HR profile only; the Account app keeps ``normalise_phone``.
     """
-    text = blank_to_none(value)
-    if text is None:
-        return None
-    compact = PHONE_SEPARATORS.sub("", text)
-    if _DIGITS.fullmatch(compact):
-        if len(compact) == 7:
-            compact = f"{GRENADA_CODE}{compact}"
-        elif len(compact) == 10 and compact.startswith("473"):
-            compact = f"+1{compact}"
-        elif len(compact) == 11 and compact.startswith("1473"):
-            compact = f"+{compact}"
-    return normalise_phone(compact)
+    compact = PHONE_SEPARATORS.sub("", value.strip())
+    if _LOCAL_SEVEN.fullmatch(compact):
+        return f"{GRENADA_CODE}{compact}"
+    if _AREA_TEN.fullmatch(compact):
+        return f"+1{compact}"
+    if _CODE_ELEVEN.fullmatch(compact) or _FULL.fullmatch(compact):
+        return f"+{compact.lstrip('+')}"
+    return None
