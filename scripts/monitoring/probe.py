@@ -11,7 +11,7 @@ CONTRACT_MEMBER_PASSWORD are configured, and sends them only to the API origin.
 
 Hosts behind Cloudflare Access (ACCESS_PROTECTED, #2162) get the Access service
 token (PROBE_ACCESS_CLIENT_ID and PROBE_ACCESS_CLIENT_SECRET) and no other host
-does. Without a token, a redirect to the Access login is recorded as
+does. Without a token, a redirect to our Access team's login is recorded as
 "access-gated": the app was not checked, and it is not counted as down.
 """
 
@@ -39,7 +39,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 # (app, environment) pairs that sit behind Cloudflare Access (#2162).
 ACCESS_PROTECTED = frozenset({("admin", "production")})
-ACCESS_LOGIN_SUFFIX = ".cloudflareaccess.com"
+# Our Access team's login host (public: every signed-out visit to admin is
+# sent there). Any other team's login, or a renamed team, counts as down.
+ACCESS_LOGIN_HOST = "broad-fire-5917.cloudflareaccess.com"
 REDIRECTS = frozenset({301, 302, 303, 307, 308})
 
 
@@ -51,7 +53,7 @@ def access_token():
 
 def is_access_login(location):
     host = urllib.parse.urlsplit(location or "").hostname or ""
-    return host.endswith(ACCESS_LOGIN_SUFFIX)
+    return host == ACCESS_LOGIN_HOST
 
 
 def request_headers(service, environment):

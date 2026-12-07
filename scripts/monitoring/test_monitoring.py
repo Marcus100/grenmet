@@ -174,9 +174,7 @@ class MonitoringTests(unittest.TestCase):
             )
 
     def test_access_login_redirect_is_access_gated_without_a_token(self):
-        login = (
-            "https://team.cloudflareaccess.com/cdn-cgi/access/login/admin.barrels.gd"
-        )
+        login = "https://broad-fire-5917.cloudflareaccess.com/cdn-cgi/access/login/admin.barrels.gd"
         empty = {"PROBE_ACCESS_CLIENT_ID": "", "PROBE_ACCESS_CLIENT_SECRET": ""}
         with patch.dict(os.environ, empty):
             gated = check(self._live("admin"), "production", self._redirected(login))
@@ -190,6 +188,13 @@ class MonitoringTests(unittest.TestCase):
                 self._redirected("https://cloudflareaccess.com.evil.example/x"),
             )
             self.assertEqual(elsewhere["status"], "down")
+            # Another Access team's login is not ours: down.
+            other_team = check(
+                self._live("admin"),
+                "production",
+                self._redirected("https://someone.cloudflareaccess.com/x"),
+            )
+            self.assertEqual(other_team["status"], "down")
             # An app that should be public is down if it starts asking for Access.
             public = check(self._live("auth"), "production", self._redirected(login))
             self.assertEqual(public["status"], "down")
