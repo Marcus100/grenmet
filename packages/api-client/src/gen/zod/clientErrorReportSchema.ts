@@ -4,10 +4,13 @@
  */
 
 import * as z from "zod";
+import { clientErrorAppSchema } from "./clientErrorAppSchema.js";
 
 export const clientErrorReportSchema = z
   .strictObject({
-    app: z.enum(["printix", "events-scanner"]),
+    app: clientErrorAppSchema.describe(
+      "Phone apps that report client errors: the old and the new scanner name (#2851)."
+    ),
     area: z
       .string()
       .max(40)

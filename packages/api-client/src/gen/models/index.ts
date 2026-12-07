@@ -3733,11 +3733,9 @@ export { challengeStatus } from "./ChallengeStatus.js";
 export type { CheckInCreate } from "./CheckInCreate.js";
 export type { CheckInPublic } from "./CheckInPublic.js";
 export type { CheckoutSessionPublic } from "./CheckoutSessionPublic.js";
-export type {
-  ClientErrorReport,
-  ClientErrorReportAppEnum,
-} from "./ClientErrorReport.js";
-export { clientErrorReportAppEnum } from "./ClientErrorReport.js";
+export type { ClientErrorApp } from "./ClientErrorApp.js";
+export { clientErrorApp } from "./ClientErrorApp.js";
+export type { ClientErrorReport } from "./ClientErrorReport.js";
 export type { ClockPunchApprove } from "./ClockPunchApprove.js";
 export type { ClockPunchApproveBody } from "./ClockPunchApproveBody.js";
 export type { ClockPunchesPublic } from "./ClockPunchesPublic.js";

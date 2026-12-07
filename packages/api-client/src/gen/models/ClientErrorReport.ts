@@ -3,13 +3,7 @@
  * Do not edit manually.
  */
 
-export const clientErrorReportAppEnum = {
-  printix: "printix",
-  "events-scanner": "events-scanner",
-} as const;
-
-export type ClientErrorReportAppEnum =
-  (typeof clientErrorReportAppEnum)[keyof typeof clientErrorReportAppEnum];
+import type { ClientErrorApp } from "./ClientErrorApp.js";
 
 /**
  * @description One error a phone app caught, sent once per coalesced group (ADR-0037).
@@ -19,7 +13,11 @@ export type ClientErrorReportAppEnum =
  * @type object
  */
 export type ClientErrorReport = {
-  app: ClientErrorReportAppEnum;
+  /**
+   * @description Phone apps that report client errors: the old and the new scanner name (#2851).
+   * @type string
+   */
+  app: ClientErrorApp;
   /**
    * @maxLength 40
    * @pattern ^[a-z][a-z0-9-]{1,39}$

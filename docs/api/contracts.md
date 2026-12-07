@@ -1381,7 +1381,7 @@ thing again: it notices the worker being down, not one job failing.
 
 `POST /api/v1/monitoring/public/client-errors` (`monitoringReportClientError`) is the
 public, anonymous, cookie-less intake for errors the phone apps catch (Printix first; `events-scanner` from #2851).
-Body is strict JSON (`extra` refused): `app` (`printix` or `events-scanner`), `area` (short code), `error_class`
+Body is strict JSON (`extra` refused): `app` (`ClientErrorApp`: `printix` or `events-scanner`), `area` (short code), `error_class`
 (class name), optional `digest` (hex) and `release`, `occurred_at` (within the last 24 h,
 not in the future), `count` (1 to 50 coalesced repeats). Over 2 KB is 413, a broken rule
 is 422 with no echo, 30 a minute and 300 an hour per address is 429 (the shared
@@ -3559,7 +3559,7 @@ request and response shapes are unchanged; the optional request body is accepted
 
 ## Ticketing: Barrels Events Scanner (ADR-0060, renamed #2851)
 
-Retired `/api/v1/ticketing/*` paths remain as hidden aliases (not in OpenAPI) that run the same handlers and answer with `Deprecation: true`, `Sunset: Wed, 30 Jun 2027 00:00:00 GMT` and a `Link` to the successor. They are removed in the schema-move cleanup (slice 7), after two releases and 14 days with no `/printix` traffic.
+Retired `/api/v1/printix/*` paths remain as hidden aliases (not in OpenAPI) that run the same handlers and answer with `Deprecation: true`, `Sunset: Wed, 30 Jun 2027 00:00:00 GMT` and a `Link` to the successor. They are removed in the schema-move cleanup (slice 7), after two releases and 14 days with no `/printix` traffic.
 
 Four route zones, all under `/api/v1/ticketing/`.
 

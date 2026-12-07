@@ -159941,17 +159941,21 @@
         "type": "string",
         "format": "binary"
       },
+      "ClientErrorApp": {
+        "description": "Phone apps that report client errors: the old and the new scanner name (#2851).",
+        "enum": [
+          "printix",
+          "events-scanner"
+        ],
+        "title": "ClientErrorApp",
+        "type": "string"
+      },
       "ClientErrorReport": {
         "additionalProperties": false,
         "description": "One error a phone app caught, sent once per coalesced group (ADR-0037).\n\nUnknown fields are refused. ``occurred_at`` is checked against the clock in\nthe service (within the last 24 hours, not in the future).",
         "properties": {
           "app": {
-            "enum": [
-              "printix",
-              "events-scanner"
-            ],
-            "title": "App",
-            "type": "string"
+            "$ref": "#/components/schemas/ClientErrorApp"
           },
           "area": {
             "maxLength": 40,

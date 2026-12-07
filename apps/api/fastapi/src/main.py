@@ -810,9 +810,14 @@ def _custom_openapi() -> dict[str, Any]:
     _name_binary_bodies(schema)
     # The phone-app error intake reads its body as a stream, so its schema is
     # registered here as a named component (see monitoring's router).
-    schema.setdefault("components", {}).setdefault("schemas", {})[
-        "ClientErrorReport"
-    ] = ClientErrorReport.model_json_schema(mode="validation")
+    # Its nested models (the ClientErrorApp enum) become named components too, so
+    # no reference points at a local $defs the client generator cannot resolve.
+    components = schema.setdefault("components", {}).setdefault("schemas", {})
+    report = ClientErrorReport.model_json_schema(
+        mode="validation", ref_template="#/components/schemas/{model}"
+    )
+    components.update(report.pop("$defs", {}))
+    components["ClientErrorReport"] = report
     app.openapi_schema = schema
     return schema
 
