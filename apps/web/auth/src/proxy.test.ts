@@ -1,4 +1,8 @@
-import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
+import {
+  type CspApp,
+  ENFORCED_APPS,
+  scriptNonceFromHeaders,
+} from "@barrelsgd/ui/lib/content-security-policy";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
 import { config, proxy } from "@/proxy";
@@ -97,5 +101,79 @@ describe("auth proxy content security policy (nonce, #2348)", () => {
     expect(pattern.test("/_next/static/chunks/app.js")).toBe(false);
     expect(pattern.test("/runtime-env.js")).toBe(false);
     expect(pattern.test("/code")).toBe(true);
+  });
+});
+
+// A client may send its own CSP request header. It must never reach Next or
+// decide the theme-script nonce, enforced or on the Report-Only rollback path.
+const SPOOFED_POLICY = "script-src 'nonce-c3Bvb2ZlZA==' 'unsafe-inline'";
+
+describe("proxy drops a client-sent CSP request header (#2348)", () => {
+  function spoofed() {
+    mode.nodeEnv = "production";
+    try {
+      return proxy(
+        new NextRequest("http://localhost:3000/code", {
+          headers: {
+            "content-security-policy": SPOOFED_POLICY,
+            "content-security-policy-report-only": SPOOFED_POLICY,
+          },
+        })
+      );
+    } finally {
+      mode.nodeEnv = "test";
+    }
+  }
+
+  /** The request headers Next will see, rebuilt from the proxy's response. */
+  function forwardedTo(response: Response): Headers {
+    const names = (
+      response.headers.get("x-middleware-override-headers") ?? ""
+    ).split(",");
+    const headers = new Headers();
+    for (const name of names.filter(Boolean)) {
+      const value = response.headers.get(`x-middleware-request-${name}`);
+      if (value !== null) {
+        headers.set(name, value);
+      }
+    }
+    return headers;
+  }
+
+  function expectOwnNonceOnly(response: Response) {
+    const forwarded = forwardedTo(response);
+    const sent =
+      response.headers.get("content-security-policy") ??
+      response.headers.get("content-security-policy-report-only") ??
+      "";
+    expect(JSON.stringify([...forwarded.entries()])).not.toContain(
+      "c3Bvb2ZlZA=="
+    );
+    const nonce = scriptNonceFromHeaders(forwarded);
+    expect(nonce).toBeTruthy();
+    expect(nonce).not.toBe("c3Bvb2ZlZA==");
+    expect(sent).toContain(`'nonce-${nonce}'`);
+  }
+
+  it("forwards only its own policy when enforced", () => {
+    expect(ENFORCED_APPS.has("auth")).toBe(true);
+    const response = spoofed();
+    expectOwnNonceOnly(response);
+    expect(
+      forwardedTo(response).get("content-security-policy-report-only")
+    ).toBeNull();
+  });
+
+  it("forwards only its own Report-Only policy on the rollback path", () => {
+    const enforced = ENFORCED_APPS as Set<CspApp>;
+    enforced.delete("auth");
+    try {
+      const response = spoofed();
+      expect(response.headers.get("content-security-policy")).toBeNull();
+      expect(forwardedTo(response).get("content-security-policy")).toBeNull();
+      expectOwnNonceOnly(response);
+    } finally {
+      enforced.add("auth");
+    }
   });
 });

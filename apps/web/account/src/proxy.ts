@@ -46,6 +46,10 @@ export function proxy(request: NextRequest) {
     nonce: generateNonce(),
   });
   const requestHeaders = new Headers(request.headers);
+  // A client-sent CSP request header must never reach Next or pick the nonce
+  // (on the Report-Only rollback path ours would not replace it).
+  requestHeaders.delete("content-security-policy");
+  requestHeaders.delete("content-security-policy-report-only");
   // Next reads the nonce from the request's CSP header (enforcing, or
   // Report-Only when the app is not enforced) and puts it on its own scripts;
   // the root layout reads it for the theme script.
