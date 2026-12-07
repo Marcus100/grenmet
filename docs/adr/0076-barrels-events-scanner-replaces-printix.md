@@ -50,7 +50,9 @@ does not change.
 3. Compatibility rules:
    - The old `/printix/public|org|me|admin/*` routes stay as hidden deprecated
      aliases that send `Deprecation` and `Sunset` headers, so cached phone builds and
-     paired gate phones keep working. Pairing secrets stay valid.
+     paired gate phones keep working. Pairing secrets stay valid. Each alias runs
+     the same handler and checks the renamed `ticketing.*` keys; there is no
+     fallback to the old `printix.*` keys. Slice 1 tests this for every alias.
    - Permission keys, role names, role grants and organisation app keys are renamed in
      place by a data migration. Role links use ids, so holders keep access. Organisers
      sign in again once, because `printix` sessions are revoked.
@@ -68,8 +70,11 @@ does not change.
 ## Migrations (expand, then contract)
 
 - **E1**, additive: `CREATE SCHEMA ticketing`.
-- **D1**, data change, reversible: rename permission keys, role names, role grant
+- **D1**, data change: rename permission keys, role names, role grant
   keys and organisation app keys; revoke `printix` sessions.
+  The renames can be reversed by a down migration; the session revocation cannot
+  (organisers sign in again). D1 is a data-changing migration, so it ships only on
+  an owner-approved release night after the backup gate (`docs/scrum.md` rule 4).
 - **C1**, destructive: move the four tables to `ticketing` and recreate
   `printix.<table>` as updatable views for the rollout. At least 7 days after E1.
   Needs owner approval on a release night, after the backup gate.
@@ -91,7 +96,7 @@ does not change.
 Sunset rule: the `/printix/*` aliases, the `PRINTIX_APP_URL` fallback and the old
 storage-key reader are removed only with C2, once the 14 days with no alias traffic
 are shown. If production has no live pairings and no live `printix` sessions when
-slice 1 starts, the sunset may be shortened.
+slice 1 starts, the owner may approve a shorter sunset, recorded on #2851.
 
 ## Consequences
 
