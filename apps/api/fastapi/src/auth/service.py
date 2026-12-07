@@ -486,7 +486,7 @@ async def require_no_live_employment(session: AsyncSession, user: User) -> None:
     14 Nov 2026), whatever its status: a record with no end date, or an end date today
     or later, blocks. Only a record whose end date has passed lets the person delete
     their account. HR ends the employment first."""
-    from src.hr.models import EmploymentRecord
+    from src.staff.models import EmploymentRecord
     from src.utils.timezones import local_today
 
     live = await session.scalar(
@@ -516,7 +516,8 @@ async def _clear_hr_personal_details(
 
     Core statements, not ORM changes: the HR audit tracks these tables, and an ORM
     change would store the old phone number or birth date in the audit trail."""
-    from src.hr.models import EmploymentRecord, UserAddress, UserProfile
+    from src.hr.models import UserAddress, UserProfile
+    from src.staff.models import EmploymentRecord
 
     employed_before = (
         await session.scalar(

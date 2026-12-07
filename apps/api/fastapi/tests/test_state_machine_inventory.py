@@ -150,7 +150,7 @@ INVENTORY: dict[str, Decision] = {
     "src/hr/dailystatus/models.py:StatusReport.status": _HR_REQUEST,
     "src/hr/exchange/models.py:ShiftSwapRequest.status": _HR_REQUEST,
     "src/hr/leave/models.py:LeaveRequest.status": _HR_REQUEST,
-    "src/hr/models.py:EmploymentRecord.status": _switch(
+    "src/staff/models.py:EmploymentRecord.status": _switch(
         "HR sets active, inactive or terminated in any order; "
         "hr/employment_status.py makes the change and ends the roles with it "
         "(hr/service.py then re-applies the same value with the rest of the form)"

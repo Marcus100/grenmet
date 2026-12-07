@@ -24,7 +24,7 @@ from src.baseline.schemas import (
 from src.exceptions import AppException
 from src.hr.leave import ledger
 from src.hr.leave.models import LeaveType
-from src.hr.models import EmploymentRecord, EmploymentStatus
+from src.staff.models import EmploymentRecord, EmploymentStatus
 
 MAX_ROWS = 2000
 REQUIRED = ("employee_number", "leave_type", "balance")

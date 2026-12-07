@@ -46,6 +46,8 @@ export const HIGH_API_DOMAINS = [
   "profile_images",
   "push",
   "rewards",
+  // The staff directory: employment facts that decide access (#2873).
+  "staff",
   "storage",
   "stores",
   "subscriptions",
