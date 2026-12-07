@@ -81,3 +81,12 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
         "wxwatch",
     }
 )
+
+# Imports that are never allowed, whatever the layers say, with no allowlist.
+# HR and the staff directory never read safety cases or incidents: ICAO Annex 19
+# protects safety reports from being used against the people who file them
+# (ADR-0079 decision 9, #2889).
+NEVER_IMPORTS: dict[str, frozenset[str]] = {
+    "hr": frozenset({"cases", "incidents"}),
+    "staff": frozenset({"cases", "incidents"}),
+}
