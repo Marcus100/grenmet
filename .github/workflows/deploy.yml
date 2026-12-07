@@ -314,9 +314,13 @@ jobs:
           # account. Unset leaves the signed-in checks off.
           CONTRACT_MEMBER_EMAIL: ${{ secrets.CONTRACT_MEMBER_EMAIL }}
           CONTRACT_MEMBER_PASSWORD: ${{ secrets.CONTRACT_MEMBER_PASSWORD }}
+          # Cloudflare Access service token (#2162), sent only to hosts behind
+          # Access (probe.py ACCESS_PROTECTED). Unset records them as access-gated.
+          PROBE_ACCESS_CLIENT_ID: ${{ secrets.PROBE_ACCESS_CLIENT_ID }}
+          PROBE_ACCESS_CLIENT_SECRET: ${{ secrets.PROBE_ACCESS_CLIENT_SECRET }}
         run: |
           set -euo pipefail
-          sudo --preserve-env=DEPLOY_ENV,GITHUB_SHA,PROBE_HEARTBEAT_URL,BETTERSTACK_API_TOKEN,PROBE_INCIDENTS_ENABLED,PROBE_MAINTENANCE,STAGING_PROBE_CREDENTIALS,CONTRACT_MEMBER_EMAIL,CONTRACT_MEMBER_PASSWORD bash ../../scripts/monitoring/install.sh
+          sudo --preserve-env=DEPLOY_ENV,GITHUB_SHA,PROBE_HEARTBEAT_URL,BETTERSTACK_API_TOKEN,PROBE_INCIDENTS_ENABLED,PROBE_MAINTENANCE,STAGING_PROBE_CREDENTIALS,CONTRACT_MEMBER_EMAIL,CONTRACT_MEMBER_PASSWORD,PROBE_ACCESS_CLIENT_ID,PROBE_ACCESS_CLIENT_SECRET bash ../../scripts/monitoring/install.sh
       # Marks the release deployed in Sentry so issues show "first seen in" and
       # regressions per deploy. Release = commit SHA, matching SENTRY_RELEASE
       # (render-env.py) and NEXT_PUBLIC_RELEASE (build-web-images.yml). Optional:

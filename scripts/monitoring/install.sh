@@ -56,7 +56,8 @@ for app, window in windows.items():
         raise ValueError('Maintenance must be timezone-aware and at most 48 hours')
 with open('/etc/grenmet/monitoring.conf', 'a') as output:
     for key in ('BETTERSTACK_API_TOKEN', 'PROBE_INCIDENTS_ENABLED', 'STAGING_PROBE_CREDENTIALS',
-                'CONTRACT_MEMBER_EMAIL', 'CONTRACT_MEMBER_PASSWORD'):
+                'CONTRACT_MEMBER_EMAIL', 'CONTRACT_MEMBER_PASSWORD',
+                'PROBE_ACCESS_CLIENT_ID', 'PROBE_ACCESS_CLIENT_SECRET'):
         value = os.environ.get(key, '')
         if any(char in value for char in '\n\r\x00'):
             raise ValueError('Invalid configuration value')
