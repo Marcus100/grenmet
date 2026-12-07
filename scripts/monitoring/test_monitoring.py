@@ -149,6 +149,27 @@ class MonitoringTests(unittest.TestCase):
         self.assertEqual(sent.full_url, "https://shopkeeper.staging.barrels.gd/")
         self.assertIsNone(sent.get_header("Authorization"))
 
+    def test_staging_edge_credential_follows_the_platform_for_every_service(self):
+        # A wrong `platform` on any entry would send the credential to a public
+        # host or withhold it from the staging Traefik, so every service with a
+        # staging host is checked, not only the newest apps.
+        services = json.loads(CATALOGUE.read_text())["services"]
+        known = {"digitalocean", "cloudflare-pages", "vercel", "external"}
+        checked = 0
+        with patch.dict(os.environ, {"STAGING_PROBE_CREDENTIALS": "probe:secret"}):
+            for service in services:
+                self.assertIn(service["platform"], known, service["id"])
+                if not service["environments"]["staging"]["origin"]:
+                    continue
+                checked += 1
+                sent = "Authorization" in request_headers(service, "staging")
+                expected = service["platform"] == "digitalocean" and service["id"] != "api"
+                self.assertEqual(sent, expected, service["id"])
+                self.assertNotIn(
+                    "Authorization", request_headers(service, "production"), service["id"]
+                )
+        self.assertGreater(checked, 10)
+
     def test_pages_apps_that_are_not_live_are_listed_and_never_requested(self):
         services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}
         for app in ("shopkeeper", "salesbus"):
