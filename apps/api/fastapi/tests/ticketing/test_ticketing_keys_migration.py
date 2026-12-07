@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import service as auth_service
 from src.auth.models import Role
 from src.utils.datetime import utc_now
-from tests.factories import assign_role, make_user
+from tests.factories import assign_role, make_role_with_permission, make_user
 
 pytestmark = pytest.mark.usefixtures("db_async")
 
@@ -39,6 +39,16 @@ async def _run(db: AsyncSession, statements: list[str]) -> None:
         await db.execute(text(statement))
 
 
+async def _ticketing_member(db: AsyncSession) -> Role:
+    """The ticketing-member role, created when the test database was not seeded."""
+    role = await db.scalar(select(Role).where(Role.name == "ticketing-member"))
+    if role is None:
+        role, _ = await make_role_with_permission(
+            db, "app.ticketing.access", role_name="ticketing-member"
+        )
+    return role
+
+
 async def _keys(db: AsyncSession, user_id: object) -> set[str]:
     rows = await db.scalars(
         text(
@@ -56,8 +66,7 @@ async def test_d1_keeps_a_holders_access_and_ends_printix_sessions_once(
     db_async: AsyncSession,
 ) -> None:
     user = await make_user(db_async)
-    role = await db_async.scalar(select(Role).where(Role.name == "ticketing-member"))
-    assert role is not None
+    role = await _ticketing_member(db_async)
     await assign_role(db_async, user=user, role=role)
     stored, _ = await auth_service.create_session(
         session=db_async,
@@ -89,6 +98,7 @@ async def test_d1_keeps_a_holders_access_and_ends_printix_sessions_once(
 async def test_d1_leaves_rows_alone_when_the_new_name_already_exists(
     db_async: AsyncSession,
 ) -> None:
+    await _ticketing_member(db_async)
     before = await db_async.scalar(
         text("SELECT count(*) FROM role WHERE name = 'ticketing-member'")
     )

@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 import pytest
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, iter_route_contexts
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service as auth_service
@@ -31,13 +31,22 @@ LIVE = f"{API}/ticketing/"
 
 
 def _routes(prefix: str) -> list[tuple[str, str]]:
-    """(method, path) for every route under ``prefix``, including hidden aliases."""
-    return [
-        (method, route.path)
-        for route in app.routes
-        if isinstance(route, APIRoute) and route.path.startswith(prefix)
-        for method in sorted(route.methods)
-    ]
+    """(method, path) for every route under ``prefix``, including hidden aliases.
+
+    Routes sit behind include_router wrappers, so walk them with iter_route_contexts.
+    """
+    found: list[tuple[str, str]] = []
+    for context in iter_route_contexts(app.routes):
+        path = context.path_format
+        route = context.original_route
+        if (
+            not isinstance(route, APIRoute)
+            or path is None
+            or not path.startswith(prefix)
+        ):
+            continue
+        found.extend((method, path) for method in sorted(route.methods))
+    return found
 
 
 def _fill(path: str) -> str:
