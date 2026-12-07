@@ -28,6 +28,25 @@ Barrels staff operations path) and
 [ADR-0071](0071-row-level-security-backstop.md) (row-level security, still
 Proposed) as they are.
 
+### Owner decisions after this draft (7 Dec 2026)
+
+These change the draft below and are folded in before it is accepted:
+
+- **Work accounts (#2925).** Staff get an account owned by their organisation,
+  separate from any personal Barrels account, with an account switcher in every
+  app (the Microsoft and Google model). Decision 1 changes from "one account
+  per person" to "an account belongs to a person or to an organisation".
+  Frontline staff without email sign in with a username in their organisation
+  and a texted code, or a badge QR code and PIN on shared phones.
+- **Contractor organisations (#2926).** A cleaning or transport contractor is
+  its own organisation and owns its staff's work accounts; a client
+  organisation sees records for its own sites only. Decision 5 gains a site
+  scope that spans two linked organisations.
+- **Two superusers only (#2928).** The owner and one emergency account. Everyone
+  else uses console roles, with risky powers switched on for a limited time with
+  a reason and an alert. This settles open question 2 more strictly than
+  recommended.
+
 ## Context
 
 The owner's intent (7 Dec 2026):
