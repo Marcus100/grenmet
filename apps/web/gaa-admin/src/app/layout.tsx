@@ -1,3 +1,4 @@
+// CI probe (#2946): do not merge. Puts GAA Admin into the UI smoke plan on current dev.
 import "./globals.css";
 
 import { PreferencesStoreProvider } from "@barrelsgd/theme/components/preferences-provider";
