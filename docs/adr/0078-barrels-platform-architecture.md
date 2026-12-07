@@ -123,7 +123,7 @@ means adding or deleting one package and one line in `src/domains.py`.
 ### 5. Data-driven through events, read from copies
 
 - Each module records what happened as outbox events, using one shared
-  vocabulary (the analytics vocabulary proposed in ADR-0075).
+  vocabulary (the analytics vocabulary proposed in pull request #2779).
 - Reports, dashboards and AI read an analytics copy built from those events.
   They never query a module's live tables.
 - Data ownership follows [ADR-0033](0033-data-ownership.md) as amended:
@@ -155,7 +155,7 @@ means adding or deleting one package and one line in `src/domains.py`.
   1. The #2873 slices: staff directory, permissions from manifests, all
      modules self-register, hooks, the deletion check.
   2. Entitlements and settings from manifests.
-  3. The analytics copy (ADR-0075).
+  3. The analytics copy (the proposal in pull request #2779).
   4. The generated agent tool layer.
 
   Each step gets its own issue. It keeps `openapi.json` unchanged unless the
