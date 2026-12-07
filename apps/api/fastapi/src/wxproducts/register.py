@@ -11,6 +11,8 @@ from src.domain_manifest import Domain, Mount, PermissionDef
 DOMAIN = Domain(
     name="wxproducts",
     mounts=(Mount("wxproducts.wxproducts", "src.wxproducts.router:router"),),
+    # The source of aerodrome reports for other modules (#2888).
+    registrations=("src.wxproducts.aerodrome_reports",),
     permissions=(
         # GMS tropical systems: renaming, linking, merging, closing or reopening a
         # tracked system (owner decision 29 Nov 2026). Separate from outlook access.
