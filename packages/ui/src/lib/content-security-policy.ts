@@ -308,9 +308,16 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
  * (`contentSecurityPolicyNonceHeaders`): `script-src` has `'nonce-<n>'` and
  * `'strict-dynamic'` and no `'unsafe-inline'`. `contentSecurityPolicyHeaders`
  * sends no CSP header for them, because a static header could not carry the
- * nonce. Nonces make every page of the app dynamically rendered (#2348).
+ * nonce. Nonces make every page of the app dynamically rendered (#2348):
+ * admin from slice 2, account and auth from slice 3. An inline `<script>` the
+ * app renders itself (next-themes' theme script) must carry the nonce, read
+ * with `scriptNonceFromHeaders`.
  */
-export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>(["admin"]);
+export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
+  "admin",
+  "account",
+  "auth",
+]);
 
 export interface CspOptions {
   app: CspApp;
@@ -463,4 +470,32 @@ export function contentSecurityPolicyNonceHeaders(
     headers.push(reportOnly);
   }
   return headers;
+}
+
+const NONCE_SOURCE = /^'nonce-([A-Za-z0-9+/_-]+={0,2})'$/u;
+const WHITESPACE = /\s+/u;
+
+/**
+ * The script nonce of this request, read from the CSP request header the proxy
+ * forwards (enforcing first, then Report-Only on the rollback path), the same
+ * way Next reads it for its own scripts. Undefined outside production, where
+ * the proxy sends no policy. Pass it to an inline `<script>` the app renders.
+ */
+export function scriptNonceFromHeaders(headers: {
+  get: (name: string) => string | null;
+}): string | undefined {
+  const policy =
+    headers.get("content-security-policy") ??
+    headers.get("content-security-policy-report-only");
+  const directive = policy
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("script-src "));
+  for (const source of directive?.split(WHITESPACE).slice(1) ?? []) {
+    const match = NONCE_SOURCE.exec(source);
+    if (match) {
+      return match[1];
+    }
+  }
+  return undefined;
 }

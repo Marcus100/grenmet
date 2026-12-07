@@ -4,8 +4,10 @@ import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 
 import { ThemeProvider } from "@barrelsgd/ui/components/theme-provider";
 import { SkipLink } from "@barrelsgd/ui/components/ui/skip-link";
+import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { headers } from "next/headers";
 import { SignInCompletedMarker } from "@/components/sign-in-completed-marker";
 
 // Manrope, the Barrels "Plain" brand face, self-hosted (font-src 'self'; OFL
@@ -27,9 +29,14 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // The CSP nonce is made per request in src/proxy.ts (#2348). Reading the
+  // request headers renders every route per request: a page built at deploy
+  // time has no nonce, and its scripts would be blocked. The theme script is
+  // the one inline script this app renders itself, so it takes the nonce.
+  const nonce = scriptNonceFromHeaders(await headers());
   return (
     // next-themes sets the theme class before hydration.
     <html className={manrope.variable} lang="en" suppressHydrationWarning>
@@ -37,7 +44,7 @@ export default function RootLayout({
         <PublicEnvScript />
         <SignInCompletedMarker />
         <SkipLink />
-        <ThemeProvider>
+        <ThemeProvider nonce={nonce}>
           {children}
           <ConsentPrompt privacyHref="https://barrels.gd/privacy" />
         </ThemeProvider>

@@ -1,6 +1,19 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { isPublicPath, proxy } from "@/proxy";
+
+// The proxy reads production from the typed env module; switch it per call.
+const mode = vi.hoisted(() => ({ nodeEnv: "test" }));
+vi.mock("@/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/env")>();
+  return {
+    ...original,
+    env: new Proxy(original.env, {
+      get: (target, key, receiver) =>
+        key === "NODE_ENV" ? mode.nodeEnv : Reflect.get(target, key, receiver),
+    }),
+  };
+});
 
 function request(path: string, cookie?: string) {
   const headers = new Headers();
@@ -43,5 +56,78 @@ describe("proxy", () => {
     expect(isPublicPath("/account-deletedx")).toBe(false);
     expect(isPublicPath("/delete-account")).toBe(false);
     expect(isPublicPath("/")).toBe(false);
+  });
+});
+
+const SCRIPT_NONCE = /'nonce-([A-Za-z0-9+/=]+)'/u;
+
+describe("proxy content security policy (nonce, #2348)", () => {
+  function production(path: string, cookie?: string) {
+    mode.nodeEnv = "production";
+    try {
+      return proxy(request(path, cookie));
+    } finally {
+      mode.nodeEnv = "test";
+    }
+  }
+
+  function scriptSrc(value: string | null): string {
+    return (
+      (value ?? "")
+        .split("; ")
+        .find((part) => part.startsWith("script-src ")) ?? ""
+    );
+  }
+
+  it("sets a fresh nonce per request and no unsafe-inline in script-src", () => {
+    const policyA = production("/", "account_session=abc").headers.get(
+      "content-security-policy"
+    );
+    const policyB = production("/", "account_session=abc").headers.get(
+      "content-security-policy"
+    );
+    const nonceA = SCRIPT_NONCE.exec(scriptSrc(policyA))?.[1];
+    const nonceB = SCRIPT_NONCE.exec(scriptSrc(policyB))?.[1];
+    expect(nonceA).toBeTruthy();
+    expect(nonceB).toBeTruthy();
+    expect(nonceA).not.toBe(nonceB);
+    expect(scriptSrc(policyA)).toContain("'strict-dynamic'");
+    expect(scriptSrc(policyA)).not.toContain("unsafe-inline");
+    expect(scriptSrc(policyA)).not.toContain("unsafe-eval");
+  });
+
+  it("forwards the same policy to Next on the request", () => {
+    for (const path of ["/signin", "/account-deleted"]) {
+      const response = production(path);
+      expect(response.status, path).toBe(200);
+      expect(
+        response.headers.get("x-middleware-request-content-security-policy"),
+        path
+      ).toBe(response.headers.get("content-security-policy"));
+    }
+  });
+
+  it("sends the policy on the signed-out redirect to sign-in", () => {
+    const response = production("/security");
+    expect(response.status).toBe(307);
+    expect(response.headers.get("content-security-policy")).toContain(
+      "'nonce-"
+    );
+  });
+
+  it("keeps the profile photo hosts allowed when enforcing", () => {
+    const policy =
+      production("/", "account_session=abc").headers.get(
+        "content-security-policy"
+      ) ?? "";
+    expect(policy).toContain("https://nyc3.digitaloceanspaces.com");
+  });
+
+  it("sends no policy outside production (Next dev needs eval)", () => {
+    const response = proxy(request("/", "account_session=abc"));
+    expect(response.headers.get("content-security-policy")).toBeNull();
+    expect(
+      response.headers.get("x-middleware-request-content-security-policy")
+    ).toBeNull();
   });
 });

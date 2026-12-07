@@ -1,7 +1,9 @@
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 import { SkipLink } from "@barrelsgd/ui/components/ui/skip-link";
+import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { headers } from "next/headers";
 import { env } from "@/lib/env";
 import { Providers } from "./providers";
 import "./globals.css";
@@ -30,11 +32,16 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // The CSP nonce is made per request in src/proxy.ts (#2348). Reading the
+  // request headers renders every route per request: a page built at deploy
+  // time has no nonce, and its scripts would be blocked. The theme script is
+  // the one inline script this app renders itself, so it takes the nonce.
+  const nonce = scriptNonceFromHeaders(await headers());
   return (
     // next-themes sets the theme class before hydration.
     <html className={inter.variable} lang="en" suppressHydrationWarning>
@@ -44,6 +51,7 @@ export default function RootLayout({
         <Providers
           apiHost={env.NEXT_PUBLIC_POSTHOG_HOST}
           apiKey={env.NEXT_PUBLIC_POSTHOG_KEY}
+          nonce={nonce}
         >
           {children}
         </Providers>

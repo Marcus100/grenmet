@@ -1,3 +1,7 @@
+import {
+  contentSecurityPolicyNonceHeaders,
+  generateNonce,
+} from "@barrelsgd/ui/lib/content-security-policy";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { env } from "@/env";
@@ -27,16 +31,51 @@ export function isPublicPath(pathname: string): boolean {
 /**
  * Routing only: a missing session cookie sends the visitor to sign-in with
  * the path kept. Who may see which data is decided by FastAPI on every call.
+ *
+ * It also sets the Content-Security-Policy per request with a fresh nonce
+ * (#2348, `NONCE_APPS`): `script-src` has `'nonce-<n>' 'strict-dynamic'` and
+ * no `'unsafe-inline'`.
  */
 export function proxy(request: NextRequest) {
+  const csp = contentSecurityPolicyNonceHeaders({
+    app: "account",
+    dsn: env.NEXT_PUBLIC_SENTRY_DSN,
+    environment: env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+    isProduction: env.NODE_ENV === "production",
+    nonce: generateNonce(),
+  });
+  const requestHeaders = new Headers(request.headers);
+  // Next reads the nonce from the request's CSP header (enforcing, or
+  // Report-Only when the app is not enforced) and puts it on its own scripts;
+  // the root layout reads it for the theme script.
+  const forwarded = csp[0];
+  if (forwarded) {
+    requestHeaders.set(forwarded.key, forwarded.value);
+  }
+  const withCsp = (response: NextResponse): NextResponse => {
+    for (const { key, value } of csp) {
+      response.headers.set(key, value);
+    }
+    return response;
+  };
+  const next = () =>
+    withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
+  return route(request, next, withCsp);
+}
+
+function route(
+  request: NextRequest,
+  next: () => NextResponse,
+  withCsp: (response: NextResponse) => NextResponse
+) {
   const { pathname, search } = request.nextUrl;
-  if (isPublicPath(pathname)) return NextResponse.next();
+  if (isPublicPath(pathname)) return next();
   if (!request.cookies.get(env.ACCOUNT_SESSION_COOKIE_NAME)?.value) {
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
-    return NextResponse.redirect(signInUrl);
+    return withCsp(NextResponse.redirect(signInUrl));
   }
-  return NextResponse.next();
+  return next();
 }
 
 /** Skip static assets so JS/CSS chunks are not redirected to /signin. */
