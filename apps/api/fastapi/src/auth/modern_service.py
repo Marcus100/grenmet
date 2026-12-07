@@ -223,9 +223,20 @@ async def _deliver_setup_link_now(
     No transaction is open while the mail provider answers (#2842): the new link is
     committed first, next to any older one, then sent. Its token hash is the key of
     the second, short transaction: a delivered link replaces the older ones, and an
-    undelivered one is deleted, so the older link keeps working, as before."""
+    undelivered one is deleted, so the older link keeps working, as before. Only the
+    links that existed before this send are replaced: one a concurrent request issued
+    while the mail was being sent is newer and keeps working (#2866)."""
     token = await issue(session, "email", user_id=user_id, data={"email": email})
     token_hash = digest(token)
+    older = list(
+        await session.scalars(
+            select(AuthChallenge.token_hash).where(
+                AuthChallenge.user_id == user_id,
+                AuthChallenge.purpose == "email",
+                AuthChallenge.token_hash != token_hash,
+            )
+        )
+    )
     await end_transaction(session)
     try:
         await run_send(
@@ -240,14 +251,15 @@ async def _deliver_setup_link_now(
         )
         await session.commit()
         raise VerificationDeliveryError("Verification delivery unavailable") from exc
-    await session.execute(
-        delete(AuthChallenge).where(
-            AuthChallenge.user_id == user_id,
-            AuthChallenge.purpose == "email",
-            AuthChallenge.token_hash != token_hash,
+    if older:
+        await session.execute(
+            delete(AuthChallenge).where(
+                AuthChallenge.user_id == user_id,
+                AuthChallenge.purpose == "email",
+                AuthChallenge.token_hash.in_(older),
+            )
         )
-    )
-    await session.commit()
+        await session.commit()
 
 
 async def email_confirm(

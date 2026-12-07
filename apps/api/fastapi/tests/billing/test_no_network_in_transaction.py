@@ -9,6 +9,7 @@ session so the assertion looks at the very session that did the reads.
 # ruff: noqa: F401, F811  (sibling-module pytest fixtures: registered by import, requested by name)
 
 import asyncio
+import contextlib
 from typing import Any
 
 import pytest
@@ -237,7 +238,17 @@ async def test_losing_a_first_customer_insert_race_reuses_the_winners_row(
             async with async_session_factory() as session:
                 gateway = TxnCheckingGateway(session)
                 checkout = asyncio.create_task(_checkout(session, gateway, user, org))
-                await _wait_for_a_blocked_statement(checkout, blocker_pid=winner_pid)
+                try:
+                    await _wait_for_a_blocked_statement(
+                        checkout, blocker_pid=winner_pid
+                    )
+                except BaseException:
+                    # Cancel before the session closes, so a failed observation
+                    # leaves no task running on it (#2866).
+                    checkout.cancel()
+                    with contextlib.suppress(BaseException):
+                        await checkout
+                    raise
                 await winner.commit()
                 await checkout
         finally:
