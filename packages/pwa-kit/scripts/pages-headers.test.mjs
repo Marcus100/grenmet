@@ -1,6 +1,7 @@
 // Run: node --test packages/pwa-kit/scripts/pages-headers.test.mjs
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,9 +9,12 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   apiOriginIn,
+  exportScriptHashes,
   finishExport,
   headersForApi,
+  headersWithScriptHashes,
   httpsOriginOf,
+  inlineScriptHashes,
   pagesBuildProblem,
 } from "./pages-headers.mjs";
 
@@ -21,7 +25,7 @@ const HEADERS = [
   "# A comment that mentions https://api.barrels.gd must not change.",
   "/*",
   "  X-Frame-Options: DENY",
-  `  Content-Security-Policy: default-src 'self'; connect-src 'self' ${PRODUCTION}; worker-src 'self'`,
+  `  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'self' ${PRODUCTION}; worker-src 'self'`,
   "",
   "/_next/static/*",
   "  Cache-Control: public, max-age=31536000, immutable",
@@ -36,6 +40,7 @@ const NOT_A_PAGES_BRANCH = /is not built on Pages/u;
 const TEMPLATE_MISMATCH = /public\/_headers allows/u;
 const SPACES = /\s+/u;
 const MISSING = /is missing; run the build first/u;
+const NO_SCRIPT_SRC = /no script-src/u;
 
 /** A made-up app folder with a built `out/`. */
 function app(headers = HEADERS) {
@@ -254,4 +259,92 @@ test("the command exits 1 with the reason, and 0 with the origin it allowed", ()
   assert.equal(ok.status, 0, ok.stderr);
   assert.equal(ok.stdout.trim(), `out/_headers allows the API at ${STAGING}`);
   assert.deepEqual(connectSources(built(dir)), ["'self'", STAGING]);
+});
+
+const hashOf = (text) =>
+  `'sha256-${createHash("sha256").update(text, "utf8").digest("base64")}'`;
+
+/** The sources of `script-src` in a `_headers` text, as a list. */
+function scriptSources(headers) {
+  const line = headers
+    .split("\n")
+    .find((row) => row.trim().startsWith("Content-Security-Policy:"));
+  const directive = line
+    .split(";")
+    .map((part) => part.trim().replace("Content-Security-Policy: ", ""))
+    .find((part) => part.split(SPACES)[0] === "script-src");
+  return directive.split(SPACES).slice(1);
+}
+
+test("every inline script is hashed; scripts with a src and data blocks are not", () => {
+  const html = [
+    "<!doctype html><html><head>",
+    '<script src="/_next/static/a.js" async></script>',
+    "<script>self.__next_f=[]</script>",
+    '<script id="x" type="application/json">{"a":1}</script>',
+    '<script type="module">import "/x.js"</script>',
+    "<script></script>",
+    "</head></html>",
+  ].join("");
+  assert.deepEqual(
+    [...inlineScriptHashes(html)].sort(),
+    [hashOf("self.__next_f=[]"), hashOf('import "/x.js"')].sort()
+  );
+});
+
+test("script-src loses unsafe-inline and gains the hashes, style-src keeps its own", () => {
+  // A comment that mentions script-src is not the policy.
+  const withComment = `# script-src, so no 'unsafe-inline'\n${HEADERS}`;
+  const out = headersWithScriptHashes(withComment, [
+    "'sha256-aaa'",
+    "'sha256-bbb'",
+  ]);
+  assert.ok(out.startsWith("# script-src, so no 'unsafe-inline'\n"));
+  assert.deepEqual(scriptSources(out), [
+    "'self'",
+    "'wasm-unsafe-eval'",
+    "'sha256-aaa'",
+    "'sha256-bbb'",
+  ]);
+  assert.ok(!scriptSources(out).includes("'unsafe-inline'"));
+  assert.deepEqual(connectSources(out), ["'self'", PRODUCTION]);
+  assert.throws(
+    () => headersWithScriptHashes("/*\n  X-Frame-Options: DENY\n", []),
+    NO_SCRIPT_SRC
+  );
+});
+
+test("the export's pages, 404 included, all contribute their hashes", () => {
+  const dir = app();
+  mkdirSync(join(dir, "out/sub"));
+  writeFileSync(join(dir, "out/index.html"), "<script>one()</script>");
+  writeFileSync(join(dir, "out/404.html"), "<script>two()</script>");
+  writeFileSync(
+    join(dir, "out/sub/index.html"),
+    "<script>one()</script><script>three()</script>"
+  );
+  assert.deepEqual(
+    exportScriptHashes(join(dir, "out")),
+    [hashOf("one()"), hashOf("two()"), hashOf("three()")].sort()
+  );
+  finishExport(dir, {});
+  const sources = scriptSources(built(dir));
+  assert.ok(!sources.includes("'unsafe-inline'"));
+  for (const text of ["one()", "two()", "three()"]) {
+    assert.ok(sources.includes(hashOf(text)), text);
+  }
+  // The committed file is untouched.
+  assert.equal(readFileSync(join(dir, "public/_headers"), "utf8"), HEADERS);
+});
+
+test("the Shop Keeper and Salesbus policies allow no inline script", () => {
+  for (const name of ["shopkeeper", "salesbus"]) {
+    const file = fileURLToPath(
+      new URL(`../../../apps/pwa/${name}/public/_headers`, import.meta.url)
+    );
+    assert.ok(
+      !scriptSources(readFileSync(file, "utf8")).includes("'unsafe-inline'"),
+      name
+    );
+  }
 });
