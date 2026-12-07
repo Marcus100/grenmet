@@ -1,8 +1,8 @@
 # Cloudflare proxy runbook (public sites behind Cloudflare, free plan plus Advanced Certificate Manager)
 
-**Status:** Staging has had the `CLOUDFLARE_PROXY_ENABLED` switch on since 1 Nov 2026; production has had it on since 17 Nov 2026; the origin firewall step (4) was applied on 18 Nov 2026. External acceptance checks of 6 Dec 2026 (#2223): 9 pass, 1 not run. Every public host is proxied, origin ports 80 and 443 time out from outside Cloudflare, HTTP redirects to HTTPS, and cache rules are applied. HSTS is present on the app hosts but not on `admin.barrels.gd` (behind Cloudflare Access). The TLS mode is inferred, not read (the agent token cannot read zone SSL settings). The forged `X-Forwarded-For` check from a second network was not run. Both are owner steps on #2223.  
+**Status:** Staging has had the `CLOUDFLARE_PROXY_ENABLED` switch on since 1 Nov 2026; production has had it on since 17 Nov 2026; the origin firewall step (4) was applied on 18 Nov 2026. External acceptance checks of 6 Dec 2026 (#2223): 9 pass, 1 not run. Every public host is proxied, origin ports 80 and 443 time out from outside Cloudflare, HTTP redirects to HTTPS, and cache rules are applied. HSTS is present on the app hosts but not on `admin.barrels.gd` (behind Cloudflare Access). The TLS mode was read in the dashboard on 7 Dec 2026: Full (strict). The forged `X-Forwarded-For` check from a second network was not run; it stays an owner step on #2223. The 7 Dec 2026 review found the live rules that differ from the scripts (#2941).  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-06 (status line brought up to date; #2223)  
+**Last updated:** 2026-12-07 (Cloudflare review: TLS mode read, Always Use HTTPS stays on; #2223, #2941)  
 **Issue:** #859 (the pairing documented in #544)
 
 Before the proxy was switched on (staging 1 Nov 2026, production 17 Nov 2026), every `*.barrels.gd` and `*.staging.barrels.gd` hostname resolved straight to
@@ -127,13 +127,16 @@ changes nothing for visitors.
 1. **SSL/TLS → Overview:** encryption mode **Full (strict)** (already set on
    2026-10-05 according to `docs/operations/domain-configuration.md`; confirm).
    Never Flexible: Traefik redirects HTTP to HTTPS, so Flexible loops forever.
-2. **SSL/TLS → Edge Certificates → Always Use HTTPS: Off.** It is on today.
-   With it on, Cloudflare also redirects Let's Encrypt's
-   `/.well-known/acme-challenge/` check to HTTPS, where Traefik does not answer
-   it, and certificates stop renewing. Traefik already redirects every other
-   HTTP request to HTTPS at the droplet (permanent redirect), so visitors still
-   end on HTTPS. Minimum TLS version 1.2 stays. Leave Cloudflare's HSTS setting
-   off: Traefik sends HSTS.
+2. **SSL/TLS → Edge Certificates → Always Use HTTPS: On** (live setting,
+   checked 7 Dec 2026). Cloudflare does not redirect Let's Encrypt's
+   `/.well-known/acme-challenge/` path: over plain HTTP that path reaches
+   Traefik (404 for an unknown token), while any other path is redirected to
+   HTTPS (301 from Cloudflare, or 308 from Traefik if the request reaches the
+   droplet; both are healthy). The HTTP challenge therefore keeps renewing
+   origin certificates. After any zone change, the check that matters is
+   `curl -sI http://<host>/.well-known/acme-challenge/x`: 404 with no
+   `Location` header. Minimum TLS version 1.2 stays. Leave
+   Cloudflare's HSTS setting off: Traefik sends HSTS.
 3. **Security → Bots:** Bot Fight Mode **Off** (decision 3 above).
 4. **Browser Integrity Check: exempt the machine clients.** It is on by default
    on every plan and challenges requests whose `User-Agent` is missing or looks
@@ -513,8 +516,8 @@ change to the last, so do steps 1 to 3 back to back.
    on and records are orange would make every request 403):
    `python3 scripts/production/cloudflare-origin-header.py --environment staging --remove --apply`,
    `python3 scripts/production/cloudflare-cache-rules.py --environment staging --remove --apply`.
-5. Turn **Always Use HTTPS** back on only after every record is grey again and
-   the switch is off (the TLS challenge is back).
+5. **Always Use HTTPS** can stay on: it does nothing for grey records, and
+   the TLS challenge is back once the switch is off.
 6. Keep the advanced certificate and its subscription unless the proxy is
    abandoned for good; cancel only after every staging record is grey.
 
