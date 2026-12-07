@@ -176,3 +176,28 @@ def sync_connect_args(role: str) -> dict[str, Any]:
             settings.DB_WORKER_STATEMENT_TIMEOUT_SECONDS,
         ),
     )
+
+
+# Report and export paths that legitimately outrun the default API limit.
+LONG_STATEMENT_TIMEOUT_MS = 120_000
+
+
+async def extend_statement_timeout(
+    session: Any, milliseconds: int | None = None
+) -> None:
+    """Raise ``statement_timeout`` for the current transaction (``SET LOCAL``).
+
+    Call it at the start of a long export or report, as the Printix export does.
+    A no-op when the limit is disabled (0), so the rollback switch stays complete.
+    """
+    from src.config import settings
+
+    limit = statement_timeout_ms(
+        process_role(),
+        settings.DB_STATEMENT_TIMEOUT_SECONDS,
+        settings.DB_WORKER_STATEMENT_TIMEOUT_SECONDS,
+    )
+    if limit == 0:
+        return
+    value = int(milliseconds or LONG_STATEMENT_TIMEOUT_MS)
+    await session.execute(text(f"SET LOCAL statement_timeout = {value}"))

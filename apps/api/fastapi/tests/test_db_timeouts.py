@@ -9,9 +9,10 @@ import pytest
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 from pydantic import ValidationError
-from sqlalchemy import Column, Integer, MetaData, Table, func, select
+from sqlalchemy import Column, Integer, MetaData, Table, func, select, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import database, db_timeouts
 from src.config import Settings, settings
@@ -307,3 +308,71 @@ async def test_query_timeout_handler_answers_503_and_reraises_other_errors() -> 
     other = DBAPIError("SELECT 1", None, SimpleNamespace(sqlstate="40001"))
     with pytest.raises(DBAPIError):
         await query_timeout_handler(request, other)
+
+
+# --- long report and export paths raise their own limit ---
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_extend_statement_timeout_wins_over_the_default_for_one_transaction() -> (
+    None
+):
+    async with database.async_engine.connect() as conn:
+        session = AsyncSession(bind=conn)
+        await db_timeouts.extend_statement_timeout(session)
+        inside = (await session.execute(text("SHOW statement_timeout"))).scalar_one()
+        await session.rollback()
+        after = (await session.execute(text("SHOW statement_timeout"))).scalar_one()
+    assert inside == "2min"
+    assert after == f"{settings.DB_STATEMENT_TIMEOUT_SECONDS}s"
+
+
+async def test_extend_statement_timeout_is_a_no_op_when_the_limit_is_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(settings, "DB_STATEMENT_TIMEOUT_SECONDS", 0)
+
+    class Boom:
+        async def execute(self, *_args: object) -> None:
+            raise AssertionError("must not run SQL")
+
+    await db_timeouts.extend_statement_timeout(Boom())
+
+
+LONG_PATHS = [
+    ("src/hr/payroll/service.py", "export_csv"),
+    ("src/hr/payroll/payslips.py", "gl_csv"),
+    ("src/payments/service.py", "reconciliation"),
+    ("src/events/service/settlement.py", "settlement_csv"),
+    ("src/cap/warning_statistics.py", "read_statistics"),
+]
+
+
+@pytest.mark.parametrize(("path", "function"), LONG_PATHS)
+def test_long_paths_raise_the_limit_before_their_queries(
+    path: str, function: str
+) -> None:
+    """Each report or export calls the SET LOCAL helper before its first query."""
+    source = (Path(__file__).resolve().parents[1] / path).read_text(encoding="utf-8")
+    node = next(
+        n
+        for n in ast.walk(ast.parse(source))
+        if isinstance(n, ast.AsyncFunctionDef) and n.name == function
+    )
+    calls = [
+        n
+        for n in ast.walk(node)
+        if isinstance(n, ast.Call)
+        and ast.unparse(n.func) == "db_timeouts.extend_statement_timeout"
+    ]
+    assert len(calls) == 1
+    first_query = min(
+        (
+            n.lineno
+            for n in ast.walk(node)
+            if isinstance(n, ast.Await)
+            and "extend_statement_timeout" not in ast.unparse(n)
+        ),
+        default=calls[0].lineno,
+    )
+    assert calls[0].lineno <= first_query
