@@ -1,6 +1,6 @@
 import type {
-  PrintixEventPublic,
-  PrintixOrganiserOrganisation,
+  TicketingEventPublic,
+  TicketingOrganiserOrganisation,
 } from "@barrelsgd/api-client";
 import { type FormEvent, useId, useState } from "react";
 import { type Problem, problemMessage } from "@/organiser/errors";
@@ -60,8 +60,8 @@ export function formProblem(
 
 interface CreateEventScreenProps {
   readonly onCancel: () => void;
-  readonly onCreated: (event: PrintixEventPublic) => void;
-  readonly organisation: PrintixOrganiserOrganisation;
+  readonly onCreated: (event: TicketingEventPublic) => void;
+  readonly organisation: TicketingOrganiserOrganisation;
   readonly session: OrganiserSession;
 }
 

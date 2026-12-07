@@ -133,8 +133,12 @@ INVENTORY: dict[str, Decision] = {
     ),
     "src/events/models.py:Order.status": _EVENTS,
     "src/events/models.py:Ticket.status": _EVENTS,
-    "src/printix/models.py:PrintixEvent.status": _table("src/printix/transitions.py"),
-    "src/printix/models.py:PrintixTicket.status": _table("src/printix/transitions.py"),
+    "src/ticketing/models.py:TicketingEvent.status": _table(
+        "src/ticketing/transitions.py"
+    ),
+    "src/ticketing/models.py:TicketingTicket.status": _table(
+        "src/ticketing/transitions.py"
+    ),
     "src/incidents/models.py:Incident.status": _table("src/incidents/transitions.py"),
     "src/cases/models.py:Case.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseAction.status": _table("src/cases/transitions.py"),

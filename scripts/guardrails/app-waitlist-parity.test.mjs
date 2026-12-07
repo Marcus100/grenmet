@@ -188,7 +188,11 @@ export const UNLISTED_SELF_SERVICE = new Set(["cms", "gmsdash", "mbia"]);
 
 // A listed app's registry key equals its catalogue id, except for these
 // (catalogue id -> registry key). Anything else is a swapped binding.
-export const AUTH_KEY_ALIASES = new Map([["shop-keeper", "shopkeeper"]]);
+export const AUTH_KEY_ALIASES = new Map([
+  ["shop-keeper", "shopkeeper"],
+  // Catalogue id kept as printix; registry key renamed in ADR-0076 (#2851).
+  ["printix", "ticketing"],
+]);
 
 const ENTRY_BODY = DETAILS_BLOCK;
 const AUDIENCES_FIELD = /audiences: \[([^\]]*)\]/u;

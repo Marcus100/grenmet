@@ -145,8 +145,8 @@ def _operation_domain(route: APIRoute) -> str:
     if "/auth/" in path:
         return "auth"
     for domain in (
-        # Before "events": Printix admin paths name an event, and must not read as Barrels Events.
-        "printix",
+        # Before "events": ticketing admin paths name an event, and must not read as Barrels Events.
+        "ticketing",
         "hr",
         "wxwatch",
         "wxproducts",
@@ -205,19 +205,19 @@ OPENAPI_TAGS = [
         "description": "Operations log: named logbooks, categories, time-stamped entries and comments for an organisation (opslog entitlement, organisation-bound keys).",
     },
     {
-        "name": "printix-me",
+        "name": "ticketing-me",
         "description": "Printix self service: the organisations the signed-in organiser may run Printix for (printix app session).",
     },
     {
-        "name": "printix-org",
+        "name": "ticketing-org",
         "description": "Printix organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session).",
     },
     {
-        "name": "printix-admin",
+        "name": "ticketing-admin",
         "description": "Printix ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in).",
     },
     {
-        "name": "printix-scanner",
+        "name": "ticketing-scanner",
         "description": "Printix gate scanner: admit a scanned ticket and read the live count, authenticated by a gate pairing secret.",
     },
     {"name": "audit", "description": "Record change history."},
@@ -812,9 +812,14 @@ def _custom_openapi() -> dict[str, Any]:
     _name_binary_bodies(schema)
     # The phone-app error intake reads its body as a stream, so its schema is
     # registered here as a named component (see monitoring's router).
-    schema.setdefault("components", {}).setdefault("schemas", {})[
-        "ClientErrorReport"
-    ] = ClientErrorReport.model_json_schema(mode="validation")
+    # Its nested models (the ClientErrorApp enum) become named components too, so
+    # no reference points at a local $defs the client generator cannot resolve.
+    components = schema.setdefault("components", {}).setdefault("schemas", {})
+    report = ClientErrorReport.model_json_schema(
+        mode="validation", ref_template="#/components/schemas/{model}"
+    )
+    components.update(report.pop("$defs", {}))
+    components["ClientErrorReport"] = report
     app.openapi_schema = schema
     return schema
 

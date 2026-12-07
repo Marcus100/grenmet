@@ -30,10 +30,10 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         "events-team": frozenset({"events.team.manage"}),
         # Printix (ADR-0060 organiser amendment). The organiser sets up events; the
         # gate lead only makes and cancels gate codes on event night.
-        "printix-organiser": frozenset(
-            {"printix.events.manage", "printix.gates.manage"}
+        "ticketing-organiser": frozenset(
+            {"ticketing.events.manage", "ticketing.gates.manage"}
         ),
-        "printix-gate-lead": frozenset({"printix.gates.manage"}),
+        "ticketing-gate-lead": frozenset({"ticketing.gates.manage"}),
         # Operations log (ADR-0067). Writers keep the log; supervisors also see
         # private entries and set up logs and categories.
         "opslog-writer": frozenset({"opslog.entries.read", "opslog.entries.write"}),
@@ -91,11 +91,11 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "events-refunds": ("Refunds", "Issue refunds on ticket sales."),
         "events-team": ("Team manager", "Give and remove Events roles for others."),
-        "printix-organiser": (
+        "ticketing-organiser": (
             "Organiser",
             "Set up events, import tickets and make gate codes.",
         ),
-        "printix-gate-lead": (
+        "ticketing-gate-lead": (
             "Gate lead",
             "Make and cancel gate QR codes on event night.",
         ),

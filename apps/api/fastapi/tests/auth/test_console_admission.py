@@ -246,7 +246,7 @@ async def test_other_apps_admit_as_before(db_async: AsyncSession) -> None:
             assert await app.admits(session=db_async, user=plain)
     # The console key opens the console and nothing else.
     holder = await person(db_async, role="console-admin")
-    for key in ("events", "cms", "printix", "bookings", "account"):
+    for key in ("events", "cms", "ticketing", "bookings", "account"):
         assert not await is_eligible_for_app(session=db_async, user=holder, app_key=key)
 
 
@@ -677,7 +677,7 @@ async def test_a_console_holder_gets_no_other_app(
     cms = await start(async_client, secret, state, base="/api/v1/auth/apps/cms")
     assert cms.status_code == 403
     listed = await _list_apps(async_client, secret)
-    for key in ("events", "cms", "printix"):
+    for key in ("events", "cms", "ticketing"):
         if key in listed:
             assert listed[key]["joined"] is False, key
 

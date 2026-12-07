@@ -2,15 +2,15 @@
 // or it is a failure: the screen never shows an unvalidated number.
 
 import {
-  type PrintixEventPage,
-  type PrintixEventSummary,
-  type PrintixOrganiserOrganisation,
-  printixListMyOrganiserOrganisations,
-  printixListMyOrganiserOrganisationsResponseSchema,
-  printixListOrgEvents,
-  printixListOrgEventsResponseSchema,
-  printixOrgEventSummary,
-  printixOrgEventSummaryResponseSchema,
+  type TicketingEventPage,
+  type TicketingEventSummary,
+  type TicketingOrganiserOrganisation,
+  ticketingListMyOrganiserOrganisations,
+  ticketingListMyOrganiserOrganisationsResponseSchema,
+  ticketingListOrgEvents,
+  ticketingListOrgEventsResponseSchema,
+  ticketingOrgEventSummary,
+  ticketingOrgEventSummaryResponseSchema,
 } from "@barrelsgd/api-client";
 import { failed, invalidResponse, type Outcome } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
@@ -28,16 +28,16 @@ function organisationHeader(organisationId: string): Record<string, string> {
 /** The organisations this person may run Printix for, with what they may do in each. */
 export async function listOrganisations(
   session: OrganiserSession
-): Promise<Outcome<PrintixOrganiserOrganisation[]>> {
+): Promise<Outcome<TicketingOrganiserOrganisation[]>> {
   try {
     const data = await session.call(async () => {
-      const response = await printixListMyOrganiserOrganisations({
+      const response = await ticketingListMyOrganiserOrganisations({
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       return response.data;
     });
     const parsed =
-      printixListMyOrganiserOrganisationsResponseSchema.safeParse(data);
+      ticketingListMyOrganiserOrganisationsResponseSchema.safeParse(data);
     if (!parsed.success) {
       throw invalidResponse();
     }
@@ -52,17 +52,17 @@ export async function listEvents(
   session: OrganiserSession,
   organisationId: string,
   page: number
-): Promise<Outcome<PrintixEventPage>> {
+): Promise<Outcome<TicketingEventPage>> {
   try {
     const data = await session.call(async () => {
-      const response = await printixListOrgEvents({
+      const response = await ticketingListOrgEvents({
         query: { page, size: EVENTS_PAGE_SIZE },
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       return response.data;
     });
-    const parsed = printixListOrgEventsResponseSchema.safeParse(data);
+    const parsed = ticketingListOrgEventsResponseSchema.safeParse(data);
     if (!parsed.success) {
       throw invalidResponse();
     }
@@ -77,17 +77,17 @@ export async function readEventSummary(
   session: OrganiserSession,
   organisationId: string,
   eventId: string
-): Promise<Outcome<PrintixEventSummary>> {
+): Promise<Outcome<TicketingEventSummary>> {
   try {
     const data = await session.call(async () => {
-      const response = await printixOrgEventSummary({
+      const response = await ticketingOrgEventSummary({
         path: { event_id: eventId },
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       return response.data;
     });
-    const parsed = printixOrgEventSummaryResponseSchema.safeParse(data);
+    const parsed = ticketingOrgEventSummaryResponseSchema.safeParse(data);
     if (!parsed.success) {
       throw invalidResponse();
     }

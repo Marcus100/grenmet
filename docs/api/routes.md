@@ -924,45 +924,6 @@ Totals: 807 paths and 982 operations.
 | POST | `/api/v1/payments/org/merchant-accounts/wipay/test-checkout` | org | yes | Start the business's WiPay sandbox test checkout | `paymentsStartWipayTestCheckout` |
 | PUT | `/api/v1/payments/org/merchant-accounts/{provider}` | org | yes | Save the business's own WiPay account | `paymentsSaveMerchantAccount` |
 
-## printix
-
-| Method | Path | Zone | Auth | Summary | Operation ID |
-| --- | --- | --- | --- | --- | --- |
-| GET | `/api/v1/printix/admin/events` | admin | yes | List Printix events | `printixListEvents` |
-| POST | `/api/v1/printix/admin/events` | admin | yes | Create a Printix event | `printixCreateEvent` |
-| POST | `/api/v1/printix/admin/events/{event_id}/close` | admin | yes | Close a Printix event | `printixCloseEvent` |
-| POST | `/api/v1/printix/admin/events/{event_id}/organisation` | admin | yes | Set the organisation that owns a Printix event | `printixSetEventOrganisation` |
-| GET | `/api/v1/printix/admin/events/{event_id}/pairings` | admin | yes | List gate pairings | `printixListPairings` |
-| POST | `/api/v1/printix/admin/events/{event_id}/pairings` | admin | yes | Create a gate pairing | `printixCreatePairing` |
-| GET | `/api/v1/printix/admin/events/{event_id}/summary` | admin | yes | Printix event summary | `printixEventSummary` |
-| GET | `/api/v1/printix/admin/events/{event_id}/tickets` | admin | yes | List Printix tickets | `printixListTickets` |
-| POST | `/api/v1/printix/admin/events/{event_id}/tickets/import` | admin | yes | Import the printer's ticket list | `printixImportTickets` |
-| GET | `/api/v1/printix/admin/organisations/{organisation_id}/members` | admin | yes | List an organisation's members with their Printix access | `printixListMemberAccess` |
-| POST | `/api/v1/printix/admin/organisations/{organisation_id}/members` | admin | yes | Add a person to a Printix organisation (audited) | `printixAddMember` |
-| PUT | `/api/v1/printix/admin/organisations/{organisation_id}/members/{membership_id}/access` | admin | yes | Set a member's Printix access (audited) | `printixSetMemberAccess` |
-| POST | `/api/v1/printix/admin/pairings/{pairing_id}/revoke` | admin | yes | Revoke a gate pairing | `printixRevokePairing` |
-| POST | `/api/v1/printix/admin/tickets/{ticket_id}/unvoid` | admin | yes | Restore a void Printix ticket | `printixUnvoidTicket` |
-| POST | `/api/v1/printix/admin/tickets/{ticket_id}/void` | admin | yes | Void a Printix ticket | `printixVoidTicket` |
-| GET | `/api/v1/printix/me/organisations` | me | yes | List the organisations I can run Printix for | `printixListMyOrganiserOrganisations` |
-| GET | `/api/v1/printix/org/events` | org | yes | List my organisation's Printix events | `printixListOrgEvents` |
-| POST | `/api/v1/printix/org/events` | org | yes | Create a Printix event for my organisation | `printixCreateOrgEvent` |
-| GET | `/api/v1/printix/org/events/{event_id}/analytics` | org | yes | Live analytics and report for my organisation's event | `printixOrgEventAnalytics` |
-| POST | `/api/v1/printix/org/events/{event_id}/close` | org | yes | Close my organisation's Printix event | `printixCloseOrgEvent` |
-| GET | `/api/v1/printix/org/events/{event_id}/pairings` | org | yes | List gate QR codes of my organisation's event | `printixListOrgPairings` |
-| POST | `/api/v1/printix/org/events/{event_id}/pairings` | org | yes | Make a gate QR code for my organisation's event | `printixCreateOrgPairing` |
-| GET | `/api/v1/printix/org/events/{event_id}/scans` | org | yes | Recent scans of my organisation's event | `printixListOrgScans` |
-| GET | `/api/v1/printix/org/events/{event_id}/scans/export` | org | yes | Download the scan log of my organisation's event as CSV | `printixExportOrgScans` |
-| GET | `/api/v1/printix/org/events/{event_id}/summary` | org | yes | Printix event summary for my organisation | `printixOrgEventSummary` |
-| GET | `/api/v1/printix/org/events/{event_id}/tickets` | org | yes | List tickets of my organisation's event | `printixListOrgTickets` |
-| POST | `/api/v1/printix/org/events/{event_id}/tickets/import` | org | yes | Import the printer's ticket list for my organisation's event | `printixImportOrgTickets` |
-| POST | `/api/v1/printix/org/pairings/{pairing_id}/revoke` | org | yes | Cancel a gate QR code of my organisation | `printixRevokeOrgPairing` |
-| POST | `/api/v1/printix/org/tickets/{ticket_id}/unvoid` | org | yes | Restore a void ticket of my organisation's event | `printixUnvoidOrgTicket` |
-| POST | `/api/v1/printix/org/tickets/{ticket_id}/void` | org | yes | Void a ticket of my organisation's event | `printixVoidOrgTicket` |
-| POST | `/api/v1/printix/public/admissions` | public | yes | Admit a scanned ticket | `printixAdmitTicket` |
-| POST | `/api/v1/printix/public/offline-admissions` | public | yes | Sync admissions made offline | `printixOfflineAdmissions` |
-| GET | `/api/v1/printix/public/offline-tickets` | public | yes | The event's ticket list for offline checking | `printixOfflineTickets` |
-| GET | `/api/v1/printix/public/summary` | public | yes | Live count for the pairing's event | `printixPairingSummary` |
-
 ## profile-images
 
 | Method | Path | Zone | Auth | Summary | Operation ID |
@@ -1084,6 +1045,45 @@ Totals: 807 paths and 982 operations.
 | GET | `/api/v1/subscriptions/unsubscribe` | — | no | Open the unsubscribe page | `subscriptionsUnsubscribe` |
 | POST | `/api/v1/subscriptions/unsubscribe` | — | no | Unsubscribe from a mailing list | `subscriptionsStopSubscription` |
 | GET | `/api/v1/subscriptions/unsubscribe/confirm` | — | no | Confirm an unsubscribe | `subscriptionsUnsubscribeConfirmPage` |
+
+## ticketing
+
+| Method | Path | Zone | Auth | Summary | Operation ID |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/v1/ticketing/admin/events` | admin | yes | List Printix events | `ticketingListEvents` |
+| POST | `/api/v1/ticketing/admin/events` | admin | yes | Create a Printix event | `ticketingCreateEvent` |
+| POST | `/api/v1/ticketing/admin/events/{event_id}/close` | admin | yes | Close a Printix event | `ticketingCloseEvent` |
+| POST | `/api/v1/ticketing/admin/events/{event_id}/organisation` | admin | yes | Set the organisation that owns a Printix event | `ticketingSetEventOrganisation` |
+| GET | `/api/v1/ticketing/admin/events/{event_id}/pairings` | admin | yes | List gate pairings | `ticketingListPairings` |
+| POST | `/api/v1/ticketing/admin/events/{event_id}/pairings` | admin | yes | Create a gate pairing | `ticketingCreatePairing` |
+| GET | `/api/v1/ticketing/admin/events/{event_id}/summary` | admin | yes | Printix event summary | `ticketingEventSummary` |
+| GET | `/api/v1/ticketing/admin/events/{event_id}/tickets` | admin | yes | List Printix tickets | `ticketingListTickets` |
+| POST | `/api/v1/ticketing/admin/events/{event_id}/tickets/import` | admin | yes | Import the printer's ticket list | `ticketingImportTickets` |
+| GET | `/api/v1/ticketing/admin/organisations/{organisation_id}/members` | admin | yes | List an organisation's members with their Printix access | `ticketingListMemberAccess` |
+| POST | `/api/v1/ticketing/admin/organisations/{organisation_id}/members` | admin | yes | Add a person to a Printix organisation (audited) | `ticketingAddMember` |
+| PUT | `/api/v1/ticketing/admin/organisations/{organisation_id}/members/{membership_id}/access` | admin | yes | Set a member's Printix access (audited) | `ticketingSetMemberAccess` |
+| POST | `/api/v1/ticketing/admin/pairings/{pairing_id}/revoke` | admin | yes | Revoke a gate pairing | `ticketingRevokePairing` |
+| POST | `/api/v1/ticketing/admin/tickets/{ticket_id}/unvoid` | admin | yes | Restore a void Printix ticket | `ticketingUnvoidTicket` |
+| POST | `/api/v1/ticketing/admin/tickets/{ticket_id}/void` | admin | yes | Void a Printix ticket | `ticketingVoidTicket` |
+| GET | `/api/v1/ticketing/me/organisations` | me | yes | List the organisations I can run Printix for | `ticketingListMyOrganiserOrganisations` |
+| GET | `/api/v1/ticketing/org/events` | org | yes | List my organisation's Printix events | `ticketingListOrgEvents` |
+| POST | `/api/v1/ticketing/org/events` | org | yes | Create a Printix event for my organisation | `ticketingCreateOrgEvent` |
+| GET | `/api/v1/ticketing/org/events/{event_id}/analytics` | org | yes | Live analytics and report for my organisation's event | `ticketingOrgEventAnalytics` |
+| POST | `/api/v1/ticketing/org/events/{event_id}/close` | org | yes | Close my organisation's Printix event | `ticketingCloseOrgEvent` |
+| GET | `/api/v1/ticketing/org/events/{event_id}/pairings` | org | yes | List gate QR codes of my organisation's event | `ticketingListOrgPairings` |
+| POST | `/api/v1/ticketing/org/events/{event_id}/pairings` | org | yes | Make a gate QR code for my organisation's event | `ticketingCreateOrgPairing` |
+| GET | `/api/v1/ticketing/org/events/{event_id}/scans` | org | yes | Recent scans of my organisation's event | `ticketingListOrgScans` |
+| GET | `/api/v1/ticketing/org/events/{event_id}/scans/export` | org | yes | Download the scan log of my organisation's event as CSV | `ticketingExportOrgScans` |
+| GET | `/api/v1/ticketing/org/events/{event_id}/summary` | org | yes | Printix event summary for my organisation | `ticketingOrgEventSummary` |
+| GET | `/api/v1/ticketing/org/events/{event_id}/tickets` | org | yes | List tickets of my organisation's event | `ticketingListOrgTickets` |
+| POST | `/api/v1/ticketing/org/events/{event_id}/tickets/import` | org | yes | Import the printer's ticket list for my organisation's event | `ticketingImportOrgTickets` |
+| POST | `/api/v1/ticketing/org/pairings/{pairing_id}/revoke` | org | yes | Cancel a gate QR code of my organisation | `ticketingRevokeOrgPairing` |
+| POST | `/api/v1/ticketing/org/tickets/{ticket_id}/unvoid` | org | yes | Restore a void ticket of my organisation's event | `ticketingUnvoidOrgTicket` |
+| POST | `/api/v1/ticketing/org/tickets/{ticket_id}/void` | org | yes | Void a ticket of my organisation's event | `ticketingVoidOrgTicket` |
+| POST | `/api/v1/ticketing/public/admissions` | public | yes | Admit a scanned ticket | `ticketingAdmitTicket` |
+| POST | `/api/v1/ticketing/public/offline-admissions` | public | yes | Sync admissions made offline | `ticketingOfflineAdmissions` |
+| GET | `/api/v1/ticketing/public/offline-tickets` | public | yes | The event's ticket list for offline checking | `ticketingOfflineTickets` |
+| GET | `/api/v1/ticketing/public/summary` | public | yes | Live count for the pairing's event | `ticketingPairingSummary` |
 
 ## transport
 

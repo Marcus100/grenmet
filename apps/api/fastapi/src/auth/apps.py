@@ -134,6 +134,23 @@ class AppDefinition:
 _NO_JOIN_PROMPT = frozenset({"account"})
 
 
+#: App keys retired by issue #2851, mapped to the key that replaced them. Lookups
+#: read the old name through this map, so a stale ``printix`` reference still resolves.
+RETIRED_APP_KEYS: dict[str, str] = {"printix": "ticketing"}
+
+
+def _canonical_app(key: str | None) -> str | None:
+    if key is None:
+        return None
+    return RETIRED_APP_KEYS.get(key, key)
+
+
+def _lookup(key: str | None) -> AppDefinition | None:
+    if key is None:
+        return None
+    return _apps().get(RETIRED_APP_KEYS.get(key, key))
+
+
 def _apps() -> dict[str, AppDefinition]:
     methods: set[SignInMethod] = {"email_code", "password"}
     if auth_settings.GOOGLE_CLIENT_ID and auth_settings.EVENTS_GOOGLE_REDIRECT_URI:
@@ -218,13 +235,13 @@ def _apps() -> dict[str, AppDefinition]:
     )
     # Printix (ADR-0060 organiser amendment, ADR-0061): browser-only, no client
     # secret. Sign-in is by emailed code, and the enrolled authenticator is the
-    # second factor. No self sign-up: a Barrels admin gives the printix-member role.
-    printix = AppDefinition(
-        key="printix",
+    # second factor. No self sign-up: a Barrels admin gives the ticketing-member role.
+    ticketing = AppDefinition(
+        key="ticketing",
         label="Printix",
-        url=auth_settings.PRINTIX_APP_URL.rstrip("/"),
+        url=auth_settings.TICKETING_APP_URL.rstrip("/"),
         self_signup=False,
-        default_role="printix-member",
+        default_role="ticketing-member",
         google_redirect_uri="",
         methods=frozenset({"email_code"}),
         client_secret="",
@@ -327,7 +344,7 @@ def _apps() -> dict[str, AppDefinition]:
             cap_desk,
             hr,
             cms,
-            printix,
+            ticketing,
             shopkeeper,
             salesbus,
             *sites,
@@ -347,7 +364,7 @@ def all_apps() -> list[AppDefinition]:
 
 def is_registered(app_name: str | None) -> bool:
     """Whether a session belongs to a registered app rather than the account."""
-    return app_name is not None and app_name in _apps()
+    return app_name is not None and _lookup(app_name) is not None
 
 
 def is_app_scoped(app_name: str | None) -> bool:
@@ -356,7 +373,7 @@ def is_app_scoped(app_name: str | None) -> bool:
     Legacy sessions carry free-form app names, and staff-app sessions mint
     ordinary staff tokens, so neither is scoped.
     """
-    app = _apps().get(app_name) if app_name is not None else None
+    app = _lookup(app_name) if app_name is not None else None
     return app is not None and app.scope == "app"
 
 
@@ -364,7 +381,7 @@ def session_cap(app_name: str | None) -> timedelta | None:
     """The session cap of a registered app (ADR-0061), or None when it has none."""
     if app_name is None:
         return None
-    app = _apps().get(app_name)
+    app = _lookup(app_name)
     if app is None or app.max_session_hours is None:
         return None
     return timedelta(hours=app.max_session_hours)
@@ -372,7 +389,7 @@ def session_cap(app_name: str | None) -> timedelta | None:
 
 def find_app(key: str | None) -> AppDefinition | None:
     """The registered app with this key, or None (sessions may name no app)."""
-    return _apps().get(key) if key is not None else None
+    return _lookup(key) if key is not None else None
 
 
 #: Stable ``code`` in the 403 body when an app requires an authenticator (ADR-0061).
@@ -404,7 +421,7 @@ def authenticator_required_error(
 
 
 def get_app(key: str) -> AppDefinition:
-    app = _apps().get(key)
+    app = _lookup(key)
     if app is None:
         raise AppException("Unknown app", 404)
     return app

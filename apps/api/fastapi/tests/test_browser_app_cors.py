@@ -39,7 +39,7 @@ ENVIRONMENTS = [
 ]
 #: Host label and registry setting of each browser-only app.
 BROWSER_APPS = [
-    ("scan", "PRINTIX_APP_URL"),
+    ("scan", "TICKETING_APP_URL"),
     ("shopkeeper", "SHOPKEEPER_APP_URL"),
     ("salesbus", "SALESBUS_APP_URL"),
 ]

@@ -1,5 +1,5 @@
-import type { PrintixScanResult } from "@barrelsgd/api-client";
-import { printixScanOutcome } from "@barrelsgd/api-client";
+import type { TicketingScanResult } from "@barrelsgd/api-client";
+import { ticketingScanOutcome } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { decideOffline } from "@/lib/offline-check";
 import { createBarcodeHasher, pairingTag } from "@/lib/offline-hash";
@@ -71,7 +71,7 @@ export interface OfflineView {
   /** Admissions made offline that still have to be sent. */
   readonly pending: number;
   /** Notes a live answer, so the saved list knows a ticket just went in. */
-  readonly recordLive: (value: string, result: PrintixScanResult) => void;
+  readonly recordLive: (value: string, result: TicketingScanResult) => void;
 }
 
 interface Options {
@@ -417,11 +417,11 @@ export function useOffline(
   );
 
   const recordLive = useCallback(
-    (value: string, result: PrintixScanResult) => {
+    (value: string, result: TicketingScanResult) => {
       const current = store.current;
       const admitted =
-        result.outcome === printixScanOutcome.admitted ||
-        result.outcome === printixScanOutcome.already_admitted;
+        result.outcome === ticketingScanOutcome.admitted ||
+        result.outcome === ticketingScanOutcome.already_admitted;
       const hashing = admitted ? hashFor(value) : null;
       if (!(current && hashing)) {
         return;
