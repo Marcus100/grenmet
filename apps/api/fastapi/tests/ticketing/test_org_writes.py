@@ -541,6 +541,28 @@ async def test_the_read_bucket_refuses_the_hundred_and_twenty_first_read(
     assert statuses[120] == 429
 
 
+async def test_retired_and_live_organiser_paths_share_one_read_bucket(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Alternating /printix and /ticketing reads use one 120-a-minute bucket per user."""
+    monkeypatch.setattr(limiter, "enabled", True)
+    organiser, _ = await _pair_setup(db_async, world)
+    headers = await _headers(db_async, organiser, world["org_a"])
+    paths = [f"{settings.API_V1_STR}/printix/org/events", f"{ORG}/events"]
+    statuses = []
+    for index in range(121):
+        response = await async_client.get(paths[index % 2], headers=headers)
+        statuses.append(response.status_code)
+    assert statuses[:120] == [200] * 120
+    assert statuses[120] == 429
+    for path in paths:
+        response = await async_client.get(path, headers=headers)
+        assert response.status_code == 429, path
+
+
 async def test_the_organiser_limit_fails_open_when_the_limiter_backend_is_down(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,

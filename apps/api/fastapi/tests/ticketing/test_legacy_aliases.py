@@ -16,9 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service as auth_service
 from src.main import app
+from src.ticketing import constants
 from src.ticketing.legacy_routes import SUNSET
 from src.utils.datetime import utc_now
 from tests.factories import assign_role, make_role_with_permission, make_user
+
+from .support import bearer, make_event, make_pairing, make_ticket
 
 pytestmark = pytest.mark.usefixtures("db_async")
 
@@ -46,11 +49,11 @@ def _fill(path: str) -> str:
     return path
 
 
-def _retired_admin_aliases() -> list[tuple[str, str, str]]:
-    """(method, retired path, live path) for every retired admin route."""
-    live = {(m, p) for m, p in _routes(LIVE + "admin/")}
+def _retired_aliases(area: str) -> list[tuple[str, str, str]]:
+    """(method, retired path, live path) for every retired route under one area."""
+    live = set(_routes(LIVE + area))
     found = []
-    for method, path in _routes(RETIRED + "admin/"):
+    for method, path in _routes(RETIRED + area):
         successor = path.replace("/printix/", "/ticketing/", 1)
         assert (method, successor) in live, (method, path)
         found.append((method, path, successor))
@@ -85,23 +88,52 @@ def test_retired_routes_are_hidden_from_openapi() -> None:
     assert not [path for path in app.openapi()["paths"] if "/printix/" in path]
 
 
-@pytest.mark.parametrize(("method", "retired", "live"), _retired_admin_aliases())
-async def test_stale_printix_key_alone_is_refused_on_every_admin_route(
+@pytest.mark.parametrize(
+    ("method", "retired", "live"),
+    _retired_aliases("admin/") + _retired_aliases("org/") + _retired_aliases("me/"),
+)
+async def test_stale_printix_key_alone_is_refused_on_every_retired_route(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     method: str,
     retired: str,
     live: str,
 ) -> None:
+    """A holder of only the retired key gets no handler, on the alias or the live path."""
     headers = await _stale_key_headers(db_async)
-    for path in (retired, live):
-        response = await async_client.request(
-            method,
-            _fill(path),
-            headers=headers,
-            json={} if method in {"POST", "PUT", "PATCH"} else None,
+    body = {} if method in {"POST", "PUT", "PATCH"} else None
+    old = await async_client.request(method, _fill(retired), headers=headers, json=body)
+    new = await async_client.request(method, _fill(live), headers=headers, json=body)
+    assert old.status_code >= 400, (method, retired, old.status_code)
+    assert old.status_code == new.status_code, (method, retired)
+
+
+async def test_alternating_scanner_paths_share_one_per_pairing_budget(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The retired and live scanner paths draw on the same per-pairing scan cap."""
+    monkeypatch.setattr(constants, "SCANS_PER_WINDOW", 3)
+    event = await make_event(db_async)
+    for index in range(5):
+        await make_ticket(db_async, event, f"{index:03d}", barcode=f"ALT-{index}")
+    _, secret = await make_pairing(db_async, event)
+    paths = [f"{RETIRED}public/admissions", f"{LIVE}public/admissions"]
+
+    statuses = []
+    for index in range(3):
+        response = await async_client.post(
+            paths[index % 2], headers=bearer(secret), json={"value": f"ALT-{index}"}
         )
-        assert response.status_code == 403, (method, path, response.status_code)
+        statuses.append(response.status_code)
+    assert statuses == [200, 200, 200]
+
+    for path in paths:
+        response = await async_client.post(
+            path, headers=bearer(secret), json={"value": "ALT-4"}
+        )
+        assert response.status_code == 429, path
 
 
 async def test_alias_answers_like_its_live_path_and_carries_the_headers(

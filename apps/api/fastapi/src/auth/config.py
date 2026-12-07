@@ -2,7 +2,7 @@ import secrets
 import warnings
 from typing import Literal, Self
 
-from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 #: Single sign-on client secret per registered app (src/auth/apps.py, ADR-0017).
@@ -95,11 +95,9 @@ class AuthConfig(BaseSettings):
     ACCOUNT_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     # Printix scanner and organiser app (ADR-0061): browser-only, no client secret,
     # so it never takes part in single sign-on. Sign-in is from its own pages.
-    # Issue #2851: the old PRINTIX_APP_URL is still read when the new name is unset.
-    TICKETING_APP_URL: str = Field(
-        default="https://scan.barrels.gd",
-        validation_alias=AliasChoices("TICKETING_APP_URL", "PRINTIX_APP_URL"),
-    )
+    # Issue #2851: blank TICKETING_APP_URL falls back to the retired PRINTIX_APP_URL.
+    TICKETING_APP_URL: str = ""
+    PRINTIX_APP_URL: str = ""
     # Shop Keeper till app (ADR-0063): browser-only, no client secret, email-code
     # sign-in, 12-hour session cap. Its own pages, never single sign-on.
     SHOPKEEPER_APP_URL: str = "https://shopkeeper.barrels.gd"
@@ -192,6 +190,12 @@ class AuthConfig(BaseSettings):
         """The plain value of one ``*_SSO_CLIENT_SECRET`` field ("" when unset)."""
         value: SecretStr = getattr(self, field)
         return value.get_secret_value()
+
+    @model_validator(mode="after")
+    def _ticketing_app_url_fallback(self) -> Self:
+        if not self.TICKETING_APP_URL:
+            self.TICKETING_APP_URL = self.PRINTIX_APP_URL or "https://scan.barrels.gd"
+        return self
 
     @model_validator(mode="after")
     def _check_lockout_policy(self) -> Self:

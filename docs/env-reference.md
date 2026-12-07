@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-325 variables.
+326 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -262,7 +262,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `POSTGRES_PORT` | api: settings | no | no | `5432` |
 | `POSTGRES_SERVER` | api: settings | no | always (api: settings) | — |
 | `POSTGRES_USER` | api: settings | no | always (api: settings); deploy (render-env.py) | — |
-| `PRINTIX_APP_URL` | api: auth | no | no | `"https://scan.barrels.gd"` |
+| `PRINTIX_APP_URL` | api: auth | no | no | `""` |
 | `PROJECT_NAME` | api: email_config, settings | no | always (api: settings) | `"App"` |
 | `REDIS_URL` | api: worker | no | no | unset |
 | `RESEND_API_KEY` | api: email_config; web: cms, gaa-admin | yes | always (web: gaa-admin); deploy (render-env.py) | hidden (secret) |
@@ -314,6 +314,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TELEMETRY_ENVIRONMENT` | api: operational_metrics | no | no | `"development"` |
 | `TELEMETRY_REDIS_URL` | api: operational_metrics | no | no | `"redis://localhost:6379/0"` |
 | `TELEMETRY_WORKER_HEARTBEAT_URL` | api: operational_metrics | yes | no | hidden (secret) |
+| `TICKETING_APP_URL` | api: auth | no | no | `""` |
 | `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
 | `TRUSTED_WEB_SECRET` | api: settings; web: auth, bookings, events, gms, mbia | yes | deploy (render-env.py) | hidden (secret) |

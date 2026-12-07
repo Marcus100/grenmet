@@ -112,7 +112,7 @@ test("money, access and delivery domains of the API are high", () => {
     "apps/api/fastapi/src/contact/router.py",
     "apps/api/fastapi/src/contacts/service.py",
     "apps/api/fastapi/src/feedback/router.py",
-    "apps/api/fastapi/src/printix/service.py",
+    "apps/api/fastapi/src/ticketing/service.py",
     "apps/api/fastapi/src/profile_images/router.py",
     "apps/api/fastapi/src/audit/service.py",
     "apps/api/fastapi/src/feature_flags/service.py",
