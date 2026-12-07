@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
 
+from src import db_timeouts
 from src.wxwatch import catalogue
 from src.wxwatch.config import wxwatch_settings
 
@@ -61,7 +62,10 @@ def main() -> None:
     engine = create_engine(
         url.set(drivername="postgresql+psycopg"),
         poolclass=NullPool,
-        connect_args={"connect_timeout": 5},
+        connect_args={
+            "connect_timeout": 5,
+            **db_timeouts.sync_connect_args("script"),
+        },
     )
     try:
         with engine.connect() as connection:

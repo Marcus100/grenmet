@@ -4,6 +4,7 @@ import asyncio
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 
 import httpx
 import pytest
@@ -12,9 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.billing import calc, emails, invoices, reminders
-from src.billing.models import InvoiceReminder, ReminderStage
+from src.billing.models import Invoice, InvoiceReminder, ReminderStage
 from src.billing.schemas import InvoiceDraftWrite, InvoiceLineInput
 from src.database import async_session_factory
+from src.db_io import assert_no_open_transaction
 from src.notifications import address_log
 from src.notifications.models import OutboundEmail
 from tests.email_payload import payload_html
@@ -343,27 +345,232 @@ async def test_numbers_are_gapless_and_unique_under_concurrency(
     assert len(set(numbers)) == 6
 
 
+async def test_pdf_render_and_upload_run_with_no_transaction_open(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#2842: the counter and invoice locks are gone before S3 is called, and the
+    number and issued status are already committed when it is."""
+    headers = superuser_token_headers_async
+    actor = await make_user(db_async, superuser=True)
+    customer = await _customer(async_client, headers, db_async, "Txn Co")
+    invoice_id = (await _draft(async_client, headers, customer["id"]))["id"]
+    uploads: list[str] = []
+
+    async with async_session_factory() as session:
+        real_render = invoices.pdf.render_invoice_pdf
+
+        def render(document: Any) -> bytes:
+            assert_no_open_transaction(session)
+            return real_render(document)
+
+        def put_object(key: str, _data: bytes, **_: Any) -> None:
+            assert_no_open_transaction(session)
+            uploads.append(key)
+
+        monkeypatch.setattr(invoices.pdf, "render_invoice_pdf", render)
+        monkeypatch.setattr(
+            type(invoices.storage_settings), "enabled", property(lambda _self: True)
+        )
+        monkeypatch.setattr(invoices.storage_service, "put_object", put_object)
+        monkeypatch.setattr(
+            invoices.storage_service,
+            "presigned_download_url",
+            lambda key, **_: f"https://files.test/{key}",
+        )
+        result = await invoices.issue(
+            session, actor, uuid.UUID(invoice_id), issue_date=date(2033, 1, 10)
+        )
+        await session.commit()
+
+    assert result.number == "BG-2033-0001"
+    assert uploads == [f"billing/invoices/{invoice_id}.pdf"]
+    stored = await db_async.scalar(
+        select(Invoice)
+        .where(Invoice.id == uuid.UUID(invoice_id))
+        .execution_options(populate_existing=True)
+    )
+    assert stored is not None
+    assert stored.status == "issued"
+    assert stored.pdf_key == uploads[0]
+    mail = (await db_async.scalars(select(OutboundEmail))).one()
+    mail_html = payload_html({"props": mail.props})
+    assert "Download invoice (PDF)" in mail_html
+    assert f"https://files.test/{uploads[0]}" in mail_html
+
+
+async def test_failed_upload_still_leaves_a_numbered_issued_invoice(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The number is committed before the upload, so a failed upload cannot burn it
+    or leave a gap: the invoice is issued with no stored copy, and the next invoice
+    takes the next number."""
+    headers = superuser_token_headers_async
+    actor = await make_user(db_async, superuser=True)
+    customer = await _customer(async_client, headers, db_async, "Down Co")
+    first = (await _draft(async_client, headers, customer["id"]))["id"]
+    second = (await _draft(async_client, headers, customer["id"]))["id"]
+    day = date(2034, 1, 10)
+
+    def broken(*_: Any, **__: Any) -> None:
+        raise OSError("S3 is down")
+
+    monkeypatch.setattr(
+        type(invoices.storage_settings), "enabled", property(lambda _self: True)
+    )
+    monkeypatch.setattr(invoices.storage_service, "put_object", broken)
+    async with async_session_factory() as session:
+        result = await invoices.issue(session, actor, uuid.UUID(first), issue_date=day)
+        await session.commit()
+    assert result.number == "BG-2034-0001"
+    monkeypatch.setattr(
+        type(invoices.storage_settings), "enabled", property(lambda _self: False)
+    )
+    async with async_session_factory() as session:
+        result = await invoices.issue(session, actor, uuid.UUID(second), issue_date=day)
+        await session.commit()
+    assert result.number == "BG-2034-0002"
+    stored = await db_async.scalar(
+        select(Invoice)
+        .where(Invoice.id == uuid.UUID(first))
+        .execution_options(populate_existing=True)
+    )
+    assert stored is not None
+    assert stored.pdf_key is None
+    mail = (
+        await db_async.scalars(
+            select(OutboundEmail).where(OutboundEmail.subject.contains("BG-2034-0001"))
+        )
+    ).one()
+    mail_html = payload_html({"props": mail.props})
+    assert "Download invoice (PDF)" not in mail_html
+    assert "another copy of the invoice" in mail_html
+
+
+async def _setup_two_drafts(
+    async_client: httpx.AsyncClient,
+    headers: dict[str, str],
+    db_async: AsyncSession,
+    name: str,
+) -> tuple[Any, str, str]:
+    actor = await make_user(db_async, superuser=True)
+    customer = await _customer(async_client, headers, db_async, name)
+    first = (await _draft(async_client, headers, customer["id"]))["id"]
+    second = (await _draft(async_client, headers, customer["id"]))["id"]
+    return actor, first, second
+
+
 async def test_rolled_back_issue_does_not_burn_a_number(
     async_client: httpx.AsyncClient,
     superuser_token_headers_async: dict[str, str],
     db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    headers = superuser_token_headers_async
-    actor = await make_user(db_async, superuser=True)
-    customer = await _customer(async_client, headers, db_async, "Rollback Co")
-    first = (await _draft(async_client, headers, customer["id"]))["id"]
-    second = (await _draft(async_client, headers, customer["id"]))["id"]
-    day = date(2033, 1, 10)
+    """A failure before the first commit rolls the counter back with the issue."""
+    actor, first, second = await _setup_two_drafts(
+        async_client, superuser_token_headers_async, db_async, "Rollback Co"
+    )
+    day = date(2033, 2, 10)
 
-    async with async_session_factory() as session:
-        result = await invoices.issue(session, actor, uuid.UUID(first), issue_date=day)
-        assert result.number == "BG-2033-0001"
-        await session.rollback()
+    def broken(*_: Any, **__: Any) -> None:
+        raise RuntimeError("mail queue failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(invoices.emails, "queue_invoice_email", broken)
+        async with async_session_factory() as session:
+            with pytest.raises(RuntimeError):
+                await invoices.issue(session, actor, uuid.UUID(first), issue_date=day)
+            await session.rollback()
 
     async with async_session_factory() as session:
         result = await invoices.issue(session, actor, uuid.UUID(second), issue_date=day)
         await session.commit()
     assert result.number == "BG-2033-0001"
+
+
+async def test_a_failure_between_the_two_commits_still_queues_the_email_once(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    actor, first, _ = await _setup_two_drafts(
+        async_client, superuser_token_headers_async, db_async, "Gap Co"
+    )
+    real_load = invoices._load
+    calls = 0
+
+    async def load(*args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 2:  # the second phase's reload, after the first commit
+            raise RuntimeError("connection lost")
+        return await real_load(*args, **kwargs)
+
+    monkeypatch.setattr(invoices, "_load", load)
+    async with async_session_factory() as session:
+        with pytest.raises(RuntimeError):
+            await invoices.issue(
+                session, actor, uuid.UUID(first), issue_date=date(2035, 1, 5)
+            )
+        await session.rollback()
+
+    stored = await db_async.scalar(
+        select(Invoice)
+        .where(Invoice.id == uuid.UUID(first))
+        .execution_options(populate_existing=True)
+    )
+    assert stored is not None
+    assert stored.status == "issued"
+    assert stored.number == "BG-2035-0001"
+    mails = (await db_async.scalars(select(OutboundEmail))).all()
+    assert len(mails) == 1
+    assert "BG-2035-0001" in mails[0].subject
+
+
+async def test_an_invoice_voided_between_the_commits_gets_no_pdf_key(
+    async_client: httpx.AsyncClient,
+    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    actor, first, _ = await _setup_two_drafts(
+        async_client, superuser_token_headers_async, db_async, "Void Gap Co"
+    )
+    real_end = invoices.end_transaction
+
+    async def end_then_void(session: AsyncSession) -> None:
+        await real_end(session)
+        async with async_session_factory() as other:
+            await invoices.void(
+                other, actor, uuid.UUID(first), reason="Raised in error"
+            )
+            await other.commit()
+
+    monkeypatch.setattr(invoices, "end_transaction", end_then_void)
+    monkeypatch.setattr(
+        type(invoices.storage_settings), "enabled", property(lambda _self: True)
+    )
+    monkeypatch.setattr(invoices.storage_service, "put_object", lambda *_a, **_k: None)
+    async with async_session_factory() as session:
+        await invoices.issue(
+            session, actor, uuid.UUID(first), issue_date=date(2036, 1, 5)
+        )
+        await session.commit()
+
+    stored = await db_async.scalar(
+        select(Invoice)
+        .where(Invoice.id == uuid.UUID(first))
+        .execution_options(populate_existing=True)
+    )
+    assert stored is not None
+    assert stored.status == "void"
+    assert stored.pdf_key is None
 
 
 async def test_numbering_restarts_each_year(

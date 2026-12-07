@@ -1,5 +1,7 @@
 # ADR-0064: One ticket registry for every ticket, with Barrels Events as a shop
 
+Amended by [ADR-0076](0076-barrels-events-scanner-replaces-printix.md) (Printix renamed to the Barrels Events Scanner; names and compatibility only).
+
 ## Status
 
 Accepted 21 Nov 2026. The owner set the direction ("Printix will be used for all

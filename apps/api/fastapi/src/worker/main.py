@@ -31,6 +31,12 @@ configure_logging()
 
 
 async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
+    # Imported here, not at module level: the health CLI loads this module and
+    # must not pull in SQLAlchemy through db_timeouts.
+    from src import db_timeouts
+
+    # Name and bound this process's database connections as the worker's.
+    db_timeouts.set_process_role("worker")
     # Fail before the worker starts if task dependencies cannot load. Health
     # probes only need Redis settings and must not repeat these imports.
     for module in (
