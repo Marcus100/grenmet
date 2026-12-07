@@ -16,7 +16,7 @@ from fastapi.routing import APIRoute
 from scalar_fastapi import get_scalar_api_reference
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
@@ -66,6 +66,7 @@ from src.exceptions import (
     AppException,
     app_exception_handler,
     integrity_error_handler,
+    query_timeout_handler,
     request_validation_exception_handler,
 )
 from src.feature_flags.router import router as feature_flags_router
@@ -692,6 +693,7 @@ _mount_routers()
 app.add_exception_handler(AppException, app_exception_handler)  # type: ignore[arg-type]
 app.add_exception_handler(RequestValidationError, request_validation_exception_handler)
 app.add_exception_handler(IntegrityError, integrity_error_handler)  # type: ignore[arg-type]
+app.add_exception_handler(DBAPIError, query_timeout_handler)  # type: ignore[arg-type]
 
 # Include private router for local development. It mounts after every
 # MOUNT_ORDER router, so a path it shares with one of them loses (ADR-0031).

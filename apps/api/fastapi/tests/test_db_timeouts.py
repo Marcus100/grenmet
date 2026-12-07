@@ -174,3 +174,136 @@ def test_alembic_env_sets_lock_timeout_before_the_migration_lock() -> None:
     ]
     assert advisory, "the advisory migration lock is still taken"
     assert timeout[0].lineno < advisory[0].lineno
+
+
+# --- statement_timeout and application_name (#2595) ---
+
+
+def test_server_settings_name_the_process_and_bound_statements() -> None:
+    assert db_timeouts.server_settings(
+        environment="production",
+        role="api",
+        statement_timeout=30_000,
+        idle_in_transaction_seconds=300,
+    ) == {
+        "application_name": "production.api",
+        "statement_timeout": "30000",
+        "idle_in_transaction_session_timeout": "300000",
+    }
+    assert "statement_timeout" not in db_timeouts.server_settings(
+        environment="local", role="script", statement_timeout=0
+    )
+
+
+def test_statement_limit_by_role() -> None:
+    assert db_timeouts.statement_timeout_ms("api", 30, 300) == 30_000
+    assert db_timeouts.statement_timeout_ms("worker", 30, 300) == 300_000
+    assert db_timeouts.statement_timeout_ms("migrations", 30, 300) == 0
+    assert db_timeouts.statement_timeout_ms("script", 30, 300) == 0
+    assert db_timeouts.statement_timeout_ms("api", 0, 300) == 0
+
+
+def test_unknown_role_is_refused() -> None:
+    with pytest.raises(ValueError, match="unknown database process role"):
+        db_timeouts.set_process_role("cron")
+
+
+def test_sync_connect_args_carry_name_and_limit() -> None:
+    args = db_timeouts.psycopg_connect_args(
+        environment="staging", role="worker", statement_timeout=300_000
+    )
+    assert args == {
+        "application_name": "staging.worker",
+        "options": "-c statement_timeout=300000",
+    }
+    assert db_timeouts.sync_connect_args("migrations") == {
+        "application_name": f"{settings.ENVIRONMENT}.migrations"
+    }
+
+
+def test_defaults() -> None:
+    assert Settings.model_fields["DB_STATEMENT_TIMEOUT_SECONDS"].default == 30
+    assert Settings.model_fields["DB_WORKER_STATEMENT_TIMEOUT_SECONDS"].default == 300
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_main_engine_sets_statement_timeout_and_application_name() -> None:
+    async with database.async_engine.connect() as conn:
+        timeout = (await conn.exec_driver_sql("SHOW statement_timeout")).scalar_one()
+        name = (
+            await conn.exec_driver_sql("SELECT current_setting('application_name')")
+        ).scalar_one()
+    assert timeout == f"{settings.DB_STATEMENT_TIMEOUT_SECONDS}s"
+    assert name == f"{settings.ENVIRONMENT}.api"
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_worker_role_gets_the_worker_limit_and_name() -> None:
+    db_timeouts.set_process_role("worker")
+    try:
+        async with database.async_engine.connect() as conn:
+            timeout = (
+                await conn.exec_driver_sql("SHOW statement_timeout")
+            ).scalar_one()
+            name = (
+                await conn.exec_driver_sql("SELECT current_setting('application_name')")
+            ).scalar_one()
+    finally:
+        db_timeouts.set_process_role("api")
+    assert timeout == "5min"
+    assert name == f"{settings.ENVIRONMENT}.worker"
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_query_past_the_limit_is_cancelled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    monkeypatch.setattr(settings, "DB_STATEMENT_TIMEOUT_SECONDS", 1)
+    engine = create_async_engine(database._async_url, poolclass=NullPool)
+    db_timeouts.install_asyncpg_settings(engine)
+    try:
+        async with engine.connect() as conn:
+            started = time.monotonic()
+            with pytest.raises(DBAPIError, match="statement timeout") as caught:
+                await conn.exec_driver_sql("SELECT pg_sleep(5)")
+            assert time.monotonic() - started < 4
+            assert getattr(caught.value.orig, "sqlstate", None) == "57014"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_printix_export_limit_still_overrides_the_default() -> None:
+    from src.printix import analytics
+
+    assert analytics.EXPORT_TIMEOUT_MS > settings.DB_STATEMENT_TIMEOUT_SECONDS * 1000
+    async with database.async_engine.connect() as conn:
+        await conn.exec_driver_sql(
+            f"SET LOCAL statement_timeout = {analytics.EXPORT_TIMEOUT_MS}"
+        )
+        inside = (await conn.exec_driver_sql("SHOW statement_timeout")).scalar_one()
+        await conn.rollback()
+        after = (await conn.exec_driver_sql("SHOW statement_timeout")).scalar_one()
+    assert inside == "1min"
+    assert after == f"{settings.DB_STATEMENT_TIMEOUT_SECONDS}s"
+
+
+async def test_query_timeout_handler_answers_503_and_reraises_other_errors() -> None:
+    from types import SimpleNamespace
+
+    from starlette.requests import Request
+
+    from src.exceptions import query_timeout_handler
+
+    request = Request(
+        {"type": "http", "path": "/x", "headers": [], "query_string": b""}
+    )
+    cancelled = DBAPIError("SELECT 1", None, SimpleNamespace(sqlstate="57014"))
+    response = await query_timeout_handler(request, cancelled)
+    assert response.status_code == 503
+    other = DBAPIError("SELECT 1", None, SimpleNamespace(sqlstate="40001"))
+    with pytest.raises(DBAPIError):
+        await query_timeout_handler(request, other)

@@ -83,6 +83,11 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args={
+            "server_settings": db_timeouts.server_settings(
+                environment=settings.ENVIRONMENT, role="migrations", statement_timeout=0
+            )
+        },
     )
 
     async with connectable.connect() as connection:

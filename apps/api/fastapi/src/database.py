@@ -126,6 +126,7 @@ import_models()
 run_registrations()
 
 engine = create_engine(str(settings.SQLALCHEMY_DATABASE_URI))
+db_timeouts.install_psycopg_settings(engine)
 
 # Async engine and session for request path (Phase 2)
 _async_url = str(settings.SQLALCHEMY_DATABASE_URI).replace(
@@ -162,6 +163,7 @@ async_engine = create_async_engine(
     _async_url,
     **_async_engine_kwargs,
 )
+db_timeouts.install_asyncpg_settings(async_engine)
 async_session_factory = async_sessionmaker(
     bind=async_engine,
     class_=AsyncSession,

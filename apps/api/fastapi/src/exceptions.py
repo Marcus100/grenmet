@@ -9,7 +9,7 @@ from typing import Any, cast
 from fastapi import Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from src.models import ApiError, ValidationErrorItem, ValidationErrorResponse
 
@@ -164,4 +164,32 @@ async def integrity_error_handler(
     return JSONResponse(
         status_code=status.HTTP_409_CONFLICT,
         content={"detail": "Resource already exists or constraint violation"},
+    )
+
+
+QUERY_CANCELED_SQLSTATE = "57014"
+
+
+async def query_timeout_handler(
+    request: Request,
+    exc: DBAPIError,
+) -> JSONResponse:
+    """Answer 503 when Postgres cancelled a query at ``statement_timeout``; re-raise the rest.
+
+    The limit is ``DB_STATEMENT_TIMEOUT_SECONDS``. The route is logged so a slow
+    query is easy to find; any other database error still ends in the logged 500.
+    """
+    orig = exc.orig
+    sqlstate = getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
+    if sqlstate != QUERY_CANCELED_SQLSTATE:
+        raise exc
+    logger.warning(
+        "Database statement timeout answered as 503 path=%s",
+        request.url.path,
+        extra={"error_type": type(exc).__name__},
+    )
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "The request took too long. Try again shortly."},
+        headers={"Retry-After": "5"},
     )

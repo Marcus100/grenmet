@@ -17,7 +17,7 @@ from typing import Any
 from arq import cron
 from arq.connections import RedisSettings
 
-from src import operational_metrics
+from src import db_timeouts, operational_metrics
 from src.domains import worker_jobs, worker_modules
 from src.logging_config import configure_logging
 from src.models_guidance.config import guidance_settings
@@ -31,6 +31,8 @@ configure_logging()
 
 
 async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
+    # Name and bound this process's database connections as the worker's.
+    db_timeouts.set_process_role("worker")
     # Fail before the worker starts if task dependencies cannot load. Health
     # probes only need Redis settings and must not repeat these imports.
     for module in (
