@@ -592,7 +592,8 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.title = None
     user.phone_e164 = None
     user.phone_verified_at = None
-    user.contact_phone = None
+    # contact_phone is cleared with a Core statement in delete_user (an ORM change here
+    # would write the old number into the account_contact audit history).
     user.email_verified_at = None
     user.email_verification_required = False
     user.password_setup_pending = False
@@ -766,6 +767,11 @@ async def delete_user(
     )
     await session.execute(
         delete(NotificationPreference).where(NotificationPreference.user_id == user_id)
+    )
+    # Core statement, not an ORM change: the HR audit tracks the User row's contact
+    # number, and an ORM change would store the old number in the audit trail.
+    await session.execute(
+        update(User).where(User.id == user_id).values(contact_phone=None)
     )
     _anonymise_fields(user, token, now)
     # An anonymised superuser's open invitations must not outlive them (ADR-0059).

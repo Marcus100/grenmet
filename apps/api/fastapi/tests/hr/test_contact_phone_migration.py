@@ -7,10 +7,11 @@ transaction, so nothing it writes outlives the test.
 import importlib.util
 from pathlib import Path
 
+import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.utils.phone import normalise_phone
+from src.utils.phone import grenada_local_phone, normalise_phone
 from tests.factories import make_user
 
 REVISION_PATH = (
@@ -52,6 +53,13 @@ async def _contact_phone(db: AsyncSession, user_id) -> str | None:
     await db.flush()
     return await db.scalar(
         text('SELECT contact_phone FROM "user" WHERE id = :id'), {"id": user_id}
+    )
+
+
+async def _profile_phone(db: AsyncSession, user_id) -> str | None:
+    await db.flush()
+    return await db.scalar(
+        text("SELECT phone FROM hr.user_profile WHERE user_id = :id"), {"id": user_id}
     )
 
 
@@ -131,7 +139,18 @@ async def test_running_the_copy_twice_changes_nothing(db_async: AsyncSession) ->
     assert second_counts["copied"] == 0
 
 
-def test_the_migration_normalises_like_the_auth_service() -> None:
+def _app_rule(sample: str) -> str | None:
+    """The app's rule for the HR profile (grenada_local_phone, then E.164); None if refused."""
+    local = grenada_local_phone(sample)
+    if local is not None:
+        return local
+    try:
+        return normalise_phone(sample)
+    except ValueError:
+        return None
+
+
+def test_the_migration_normalises_like_the_app() -> None:
     """The migration keeps its own copy of the rules; this pins it to src/utils/phone.py."""
     migration = _load_migration()
     samples = [
@@ -140,15 +159,73 @@ def test_the_migration_normalises_like_the_auth_service() -> None:
         "(473) 440-1234",
         "+1.473.440.1234",
         "440 1234",
+        "4401234",
+        "473 440 1234",
+        "1473 440 1234",
+        "14734401234",
         "+0 473 440 1234",
         "call me",
         "   ",
         "+14734401234",
     ]
     for sample in samples:
-        # The app raises for a refused number; the migration returns None for it.
-        try:
-            expected = normalise_phone(sample)
-        except ValueError:
-            expected = None
-        assert migration._normalise(sample) == expected, sample
+        assert migration._normalise(sample) == _app_rule(sample), sample
+
+
+@pytest.mark.parametrize("typed", ["440 1234", "473 440 1234", "1473 440 1234"])
+async def test_a_grenadian_local_form_becomes_the_account_number(
+    db_async: AsyncSession, typed: str
+) -> None:
+    user = await make_user(db_async)
+    await _set_profile_phone(db_async, user.id, typed)
+    await db_async.flush()
+
+    counts = await _run_copy(db_async)
+
+    assert await _contact_phone(db_async, user.id) == "+14734401234"
+    assert await _profile_phone(db_async, user.id) is None
+    assert counts["copied"] >= 1
+
+
+async def test_a_copied_number_clears_the_legacy_profile_phone(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async)
+    await _set_profile_phone(db_async, user.id, "+1 473 440 1234")
+    await db_async.flush()
+
+    await _run_copy(db_async)
+
+    assert await _profile_phone(db_async, user.id) is None
+
+
+async def test_an_account_number_keeps_the_profile_phone(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async)
+    user.contact_phone = "+14735550199"
+    await db_async.flush()
+    await _set_profile_phone(db_async, user.id, "440 1234")
+
+    await _run_copy(db_async)
+
+    assert await _profile_phone(db_async, user.id) == "440 1234"
+
+
+async def test_the_copy_runs_in_batches_and_reaches_every_row(
+    db_async: AsyncSession,
+) -> None:
+    migration = _load_migration()
+    migration.BATCH_SIZE = 2
+    users = [await make_user(db_async) for _ in range(3)]
+    for number, user in enumerate(users, start=1):
+        await _set_profile_phone(db_async, user.id, f"440 123{number}")
+    await db_async.flush()
+
+    counts = await db_async.run_sync(
+        lambda sync: migration.copy_profile_phones(sync.connection())
+    )
+
+    assert counts["copied"] >= 3
+    for user in users:
+        assert await _contact_phone(db_async, user.id) is not None
