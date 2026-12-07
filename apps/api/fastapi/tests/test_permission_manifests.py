@@ -19,13 +19,13 @@ import sys
 from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 import pytest
-from fastapi.dependencies.models import Dependant
-from fastapi.routing import APIRoute, iter_route_contexts
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import Session, selectinload
 
 from src.auth.models import Permission, Role
 from src.auth.permissions import (
@@ -35,12 +35,15 @@ from src.auth.permissions import (
     LATE_BUNDLE_KEYS,
     ORGANISATION_BOUND_KEYS,
     PERMISSIONS,
+    seed_permissions_and_roles,
     seed_permissions_and_roles_async,
 )
 from src.baseline.models import BaselineStep
+from src.database import engine
 from src.domain_manifest import Domain, PermissionDef
 from src.domains import DOMAINS, declared_domains, permission_catalogue
 from src.organisations.role_bundles import ROLE_BUNDLES
+from tests import permission_manifest_boot as boot_script
 
 API_ROOT = Path(__file__).resolve().parents[1]
 SRC = API_ROOT / "src"
@@ -253,43 +256,6 @@ async def test_seeding_with_a_module_switched_off_and_back_on(
     assert set(roles) == set(DEFAULT_ROLES)
 
 
-def test_the_app_starts_with_a_module_switched_off(tmp_path: Path) -> None:
-    """Import the whole app in a fresh interpreter with janitorial's line removed."""
-    assert SWITCHED_OFF == "janitorial"
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import json\n"
-            "import src.domains as domains\n"
-            "domains.DOMAINS = tuple(\n"
-            "    d for d in domains.DOMAINS if d.name != 'janitorial'\n"
-            ")\n"
-            "from src.auth.permissions import ALL_PERMISSION_KEYS\n"
-            "from src.main import app\n"
-            "print(json.dumps({\n"
-            "    'keys': len(ALL_PERMISSION_KEYS),\n"
-            "    'module_keys': sorted(\n"
-            "        k for k in ALL_PERMISSION_KEYS if k.startswith('janitorial.')\n"
-            "    ),\n"
-            "    'paths': len(app.openapi()['paths']),\n"
-            "}))\n",
-        ],
-        cwd=tmp_path,
-        env={**os.environ, "PYTHONPATH": str(API_ROOT)},
-        capture_output=True,
-        text=True,
-        timeout=180,
-    )
-    assert result.returncode == 0, result.stderr[-4000:]
-    started = json.loads(result.stdout.strip().splitlines()[-1])
-    assert started["module_keys"] == []
-    assert started["keys"] == len(ALL_PERMISSION_KEYS) - len(
-        _switched_off().permissions
-    )
-    assert started["paths"] > 0
-
-
 def test_every_manifest_on_disk_is_declared() -> None:
     on_disk = sorted(path.parent.name for path in SRC.glob("*/register.py"))
     assert [domain.name for domain in declared_domains()] == on_disk
@@ -330,42 +296,6 @@ def test_active_code_checks_only_active_keys(switched_off: tuple[str, ...]) -> N
     assert missing == {}
 
 
-def _closure_keys(dependant: Dependant, declared: set[str]) -> set[str]:
-    """Keys captured by the route's dependency builders (require_org_permission
-    and friends keep their key in a closure), walked through every sub-dependency."""
-    found: set[str] = set()
-    for dependency in dependant.dependencies:
-        for cell in getattr(dependency.call, "__closure__", None) or ():
-            try:
-                value = cell.cell_contents
-            except ValueError:
-                continue
-            for item in value if isinstance(value, tuple) else (value,):
-                if isinstance(item, str) and item in declared:
-                    found.add(item)
-        found |= _closure_keys(dependency, declared)
-    return found
-
-
-def test_every_mounted_route_checks_active_keys() -> None:
-    from src.main import app
-
-    declared = {p.key for p in DECLARED_PERMISSIONS}
-    by_route: dict[str, set[str]] = {}
-    for context in iter_route_contexts(app.routes):
-        route = context.original_route
-        if isinstance(route, APIRoute):
-            name = f"{sorted(route.methods or ())} {context.path}"
-            by_route[name] = _closure_keys(route.dependant, declared)
-    checked = set().union(*by_route.values())
-    assert "opslog.entries.read" in checked, "the dependency walk found nothing"
-    assert {
-        route: sorted(keys - ALL_PERMISSION_KEYS)
-        for route, keys in by_route.items()
-        if keys - ALL_PERMISSION_KEYS
-    } == {}
-
-
 async def test_a_partly_seeded_role_is_topped_up_when_its_module_returns(
     db_async: AsyncSession,
 ) -> None:
@@ -402,56 +332,117 @@ async def test_a_partly_seeded_role_is_topped_up_when_its_module_returns(
     assert (await _role_keys(db_async))[role_name] == bundle - {missing}
 
 
-def test_the_app_fails_closed_with_an_organisation_module_switched_off(
-    tmp_path: Path,
+def _role_keys_sync(session: Session) -> dict[str, set[str]]:
+    roles = session.scalars(
+        select(Role)
+        .where(Role.name.in_(DEFAULT_ROLES))
+        .options(selectinload(Role.permissions))
+    ).all()
+    return {role.name: {p.key for p in role.permissions} for role in roles}
+
+
+async def test_the_sync_seeder_tops_up_a_partly_seeded_role_when_its_module_returns(
+    db_async: AsyncSession,
 ) -> None:
-    """Bookings off: the app starts, and its organisation keys stay denied by the
-    global checks, hidden from the staff role editor and blocked by the role guard."""
-    assert (ORG_BOUND_OFF, ORG_BOUND_KEY) == ("bookings", "bookings.agenda.read")
+    """Twin of the test above for ``seed_permissions_and_roles`` (sync)."""
+    role_name, missing = "console-developer", "feature_flags.manage"
+    bundle = set(DEFAULT_ROLES[role_name][1])
+    assert missing in bundle
+    marker = f"role-pending:{role_name}:{missing}"
+    # db_async cleared and seeded the database; release it for the sync session.
+    await db_async.commit()
+
+    def run() -> None:
+        with Session(engine) as session:
+            seed_permissions_and_roles(
+                session, catalogue=permission_catalogue(_without("feature_flags"))
+            )
+            assert _role_keys_sync(session)[role_name] == bundle - {missing}
+            assert session.get(BaselineStep, marker) is not None
+
+            seed_permissions_and_roles(session)
+            assert _role_keys_sync(session)[role_name] == bundle
+            assert session.get(BaselineStep, marker) is None
+
+            # Topped up once: an owner's later removal sticks.
+            role = session.scalars(
+                select(Role)
+                .where(Role.name == role_name)
+                .options(selectinload(Role.permissions))
+            ).one()
+            role.permissions = [p for p in role.permissions if p.key != missing]
+            session.commit()
+            seed_permissions_and_roles(session)
+            assert _role_keys_sync(session)[role_name] == bundle - {missing}
+
+    await run_in_threadpool(run)
+
+
+def _boot_with_modules_off(tmp_path: Path) -> dict[str, Any]:
+    """Boot the whole app in one fresh interpreter with ``boot_script.SWITCHED_OFF``
+    removed from ``DOMAINS`` (``tests/permission_manifest_boot.py``) and return its
+    report. One start-up costs several seconds, so every boot check shares it."""
     result = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import asyncio, json, uuid\n"
-            "import src.domains as domains\n"
-            "domains.DOMAINS = tuple(\n"
-            "    d for d in domains.DOMAINS if d.name != 'bookings'\n"
-            ")\n"
-            "from src.auth import permissions, policy, roles\n"
-            "from src.auth.models import Permission, Role, User\n"
-            "from src.baseline import service as baseline_service\n"
-            "from src.main import app\n"
-            "key = 'bookings.agenda.read'\n"
-            "superuser = User(id=uuid.uuid4(), is_superuser=True, is_active=True)\n"
-            "staff = User(id=uuid.uuid4(), is_superuser=False, is_active=True,\n"
-            "    roles=[Role(name='r', permissions=[Permission(key=key)])])\n"
-            "print(json.dumps({\n"
-            "    'paths': len(app.openapi()['paths']),\n"
-            "    'active': key in permissions.ALL_PERMISSION_KEYS,\n"
-            "    'superuser': policy.has_permission(\n"
-            "        current_user=superuser, permission_key=key),\n"
-            "    'staff': policy.has_permission(current_user=staff, permission_key=key),\n"
-            "    'staff_role': asyncio.run(policy.has_role_permission(\n"
-            "        session=None, user=staff, permission_key=key)),\n"
-            "    'editor_hides': key in roles.ORGANISATION_BOUND_KEYS,\n"
-            "    'guard_blocks': key in baseline_service.ORGANISATION_BOUND_KEYS,\n"
-            "}))\n",
-        ],
+        [sys.executable, "-m", "tests.permission_manifest_boot"],
         cwd=tmp_path,
         env={**os.environ, "PYTHONPATH": str(API_ROOT)},
         capture_output=True,
         text=True,
         timeout=180,
+        check=False,
     )
     assert result.returncode == 0, result.stderr[-4000:]
-    started = json.loads(result.stdout.strip().splitlines()[-1])
-    assert started == {
-        "paths": started["paths"],
-        "active": False,
-        "superuser": False,
-        "staff": False,
-        "staff_role": False,
-        "editor_hides": True,
-        "guard_blocks": True,
+    report: dict[str, Any] = json.loads(result.stdout.strip().splitlines()[-1])
+    return report
+
+
+def test_the_app_boots_and_fails_closed_with_modules_switched_off(
+    tmp_path: Path,
+) -> None:
+    """Janitorial (a product) and bookings (organisation-bound) off, in one boot.
+
+    The app starts without their keys; every mounted route checks only keys that
+    boot keeps active; and bookings' organisation keys stay denied by the global
+    checks, hidden from the staff role editor and blocked by the role guard.
+    """
+    assert boot_script.SWITCHED_OFF == (SWITCHED_OFF, ORG_BOUND_OFF)
+    assert boot_script.ORG_KEY == ORG_BOUND_KEY == "bookings.agenda.read"
+    boot = _boot_with_modules_off(tmp_path)
+    off = {
+        p.key
+        for d in DOMAINS
+        if d.name in boot_script.SWITCHED_OFF
+        for p in d.permissions
     }
-    assert started["paths"] > 0
+    assert ORG_BOUND_KEY in off and "janitorial.view" in off
+
+    # It starts, with exactly the switched-off modules' keys gone.
+    active = set(boot["active"])
+    assert active == ALL_PERMISSION_KEYS - off
+    assert set(boot["declared"]) == {p.key for p in DECLARED_PERMISSIONS}
+    assert boot["paths"] > 0
+
+    # Every mounted route outside the switched-off modules checks keys this boot
+    # keeps active. Their own routes are skipped like their files are in
+    # test_active_code_checks_only_active_keys: janitorial's are unmounted, while
+    # bookings' manifest holds keys only and src/main.py still mounts its routers.
+    route_keys: dict[str, tuple[str, list[str]]] = boot["route_keys"]
+    running = {
+        route: set(keys)
+        for route, (module, keys) in route_keys.items()
+        if module not in boot_script.SWITCHED_OFF
+    }
+    checked = set().union(*running.values())
+    assert "opslog.entries.read" in checked, "the dependency walk found nothing"
+    assert {
+        route: sorted(keys - active) for route, keys in running.items() if keys - active
+    } == {}, "these routes check keys of a switched-off module"
+
+    # Fail closed. The control key (an active staff key) is granted by the same
+    # user, role and stubbed role resolver, so each False comes from the binding.
+    control = boot_script.CONTROL_KEY
+    assert control in active and control not in ORGANISATION_BOUND_KEYS
+    for check in ("superuser", "staff", "staff_role"):
+        assert boot[check] == {ORG_BOUND_KEY: False, control: True}, check
+    assert boot["editor_hides"] is True
+    assert boot["guard_blocks"] is True
