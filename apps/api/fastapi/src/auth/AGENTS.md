@@ -24,7 +24,7 @@
 - **Usernames (#2680, #2685):** writes go through `usernames.py` (rules in its docstring; a deleted name is held 90 days, hashed); `update_user` refuses a rename. Deletion redacts the names in the account's username audit rows (`redact_audit_names`, #2692).
 - **Superuser status:** granted only by invitation (ADR-0059), never by `POST`/`PATCH /auth/users` (403). Rules: `docs/operations/superuser-invitations.md`.
 - **CMS access:** `User.cms_access` is superuser-managed and independent of employment. CMS issues app-scoped tokens; live identity and session exchange recheck grants, and changes revoke CMS sessions.
-- `permissions.py` is the single catalogue. Every key passed to `require_permission(..., permission_key=...)` must exist in `PERMISSIONS`; `tests/auth/test_permission_registry.py` fails otherwise. Seeders are idempotent and run at prestart.
+- Each module declares the keys it owns in its manifest (`src/<module>/register.py`, `Domain.permissions`); `permissions.py` collects them into `PERMISSIONS` and keeps `DEFAULT_ROLES` (#2883). Every key passed to `require_permission(..., permission_key=...)` must be declared; `tests/test_permission_manifests.py` and `tests/auth/test_permission_registry.py` fail otherwise, and `tests/auth/test_permission_catalogue_snapshot.py` freezes keys and role grants (`PERMISSION_CATALOGUE_UPDATE=1` rewrites it). A module left out of `DOMAINS` drops its keys from the active catalogue (seeding skips roles made only of them and records a partly seeded role's missing keys as `role-pending:` markers, granted once the module returns), but bindings come from every manifest on disk (`DECLARED_PERMISSIONS`), so its organisation keys stay denied by global checks (fail closed). Seeders are idempotent and run at prestart.
 - Authorization matches on `Permission.key` only; `action`/`entity`/`access` columns are derived metadata.
 - Keys with `binding="organisation"` (ADR-0044, e.g. `events.door.scan`) are held inside one organisation and are denied by `has_permission`/`require_permission`; product keys resolve only through `organisations.grants` (`require_org_permission`). API-key scope aliases (`bookings.read`, `payments.write`, ...) also carry `binding="organisation"` but resolve through API-key scopes (ADR-0029); `grants` excludes them.
 - JWT via PyJWT (`import jwt`) only. Never `python-jose`.
@@ -44,7 +44,7 @@
 - **Older rows:** `alembic/versions/2026-11-04_auth_sign_in_setup_reason_sensitive.py` marks the `reason` change of older `sign_in_setup` rows as sensitive (data only, idempotent, downgrade is a no-op). Tests: `tests/test_auth_sign_in_setup_reason_migration.py`.
 
 ## Change checklist
-- New permission → add to `PERMISSIONS`, default role grants if needed, gate the UI in gaa-admin, and add a test.
+- New permission → declare it in its module's manifest, add default role grants if needed, refresh the catalogue snapshot, gate the UI in gaa-admin, and add a test.
 - Session/cookie behaviour → verify `packages/auth`, `apps/web/auth` and every delegating app (root Blast-Radius table).
 - Route changes → `openapi.json`, client regen, `pnpm generate:api-routes`; `docs/api/contracts.md` when the blast-radius check asks (always when an operation's or the schemes' security changes).
 

@@ -1,9 +1,10 @@
 """Product-owned role bundles for organisation membership grants (ADR-0044).
 
 A bundle maps a ``role_key`` (stored in ``org.membership_grant``) to
-organisation-bound permission keys from ``src/auth/permissions.py``. Keys stay
-central and owner-reviewed; the bundles below are the product's to edit. A
-registry test requires every key to exist with ``binding="organisation"``.
+organisation-bound permission keys, which each product declares in its manifest
+(``src/<module>/register.py``, collected in ``src/auth/permissions.py``); the
+bundles below are the product's to edit. A registry test requires every key to
+exist with ``binding="organisation"``.
 
 ``owner`` and ``admin`` need no grant: they hold every organisation key of every
 entitled product (``grants.effective_keys``). Add Bookings bundles in ADR-0044

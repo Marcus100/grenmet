@@ -20,7 +20,7 @@ uv run --frozen --package fast-back alembic [-c src/<domain>/alembic.ini] upgrad
 there is no docker CLI and Compose hostnames do not resolve; see Testing below for
 the `POSTGRES_SERVER=host.docker.internal` environment.
 
-Hard rules (also in `docs/agents/code-conventions.md`): every `org`/`admin` route uses `require_permission(current_user=…, permission_key=…)` with a key in `src/auth/permissions.py`, in the ADR-0025 zones (`public`/`me`/`org`/`admin`); no sync network calls in `async def` (background work goes to the ARQ worker); never `uv sync --package geonetcast` on the host (devcontainer-first).
+Hard rules (also in `docs/agents/code-conventions.md`): every `org`/`admin` route uses `require_permission(current_user=…, permission_key=…)` with a key declared in its module's manifest (`src/<module>/register.py`, collected in `src/auth/permissions.py`), in the ADR-0025 zones (`public`/`me`/`org`/`admin`); no sync network calls in `async def` (background work goes to the ARQ worker); never `uv sync --package geonetcast` on the host (devcontainer-first).
 
 ## Project Layout
 

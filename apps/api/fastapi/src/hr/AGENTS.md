@@ -16,7 +16,7 @@ All tables live in the `hr` schema of the main database (main Alembic history).
 - **Self-read:** `GET /hr/me/employment` returns only the caller's own live employment and leave balances for one organisation. It takes no user ID and has no superuser shortcut (`docs/api/contracts.md`). `GET /hr/leave-requests/me?organisation_id=` follows the same rule for own leave requests.
 - **Notifications:** HR events are declared in `hr/notifications.py` and sent via `src.notifications.service.notify` inside the same transaction.
 - **One phone number (#2732):** `user.contact_phone` (the Account number) is the only stored number that Account and reminders use. `PATCH /hr/profile/me` (`profile.phone`) saves a Grenadian local form or a valid E.164 number there and clears `user_profile.phone`. Any other text is kept as typed in `user_profile.phone` and the Account number is left alone; nothing is refused. `identity.phone` shows `user_profile.phone` when set, else the Account number. Logic: `hr/service._save_hr_phone`, `utils/phone.grenada_local_phone`. Tests: `tests/hr/routers/test_contact_phone.py`.
-- Permission keys (`roster.*`, `timesheet.*`, `leave.*`, `calendar.*`, …) live in `src/auth/permissions.py`.
+- Permission keys (`roster.*`, `timesheet.*`, `leave.*`, `calendar.*`, …) are declared in `src/hr/register.py`; default roles stay in `src/auth/permissions.py`.
 
 ## Adding a form module
 Follow `docs/hr/adding-a-form-module.md`; map paper forms with `docs/hr/forms-inventory.md`.

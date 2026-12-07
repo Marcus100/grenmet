@@ -12,7 +12,7 @@ its router would be a circular import.
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from importlib import import_module
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter
 
@@ -39,6 +39,24 @@ def resolve_function(target: str) -> Callable[..., Any]:
     if not callable(found):
         raise TypeError(f"{target!r} is not callable")
     return found
+
+
+@dataclass(frozen=True)
+class PermissionDef:
+    """One permission key, declared by the module that owns it (#2883).
+
+    ``binding`` says where the key can be held (ADR-0044): ``global`` keys are
+    granted to staff through roles; ``organisation`` keys only mean something
+    inside one organisation and never appear in the staff role editor.
+    Organisation keys are resolved only through OrgContext and the organisation
+    resolver, never through ``has_permission`` / ``require_permission``, which
+    deny them (a superuser bypass or a staff role must not grant them).
+    ``src/auth/permissions.py`` collects every manifest's keys into the catalogue.
+    """
+
+    key: str
+    description: str
+    binding: Literal["global", "organisation"] = "global"
 
 
 @dataclass(frozen=True)
@@ -80,6 +98,8 @@ class Domain:
     exists (audit tracking, notification events), in the order given.
     ``worker_modules``: modules the main worker imports at startup and before each
     outbox drain (outbox handlers register on import). ``jobs``: its arq jobs.
+    ``permissions``: the permission keys it owns; each key is declared by exactly
+    one module, and a module left out of ``DOMAINS`` takes its keys with it.
     """
 
     name: str
@@ -89,3 +109,4 @@ class Domain:
     registrations: tuple[str, ...] = ()
     worker_modules: tuple[str, ...] = ()
     jobs: tuple[WorkerJob, ...] = ()
+    permissions: tuple[PermissionDef, ...] = ()

@@ -9,7 +9,9 @@ here rather than discovered from the filesystem.
 Domains not yet migrated keep their routers in ``main.py`` (``_LEGACY_MOUNTS``)
 under the same keys, their models and ``register()`` calls in
 ``src/database.py`` and ``alembic/env.py``. Migration steps and what stays out
-of scope: ADR-0031.
+of scope: ADR-0031. A manifest may be partial while its module migrates: several
+declare only their permission keys so far (#2883), which
+``permission_catalogue()`` collects for ``src/auth/permissions.py``.
 
 This module imports no domain code at import time (manifests hold import
 paths; ``worker_jobs()`` imports job modules when called), so
@@ -18,21 +20,49 @@ paths; ``worker_jobs()`` imports job modules when called), so
 
 from collections.abc import Callable, Iterable, Mapping
 from importlib import import_module
+from pathlib import Path
 from typing import Any
 
+from src.audit.register import DOMAIN as AUDIT
+from src.auth.register import DOMAIN as AUTH
+from src.baseline.register import DOMAIN as BASELINE
+from src.billing.register import DOMAIN as BILLING
+from src.bookings.register import DOMAIN as BOOKINGS
+from src.cap.register import DOMAIN as CAP
 from src.cases.register import DOMAIN as CASES
 from src.commerce.register import DOMAIN as COMMERCE
 from src.contacts.register import DOMAIN as CONTACTS
-from src.domain_manifest import Domain, Mount, WorkerJob, resolve_function
+from src.domain_manifest import (
+    Domain,
+    Mount,
+    PermissionDef,
+    WorkerJob,
+    resolve_function,
+)
+from src.eregister.register import DOMAIN as EREGISTER
+from src.events.register import DOMAIN as EVENTS
+from src.feature_flags.register import DOMAIN as FEATURE_FLAGS
 from src.flights.register import DOMAIN as FLIGHTS
+from src.hr.register import DOMAIN as HR
 from src.incidents.register import DOMAIN as INCIDENTS
+from src.janitorial.register import DOMAIN as JANITORIAL
+from src.models_guidance.register import DOMAIN as MODELS_GUIDANCE
 from src.monitoring.register import DOMAIN as MONITORING
+from src.notifications.register import DOMAIN as NOTIFICATIONS
 from src.opslog.register import DOMAIN as OPSLOG
+from src.payments.register import DOMAIN as PAYMENTS
 from src.profile_images.register import DOMAIN as PROFILE_IMAGES
+from src.rewards.register import DOMAIN as REWARDS
+from src.stores.register import DOMAIN as STORES
+from src.subscriptions.register import DOMAIN as SUBSCRIPTIONS
 from src.ticketing.register import DOMAIN as TICKETING
+from src.transport.register import DOMAIN as TRANSPORT
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
+from src.wxproducts.register import DOMAIN as WXPRODUCTS
 
-# Registered manifests, one line per migrated domain.
+# Registered manifests, one line per domain. Leaving a line out drops everything
+# that manifest declares, its permission keys included; a domain with mounts must
+# also leave MOUNT_ORDER.
 DOMAINS: tuple[Domain, ...] = (
     WEBHOOKS_OUT,
     CONTACTS,
@@ -44,6 +74,26 @@ DOMAINS: tuple[Domain, ...] = (
     INCIDENTS,
     CASES,
     COMMERCE,
+    # Permission keys only so far (#2883); the rest is still wired by hand.
+    AUTH,
+    AUDIT,
+    BASELINE,
+    BILLING,
+    BOOKINGS,
+    CAP,
+    EREGISTER,
+    EVENTS,
+    FEATURE_FLAGS,
+    HR,
+    JANITORIAL,
+    MODELS_GUIDANCE,
+    NOTIFICATIONS,
+    PAYMENTS,
+    REWARDS,
+    STORES,
+    SUBSCRIPTIONS,
+    TRANSPORT,
+    WXPRODUCTS,
 )
 
 # Every router of the app, in mount order (legacy and registered alike).
@@ -226,3 +276,47 @@ def worker_jobs(
             names.add(function.__name__)
             jobs.append((function, job))
     return jobs
+
+
+def declared_domains() -> tuple[Domain, ...]:
+    """Every manifest on disk (``src/*/register.py``), registered in ``DOMAINS``
+    or not, in folder order.
+
+    A key's binding must not depend on whether its module is switched on: the
+    global checks deny organisation-bound keys, so a switched-off module's
+    organisation keys must stay known as such (``ORGANISATION_BOUND_KEYS``).
+    Manifests import only ``src.domain_manifest``, so this stays cheap.
+    """
+    registered = {domain.name: domain for domain in DOMAINS}
+    found: list[Domain] = []
+    for path in sorted(Path(__file__).resolve().parent.glob("*/register.py")):
+        name = path.parent.name
+        domain = registered.get(name)
+        if domain is None:
+            domain = import_module(f"src.{name}.register").DOMAIN
+        if not isinstance(domain, Domain) or domain.name != name:
+            raise TypeError(
+                f"src/{name}/register.py must define DOMAIN = Domain({name!r})"
+            )
+        found.append(domain)
+    return tuple(found)
+
+
+def permission_catalogue(
+    domains: Iterable[Domain] = DOMAINS,
+) -> tuple[PermissionDef, ...]:
+    """Every registered domain's permission keys, in list order; fails on a key
+    declared twice, in one manifest or in two."""
+    catalogue: list[PermissionDef] = []
+    owners: dict[str, str] = {}
+    for domain in domains:
+        for permission in domain.permissions:
+            owner = owners.get(permission.key)
+            if owner is not None:
+                raise ValueError(
+                    f"permission {permission.key!r} is declared by {owner!r} "
+                    f"and {domain.name!r}; one module owns each key"
+                )
+            owners[permission.key] = domain.name
+            catalogue.append(permission)
+    return tuple(catalogue)

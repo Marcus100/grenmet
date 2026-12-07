@@ -1,0 +1,51 @@
+"""What the payments module adds to the app (ADR-0031 manifest).
+
+Permission keys only for now (#2883): its routers, models and
+registrations are still wired in ``src/main.py`` and ``src/database.py``.
+Import paths only: ``src.database`` reads this file (see
+``src/domain_manifest.py``).
+"""
+
+from src.domain_manifest import Domain, PermissionDef
+
+DOMAIN = Domain(
+    name="payments",
+    permissions=(
+        # Organisation API-key scopes (ADR-0029): the key is the scope.
+        PermissionDef(
+            "payments.read",
+            "API key: read Barrels Payments data",
+            binding="organisation",
+        ),
+        PermissionDef(
+            "payments.write",
+            "API key: change Barrels Payments data",
+            binding="organisation",
+        ),
+        # A refund made in WiPay's dashboard, recorded against the WiPay payment (WiPay has
+        # no refund API; #1671 item 9). Owners and admins hold it through the role rule.
+        PermissionDef(
+            "payments.refund",
+            "Record a refund made in the WiPay dashboard against a WiPay payment",
+            binding="organisation",
+        ),
+        # Stripe Connect (ADR-0027, New Zealand, test mode): the business's own card
+        # setup and its disputes. Owners and admins hold it through entitlement.
+        PermissionDef(
+            "payments.connect.manage",
+            "Set up card payments for the organisation (Stripe onboarding and status) and see its disputes",
+            binding="organisation",
+        ),
+        # Barrels-side: the platform fee on a business's card payments (superusers).
+        PermissionDef(
+            "payments.connect.fees",
+            "Set the Barrels platform fee on an organisation's card payments (New Zealand only)",
+        ),
+        # Barrels-side: switch a business's WiPay live payments on or off (the owner only;
+        # approval needs a verified sandbox payment first; ADR-0027 amendment, 21 Nov 2026).
+        PermissionDef(
+            "payments.live.approve",
+            "Approve or withdraw live online payments for an organisation (owner only)",
+        ),
+    ),
+)
