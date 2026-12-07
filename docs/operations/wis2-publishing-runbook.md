@@ -4,6 +4,12 @@
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
 **Last updated:** 2026-07-08
 
+> **Partly superseded (owner decision, 29 Nov 2026, #619, #2221):** station 78958
+> is published to WIS2 by eRegister, not SURFACE (`apps/api/fastapi/src/eregister/AGENTS.md`).
+> The automatic station no longer publishes under 78958 and its own WIGOS id is
+> pending (`docs/operations/observation-network-inventory.md`). This runbook still
+> describes the SURFACE pipeline for any station SURFACE publishes.
+
 Operational runbook for the observation publishing pipeline decided in
 [ADR-0010](../adr/0010-wis2-publishing-via-surface-builtin.md). All commands run
 on the **host** (both stacks are host Docker; the devcontainer has no docker
