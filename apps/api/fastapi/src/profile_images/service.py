@@ -27,13 +27,13 @@ from starlette.concurrency import run_in_threadpool
 from src.auth.models import User, UserImage
 from src.auth.policy import can_act_on_user
 from src.db_io import end_transaction
-from src.hr.models import EmploymentRecord, EmploymentStatus
 from src.organisations.models import (
     Membership,
     MembershipStatus,
     OrganisationStatus,
     PlatformOrganisation,
 )
+from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.storage import service as storage
 from src.utils.datetime import utc_now
 
