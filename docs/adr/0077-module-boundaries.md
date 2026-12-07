@@ -9,7 +9,9 @@ layer map `apps/api/fastapi/src/module_layers.py` and the ratchet test
 `tests/snapshots/module_boundaries_allowlist.json`. Later slices are listed in
 #2873. Amends [ADR-0003](0003-domain-databases.md) (which already forbids
 reading another module's tables) and builds on
-[ADR-0031](0031-self-registering-api-domains.md).
+[ADR-0031](0031-self-registering-api-domains.md). Extended by
+[ADR-0078](0078-barrels-platform-architecture.md) (manifests, add-ons, agents
+and data).
 
 ## Context
 
