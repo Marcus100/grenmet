@@ -1068,7 +1068,7 @@
           "users"
         ],
         "summary": "Update my profile",
-        "description": "Save the signed-in person's own first name, last name and phone number. A field left out is not changed. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. Accepts an account token or the account app's session.",
+        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. Accepts an account token or the account app's session.",
         "operationId": "authUpdateMyProfile",
         "requestBody": {
           "content": {
@@ -22989,7 +22989,7 @@
           "hr"
         ],
         "summary": "Update my HR profile",
-        "description": "Update the current user's HR profile (identity, address, preferences).",
+        "description": "Update the current user's HR profile (identity, address, preferences). `profile.phone`: a Grenadian local form (for example 440 1234 or +1 473 440 1234) or a valid E.164 number is saved to the person's Barrels account number, the one Account shows, and is normalised to E.164. Any other text is accepted and kept as typed, not refused, and is shown in place of the account number until a number is saved. Blank removes the number. `identity.phone` shows that value. The GMS portal keeps sending `profile.phone`. #2732.",
         "operationId": "hrUpdateHrProfileMe",
         "requestBody": {
           "content": {
@@ -92489,6 +92489,27 @@
               }
             ],
             "title": "Phone"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Title"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "middle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Middle Name"
           }
         },
         "type": "object",
@@ -92526,6 +92547,28 @@
               }
             ],
             "title": "Last Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Title"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "middle_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Middle Name"
           },
           "phone": {
             "anyOf": [

@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { titleSchema } from "./titleSchema.js";
 
 export const accountProfilePublicSchema = z
   .object({
@@ -12,6 +13,8 @@ export const accountProfilePublicSchema = z
     last_name: z.string(),
     name_is_placeholder: z.boolean(),
     phone: z.union([z.string(), z.null()]).optional(),
+    title: z.union([titleSchema, z.null()]).optional(),
+    middle_name: z.union([z.string(), z.null()]).optional(),
   })
   .describe(
     "The signed-in person's own profile fields, for the account app's checklist."
