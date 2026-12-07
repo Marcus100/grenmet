@@ -129,7 +129,7 @@ test("backslashes in a title cannot swallow the pipe escape", () => {
     now: NOW,
   });
   const row = text.split("\n").find((line) => line.startsWith("| #50"));
-  assert.match(row, /^\| #50 \| `a\/\\\| b\/` \|/u);
+  assert.match(row, /^\| #50 \| `a\\\\\\\| b\\\\` \|/u);
 });
 
 test("--repo is not accepted", () => {
