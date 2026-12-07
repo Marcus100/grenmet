@@ -132,7 +132,7 @@ with `SKIP_ENV_VALIDATION` and fixed values from `vitest.config.ts`.
 
 ## Deployment
 
-- CSP: this app sends an enforcing Content-Security-Policy (`ENFORCED_APPS` in `packages/ui/src/lib/content-security-policy.ts`, set in `next.config.ts`). Do not add a third-party origin without listing it there; see `docs/security.md`.
+- CSP: this app sends an enforcing nonce-based Content-Security-Policy (`NONCE_APPS` in `packages/ui/src/lib/content-security-policy.ts`, set per request in `src/proxy.ts`; `script-src` has `'nonce-<n>' 'strict-dynamic'`, no `'unsafe-inline'`, so pages render dynamically; `style-src` keeps `'unsafe-inline'`). Never add an inline `<script>` without the nonce. Do not add a third-party origin without listing it there; see `docs/security.md`.
 Compose service `web-admin` (image `barrelsgd-web-admin`, port 3012, health
 `/api/health`) serves it at `admin.${BASE_DOMAIN}`, in production once promoted to `main`. It is in
 `scripts/ci/release-scope.mjs`. The GMS/GAA portal moved to `gms.*`
