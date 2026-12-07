@@ -20,6 +20,7 @@ paths; ``worker_jobs()`` imports job modules when called), so
 
 from collections.abc import Callable, Iterable, Mapping
 from importlib import import_module
+from pathlib import Path
 from typing import Any
 
 from src.audit.register import DOMAIN as AUDIT
@@ -275,6 +276,30 @@ def worker_jobs(
             names.add(function.__name__)
             jobs.append((function, job))
     return jobs
+
+
+def declared_domains() -> tuple[Domain, ...]:
+    """Every manifest on disk (``src/*/register.py``), registered in ``DOMAINS``
+    or not, in folder order.
+
+    A key's binding must not depend on whether its module is switched on: the
+    global checks deny organisation-bound keys, so a switched-off module's
+    organisation keys must stay known as such (``ORGANISATION_BOUND_KEYS``).
+    Manifests import only ``src.domain_manifest``, so this stays cheap.
+    """
+    registered = {domain.name: domain for domain in DOMAINS}
+    found: list[Domain] = []
+    for path in sorted(Path(__file__).resolve().parent.glob("*/register.py")):
+        name = path.parent.name
+        domain = registered.get(name)
+        if domain is None:
+            domain = import_module(f"src.{name}.register").DOMAIN
+        if not isinstance(domain, Domain) or domain.name != name:
+            raise TypeError(
+                f"src/{name}/register.py must define DOMAIN = Domain({name!r})"
+            )
+        found.append(domain)
+    return tuple(found)
 
 
 def permission_catalogue(

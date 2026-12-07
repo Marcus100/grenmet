@@ -26,18 +26,26 @@ from sqlalchemy.orm import Session, selectinload
 from src.auth.models import Permission, Role
 from src.baseline.models import BaselineStep
 from src.domain_manifest import PermissionDef
-from src.domains import DOMAINS, permission_catalogue
+from src.domains import DOMAINS, declared_domains, permission_catalogue
 
 # --- Permission catalogue (declared by each module's manifest) ------------------
 
+# Active: the keys of the modules registered in DOMAINS. Seeding, the API-key
+# scopes and the staff operations keys use these.
 PERMISSIONS: tuple[PermissionDef, ...] = permission_catalogue(DOMAINS)
+# Declared: every manifest on disk, switched on or not. Bindings come from here so
+# a switched-off module's organisation keys stay denied by the global checks, the
+# staff role editor and the role guard (fail closed).
+DECLARED_PERMISSIONS: tuple[PermissionDef, ...] = permission_catalogue(
+    declared_domains()
+)
 
 ALL_PERMISSION_KEYS: frozenset[str] = frozenset(p.key for p in PERMISSIONS)
 EVENTS_OPS_KEYS: tuple[str, ...] = tuple(
     p.key for p in PERMISSIONS if p.key.startswith("events.ops.")
 )
 ORGANISATION_BOUND_KEYS: frozenset[str] = frozenset(
-    p.key for p in PERMISSIONS if p.binding == "organisation"
+    p.key for p in DECLARED_PERMISSIONS if p.binding == "organisation"
 )
 
 
@@ -479,6 +487,29 @@ def _granted(keys: Sequence[str], known: dict[str, Permission]) -> list[Permissi
     return [known[key] for key in keys if key in known]
 
 
+# A default role seeded while some of its keys' modules were switched off gets a
+# ``role-pending:<role>:<key>`` BaselineStep per missing key. Each later seed grants a
+# pending key once its module is back and then deletes the marker, so the role is
+# topped up exactly once and an owner's later removal sticks.
+_PENDING = "role-pending:"
+
+
+def _pending_markers(
+    role_name: str, keys: Sequence[str], known: dict[str, Permission]
+) -> list[BaselineStep]:
+    return [
+        BaselineStep(key=f"{_PENDING}{role_name}:{key}")
+        for key in keys
+        if key not in known
+    ]
+
+
+def _pending_grant(marker: str) -> tuple[str, str]:
+    """``(role name, key)`` of a pending marker (neither contains a colon)."""
+    role_name, _, key = marker.removeprefix(_PENDING).partition(":")
+    return role_name, key
+
+
 def _upsert_permissions(
     existing: dict[str, Permission], catalogue: Sequence[PermissionDef]
 ) -> tuple[dict[str, Permission], list[Permission]]:
@@ -510,8 +541,9 @@ def seed_permissions_and_roles(
     """Idempotently upsert the permission catalog and default roles (sync).
 
     ``catalogue`` defaults to ``PERMISSIONS``. A default role whose every key
-    belongs to modules left out of ``DOMAINS`` is not created, and a late key of
-    such a module is not marked as granted, so both arrive once the module is back.
+    belongs to modules left out of ``DOMAINS`` is not created, a role missing only
+    some keys records them as pending, and a late key of such a module is not
+    marked as granted, so all of them arrive once the module is back.
 
     Commits at the end so no locks are held open (important: ``init_db`` runs from a
     long-lived, session-scoped fixture in tests — an uncommitted transaction here
@@ -546,6 +578,8 @@ def seed_permissions_and_roles(
                 role.permissions.append(perm)
         session.add(role)
         session.add(BaselineStep(key=marker))
+        session.add_all(_pending_markers(role_name, keys, key_to_perm))
+    session.flush()
     for role_name, key in LATE_BUNDLE_KEYS:
         bundle_marker = f"bundle:{role_name}:{key}"
         if session.get(BaselineStep, bundle_marker) or key not in key_to_perm:
@@ -557,6 +591,20 @@ def seed_permissions_and_roles(
             role.permissions.append(key_to_perm[key])
             session.add(role)
         session.add(BaselineStep(key=bundle_marker))
+    pending = session.execute(
+        select(BaselineStep).where(BaselineStep.key.startswith(_PENDING))
+    ).scalars()
+    for step in pending.all():
+        role_name, key = _pending_grant(step.key)
+        if key not in key_to_perm:
+            continue
+        role = session.execute(
+            select(Role).where(Role.name == role_name)
+        ).scalar_one_or_none()
+        if role is not None and key not in {p.key for p in role.permissions}:
+            role.permissions.append(key_to_perm[key])
+            session.add(role)
+        session.delete(step)
     session.commit()
 
 
@@ -588,6 +636,7 @@ async def seed_permissions_and_roles_async(
                 continue
             role = Role(name=role_name, description=description, permissions=granted)
             session.add(role)
+            session.add_all(_pending_markers(role_name, keys, key_to_perm))
         session.add(BaselineStep(key=marker))
     # The session does not autoflush: write the new roles so the late keys below
     # find them (without this a fresh database never got its late keys).
@@ -606,4 +655,21 @@ async def seed_permissions_and_roles_async(
             role.permissions.append(key_to_perm[key])
             session.add(role)
         session.add(BaselineStep(key=bundle_marker))
+    pending = await session.execute(
+        select(BaselineStep).where(BaselineStep.key.startswith(_PENDING))
+    )
+    for step in pending.scalars().all():
+        role_name, key = _pending_grant(step.key)
+        if key not in key_to_perm:
+            continue
+        role_result = await session.execute(
+            select(Role)
+            .where(Role.name == role_name)
+            .options(selectinload(Role.permissions))
+        )
+        role = role_result.scalars().first()
+        if role is not None and key not in {p.key for p in role.permissions}:
+            role.permissions.append(key_to_perm[key])
+            session.add(role)
+        await session.delete(step)
     await session.commit()

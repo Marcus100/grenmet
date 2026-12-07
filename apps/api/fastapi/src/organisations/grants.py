@@ -61,9 +61,10 @@ logger = logging.getLogger(__name__)
 
 #: Every organisation key a product owns: bound keys minus API-key scope aliases.
 #: Scope aliases (``bookings.read`` ...) are bounded by the creator of an API key
-#: (ADR-0029), not by a member's roles.
+#: (ADR-0029), not by a member's roles. Both sets are declared ones, so a
+#: switched-off product's scopes never count as member grants (#2883).
 _PRODUCT_KEYS: frozenset[str] = frozenset(
-    ORGANISATION_BOUND_KEYS - set(api_key_scopes.all_scopes())
+    ORGANISATION_BOUND_KEYS - set(api_key_scopes.declared_scopes())
 )
 
 

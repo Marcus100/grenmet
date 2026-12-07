@@ -4,7 +4,8 @@ Each module declares the keys it owns in ``src/<module>/register.py``;
 ``src/auth/permissions.py`` only collects them. These tests check that one
 module declares each key, that every key the code checks is declared, and that
 a module left out of ``DOMAINS`` takes its keys with it without breaking
-seeding or start-up. ``tests/auth/test_permission_catalogue_snapshot.py``
+seeding or start-up, while its organisation keys stay denied by every global
+check (fail closed). ``tests/auth/test_permission_catalogue_snapshot.py``
 proves the move changed no key and no role.
 """
 
@@ -20,6 +21,8 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute, iter_route_contexts
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -27,13 +30,16 @@ from sqlalchemy.orm import selectinload
 from src.auth.models import Permission, Role
 from src.auth.permissions import (
     ALL_PERMISSION_KEYS,
+    DECLARED_PERMISSIONS,
     DEFAULT_ROLES,
     LATE_BUNDLE_KEYS,
+    ORGANISATION_BOUND_KEYS,
     PERMISSIONS,
     seed_permissions_and_roles_async,
 )
+from src.baseline.models import BaselineStep
 from src.domain_manifest import Domain, PermissionDef
-from src.domains import DOMAINS, permission_catalogue
+from src.domains import DOMAINS, declared_domains, permission_catalogue
 from src.organisations.role_bundles import ROLE_BUNDLES
 
 API_ROOT = Path(__file__).resolve().parents[1]
@@ -52,6 +58,9 @@ _KEY_KEYWORDS = frozenset({"permission_key", "permission_keys"})
 
 # A product no other module depends on (#2873 audit).
 SWITCHED_OFF = "janitorial"
+# Organisation-bound and permissions-only, so it can leave DOMAINS today.
+ORG_BOUND_OFF = "bookings"
+ORG_BOUND_KEY = "bookings.agenda.read"
 
 
 def _without(name: str) -> tuple[Domain, ...]:
@@ -79,11 +88,19 @@ def _strings(node: ast.AST) -> Iterable[str]:
             yield item.value
 
 
-def _keys_checked_in_code() -> dict[str, set[str]]:
-    """Literal keys the code checks, with the files that check them."""
+def _keys_checked_in_code(
+    switched_off: Iterable[str] = (),
+) -> dict[str, set[str]]:
+    """Literal keys the code checks, with the files that check them.
+
+    Files of the ``switched_off`` modules are skipped: their code is not running.
+    """
+    skipped = set(switched_off)
     used: dict[str, set[str]] = defaultdict(set)
     for path in SRC.rglob("*.py"):
         rel = path.relative_to(SRC).as_posix()
+        if path.parent != SRC and path.relative_to(SRC).parts[0] in skipped:
+            continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not isinstance(node, ast.Call):
                 continue
@@ -270,4 +287,171 @@ def test_the_app_starts_with_a_module_switched_off(tmp_path: Path) -> None:
     assert started["keys"] == len(ALL_PERMISSION_KEYS) - len(
         _switched_off().permissions
     )
+    assert started["paths"] > 0
+
+
+def test_every_manifest_on_disk_is_declared() -> None:
+    on_disk = sorted(path.parent.name for path in SRC.glob("*/register.py"))
+    assert [domain.name for domain in declared_domains()] == on_disk
+    # Every manifest is registered today; switching one off is deliberate.
+    assert sorted(domain.name for domain in DOMAINS) == on_disk
+    assert DECLARED_PERMISSIONS == permission_catalogue(declared_domains())
+
+
+def test_bindings_come_from_every_declared_manifest() -> None:
+    """A key keeps its binding whether or not its module is switched on."""
+    assert ORGANISATION_BOUND_KEYS == {
+        p.key for p in DECLARED_PERMISSIONS if p.binding == "organisation"
+    }
+    off = next(d for d in DOMAINS if d.name == ORG_BOUND_OFF)
+    own_org = {p.key for p in off.permissions if p.binding == "organisation"}
+    assert ORG_BOUND_KEY in own_org
+    active_org = {
+        p.key
+        for p in permission_catalogue(_without(ORG_BOUND_OFF))
+        if p.binding == "organisation"
+    }
+    assert not own_org & active_org
+    assert own_org <= ORGANISATION_BOUND_KEYS
+
+
+@pytest.mark.parametrize("switched_off", [(), (SWITCHED_OFF,), (ORG_BOUND_OFF,)])
+def test_active_code_checks_only_active_keys(switched_off: tuple[str, ...]) -> None:
+    """Code that runs checks only keys a registered module declares."""
+    active = {
+        p.key
+        for p in permission_catalogue(d for d in DOMAINS if d.name not in switched_off)
+    }
+    missing = {
+        key: sorted(where)
+        for key, where in _keys_checked_in_code(switched_off).items()
+        if key not in active
+    }
+    assert missing == {}
+
+
+def _closure_keys(dependant: Dependant, declared: set[str]) -> set[str]:
+    """Keys captured by the route's dependency builders (require_org_permission
+    and friends keep their key in a closure), walked through every sub-dependency."""
+    found: set[str] = set()
+    for dependency in dependant.dependencies:
+        for cell in getattr(dependency.call, "__closure__", None) or ():
+            try:
+                value = cell.cell_contents
+            except ValueError:
+                continue
+            for item in value if isinstance(value, tuple) else (value,):
+                if isinstance(item, str) and item in declared:
+                    found.add(item)
+        found |= _closure_keys(dependency, declared)
+    return found
+
+
+def test_every_mounted_route_checks_active_keys() -> None:
+    from src.main import app
+
+    declared = {p.key for p in DECLARED_PERMISSIONS}
+    by_route: dict[str, set[str]] = {}
+    for context in iter_route_contexts(app.routes):
+        route = context.original_route
+        if isinstance(route, APIRoute):
+            name = f"{sorted(route.methods or ())} {context.path}"
+            by_route[name] = _closure_keys(route.dependant, declared)
+    checked = set().union(*by_route.values())
+    assert "opslog.entries.read" in checked, "the dependency walk found nothing"
+    assert {
+        route: sorted(keys - ALL_PERMISSION_KEYS)
+        for route, keys in by_route.items()
+        if keys - ALL_PERMISSION_KEYS
+    } == {}
+
+
+async def test_a_partly_seeded_role_is_topped_up_when_its_module_returns(
+    db_async: AsyncSession,
+) -> None:
+    role_name, missing = "console-developer", "feature_flags.manage"
+    bundle = set(DEFAULT_ROLES[role_name][1])
+    assert missing in bundle
+    marker = f"role-pending:{role_name}:{missing}"
+
+    await seed_permissions_and_roles_async(
+        db_async, catalogue=permission_catalogue(_without("feature_flags"))
+    )
+    assert (await _role_keys(db_async))[role_name] == bundle - {missing}
+    assert await db_async.get(BaselineStep, marker) is not None
+
+    await seed_permissions_and_roles_async(db_async)
+    assert (await _role_keys(db_async))[role_name] == bundle
+    assert await db_async.get(BaselineStep, marker) is None
+
+    # Topped up once: an owner's later removal sticks.
+    role = (
+        (
+            await db_async.execute(
+                select(Role)
+                .where(Role.name == role_name)
+                .options(selectinload(Role.permissions))
+            )
+        )
+        .scalars()
+        .one()
+    )
+    role.permissions = [p for p in role.permissions if p.key != missing]
+    await db_async.commit()
+    await seed_permissions_and_roles_async(db_async)
+    assert (await _role_keys(db_async))[role_name] == bundle - {missing}
+
+
+def test_the_app_fails_closed_with_an_organisation_module_switched_off(
+    tmp_path: Path,
+) -> None:
+    """Bookings off: the app starts, and its organisation keys stay denied by the
+    global checks, hidden from the staff role editor and blocked by the role guard."""
+    assert (ORG_BOUND_OFF, ORG_BOUND_KEY) == ("bookings", "bookings.agenda.read")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import asyncio, json, uuid\n"
+            "import src.domains as domains\n"
+            "domains.DOMAINS = tuple(\n"
+            "    d for d in domains.DOMAINS if d.name != 'bookings'\n"
+            ")\n"
+            "from src.auth import permissions, policy, roles\n"
+            "from src.auth.models import Permission, Role, User\n"
+            "from src.baseline import service as baseline_service\n"
+            "from src.main import app\n"
+            "key = 'bookings.agenda.read'\n"
+            "superuser = User(id=uuid.uuid4(), is_superuser=True, is_active=True)\n"
+            "staff = User(id=uuid.uuid4(), is_superuser=False, is_active=True,\n"
+            "    roles=[Role(name='r', permissions=[Permission(key=key)])])\n"
+            "print(json.dumps({\n"
+            "    'paths': len(app.openapi()['paths']),\n"
+            "    'active': key in permissions.ALL_PERMISSION_KEYS,\n"
+            "    'superuser': policy.has_permission(\n"
+            "        current_user=superuser, permission_key=key),\n"
+            "    'staff': policy.has_permission(current_user=staff, permission_key=key),\n"
+            "    'staff_role': asyncio.run(policy.has_role_permission(\n"
+            "        session=None, user=staff, permission_key=key)),\n"
+            "    'editor_hides': key in roles.ORGANISATION_BOUND_KEYS,\n"
+            "    'guard_blocks': key in baseline_service.ORGANISATION_BOUND_KEYS,\n"
+            "}))\n",
+        ],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(API_ROOT)},
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert result.returncode == 0, result.stderr[-4000:]
+    started = json.loads(result.stdout.strip().splitlines()[-1])
+    assert started == {
+        "paths": started["paths"],
+        "active": False,
+        "superuser": False,
+        "staff": False,
+        "staff_role": False,
+        "editor_hides": True,
+        "guard_blocks": True,
+    }
     assert started["paths"] > 0
