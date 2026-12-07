@@ -12,7 +12,7 @@ import asyncio
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing import app_subscriptions
@@ -20,8 +20,8 @@ from src.billing.models import AppSubscription, Customer
 from src.billing.schemas import AppSubscriptionCheckoutCreate
 from src.bookings.config import bookings_settings
 from src.database import async_session_factory
-from src.exceptions import AppException
 from src.db_io import assert_no_open_transaction, end_transaction
+from src.exceptions import AppException
 from src.organisations.models import MembershipRole
 from tests.billing.test_app_subscriptions import (
     PLAN,
@@ -187,36 +187,62 @@ async def test_connected_account_is_created_with_no_transaction_open(
     assert row.stripe_account_id == "acct_test_no_txn"
 
 
+async def _wait_for_a_blocked_statement(
+    task: asyncio.Task[Any], *, blocker_pid: int
+) -> None:
+    """Return once our customer insert waits on the winner's uncommitted key (a
+    backend blocked by ``blocker_pid``, running that insert), or fail after five
+    seconds. Lock waits of parallel tests never match."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + 5
+    async with async_session_factory() as probe:
+        while not task.done():
+            waiting = await probe.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE :blocker = ANY(pg_blocking_pids(pid)) "
+                    "AND query ILIKE '%INSERT INTO billing.customer%'"
+                ),
+                {"blocker": blocker_pid},
+            )
+            await probe.rollback()
+            if waiting:
+                return
+            if loop.time() > deadline:
+                break
+            await asyncio.sleep(0.02)
+    raise AssertionError("the checkout never waited on the winner's customer row")
+
+
 @pytest.mark.usefixtures("plan_seed")
 async def test_losing_a_first_customer_insert_race_reuses_the_winners_row(
-    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    db_async: AsyncSession,
 ) -> None:
     """#2848: the customer lookup finds nothing, a concurrent checkout commits the
-    row, then our insert hits the unique key. It must reuse their row, not 500."""
+    row, then our insert hits the unique key. It must reuse their row, not 500.
+
+    The race is staged in the database, not by patching the lookup: a second session
+    inserts the winner's row and keeps it uncommitted, so our lookup cannot see it
+    and our insert waits on the unique key. Once Postgres shows that wait, the winner
+    commits and our insert fails on the key."""
     user, org = await _org(db_async, MembershipRole.ADMIN)
-    async with async_session_factory() as session:
-        real_scalar = session.scalar
-        raced = False
+    async with async_session_factory() as winner:
+        winner.add(
+            Customer(organisation_id=org.id, billing_email="winner@example.test")
+        )
+        await winner.flush()
+        winner_pid = await winner.scalar(text("SELECT pg_backend_pid()"))
+        assert winner_pid is not None
+        try:
+            async with async_session_factory() as session:
+                gateway = TxnCheckingGateway(session)
+                checkout = asyncio.create_task(_checkout(session, gateway, user, org))
+                await _wait_for_a_blocked_statement(checkout, blocker_pid=winner_pid)
+                await winner.commit()
+                await checkout
+        finally:
+            await winner.rollback()
 
-        async def racing_scalar(statement: Any, *args: Any, **kwargs: Any) -> Any:
-            nonlocal raced
-            result = await real_scalar(statement, *args, **kwargs)
-            if result is None and "billing.customer" in str(statement) and not raced:
-                raced = True
-                async with async_session_factory() as other:
-                    other.add(
-                        Customer(
-                            organisation_id=org.id, billing_email="winner@example.test"
-                        )
-                    )
-                    await other.commit()
-            return result
-
-        monkeypatch.setattr(session, "scalar", racing_scalar)
-        gateway = TxnCheckingGateway(session)
-        await _checkout(session, gateway, user, org)
-
-    assert raced
     customers = (
         await db_async.scalars(
             select(Customer).where(Customer.organisation_id == org.id)

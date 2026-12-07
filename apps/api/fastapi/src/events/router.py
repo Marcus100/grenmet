@@ -1115,7 +1115,7 @@ async def claim_tickets(
         idempotency_key is None
         or not await service.has_order_for_key(session, user, slug, idempotency_key)
     ):
-        await require_turnstile(request, body.turnstile_token, policy)
+        await require_turnstile(request, body.turnstile_token, policy, session=session)
     return await service.claim_tickets(
         session, user, slug, body, idempotency_key=idempotency_key
     )

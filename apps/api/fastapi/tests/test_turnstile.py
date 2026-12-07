@@ -8,6 +8,8 @@ from urllib.parse import parse_qs
 
 import httpx
 import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
 from src import turnstile
@@ -405,3 +407,61 @@ def test_the_emergency_switch_does_not_waive_a_test_secret(
     assert turnstile.production_test_key_settings() == [
         "TURNSTILE_SECRET_KEY is a Cloudflare test key"
     ]
+
+
+async def test_cloudflare_is_asked_with_no_transaction_open(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2842: a session that has only read ends its transaction before the call."""
+    from src.db_io import assert_no_open_transaction
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert_no_open_transaction(db_async)
+        return _ok(request)
+
+    _enable(monkeypatch)
+    _use(monkeypatch, handler)
+    await db_async.execute(select(1))
+    assert db_async.in_transaction()
+    outcome = await turnstile.check_turnstile(_request(), "tok", session=db_async)
+    assert outcome is turnstile.TurnstileOutcome.PASSED
+
+
+async def test_no_call_keeps_the_transaction(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A missing token makes no call, so the caller's transaction is left alone."""
+    _enable(monkeypatch)
+    await db_async.execute(select(1))
+    outcome = await turnstile.check_turnstile(_request(), None, session=db_async)
+    assert outcome is turnstile.TurnstileOutcome.REJECTED
+    assert db_async.in_transaction()
+
+
+@pytest.mark.usefixtures("db_async")
+async def test_every_form_asks_cloudflare_with_no_transaction_open(
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#2842: each form hands its request session to the check, which ends the
+    transaction its site lookup opened before Cloudflare is asked."""
+    sessions: list[AsyncSession] = []
+    real_end = turnstile.end_transaction
+
+    async def spying_end(session: AsyncSession) -> None:
+        sessions.append(session)
+        await real_end(session)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert sessions, "the form did not hand its session to the check"
+        assert not sessions[-1].in_transaction()
+        return _ok(request)
+
+    _enable(monkeypatch)
+    _use(monkeypatch, handler)
+    monkeypatch.setattr(turnstile, "end_transaction", spying_end)
+    for url, payload in _forms():
+        sessions.clear()
+        resp = await async_client.post(url, json={**payload, "turnstile_token": "ok"})
+        assert resp.status_code == 202, (url, resp.text)
+        assert len(sessions) == 1, url
