@@ -44,6 +44,8 @@ src/
 └── main.py             — FastAPI app, lifespan, middleware; mounts routers in MOUNT_ORDER
 ```
 
+**Module boundaries (ADR-0077):** every package under `src/` is kernel, platform or product in `src/module_layers.py`. The kernel imports no module; platform modules never import a product; product modules never import another product. Cooperate through a platform hook registered in `register.py`, the outbox, or stored IDs, never another module's tables. A new package is classified in the same change. `tests/test_module_boundaries.py` fails on any new wrong-way import; its allowlist (`tests/snapshots/module_boundaries_allowlist.json`) may only shrink.
+
 Imports use the module name, not individual symbols, for both cross-domain and intra-domain service imports. This avoids name collisions between route functions and service functions:
 ```python
 # Do — module import, no collision, origin is clear at the call site
