@@ -6,6 +6,7 @@ authenticator used to be enough to enrol the attacker's own authenticator.
 
 import asyncio
 import time
+from typing import Any
 
 import pyotp
 import pytest
@@ -551,25 +552,36 @@ async def test_service_level_activation_needs_the_emailed_code_for_privileged(
 
 async def test_the_code_is_mailed_with_no_transaction_open(db_async, monkeypatch):
     """#2842: the try is committed (and the account lock released) before the mail
-    goes out, so no connection or lock is held while the provider answers."""
+    goes out, so no connection or lock is held while the provider answers.
+
+    The external sender is patched, so the real delivery path runs (#2866). The
+    observation is recorded and asserted afterwards: a failed send is given back, so
+    an AssertionError raised inside the send would be swallowed."""
+    import src.email
     from src.database import async_session_factory
-    from src.db_io import assert_no_open_transaction
+    from src.email_config import email_settings
 
     user = await make_user(db_async, superuser=True)
-    sent: list[str] = []
+    subjects: list[str] = []
+    open_during_send: list[bool] = []
 
     async with async_session_factory() as session:
 
-        async def checking_send(**kwargs: str) -> None:
-            assert_no_open_transaction(session)
-            sent.append(kwargs["code"])
+        def recording_send(**kwargs: Any) -> None:
+            open_during_send.append(session.in_transaction())
+            subjects.append(kwargs["subject"])
 
-        monkeypatch.setattr(totp_enrolment, "_send_enrolment_code", checking_send)
+        monkeypatch.setattr(src.email, "send_email", recording_send)
+        monkeypatch.setattr(
+            type(email_settings), "EMAILS_ENABLED", property(lambda self: True)
+        )
         signed_in = await session.get(type(user), user.id)
         assert signed_in is not None
         secret = await totp_enrolment.begin_totp_setup(session=session, user=signed_in)
 
     assert secret
-    assert sent == [CODE]
+    assert open_during_send == [False]
+    assert len(subjects) == 1
+    assert CODE in subjects[0]
     assert await _tries_used(db_async, user) == 1
     assert len(await enrolment_challenges(db_async)) == 1
