@@ -63,7 +63,7 @@ const LINE_ENDING = /\r?\n$/u;
 // Scope text: one line, no parentheses needed, no control characters.
 const SCOPE = /^[^\n\r\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]{1,300}$/u;
 // Text that would open a comment or fence and hide the rest of the body.
-const SCOPE_HIDES = /<!--|-->|```|~~~/u;
+const SCOPE_HIDES = /--|<!|```|~~~/u;
 const SCOPE_START = /^[ \t]*scope of that review:/iu;
 const KINDS = {
   code: { label: "Code review", start: /^[ \t]*code review:/iu, verdict: "no blocking findings" },
