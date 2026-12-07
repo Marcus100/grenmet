@@ -13,6 +13,9 @@ vi.mock("next/font/local", () => ({
 vi.mock("@/lib/env", () => ({
   env: { NEXT_PUBLIC_SITE_URL: "https://signal.example.test" },
 }));
+vi.mock("@barrelsgd/ui/components/public-env-script", () => ({
+  PublicEnvScript: () => null,
+}));
 vi.mock("@/components/site-header", () => ({ SiteHeader: () => null }));
 vi.mock("@/components/site-footer", () => ({ SiteFooter: () => null }));
 vi.mock("@barrelsgd/ui/components/posthog-provider", () => ({

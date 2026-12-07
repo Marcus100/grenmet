@@ -622,7 +622,7 @@ yet and the `web-signal` container keeps serving the same `out/` until the cutov
 | Production branch | `main` (signal.barrels.gd) |
 | Preview branch | `dev` (and other branches as previews) |
 | Watch paths | `apps/web/signal/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
-| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://signal.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret, source-map upload only) |
+| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://signal.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_RELEASE`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret, source-map upload only) |
 
 The API address is chosen at build time (`apps/web/signal/scripts/static-export.mjs`), the
 same rule as Docs: `CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`, every
@@ -645,16 +645,14 @@ Known gaps, accepted for the interim:
 
 - **Sign-in is removed** (owner decision, 30 Nov 2026): no `/auth/*`, no account button.
   `SIGNAL_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
-- **PostHog and the release tag.** The consent-gated PostHog project key and
-  `NEXT_PUBLIC_RELEASE` came from `/runtime-env.js`. A static build has no such script, so
-  PostHog stays off on Pages until the key is passed at build time. No static app does this
-  yet (`build-web-images.yml` passes no `NEXT_PUBLIC_POSTHOG_*` for Docs or Elections either, and
-  `PostHogProvider` reads the key only from `/runtime-env.js`), so it is a follow-up. Google Analytics (consent-gated) is unaffected.
-- **The staging container** (`signal.staging`) is the same image as production (images are built
-  once and promoted), so it is built with the production API address
-  (`build-web-images.yml` passes it for `web-docs` and `web-signal`). The production API does not
-  list `signal.staging` in CORS, so the browser refuses the sign-up there; nothing reaches the
-  production API from staging. The Pages preview build uses the staging API.
+- **Run-time settings.** The page loads `/runtime-env.js` like the other apps, and
+  `src/lib/env.ts` prefers it over the value inlined at build time. The container writes it
+  at start-up from its own `NEXT_PUBLIC_*` environment (API origin, PostHog key and host,
+  release, Turnstile key, Sentry), served `no-store`, so one image serves staging and
+  production and no API build argument is needed. The Pages build writes a static copy from
+  its build variables (`scripts/pages-headers.mjs`), so add `NEXT_PUBLIC_POSTHOG_KEY` and
+  `NEXT_PUBLIC_POSTHOG_HOST` (and `NEXT_PUBLIC_RELEASE`) to the Pages build variables to keep
+  analytics on. Only the listed public keys are written, never another setting.
 - **Security headers in the container.** Traefik's `secure-headers` middleware sets HSTS,
   `X-Frame-Options`, nosniff, referrer and permissions policy on every response, so
   `serve-out.mjs` sends only the report-only CSP from `_headers`. Pages sends all of them from

@@ -63,8 +63,8 @@ ENV NEXT_PUBLIC_RELEASE=$NEXT_PUBLIC_RELEASE
 ARG NEXT_PUBLIC_SENTRY_DSN=""
 ARG NEXT_PUBLIC_SENTRY_ENVIRONMENT="production"
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
-# The static export calls this API from the browser (newsletter sign-up). Until the
-# Cloudflare Pages build takes over, the container builds against production.
+# Build-time fallback only: the container serves /runtime-env.js from its own
+# environment (NEXT_PUBLIC_API_URL in the deploy compose file), which wins.
 ARG NEXT_PUBLIC_API_URL="https://api.barrels.gd"
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV SENTRY_PROJECT=$SENTRY_PROJECT
@@ -94,8 +94,10 @@ RUN addgroup --system --gid 1001 nodejs && \
 
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/signal/out ./apps/web/signal/out
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/signal/scripts/serve-out.mjs ./apps/web/signal/scripts/serve-out.mjs
-# serve-out.mjs imports the Node guard from static-export.mjs (no dependencies).
+# serve-out.mjs imports the Node guard from static-export.mjs and writes
+# /runtime-env.js with runtime-env.mjs (no dependencies).
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/signal/scripts/static-export.mjs ./apps/web/signal/scripts/static-export.mjs
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/signal/scripts/runtime-env.mjs ./apps/web/signal/scripts/runtime-env.mjs
 
 USER nextjs
 EXPOSE 3004

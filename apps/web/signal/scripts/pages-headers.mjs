@@ -8,7 +8,8 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
-import { assertNodeRuntime } from "./static-export.mjs";
+import { publicEnvScript } from "./runtime-env.mjs";
+import { apiBaseUrl, assertNodeRuntime } from "./static-export.mjs";
 
 // Fails loudly on Node below 24.2 rather than silently skipping the work below.
 assertNodeRuntime(process.versions.node, typeof import.meta.main === "boolean");
@@ -37,7 +38,19 @@ export function withReporting(baseText, reportingEntries) {
   return ["/*", ...kept, ...added, ""].join("\n");
 }
 
+/**
+ * The Pages build's `/runtime-env.js`: the build variables, with the API origin
+ * the branch rule chose. The container replaces it with its own environment.
+ */
+export function buildRuntimeEnv(env) {
+  return publicEnvScript({ ...env, NEXT_PUBLIC_API_URL: apiBaseUrl(env) });
+}
+
 if (import.meta.main) {
+  writeFileSync(
+    new URL("../out/runtime-env.js", import.meta.url),
+    buildRuntimeEnv(process.env)
+  );
   const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
   if (dsn) {
     const reportingEntries = contentSecurityPolicyHeaders({

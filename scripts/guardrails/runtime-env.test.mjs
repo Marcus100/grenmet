@@ -3,8 +3,9 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 // Every web app deployed from a Docker image serves its own /runtime-env.js
-// (issue #1019). Elections (Vercel), docs and signal (static exports for Cloudflare Pages,
-// build-time settings only, 30 Nov 2026 and ADR-0073) are intentionally not wired: they are not
+// (issue #1019). Elections (Vercel), docs and signal (static exports for Cloudflare Pages, 30 Nov 2026 and ADR-0073)
+// have no route handler: docs keeps build-time settings, signal gets /runtime-env.js
+// as a static file (scripts/runtime-env.mjs). They are intentionally not wired: they are not
 // built into a shared runtime-config image and keep build-time settings.
 const APPS = [
   "account",

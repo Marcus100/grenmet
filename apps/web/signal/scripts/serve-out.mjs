@@ -6,6 +6,7 @@ import { readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { publicEnvScript } from "./runtime-env.mjs";
 import { assertNodeRuntime } from "./static-export.mjs";
 
 // Fails loudly on Node below 24.2 rather than silently serving nothing.
@@ -97,6 +98,11 @@ export function containerHeaderEntries(entries) {
   return entries.filter(([key]) => !SET_BY_TRAEFIK.has(key.toLowerCase()));
 }
 
+/** `/runtime-env.js`, with or without a query string. */
+export function isRuntimeEnvRequest(url) {
+  return (url ?? "").split("?")[0] === "/runtime-env.js";
+}
+
 /**
  * The port to listen on: `--port <n>` (npm start passes it, as the ports check
  * expects), else `PORT` (the container sets it), else 3004.
@@ -126,7 +132,23 @@ if (import.meta.main) {
   })();
   const extra = containerHeaderEntries(headerEntries(headersText));
 
+  // The container's own environment, read once at start-up (one image serves
+  // staging and production). Overrides any runtime-env.js in out/.
+  const runtimeEnv = publicEnvScript(process.env);
+
   createServer((request, response) => {
+    if (isRuntimeEnvRequest(request.url)) {
+      for (const [key, value] of extra) {
+        response.setHeader(key, value);
+      }
+      response.writeHead(200, {
+        "Cache-Control": "no-store",
+        "Content-Type": "application/javascript; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+      });
+      response.end(runtimeEnv);
+      return;
+    }
     const file = resolveStaticFile(root, request.url ?? "/");
     const notFound = resolveStaticFile(root, "/404.html");
     const target = file ?? notFound;

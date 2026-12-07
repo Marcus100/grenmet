@@ -26,7 +26,6 @@ const NEXT_HEADERS_IMPORT = /from ["']next\/headers["']/u;
 const SERVER_ONLY_IMPORT = /from ["']server-only["']/u;
 const COOKIES_CALL = /\bcookies\(\)/u;
 const AUTH_PACKAGE = /@barrelsgd\/auth/u;
-const RUNTIME_ENV_SCRIPT = /runtime-env\.js|PublicEnvScript|public-env/u;
 const AUTH_PATH = /\/auth\//u;
 const SUBSCRIBE_PROXY = /\/api\/subscribe/u;
 const PROCESS_ENV = /process\.env/u;
@@ -34,10 +33,15 @@ const SENTRY_DSN_READ = /process\.env\.NEXT_PUBLIC_SENTRY_DSN/u;
 const API_ORIGIN_CALL = /baseURL: apiUrl/u;
 const FORM_API_ORIGIN = /apiUrl: env\.NEXT_PUBLIC_API_URL/u;
 const LOCAL_FETCH = /fetch\("\/api/u;
-const DOCKER_API_ARG = /^ARG NEXT_PUBLIC_API_URL=/mu;
-const WORKFLOW_API_ARG = /^ +NEXT_PUBLIC_API_URL=.*$/gmu;
-const WORKFLOW_TURNSTILE_ARG = /^ +NEXT_PUBLIC_TURNSTILE_SITE_KEY=.*$/gmu;
-const WEB_SIGNAL = /web-signal/u;
+const RUNTIME_FIRST = [
+  /readPublicEnv\("NEXT_PUBLIC_API_URL"\)\s*\?\?\s*process\.env\.NEXT_PUBLIC_API_URL/u,
+  /readPublicEnv\("NEXT_PUBLIC_TURNSTILE_SITE_KEY"\)\s*\?\?\s*process\.env\.NEXT_PUBLIC_TURNSTILE_SITE_KEY/u,
+  /readPublicEnv\("NEXT_PUBLIC_SENTRY_DSN"\)\s*\?\?\s*process\.env\.NEXT_PUBLIC_SENTRY_DSN/u,
+];
+const PUBLIC_ENV_SCRIPT = /<PublicEnvScript \/>/u;
+const RUNTIME_ENV_SERVED = /isRuntimeEnvRequest/u;
+const NO_STORE = /"Cache-Control": "no-store"/u;
+const COPY_RUNTIME_ENV = /scripts\/runtime-env\.mjs/u;
 const SEARCH_PARAMS_PROP = /searchParams\s*:\s*Promise/u;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -48,7 +52,6 @@ const FORBIDDEN_IN_SOURCE = [
   SERVER_ONLY_IMPORT,
   COOKIES_CALL,
   AUTH_PACKAGE,
-  RUNTIME_ENV_SCRIPT,
   AUTH_PATH,
   SUBSCRIBE_PROXY,
   LOCAL_FETCH,
@@ -174,19 +177,18 @@ test("public/_headers and the container health document exist", () => {
   });
 });
 
-test("the container image gets its API origin and Turnstile key from the workflow", () => {
-  const workflow = read(
-    path.join(root, "../../../.github/workflows/build-web-images.yml")
-  );
+test("the page reads run-time settings first and falls back to the build-time value", () => {
+  const env = read(path.join(root, "src/lib/env.ts"));
+  for (const pattern of RUNTIME_FIRST) {
+    assert.match(env, pattern, String(pattern));
+  }
+  assert.match(read(path.join(root, "src/app/layout.tsx")), PUBLIC_ENV_SCRIPT);
+});
+
+test("the container serves /runtime-env.js and the image needs no API build argument", () => {
+  const serve = read(path.join(root, "scripts/serve-out.mjs"));
+  assert.match(serve, RUNTIME_ENV_SERVED);
+  assert.match(serve, NO_STORE);
   const dockerfile = read(path.join(root, "Dockerfile"));
-  assert.match(dockerfile, DOCKER_API_ARG);
-  const apiArgs = [...workflow.matchAll(WORKFLOW_API_ARG)];
-  assert.equal(apiArgs.length, 2, "verify and publish steps both pass it");
-  for (const [line] of apiArgs) {
-    assert.match(line, WEB_SIGNAL, line);
-  }
-  assert.equal([...workflow.matchAll(WORKFLOW_TURNSTILE_ARG)].length, 2);
-  for (const [line] of workflow.matchAll(WORKFLOW_TURNSTILE_ARG)) {
-    assert.match(line, WEB_SIGNAL, line);
-  }
+  assert.match(dockerfile, COPY_RUNTIME_ENV);
 });

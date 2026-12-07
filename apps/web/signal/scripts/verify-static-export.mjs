@@ -69,13 +69,13 @@ if (existsSync(out) && statSync(out).isDirectory()) {
   }
   // Only a static health document may live under api/ (the container smoke test
   // reads it); no sign-in or runtime-config output.
-  if (
-    existsSync(path.join(out, "auth")) ||
-    existsSync(path.join(out, "runtime-env.js"))
-  ) {
-    problems.push(
-      "server-only sign-in or runtime-config output must not be exported"
-    );
+  if (existsSync(path.join(out, "auth"))) {
+    problems.push("server-only sign-in output must not be exported");
+  }
+  // The page loads /runtime-env.js: a static copy for Pages (the container
+  // serves its own from its environment), written by pages-headers.mjs.
+  if (!existsSync(path.join(out, "runtime-env.js"))) {
+    problems.push("missing runtime-env.js (scripts/pages-headers.mjs)");
   }
   if (
     existsSync(path.join(out, "api")) &&
@@ -122,8 +122,10 @@ if (existsSync(out) && statSync(out).isDirectory()) {
     );
   }
   for (const page of files.filter((file) => file.endsWith(".html"))) {
-    if (readFileSync(page, "utf8").includes("runtime-env.js")) {
-      problems.push(`${path.relative(out, page)} still loads /runtime-env.js`);
+    if (!readFileSync(page, "utf8").includes("/runtime-env.js")) {
+      problems.push(
+        `${path.relative(out, page)} does not load /runtime-env.js`
+      );
     }
   }
 } else {
