@@ -1,7 +1,9 @@
 // Playwright config for the UI smoke. One app per run: UI_SMOKE_APP and
 // UI_SMOKE_PORT name it, and Playwright serves its production build with the
-// app's own `start` script, as the "Browser journeys" workflow does.
+// app's own `start` script, as the "Browser journeys" workflow does. The auth
+// app runs beside it so sign-in redirects land (#2946).
 import { defineConfig, devices } from "@playwright/test";
+import { smokeServers } from "./plan.mjs";
 
 const app = process.env.UI_SMOKE_APP ?? "";
 const port = process.env.UI_SMOKE_PORT ?? "3000";
@@ -15,11 +17,6 @@ export default defineConfig({
   timeout: 90_000,
   workers: 1,
   use: { baseURL },
-  webServer: {
-    command: `pnpm --filter @barrelsgd/web-${app} start`,
-    url: baseURL,
-    reuseExistingServer: false,
-    timeout: 180_000,
-  },
+  webServer: smokeServers(app),
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });
