@@ -647,11 +647,18 @@ Known gaps, accepted for the interim:
   `SIGNAL_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
 - **PostHog and the release tag.** The consent-gated PostHog project key and
   `NEXT_PUBLIC_RELEASE` came from `/runtime-env.js`. A static build has no such script, so
-  PostHog stays off on Pages until the key is passed at build time (a follow-up, like
-  Elections today). Google Analytics (consent-gated) is unaffected.
-- **The staging container** (`signal.staging`) is built with the production API address (the
-  Dockerfile `NEXT_PUBLIC_API_URL` argument; the `build-web-images.yml` workflow does not pass
-  it for `web-signal`), so its sign-up form is refused by CORS until the container is removed.
+  PostHog stays off on Pages until the key is passed at build time. No static app does this
+  yet (`build-web-images.yml` passes no `NEXT_PUBLIC_POSTHOG_*` for Docs or Elections either, and
+  `PostHogProvider` reads the key only from `/runtime-env.js`), so it is a follow-up. Google Analytics (consent-gated) is unaffected.
+- **The staging container** (`signal.staging`) is the same image as production (images are built
+  once and promoted), so it is built with the production API address
+  (`build-web-images.yml` passes it for `web-docs` and `web-signal`). The production API does not
+  list `signal.staging` in CORS, so the browser refuses the sign-up there; nothing reaches the
+  production API from staging. The Pages preview build uses the staging API.
+- **Security headers in the container.** Traefik's `secure-headers` middleware sets HSTS,
+  `X-Frame-Options`, nosniff, referrer and permissions policy on every response, so
+  `serve-out.mjs` sends only the report-only CSP from `_headers`. Pages sends all of them from
+  `_headers`.
 
 **Cutover (owner steps)** are listed in the pull request for #2658: create the Pages
 project, set the variables above, point DNS, then disable the `web-signal` service.

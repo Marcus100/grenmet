@@ -80,6 +80,24 @@ export function headerEntries(text) {
 }
 
 /**
+ * Headers Traefik's `secure-headers` middleware already sets on every response
+ * of the websecure entrypoint (infra/docker/docker-compose.deploy.yml). The
+ * container leaves them to Traefik so each appears once; Pages sends all of
+ * `_headers`. Only the report-only CSP stays with the container.
+ */
+const SET_BY_TRAEFIK = new Set([
+  "strict-transport-security",
+  "x-frame-options",
+  "x-content-type-options",
+  "referrer-policy",
+  "permissions-policy",
+]);
+
+export function containerHeaderEntries(entries) {
+  return entries.filter(([key]) => !SET_BY_TRAEFIK.has(key.toLowerCase()));
+}
+
+/**
  * The port to listen on: `--port <n>` (npm start passes it, as the ports check
  * expects), else `PORT` (the container sets it), else 3004.
  */
@@ -106,7 +124,7 @@ if (import.meta.main) {
       return "";
     }
   })();
-  const extra = headerEntries(headersText);
+  const extra = containerHeaderEntries(headerEntries(headersText));
 
   createServer((request, response) => {
     const file = resolveStaticFile(root, request.url ?? "/");

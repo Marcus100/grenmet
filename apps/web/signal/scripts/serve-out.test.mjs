@@ -3,7 +3,12 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { headerEntries, listenPort, resolveStaticFile } from "./serve-out.mjs";
+import {
+  containerHeaderEntries,
+  headerEntries,
+  listenPort,
+  resolveStaticFile,
+} from "./serve-out.mjs";
 
 test("listens on --port, then PORT, then 3004", () => {
   assert.equal(
@@ -96,4 +101,14 @@ test("reads the indented header lines of _headers", () => {
       "default-src 'self'; img-src data:",
     ],
   ]);
+});
+
+test("the container leaves Traefik's security headers to Traefik, so each appears once", () => {
+  const entries = headerEntries(
+    "/*\n  Strict-Transport-Security: max-age=31536000\n  X-Frame-Options: DENY\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: camera=()\n  Content-Security-Policy-Report-Only: default-src 'self'\n"
+  );
+  assert.deepEqual(
+    containerHeaderEntries(entries).map(([key]) => key),
+    ["Content-Security-Policy-Report-Only"]
+  );
 });

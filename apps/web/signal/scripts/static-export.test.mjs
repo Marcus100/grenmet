@@ -34,6 +34,10 @@ const SENTRY_DSN_READ = /process\.env\.NEXT_PUBLIC_SENTRY_DSN/u;
 const API_ORIGIN_CALL = /baseURL: apiUrl/u;
 const FORM_API_ORIGIN = /apiUrl: env\.NEXT_PUBLIC_API_URL/u;
 const LOCAL_FETCH = /fetch\("\/api/u;
+const DOCKER_API_ARG = /^ARG NEXT_PUBLIC_API_URL=/mu;
+const WORKFLOW_API_ARG = /^ +NEXT_PUBLIC_API_URL=.*$/gmu;
+const WORKFLOW_TURNSTILE_ARG = /^ +NEXT_PUBLIC_TURNSTILE_SITE_KEY=.*$/gmu;
+const WEB_SIGNAL = /web-signal/u;
 const SEARCH_PARAMS_PROP = /searchParams\s*:\s*Promise/u;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -168,4 +172,21 @@ test("public/_headers and the container health document exist", () => {
     service: "web-signal",
     status: "ok",
   });
+});
+
+test("the container image gets its API origin and Turnstile key from the workflow", () => {
+  const workflow = read(
+    path.join(root, "../../../.github/workflows/build-web-images.yml")
+  );
+  const dockerfile = read(path.join(root, "Dockerfile"));
+  assert.match(dockerfile, DOCKER_API_ARG);
+  const apiArgs = [...workflow.matchAll(WORKFLOW_API_ARG)];
+  assert.equal(apiArgs.length, 2, "verify and publish steps both pass it");
+  for (const [line] of apiArgs) {
+    assert.match(line, WEB_SIGNAL, line);
+  }
+  assert.equal([...workflow.matchAll(WORKFLOW_TURNSTILE_ARG)].length, 2);
+  for (const [line] of workflow.matchAll(WORKFLOW_TURNSTILE_ARG)) {
+    assert.match(line, WEB_SIGNAL, line);
+  }
 });
