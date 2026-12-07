@@ -9,6 +9,7 @@ additions need no edit, a deliberate removal does.
 
 import ast
 import json
+import re
 from importlib import import_module
 from pathlib import Path
 from types import ModuleType
@@ -29,7 +30,6 @@ from src.domains import (
     worker_jobs,
     worker_modules,
 )
-from src.main import _LEGACY_MOUNTS
 from src.model_registry import TRACKED_SCHEMAS
 from src.orm import Base
 
@@ -42,50 +42,55 @@ FLOOR = json.loads(
 
 
 def test_every_router_has_one_slot_in_mount_order() -> None:
-    mounts = ordered_mounts(_LEGACY_MOUNTS)
+    mounts = ordered_mounts()
     assert [mount.key for mount in mounts] == list(MOUNT_ORDER)
     routers = {id(resolve_router(mount.router)) for mount in mounts}
     assert len(routers) == len(mounts)
 
 
 def test_only_cap_public_feeds_mount_outside_the_versioned_prefix() -> None:
-    unversioned = [m.key for m in ordered_mounts(_LEGACY_MOUNTS) if not m.versioned]
+    unversioned = [m.key for m in ordered_mounts() if not m.versioned]
     assert unversioned == ["cap.public"]
 
 
-def test_registered_domains_are_not_also_legacy() -> None:
-    registered = {mount.key for domain in DOMAINS for mount in domain.mounts}
-    assert registered
-    assert not registered & set(_LEGACY_MOUNTS)
+def test_main_mounts_no_router_by_hand() -> None:
+    """Every router comes from a manifest: main.py imports none (#2873)."""
+    source = (Path(__file__).parents[1] / "src" / "main.py").read_text()
+    assert "include_router(" in source
+    hand_wired = re.findall(
+        r"^from src\.[\w.]+ import \w+ as (\w*router)$", source, re.M
+    )
+    assert hand_wired == []
 
 
 def test_a_router_missing_from_mount_order_fails() -> None:
     extra = Domain("extra", (Mount("extra.extra", APIRouter()),))
     with pytest.raises(ValueError, match="not in MOUNT_ORDER"):
-        ordered_mounts(_LEGACY_MOUNTS, (*DOMAINS, extra))
+        ordered_mounts((*DOMAINS, extra))
 
 
 def test_a_mount_order_key_with_no_router_fails() -> None:
     with pytest.raises(ValueError, match="no router for"):
         # auth's routers stay in MOUNT_ORDER, but its manifest is left out.
-        ordered_mounts(_LEGACY_MOUNTS, tuple(d for d in DOMAINS if d.name != "auth"))
+        ordered_mounts(tuple(d for d in DOMAINS if d.name != "auth"))
 
 
 def test_a_mount_must_carry_its_domain_name() -> None:
     wrong = Domain("extra", (Mount("other.extra", APIRouter()),))
     with pytest.raises(ValueError, match="must start with"):
-        ordered_mounts(_LEGACY_MOUNTS, (*DOMAINS, wrong))
+        ordered_mounts((*DOMAINS, wrong))
 
 
 def test_a_domain_registered_twice_fails() -> None:
     with pytest.raises(ValueError, match="registered twice"):
-        ordered_mounts(_LEGACY_MOUNTS, (*DOMAINS, DOMAINS[0]))
+        ordered_mounts((*DOMAINS, DOMAINS[0]))
 
 
-def test_a_mount_both_legacy_and_registered_fails() -> None:
-    mount = DOMAINS[0].mounts[0]
-    with pytest.raises(ValueError, match="both legacy and registered"):
-        ordered_mounts({**_LEGACY_MOUNTS, mount.key: mount})
+def test_a_mount_listed_twice_fails() -> None:
+    first = DOMAINS[0]
+    doubled = Domain(first.name, (*first.mounts, first.mounts[0]))
+    with pytest.raises(ValueError, match=r"mount .* is registered twice"):
+        ordered_mounts((doubled, *DOMAINS[1:]))
 
 
 def test_no_table_is_lost() -> None:
