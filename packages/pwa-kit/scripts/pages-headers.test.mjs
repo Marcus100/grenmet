@@ -292,6 +292,14 @@ test("every inline script is hashed; scripts with a src and data blocks are not"
   );
 });
 
+test("an end tag with spaces or attributes still ends the script", () => {
+  const html = "<script>a()</script\t\n bar><script>b()</SCRIPT >";
+  assert.deepEqual(
+    [...inlineScriptHashes(html)].sort(),
+    [hashOf("a()"), hashOf("b()")].sort()
+  );
+});
+
 test("script-src loses unsafe-inline and gains the hashes, style-src keeps its own", () => {
   // A comment that mentions script-src is not the policy.
   const withComment = `# script-src, so no 'unsafe-inline'\n${HEADERS}`;

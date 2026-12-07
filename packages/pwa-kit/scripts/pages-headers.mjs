@@ -44,7 +44,8 @@ export const PAGES_API_ORIGINS = Object.freeze({
 
 const CONNECT_SRC = /(connect-src 'self') (https:\/\/[^\s;]+)/u;
 
-const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/giu;
+// The end tag matches as the browser ends a script: `</script` then anything up to `>`.
+const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/giu;
 const SRC_ATTRIBUTE = /\ssrc\s*=/iu;
 const TYPE_ATTRIBUTE = /\stype\s*=\s*["']?([^"'\s>]*)/iu;
 // Only the policy line: a comment may mention script-src too.
