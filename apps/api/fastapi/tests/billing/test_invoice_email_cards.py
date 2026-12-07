@@ -70,9 +70,12 @@ def test_without_a_stored_pdf_there_is_no_link_and_an_offer_of_another_copy() ->
 
 def test_payment_instructions_are_always_shown() -> None:
     for pdf_url in (PDF, None):
-        assert card_html(_issued(pdf_url=pdf_url)).count(
-            "Pay by bank transfer, cash or cheque, quoting the invoice number."
-        ) == 1
+        assert (
+            card_html(_issued(pdf_url=pdf_url)).count(
+                "Pay by bank transfer, cash or cheque, quoting the invoice number."
+            )
+            == 1
+        )
 
 
 def test_missing_due_date_reads_on_receipt() -> None:

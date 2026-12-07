@@ -27,6 +27,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import db_timeouts
 from src.audit import service as audit_service
 from src.auth.models import User
 from src.billing.calc import format_money
@@ -530,6 +531,7 @@ async def gl_csv(
 ) -> tuple[str, str]:
     """Balanced journal per department: debits gross and employer costs,
     credits net pay, tax, social insurance and other deductions payable."""
+    await db_timeouts.extend_statement_timeout(session)
     period, slips = await _issued(session, actor, period_id, token)
     accounts = (await settings_for(session, period.organisation_id))["gl_accounts"]
     totals: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))

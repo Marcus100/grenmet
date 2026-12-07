@@ -1,6 +1,6 @@
 ---
 name: land
-description: "Reports whether one pull request into dev is ready to merge (head sha, check counts and failing or pending check names, the Security review line for the exact head, inline review comments on the head, owner-merge and agent-rules paths) as one verdict line plus the review gate's result, and merges it pinned to that head when the verdict is READY and the gate passes. Use when asked whether a PR is ready, green or mergeable, what a PR is waiting on, or to land or merge a PR into dev."
+description: "Reports whether one PR into dev is ready to merge (head sha, checks, Security review line, review comments, owner-merge paths) as one verdict line plus the review gate result, and merges it pinned to the head when READY. Use when asked whether a PR is ready, green or mergeable, what it is waiting on, or to land or merge it."
 allowed-tools: Bash(node scripts/agents/review-gate.mjs *)
 ---
 

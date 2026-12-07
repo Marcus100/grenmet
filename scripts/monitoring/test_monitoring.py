@@ -2,7 +2,7 @@ from datetime import datetime, timezone, timedelta
 import json
 import os
 import unittest
-from probe import CATALOGUE, check, request_headers, transition
+from probe import CATALOGUE, check, check_scan_api, request_headers, transition
 from report import build_reports
 from journal import compact
 from incidents import reconcile
@@ -10,7 +10,7 @@ from alert_test import exercise
 import betterstack
 import io
 import urllib.error
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 
 class MonitoringTests(unittest.TestCase):
@@ -79,6 +79,33 @@ class MonitoringTests(unittest.TestCase):
             entry = services[app]["environments"]["production"]
             self.assertTrue(entry["origin"].startswith("https://"))
             self.assertNotEqual(entry["deployment"], "pending")
+
+    def test_scan_api_probe_is_up_only_on_a_401_for_an_unknown_pairing(self):
+        api = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}["api"]
+
+        def answer(code):
+            opener = Mock()
+            opener.open.side_effect = urllib.error.HTTPError(
+                "u", code, "m", {}, io.BytesIO(b"")
+            )
+            return check_scan_api(api, "production", opener), opener
+
+        up, opener = answer(401)
+        self.assertEqual((up["status"], up["app"]), ("up", "printix-scan-api"))
+        sent = opener.open.call_args.args[0]
+        self.assertTrue(sent.full_url.endswith("/api/v1/printix/public/summary"))
+        self.assertTrue(sent.get_header("Authorization").startswith("Bearer "))
+        # Long enough to pass the API's length check, so the database lookup runs.
+        self.assertGreaterEqual(len(sent.get_header("Authorization")) - 7, 43)
+        for code in (404, 429, 500, 503):
+            self.assertEqual(answer(code)[0]["status"], "down")
+        ok = MagicMock()
+        ok.open.return_value.__enter__.return_value.status = 200
+        self.assertEqual(check_scan_api(api, "production", ok)["status"], "down")
+        dead = Mock()
+        dead.open.side_effect = OSError
+        self.assertEqual(check_scan_api(api, "production", dead)["status"], "down")
+        self.assertEqual(check_scan_api(api, "development")["status"], "pending")
 
     def test_staging_edge_credential_only_reaches_staging_web_hosts(self):
         services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}

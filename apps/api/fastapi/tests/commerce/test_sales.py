@@ -147,6 +147,36 @@ async def test_the_same_client_id_twice_gives_one_sale(
     assert "id_reused" in reused.json()["detail"]
 
 
+async def test_a_changed_basket_under_a_reused_sale_id_is_409_and_keeps_the_original(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    # The till shows the original receipt (with a note) after an edited retry; that
+    # relies on the server refusing the edit, whatever was changed.
+    owner, org = await entitled_org(db_async, "Edited Retry Shop")
+    unit_id = await _unit(async_client, owner, org)
+    body = _sale_body(unit_id)
+    first = await _sell(async_client, owner, org, body, key="edit-1")
+    assert first.status_code == 201, first.text
+
+    edited_lines = [{**body["lines"][0], "quantity": 1}, body["lines"][1]]
+    edited = {**body, "lines": edited_lines}
+    for key in ("edit-1", "edit-2"):
+        refused = await _sell(async_client, owner, org, edited, key=key)
+        assert refused.status_code == 409, refused.text
+        if key == "edit-2":
+            assert "id_reused" in refused.json()["detail"]
+
+    fetched = await async_client.get(
+        f"{SALES_URL}/{body['id']}", headers=org_headers(owner, org)
+    )
+    assert fetched.status_code == 200
+    assert fetched.json() == first.json()
+    count = await db_async.scalar(
+        select(func.count()).select_from(Sale).where(Sale.organisation_id == org.id)
+    )
+    assert count == 1
+
+
 async def test_a_client_id_of_another_organisation_is_id_reused(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

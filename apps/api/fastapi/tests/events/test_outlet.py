@@ -100,7 +100,8 @@ async def test_outlet_sale_issues_scannable_tickets_without_an_account(
     assert response.status_code == 201, response.text
     body = response.json()
     assert body["total_minor"] == body["collected_minor"] == 5000
-    assert body["buyer_name"] == "Marcia"
+    # No organisation on this organiser: no walk-in contact, so no buyer is shown (#1986).
+    assert body["buyer_name"] is None
     assert len(body["tickets"]) == 2
     assert all(row["qr_token"].startswith("BT1.") for row in body["tickets"])
     assert "Marcia" not in body["tickets"][0]["qr_token"]
@@ -121,7 +122,8 @@ async def test_outlet_sale_issues_scannable_tickets_without_an_account(
             json={"code": body["tickets"][0]["qr_token"]},
         )
         assert scan.status_code == 200, scan.text
-        assert scan.json()["holder_name"] == "Marcia"
+        # No organisation on this organiser: no walk-in contact, so no holder name (#1986).
+        assert scan.json()["holder_name"] is None
         manifest = (
             await client.get(f"{BASE}/manage/{event['listing']}/manifest")
         ).json()

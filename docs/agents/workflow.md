@@ -35,6 +35,11 @@ agent instructions. Nothing here relaxes a root rule.
   `scripts/agents/api-env.sh` (local-development placeholders; values already in
   your environment win; it never writes an env file), for example
   `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/hr -q`.
+- **Pre-push and Stop hooks (moved from the root `AGENTS.md`, #2765):** the
+  pre-push hook only lints the files you push; `PRE_PUSH_FULL=1` runs the full
+  local check suite. GitHub CI runs the full lint, type check, tests and image
+  builds on every pull request. A Stop hook asks once if changes are neither
+  pushed nor verified.
 - **Local API test selection:** `pnpm verify:changed` runs only the pytest folders
   of the API domains the diff touches (`src/<domain>` maps to `tests/<domain>`).
   `src/auth` and `src/main.py` (shared by every request) run the full suite, and a
@@ -166,6 +171,8 @@ Every PR, in this order:
 `node scripts/agents/land.mjs <num> --gate` reads steps 0 to 3 for one PR: a verdict (`READY`, `WAIT`, `BLOCKED`, `OWNER-MERGE`) from the head, CI and the `Security review:` line, then the review gate's result on a `Gate:` line. `--merge` runs that gate itself and merges, pinned to the head, only when the verdict is `READY` and the gate passes or fails solely on the two exceptions this page states (the advisory cross-family record; agent-rules files reported as exit 3). `node scripts/agents/attest.mjs <num> --reviewer <name> --reviewed-head <sha>` writes the `Security review:` line for a reviewed head (skills `land` and `attest`).
 
 `node scripts/agents/land-flow.mjs <num> [--dry-run]` runs the whole routine in code, one `[step]` status line each and no model calls: bounded foreground CI wait, failing job and test lines only, bot comments and CodeQL alerts for the head, the `land.mjs` verdict and gate, the pinned merge, the dev run of the merge commit, worktree cleanup (linked worktree, empty `git status`) and a `LAND-SUMMARY` line for the run record. CI repair is capped at two rounds: a failed head is marked once on the PR (`<!-- land-flow:ci-failed head=<sha> -->`), and a third failed head prints "stop and report" (exit 7); do not retry it.
+
+A PR that changes a covered web app is refused unless the CI bot's UI smoke comment says `passed`, lists every changed covered app with 0 failing, and links a run that is the `e2e.yml` workflow on the PR head, concluded `success`, with a successful `UI smoke - run` step (`[ui]` step; an edited comment is refused). Which apps count as covered is read from `origin/dev`'s `scripts/ci/ui-smoke/plan.mjs`, never from the PR. `--no-ui-check "<reason>"` overrides it: warning, a PR comment with the reason posted before the merge, and `ui_check_skipped` in `LAND-SUMMARY`. Uncovered apps, `apps/pwa` and `packages/ui` never block: they print `[ui] not covered: <apps>` and record `ui_check="not-covered:<apps>"`, so the weekly report counts unchecked UI work. A covered app's routes that redirected to sign-in are recorded as `ui_not_rendered="<apps>"`, not blocked (the smoke is signed out, so most gated pages would otherwise make the PR unmergeable).
 
 ### Review layers
 
@@ -381,6 +388,8 @@ Files fall into three groups:
 | Agent rules | skills, role briefs and anything else under `.claude/` or `.agents/` not listed as enforcement, `docs/agents/`, the root `AGENTS.md`, guardrail tests (`scripts/guardrails/*.test.mjs`) | the owner, after the security review below |
 | Enforcement | `.claude/hooks/`, `.claude/settings.json`, `.codex/`, `.agents/` settings, `.github/` (workflows, dependabot, CODEOWNERS), `infra/github/`, any `CODEOWNERS`, `.husky/`, `.devcontainer/`, `.vscode/`, `.mcp.json`, `.gitleaks.toml`, `skills-lock.json`, the root `package.json`, `pnpm-workspace.yaml`, `.npmrc`, `pnpm-lock.yaml`, `scripts/agents/`, `scripts/ci/`, `scripts/production/`, `scripts/ops/`, `scripts/monitoring/`, `scripts/verification/`, the guardrail scripts that are not tests | the owner, always; the hook refuses an agent merge whatever the PR body says |
 
+Weekly owner batch (#2624): before the Sunday sprint review, run `node scripts/agents/owner-queue.mjs` (add `--post <issue>` to comment the table). It lists the open owner-merge PRs with CI, mergeable state, the Security review line for the exact head and shared files, and suggests a merge order with overlapping PRs adjacent. It only reports; the owner merges, one sitting a week.
+
 The lockfile and workspace files are owner-merge on their own, so dependency
 bumps, Dependabot's included, go to the owner.
 Agents do not edit the hooks, `.claude/settings.json`, `.codex/` or
@@ -395,6 +404,8 @@ exact head, alone on its line:
 ```text
 Security review: no open findings (<reviewer>, <full 40-character head sha>)
 ```
+
+The staging promotion and the review gate parse it with one module, `scripts/agents/review-lines.mjs`: it also accepts `; <free text>` after the sha inside the parentheses (for example `; delta after a full pass at c7008ac04`), but nothing after the closing parenthesis. A line inside an HTML comment does not count. The merge hook is still strict, so write the plain form when you attest.
 
 - Add it only after a Claude `security-reviewer` pass on that head reported no
   open finding. A new push changes the head, so the review runs again and the

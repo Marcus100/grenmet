@@ -20,6 +20,7 @@ from sqlalchemy.orm import selectinload
 
 from src.audit import service as audit_service
 from src.auth.models import User
+from src.db_io import end_transaction
 from src.exceptions import AppValidationError
 from src.organisations.models import PlatformOrganisation
 from src.storage.config import storage_settings
@@ -405,24 +406,49 @@ async def issue(
     transitions.move_invoice(invoice, "issue", at=utc_now())
     await session.flush()
 
+    # The number, the issued status and the customer email commit together: a crash
+    # after this commit cannot leave an issued invoice nobody was told about, and a
+    # gapless number never outlives its issue. The counter and invoice locks are gone
+    # before the PDF is rendered and uploaded (#2842). The mail does not wait for the
+    # PDF: it offers another copy on request. The object key is the invoice id, so
+    # the upload is idempotent.
+    issue_mail = emails.queue_invoice_email(
+        session,
+        invoice=invoice,
+        to_email=invoice.customer.billing_email,
+        pdf_url=None,
+        organisation_id=invoice.customer.organisation_id,
+    )
     organisation = await session.get(
         PlatformOrganisation, invoice.customer.organisation_id
     )
     name = organisation.name if organisation else invoice.customer.organisation_id
-    data = await run_in_threadpool(pdf.render_invoice_pdf, document_for(invoice, name))
-    if storage_settings.enabled:
-        key = f"billing/invoices/{invoice.id}.pdf"
-        await run_in_threadpool(
-            storage_service.put_object, key, data, content_type="application/pdf"
+    document = document_for(invoice, name)
+    await session.flush()
+    mail_id = issue_mail.id
+    await end_transaction(session)
+    pdf_key: str | None = None
+    try:
+        data = await run_in_threadpool(pdf.render_invoice_pdf, document)
+        if storage_settings.enabled:
+            key = f"billing/invoices/{invoice_id}.pdf"
+            await run_in_threadpool(
+                storage_service.put_object, key, data, content_type="application/pdf"
+            )
+            pdf_key = key
+    except Exception:
+        logger.exception(
+            "Invoice PDF could not be stored", extra={"invoice_id": str(invoice_id)}
         )
-        invoice.pdf_key = key
-    emails.queue_invoice_email(
-        session,
-        invoice=invoice,
-        to_email=invoice.customer.billing_email,
-        pdf_url=download_url(invoice),
-        organisation_id=invoice.customer.organisation_id,
-    )
+    audit_service.set_actor(session, actor.id)
+    invoice = await _load(session, invoice_id, lock=True)
+    # Only an invoice still just issued takes the stored copy: one voided or paid in
+    # the gap is left as it is.
+    if pdf_key is not None and invoice.status == InvoiceStatus.ISSUED.value:
+        invoice.pdf_key = pdf_key
+        link = download_url(invoice)
+        if link is not None:
+            await emails.add_pdf_link(session, mail_id, invoice=invoice, pdf_url=link)
     await session.flush()
     logger.info(
         "Invoice issued",

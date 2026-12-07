@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-325 variables.
+327 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -122,6 +122,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `DB_POOL_SIZE` | api: settings | no | no | `5` |
 | `DB_POOL_TIMEOUT` | api: settings | no | no | `10` |
 | `DB_RLS_TENANT_CONTEXT_ENABLED` | api: settings | no | no | `false` |
+| `DB_STATEMENT_TIMEOUT_SECONDS` | api: settings | no | no | `30` |
+| `DB_WORKER_STATEMENT_TIMEOUT_SECONDS` | api: settings | no | no | `300` |
 | `DEFAULT_RATE_LIMIT_MODE` | api: settings | no | no | `"log"` |
 | `DEFAULT_RATE_LIMIT_PER_MINUTE` | api: settings | no | no | `1000` |
 | `DOCS_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3002"`; web auth: unset |
@@ -218,7 +220,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEXT_PUBLIC_SITE_URL` | web: bookings, cap, docs, elections, events, gms, mbia, signal | no | no | web bookings: unset; web cap: `"http://localhost:3010"`; web docs: `"http://localhost:3002"`; web elections: `"http://localhost:3007"`; web events: `"http://localhost:3009"`; web gms: `"http://localhost:3003"`; web mbia: `"http://localhost:3005"`; web signal: `"http://localhost:3004"` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web: bookings, docs, events, gms, mbia, signal | no | no | `""` |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | web: gaa-admin | no | no | `"false"` |
-| `NODE_ENV` | web: auth | no | no | `"development"` |
+| `NODE_ENV` | web: admin, auth | no | no | `"development"` |
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | api: notifications | no | no | `""` |
 | `NOTIFICATIONS_MAX_ATTEMPTS` | api: notifications | no | no | `5` |

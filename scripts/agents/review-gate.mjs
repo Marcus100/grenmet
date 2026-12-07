@@ -26,6 +26,7 @@ import {
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
 import { requiredContextsFrom } from "./pr-queue.mjs";
+import { securityReviewsFor } from "./review-lines.mjs";
 
 export const REPO = "Marcus100/grenmet";
 export const EXIT_FAIL = 1;
@@ -592,22 +593,18 @@ export function reviewerFamily(reviewer) {
   return CLAUDE_REVIEWERS.has(name) ? "claude" : null;
 }
 
-const SECURITY_REVIEW_LINE =
-  /^Security review: no open findings \(([^,()\n]+),\s*([0-9a-f]{40})\)\s*$/gimu;
-
 /**
  * The hook's line check proves the format and head; risk:high also needs the
  * named reviewer to be the security reviewer (AGENTS.md), not any reviewer.
  * Returns the missing line, or undefined when one names security-reviewer.
  */
 export function securityReviewerMissing(body, head) {
-  const wanted = (head ?? "").toLowerCase();
-  for (const [, reviewer, sha] of (body ?? "").matchAll(SECURITY_REVIEW_LINE))
-    if (
-      sha.toLowerCase() === wanted &&
-      reviewer.trim().toLowerCase() === "security-reviewer"
+  if (
+    securityReviewsFor(body, head).some(
+      ({ reviewer }) => reviewer.toLowerCase() === "security-reviewer"
     )
-      return;
+  )
+    return;
   return `Security review: no open findings (security-reviewer, ${head})`;
 }
 

@@ -46,6 +46,9 @@ concurrency:
   group: ci-api-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 env:
   PYTHON_VERSION: "3.14.7"
   UV_CACHE_DIR: ~/.cache/uv
@@ -170,6 +173,8 @@ jobs:
     if: needs.image-selection.outputs.python == 'true'
     name: API Tests (${{ matrix.name }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -370,6 +375,7 @@ jobs:
     needs: [image-selection, test-shard, coverage]
     if: always()
     runs-on: ubuntu-latest
+    permissions: {}
     timeout-minutes: 5
     steps:
       - name: Require every shard, the fuzz suite and the coverage floor
@@ -531,6 +537,8 @@ jobs:
     if: needs.image-selection.outputs.python == 'true'
     name: API Documentation
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 10
     env:
       POSTGRES_SERVER: localhost

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const GHCR_BASE_IMAGE = /image: ghcr\.io\/marcus100\/base\//u;
@@ -512,7 +512,7 @@ test("issues close from the PR body at merge, never a refetched or interpolated 
       "if: github.event_name == 'push' || github.event.pull_request.merged == true"
     )
   );
-  assert.ok(source.includes('closing-issues.mjs "$GITHUB_EVENT_PATH"'));
+  assert.ok(source.includes('close-issues-on-dev.mjs "$GITHUB_EVENT_PATH"'));
   assert.doesNotMatch(source, BODY_OR_HEAD);
   assert.equal(source.includes("pull-requests:"), false);
   assert.ok(source.includes("persist-credentials: false"));
@@ -643,4 +643,36 @@ test("an automatic rollback carries the failed commit and core.sh refuses a stal
   assert.ok(
     core.slice(guard).includes("this rollback is stale and was not applied")
   );
+});
+
+// Column 0, and either `{}` or a mapping whose first entry is indented;
+// never the write-all or read-all shorthand.
+const EMPTY_PERMISSIONS = /^permissions:[ \t]*\{\}[ \t]*(?:#.*)?$/mu;
+const MAPPING_PERMISSIONS = /^permissions:[ \t]*(?:#.*)?\r?\n[ \t]+[a-z-]+:/mu;
+const hasSafePermissions = (source) =>
+  EMPTY_PERMISSIONS.test(source) || MAPPING_PERMISSIONS.test(source);
+
+test("every workflow declares top-level permissions (#2372)", () => {
+  const names = readdirSync(new URL("../../.github/workflows/", import.meta.url))
+    .filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"));
+  assert.ok(names.length > 0);
+  const missing = names.filter(
+    (name) => !hasSafePermissions(readWorkflow(name))
+  );
+  assert.deepEqual(missing, [], "add a least-privilege permissions: block");
+});
+
+test("environment drift check fails, never skips, without its token (#2372)", () => {
+  const workflow = readWorkflow("environment-settings-drift.yml");
+  assert.match(workflow, /check-environment-settings\.mjs --require-token/u);
+  assert.doesNotMatch(workflow, /exit 0/u);
+  assert.doesNotMatch(workflow, /skipping/u);
+});
+
+test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () => {
+  assert.equal(hasSafePermissions("permissions: write-all\njobs:\n"), false);
+  assert.equal(hasSafePermissions("permissions: read-all\njobs:\n"), false);
+  assert.equal(hasSafePermissions("jobs:\n  permissions:\n    contents: read\n"), false);
+  assert.equal(hasSafePermissions("permissions:\n  contents: read\n"), true);
+  assert.equal(hasSafePermissions("permissions: {}\n"), true);
 });

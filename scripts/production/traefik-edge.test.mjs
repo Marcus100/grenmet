@@ -34,6 +34,8 @@ const READ_ONLY = /^ {4}read_only: true$/mu;
 const DURATION = /[=][1-9][0-9]*s$/u;
 const HR_LIMIT = /^MAX_DOCUMENT_BYTES = (.+)$/mu;
 const UPLOAD_ROUTER = /^(grenmet-api|web-cms|adminer)/u;
+const INTAKE_ROUTER = /^grenmet-api-intake/u;
+const INTAKE_PATH = "/api/v1/monitoring/public/client-errors";
 const STAGING_PROFILE = /^ {4}profiles: \["staging"\]$/mu;
 const ORIGIN_GATE = /^origin-gate/u;
 const UNUSED_ROUTER = /^unused-(planned|host)/u;
@@ -302,7 +304,7 @@ test("access logs are JSON on stdout without headers or query strings", () => {
   );
 });
 
-test("secure headers add a permissions policy and COOP and keep HSTS at 30 days", () => {
+test("secure headers add a permissions policy and COOP and send HSTS for one year", () => {
   for (const environment of Object.keys(ENVIRONMENTS)) {
     const { labels, entrypointMiddlewares } = edge(environment);
     const headers = entrypointMiddlewares
@@ -317,7 +319,7 @@ test("secure headers add a permissions policy and COOP and keep HSTS at 30 days"
       labels[`${prefix}customResponseHeaders.Cross-Origin-Opener-Policy`],
       "same-origin-allow-popups"
     );
-    assert.equal(labels[`${prefix}stsSeconds`], "2592000");
+    assert.equal(labels[`${prefix}stsSeconds`], "31536000");
   }
 });
 
@@ -356,13 +358,20 @@ test("upload routers limit request bodies, web routers stay unbuffered, every re
           `traefik.http.middlewares.${buffering[0]}.buffering.maxRequestBodyBytes`
         ]
       );
+      if (INTAKE_ROUTER.test(name)) {
+        // The anonymous error intake: far below the upload limit, above the
+        // API's own 2 KiB cap and the largest legitimate report (329 bytes at every maximum).
+        assert.equal(limit, 4096, `${name} edge limit`);
+        assert.ok(router.rule.includes(INTAKE_PATH), `${name} path`);
+        continue;
+      }
       assert.ok(limit > hrLimit, `${name} fits a ${hrLimit}-byte upload`);
     }
     const upload = routers.filter(([name]) => UPLOAD_ROUTER.test(name));
     assert.equal(
       upload.length,
-      environment === "staging" ? 4 : 3,
-      `${environment} api, api-secret, cms (and staging adminer) routers`
+      environment === "staging" ? 5 : 4,
+      `${environment} api, api-secret, api-intake, cms (and staging adminer) routers`
     );
   }
 });

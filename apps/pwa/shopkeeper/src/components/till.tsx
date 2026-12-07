@@ -115,7 +115,12 @@ export function Till({
   }, [slot, session, business.id, finish]);
 
   async function submitSale(tenderedMinor: number, cashText: string) {
-    if (sending.current || checking.current || !catalogue) {
+    if (sending.current || checking.current) {
+      return;
+    }
+    if (!catalogue) {
+      // A stored sale can open before the products have loaded: say why nothing happens.
+      setSale((now) => ({ ...now, problem: { kind: "catalogue-missing" } }));
       return;
     }
     sending.current = true;
@@ -253,7 +258,9 @@ export function Till({
             Sale recorded.
           </p>
           {view.mayDiffer ? (
-            <p className={NOTICE}>{RECEIPT_MAY_DIFFER}</p>
+            <p className={NOTICE} role="status">
+              {RECEIPT_MAY_DIFFER}
+            </p>
           ) : null}
           <ReceiptView businessName={business.name} receipt={view.receipt} />
           <button

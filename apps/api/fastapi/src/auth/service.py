@@ -681,6 +681,8 @@ async def delete_user(
     # The username and the names still held stay unavailable to everyone for 90 days,
     # as keyed hashes that do not point at this account (#2685).
     await usernames.hold_for_deleted_account(session, user=user, now=now)
+    # The audit rows of its username changes keep the names too: redact them (#2692).
+    await usernames.redact_audit_names(session, user_id=user_id)
     # A migration's log of this account's earlier name (#2680, #2693) names it too.
     await session.execute(
         delete(UsernameRename).where(UsernameRename.user_id == user_id)
