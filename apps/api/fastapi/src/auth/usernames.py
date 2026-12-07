@@ -42,12 +42,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit
+from src.audit.models import AuditEntry
 from src.auth import placeholders
 from src.auth.models import DeletedUsernameHold, HeldUsername, User
 from src.exceptions import AppException
@@ -427,6 +428,56 @@ async def _audit(
         changes=changes,
         sensitive=frozenset({"username", "reason"}),
     )
+
+
+REDACTED = "[redacted]"
+
+
+def redact_username_changes(
+    changes: list[dict[str, object]],
+) -> tuple[list[dict[str, object]], bool]:
+    """The change list with the ``username`` field's old and new values redacted (#2692).
+
+    Returns the new list and whether anything changed, so a second run is a no-op.
+    Other fields (the admin's reason) and every other key of an entry stay.
+    """
+    changed = False
+    result: list[dict[str, object]] = []
+    for change in changes:
+        if change.get("field") == "username" and (
+            change.get("old") != REDACTED or change.get("new") != REDACTED
+        ):
+            change = {**change, "old": REDACTED, "new": REDACTED}
+            changed = True
+        result.append(change)
+    return result, changed
+
+
+async def redact_audit_names(session: AsyncSession, *, user_id: uuid.UUID) -> int:
+    """Replace the names in a deleted account's username audit rows (#2692).
+
+    Covers ``username_chosen``, ``username_changed`` and ``username_admin`` (every
+    row of ``record_type="username"`` under the account). The rows, their action,
+    actor and time stay. Runs in the deletion's transaction; idempotent.
+    """
+    rows = await session.execute(
+        select(AuditEntry.id, AuditEntry.changes).where(
+            AuditEntry.entity_type == "account",
+            AuditEntry.entity_id == str(user_id),
+            AuditEntry.record_type == "username",
+        )
+    )
+    count = 0
+    for entry_id, changes in rows.all():
+        redacted, changed = redact_username_changes(list(changes))
+        if changed:
+            await session.execute(
+                update(AuditEntry)
+                .where(AuditEntry.id == entry_id)
+                .values(changes=redacted)
+            )
+            count += 1
+    return count
 
 
 async def _commit(session: AsyncSession, user: User) -> None:
