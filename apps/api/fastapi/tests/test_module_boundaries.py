@@ -198,31 +198,46 @@ def _never_violations() -> list[str]:
 
 def test_hr_never_imports_safety_cases_or_incidents() -> None:
     assert layers.NEVER_IMPORTS["hr"] == {"cases", "incidents"}
-    assert not _never_violations(), (
+    # A typo here would switch the rule off without a sound.
+    for owner, banned in layers.NEVER_IMPORTS.items():
+        assert {owner, *banned} <= _modules(), owner
+    found = _never_violations()
+    assert not found, (
         "HR and the staff directory must never import cases or incidents "
-        "(ADR-0079 decision 9); there is no allowlist for this rule: "
-        f"{_never_violations()}"
+        f"(ADR-0079 decision 9); there is no allowlist for this rule: {found}"
     )
 
 
+@pytest.mark.parametrize("owner", sorted(layers.NEVER_IMPORTS))
 @pytest.mark.parametrize(
-    "line",
+    ("place", "line"),
     [
-        "from src.cases import models",
-        "import src.incidents.service",
-        "from src import cases",
-        "def later():\n    from src.incidents.models import Incident",
+        ("planted.py", "from src.cases import models"),
+        ("planted.py", "import src.incidents.service"),
+        ("planted.py", "import src.cases as safety"),
+        ("planted.py", "from src import cases"),
+        ("planted.py", "def later():\n    from src.incidents.models import Incident"),
+        ("planted.py", "from .. import cases"),
+        ("deep/planted.py", "from ...incidents import models"),
     ],
 )
 def test_the_never_rule_catches_each_import_form(
-    line: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    owner: str,
+    place: str,
+    line: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     src = tmp_path / "src"
-    (src / "hr").mkdir(parents=True)
-    (src / "hr" / "planted.py").write_text(line + "\n", encoding="utf-8")
+    planted = src / owner / place
+    planted.parent.mkdir(parents=True)
+    planted.write_text(line + "\n", encoding="utf-8")
+    # The same import from a module the rule does not cover is not flagged.
     (src / "stores").mkdir()
-    (src / "stores" / "fine.py").write_text(line + "\n", encoding="utf-8")
+    (src / "stores" / "planted.py").write_text(
+        "from src.cases import models\n", encoding="utf-8"
+    )
     monkeypatch.setattr(sys.modules[__name__], "SRC", src)
     found = _never_violations()
-    assert len(found) == 1
-    assert found[0].startswith("hr/planted.py -> ")
+    assert len(found) == 1, found
+    assert found[0].startswith(f"{owner}/{place} -> ")
