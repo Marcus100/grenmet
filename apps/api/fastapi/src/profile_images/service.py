@@ -26,6 +26,7 @@ from starlette.concurrency import run_in_threadpool
 
 from src.auth.models import User, UserImage
 from src.auth.policy import can_act_on_user
+from src.db_io import end_transaction
 from src.hr.models import EmploymentRecord, EmploymentStatus
 from src.organisations.models import (
     Membership,
@@ -183,8 +184,15 @@ async def set_image(*, session: AsyncSession, user: User, raw: bytes) -> UserIma
     (``_point_row_at``). If the save does not finish, including a cancelled
     request, a background clean-up deletes the new files unless the row turned
     out to point at them.
+
+    The request's transaction (the sign-in reads) is ended first, so no connection
+    or lock is held while the photo is decoded and the sizes go up to storage
+    (#2842); the row is pointed in a second, short transaction. The fresh prefix is
+    the upload's key: a retry uploads under another one and the clean-up removes
+    whichever files the row does not point at.
     """
     _require_storage()
+    await end_transaction(session)
     async with _PROCESSING:
         sizes = await run_in_threadpool(images.process, raw)
     prefix = f"users/{user.id}/profile-image/{uuid.uuid4().hex}"

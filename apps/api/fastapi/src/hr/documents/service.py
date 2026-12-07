@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.auth.policy import require_permission
+from src.db_io import end_transaction
 from src.hr.constants import (
     ERROR_DOCUMENT_EMPTY_FILE,
     ERROR_DOCUMENT_EXPIRY_BEFORE_ISSUE,
@@ -174,7 +175,10 @@ async def create_document(
     )
     # Store first, commit second: a failed upload leaves no row, while a failed
     # commit leaves an unreferenced object. Orphaned bytes are recoverable;
-    # a row pointing at nothing is not.
+    # a row pointing at nothing is not. The checks above only read, so their
+    # transaction ends before the put: no connection is held while storage answers
+    # (#2842), and the row goes in on its own short transaction.
+    await end_transaction(session)
     await _store_object(key=key, upload=upload)
 
     document = EmployeeDocument(

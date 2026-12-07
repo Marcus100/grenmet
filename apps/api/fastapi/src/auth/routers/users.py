@@ -515,7 +515,7 @@ async def register_user(
     request: Request, session: SessionDep, user_in: UserRegister
 ) -> Any:
     # No token field: otherwise this would bypass the code start's bot check.
-    await require_turnstile(request, None, auth_turnstile_policy())
+    await require_turnstile(request, None, auth_turnstile_policy(), session=session)
     # The submitted password, names and username are discarded on purpose.
     return await app_service.account_email_code_start(
         session=session,
