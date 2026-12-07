@@ -19,6 +19,25 @@ The operations log, incidents, cases, janitorial and transport backends are
 built. None of the front ends named below exists yet. The build order is at the
 end.
 
+### Amendment (7 Dec 2026)
+
+Owner decision later on 7 Dec; where the record below differs, this amendment
+governs:
+- **Janitor and Bus are Barrels crew apps whose first customers are
+  contractors**, a janitorial contractor and a taxi and tour operator, not GAA
+  departments. Each contractor is its own organisation and owns its staff's
+  work accounts (#2926, ADR-0080); the airport is a client site the contractor
+  serves.
+- "One phone app per department" and "Department phone apps" now read as crew
+  apps sold to any organisation. Hosts carry the customer's organisation in
+  the path: `janitor.barrels.gd/<org>` and `bus.barrels.gd/<org>`, where `<org>`
+  is the contractor. A `/gaa` path stays valid only where GAA itself is the
+  customer.
+- Staff sign in with a work account owned by their organisation, with an
+  account switcher (#2925), rather than one personal Barrels ID.
+- Bus gains on-demand trips with dispatch (#2934). Security and Maintenance
+  apps stay later.
+
 ## Context
 
 Grenada Airports Authority (GAA) runs the airports, and the Grenada
