@@ -246,6 +246,9 @@ module and one helper, and no route skips a layer.
 
 ### 1. Authentication: one Barrels account
 
+This decision is superseded by the 7 Dec work-accounts decision (#2925) in the
+Status section: an account belongs to a person or to an organisation.
+
 - One account per person signs into every Barrels app (ADR-0016, ADR-0017,
   ADR-0059, ADR-0072). Apps have their own names; the account is shared.
   *Matches today.* *Superseded by the work-accounts decision (#2925, see
