@@ -44,6 +44,7 @@ from tests.database_target import (
 
 configure_database(os.environ)
 
+from tests.network_guard import block_network, build_allowed_hosts
 from tests.quarantine import load_quarantine, quarantine_key
 from tests.sharding import load_durations, parse_shard, shard_of
 
@@ -659,6 +660,22 @@ class EmailSender(Protocol):
         html_content: str = "",
         headers: dict[str, str] | None = None,
     ) -> None: ...
+
+
+@pytest.fixture(autouse=True)
+def _block_real_network(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Fail any test that reaches a host other than the test database, Redis or
+    loopback (#2603). Opt out with @pytest.mark.allow_network."""
+    if request.node.get_closest_marker("allow_network"):
+        yield
+        return
+    from src.config import settings
+
+    allowed = build_allowed_hosts(
+        settings.POSTGRES_SERVER, os.environ.get("REDIS_URL", "redis://localhost")
+    )
+    with block_network(allowed):
+        yield
 
 
 @pytest.fixture(autouse=True)
