@@ -5,6 +5,7 @@ from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.pool import NullPool
 
 from alembic import context
+from src import db_timeouts
 from src.transport.config import transport_settings
 
 
@@ -39,7 +40,11 @@ else:
     if not transport_settings.DATABASE_URL:
         raise RuntimeError("TRANSPORT_DATABASE_URL is required")
     url = make_url(transport_settings.DATABASE_URL)
-    engine = create_engine(url.set(drivername="postgresql+psycopg"), poolclass=NullPool)
+    engine = create_engine(
+        url.set(drivername="postgresql+psycopg"),
+        poolclass=NullPool,
+        connect_args=db_timeouts.sync_connect_args("migrations"),
+    )
     try:
         with engine.begin() as connection:
             migrate(connection)

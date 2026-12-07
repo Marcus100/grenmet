@@ -11,6 +11,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
 
+from src import db_timeouts
 from src.wxwatch.config import wxwatch_settings
 from src.wxwatch.nhc_import import import_manifest
 
@@ -59,7 +60,12 @@ def main() -> None:
             if args.db_host:
                 url = url.set(host=args.db_host)
             engine = create_engine(
-                url, poolclass=NullPool, connect_args={"connect_timeout": 5}
+                url,
+                poolclass=NullPool,
+                connect_args={
+                    "connect_timeout": 5,
+                    **db_timeouts.sync_connect_args("script"),
+                },
             )
             with engine.connect() as c:
                 if c.scalar(text("SELECT current_database()")) != expected:

@@ -60,12 +60,14 @@ def import_run(root: Path, manifest: str) -> dict[str, Any]:
     from sqlalchemy import create_engine, text
     from sqlalchemy.engine import make_url
 
+    from src import db_timeouts
     from src.wxwatch import nhc_import
 
     engine = create_engine(
         make_url(wxwatch_settings.DATABASE_URL or "").set(
             drivername="postgresql+psycopg"
-        )
+        ),
+        connect_args=db_timeouts.sync_connect_args("worker"),
     )
     try:
         outcome = nhc_import.import_manifest(root, manifest, engine=engine)

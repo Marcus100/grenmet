@@ -1,6 +1,8 @@
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
+from src import db_timeouts
+
 from .config import wxproducts_settings
 
 _engine: AsyncEngine | None = None
@@ -17,6 +19,7 @@ def get_engine() -> AsyncEngine | None:
             pool_pre_ping=True,
             connect_args={"timeout": 3, "command_timeout": 3},
         )
+        db_timeouts.install_asyncpg_settings(_engine)
     return _engine
 
 

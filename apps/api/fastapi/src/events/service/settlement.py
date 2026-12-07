@@ -18,6 +18,7 @@ from pydantic import TypeAdapter
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import db_timeouts
 from src.auth.models import User
 from src.utils.datetime import utc_now
 
@@ -592,4 +593,5 @@ async def settlement_csv(
     org_ids: list[str],
     slug: str | None = None,
 ) -> str:
+    await db_timeouts.extend_statement_timeout(db)
     return to_csv(await settlement(db, user, listing_id, org_ids, slug))

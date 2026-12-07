@@ -32,6 +32,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import db_timeouts
 from src.audit import service as audit_service
 from src.auth.models import User
 from src.exceptions import AppException, NotFoundError
@@ -1480,6 +1481,7 @@ async def finalize_review(
 async def export_csv(
     session: AsyncSession, actor: User, period_id: uuid.UUID, *, token: str
 ) -> tuple[str, str]:
+    await db_timeouts.extend_statement_timeout(session)
     period = await access.lock_period(session, actor, period_id, access.EXPORT)
     await access.require_mfa(session, actor, token)
     if period.status not in LOCKED_VALUES:

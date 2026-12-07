@@ -1,6 +1,8 @@
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
+from src import db_timeouts
+
 from .config import transport_settings
 
 _engine: AsyncEngine | None = None
@@ -15,6 +17,7 @@ def get_engine() -> AsyncEngine | None:
         _engine = create_async_engine(
             url.set(drivername="postgresql+asyncpg"), pool_pre_ping=True
         )
+        db_timeouts.install_asyncpg_settings(_engine)
     return _engine
 
 
