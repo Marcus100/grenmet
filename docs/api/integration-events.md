@@ -1,5 +1,9 @@
 # Integration events
 
+**Status:** Active reference  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-07
+
 Typed events between API modules (#2886; ADR-0078, ADR-0079 decision 6). Code:
 `apps/api/fastapi/src/integration_events.py`. Tests:
 `apps/api/fastapi/tests/test_integration_events.py`.
