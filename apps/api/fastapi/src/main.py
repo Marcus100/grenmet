@@ -25,7 +25,6 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from src import database as main_database
 from src import idempotency, operational_metrics, rls, turnstile
 from src.almanac.router import router as almanac_router
-from src.audit.router import router as audit_router
 from src.auth import app_service, devices, modern_service
 from src.auth.app_router import account_router as account_apps_router
 from src.auth.app_router import router as app_auth_router
@@ -41,14 +40,6 @@ from src.auth.routers.role_assignments import router as role_assignments_router
 from src.auth.routers.roles import router as roles_router
 from src.auth.routers.twofa import router as twofa_router
 from src.auth.routers.users import router as users_router
-from src.baseline.governance_router import router as governance_router
-from src.baseline.router import router as staff_setup_router
-from src.billing.invoice_router import router as billing_invoice_router
-from src.billing.router import router as billing_router
-from src.bookings.router import router as bookings_router
-from src.bookings.settings import router as bookings_settings_router
-from src.cap.router import public_router as cap_public_router
-from src.cap.router import router as cap_router
 from src.config import settings
 from src.contact.router import router as contact_router
 from src.content_distribution.router import router as content_distribution_router
@@ -57,11 +48,6 @@ from src.domains import ordered_mounts
 from src.environmental.router import router as environmental_router
 from src.eregister import database as eregister_database
 from src.eregister.iwxxm import preload_schema_in_background
-from src.eregister.router import router as eregister_router
-from src.events.moderation_router import router as events_moderation_router
-from src.events.org_router import router as events_org_router
-from src.events.router import router as events_router
-from src.events.staff_router import router as events_staff_router
 from src.exceptions import (
     AppException,
     app_exception_handler,
@@ -69,7 +55,6 @@ from src.exceptions import (
     query_timeout_handler,
     request_validation_exception_handler,
 )
-from src.feature_flags.router import router as feature_flags_router
 from src.feedback.router import router as feedback_router
 from src.hr.absentee.router import router as hr_absentee_router
 from src.hr.attendance.clock_router import router as hr_clock_router
@@ -90,15 +75,11 @@ from src.hr.timesheet.router import router as hr_timesheet_router
 from src.hr.training.router import router as hr_training_router
 from src.hr.workflow.router import router as hr_workflow_router
 from src.janitorial import database as janitorial_database
-from src.janitorial.router import router as janitorial_router
 from src.logging_config import configure_logging
 from src.models import ValidationErrorResponse
-from src.models_guidance.router import router as models_guidance_router
 from src.monitoring.schemas import ClientErrorReport
-from src.notifications.router import router as notifications_router
 from src.organisations.dependencies import ORGANISATION_HEADER
 from src.organisations.router import router as organisations_router
-from src.payments.router import router as payments_router
 from src.push.router import router as push_router
 from src.rate_limit import DefaultRateLimitMiddleware, limiter, report_missing_store
 from src.request_context import (
@@ -107,19 +88,14 @@ from src.request_context import (
     reset_request_id,
     resolve_request_id,
 )
-from src.rewards.router import router as rewards_router
 from src.startup_secrets import check_api_secrets
 from src.storage.router import router as weather_images_router
 from src.storage.uploads_router import router as uploads_router
-from src.stores.router import router as stores_router
-from src.subscriptions.router import router as subscriptions_router
 from src.telemetry import sentry_options
 from src.transport import database as transport_database
-from src.transport.router import router as transport_router
 from src.utils.router import router as utils_router
 from src.webhooks.router import router as webhooks_router
 from src.wxproducts import database as wxproducts_database
-from src.wxproducts.router import router as wxproducts_router
 from src.wxwatch import database as wxwatch_database
 from src.wxwatch.ingestion import router as wxwatch_ingestion_router
 from src.wxwatch.nhc_router import router as nhc_router
@@ -611,12 +587,6 @@ _LEGACY_MOUNTS: dict[str, Mount] = {
         _legacy("auth.permissions", permissions_router),
         _legacy("auth.role_assignments", role_assignments_router),
         _legacy("auth.admin", auth_admin_router),
-        _legacy("billing.billing", billing_router),
-        _legacy("billing.invoices", billing_invoice_router),
-        _legacy("rewards.rewards", rewards_router),
-        _legacy("payments.payments", payments_router),
-        _legacy("bookings.bookings", bookings_router),
-        _legacy("bookings.settings", bookings_settings_router),
         _legacy("hr.profile", hr_profile_router),
         _legacy("hr.workflow", hr_workflow_router),
         _legacy("hr.roster", hr_roster_router),
@@ -634,18 +604,11 @@ _LEGACY_MOUNTS: dict[str, Mount] = {
         _legacy("hr.dailystatus", hr_dailystatus_router),
         _legacy("hr.parking", hr_parking_router),
         _legacy("hr.documents", hr_documents_router),
-        _legacy("audit.audit", audit_router),
-        _legacy("stores.stores", stores_router),
-        _legacy("notifications.notifications", notifications_router),
         _legacy("organisations.organisations", organisations_router),
-        _legacy("feature_flags.feature_flags", feature_flags_router),
-        _legacy("cap.cap", cap_router),
-        _legacy("cap.public", cap_public_router, versioned=False),
         _legacy("utils.utils", utils_router),
         _legacy("storage.weather_images", weather_images_router),
         _legacy("storage.uploads", uploads_router),
         _legacy("webhooks.webhooks", webhooks_router),
-        _legacy("subscriptions.subscriptions", subscriptions_router),
         _legacy("push.push", push_router),
         _legacy("contact.contact", contact_router),
         _legacy("feedback.feedback", feedback_router),
@@ -654,27 +617,16 @@ _LEGACY_MOUNTS: dict[str, Mount] = {
         ),
         _legacy("environmental.environmental", environmental_router),
         _legacy("almanac.almanac", almanac_router),
-        _legacy("models_guidance.models_guidance", models_guidance_router),
-        _legacy("wxproducts.wxproducts", wxproducts_router),
-        _legacy("eregister.eregister", eregister_router),
         _legacy("wxwatch.wxwatch", wxwatch_router),
         _legacy("wxwatch.public", wxwatch_public_router),
         _legacy("wxwatch.nhc", nhc_router),
         _legacy("wxwatch.ingestion", wxwatch_ingestion_router),
         _legacy("auth.browser", browser_auth_router),
-        _legacy("janitorial.janitorial", janitorial_router),
-        _legacy("transport.transport", transport_router),
-        _legacy("events.events", events_router),
-        _legacy("events.moderation", events_moderation_router),
-        _legacy("events.org", events_org_router),
-        _legacy("events.staff", events_staff_router),
         _legacy("auth.onboarding", onboarding_router),
         _legacy("auth.modern", modern_auth_router),
         _legacy("auth.app", app_auth_router),
         _legacy("auth.account_apps", account_apps_router),
-        _legacy("baseline.staff_setup", staff_setup_router),
         _legacy("hr.dashboard", hr_dashboard_router),
-        _legacy("baseline.governance", governance_router),
     )
 }
 

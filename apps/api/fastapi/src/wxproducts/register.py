@@ -1,15 +1,16 @@
 """What the wxproducts module adds to the app (ADR-0031 manifest).
 
-Permission keys only for now (#2883): its routers, models and
-registrations are still wired in ``src/main.py`` and ``src/database.py``.
+Routers and permission keys so far (#2873): its models and registrations
+are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="wxproducts",
+    mounts=(Mount("wxproducts.wxproducts", "src.wxproducts.router:router"),),
     permissions=(
         # GMS tropical systems: renaming, linking, merging, closing or reopening a
         # tracked system (owner decision 29 Nov 2026). Separate from outlook access.
