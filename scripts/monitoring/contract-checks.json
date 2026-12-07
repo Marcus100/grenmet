@@ -1,0 +1,103 @@
+{
+  "_comment": "Live API contract checks (#2927, docs/operations/live-contract-checks.md). Read-only GETs only. roles: accounts the nightly staging sweep signs in as, from CONTRACT_<ROLE>_EMAIL / _PASSWORD (optional _ORGANISATION); a role without both is skipped. subset: the probe runner's small set, every five minutes, as subset.role. targets: written reliability targets per journey, reported next to each result.",
+  "roles": {
+    "member": "Personal account with no staff role or organisation",
+    "staff": "Approved staff account with read-only roles in a test organisation",
+    "admin": "Staging-only superuser; leave unset to skip the admin routes"
+  },
+  "subset": {
+    "role": "member",
+    "checks": [
+      {
+        "id": "me",
+        "module": "auth",
+        "path": "/api/v1/auth/users/me"
+      },
+      {
+        "id": "notifications",
+        "module": "notifications",
+        "path": "/api/v1/notifications/unread-count"
+      },
+      {
+        "id": "organisations",
+        "module": "organisations",
+        "path": "/api/v1/organisations/mine"
+      },
+      {
+        "id": "bookings",
+        "module": "bookings",
+        "path": "/api/v1/bookings/me/bookings",
+        "query": { "size": 1 }
+      },
+      {
+        "id": "events",
+        "module": "events",
+        "path": "/api/v1/events/me/tickets"
+      },
+      {
+        "id": "weather",
+        "module": "wxproducts",
+        "path": "/api/v1/wxproducts/public/issued-products",
+        "query": { "limit": 1 }
+      },
+      {
+        "id": "cap",
+        "module": "cap",
+        "path": "/api/cap/latest-active"
+      }
+    ]
+  },
+  "targets": {
+    "_comment": "Initial targets (7 Dec 2026), measured by the probe runner from the server every five minutes. availability is the share of samples up over a calendar month; latencyMs is the per-request budget a result is flagged over (reported, never failed on).",
+    "sign-in": {
+      "journey": "Sign in",
+      "availability": 0.995,
+      "latencyMs": 1500
+    },
+    "me": {
+      "journey": "Load my account",
+      "availability": 0.995,
+      "latencyMs": 800
+    },
+    "notifications": {
+      "journey": "Notification bell",
+      "availability": 0.99,
+      "latencyMs": 800
+    },
+    "organisations": {
+      "journey": "Switch organisation",
+      "availability": 0.99,
+      "latencyMs": 800
+    },
+    "bookings": {
+      "journey": "My bookings",
+      "availability": 0.995,
+      "latencyMs": 1000
+    },
+    "events": {
+      "journey": "My tickets",
+      "availability": 0.995,
+      "latencyMs": 1000
+    },
+    "weather": {
+      "journey": "Issued forecasts",
+      "availability": 0.995,
+      "latencyMs": 1000
+    },
+    "cap": {
+      "journey": "Active weather alerts",
+      "availability": 0.999,
+      "latencyMs": 800
+    }
+  },
+  "sweep": {
+    "pauseSeconds": 0.1,
+    "skip": [
+      {
+        "path": "/api/v1/monitoring/admin/freshness/probe",
+        "reason": "takes its own probe secret and is rate limited; Better Stack checks it"
+      }
+    ],
+    "params": {}
+  }
+}

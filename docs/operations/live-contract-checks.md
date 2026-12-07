@@ -1,0 +1,138 @@
+# Live API contract checks
+
+Issue #2927. CI fuzzes every endpoint against a test database, the staging smoke
+checks a fixed page list and production has uptime monitors, but none of them
+checks the live API's signed-in replies against the contract. These checks do.
+They are read-only: the only writes are the sign-in that opens a session and the
+sign-out that closes it.
+
+| Part | Where | When | Scope |
+| --- | --- | --- | --- |
+| Nightly sweep | `.github/workflows/live-contract.yml` (GitHub-hosted runner) | 03:23 Grenada every night, and on dispatch | Staging: every GET that needs no parameters, anonymously and as each configured role |
+| Scheduled subset | `scripts/monitoring/probe.py` on each server (the probe runner) | Every 5 minutes | Staging and production: sign-in plus one read per main module |
+
+Both use one checker, `scripts/monitoring/contract.py` (Python standard library
+only, like the rest of the probe runner), and one configuration file,
+`scripts/monitoring/contract-checks.json`. Tests: `scripts/monitoring/test_contract.py`
+(run by CI with the other monitoring tests).
+
+## What is checked
+
+For each reply, against `apps/api/fastapi/openapi.json`:
+
+- the status code is one the operation lists (`500` never is);
+- a signed-in request is never refused with `401`;
+- the content type is one the status lists;
+- a JSON body matches the schema: types, required fields, enums, constants,
+  `anyOf`/`oneOf`/`allOf`, arrays, nested objects and the `date-time`, `date`
+  and `uuid` formats. Fields the schema does not list are allowed unless the
+  schema says `additionalProperties: false`.
+
+Problems name the endpoint, the JSON path and what was expected, never a value
+from the reply. Neither the summary nor the probe journal holds a response body,
+a token or a credential.
+
+A **contract gap** is a `401` or `403` from a protected route whose contract does
+not list that status. The route refuses as designed, so the run stays green and
+the summary lists the gap under "contract gaps"; fix it by adding the status to
+the route's `responses`.
+
+The sweep leaves out, and lists in the summary, GETs that need a path or
+required query parameter, stream events, or take another credential (an
+organisation API key, a scanner pairing). To bring a parameterised route in, add
+known staging values under `sweep.params` in `contract-checks.json`, for example
+`"/api/v1/hr/staff/{staff_id}": {"path": {"staff_id": "<a staging test id>"}}`.
+`sweep.skip` lists routes left out on purpose, with the reason.
+
+## Accounts and settings
+
+Each account is a dedicated test account used for nothing else. Create it like
+any other account, give it only the roles its name says, and keep two-factor
+authentication off (the checker cannot answer a code). Its sign-ins show in the
+account's session list as client type `contract-check` with the user agent
+`Barrels-Contract-Check/1`, and each run signs out again. The checker never
+opens a web page, so the account produces no web analytics (GA4, PostHog); the
+API's aggregate request counters do include its requests. Its sign-ins send no
+new-device email: the API names a device from a browser and system in the user
+agent, and the checker's user agent has neither.
+
+The checker reads `CONTRACT_<ROLE>_EMAIL` and `CONTRACT_<ROLE>_PASSWORD`
+(optional `CONTRACT_<ROLE>_ORGANISATION`, sent as `X-Barrels-Organisation`). A
+role without both is reported as "not configured" and skipped, never failed. It
+sends them only to `https://api.staging.barrels.gd` or `https://api.barrels.gd`
+and never follows a redirect.
+
+| Name | Kind and place | Used by |
+| --- | --- | --- |
+| `STAGING_CONTRACT_MEMBER_EMAIL`, `STAGING_CONTRACT_MEMBER_PASSWORD` | Repository secrets | Nightly sweep, role `member`: a personal account with no staff role |
+| `STAGING_CONTRACT_STAFF_EMAIL`, `STAGING_CONTRACT_STAFF_PASSWORD` | Repository secrets | Nightly sweep, role `staff`: approved staff with read-only roles in a staging test organisation |
+| `STAGING_CONTRACT_STAFF_ORGANISATION` | Repository variable (optional) | The staff account's organisation ID, when it belongs to more than one |
+| `STAGING_CONTRACT_ADMIN_EMAIL`, `STAGING_CONTRACT_ADMIN_PASSWORD` | Repository secrets (optional) | Nightly sweep, role `admin`: a staging-only superuser for the admin routes. Never create one on production |
+| `CONTRACT_MEMBER_EMAIL`, `CONTRACT_MEMBER_PASSWORD` | `staging` and `production` environment secrets | The scheduled subset. `deploy.yml` passes them to `scripts/monitoring/install.sh`, which writes them to `/etc/grenmet/monitoring.conf` (mode 0600) |
+
+Production uses a member account only: no staff role, no organisation, so a
+leaked credential reads nothing but its own empty account.
+
+## Alerting
+
+The nightly sweep fails its run and opens (or comments on) one issue titled
+"Live contract checks failed" with the label `live-contract`; the summary names
+each failing endpoint and role. The next clean run closes the issue.
+
+The subset becomes one probe target per check, named `api-contract-<id>` (for
+example `api-contract-me`), so it follows the probe runner's existing rule: an
+incident opens after two failed runs in a row, or when half of the last hour
+failed, and closes after about 20 quiet minutes. One failed run never alerts.
+After a failed sign-in, or a request that got no answer, the remaining checks of
+that run are recorded as not run instead of each waiting for a timeout. With
+`PROBE_INCIDENTS_ENABLED=true` each target opens its own Better Stack incident,
+whose title names the endpoint; without it, a failing target withholds the probe
+runner heartbeat, which alerts after its 10-minute grace. A maintenance window
+for `api` also covers every `api-contract-*` target.
+
+**Status page (#2198):** link the "Sign-in and accounts" component to the probe
+runner heartbeat (or, with incidents on, show the `api-contract-*` incidents).
+The admin console can read the same targets from the probe journal later.
+
+## Reliability targets
+
+Written down in `contract-checks.json` under `targets` and reported next to
+each result. Availability is the share of five-minute samples that were up over
+a calendar month; the latency budget flags a slow request in the summary but
+never fails it. Initial values, 7 Dec 2026, to review after a month of samples.
+
+| Check | Journey | Availability | Latency budget |
+| --- | --- | --- | --- |
+| `sign-in` | Sign in | 99.5% | 1500 ms |
+| `me` | Load my account | 99.5% | 800 ms |
+| `notifications` | Notification bell | 99% | 800 ms |
+| `organisations` | Switch organisation | 99% | 800 ms |
+| `bookings` | My bookings | 99.5% | 1000 ms |
+| `events` | My tickets | 99.5% | 1000 ms |
+| `weather` | Issued forecasts | 99.5% | 1000 ms |
+| `cap` | Active weather alerts | 99.9% | 800 ms |
+
+## Running it by hand
+
+From the repository root, with the account in the environment of your shell
+(never in a file in the repository):
+
+```bash
+python3 scripts/monitoring/contract.py --environment staging --mode subset
+python3 scripts/monitoring/contract.py --environment staging --mode sweep --out /tmp/contract.md
+```
+
+Exit code 1 means at least one check failed. Dispatch **Live API Contract** from
+the default branch to run the sweep in GitHub.
+
+## Owner steps to switch it on
+
+1. Create the staging accounts above (member, staff; admin optional) and add
+   their repository secrets.
+2. Create the member accounts on staging and production and add
+   `CONTRACT_MEMBER_EMAIL` and `CONTRACT_MEMBER_PASSWORD` to the `staging` and
+   `production` environments.
+3. Deploy with `MONITORING_DEPLOY_ENABLED=true`, or rerun the monitoring
+   install by hand with the same two values added (see
+   [analytics and monitoring](analytics-monitoring.md#heartbeats-and-installation)).
+4. The nightly schedule starts once the workflow reaches the default branch.
