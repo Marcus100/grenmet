@@ -5,7 +5,9 @@ Checks are unauthenticated, except that staging web hosts sit behind Traefik
 basic auth: there the edge credential (STAGING_PROBE_CREDENTIALS, user:password)
 is sent. The staging API, every production host and every host that the
 staging Traefik does not serve (a Cloudflare Pages app, for example) never
-receive it.
+receive it. The one signed-in check is the live API contract subset
+(contract.py, #2927): it runs only when CONTRACT_MEMBER_EMAIL and
+CONTRACT_MEMBER_PASSWORD are configured, and sends them only to the API origin.
 """
 
 import argparse
@@ -133,6 +135,27 @@ def check_scan_api(api_service, environment, opener=None):
     return result
 
 
+CONTRACT_APP_PREFIX = "api-contract-"
+
+
+def check_contract(api_service, environment, run=None):
+    """The signed-in contract subset, one target per check; [] when not configured."""
+    entry = api_service["environments"][environment]
+    if not entry["origin"] or entry["deployment"] == "pending":
+        return []
+    if run is None:
+        from contract import probe_results as run
+    return run(entry["origin"], environment)
+
+
+def maintenance_window(maintenance, app):
+    """An API maintenance window also covers the API's contract targets."""
+    window = maintenance.get(app)
+    if window is None and app.startswith(CONTRACT_APP_PREFIX):
+        window = maintenance.get("api")
+    return window
+
+
 WINDOW = 12  # last 12 checks: 60 minutes at the runner's 5-minute timer
 OPEN_DOWN_SHARE = 6  # half of a full window down opens an incident
 QUIET_UPS = 4  # recovery needs this many successes in a row...
@@ -197,19 +220,22 @@ def main():
     parser.add_argument("--state", type=Path, required=True)
     args = parser.parse_args()
     catalogue = json.loads(CATALOGUE.read_text())
+    api_service = next(s for s in catalogue["services"] if s["id"] == "api")
     with ThreadPoolExecutor(max_workers=4) as executor:
+        # Sequential inside, so it runs beside the catalogue checks.
+        contract = executor.submit(check_contract, api_service, args.environment)
         results = list(
             executor.map(
                 lambda service: check(service, args.environment), catalogue["services"]
             )
         )
-    api_service = next(s for s in catalogue["services"] if s["id"] == "api")
-    results.append(check_scan_api(api_service, args.environment))
+        results.append(check_scan_api(api_service, args.environment))
+        results.extend(contract.result())
     previous = json.loads(args.state.read_text()) if args.state.exists() else {}
     maintenance = json.loads(os.environ.get("PROBE_MAINTENANCE", "{}"))
     now = datetime.now(timezone.utc)
     for result in results:
-        window = maintenance.get(result["app"])
+        window = maintenance_window(maintenance, result["app"])
         if window and datetime.fromisoformat(
             window["start"]
         ) <= now < datetime.fromisoformat(window["end"]):

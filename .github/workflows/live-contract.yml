@@ -1,0 +1,91 @@
+name: Live API Contract
+
+# Nightly read-only contract sweep of the staging API (#2927): every GET that
+# needs no parameters, anonymously and as each configured role account, checked
+# against the contract of the commit on the staging branch. The script and its
+# checks come from the default branch, never from the commit under test, so a
+# change on staging cannot read the account secrets; the staging contract is
+# read as data only. Results: the job summary, plus one open "Live contract
+# checks" issue (label live-contract) that a failure opens or updates and the
+# next clean run closes. Docs: docs/operations/live-contract-checks.md
+
+on:
+  schedule:
+    - cron: "23 7 * * *" # 03:23 America/Grenada, after the evening staging deploy
+  workflow_dispatch:
+
+concurrency:
+  group: live-contract
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    name: Sweep staging GET endpoints
+    # Never run privileged steps from another ref.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Read the contract staging runs
+        id: contract
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin staging
+          git show FETCH_HEAD:apps/api/fastapi/openapi.json > "$RUNNER_TEMP/openapi.json"
+          echo "sha=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Run the sweep
+        id: sweep
+        env:
+          CONTRACT_MEMBER_EMAIL: ${{ secrets.STAGING_CONTRACT_MEMBER_EMAIL }}
+          CONTRACT_MEMBER_PASSWORD: ${{ secrets.STAGING_CONTRACT_MEMBER_PASSWORD }}
+          CONTRACT_STAFF_EMAIL: ${{ secrets.STAGING_CONTRACT_STAFF_EMAIL }}
+          CONTRACT_STAFF_PASSWORD: ${{ secrets.STAGING_CONTRACT_STAFF_PASSWORD }}
+          CONTRACT_STAFF_ORGANISATION: ${{ vars.STAGING_CONTRACT_STAFF_ORGANISATION }}
+          CONTRACT_ADMIN_EMAIL: ${{ secrets.STAGING_CONTRACT_ADMIN_EMAIL }}
+          CONTRACT_ADMIN_PASSWORD: ${{ secrets.STAGING_CONTRACT_ADMIN_PASSWORD }}
+          CONTRACT_SHA: ${{ steps.contract.outputs.sha }}
+        run: |
+          set +e
+          python3 scripts/monitoring/contract.py --environment staging --mode sweep \
+            --contract "$RUNNER_TEMP/openapi.json" --contract-sha "$CONTRACT_SHA" \
+            --out "$RUNNER_TEMP/contract.md"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          if [ ! -s "$RUNNER_TEMP/contract.md" ]; then
+            echo "## Live API contract (staging): could not run (see the job log)" > "$RUNNER_TEMP/contract.md"
+          fi
+          cat "$RUNNER_TEMP/contract.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Report the result
+        if: ${{ !cancelled() && steps.sweep.outputs.code != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CODE: ${{ steps.sweep.outputs.code }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create live-contract --color b60205 --description "Live API contract check results" 2>/dev/null || true
+          existing=$(gh issue list --label live-contract --state open --json number --jq '.[0].number // empty')
+          printf '%s\n\nRun: %s\n' "$(cat "$RUNNER_TEMP/contract.md")" "$RUN_URL" > "$RUNNER_TEMP/issue.md"
+          if [ "$CODE" != "0" ]; then
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body-file "$RUNNER_TEMP/issue.md"
+            else
+              gh issue create --title "Live contract checks failed" --label live-contract --body-file "$RUNNER_TEMP/issue.md"
+            fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "The nightly staging sweep passed again: $RUN_URL"
+          fi
+      - name: Fail when a check failed
+        if: steps.sweep.outputs.code != '0'
+        run: |
+          echo "::error::Live contract checks failed; the job summary names each endpoint."
+          exit 1
