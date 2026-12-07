@@ -5,6 +5,7 @@ Only loopback, the configured database host, the configured Redis host and
 ``NetworkBlockedError`` naming the host. Mark a test ``allow_network`` to opt out.
 """
 
+import functools
 import ipaddress
 import socket
 from collections.abc import Iterator
@@ -16,10 +17,12 @@ _real_getaddrinfo = socket.getaddrinfo
 _real_connect = socket.socket.connect
 _real_connect_ex = socket.socket.connect_ex
 _real_create_connection = socket.create_connection
+_real_sendto = socket.socket.sendto
 
 
-class NetworkBlockedError(AssertionError):
-    pass
+class NetworkBlockedError(BaseException):  # noqa: N818
+    """BaseException on purpose: app code that fails open with ``except Exception``
+    (e.g. src/auth/lockout.py) must not swallow a blocked call silently."""
 
 
 def _is_loopback(host: str) -> bool:
@@ -40,11 +43,15 @@ def _is_numeric_host(host: object) -> bool:
     return True
 
 
-def build_allowed_hosts(postgres_server: str, redis_url: str) -> set[str]:
+@functools.cache
+def build_allowed_hosts(
+    postgres_server: str, redis_urls: tuple[str, ...]
+) -> frozenset[str]:
     hosts = {"localhost", "host.docker.internal", postgres_server}
-    redis_host = urlsplit(redis_url).hostname
-    if redis_host:
-        hosts.add(redis_host)
+    for redis_url in redis_urls:
+        redis_host = urlsplit(redis_url).hostname
+        if redis_host:
+            hosts.add(redis_host)
     resolved: set[str] = set()
     for host in hosts:
         try:
@@ -52,11 +59,11 @@ def build_allowed_hosts(postgres_server: str, redis_url: str) -> set[str]:
         except OSError:
             continue
         resolved.update(str(info[4][0]) for info in infos)
-    return {h.lower() for h in hosts} | resolved
+    return frozenset({h.lower() for h in hosts} | resolved)
 
 
 @contextmanager
-def block_network(allowed: set[str]) -> Iterator[None]:
+def block_network(allowed: frozenset[str]) -> Iterator[None]:
     def check(host: object) -> None:
         if isinstance(host, bytes):
             host = host.decode()
@@ -90,18 +97,25 @@ def block_network(allowed: set[str]) -> Iterator[None]:
         _check_address(self, address)
         return _real_connect_ex(self, address)
 
+    def guarded_sendto(self: socket.socket, data: Any, *args: Any) -> Any:
+        if args:
+            _check_address(self, args[-1])
+        return _real_sendto(self, data, *args)
+
     def guarded_create_connection(address: Any, *args: Any, **kwargs: Any) -> Any:
         check(address[0])
         return _real_create_connection(address, *args, **kwargs)
 
     socket.getaddrinfo = guarded_getaddrinfo
-    socket.socket.connect = guarded_connect  # type: ignore[method-assign]
-    socket.socket.connect_ex = guarded_connect_ex  # type: ignore[method-assign]
+    setattr(socket.socket, "connect", guarded_connect)
+    setattr(socket.socket, "connect_ex", guarded_connect_ex)
+    setattr(socket.socket, "sendto", guarded_sendto)
     socket.create_connection = guarded_create_connection
     try:
         yield
     finally:
         socket.getaddrinfo = _real_getaddrinfo
-        socket.socket.connect = _real_connect  # type: ignore[method-assign]
-        socket.socket.connect_ex = _real_connect_ex  # type: ignore[method-assign]
+        setattr(socket.socket, "connect", _real_connect)
+        setattr(socket.socket, "connect_ex", _real_connect_ex)
+        setattr(socket.socket, "sendto", _real_sendto)
         socket.create_connection = _real_create_connection

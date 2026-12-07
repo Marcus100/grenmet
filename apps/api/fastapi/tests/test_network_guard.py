@@ -38,3 +38,24 @@ def test_guard_lets_address_literals_resolve_but_not_connect() -> None:
 def test_guard_fails_invalid_names_like_dns() -> None:
     with pytest.raises(socket.gaierror):
         socket.getaddrinfo("no-such-host.invalid", None)
+
+
+def test_blocked_call_inside_fail_open_except_exception_still_fails() -> None:
+    swallowed = False
+    try:
+        try:
+            socket.create_connection(("example.net", 80), timeout=1)
+        except Exception:  # noqa: BLE001 - mimics src/auth/lockout.py fail-open
+            swallowed = True
+    except NetworkBlockedError:
+        pass
+    assert not swallowed
+
+
+def test_guard_blocks_udp_sendto() -> None:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        with pytest.raises(NetworkBlockedError, match="203.0.113.5"):
+            sock.sendto(b"x", ("203.0.113.5", 53))
+    finally:
+        sock.close()

@@ -670,9 +670,12 @@ def _block_real_network(request: pytest.FixtureRequest) -> Iterator[None]:
         yield
         return
     from src.config import settings
+    from src.operational_metrics import settings as metrics_settings
+    from src.worker.config import worker_settings
 
     allowed = build_allowed_hosts(
-        settings.POSTGRES_SERVER, os.environ.get("REDIS_URL", "redis://localhost")
+        settings.POSTGRES_SERVER,
+        tuple(u for u in (worker_settings.REDIS_URL, metrics_settings.REDIS_URL) if u),
     )
     with block_network(allowed):
         yield
