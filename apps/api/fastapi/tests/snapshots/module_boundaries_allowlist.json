@@ -52,8 +52,7 @@
     "worker/main.py -> eregister",
     "worker/main.py -> wxproducts",
     "worker/main.py -> wxwatch",
-    "worker/publishers.py -> cap",
-    "worker/retention.py -> bookings"
+    "worker/publishers.py -> cap"
   ],
   "platform modules import each other": [
     "audit <-> auth",

@@ -53,6 +53,12 @@ DOMAIN = Domain(
             "src.bookings.jobs:evaluate_paused_businesses",
             cron={"hour": {5}, "minute": {17}},
         ),
+        # Manage links of bookings that ended over 90 days ago stop working, daily
+        # at 03:35 UTC (moved from the platform purge, which runs at 03:30).
+        WorkerJob(
+            "src.bookings.jobs:clear_old_booking_manage_tokens",
+            cron={"hour": {3}, "minute": {35}},
+        ),
     ),
     # Columns holding a storage upload id; the upload sweep keeps what they name.
     upload_references=(
