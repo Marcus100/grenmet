@@ -3,24 +3,20 @@ import uuid
 from sqlalchemy import delete, false, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
 from src.audit.models import SetupAudit
 from src.auth import assignments as auth_assignments
 from src.auth import service as auth_service
 from src.auth.exceptions import LastSuperuserError
-from src.auth.models import Permission, Role, User, UserImage, UserRoleAssignment
+from src.auth.models import Role, User, UserImage, UserRoleAssignment
 from src.auth.models import Session as LoginSession
 from src.auth.organisation_scope import department_for
-from src.auth.permissions import ORGANISATION_BOUND_KEYS
 from src.baseline import employment_status
 from src.baseline.models import ApprovalPolicy, StaffCredential
 from src.baseline.schemas import (
     GradeInput,
     PolicyInput,
-    RoleConfiguration,
-    RolePermissionsInput,
     StaffCard,
     StaffInput,
     StaffSetup,
@@ -45,11 +41,6 @@ def employment_complete(employment: EmploymentRecord | None) -> bool:
         and employment.employment_type
         and employment.start_date
     )
-
-
-def require_admin(user: User) -> None:
-    if not user.is_superuser:
-        raise AppException("Administrator access required", 403)
 
 
 HR_SETUP_KEY = "hr.setup.manage"
@@ -688,70 +679,6 @@ async def update_setup_policy(
     await session.commit()
     await session.refresh(policy)
     return policy
-
-
-async def read_role_configuration(
-    *, session: AsyncSession, current_user: User
-) -> list[RoleConfiguration]:
-    require_admin(current_user)
-    roles = (
-        (await session.execute(select(Role).options(selectinload(Role.permissions))))
-        .scalars()
-        .all()
-    )
-    return [
-        RoleConfiguration(
-            id=role.id,
-            name=role.name,
-            permission_keys=[p.key for p in role.permissions if p.key],
-        )
-        for role in roles
-    ]
-
-
-async def update_role_configuration(
-    *,
-    session: AsyncSession,
-    current_user: User,
-    role_id: uuid.UUID,
-    body: RolePermissionsInput,
-) -> RoleConfiguration:
-    from src.exceptions import AppException
-
-    role = (
-        (
-            await session.execute(
-                select(Role)
-                .where(Role.id == role_id)
-                .options(selectinload(Role.permissions))
-                .with_for_update()
-            )
-        )
-        .scalars()
-        .first()
-    )
-    if not role:
-        raise AppException("Role not found", 404)
-    held = {p.key for p in role.permissions}
-    if (set(body.permission_keys) - held) & ORGANISATION_BOUND_KEYS:
-        raise AppException("Organisation permissions cannot be granted to a role", 400)
-    permissions = (await session.execute(select(Permission))).scalars().all()
-    selected = [p for p in permissions if p.key in body.permission_keys]
-    if {p.key for p in selected} != set(body.permission_keys):
-        raise AppException("Unknown permission key", 400)
-    role.permissions = selected
-    session.add(role)
-    session.add(
-        SetupAudit(
-            actor_id=current_user.id,
-            action="role.permissions",
-            details={"role_id": str(role_id), **body.model_dump()},
-        )
-    )
-    await session.commit()
-    return RoleConfiguration(
-        id=role.id, name=role.name, permission_keys=body.permission_keys
-    )
 
 
 def identity_ready_for_approval(user: User) -> bool:
