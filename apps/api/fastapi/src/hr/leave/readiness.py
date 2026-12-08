@@ -1,8 +1,8 @@
 """Whether a staff member may submit leave of a given type (#2873).
 
 Moved from ``src/baseline/service.py``: the opening balance check reads HR's
-leave ledger, so it is HR's; baseline keeps ``require_ready`` (employment set up
-and active in the department).
+leave ledger, so it is HR's. ``require_ready`` (employment set up and active in
+the department) is the staff directory's, in ``src/staff/service.py``.
 """
 
 import uuid
