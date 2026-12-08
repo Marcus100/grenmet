@@ -3,9 +3,11 @@
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 import src.database  # noqa: F401 - runs the manifest registrations
 from src.baseline import catalogue, setup_hooks
+from src.baseline.seed import seed_baseline
 from src.hr import baseline_setup
 from src.hr.workflow.models import WorkflowTemplate
 from tests.baseline.test_catalogue import setup
@@ -52,3 +54,9 @@ async def test_catalogue_without_hr_seeds_grades_only(
     assert len(preview.missing_grade_ids) == 6
     await catalogue.apply(db_async, actor, "meteorological_department")
     assert not (await db_async.execute(select(WorkflowTemplate))).scalars().all()
+
+
+def test_production_seed_refuses_without_hr(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(setup_hooks, "_department_workflows", [])
+    with pytest.raises(ValueError, match="HR department workflows"):
+        seed_baseline(Session(), {"people": []}, apply=True)

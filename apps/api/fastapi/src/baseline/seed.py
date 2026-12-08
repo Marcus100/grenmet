@@ -38,6 +38,13 @@ def _by_email(session: Session, email: str) -> User | None:
 def seed_baseline(
     session: Session, profile: dict[str, Any], *, apply: bool = False
 ) -> dict[str, Any]:
+    # The roster is HR staff and this seed runs once, so it refuses before any
+    # write rather than marking itself done without HR's approval workflows.
+    workflows = setup_hooks.department_workflows()
+    if workflows is None:
+        raise ValueError(
+            "HR department workflows are not registered: import src.database first"
+        )
     if apply:
         session.execute(text("SELECT pg_advisory_xact_lock(73190506)"))
     if session.get(BaselineStep, KEY):
@@ -250,13 +257,11 @@ def seed_baseline(
                     )
                 )
     # HR's default approval workflows, through setup_hooks (#2873).
-    workflows = setup_hooks.department_workflows()
-    if workflows is not None:
-        workflows.seed(session, dept_id, roles)
-        for kind in workflows.kinds:
-            policy_key = f"hr:{dept_id}:{kind}"
-            if session.get(ApprovalPolicy, policy_key) is None:
-                session.add(ApprovalPolicy(key=policy_key))
+    workflows.seed(session, dept_id, roles)
+    for kind in workflows.kinds:
+        policy_key = f"hr:{dept_id}:{kind}"
+        if session.get(ApprovalPolicy, policy_key) is None:
+            session.add(ApprovalPolicy(key=policy_key))
     if session.get(ApprovalPolicy, "cap") is None:
         session.add(ApprovalPolicy(key="cap"))
     session.add(BaselineStep(key=KEY))
