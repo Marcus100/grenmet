@@ -17,7 +17,9 @@ DOMAIN = Domain(
     ),
     schemas=("printix",),
     model_modules=("src.ticketing.models",),
-    registrations=("src.ticketing.audit",),
+    # Audit tracking; its sign-in role follows organisation access (organisations
+    # imports no Ticketing code, #2873).
+    registrations=("src.ticketing.audit", "src.ticketing.access_watch"),
     jobs=(
         # Nightly scan-log retention (ADR-0060): 90 days after an event closes.
         WorkerJob(

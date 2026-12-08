@@ -25,10 +25,6 @@
     "monitoring/service.py -> models_guidance",
     "notifications/gms.py -> hr",
     "notifications/gms.py -> wxwatch",
-    "organisations/grants.py -> ticketing",
-    "organisations/members.py -> ticketing",
-    "organisations/router.py -> events",
-    "organisations/service.py -> ticketing",
     "rewards/router.py -> events",
     "subscriptions/newsletter.py -> cap",
     "subscriptions/newsletter.py -> wxproducts"
