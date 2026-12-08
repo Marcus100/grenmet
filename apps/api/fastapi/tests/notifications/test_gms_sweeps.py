@@ -648,6 +648,30 @@ async def test_a_failed_wis2_publication_tells_senders_once_and_reaches_the_bell
     assert told.in_bell
 
 
+async def test_a_send_refused_by_policy_is_not_reported_as_failed(
+    sources: AsyncSession,
+) -> None:
+    """WIS2 or email not configured: the refusal stays in the history, duty is not told (#2789)."""
+    sender = await _holder(sources, "eregister.send")
+    for target in ("wis2", "email"):
+        sources.add(
+            ERegisterSend(
+                observation_id=uuid.uuid4(),
+                station_id="78958",
+                observed_at=utc_now() - timedelta(hours=1),
+                target=target,
+                status="failed",
+                attempts=0,
+                last_error="WIS2 publication is not configured",
+                detail={"refused": True},
+            )
+        )
+    await sources.commit()
+
+    assert await eregister_sweeps.send_failed(sources) == 0
+    assert await _told(sources, sender, gms.SEND_FAILED) == []
+
+
 async def test_a_send_that_is_still_retrying_is_not_reported(
     sources: AsyncSession,
 ) -> None:

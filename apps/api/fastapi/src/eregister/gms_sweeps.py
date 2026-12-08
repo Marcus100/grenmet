@@ -10,7 +10,7 @@ Notifications carry a summary and a link only.
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.eregister.gate import SOURCE_MANUAL, official_source
@@ -169,6 +169,11 @@ async def record_query(
 async def send_failed(session: AsyncSession, now: datetime | None = None) -> int:
     """WIS2 publications and observation emails that gave up.
 
+    A hand-off refused by policy (WIS2 or email not configured, or the hour
+    belongs to the automatic source) is stored as ``failed`` with
+    ``detail.refused`` so the send history shows it, but nothing was attempted,
+    so duty is not told (#2789).
+
     Failed warning deliveries are the cap module's sweep (``delivery_failed``).
     """
     moment = gms_sweeps.utc_moment(now)
@@ -176,7 +181,12 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
     sends = (
         await session.scalars(
             select(ERegisterSend)
-            .where(ERegisterSend.status == "failed", ERegisterSend.updated_at >= since)
+            .where(
+                ERegisterSend.status == "failed",
+                ERegisterSend.updated_at >= since,
+                func.coalesce(ERegisterSend.detail["refused"].as_string(), "")
+                != "true",
+            )
             .order_by(ERegisterSend.updated_at)
             .limit(gms_sweeps.MAX_ROWS)
         )
