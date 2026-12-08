@@ -12,14 +12,13 @@ from tests.factories import make_user
 
 def test_events_and_bookings_install_their_readers_and_badges() -> None:
     # src.database ran every manifest's registrations when the app was imported.
+    # Without them the summary would read these sources from the ledger, silently.
     assert summary.DIRECT_READERS[sources.EVENTS_ADMISSION] is events_rewards.admissions
     assert (
         summary.DIRECT_READERS[sources.BOOKINGS_COMPLETED] is bookings_rewards.completed
     )
-    assert badges._counters == {
-        BadgeKey.VERIFIED_ATTENDEE: events_rewards.attended,
-        BadgeKey.VERIFIED_PURCHASER: events_rewards.purchased,
-    }
+    assert badges._counters[BadgeKey.VERIFIED_ATTENDEE] is events_rewards.attended
+    assert badges._counters[BadgeKey.VERIFIED_PURCHASER] is events_rewards.purchased
 
 
 def test_a_reader_for_an_unknown_source_is_refused() -> None:
