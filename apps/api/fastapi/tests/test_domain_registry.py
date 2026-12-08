@@ -406,3 +406,29 @@ def test_a_sweep_outside_its_domain_fails() -> None:
     stray = Domain("cap", notification_sweeps=("src.wxwatch.gms_sweeps:run",))
     with pytest.raises(ValueError, match="must live in src.cap"):
         notification_sweeps((stray,))
+
+
+def test_account_deletion_steps_come_from_the_product_manifests() -> None:
+    from src.bookings import owner_leaves
+    from src.domains import account_deletion_steps
+    from src.hr import account_deletion as hr_deletion
+    from src.ticketing import account_deletion as ticketing_deletion
+
+    steps = account_deletion_steps()
+    # Ticketing notes access holders before Bookings closes a business and before
+    # HR clears details after access ends: the order delete_user always used.
+    assert steps == [
+        ticketing_deletion.on_account_deleted,
+        owner_leaves.on_account_deleted,
+        hr_deletion.on_account_deleted,
+    ]
+
+
+def test_an_account_deletion_step_outside_its_domain_fails() -> None:
+    from src.domains import account_deletion_steps
+
+    stray = Domain(
+        "hr", account_deletion=("src.bookings.owner_leaves:on_account_deleted",)
+    )
+    with pytest.raises(ValueError, match="must live in src.hr"):
+        account_deletion_steps((stray,))

@@ -10,6 +10,8 @@ from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="hr",
+    # Account deletion step (src/auth/account_deletion.py): HR personal details are cleared (ADR-0058 section 7).
+    account_deletion=("src.hr.account_deletion:on_account_deleted",),
     mounts=(
         Mount("hr.profile", "src.hr.routers.profile:router"),
         Mount("hr.workflow", "src.hr.workflow.router:router"),

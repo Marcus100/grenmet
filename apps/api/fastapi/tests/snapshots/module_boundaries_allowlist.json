@@ -11,9 +11,6 @@
     "utils/router.py -> auth"
   ],
   "platform imports a product": [
-    "auth/service.py -> bookings",
-    "auth/service.py -> hr",
-    "auth/service.py -> ticketing",
     "baseline/balance_import.py -> hr",
     "baseline/catalogue.py -> hr",
     "baseline/governance_router.py -> hr",
@@ -31,10 +28,7 @@
     "organisations/members.py -> ticketing",
     "organisations/router.py -> events",
     "organisations/service.py -> ticketing",
-    "rewards/badges.py -> events",
     "rewards/router.py -> events",
-    "rewards/summary.py -> bookings",
-    "rewards/summary.py -> events",
     "subscriptions/newsletter.py -> cap",
     "subscriptions/newsletter.py -> wxproducts"
   ],

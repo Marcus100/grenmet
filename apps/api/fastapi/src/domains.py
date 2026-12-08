@@ -288,6 +288,21 @@ def notification_sweeps(
     return sweeps
 
 
+def account_deletion_steps(
+    domains: Iterable[Domain] = DOMAINS,
+) -> list[Callable[..., Any]]:
+    """Each registered module's account deletion step, in module order."""
+    steps: list[Callable[..., Any]] = []
+    for domain in domains:
+        for path in domain.account_deletion:
+            if not path.startswith(f"src.{domain.name}."):
+                raise ValueError(
+                    f"account deletion step {path!r} must live in src.{domain.name}"
+                )
+            steps.append(resolve_function(path))
+    return steps
+
+
 def worker_jobs(
     domains: Iterable[Domain] = DOMAINS,
 ) -> list[tuple[Callable[..., Any], WorkerJob]]:

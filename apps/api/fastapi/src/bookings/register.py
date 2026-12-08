@@ -10,14 +10,17 @@ from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="bookings",
+    # Account deletion step (src/auth/account_deletion.py): A business whose last owner leaves closes online booking (ADR-0066 item 7).
+    account_deletion=("src.bookings.owner_leaves:on_account_deleted",),
     mounts=(
         Mount("bookings.bookings", "src.bookings.router:router"),
         Mount("bookings.settings", "src.bookings.settings:router"),
     ),
     # Outbox handlers (deposit paid and refunded, waitlist slot opened); reminders
     # is imported at startup so a broken dependency stops the worker early.
-    # Its plan page and subscription status reaction (billing imports no Bookings).
-    registrations=("src.bookings.billing_hooks",),
+    # Its reward source (rewards imports no Bookings code), and its plan page and
+    # subscription status reaction (billing imports no Bookings code).
+    registrations=("src.bookings.rewards_source", "src.bookings.billing_hooks"),
     worker_modules=("src.bookings.outbox_handlers", "src.bookings.reminders"),
     jobs=(
         # Booking reminders (24 hours ahead) and asked-for rebook reminders, hourly.
