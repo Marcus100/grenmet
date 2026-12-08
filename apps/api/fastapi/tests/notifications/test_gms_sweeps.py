@@ -820,6 +820,8 @@ async def test_one_failing_source_does_not_stop_the_others(
         },
         sources=(sources,),
     )
+    # The failed steps rolled the session back, which expires every loaded row.
+    await sources.refresh(staff)
 
     assert total == 1
     assert len(await _told(sources, staff, gms.NHC_PRODUCT)) == 1
