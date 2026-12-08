@@ -6,13 +6,53 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="bookings",
     mounts=(
         Mount("bookings.bookings", "src.bookings.router:router"),
         Mount("bookings.settings", "src.bookings.settings:router"),
+    ),
+    # Outbox handlers (deposit paid and refunded, waitlist slot opened); reminders
+    # is imported at startup so a broken dependency stops the worker early.
+    worker_modules=("src.bookings.outbox_handlers", "src.bookings.reminders"),
+    jobs=(
+        # Booking reminders (24 hours ahead) and asked-for rebook reminders, hourly.
+        WorkerJob("src.bookings.jobs:enqueue_booking_reminders", cron={"minute": {7}}),
+        # External ICS calendars (#1977): busy time of each provider, every 15 minutes.
+        WorkerJob(
+            "src.bookings.jobs:refresh_external_calendars",
+            cron={"minute": {3, 18, 33, 48}},
+        ),
+        # Unpaid deposit holds (each booking's snapshot of deposit_hold_minutes, else
+        # BOOKINGS_DEPOSIT_HOLD_MINUTES) are cancelled, every 5 minutes.
+        WorkerJob(
+            "src.bookings.jobs:expire_unpaid_bookings",
+            cron={"minute": set(range(2, 60, 5))},
+        ),
+        # Booking requests the business did not confirm in time expire (the
+        # profile's pending_expiry_hours, or at the start), every 5 minutes.
+        WorkerJob(
+            "src.bookings.jobs:expire_pending_bookings",
+            cron={"minute": set(range(4, 60, 5))},
+        ),
+        # Confirmed bookings that ended 48 hours ago are closed as completed, hourly.
+        WorkerJob(
+            "src.bookings.jobs:complete_finished_bookings", cron={"minute": {27}}
+        ),
+        # Waitlist entries past their date expire, closed ones are purged (#2054).
+        WorkerJob("src.bookings.jobs:sweep_booking_waitlist", cron={"minute": {37}}),
+        # Bookings without a reference (old-release inserts during a deploy), hourly.
+        WorkerJob(
+            "src.bookings.jobs:backfill_booking_references", cron={"minute": {40}}
+        ),
+        # Businesses whose trial and subscription ran out are paused, or resumed, daily
+        # (ADR-0066; only acts while BOOKINGS_ACCESS_FOLLOWS_SUBSCRIPTION is on).
+        WorkerJob(
+            "src.bookings.jobs:evaluate_paused_businesses",
+            cron={"hour": {5}, "minute": {17}},
+        ),
     ),
     # Columns holding a storage upload id; the upload sweep keeps what they name.
     upload_references=(
