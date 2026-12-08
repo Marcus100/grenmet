@@ -20,8 +20,9 @@ from src.auth.permissions import (
     seed_permissions_and_roles_async,
 )
 from src.auth.utils import create_access_token
-from src.baseline.models import ApprovalPolicy, BaselineStep, StaffCredential
+from src.baseline.models import ApprovalPolicy, StaffCredential
 from src.hr.models import Grade, Organisation
+from src.setup_steps import SetupStep
 from tests.factories import (
     assign_role,
     make_department,
@@ -322,7 +323,7 @@ async def test_seed_backfills_key_onto_existing_hr_admin_role(
         await db_async.flush()
     await db_async.refresh(role, ["permissions"])
     role.permissions = [p for p in role.permissions if p.key != KEY]
-    marker = await db_async.get(BaselineStep, f"bundle:hr-admin:{KEY}")
+    marker = await db_async.get(SetupStep, f"bundle:hr-admin:{KEY}")
     if marker is not None:
         await db_async.delete(marker)
     await db_async.commit()
