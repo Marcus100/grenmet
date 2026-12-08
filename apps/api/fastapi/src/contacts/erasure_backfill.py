@@ -236,11 +236,11 @@ async def backfill_erased_copies(
     """Apply erasure's clearing rules to every erased contact still holding a copy, then
     purge the mail of erased addresses. Commits per batch; a rerun changes nothing it
     has already done. Raises ``ErasureBackfillError`` if a batch's hooks leave a copy,
-    or if erase hooks are registered but no copy check is (the product models were not
-    imported, so the job would find nothing and report success)."""
-    if references.erasing() and not references.copy_checks():
+    or if no copy check is registered: the product models were not imported (callers
+    import ``src.database`` first), so the job would find nothing and report success."""
+    if not references.copy_checks():
         raise ErasureBackfillError(
-            "erase hooks are registered but no copy check is: import src.database first"
+            "no copy check is registered: import src.database before running the backfill"
         )
     result = BackfillResult()
     while await _clear_contact_batch(session, batch_size=batch_size, result=result):

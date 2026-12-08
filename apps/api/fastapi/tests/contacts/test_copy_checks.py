@@ -36,8 +36,10 @@ def test_a_check_name_holds_one_check(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_the_backfill_refuses_to_run_without_copy_checks(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Erase hooks without copy checks would select nothing and read as success.
+    # No copy checks (product models not imported, so no erase hooks either) would
+    # select nothing and read as success.
     monkeypatch.setattr(references, "_COPY_CHECKS", {})
+    monkeypatch.setattr(references, "_REFERENCES", [])
 
     with pytest.raises(erasure_backfill.ErasureBackfillError, match="no copy check"):
         await erasure_backfill.backfill_erased_copies(db_async)
