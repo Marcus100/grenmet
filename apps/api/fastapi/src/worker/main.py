@@ -52,10 +52,6 @@ async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
         "src.outbox",
         "src.auth.outbox_handlers",
         "src.notifications.outbox_handlers",
-        "src.bookings.reminders",
-        "src.bookings.outbox_handlers",
-        "src.events.outbox",
-        "src.events.payment_handlers",
         "src.rewards.outbox_handlers",
         "src.subscriptions.app_open",
         "src.content_distribution.outbox_handlers",
@@ -206,15 +202,12 @@ async def drain_outbox(ctx: dict[str, Any]) -> int:
     from src.database import async_session_factory
 
     # Importing these modules registers their outbox handlers (email.send,
-    # rewards.qualifying_action, bookings.deposit_paid, events.notify,
-    # events.order_paid, events.order_refunded, social.post.<platform>), and
-    # each domain manifest's worker modules (webhook.deliver; ADR-0031).
+    # rewards.qualifying_action, social.post.<platform>), and each domain
+    # manifest's worker modules (webhook.deliver, bookings.deposit_paid,
+    # events.notify, events.order_paid, events.order_refunded; ADR-0031).
     for module in (
         "src.auth.outbox_handlers",
         "src.notifications.outbox_handlers",
-        "src.bookings.outbox_handlers",
-        "src.events.outbox",
-        "src.events.payment_handlers",
         "src.rewards.outbox_handlers",
         "src.subscriptions.app_open",
         "src.content_distribution.outbox_handlers",
@@ -237,232 +230,6 @@ async def drain_outbox(ctx: dict[str, Any]) -> int:
     return result
 
 
-@monitored(schedule="7 * * * *", checkin_margin=10, max_runtime=10)
-async def enqueue_booking_reminders(ctx: dict[str, Any]) -> int:
-    """Queue one reminder per booking starting within 24 hours, and the reminders
-    to book again that customers asked for (both idempotent)."""
-    from src.bookings import reminders
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        try:
-            result = await reminders.enqueue_due_reminders(session)
-            result += await reminders.enqueue_due_rebook_reminders(session)
-            await session.commit()
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "enqueue_booking_reminders",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-    await operational_metrics.record_job(
-        ctx.get("redis"), "enqueue_booking_reminders", str(ctx.get("job_id", "")), True
-    )
-    return result
-
-
-@monitored(schedule="3,18,33,48 * * * *", checkin_margin=5, max_runtime=14)
-async def refresh_external_calendars(ctx: dict[str, Any]) -> int:
-    """Read every enabled provider's external ICS calendar and store its busy time
-    (#1977). The fetch is outbound-guarded and runs outside any database transaction."""
-    from src.bookings import external_calendar
-    from src.database import async_session_factory
-
-    try:
-        result = await external_calendar.refresh_due_feeds(async_session_factory)
-    except Exception:
-        await operational_metrics.record_job(
-            ctx.get("redis"),
-            "refresh_external_calendars",
-            str(ctx.get("job_id", "")),
-            False,
-        )
-        raise
-    await operational_metrics.record_job(
-        ctx.get("redis"), "refresh_external_calendars", str(ctx.get("job_id", "")), True
-    )
-    return result
-
-
-@monitored(schedule="12 * * * *", checkin_margin=10, max_runtime=10)
-async def enqueue_event_reminders(ctx: dict[str, Any]) -> int:
-    """Queue 24-hour reminders for Events ticket holders (idempotent)."""
-    from src.database import async_session_factory
-    from src.events import reminders
-
-    async with async_session_factory() as session:
-        try:
-            result = await reminders.enqueue_due_reminders(session)
-            await session.commit()
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "enqueue_event_reminders",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-    await operational_metrics.record_job(
-        ctx.get("redis"), "enqueue_event_reminders", str(ctx.get("job_id", "")), True
-    )
-    return result
-
-
-@monitored(
-    schedule="2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
-    checkin_margin=5,
-    max_runtime=5,
-)
-async def expire_unpaid_bookings(ctx: dict[str, Any]) -> int:
-    """Cancel deposit bookings left unpaid past the hold; frees the slot (idempotent)."""
-    from src.bookings import deposits
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        try:
-            result = await deposits.expire_unpaid(session)
-            await session.commit()
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "expire_unpaid_bookings",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-    await operational_metrics.record_job(
-        ctx.get("redis"), "expire_unpaid_bookings", str(ctx.get("job_id", "")), True
-    )
-    return result
-
-
-@monitored(
-    schedule="4,9,14,19,24,29,34,39,44,49,54,59 * * * *",
-    checkin_margin=5,
-    max_runtime=5,
-)
-async def expire_pending_bookings(ctx: dict[str, Any]) -> int:
-    """Expire booking requests the business did not confirm in time (idempotent)."""
-    from src.bookings import lifecycle
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        try:
-            result = await lifecycle.expire_stale_requests(session)
-            await session.commit()
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "expire_pending_bookings",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-    await operational_metrics.record_job(
-        ctx.get("redis"), "expire_pending_bookings", str(ctx.get("job_id", "")), True
-    )
-    return result
-
-
-@monitored(schedule="37 * * * *", checkin_margin=10, max_runtime=10)
-async def sweep_booking_waitlist(ctx: dict[str, Any]) -> int:
-    """Hourly: expire waitlist entries whose date ended, purge closed ones after 30
-    days (#2054). Mails for freed slots are sent from the outbox, not here."""
-    from src.bookings import waitlist
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        try:
-            expired, purged = await waitlist.sweep(session)
-            await session.commit()
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "sweep_booking_waitlist",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-    await operational_metrics.record_job(
-        ctx.get("redis"), "sweep_booking_waitlist", str(ctx.get("job_id", "")), True
-    )
-    return expired + purged
-
-
-@monitored(schedule="27 * * * *", checkin_margin=10, max_runtime=10)
-async def complete_finished_bookings(ctx: dict[str, Any]) -> int:
-    """Close bookings that ended more than 48 hours ago (idempotent; no rewards)."""
-    from src.bookings import lifecycle
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        try:
-            result = await lifecycle.complete_finished_bookings(session)
-            await session.commit()
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "complete_finished_bookings",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-    await operational_metrics.record_job(
-        ctx.get("redis"), "complete_finished_bookings", str(ctx.get("job_id", "")), True
-    )
-    return result
-
-
-@monitored(
-    schedule="3,8,13,18,23,28,33,38,43,48,53,58 * * * *",
-    checkin_margin=5,
-    max_runtime=5,
-)
-async def expire_unpaid_event_orders(ctx: dict[str, Any]) -> int:
-    """Cancel paid-tier orders left unpaid past the hold; releases stock (idempotent)."""
-    from src.database import async_session_factory
-    from src.events import order_fulfilment
-
-    async with async_session_factory() as session:
-        try:
-            result = await order_fulfilment.expire_unpaid(session)
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "expire_unpaid_event_orders",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-    await operational_metrics.record_job(
-        ctx.get("redis"), "expire_unpaid_event_orders", str(ctx.get("job_id", "")), True
-    )
-    return result
-
-
-@monitored(schedule="*/10 * * * *", checkin_margin=5, max_runtime=5)
-async def backfill_event_buyer_contacts(ctx: dict[str, Any]) -> int:
-    """Link event orders to buyer contacts in bounded pages (#1986 slices 1 to 3).
-    Cash walk-ins and verified online buyers. Idempotent: a page that dies before its
-    commit is redone, and an empty backlog costs two queries. Logs counts only."""
-    from src.database import async_session_factory
-    from src.events import buyer_contacts
-
-    page = await buyer_contacts.backfill_all(
-        async_session_factory, page_size=200, max_pages=10
-    )
-    logger.info(
-        "backfill_event_buyer_contacts linked=%s examined=%s refused=%s job_id=%s",
-        page.linked,
-        page.examined,
-        page.refused,
-        ctx.get("job_id", ""),
-    )
-    return page.linked
-
-
 @monitored(schedule="3-59/10 * * * *", checkin_margin=5, max_runtime=5)
 async def backfill_cap_webhook_secrets(ctx: dict[str, Any]) -> int:
     """Seal a bounded batch of plain CAP webhook signing secrets (#2112).
@@ -481,48 +248,6 @@ async def backfill_cap_webhook_secrets(ctx: dict[str, Any]) -> int:
         ctx.get("job_id", ""),
     )
     return sealed
-
-
-@monitored(schedule="40 * * * *", checkin_margin=10, max_runtime=10)
-async def backfill_booking_references(ctx: dict[str, Any]) -> int:
-    """Give a reference to any booking without one (#2118). Rolling-deploy inserts
-    from the previous release have none. Idempotent: one business per transaction, and
-    an empty backlog costs one query."""
-    from src.bookings import references
-    from src.database import async_session_factory
-
-    numbered = await references.backfill_pending(async_session_factory)
-    logger.info(
-        "backfill_booking_references numbered=%s job_id=%s",
-        numbered,
-        ctx.get("job_id", ""),
-    )
-    return numbered
-
-
-@monitored(schedule="17 5 * * *", checkin_margin=30, max_runtime=15)
-async def evaluate_paused_businesses(ctx: dict[str, Any]) -> int:
-    """Pause or resume Bookings businesses by their trial and subscription (ADR-0066
-    item 6; idempotent). Does nothing while the switch is off, except resume."""
-    from src.bookings import paused
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        try:
-            result = await paused.evaluate_all(session)
-            await session.commit()
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"),
-                "evaluate_paused_businesses",
-                str(ctx.get("job_id", "")),
-                False,
-            )
-            raise
-    await operational_metrics.record_job(
-        ctx.get("redis"), "evaluate_paused_businesses", str(ctx.get("job_id", "")), True
-    )
-    return result
 
 
 @monitored(schedule="40 4 * * *", checkin_margin=30, max_runtime=30)
@@ -1153,17 +878,6 @@ class WorkerSettings:
         send_notification_emails,
         send_outbound_emails,
         drain_outbox,
-        enqueue_booking_reminders,
-        enqueue_event_reminders,
-        refresh_external_calendars,
-        expire_unpaid_bookings,
-        expire_pending_bookings,
-        complete_finished_bookings,
-        sweep_booking_waitlist,
-        backfill_booking_references,
-        evaluate_paused_businesses,
-        expire_unpaid_event_orders,
-        backfill_event_buyer_contacts,
         backfill_cap_webhook_secrets,
         reconcile_provider_refunds,
         send_wis2_publications,
@@ -1221,57 +935,15 @@ class WorkerSettings:
         # Platform outbox (ADR-0026): emails and other side effects, offset so the
         # email worker (seconds 15 and 45) sends what this run queues.
         cron(drain_outbox, second={10, 40}, run_at_startup=False),
-        # Booking reminders (24 hours ahead), hourly; one per booking.
-        cron(enqueue_booking_reminders, minute={7}, run_at_startup=False),
-        # Event reminders (events starting in 23-24 hours), hourly; one per member
-        # and event start time.
-        cron(enqueue_event_reminders, minute={12}, run_at_startup=False),
-        # External ICS calendars (#1977): busy time of each provider, every 15 minutes.
-        cron(refresh_external_calendars, minute={3, 18, 33, 48}, run_at_startup=False),
-        # Unpaid deposit holds (each booking's snapshot of deposit_hold_minutes, else
-        # BOOKINGS_DEPOSIT_HOLD_MINUTES) are cancelled, every 5 minutes.
-        cron(
-            expire_unpaid_bookings,
-            minute=set(range(2, 60, 5)),
-            run_at_startup=False,
-        ),
-        # Booking requests the business did not confirm in time expire (the
-        # profile's pending_expiry_hours, or at the start), every 5 minutes.
-        cron(
-            expire_pending_bookings,
-            minute=set(range(4, 60, 5)),
-            run_at_startup=False,
-        ),
-        # Confirmed bookings that ended 48 hours ago are closed as completed, hourly.
-        cron(complete_finished_bookings, minute={27}, run_at_startup=False),
-        # Waitlist entries past their date expire, closed ones are purged (#2054).
-        cron(sweep_booking_waitlist, minute={37}, run_at_startup=False),
-        # Bookings without a reference (old-release inserts during a deploy), hourly.
-        cron(backfill_booking_references, minute={40}, run_at_startup=False),
-        # Businesses whose trial and subscription ran out are paused, or resumed, daily
-        # (ADR-0066; only acts while BOOKINGS_ACCESS_FOLLOWS_SUBSCRIPTION is on).
-        cron(evaluate_paused_businesses, hour={5}, minute={17}, run_at_startup=False),
-        # Unpaid paid-tier orders (EVENTS_ORDER_HOLD_MINUTES, default 30) are
-        # cancelled and their stock released, every 5 minutes.
-        cron(
-            expire_unpaid_event_orders,
-            minute=set(range(3, 60, 5)),
-            run_at_startup=False,
-        ),
-        # eRegister observations queued for wis2box (retries live on the row).
-        # Stripe refunds beyond a webhook's ten-refund list (#869), daily 00:40 Grenada.
-        cron(
-            backfill_event_buyer_contacts,
-            minute=set(range(0, 60, 10)),
-            run_at_startup=False,
-        ),
         # Plain CAP webhook secrets sealed in batches (#2112); a no-op once none remain.
         cron(
             backfill_cap_webhook_secrets,
             minute=set(range(3, 60, 10)),
             run_at_startup=False,
         ),
+        # Stripe refunds beyond a webhook's ten-refund list (#869), daily 00:40 Grenada.
         cron(reconcile_provider_refunds, hour=4, minute=40, run_at_startup=False),
+        # eRegister observations queued for wis2box (retries live on the row).
         cron(send_wis2_publications, second={20, 50}, run_at_startup=False),
         # Daily reminders (expiries, overdue approvals) at 06:00 Grenada (UTC-4).
         cron(run_notification_sweeps, hour=10, minute=0, run_at_startup=False),

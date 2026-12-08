@@ -6,7 +6,7 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="events",
@@ -15,6 +15,24 @@ DOMAIN = Domain(
         Mount("events.moderation", "src.events.moderation_router:router"),
         Mount("events.org", "src.events.org_router:router"),
         Mount("events.staff", "src.events.staff_router:router"),
+    ),
+    # Outbox handlers (events.notify, order paid, refunded, refund requested).
+    worker_modules=("src.events.outbox", "src.events.payment_handlers"),
+    jobs=(
+        # Event reminders (events starting in 23-24 hours), hourly; one per member
+        # and event start time.
+        WorkerJob("src.events.jobs:enqueue_event_reminders", cron={"minute": {12}}),
+        # Unpaid paid-tier orders (EVENTS_ORDER_HOLD_MINUTES, default 30) are
+        # cancelled and their stock released, every 5 minutes.
+        WorkerJob(
+            "src.events.jobs:expire_unpaid_event_orders",
+            cron={"minute": set(range(3, 60, 5))},
+        ),
+        # Buyer contacts backfilled from old orders, every 10 minutes.
+        WorkerJob(
+            "src.events.jobs:backfill_event_buyer_contacts",
+            cron={"minute": set(range(0, 60, 10))},
+        ),
     ),
     # Columns holding a storage upload id; the upload sweep keeps what they name.
     upload_references=(
