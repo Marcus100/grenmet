@@ -15,6 +15,8 @@ DOMAIN = Domain(
         "src.incidents.record_links",
         "src.incidents.notifications",
     ),
+    # Columns holding a storage upload id; the upload sweep keeps what they name.
+    upload_references=("src.incidents.models:IncidentAttachment.file_id",),
     permissions=(
         # Incidents (ADR-0067). Organisation keys; owners and admins hold them all.
         # API key scopes (ADR-0029) every product has; no incidents route takes an API key yet.

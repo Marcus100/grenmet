@@ -14,6 +14,12 @@ DOMAIN = Domain(
         Mount("bookings.bookings", "src.bookings.router:router"),
         Mount("bookings.settings", "src.bookings.settings:router"),
     ),
+    # Columns holding a storage upload id; the upload sweep keeps what they name.
+    upload_references=(
+        "src.bookings.models:BookingProfile.logo_file_id",
+        "src.bookings.models:BookingProfile.cover_file_id",
+        "src.bookings.models:GalleryPhoto.file_id",
+    ),
     permissions=(
         # Organisation API-key scopes (ADR-0029): the key is the scope.
         PermissionDef(
