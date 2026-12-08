@@ -2,8 +2,9 @@
 
 import pytest
 import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.contacts import references
+from src.contacts import erasure_backfill, references
 
 
 def test_bookings_and_events_register_their_copy_checks() -> None:
@@ -30,3 +31,13 @@ def test_a_check_name_holds_one_check(monkeypatch: pytest.MonkeyPatch) -> None:
         references.register_copy_check(
             references.CopyCheck("demo", holds=lambda _id: sa.true(), count=count)
         )
+
+
+async def test_the_backfill_refuses_to_run_without_copy_checks(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Erase hooks without copy checks would select nothing and read as success.
+    monkeypatch.setattr(references, "_COPY_CHECKS", {})
+
+    with pytest.raises(erasure_backfill.ErasureBackfillError, match="no copy check"):
+        await erasure_backfill.backfill_erased_copies(db_async)
