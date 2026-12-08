@@ -77,7 +77,7 @@ async def test_pull_inspect_draft_preview_publish_flow(
 ):
     from gms_ingest import facts
 
-    from src.worker import nhc
+    from src.wxwatch import nhc_worker as nhc
 
     headers = superuser_token_headers_async
     base = "/api/v1/wxwatch/nhc"
