@@ -1,18 +1,18 @@
 import {
   configureApiClient,
-  type PrintixEventSummary,
-  type PrintixOfflineAdmission,
-  type PrintixOfflineList,
-  type PrintixOfflineSyncResult,
-  type PrintixScanResult,
-  printixAdmitTicket,
-  printixEventSummarySchema,
-  printixOfflineAdmissions,
-  printixOfflineListSchema,
-  printixOfflineSyncResultSchema,
-  printixOfflineTickets,
-  printixPairingSummary,
-  printixScanResultSchema,
+  type TicketingEventSummary,
+  type TicketingOfflineAdmission,
+  type TicketingOfflineList,
+  type TicketingOfflineSyncResult,
+  type TicketingScanResult,
+  ticketingAdmitTicket,
+  ticketingEventSummarySchema,
+  ticketingOfflineAdmissions,
+  ticketingOfflineListSchema,
+  ticketingOfflineSyncResultSchema,
+  ticketingOfflineTickets,
+  ticketingPairingSummary,
+  ticketingScanResultSchema,
 } from "@barrelsgd/api-client";
 
 /** Why this pairing cannot check tickets: unknown secret, or revoked or expired. */
@@ -27,11 +27,11 @@ export type Failure =
   | { readonly kind: "failed" };
 
 export type ScanAnswer =
-  | { readonly kind: "checked"; readonly result: PrintixScanResult }
+  | { readonly kind: "checked"; readonly result: TicketingScanResult }
   | Failure;
 
 export type SummaryAnswer =
-  | { readonly kind: "summary"; readonly summary: PrintixEventSummary }
+  | { readonly kind: "summary"; readonly summary: TicketingEventSummary }
   | Failure;
 
 /** The server refused offline mode for this event (its barcodes are too weak). */
@@ -40,12 +40,12 @@ export interface OfflineUnavailable {
 }
 
 export type OfflineListAnswer =
-  | { readonly kind: "list"; readonly list: PrintixOfflineList }
+  | { readonly kind: "list"; readonly list: TicketingOfflineList }
   | OfflineUnavailable
   | Failure;
 
 export type OfflineSyncAnswer =
-  | { readonly kind: "synced"; readonly result: PrintixOfflineSyncResult }
+  | { readonly kind: "synced"; readonly result: TicketingOfflineSyncResult }
   | OfflineUnavailable
   | Failure;
 
@@ -195,11 +195,11 @@ export async function submitScan(
 ): Promise<ScanAnswer> {
   try {
     connect(connection);
-    const { data } = await printixAdmitTicket({
+    const { data } = await ticketingAdmitTicket({
       body: { value },
       signal: AbortSignal.timeout(LIVE_CHECK_TIMEOUT_MS),
     });
-    const parsed = printixScanResultSchema.safeParse(data);
+    const parsed = ticketingScanResultSchema.safeParse(data);
     return parsed.success
       ? { kind: "checked", result: parsed.data }
       : { kind: "failed" };
@@ -214,8 +214,8 @@ export async function readSummary(
 ): Promise<SummaryAnswer> {
   try {
     connect(connection);
-    const { data } = await printixPairingSummary();
-    const parsed = printixEventSummarySchema.safeParse(data);
+    const { data } = await ticketingPairingSummary();
+    const parsed = ticketingEventSummarySchema.safeParse(data);
     return parsed.success
       ? { kind: "summary", summary: parsed.data }
       : { kind: "failed" };
@@ -233,10 +233,10 @@ export async function readOfflineList(
 ): Promise<OfflineListAnswer> {
   try {
     connect(connection);
-    const { data } = await printixOfflineTickets({
+    const { data } = await ticketingOfflineTickets({
       signal: AbortSignal.timeout(OFFLINE_REQUEST_TIMEOUT_MS),
     });
-    const parsed = printixOfflineListSchema.safeParse(data);
+    const parsed = ticketingOfflineListSchema.safeParse(data);
     return parsed.success
       ? { kind: "list", list: parsed.data }
       : { kind: "failed" };
@@ -251,15 +251,15 @@ export async function readOfflineList(
 /** Sends admissions made with no signal. The server's first admission wins. */
 export async function sendOfflineAdmissions(
   connection: Connection,
-  admissions: readonly PrintixOfflineAdmission[]
+  admissions: readonly TicketingOfflineAdmission[]
 ): Promise<OfflineSyncAnswer> {
   try {
     connect(connection);
-    const { data } = await printixOfflineAdmissions({
+    const { data } = await ticketingOfflineAdmissions({
       body: { admissions: [...admissions] },
       signal: AbortSignal.timeout(OFFLINE_REQUEST_TIMEOUT_MS),
     });
-    const parsed = printixOfflineSyncResultSchema.safeParse(data);
+    const parsed = ticketingOfflineSyncResultSchema.safeParse(data);
     return parsed.success
       ? { kind: "synced", result: parsed.data }
       : { kind: "failed" };

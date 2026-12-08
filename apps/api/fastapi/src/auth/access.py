@@ -29,7 +29,7 @@ from src.exceptions import AppException
 
 async def effective_roles(session: AsyncSession, user: User) -> list[Role]:
     from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
-    from src.hr.models import EmploymentRecord, live_employment_clause
+    from src.staff.models import EmploymentRecord, live_employment_clause
     from src.utils.timezones import local_today
 
     active = await _active_assignments(session=session, user_id=user.id)

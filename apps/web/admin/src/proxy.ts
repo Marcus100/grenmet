@@ -2,6 +2,7 @@ import { startAppSignIn } from "@barrelsgd/auth/server";
 import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
+  noTransformCacheControl,
 } from "@barrelsgd/ui/lib/content-security-policy";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -36,6 +37,10 @@ export function proxy(request: NextRequest) {
     nonce,
   });
   const requestHeaders = new Headers(request.headers);
+  // A client-sent CSP request header must never reach Next or pick the nonce
+  // (on the Report-Only rollback path ours would not replace it).
+  requestHeaders.delete("content-security-policy");
+  requestHeaders.delete("content-security-policy-report-only");
   // Next reads the nonce from the request's CSP header (enforcing, or
   // Report-Only when the app is not enforced).
   const forwarded = csp[0];
@@ -45,6 +50,13 @@ export function proxy(request: NextRequest) {
   const withCsp = (response: NextResponse): NextResponse => {
     for (const { key, value } of csp) {
       response.headers.set(key, value);
+    }
+    if (csp.length > 0) {
+      // Stop Cloudflare's HTML rewrites, whose scripts carry no nonce.
+      response.headers.set(
+        "Cache-Control",
+        noTransformCacheControl(response.headers.get("Cache-Control"))
+      );
     }
     return response;
   };

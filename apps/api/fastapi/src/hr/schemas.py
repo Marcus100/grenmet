@@ -2,9 +2,10 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from src.auth.models import RoleAssignmentScope, Title
+from src.auth.schemas import clean_name
 from src.models import BaseModel, UtcDateTime
 
 from .models import (
@@ -270,7 +271,19 @@ class ProfileDetailsUpdate(BaseModel):
     date_of_birth: date | None = None
     nationality: str | None = Field(default=None, max_length=100)
     gender: Gender | None = None
+    #: A Grenadian local form or a valid E.164 number is saved as the Account number;
+    #: any other text is kept as typed in the legacy profile column and shown in place
+    #: of it. Blank removes both. No new refusal (#2732).
     phone: str | None = Field(default=None, max_length=30)
+
+    @field_validator("middle_name", mode="before")
+    @classmethod
+    def _middle_name(cls, value: object) -> object:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return value
+        return clean_name(value) or None
 
 
 class AddressUpdate(BaseModel):

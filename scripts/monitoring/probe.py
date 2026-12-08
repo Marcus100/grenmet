@@ -5,7 +5,14 @@ Checks are unauthenticated, except that staging web hosts sit behind Traefik
 basic auth: there the edge credential (STAGING_PROBE_CREDENTIALS, user:password)
 is sent. The staging API, every production host and every host that the
 staging Traefik does not serve (a Cloudflare Pages app, for example) never
-receive it.
+receive it. The one signed-in check is the live API contract subset
+(contract.py, #2927): it runs only when CONTRACT_MEMBER_EMAIL and
+CONTRACT_MEMBER_PASSWORD are configured, and sends them only to the API origin.
+
+Hosts behind Cloudflare Access (ACCESS_PROTECTED, #2162) get the Access service
+token (PROBE_ACCESS_CLIENT_ID and PROBE_ACCESS_CLIENT_SECRET) and no other host
+does. Without a token, a redirect to our Access team's login is recorded as
+"access-gated": the app was not checked, and it is not counted as down.
 """
 
 import argparse
@@ -17,6 +24,7 @@ import os
 from uuid import uuid4
 from pathlib import Path
 import urllib.error
+import urllib.parse
 import urllib.request
 
 CATALOGUE = (
@@ -29,8 +37,30 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+# (app, environment) pairs that sit behind Cloudflare Access (#2162).
+ACCESS_PROTECTED = frozenset({("admin", "production")})
+# Our Access team's login host (public: every signed-out visit to admin is
+# sent there). Any other team's login, or a renamed team, counts as down.
+ACCESS_LOGIN_HOST = "broad-fire-5917.cloudflareaccess.com"
+REDIRECTS = frozenset({301, 302, 303, 307, 308})
+
+
+def access_token():
+    client_id = os.environ.get("PROBE_ACCESS_CLIENT_ID", "")
+    secret = os.environ.get("PROBE_ACCESS_CLIENT_SECRET", "")
+    return (client_id, secret) if client_id and secret else None
+
+
+def is_access_login(location):
+    host = urllib.parse.urlsplit(location or "").hostname or ""
+    return host == ACCESS_LOGIN_HOST
+
+
 def request_headers(service, environment):
     headers = {"User-Agent": "Barrels-Availability/1"}
+    token = access_token()
+    if (service["id"], environment) in ACCESS_PROTECTED and token:
+        headers["CF-Access-Client-Id"], headers["CF-Access-Client-Secret"] = token
     credentials = os.environ.get("STAGING_PROBE_CREDENTIALS", "")
     # Only the staging Traefik asks for the edge credential. A staging host on
     # another platform (a Cloudflare Pages app) is public and is never sent it.
@@ -83,8 +113,14 @@ def check(service, environment, opener=None):
                 )
             result["status"] = "up" if good else "down"
     except urllib.error.HTTPError as error:
-        result.update(status="down", httpStatus=error.code)
-    except (OSError, ValueError, urllib.error.URLError):
+        gated = (
+            (service["id"], environment) in ACCESS_PROTECTED
+            and access_token() is None
+            and error.code in REDIRECTS
+            and is_access_login(error.headers.get("Location") if error.headers else "")
+        )
+        result.update(status="access-gated" if gated else "down", httpStatus=error.code)
+    except (OSError, ValueError, urllib.error.URLError):  # fmt: skip
         result["status"] = "down"
     return result
 
@@ -128,9 +164,30 @@ def check_scan_api(api_service, environment, opener=None):
         result.update(
             status="up" if error.code == 401 else "down", httpStatus=error.code
         )
-    except (OSError, ValueError, urllib.error.URLError):
+    except (OSError, ValueError, urllib.error.URLError):  # fmt: skip
         result["status"] = "down"
     return result
+
+
+CONTRACT_APP_PREFIX = "api-contract-"
+
+
+def check_contract(api_service, environment, run=None):
+    """The signed-in contract subset, one target per check; [] when not configured."""
+    entry = api_service["environments"][environment]
+    if not entry["origin"] or entry["deployment"] == "pending":
+        return []
+    if run is None:
+        from contract import probe_results as run
+    return run(entry["origin"], environment)
+
+
+def maintenance_window(maintenance, app):
+    """An API maintenance window also covers the API's contract targets."""
+    window = maintenance.get(app)
+    if window is None and app.startswith(CONTRACT_APP_PREFIX):
+        window = maintenance.get("api")
+    return window
 
 
 WINDOW = 12  # last 12 checks: 60 minutes at the runner's 5-minute timer
@@ -197,19 +254,22 @@ def main():
     parser.add_argument("--state", type=Path, required=True)
     args = parser.parse_args()
     catalogue = json.loads(CATALOGUE.read_text())
+    api_service = next(s for s in catalogue["services"] if s["id"] == "api")
     with ThreadPoolExecutor(max_workers=4) as executor:
+        # Sequential inside, so it runs beside the catalogue checks.
+        contract = executor.submit(check_contract, api_service, args.environment)
         results = list(
             executor.map(
                 lambda service: check(service, args.environment), catalogue["services"]
             )
         )
-    api_service = next(s for s in catalogue["services"] if s["id"] == "api")
-    results.append(check_scan_api(api_service, args.environment))
+        results.append(check_scan_api(api_service, args.environment))
+        results.extend(contract.result())
     previous = json.loads(args.state.read_text()) if args.state.exists() else {}
     maintenance = json.loads(os.environ.get("PROBE_MAINTENANCE", "{}"))
     now = datetime.now(timezone.utc)
     for result in results:
-        window = maintenance.get(result["app"])
+        window = maintenance_window(maintenance, result["app"])
         if window and datetime.fromisoformat(
             window["start"]
         ) <= now < datetime.fromisoformat(window["end"]):
@@ -256,7 +316,7 @@ def main():
                     reconcile(state[key], args.environment, result["app"], persist)
                     and incident_delivery
                 )
-            except (OSError, ValueError, KeyError):
+            except (OSError, ValueError, KeyError):  # fmt: skip
                 incident_delivery = False
         persist()
     # This path contains only this runner's new governed journal; never legacy data.
@@ -279,7 +339,8 @@ def main():
     checked = [
         r
         for r in results
-        if r["status"] not in {"pending", "protection-only-unverified", "maintenance"}
+        if r["status"]
+        not in {"pending", "protection-only-unverified", "maintenance", "access-gated"}
     ]
     healthy = bool(checked) and all(r["status"] == "up" for r in checked)
     url = os.environ.get("PROBE_HEARTBEAT_URL")
@@ -298,7 +359,7 @@ def main():
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError):  # fmt: skip
         raise SystemExit(
             "Probe execution or monitoring delivery failed; no credential-bearing endpoint was logged."
         ) from None

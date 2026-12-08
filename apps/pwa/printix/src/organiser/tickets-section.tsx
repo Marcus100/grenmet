@@ -1,6 +1,6 @@
 import type {
-  PrintixOrganiserOrganisation,
-  PrintixTicketPublic,
+  TicketingOrganiserOrganisation,
+  TicketingTicketPublic,
 } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Problem, problemMessage } from "@/organiser/errors";
@@ -25,7 +25,7 @@ type ListState =
   | { readonly kind: "loading" }
   | {
       readonly kind: "list";
-      readonly items: PrintixTicketPublic[];
+      readonly items: TicketingTicketPublic[];
       readonly total: number;
       readonly page: number;
     }
@@ -35,7 +35,7 @@ type TicketAction = "void" | "restore" | "none";
 
 /** The one action a ticket can take now. None once the event is closed or the ticket is in. */
 export function ticketAction(
-  ticket: PrintixTicketPublic,
+  ticket: TicketingTicketPublic,
   closed: boolean
 ): TicketAction {
   if (closed || ticket.admitted_at) {
@@ -62,7 +62,7 @@ interface TicketRowProps {
   readonly onAsk: () => void;
   readonly onConfirm: (action: "void" | "restore") => void;
   readonly onKeep: () => void;
-  readonly ticket: PrintixTicketPublic;
+  readonly ticket: TicketingTicketPublic;
 }
 
 /**
@@ -142,7 +142,7 @@ interface TicketsSectionProps {
   readonly eventId: string;
   readonly onAnnounce: (text: string) => void;
   readonly onChanged: () => void;
-  readonly organisation: PrintixOrganiserOrganisation;
+  readonly organisation: TicketingOrganiserOrganisation;
   readonly session: OrganiserSession;
 }
 
@@ -191,7 +191,7 @@ export function TicketsSection({
   }, [load]);
 
   async function change(
-    ticket: PrintixTicketPublic,
+    ticket: TicketingTicketPublic,
     action: "void" | "restore"
   ) {
     setBusy(true);

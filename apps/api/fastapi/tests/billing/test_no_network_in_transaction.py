@@ -8,10 +8,12 @@ session so the assertion looks at the very session that did the reads.
 
 # ruff: noqa: F401, F811  (sibling-module pytest fixtures: registered by import, requested by name)
 
+import asyncio
+import contextlib
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.billing import app_subscriptions
@@ -20,6 +22,7 @@ from src.billing.schemas import AppSubscriptionCheckoutCreate
 from src.bookings.config import bookings_settings
 from src.database import async_session_factory
 from src.db_io import assert_no_open_transaction, end_transaction
+from src.exceptions import AppException
 from src.organisations.models import MembershipRole
 from tests.billing.test_app_subscriptions import (
     PLAN,
@@ -183,3 +186,103 @@ async def test_connected_account_is_created_with_no_transaction_open(
     )
     assert row is not None
     assert row.stripe_account_id == "acct_test_no_txn"
+
+
+async def _wait_for_a_blocked_statement(
+    task: asyncio.Task[Any], *, blocker_pid: int
+) -> None:
+    """Return once our customer insert waits on the winner's uncommitted key (a
+    backend blocked by ``blocker_pid``, running that insert), or fail after five
+    seconds. Lock waits of parallel tests never match."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + 5
+    async with async_session_factory() as probe:
+        while not task.done():
+            waiting = await probe.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE :blocker = ANY(pg_blocking_pids(pid)) "
+                    "AND query ILIKE '%INSERT INTO billing.customer%'"
+                ),
+                {"blocker": blocker_pid},
+            )
+            await probe.rollback()
+            if waiting:
+                return
+            if loop.time() > deadline:
+                break
+            await asyncio.sleep(0.02)
+    raise AssertionError("the checkout never waited on the winner's customer row")
+
+
+@pytest.mark.usefixtures("plan_seed")
+async def test_losing_a_first_customer_insert_race_reuses_the_winners_row(
+    db_async: AsyncSession,
+) -> None:
+    """#2848: the customer lookup finds nothing, a concurrent checkout commits the
+    row, then our insert hits the unique key. It must reuse their row, not 500.
+
+    The race is staged in the database, not by patching the lookup: a second session
+    inserts the winner's row and keeps it uncommitted, so our lookup cannot see it
+    and our insert waits on the unique key. Once Postgres shows that wait, the winner
+    commits and our insert fails on the key."""
+    user, org = await _org(db_async, MembershipRole.ADMIN)
+    async with async_session_factory() as winner:
+        winner.add(
+            Customer(organisation_id=org.id, billing_email="winner@example.test")
+        )
+        await winner.flush()
+        winner_pid = await winner.scalar(text("SELECT pg_backend_pid()"))
+        assert winner_pid is not None
+        try:
+            async with async_session_factory() as session:
+                gateway = TxnCheckingGateway(session)
+                checkout = asyncio.create_task(_checkout(session, gateway, user, org))
+                try:
+                    await _wait_for_a_blocked_statement(
+                        checkout, blocker_pid=winner_pid
+                    )
+                except BaseException:
+                    # Cancel before the session closes, so a failed observation
+                    # leaves no task running on it (#2866).
+                    checkout.cancel()
+                    with contextlib.suppress(BaseException):
+                        await checkout
+                    raise
+                await winner.commit()
+                await checkout
+        finally:
+            await winner.rollback()
+
+    customers = (
+        await db_async.scalars(
+            select(Customer).where(Customer.organisation_id == org.id)
+        )
+    ).all()
+    assert [c.billing_email for c in customers] == ["winner@example.test"]
+    assert len(gateway.calls) == 1
+
+
+@pytest.mark.usefixtures("plan_seed")
+async def test_two_simultaneous_first_checkouts_never_return_a_server_error(
+    db_async: AsyncSession,
+) -> None:
+    user, org = await _org(db_async, MembershipRole.ADMIN)
+
+    async def attempt() -> Any:
+        async with async_session_factory() as session:
+            try:
+                return await _checkout(session, TxnCheckingGateway(session), user, org)
+            except AppException as exc:
+                return exc
+
+    results = await asyncio.gather(attempt(), attempt())
+    for result in results:
+        assert not isinstance(result, AppException) or result.status_code == 409
+    assert any(not isinstance(r, AppException) for r in results)
+    customers = (
+        await db_async.scalars(
+            select(Customer).where(Customer.organisation_id == org.id)
+        )
+    ).all()
+    assert len(customers) == 1

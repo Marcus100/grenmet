@@ -3,30 +3,30 @@
 // named in X-Barrels-Organisation on every call.
 
 import {
-  type PrintixEventPublic,
-  type PrintixImportReport,
-  type PrintixPairingCreated,
-  type PrintixPairingPublic,
-  type PrintixTicketPage,
-  type PrintixTicketPublic,
-  printixCloseOrgEvent,
-  printixCloseOrgEventResponseSchema,
-  printixCreateOrgEvent,
-  printixCreateOrgEventResponseSchema,
-  printixCreateOrgPairing,
-  printixCreateOrgPairingResponseSchema,
-  printixImportOrgTickets,
-  printixImportOrgTicketsResponseSchema,
-  printixListOrgPairings,
-  printixListOrgPairingsResponseSchema,
-  printixListOrgTickets,
-  printixListOrgTicketsResponseSchema,
-  printixRevokeOrgPairing,
-  printixRevokeOrgPairingResponseSchema,
-  printixUnvoidOrgTicket,
-  printixUnvoidOrgTicketResponseSchema,
-  printixVoidOrgTicket,
-  printixVoidOrgTicketResponseSchema,
+  type TicketingEventPublic,
+  type TicketingImportReport,
+  type TicketingPairingCreated,
+  type TicketingPairingPublic,
+  type TicketingTicketPage,
+  type TicketingTicketPublic,
+  ticketingCloseOrgEvent,
+  ticketingCloseOrgEventResponseSchema,
+  ticketingCreateOrgEvent,
+  ticketingCreateOrgEventResponseSchema,
+  ticketingCreateOrgPairing,
+  ticketingCreateOrgPairingResponseSchema,
+  ticketingImportOrgTickets,
+  ticketingImportOrgTicketsResponseSchema,
+  ticketingListOrgPairings,
+  ticketingListOrgPairingsResponseSchema,
+  ticketingListOrgTickets,
+  ticketingListOrgTicketsResponseSchema,
+  ticketingRevokeOrgPairing,
+  ticketingRevokeOrgPairingResponseSchema,
+  ticketingUnvoidOrgTicket,
+  ticketingUnvoidOrgTicketResponseSchema,
+  ticketingVoidOrgTicket,
+  ticketingVoidOrgTicketResponseSchema,
 } from "@barrelsgd/api-client";
 import { failed, invalidResponse, type Outcome } from "@/organiser/errors";
 import type { OrganiserSession } from "@/organiser/session";
@@ -75,12 +75,12 @@ export function createEvent(
     readonly eventDate: string;
     readonly closesAt: string;
   }
-): Promise<Outcome<PrintixEventPublic>> {
+): Promise<Outcome<TicketingEventPublic>> {
   return settle(
     session,
     "organiser-create-event",
     () =>
-      printixCreateOrgEvent({
+      ticketingCreateOrgEvent({
         body: {
           name: body.name,
           event_date: body.eventDate,
@@ -89,7 +89,7 @@ export function createEvent(
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
-    printixCreateOrgEventResponseSchema
+    ticketingCreateOrgEventResponseSchema
   );
 }
 
@@ -97,17 +97,17 @@ export function closeEvent(
   session: OrganiserSession,
   organisationId: string,
   eventId: string
-): Promise<Outcome<PrintixEventPublic>> {
+): Promise<Outcome<TicketingEventPublic>> {
   return settle(
     session,
     "organiser-close-event",
     () =>
-      printixCloseOrgEvent({
+      ticketingCloseOrgEvent({
         path: { event_id: eventId },
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
-    printixCloseOrgEventResponseSchema
+    ticketingCloseOrgEventResponseSchema
   );
 }
 
@@ -116,18 +116,18 @@ export function listTickets(
   organisationId: string,
   eventId: string,
   page: number
-): Promise<Outcome<PrintixTicketPage>> {
+): Promise<Outcome<TicketingTicketPage>> {
   return settle(
     session,
     "organiser-tickets",
     () =>
-      printixListOrgTickets({
+      ticketingListOrgTickets({
         path: { event_id: eventId },
         query: { page, size: TICKETS_PAGE_SIZE },
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
-    printixListOrgTicketsResponseSchema
+    ticketingListOrgTicketsResponseSchema
   );
 }
 
@@ -136,17 +136,17 @@ export function voidTicket(
   session: OrganiserSession,
   organisationId: string,
   ticketId: string
-): Promise<Outcome<PrintixTicketPublic>> {
+): Promise<Outcome<TicketingTicketPublic>> {
   return settle(
     session,
     "organiser-void",
     () =>
-      printixVoidOrgTicket({
+      ticketingVoidOrgTicket({
         path: { ticket_id: ticketId },
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
-    printixVoidOrgTicketResponseSchema
+    ticketingVoidOrgTicketResponseSchema
   );
 }
 
@@ -154,17 +154,17 @@ export function restoreTicket(
   session: OrganiserSession,
   organisationId: string,
   ticketId: string
-): Promise<Outcome<PrintixTicketPublic>> {
+): Promise<Outcome<TicketingTicketPublic>> {
   return settle(
     session,
     "organiser-restore",
     () =>
-      printixUnvoidOrgTicket({
+      ticketingUnvoidOrgTicket({
         path: { ticket_id: ticketId },
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
-    printixUnvoidOrgTicketResponseSchema
+    ticketingUnvoidOrgTicketResponseSchema
   );
 }
 
@@ -178,19 +178,19 @@ export function importTickets(
   eventId: string,
   file: File,
   dryRun: boolean
-): Promise<Outcome<PrintixImportReport>> {
+): Promise<Outcome<TicketingImportReport>> {
   return settle(
     session,
     "organiser-import",
     () =>
-      printixImportOrgTickets({
+      ticketingImportOrgTickets({
         path: { event_id: eventId },
         query: { dry_run: dryRun },
         body: { file },
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
-    printixImportOrgTicketsResponseSchema
+    ticketingImportOrgTicketsResponseSchema
   );
 }
 
@@ -198,17 +198,17 @@ export function listGateCodes(
   session: OrganiserSession,
   organisationId: string,
   eventId: string
-): Promise<Outcome<PrintixPairingPublic[]>> {
+): Promise<Outcome<TicketingPairingPublic[]>> {
   return settle(
     session,
     "organiser-gate-codes",
     () =>
-      printixListOrgPairings({
+      ticketingListOrgPairings({
         path: { event_id: eventId },
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
-    printixListOrgPairingsResponseSchema
+    ticketingListOrgPairingsResponseSchema
   );
 }
 
@@ -225,12 +225,12 @@ export function createGateCode(
   organisationId: string,
   eventId: string,
   code: NewGateCode
-): Promise<Outcome<PrintixPairingCreated>> {
+): Promise<Outcome<TicketingPairingCreated>> {
   return settle(
     session,
     "organiser-gate-code-create",
     () =>
-      printixCreateOrgPairing({
+      ticketingCreateOrgPairing({
         path: { event_id: eventId },
         body: {
           gate: code.gate,
@@ -240,7 +240,7 @@ export function createGateCode(
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
-    printixCreateOrgPairingResponseSchema
+    ticketingCreateOrgPairingResponseSchema
   );
 }
 
@@ -248,16 +248,16 @@ export function cancelGateCode(
   session: OrganiserSession,
   organisationId: string,
   pairingId: string
-): Promise<Outcome<PrintixPairingPublic>> {
+): Promise<Outcome<TicketingPairingPublic>> {
   return settle(
     session,
     "organiser-gate-code-cancel",
     () =>
-      printixRevokeOrgPairing({
+      ticketingRevokeOrgPairing({
         path: { pairing_id: pairingId },
         headers: organisationHeader(organisationId),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       }),
-    printixRevokeOrgPairingResponseSchema
+    ticketingRevokeOrgPairingResponseSchema
   );
 }

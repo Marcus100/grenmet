@@ -8,6 +8,8 @@ import {
   ENFORCED_APPS,
   generateNonce,
   NONCE_APPS,
+  noTransformCacheControl,
+  scriptNonceFromHeaders,
   sentryReporting,
 } from "./content-security-policy";
 
@@ -597,56 +599,68 @@ describe("uploaded images and presigned uploads (#1622)", () => {
 
 const NONCE_SCRIPT = /script-src ([^;]*)/u;
 
-describe("nonce apps (admin)", () => {
+describe("nonce apps (admin, account, auth)", () => {
   const scriptSources = (policy: string) =>
     NONCE_SCRIPT.exec(policy)?.[1]?.split(" ") ?? [];
 
-  it("lists admin in NONCE_APPS and sends no static CSP for it", () => {
-    expect([...NONCE_APPS]).toEqual(["admin"]);
-    expect(
-      contentSecurityPolicyHeaders({
-        app: "admin",
+  it("lists admin, account and auth in NONCE_APPS", () => {
+    expect([...NONCE_APPS].sort()).toEqual(["account", "admin", "auth"]);
+  });
+
+  it.each(["admin", "account", "auth"] as const)(
+    "%s gets no static CSP from next.config, only Reporting-Endpoints",
+    (app) => {
+      expect(
+        contentSecurityPolicyHeaders({
+          app,
+          dsn: DSN,
+          isProduction: true,
+        }).map((h) => h.key)
+      ).toEqual(["Reporting-Endpoints"]);
+    }
+  );
+
+  it.each(["admin", "account", "auth"] as const)(
+    "%s puts the nonce and strict-dynamic in script-src, never unsafe-inline",
+    (app) => {
+      const [enforcing, reportOnly] = contentSecurityPolicyNonceHeaders({
+        app,
         dsn: DSN,
         isProduction: true,
-      }).map((h) => h.key)
-    ).toEqual(["Reporting-Endpoints"]);
-  });
-
-  it("puts the nonce and strict-dynamic in script-src, never unsafe-inline", () => {
-    const [enforcing, reportOnly] = contentSecurityPolicyNonceHeaders({
-      app: "admin",
-      dsn: DSN,
-      isProduction: true,
-      nonce: "abc123==",
-    });
-    expect(enforcing?.key).toBe("Content-Security-Policy");
-    expect(reportOnly?.key).toBe("Content-Security-Policy-Report-Only");
-    for (const header of [enforcing, reportOnly]) {
-      const sources = scriptSources(header?.value ?? "");
-      expect(sources).toContain("'nonce-abc123=='");
-      expect(sources).toContain("'strict-dynamic'");
-      expect(sources).not.toContain("'unsafe-inline'");
-      expect(sources).not.toContain("'unsafe-eval'");
+        nonce: "abc123==",
+      });
+      expect(enforcing?.key).toBe("Content-Security-Policy");
+      expect(reportOnly?.key).toBe("Content-Security-Policy-Report-Only");
+      for (const header of [enforcing, reportOnly]) {
+        const sources = scriptSources(header?.value ?? "");
+        expect(sources).toContain("'nonce-abc123=='");
+        expect(sources).toContain("'strict-dynamic'");
+        expect(sources).not.toContain("'unsafe-inline'");
+        expect(sources).not.toContain("'unsafe-eval'");
+      }
+      expect(enforcing?.value).not.toContain("report-");
+      expect(reportOnly?.value).toContain("report-uri");
     }
-    expect(enforcing?.value).not.toContain("report-");
-    expect(reportOnly?.value).toContain("report-uri");
-  });
+  );
 
-  it("keeps style-src as before and emits nothing outside production", () => {
-    const [enforcing] = contentSecurityPolicyNonceHeaders({
-      app: "admin",
-      isProduction: true,
-      nonce: "n",
-    });
-    expect(enforcing?.value).toContain("style-src 'self' 'unsafe-inline'");
-    expect(
-      contentSecurityPolicyNonceHeaders({
-        app: "admin",
-        isProduction: false,
+  it.each(["admin", "account", "auth"] as const)(
+    "%s keeps style-src as before and emits nothing outside production",
+    (app) => {
+      const [enforcing] = contentSecurityPolicyNonceHeaders({
+        app,
+        isProduction: true,
         nonce: "n",
-      })
-    ).toEqual([]);
-  });
+      });
+      expect(enforcing?.value).toContain("style-src 'self' 'unsafe-inline'");
+      expect(
+        contentSecurityPolicyNonceHeaders({
+          app,
+          isProduction: false,
+          nonce: "n",
+        })
+      ).toEqual([]);
+    }
+  );
 
   it("sends only Report-Only, still nonced, for an app not in ENFORCED_APPS", () => {
     // The rollback path: removing admin from ENFORCED_APPS has this effect.
@@ -674,6 +688,71 @@ describe("nonce apps (admin)", () => {
   });
 });
 
+describe("noTransformCacheControl (Cloudflare rewrites, #2348)", () => {
+  it("adds no-transform to Next's dynamic page value when none is set", () => {
+    expect(noTransformCacheControl(null)).toBe(
+      "private, no-cache, no-store, max-age=0, must-revalidate, no-transform"
+    );
+    expect(noTransformCacheControl("  ")).toContain("no-transform");
+  });
+
+  it("keeps an existing value and appends no-transform once", () => {
+    expect(noTransformCacheControl("no-store")).toBe("no-store, no-transform");
+    expect(noTransformCacheControl("no-store, No-Transform")).toBe(
+      "no-store, No-Transform"
+    );
+  });
+});
+
+describe("scriptNonceFromHeaders", () => {
+  const nonceHeaders = (app: CspApp, nonce: string) =>
+    new Headers(
+      contentSecurityPolicyNonceHeaders({
+        app,
+        dsn: DSN,
+        isProduction: true,
+        nonce,
+      }).map(({ key, value }) => [key, value])
+    );
+
+  it.each(["admin", "account", "auth"] as const)(
+    "reads back the nonce the %s proxy forwards",
+    (app) => {
+      const nonce = generateNonce();
+      expect(scriptNonceFromHeaders(nonceHeaders(app, nonce))).toBe(nonce);
+    }
+  );
+
+  it("reads the Report-Only header on the rollback path", () => {
+    // cap is not enforced: its nonce headers are Report-Only only.
+    expect(scriptNonceFromHeaders(nonceHeaders("cap", "bjE="))).toBe("bjE=");
+  });
+
+  it("returns undefined without a policy or without a nonce", () => {
+    expect(scriptNonceFromHeaders(new Headers())).toBeUndefined();
+    expect(
+      scriptNonceFromHeaders(
+        new Headers({
+          "content-security-policy": buildContentSecurityPolicy({
+            app: "auth",
+          }),
+        })
+      )
+    ).toBeUndefined();
+  });
+
+  it("ignores a nonce outside script-src and a malformed one", () => {
+    expect(
+      scriptNonceFromHeaders(
+        new Headers({
+          "content-security-policy":
+            "style-src 'nonce-c3R5bGU='; script-src 'self' 'nonce-bad\"x'",
+        })
+      )
+    ).toBeUndefined();
+  });
+});
+
 describe("the enforcing apps send an enforcing policy", () => {
   // The enforcing header is the same policy with the reporting directives
   // removed; the Report-Only header keeps them, so each violation is reported
@@ -688,23 +767,38 @@ describe("the enforcing apps send an enforcing policy", () => {
     expect([...ENFORCED_APPS].sort()).toEqual(["account", "admin", "auth"]);
   });
 
+  it("enforces script-src without unsafe-inline on every enforced app", () => {
+    for (const app of ENFORCED_APPS) {
+      const enforcing = contentSecurityPolicyNonceHeaders({
+        app,
+        isProduction: true,
+        nonce: "n",
+      })[0];
+      expect(enforcing?.key).toBe("Content-Security-Policy");
+      expect(directivesOf(enforcing?.value ?? "")["script-src"]).not.toContain(
+        "'unsafe-inline'"
+      );
+    }
+  });
+
   it("sends an enforcing CSP and keeps Report-Only with reporting", () => {
-    const headers = contentSecurityPolicyHeaders({
+    const headers = contentSecurityPolicyNonceHeaders({
       app: "account",
       dsn: DSN,
       environment: "production",
       isProduction: true,
+      nonce: "n",
     });
     expect(headers.map((h) => h.key)).toEqual([
       "Content-Security-Policy",
       "Content-Security-Policy-Report-Only",
-      "Reporting-Endpoints",
     ]);
     const [enforcing, reportOnly] = headers;
     const policy = buildContentSecurityPolicy({
       app: "account",
       dsn: DSN,
       environment: "production",
+      nonce: "n",
     });
     expect(enforcing?.value).toBe(withoutReporting(policy));
     expect(enforcing?.value).not.toContain("report-");
@@ -713,46 +807,47 @@ describe("the enforcing apps send an enforcing policy", () => {
   });
 
   it("enforces the same directives as Report-Only, minus reporting", () => {
-    const headers = contentSecurityPolicyHeaders({
+    const headers = contentSecurityPolicyNonceHeaders({
       app: "account",
       dsn: DSN,
       environment: "production",
       isProduction: true,
+      nonce: "n",
     });
     expect(headers[0]?.value).toBe(withoutReporting(headers[1]?.value ?? ""));
   });
 
   it("still sends Sentry's ingest origin in connect-src when enforcing", () => {
-    const enforcing = contentSecurityPolicyHeaders({
+    const enforcing = contentSecurityPolicyNonceHeaders({
       app: "account",
       dsn: DSN,
       isProduction: true,
+      nonce: "n",
     })[0]?.value;
     expect(directivesOf(enforcing ?? "")["connect-src"]).toContain(
       "https://o1.ingest.sentry.io"
     );
   });
 
-  it("enforces and keeps Report-Only without a DSN, with no reporting", () => {
-    const headers = contentSecurityPolicyHeaders({
+  it("enforces without a DSN, with no reporting and no Report-Only copy", () => {
+    const headers = contentSecurityPolicyNonceHeaders({
       app: "account",
       isProduction: true,
+      nonce: "n",
     });
-    expect(headers.map((h) => h.key)).toEqual([
-      "Content-Security-Policy",
-      "Content-Security-Policy-Report-Only",
-    ]);
+    expect(headers.map((h) => h.key)).toEqual(["Content-Security-Policy"]);
     expect(headers[0]?.value).toBe(
-      buildContentSecurityPolicy({ app: "account" })
+      buildContentSecurityPolicy({ app: "account", nonce: "n" })
     );
   });
 
   it("does not enforce outside production", () => {
     expect(
-      contentSecurityPolicyHeaders({
+      contentSecurityPolicyNonceHeaders({
         app: "account",
         dsn: DSN,
         isProduction: false,
+        nonce: "n",
       })
     ).toEqual([]);
   });
@@ -772,16 +867,16 @@ describe("account and auth enforce the same policy as their Report-Only header",
   it.each(["account", "auth"] as const)(
     "%s sends an enforcing CSP first, then Report-Only with reporting",
     (app) => {
-      const headers = contentSecurityPolicyHeaders({
+      const headers = contentSecurityPolicyNonceHeaders({
         app,
         dsn: DSN,
         environment: "production",
         isProduction: true,
+        nonce: "n",
       });
       expect(headers.map((h) => h.key)).toEqual([
         "Content-Security-Policy",
         "Content-Security-Policy-Report-Only",
-        "Reporting-Endpoints",
       ]);
       const [enforcing, reportOnly] = headers;
       expect(enforcing?.value).toBe(
@@ -790,12 +885,18 @@ describe("account and auth enforce the same policy as their Report-Only header",
             app,
             dsn: DSN,
             environment: "production",
+            nonce: "n",
           })
         )
       );
       expect(enforcing?.value).not.toContain("report-");
       expect(reportOnly?.value).toBe(
-        buildContentSecurityPolicy({ app, dsn: DSN, environment: "production" })
+        buildContentSecurityPolicy({
+          app,
+          dsn: DSN,
+          environment: "production",
+          nonce: "n",
+        })
       );
     }
   );
@@ -804,10 +905,11 @@ describe("account and auth enforce the same policy as their Report-Only header",
     "%s enforces with no unsafe-eval and no wildcard source",
     (app) => {
       const enforcing =
-        contentSecurityPolicyHeaders({
+        contentSecurityPolicyNonceHeaders({
           app,
           dsn: DSN,
           isProduction: true,
+          nonce: "n",
         })[0]?.value ?? "";
       expect(enforcing).not.toContain("unsafe-eval");
       expect(enforcing).not.toMatch(WILDCARD_SOURCE);
@@ -821,6 +923,14 @@ describe("account and auth enforce the same policy as their Report-Only header",
       expect(
         contentSecurityPolicyHeaders({ app, dsn: DSN, isProduction: false })
       ).toEqual([]);
+      expect(
+        contentSecurityPolicyNonceHeaders({
+          app,
+          dsn: DSN,
+          isProduction: false,
+          nonce: "n",
+        })
+      ).toEqual([]);
     }
   );
 });
@@ -828,8 +938,12 @@ describe("account and auth enforce the same policy as their Report-Only header",
 describe("enforced account and auth directives", () => {
   const enforcing = (app: "account" | "auth") =>
     directivesOf(
-      contentSecurityPolicyHeaders({ app, dsn: DSN, isProduction: true })[0]
-        ?.value ?? ""
+      contentSecurityPolicyNonceHeaders({
+        app,
+        dsn: DSN,
+        isProduction: true,
+        nonce: "n",
+      })[0]?.value ?? ""
     );
 
   it.each(["account", "auth"] as const)(
@@ -884,14 +998,21 @@ describe("the other apps stay Report-Only", () => {
 // 'unsafe-eval', Gravatar or data: fonts. These tests keep it that way.
 describe("#2163 violations stay fixed without loosening the policy", () => {
   function everyPolicy(app: CspApp): string[] {
-    return contentSecurityPolicyHeaders({
+    const options = {
       app,
       dsn: DSN,
       environment: "production",
       isProduction: true,
-    })
+    };
+    // Nonce apps get their policy from the proxy, not from next.config.
+    const headers = NONCE_APPS.has(app)
+      ? contentSecurityPolicyNonceHeaders({ ...options, nonce: "n" })
+      : contentSecurityPolicyHeaders(options);
+    const policies = headers
       .filter((header) => header.key.startsWith("Content-Security-Policy"))
       .map((header) => header.value);
+    expect(policies.length).toBeGreaterThan(0);
+    return policies;
   }
 
   it.each(CSP_APPS)("%s never allows unsafe-eval in any header", (app) => {

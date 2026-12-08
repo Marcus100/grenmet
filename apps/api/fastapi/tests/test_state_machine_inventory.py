@@ -112,7 +112,7 @@ INVENTORY: dict[str, Decision] = {
     "src/cap/models.py:CapWebhook.status": _CAP_SWITCH,
     "src/cap/models.py:CapMqttBroker.status": _CAP_SWITCH,
     "src/cap/models.py:CapFeedImport.status": _CAP_SWITCH,
-    "src/cap/models.py:CapJobEvent.status": _table("src/worker/dispatch.py"),
+    "src/cap/models.py:CapJobEvent.status": _table("src/cap/publish/dispatch.py"),
     "src/cap/models.py:CapHazardProfile.state": _table("src/cap/transitions.py"),
     "src/content_distribution/models.py:ContentDelivery.status": _in_place(
         "pending to scheduled, then posted, skipped, dry-run sent or dead; checked "
@@ -133,8 +133,12 @@ INVENTORY: dict[str, Decision] = {
     ),
     "src/events/models.py:Order.status": _EVENTS,
     "src/events/models.py:Ticket.status": _EVENTS,
-    "src/printix/models.py:PrintixEvent.status": _table("src/printix/transitions.py"),
-    "src/printix/models.py:PrintixTicket.status": _table("src/printix/transitions.py"),
+    "src/ticketing/models.py:TicketingEvent.status": _table(
+        "src/ticketing/transitions.py"
+    ),
+    "src/ticketing/models.py:TicketingTicket.status": _table(
+        "src/ticketing/transitions.py"
+    ),
     "src/incidents/models.py:Incident.status": _table("src/incidents/transitions.py"),
     "src/cases/models.py:Case.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseAction.status": _table("src/cases/transitions.py"),
@@ -146,9 +150,9 @@ INVENTORY: dict[str, Decision] = {
     "src/hr/dailystatus/models.py:StatusReport.status": _HR_REQUEST,
     "src/hr/exchange/models.py:ShiftSwapRequest.status": _HR_REQUEST,
     "src/hr/leave/models.py:LeaveRequest.status": _HR_REQUEST,
-    "src/hr/models.py:EmploymentRecord.status": _switch(
+    "src/staff/models.py:EmploymentRecord.status": _switch(
         "HR sets active, inactive or terminated in any order; "
-        "hr/employment_status.py makes the change and ends the roles with it "
+        "baseline/employment_status.py makes the change and ends the roles with it "
         "(hr/service.py then re-applies the same value with the rest of the form)"
     ),
     "src/hr/parking/models.py:ParkingPermit.status": _HR_REQUEST,
@@ -257,7 +261,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/eregister/publisher.py": "send lifecycle (IN_PLACE)",
     "src/eregister/sends.py": "send lifecycle (IN_PLACE)",
     "src/events/service/moderation.py": "report and suggestion labels (SWITCH)",
-    "src/hr/employment_status.py": "changes employment status and ends roles (SWITCH)",
+    "src/baseline/employment_status.py": "changes employment status and ends roles (SWITCH)",
     "src/hr/leave/service.py": (
         "legacy leave decision for requests that have no workflow instance; "
         "checked in place, kept until those requests are gone"

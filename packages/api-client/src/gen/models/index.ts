@@ -1515,8 +1515,8 @@ export type { BinaryFile } from "./BinaryFile.js";
 export type { BodyAuthLoginAccessToken } from "./BodyAuthLoginAccessToken.js";
 export type { BodyHrImportTerminalPunches } from "./BodyHrImportTerminalPunches.js";
 export type { BodyHrUploadDocument } from "./BodyHrUploadDocument.js";
-export type { BodyPrintixImportOrgTickets } from "./BodyPrintixImportOrgTickets.js";
-export type { BodyPrintixImportTickets } from "./BodyPrintixImportTickets.js";
+export type { BodyTicketingImportOrgTickets } from "./BodyTicketingImportOrgTickets.js";
+export type { BodyTicketingImportTickets } from "./BodyTicketingImportTickets.js";
 export type { BookingAddOnLine } from "./BookingAddOnLine.js";
 export type { BookingAgenda } from "./BookingAgenda.js";
 export type { BookingAgendaDay } from "./BookingAgendaDay.js";
@@ -3733,6 +3733,8 @@ export { challengeStatus } from "./ChallengeStatus.js";
 export type { CheckInCreate } from "./CheckInCreate.js";
 export type { CheckInPublic } from "./CheckInPublic.js";
 export type { CheckoutSessionPublic } from "./CheckoutSessionPublic.js";
+export type { ClientErrorApp } from "./ClientErrorApp.js";
+export { clientErrorApp } from "./ClientErrorApp.js";
 export type { ClientErrorReport } from "./ClientErrorReport.js";
 export type { ClockPunchApprove } from "./ClockPunchApprove.js";
 export type { ClockPunchApproveBody } from "./ClockPunchApproveBody.js";
@@ -10303,477 +10305,6 @@ export type { PricePublic } from "./PricePublic.js";
 export type { PrincipalPhase } from "./PrincipalPhase.js";
 export type { PrincipalPhasePropertiesPhaseEnum } from "./PrincipalPhasePropertiesPhaseEnum.js";
 export { principalPhasePropertiesPhaseEnum } from "./PrincipalPhasePropertiesPhaseEnum.js";
-export type { PrintixAccess } from "./PrintixAccess.js";
-export { printixAccess } from "./PrintixAccess.js";
-export type {
-  PrintixAddMemberBody,
-  PrintixAddMemberOptions,
-  PrintixAddMemberPath,
-  PrintixAddMemberResponse,
-  PrintixAddMemberResponses,
-  PrintixAddMemberStatus201,
-  PrintixAddMemberStatus401,
-  PrintixAddMemberStatus403,
-  PrintixAddMemberStatus404,
-  PrintixAddMemberStatus409,
-  PrintixAddMemberStatus422,
-} from "./PrintixAddMember.js";
-export type {
-  PrintixAdmitTicketBody,
-  PrintixAdmitTicketOptions,
-  PrintixAdmitTicketResponse,
-  PrintixAdmitTicketResponses,
-  PrintixAdmitTicketStatus200,
-  PrintixAdmitTicketStatus401,
-  PrintixAdmitTicketStatus403,
-  PrintixAdmitTicketStatus422,
-  PrintixAdmitTicketStatus429,
-} from "./PrintixAdmitTicket.js";
-export type { PrintixArrivalBucket } from "./PrintixArrivalBucket.js";
-export type { PrintixBusyPeriod } from "./PrintixBusyPeriod.js";
-export type {
-  PrintixCloseEventOptions,
-  PrintixCloseEventPath,
-  PrintixCloseEventResponse,
-  PrintixCloseEventResponses,
-  PrintixCloseEventStatus200,
-  PrintixCloseEventStatus401,
-  PrintixCloseEventStatus403,
-  PrintixCloseEventStatus404,
-  PrintixCloseEventStatus422,
-} from "./PrintixCloseEvent.js";
-export type {
-  PrintixCloseOrgEventHeaders,
-  PrintixCloseOrgEventOptions,
-  PrintixCloseOrgEventPath,
-  PrintixCloseOrgEventResponse,
-  PrintixCloseOrgEventResponses,
-  PrintixCloseOrgEventStatus200,
-  PrintixCloseOrgEventStatus400,
-  PrintixCloseOrgEventStatus401,
-  PrintixCloseOrgEventStatus403,
-  PrintixCloseOrgEventStatus404,
-  PrintixCloseOrgEventStatus422,
-} from "./PrintixCloseOrgEvent.js";
-export type {
-  PrintixCreateEventBody,
-  PrintixCreateEventOptions,
-  PrintixCreateEventResponse,
-  PrintixCreateEventResponses,
-  PrintixCreateEventStatus201,
-  PrintixCreateEventStatus401,
-  PrintixCreateEventStatus403,
-  PrintixCreateEventStatus422,
-} from "./PrintixCreateEvent.js";
-export type {
-  PrintixCreateOrgEventBody,
-  PrintixCreateOrgEventHeaders,
-  PrintixCreateOrgEventOptions,
-  PrintixCreateOrgEventResponse,
-  PrintixCreateOrgEventResponses,
-  PrintixCreateOrgEventStatus201,
-  PrintixCreateOrgEventStatus400,
-  PrintixCreateOrgEventStatus401,
-  PrintixCreateOrgEventStatus403,
-  PrintixCreateOrgEventStatus422,
-} from "./PrintixCreateOrgEvent.js";
-export type {
-  PrintixCreateOrgPairingBody,
-  PrintixCreateOrgPairingHeaders,
-  PrintixCreateOrgPairingOptions,
-  PrintixCreateOrgPairingPath,
-  PrintixCreateOrgPairingResponse,
-  PrintixCreateOrgPairingResponses,
-  PrintixCreateOrgPairingStatus201,
-  PrintixCreateOrgPairingStatus400,
-  PrintixCreateOrgPairingStatus401,
-  PrintixCreateOrgPairingStatus403,
-  PrintixCreateOrgPairingStatus404,
-  PrintixCreateOrgPairingStatus409,
-  PrintixCreateOrgPairingStatus422,
-} from "./PrintixCreateOrgPairing.js";
-export type {
-  PrintixCreatePairingBody,
-  PrintixCreatePairingOptions,
-  PrintixCreatePairingPath,
-  PrintixCreatePairingResponse,
-  PrintixCreatePairingResponses,
-  PrintixCreatePairingStatus201,
-  PrintixCreatePairingStatus401,
-  PrintixCreatePairingStatus403,
-  PrintixCreatePairingStatus404,
-  PrintixCreatePairingStatus409,
-  PrintixCreatePairingStatus422,
-} from "./PrintixCreatePairing.js";
-export type { PrintixEventAnalytics } from "./PrintixEventAnalytics.js";
-export type { PrintixEventCreate } from "./PrintixEventCreate.js";
-export type { PrintixEventOrganisationUpdate } from "./PrintixEventOrganisationUpdate.js";
-export type { PrintixEventPage } from "./PrintixEventPage.js";
-export type { PrintixEventPublic } from "./PrintixEventPublic.js";
-export type { PrintixEventStatus } from "./PrintixEventStatus.js";
-export { printixEventStatus } from "./PrintixEventStatus.js";
-export type {
-  PrintixEventSummary,
-  PrintixEventSummaryOptions,
-  PrintixEventSummaryPath,
-  PrintixEventSummaryResponse,
-  PrintixEventSummaryResponses,
-  PrintixEventSummaryStatus200,
-  PrintixEventSummaryStatus401,
-  PrintixEventSummaryStatus403,
-  PrintixEventSummaryStatus404,
-  PrintixEventSummaryStatus422,
-} from "./PrintixEventSummary.js";
-export type {
-  PrintixExportOrgScansHeaders,
-  PrintixExportOrgScansOptions,
-  PrintixExportOrgScansPath,
-  PrintixExportOrgScansResponse,
-  PrintixExportOrgScansResponses,
-  PrintixExportOrgScansStatus200,
-  PrintixExportOrgScansStatus400,
-  PrintixExportOrgScansStatus401,
-  PrintixExportOrgScansStatus403,
-  PrintixExportOrgScansStatus404,
-  PrintixExportOrgScansStatus413,
-  PrintixExportOrgScansStatus422,
-} from "./PrintixExportOrgScans.js";
-export type { PrintixGateAnalytics } from "./PrintixGateAnalytics.js";
-export type { PrintixGateCount } from "./PrintixGateCount.js";
-export type { PrintixGatePhone } from "./PrintixGatePhone.js";
-export type { PrintixImportIssue } from "./PrintixImportIssue.js";
-export type {
-  PrintixImportOrgTicketsBody,
-  PrintixImportOrgTicketsHeaders,
-  PrintixImportOrgTicketsOptions,
-  PrintixImportOrgTicketsPath,
-  PrintixImportOrgTicketsQuery,
-  PrintixImportOrgTicketsResponse,
-  PrintixImportOrgTicketsResponses,
-  PrintixImportOrgTicketsStatus200,
-  PrintixImportOrgTicketsStatus400,
-  PrintixImportOrgTicketsStatus401,
-  PrintixImportOrgTicketsStatus403,
-  PrintixImportOrgTicketsStatus404,
-  PrintixImportOrgTicketsStatus409,
-  PrintixImportOrgTicketsStatus413,
-  PrintixImportOrgTicketsStatus422,
-} from "./PrintixImportOrgTickets.js";
-export type { PrintixImportReport } from "./PrintixImportReport.js";
-export type {
-  PrintixImportTicketsBody,
-  PrintixImportTicketsOptions,
-  PrintixImportTicketsPath,
-  PrintixImportTicketsQuery,
-  PrintixImportTicketsResponse,
-  PrintixImportTicketsResponses,
-  PrintixImportTicketsStatus200,
-  PrintixImportTicketsStatus401,
-  PrintixImportTicketsStatus403,
-  PrintixImportTicketsStatus404,
-  PrintixImportTicketsStatus409,
-  PrintixImportTicketsStatus413,
-  PrintixImportTicketsStatus422,
-} from "./PrintixImportTickets.js";
-export type {
-  PrintixListEventsOptions,
-  PrintixListEventsQuery,
-  PrintixListEventsResponse,
-  PrintixListEventsResponses,
-  PrintixListEventsStatus200,
-  PrintixListEventsStatus401,
-  PrintixListEventsStatus403,
-  PrintixListEventsStatus422,
-} from "./PrintixListEvents.js";
-export type {
-  PrintixListMemberAccessOptions,
-  PrintixListMemberAccessPath,
-  PrintixListMemberAccessQuery,
-  PrintixListMemberAccessResponse,
-  PrintixListMemberAccessResponses,
-  PrintixListMemberAccessStatus200,
-  PrintixListMemberAccessStatus401,
-  PrintixListMemberAccessStatus403,
-  PrintixListMemberAccessStatus404,
-  PrintixListMemberAccessStatus422,
-} from "./PrintixListMemberAccess.js";
-export type {
-  PrintixListMyOrganiserOrganisationsOptions,
-  PrintixListMyOrganiserOrganisationsResponse,
-  PrintixListMyOrganiserOrganisationsResponses,
-  PrintixListMyOrganiserOrganisationsStatus200,
-  PrintixListMyOrganiserOrganisationsStatus401,
-  PrintixListMyOrganiserOrganisationsStatus403,
-  PrintixListMyOrganiserOrganisationsStatus422,
-} from "./PrintixListMyOrganiserOrganisations.js";
-export type {
-  PrintixListOrgEventsHeaders,
-  PrintixListOrgEventsOptions,
-  PrintixListOrgEventsQuery,
-  PrintixListOrgEventsResponse,
-  PrintixListOrgEventsResponses,
-  PrintixListOrgEventsStatus200,
-  PrintixListOrgEventsStatus400,
-  PrintixListOrgEventsStatus401,
-  PrintixListOrgEventsStatus403,
-  PrintixListOrgEventsStatus422,
-} from "./PrintixListOrgEvents.js";
-export type {
-  PrintixListOrgPairingsHeaders,
-  PrintixListOrgPairingsOptions,
-  PrintixListOrgPairingsPath,
-  PrintixListOrgPairingsResponse,
-  PrintixListOrgPairingsResponses,
-  PrintixListOrgPairingsStatus200,
-  PrintixListOrgPairingsStatus400,
-  PrintixListOrgPairingsStatus401,
-  PrintixListOrgPairingsStatus403,
-  PrintixListOrgPairingsStatus404,
-  PrintixListOrgPairingsStatus422,
-} from "./PrintixListOrgPairings.js";
-export type {
-  PrintixListOrgScansHeaders,
-  PrintixListOrgScansOptions,
-  PrintixListOrgScansPath,
-  PrintixListOrgScansQuery,
-  PrintixListOrgScansResponse,
-  PrintixListOrgScansResponses,
-  PrintixListOrgScansStatus200,
-  PrintixListOrgScansStatus400,
-  PrintixListOrgScansStatus401,
-  PrintixListOrgScansStatus403,
-  PrintixListOrgScansStatus404,
-  PrintixListOrgScansStatus422,
-} from "./PrintixListOrgScans.js";
-export type {
-  PrintixListOrgTicketsHeaders,
-  PrintixListOrgTicketsOptions,
-  PrintixListOrgTicketsPath,
-  PrintixListOrgTicketsQuery,
-  PrintixListOrgTicketsResponse,
-  PrintixListOrgTicketsResponses,
-  PrintixListOrgTicketsStatus200,
-  PrintixListOrgTicketsStatus400,
-  PrintixListOrgTicketsStatus401,
-  PrintixListOrgTicketsStatus403,
-  PrintixListOrgTicketsStatus404,
-  PrintixListOrgTicketsStatus422,
-} from "./PrintixListOrgTickets.js";
-export type {
-  PrintixListPairingsOptions,
-  PrintixListPairingsPath,
-  PrintixListPairingsResponse,
-  PrintixListPairingsResponses,
-  PrintixListPairingsStatus200,
-  PrintixListPairingsStatus401,
-  PrintixListPairingsStatus403,
-  PrintixListPairingsStatus404,
-  PrintixListPairingsStatus422,
-} from "./PrintixListPairings.js";
-export type {
-  PrintixListTicketsOptions,
-  PrintixListTicketsPath,
-  PrintixListTicketsQuery,
-  PrintixListTicketsResponse,
-  PrintixListTicketsResponses,
-  PrintixListTicketsStatus200,
-  PrintixListTicketsStatus401,
-  PrintixListTicketsStatus403,
-  PrintixListTicketsStatus404,
-  PrintixListTicketsStatus422,
-} from "./PrintixListTickets.js";
-export type { PrintixMemberAccess } from "./PrintixMemberAccess.js";
-export type { PrintixMemberAccessPage } from "./PrintixMemberAccessPage.js";
-export type { PrintixMemberAccessUpdate } from "./PrintixMemberAccessUpdate.js";
-export type { PrintixMemberAdd } from "./PrintixMemberAdd.js";
-export type { PrintixOfflineAdmission } from "./PrintixOfflineAdmission.js";
-export type { PrintixOfflineAdmissionResult } from "./PrintixOfflineAdmissionResult.js";
-export type {
-  PrintixOfflineAdmissionsBody,
-  PrintixOfflineAdmissionsOptions,
-  PrintixOfflineAdmissionsResponse,
-  PrintixOfflineAdmissionsResponses,
-  PrintixOfflineAdmissionsStatus200,
-  PrintixOfflineAdmissionsStatus401,
-  PrintixOfflineAdmissionsStatus403,
-  PrintixOfflineAdmissionsStatus409,
-  PrintixOfflineAdmissionsStatus422,
-  PrintixOfflineAdmissionsStatus429,
-} from "./PrintixOfflineAdmissions.js";
-export type { PrintixOfflineAnalytics } from "./PrintixOfflineAnalytics.js";
-export type { PrintixOfflineList } from "./PrintixOfflineList.js";
-export type { PrintixOfflineSyncRequest } from "./PrintixOfflineSyncRequest.js";
-export type { PrintixOfflineSyncResult } from "./PrintixOfflineSyncResult.js";
-export type { PrintixOfflineTicket } from "./PrintixOfflineTicket.js";
-export type { PrintixOfflineTicketState } from "./PrintixOfflineTicketState.js";
-export { printixOfflineTicketState } from "./PrintixOfflineTicketState.js";
-export type {
-  PrintixOfflineTicketsOptions,
-  PrintixOfflineTicketsResponse,
-  PrintixOfflineTicketsResponses,
-  PrintixOfflineTicketsStatus200,
-  PrintixOfflineTicketsStatus401,
-  PrintixOfflineTicketsStatus403,
-  PrintixOfflineTicketsStatus409,
-  PrintixOfflineTicketsStatus422,
-  PrintixOfflineTicketsStatus429,
-} from "./PrintixOfflineTickets.js";
-export type { PrintixOfflineUnavailableBody } from "./PrintixOfflineUnavailableBody.js";
-export type { PrintixOrganiserOrganisation } from "./PrintixOrganiserOrganisation.js";
-export type {
-  PrintixOrgEventAnalyticsHeaders,
-  PrintixOrgEventAnalyticsOptions,
-  PrintixOrgEventAnalyticsPath,
-  PrintixOrgEventAnalyticsResponse,
-  PrintixOrgEventAnalyticsResponses,
-  PrintixOrgEventAnalyticsStatus200,
-  PrintixOrgEventAnalyticsStatus400,
-  PrintixOrgEventAnalyticsStatus401,
-  PrintixOrgEventAnalyticsStatus403,
-  PrintixOrgEventAnalyticsStatus404,
-  PrintixOrgEventAnalyticsStatus422,
-} from "./PrintixOrgEventAnalytics.js";
-export type { PrintixOrgEventCreate } from "./PrintixOrgEventCreate.js";
-export type {
-  PrintixOrgEventSummaryHeaders,
-  PrintixOrgEventSummaryOptions,
-  PrintixOrgEventSummaryPath,
-  PrintixOrgEventSummaryResponse,
-  PrintixOrgEventSummaryResponses,
-  PrintixOrgEventSummaryStatus200,
-  PrintixOrgEventSummaryStatus400,
-  PrintixOrgEventSummaryStatus401,
-  PrintixOrgEventSummaryStatus403,
-  PrintixOrgEventSummaryStatus404,
-  PrintixOrgEventSummaryStatus422,
-} from "./PrintixOrgEventSummary.js";
-export type { PrintixPairingCreate } from "./PrintixPairingCreate.js";
-export type { PrintixPairingCreated } from "./PrintixPairingCreated.js";
-export type { PrintixPairingPublic } from "./PrintixPairingPublic.js";
-export type {
-  PrintixPairingSummaryOptions,
-  PrintixPairingSummaryResponse,
-  PrintixPairingSummaryResponses,
-  PrintixPairingSummaryStatus200,
-  PrintixPairingSummaryStatus401,
-  PrintixPairingSummaryStatus403,
-  PrintixPairingSummaryStatus422,
-  PrintixPairingSummaryStatus429,
-} from "./PrintixPairingSummary.js";
-export type { PrintixRefusalCount } from "./PrintixRefusalCount.js";
-export type { PrintixRefusalCountPropertiesReasonEnum } from "./PrintixRefusalCountPropertiesReasonEnum.js";
-export { printixRefusalCountPropertiesReasonEnum } from "./PrintixRefusalCountPropertiesReasonEnum.js";
-export type {
-  PrintixRevokeOrgPairingHeaders,
-  PrintixRevokeOrgPairingOptions,
-  PrintixRevokeOrgPairingPath,
-  PrintixRevokeOrgPairingResponse,
-  PrintixRevokeOrgPairingResponses,
-  PrintixRevokeOrgPairingStatus200,
-  PrintixRevokeOrgPairingStatus400,
-  PrintixRevokeOrgPairingStatus401,
-  PrintixRevokeOrgPairingStatus403,
-  PrintixRevokeOrgPairingStatus404,
-  PrintixRevokeOrgPairingStatus422,
-} from "./PrintixRevokeOrgPairing.js";
-export type {
-  PrintixRevokePairingOptions,
-  PrintixRevokePairingPath,
-  PrintixRevokePairingResponse,
-  PrintixRevokePairingResponses,
-  PrintixRevokePairingStatus200,
-  PrintixRevokePairingStatus401,
-  PrintixRevokePairingStatus403,
-  PrintixRevokePairingStatus404,
-  PrintixRevokePairingStatus422,
-} from "./PrintixRevokePairing.js";
-export type { PrintixScanItem } from "./PrintixScanItem.js";
-export type { PrintixScanOutcome } from "./PrintixScanOutcome.js";
-export { printixScanOutcome } from "./PrintixScanOutcome.js";
-export type { PrintixScanPage } from "./PrintixScanPage.js";
-export type { PrintixScanRequest } from "./PrintixScanRequest.js";
-export type { PrintixScanResult } from "./PrintixScanResult.js";
-export type {
-  PrintixSetEventOrganisationBody,
-  PrintixSetEventOrganisationOptions,
-  PrintixSetEventOrganisationPath,
-  PrintixSetEventOrganisationResponse,
-  PrintixSetEventOrganisationResponses,
-  PrintixSetEventOrganisationStatus200,
-  PrintixSetEventOrganisationStatus401,
-  PrintixSetEventOrganisationStatus403,
-  PrintixSetEventOrganisationStatus404,
-  PrintixSetEventOrganisationStatus422,
-} from "./PrintixSetEventOrganisation.js";
-export type {
-  PrintixSetMemberAccessBody,
-  PrintixSetMemberAccessOptions,
-  PrintixSetMemberAccessPath,
-  PrintixSetMemberAccessResponse,
-  PrintixSetMemberAccessResponses,
-  PrintixSetMemberAccessStatus200,
-  PrintixSetMemberAccessStatus401,
-  PrintixSetMemberAccessStatus403,
-  PrintixSetMemberAccessStatus404,
-  PrintixSetMemberAccessStatus409,
-  PrintixSetMemberAccessStatus422,
-} from "./PrintixSetMemberAccess.js";
-export type { PrintixTicketPage } from "./PrintixTicketPage.js";
-export type { PrintixTicketPublic } from "./PrintixTicketPublic.js";
-export type { PrintixTicketStatus } from "./PrintixTicketStatus.js";
-export { printixTicketStatus } from "./PrintixTicketStatus.js";
-export type {
-  PrintixUnvoidOrgTicketHeaders,
-  PrintixUnvoidOrgTicketOptions,
-  PrintixUnvoidOrgTicketPath,
-  PrintixUnvoidOrgTicketResponse,
-  PrintixUnvoidOrgTicketResponses,
-  PrintixUnvoidOrgTicketStatus200,
-  PrintixUnvoidOrgTicketStatus400,
-  PrintixUnvoidOrgTicketStatus401,
-  PrintixUnvoidOrgTicketStatus403,
-  PrintixUnvoidOrgTicketStatus404,
-  PrintixUnvoidOrgTicketStatus409,
-  PrintixUnvoidOrgTicketStatus422,
-} from "./PrintixUnvoidOrgTicket.js";
-export type {
-  PrintixUnvoidTicketOptions,
-  PrintixUnvoidTicketPath,
-  PrintixUnvoidTicketResponse,
-  PrintixUnvoidTicketResponses,
-  PrintixUnvoidTicketStatus200,
-  PrintixUnvoidTicketStatus401,
-  PrintixUnvoidTicketStatus403,
-  PrintixUnvoidTicketStatus404,
-  PrintixUnvoidTicketStatus409,
-  PrintixUnvoidTicketStatus422,
-} from "./PrintixUnvoidTicket.js";
-export type {
-  PrintixVoidOrgTicketHeaders,
-  PrintixVoidOrgTicketOptions,
-  PrintixVoidOrgTicketPath,
-  PrintixVoidOrgTicketResponse,
-  PrintixVoidOrgTicketResponses,
-  PrintixVoidOrgTicketStatus200,
-  PrintixVoidOrgTicketStatus400,
-  PrintixVoidOrgTicketStatus401,
-  PrintixVoidOrgTicketStatus403,
-  PrintixVoidOrgTicketStatus404,
-  PrintixVoidOrgTicketStatus409,
-  PrintixVoidOrgTicketStatus422,
-} from "./PrintixVoidOrgTicket.js";
-export type {
-  PrintixVoidTicketOptions,
-  PrintixVoidTicketPath,
-  PrintixVoidTicketResponse,
-  PrintixVoidTicketResponses,
-  PrintixVoidTicketStatus200,
-  PrintixVoidTicketStatus401,
-  PrintixVoidTicketStatus403,
-  PrintixVoidTicketStatus404,
-  PrintixVoidTicketStatus409,
-  PrintixVoidTicketStatus422,
-} from "./PrintixVoidTicket.js";
 export type { ProbeReport } from "./ProbeReport.js";
 export type { ProductAccessCurrent } from "./ProductAccessCurrent.js";
 export type { ProductAccessInput } from "./ProductAccessInput.js";
@@ -12270,6 +11801,477 @@ export type { ThreadDetailPropertiesKindEnum } from "./ThreadDetailPropertiesKin
 export { threadDetailPropertiesKindEnum } from "./ThreadDetailPropertiesKindEnum.js";
 export type { ThreadSummary } from "./ThreadSummary.js";
 export type { TicketDetail } from "./TicketDetail.js";
+export type { TicketingAccess } from "./TicketingAccess.js";
+export { ticketingAccess } from "./TicketingAccess.js";
+export type {
+  TicketingAddMemberBody,
+  TicketingAddMemberOptions,
+  TicketingAddMemberPath,
+  TicketingAddMemberResponse,
+  TicketingAddMemberResponses,
+  TicketingAddMemberStatus201,
+  TicketingAddMemberStatus401,
+  TicketingAddMemberStatus403,
+  TicketingAddMemberStatus404,
+  TicketingAddMemberStatus409,
+  TicketingAddMemberStatus422,
+} from "./TicketingAddMember.js";
+export type {
+  TicketingAdmitTicketBody,
+  TicketingAdmitTicketOptions,
+  TicketingAdmitTicketResponse,
+  TicketingAdmitTicketResponses,
+  TicketingAdmitTicketStatus200,
+  TicketingAdmitTicketStatus401,
+  TicketingAdmitTicketStatus403,
+  TicketingAdmitTicketStatus422,
+  TicketingAdmitTicketStatus429,
+} from "./TicketingAdmitTicket.js";
+export type { TicketingArrivalBucket } from "./TicketingArrivalBucket.js";
+export type { TicketingBusyPeriod } from "./TicketingBusyPeriod.js";
+export type {
+  TicketingCloseEventOptions,
+  TicketingCloseEventPath,
+  TicketingCloseEventResponse,
+  TicketingCloseEventResponses,
+  TicketingCloseEventStatus200,
+  TicketingCloseEventStatus401,
+  TicketingCloseEventStatus403,
+  TicketingCloseEventStatus404,
+  TicketingCloseEventStatus422,
+} from "./TicketingCloseEvent.js";
+export type {
+  TicketingCloseOrgEventHeaders,
+  TicketingCloseOrgEventOptions,
+  TicketingCloseOrgEventPath,
+  TicketingCloseOrgEventResponse,
+  TicketingCloseOrgEventResponses,
+  TicketingCloseOrgEventStatus200,
+  TicketingCloseOrgEventStatus400,
+  TicketingCloseOrgEventStatus401,
+  TicketingCloseOrgEventStatus403,
+  TicketingCloseOrgEventStatus404,
+  TicketingCloseOrgEventStatus422,
+} from "./TicketingCloseOrgEvent.js";
+export type {
+  TicketingCreateEventBody,
+  TicketingCreateEventOptions,
+  TicketingCreateEventResponse,
+  TicketingCreateEventResponses,
+  TicketingCreateEventStatus201,
+  TicketingCreateEventStatus401,
+  TicketingCreateEventStatus403,
+  TicketingCreateEventStatus422,
+} from "./TicketingCreateEvent.js";
+export type {
+  TicketingCreateOrgEventBody,
+  TicketingCreateOrgEventHeaders,
+  TicketingCreateOrgEventOptions,
+  TicketingCreateOrgEventResponse,
+  TicketingCreateOrgEventResponses,
+  TicketingCreateOrgEventStatus201,
+  TicketingCreateOrgEventStatus400,
+  TicketingCreateOrgEventStatus401,
+  TicketingCreateOrgEventStatus403,
+  TicketingCreateOrgEventStatus422,
+} from "./TicketingCreateOrgEvent.js";
+export type {
+  TicketingCreateOrgPairingBody,
+  TicketingCreateOrgPairingHeaders,
+  TicketingCreateOrgPairingOptions,
+  TicketingCreateOrgPairingPath,
+  TicketingCreateOrgPairingResponse,
+  TicketingCreateOrgPairingResponses,
+  TicketingCreateOrgPairingStatus201,
+  TicketingCreateOrgPairingStatus400,
+  TicketingCreateOrgPairingStatus401,
+  TicketingCreateOrgPairingStatus403,
+  TicketingCreateOrgPairingStatus404,
+  TicketingCreateOrgPairingStatus409,
+  TicketingCreateOrgPairingStatus422,
+} from "./TicketingCreateOrgPairing.js";
+export type {
+  TicketingCreatePairingBody,
+  TicketingCreatePairingOptions,
+  TicketingCreatePairingPath,
+  TicketingCreatePairingResponse,
+  TicketingCreatePairingResponses,
+  TicketingCreatePairingStatus201,
+  TicketingCreatePairingStatus401,
+  TicketingCreatePairingStatus403,
+  TicketingCreatePairingStatus404,
+  TicketingCreatePairingStatus409,
+  TicketingCreatePairingStatus422,
+} from "./TicketingCreatePairing.js";
+export type { TicketingEventAnalytics } from "./TicketingEventAnalytics.js";
+export type { TicketingEventCreate } from "./TicketingEventCreate.js";
+export type { TicketingEventOrganisationUpdate } from "./TicketingEventOrganisationUpdate.js";
+export type { TicketingEventPage } from "./TicketingEventPage.js";
+export type { TicketingEventPublic } from "./TicketingEventPublic.js";
+export type { TicketingEventStatus } from "./TicketingEventStatus.js";
+export { ticketingEventStatus } from "./TicketingEventStatus.js";
+export type {
+  TicketingEventSummary,
+  TicketingEventSummaryOptions,
+  TicketingEventSummaryPath,
+  TicketingEventSummaryResponse,
+  TicketingEventSummaryResponses,
+  TicketingEventSummaryStatus200,
+  TicketingEventSummaryStatus401,
+  TicketingEventSummaryStatus403,
+  TicketingEventSummaryStatus404,
+  TicketingEventSummaryStatus422,
+} from "./TicketingEventSummary.js";
+export type {
+  TicketingExportOrgScansHeaders,
+  TicketingExportOrgScansOptions,
+  TicketingExportOrgScansPath,
+  TicketingExportOrgScansResponse,
+  TicketingExportOrgScansResponses,
+  TicketingExportOrgScansStatus200,
+  TicketingExportOrgScansStatus400,
+  TicketingExportOrgScansStatus401,
+  TicketingExportOrgScansStatus403,
+  TicketingExportOrgScansStatus404,
+  TicketingExportOrgScansStatus413,
+  TicketingExportOrgScansStatus422,
+} from "./TicketingExportOrgScans.js";
+export type { TicketingGateAnalytics } from "./TicketingGateAnalytics.js";
+export type { TicketingGateCount } from "./TicketingGateCount.js";
+export type { TicketingGatePhone } from "./TicketingGatePhone.js";
+export type { TicketingImportIssue } from "./TicketingImportIssue.js";
+export type {
+  TicketingImportOrgTicketsBody,
+  TicketingImportOrgTicketsHeaders,
+  TicketingImportOrgTicketsOptions,
+  TicketingImportOrgTicketsPath,
+  TicketingImportOrgTicketsQuery,
+  TicketingImportOrgTicketsResponse,
+  TicketingImportOrgTicketsResponses,
+  TicketingImportOrgTicketsStatus200,
+  TicketingImportOrgTicketsStatus400,
+  TicketingImportOrgTicketsStatus401,
+  TicketingImportOrgTicketsStatus403,
+  TicketingImportOrgTicketsStatus404,
+  TicketingImportOrgTicketsStatus409,
+  TicketingImportOrgTicketsStatus413,
+  TicketingImportOrgTicketsStatus422,
+} from "./TicketingImportOrgTickets.js";
+export type { TicketingImportReport } from "./TicketingImportReport.js";
+export type {
+  TicketingImportTicketsBody,
+  TicketingImportTicketsOptions,
+  TicketingImportTicketsPath,
+  TicketingImportTicketsQuery,
+  TicketingImportTicketsResponse,
+  TicketingImportTicketsResponses,
+  TicketingImportTicketsStatus200,
+  TicketingImportTicketsStatus401,
+  TicketingImportTicketsStatus403,
+  TicketingImportTicketsStatus404,
+  TicketingImportTicketsStatus409,
+  TicketingImportTicketsStatus413,
+  TicketingImportTicketsStatus422,
+} from "./TicketingImportTickets.js";
+export type {
+  TicketingListEventsOptions,
+  TicketingListEventsQuery,
+  TicketingListEventsResponse,
+  TicketingListEventsResponses,
+  TicketingListEventsStatus200,
+  TicketingListEventsStatus401,
+  TicketingListEventsStatus403,
+  TicketingListEventsStatus422,
+} from "./TicketingListEvents.js";
+export type {
+  TicketingListMemberAccessOptions,
+  TicketingListMemberAccessPath,
+  TicketingListMemberAccessQuery,
+  TicketingListMemberAccessResponse,
+  TicketingListMemberAccessResponses,
+  TicketingListMemberAccessStatus200,
+  TicketingListMemberAccessStatus401,
+  TicketingListMemberAccessStatus403,
+  TicketingListMemberAccessStatus404,
+  TicketingListMemberAccessStatus422,
+} from "./TicketingListMemberAccess.js";
+export type {
+  TicketingListMyOrganiserOrganisationsOptions,
+  TicketingListMyOrganiserOrganisationsResponse,
+  TicketingListMyOrganiserOrganisationsResponses,
+  TicketingListMyOrganiserOrganisationsStatus200,
+  TicketingListMyOrganiserOrganisationsStatus401,
+  TicketingListMyOrganiserOrganisationsStatus403,
+  TicketingListMyOrganiserOrganisationsStatus422,
+} from "./TicketingListMyOrganiserOrganisations.js";
+export type {
+  TicketingListOrgEventsHeaders,
+  TicketingListOrgEventsOptions,
+  TicketingListOrgEventsQuery,
+  TicketingListOrgEventsResponse,
+  TicketingListOrgEventsResponses,
+  TicketingListOrgEventsStatus200,
+  TicketingListOrgEventsStatus400,
+  TicketingListOrgEventsStatus401,
+  TicketingListOrgEventsStatus403,
+  TicketingListOrgEventsStatus422,
+} from "./TicketingListOrgEvents.js";
+export type {
+  TicketingListOrgPairingsHeaders,
+  TicketingListOrgPairingsOptions,
+  TicketingListOrgPairingsPath,
+  TicketingListOrgPairingsResponse,
+  TicketingListOrgPairingsResponses,
+  TicketingListOrgPairingsStatus200,
+  TicketingListOrgPairingsStatus400,
+  TicketingListOrgPairingsStatus401,
+  TicketingListOrgPairingsStatus403,
+  TicketingListOrgPairingsStatus404,
+  TicketingListOrgPairingsStatus422,
+} from "./TicketingListOrgPairings.js";
+export type {
+  TicketingListOrgScansHeaders,
+  TicketingListOrgScansOptions,
+  TicketingListOrgScansPath,
+  TicketingListOrgScansQuery,
+  TicketingListOrgScansResponse,
+  TicketingListOrgScansResponses,
+  TicketingListOrgScansStatus200,
+  TicketingListOrgScansStatus400,
+  TicketingListOrgScansStatus401,
+  TicketingListOrgScansStatus403,
+  TicketingListOrgScansStatus404,
+  TicketingListOrgScansStatus422,
+} from "./TicketingListOrgScans.js";
+export type {
+  TicketingListOrgTicketsHeaders,
+  TicketingListOrgTicketsOptions,
+  TicketingListOrgTicketsPath,
+  TicketingListOrgTicketsQuery,
+  TicketingListOrgTicketsResponse,
+  TicketingListOrgTicketsResponses,
+  TicketingListOrgTicketsStatus200,
+  TicketingListOrgTicketsStatus400,
+  TicketingListOrgTicketsStatus401,
+  TicketingListOrgTicketsStatus403,
+  TicketingListOrgTicketsStatus404,
+  TicketingListOrgTicketsStatus422,
+} from "./TicketingListOrgTickets.js";
+export type {
+  TicketingListPairingsOptions,
+  TicketingListPairingsPath,
+  TicketingListPairingsResponse,
+  TicketingListPairingsResponses,
+  TicketingListPairingsStatus200,
+  TicketingListPairingsStatus401,
+  TicketingListPairingsStatus403,
+  TicketingListPairingsStatus404,
+  TicketingListPairingsStatus422,
+} from "./TicketingListPairings.js";
+export type {
+  TicketingListTicketsOptions,
+  TicketingListTicketsPath,
+  TicketingListTicketsQuery,
+  TicketingListTicketsResponse,
+  TicketingListTicketsResponses,
+  TicketingListTicketsStatus200,
+  TicketingListTicketsStatus401,
+  TicketingListTicketsStatus403,
+  TicketingListTicketsStatus404,
+  TicketingListTicketsStatus422,
+} from "./TicketingListTickets.js";
+export type { TicketingMemberAccess } from "./TicketingMemberAccess.js";
+export type { TicketingMemberAccessPage } from "./TicketingMemberAccessPage.js";
+export type { TicketingMemberAccessUpdate } from "./TicketingMemberAccessUpdate.js";
+export type { TicketingMemberAdd } from "./TicketingMemberAdd.js";
+export type { TicketingOfflineAdmission } from "./TicketingOfflineAdmission.js";
+export type { TicketingOfflineAdmissionResult } from "./TicketingOfflineAdmissionResult.js";
+export type {
+  TicketingOfflineAdmissionsBody,
+  TicketingOfflineAdmissionsOptions,
+  TicketingOfflineAdmissionsResponse,
+  TicketingOfflineAdmissionsResponses,
+  TicketingOfflineAdmissionsStatus200,
+  TicketingOfflineAdmissionsStatus401,
+  TicketingOfflineAdmissionsStatus403,
+  TicketingOfflineAdmissionsStatus409,
+  TicketingOfflineAdmissionsStatus422,
+  TicketingOfflineAdmissionsStatus429,
+} from "./TicketingOfflineAdmissions.js";
+export type { TicketingOfflineAnalytics } from "./TicketingOfflineAnalytics.js";
+export type { TicketingOfflineList } from "./TicketingOfflineList.js";
+export type { TicketingOfflineSyncRequest } from "./TicketingOfflineSyncRequest.js";
+export type { TicketingOfflineSyncResult } from "./TicketingOfflineSyncResult.js";
+export type { TicketingOfflineTicket } from "./TicketingOfflineTicket.js";
+export type { TicketingOfflineTicketState } from "./TicketingOfflineTicketState.js";
+export { ticketingOfflineTicketState } from "./TicketingOfflineTicketState.js";
+export type {
+  TicketingOfflineTicketsOptions,
+  TicketingOfflineTicketsResponse,
+  TicketingOfflineTicketsResponses,
+  TicketingOfflineTicketsStatus200,
+  TicketingOfflineTicketsStatus401,
+  TicketingOfflineTicketsStatus403,
+  TicketingOfflineTicketsStatus409,
+  TicketingOfflineTicketsStatus422,
+  TicketingOfflineTicketsStatus429,
+} from "./TicketingOfflineTickets.js";
+export type { TicketingOfflineUnavailableBody } from "./TicketingOfflineUnavailableBody.js";
+export type { TicketingOrganiserOrganisation } from "./TicketingOrganiserOrganisation.js";
+export type {
+  TicketingOrgEventAnalyticsHeaders,
+  TicketingOrgEventAnalyticsOptions,
+  TicketingOrgEventAnalyticsPath,
+  TicketingOrgEventAnalyticsResponse,
+  TicketingOrgEventAnalyticsResponses,
+  TicketingOrgEventAnalyticsStatus200,
+  TicketingOrgEventAnalyticsStatus400,
+  TicketingOrgEventAnalyticsStatus401,
+  TicketingOrgEventAnalyticsStatus403,
+  TicketingOrgEventAnalyticsStatus404,
+  TicketingOrgEventAnalyticsStatus422,
+} from "./TicketingOrgEventAnalytics.js";
+export type { TicketingOrgEventCreate } from "./TicketingOrgEventCreate.js";
+export type {
+  TicketingOrgEventSummaryHeaders,
+  TicketingOrgEventSummaryOptions,
+  TicketingOrgEventSummaryPath,
+  TicketingOrgEventSummaryResponse,
+  TicketingOrgEventSummaryResponses,
+  TicketingOrgEventSummaryStatus200,
+  TicketingOrgEventSummaryStatus400,
+  TicketingOrgEventSummaryStatus401,
+  TicketingOrgEventSummaryStatus403,
+  TicketingOrgEventSummaryStatus404,
+  TicketingOrgEventSummaryStatus422,
+} from "./TicketingOrgEventSummary.js";
+export type { TicketingPairingCreate } from "./TicketingPairingCreate.js";
+export type { TicketingPairingCreated } from "./TicketingPairingCreated.js";
+export type { TicketingPairingPublic } from "./TicketingPairingPublic.js";
+export type {
+  TicketingPairingSummaryOptions,
+  TicketingPairingSummaryResponse,
+  TicketingPairingSummaryResponses,
+  TicketingPairingSummaryStatus200,
+  TicketingPairingSummaryStatus401,
+  TicketingPairingSummaryStatus403,
+  TicketingPairingSummaryStatus422,
+  TicketingPairingSummaryStatus429,
+} from "./TicketingPairingSummary.js";
+export type { TicketingRefusalCount } from "./TicketingRefusalCount.js";
+export type { TicketingRefusalCountPropertiesReasonEnum } from "./TicketingRefusalCountPropertiesReasonEnum.js";
+export { ticketingRefusalCountPropertiesReasonEnum } from "./TicketingRefusalCountPropertiesReasonEnum.js";
+export type {
+  TicketingRevokeOrgPairingHeaders,
+  TicketingRevokeOrgPairingOptions,
+  TicketingRevokeOrgPairingPath,
+  TicketingRevokeOrgPairingResponse,
+  TicketingRevokeOrgPairingResponses,
+  TicketingRevokeOrgPairingStatus200,
+  TicketingRevokeOrgPairingStatus400,
+  TicketingRevokeOrgPairingStatus401,
+  TicketingRevokeOrgPairingStatus403,
+  TicketingRevokeOrgPairingStatus404,
+  TicketingRevokeOrgPairingStatus422,
+} from "./TicketingRevokeOrgPairing.js";
+export type {
+  TicketingRevokePairingOptions,
+  TicketingRevokePairingPath,
+  TicketingRevokePairingResponse,
+  TicketingRevokePairingResponses,
+  TicketingRevokePairingStatus200,
+  TicketingRevokePairingStatus401,
+  TicketingRevokePairingStatus403,
+  TicketingRevokePairingStatus404,
+  TicketingRevokePairingStatus422,
+} from "./TicketingRevokePairing.js";
+export type { TicketingScanItem } from "./TicketingScanItem.js";
+export type { TicketingScanOutcome } from "./TicketingScanOutcome.js";
+export { ticketingScanOutcome } from "./TicketingScanOutcome.js";
+export type { TicketingScanPage } from "./TicketingScanPage.js";
+export type { TicketingScanRequest } from "./TicketingScanRequest.js";
+export type { TicketingScanResult } from "./TicketingScanResult.js";
+export type {
+  TicketingSetEventOrganisationBody,
+  TicketingSetEventOrganisationOptions,
+  TicketingSetEventOrganisationPath,
+  TicketingSetEventOrganisationResponse,
+  TicketingSetEventOrganisationResponses,
+  TicketingSetEventOrganisationStatus200,
+  TicketingSetEventOrganisationStatus401,
+  TicketingSetEventOrganisationStatus403,
+  TicketingSetEventOrganisationStatus404,
+  TicketingSetEventOrganisationStatus422,
+} from "./TicketingSetEventOrganisation.js";
+export type {
+  TicketingSetMemberAccessBody,
+  TicketingSetMemberAccessOptions,
+  TicketingSetMemberAccessPath,
+  TicketingSetMemberAccessResponse,
+  TicketingSetMemberAccessResponses,
+  TicketingSetMemberAccessStatus200,
+  TicketingSetMemberAccessStatus401,
+  TicketingSetMemberAccessStatus403,
+  TicketingSetMemberAccessStatus404,
+  TicketingSetMemberAccessStatus409,
+  TicketingSetMemberAccessStatus422,
+} from "./TicketingSetMemberAccess.js";
+export type { TicketingTicketPage } from "./TicketingTicketPage.js";
+export type { TicketingTicketPublic } from "./TicketingTicketPublic.js";
+export type { TicketingTicketStatus } from "./TicketingTicketStatus.js";
+export { ticketingTicketStatus } from "./TicketingTicketStatus.js";
+export type {
+  TicketingUnvoidOrgTicketHeaders,
+  TicketingUnvoidOrgTicketOptions,
+  TicketingUnvoidOrgTicketPath,
+  TicketingUnvoidOrgTicketResponse,
+  TicketingUnvoidOrgTicketResponses,
+  TicketingUnvoidOrgTicketStatus200,
+  TicketingUnvoidOrgTicketStatus400,
+  TicketingUnvoidOrgTicketStatus401,
+  TicketingUnvoidOrgTicketStatus403,
+  TicketingUnvoidOrgTicketStatus404,
+  TicketingUnvoidOrgTicketStatus409,
+  TicketingUnvoidOrgTicketStatus422,
+} from "./TicketingUnvoidOrgTicket.js";
+export type {
+  TicketingUnvoidTicketOptions,
+  TicketingUnvoidTicketPath,
+  TicketingUnvoidTicketResponse,
+  TicketingUnvoidTicketResponses,
+  TicketingUnvoidTicketStatus200,
+  TicketingUnvoidTicketStatus401,
+  TicketingUnvoidTicketStatus403,
+  TicketingUnvoidTicketStatus404,
+  TicketingUnvoidTicketStatus409,
+  TicketingUnvoidTicketStatus422,
+} from "./TicketingUnvoidTicket.js";
+export type {
+  TicketingVoidOrgTicketHeaders,
+  TicketingVoidOrgTicketOptions,
+  TicketingVoidOrgTicketPath,
+  TicketingVoidOrgTicketResponse,
+  TicketingVoidOrgTicketResponses,
+  TicketingVoidOrgTicketStatus200,
+  TicketingVoidOrgTicketStatus400,
+  TicketingVoidOrgTicketStatus401,
+  TicketingVoidOrgTicketStatus403,
+  TicketingVoidOrgTicketStatus404,
+  TicketingVoidOrgTicketStatus409,
+  TicketingVoidOrgTicketStatus422,
+} from "./TicketingVoidOrgTicket.js";
+export type {
+  TicketingVoidTicketOptions,
+  TicketingVoidTicketPath,
+  TicketingVoidTicketResponse,
+  TicketingVoidTicketResponses,
+  TicketingVoidTicketStatus200,
+  TicketingVoidTicketStatus401,
+  TicketingVoidTicketStatus403,
+  TicketingVoidTicketStatus404,
+  TicketingVoidTicketStatus409,
+  TicketingVoidTicketStatus422,
+} from "./TicketingVoidTicket.js";
 export type { TicketSummary } from "./TicketSummary.js";
 export type { TideEvent } from "./TideEvent.js";
 export type { TideEventPropertiesEventTypeEnum } from "./TideEventPropertiesEventTypeEnum.js";

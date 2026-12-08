@@ -3,7 +3,7 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount
+from src.domain_manifest import Domain, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="webhooks_out",
@@ -13,4 +13,17 @@ DOMAIN = Domain(
     registrations=("src.webhooks_out.audit",),
     # Registers the webhook.deliver outbox handler.
     worker_modules=("src.webhooks_out.delivery",),
+    permissions=(
+        # Organisation API-key scopes (ADR-0029): the key is the scope.
+        PermissionDef(
+            "webhooks.read",
+            "API key: read Barrels Webhooks data",
+            binding="organisation",
+        ),
+        PermissionDef(
+            "webhooks.write",
+            "API key: change Barrels Webhooks data",
+            binding="organisation",
+        ),
+    ),
 )

@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from src.worker.main import WorkerSettings
-from src.worker.nhc import NhcWorkerSettings
+from src.wxwatch.nhc_worker import NhcWorkerSettings
 
 ROOT = Path(__file__).resolve().parents[4]
 COMPOSE = ROOT / "infra" / "docker" / "docker-compose.deploy.yml"

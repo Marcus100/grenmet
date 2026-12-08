@@ -15,7 +15,7 @@ export async function PrintixAccessSection({
   noticeCode: string | undefined;
   organisationId: string;
 }) {
-  if (!apps.some((app) => app.app_key === "printix" && app.enabled)) {
+  if (!apps.some((app) => app.app_key === "ticketing" && app.enabled)) {
     return null;
   }
   const access = await listPrintixAccess(accessToken, organisationId);

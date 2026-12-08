@@ -98,7 +98,7 @@ CONFIG = "fixed or operator-configured URL; no user input in the host"
 INVENTORY: dict[str, str] = {
     # User or customer chosen URLs.
     "webhooks_out/delivery.py": GUARDED,
-    "worker/publishers.py": GUARDED,  # CAP webhooks
+    "cap/publish/publishers.py": GUARDED,  # CAP webhooks
     "cap/service.py": GUARDED,  # CAP import from URL and registered feeds
     "bookings/external_calendar.py": GUARDED,
     "push/service.py": (
@@ -127,7 +127,7 @@ INVENTORY: dict[str, str] = {
     ),
     "subscriptions/newsletter.py": CONFIG,  # NEWSLETTER_POSTS_FEED_URL
     "storage/service.py": CONFIG,  # S3 client: STORAGE_ENDPOINT_URL, server-chosen keys
-    "worker/dispatch.py": (
+    "cap/publish/dispatch.py": (
         "shared client handed to job handlers; no handler sends it a user URL "
         "(CAP webhooks build their own pinned client)"
     ),

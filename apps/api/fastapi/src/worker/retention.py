@@ -14,8 +14,6 @@ Periods (docs/security.md, Data retention):
 * ``platform.outbox`` rows ``done`` or ``dead`` for 30 days: deleted.
 * ``notification_occurrence`` rows older than 30 days: the grouped-notification
   lookback is 24 to 48 hours, so older rows can never suppress anything.
-* ``bookings.booking.manage_token_hash`` and ``manage_secret_hash`` for bookings
-  that ended over 90 days ago: cleared, so every old manage link stops working.
 * ``outbound_email`` (the email delivery log) rows that are final (sent, skipped,
   or failed with no retry left) and were queued over 90 days ago: deleted (owner
   decision, 29 Nov 2026, #1629). Unsent mail is never deleted here. Deleting a row
@@ -27,6 +25,8 @@ Periods (docs/security.md, Data retention):
   blocking the name at ``held_until``; this only removes the leftover row.
 * ``username_rename`` rows of anonymised accounts (#2693): deleted. Account deletion
   removes the row; this catches one a deletion left behind.
+
+Booking manage links are cleared by Bookings itself (``src/bookings/retention.py``).
 
 Idempotent (a second run finds nothing past the cutoff), batched so no single
 statement holds a long lock, and logs counts only, never personal data.
@@ -53,8 +53,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import placeholders
 from src.auth.models import DeletedUsernameHold, HeldUsername, User, UsernameRename
 from src.auth.utils import ANONYMISED_PASSWORD_MARKER
-from src.bookings.models import Booking
-from src.contact.models import ContactDataRequest, ContactMessage
+from src.contact_forms.models import ContactDataRequest, ContactMessage
 from src.feedback.models import PageFeedback
 from src.idempotency import IdempotencyKey
 from src.notifications.models import (
@@ -73,7 +72,6 @@ logger = logging.getLogger(__name__)
 CONTACT_RETENTION_MONTHS = 24
 FEEDBACK_COMMENT_RETENTION_MONTHS = 24
 OUTBOX_RETENTION_DAYS = 30
-BOOKING_TOKEN_RETENTION_DAYS = 90
 NOTIFICATION_OCCURRENCE_RETENTION_DAYS = 30
 OUTBOUND_EMAIL_RETENTION_DAYS = 90
 BATCH_SIZE = 500
@@ -87,7 +85,6 @@ class PurgeResult:
     feedback_comments: int = 0
     idempotency_keys: int = 0
     outbox_rows: int = 0
-    booking_tokens: int = 0
     notification_occurrences: int = 0
     outbound_emails: int = 0
     username_holds: int = 0
@@ -102,7 +99,6 @@ class PurgeResult:
             + self.feedback_comments
             + self.idempotency_keys
             + self.outbox_rows
-            + self.booking_tokens
             + self.notification_occurrences
             + self.outbound_emails
             + self.username_holds
@@ -172,32 +168,6 @@ async def _null_comments_batched(session: AsyncSession, cutoff: datetime) -> int
             return total
 
 
-async def _clear_booking_tokens_batched(session: AsyncSession, cutoff: datetime) -> int:
-    total = 0
-    while True:
-        ids = (
-            select(Booking.id)
-            .where(
-                or_(
-                    Booking.manage_token_hash.is_not(None),
-                    Booking.manage_secret_hash.is_not(None),
-                ),
-                Booking.ends_at < cutoff,
-            )
-            .limit(BATCH_SIZE)
-        )
-        result = await session.execute(
-            update(Booking)
-            .where(Booking.id.in_(ids))
-            .values(manage_token_hash=None, manage_secret_hash=None)
-        )
-        await session.commit()
-        count = int(getattr(result, "rowcount", 0) or 0)
-        total += count
-        if count < BATCH_SIZE:
-            return total
-
-
 def outbound_email_is_final() -> ColumnElement[bool]:
     """SQL form of ``not dispatch.is_unsent``: sent, skipped, or failed with no retry."""
     return or_(
@@ -220,7 +190,6 @@ async def purge_expired(
     feedback_cutoff = months_before(now, FEEDBACK_COMMENT_RETENTION_MONTHS)
     pending_cutoff = subscription_service.pending_expiry_cutoff(now)
     outbox_cutoff = now - timedelta(days=OUTBOX_RETENTION_DAYS)
-    token_cutoff = now - timedelta(days=BOOKING_TOKEN_RETENTION_DAYS)
     occurrence_cutoff = now - timedelta(days=NOTIFICATION_OCCURRENCE_RETENTION_DAYS)
     mail_cutoff = now - timedelta(days=OUTBOUND_EMAIL_RETENTION_DAYS)
 
@@ -252,7 +221,6 @@ async def purge_expired(
             Outbox.status.in_([OutboxStatus.DONE.value, OutboxStatus.DEAD.value]),
             Outbox.updated_at < outbox_cutoff,
         ),
-        booking_tokens=await _clear_booking_tokens_batched(session, token_cutoff),
         notification_occurrences=await _delete_batched(
             session,
             NotificationOccurrence,
@@ -284,7 +252,6 @@ async def purge_expired(
             "feedback_comments": result.feedback_comments,
             "idempotency_keys": result.idempotency_keys,
             "outbox_rows": result.outbox_rows,
-            "booking_tokens": result.booking_tokens,
             "notification_occurrences": result.notification_occurrences,
             "outbound_emails": result.outbound_emails,
             "username_holds": result.username_holds,

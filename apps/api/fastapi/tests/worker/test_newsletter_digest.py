@@ -12,6 +12,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.config import auth_settings
+from src.cap import newsletter_source as cap_newsletter
 from src.notifications import service as notification_service
 from src.notifications.models import OutboundEmail, SuppressionReason
 from src.outbox import Outbox
@@ -232,13 +233,13 @@ def test_the_digest_runs_at_0730_grenada_time() -> None:
 async def test_a_real_published_alert_feeds_the_digest(
     db_async: AsyncSession, digest_on: None
 ) -> None:
-    from tests.worker.test_dispatch import _add_published_alert
+    from tests.cap.test_dispatch import _add_published_alert
 
     _ = digest_on
     await _subscriber(db_async)
     alert = await _add_published_alert(db_async)
     identifier = alert.identifier
-    await _run(db_async, alerts=newsletter.public_alerts)
+    await _run(db_async, alerts=cap_newsletter.public_alerts)
     mails = await _mails(db_async)
     assert mails, "an active published alert makes the day worth sending"
     encoded = quote(identifier, safe="")

@@ -1,9 +1,9 @@
 import type {
-  PrintixEventAnalytics,
-  PrintixEventSummary,
-  PrintixOfflineList,
-  PrintixScanItem,
-  PrintixScanPage,
+  TicketingEventAnalytics,
+  TicketingEventSummary,
+  TicketingOfflineList,
+  TicketingScanItem,
+  TicketingScanPage,
 } from "@barrelsgd/api-client";
 
 /** A pairing secret of the real shape (43 characters). Never a real credential. */
@@ -11,7 +11,7 @@ export const SECRET = "Q".repeat(43);
 
 export const API_ORIGIN = "https://api.example.test";
 
-export const SUMMARY: PrintixEventSummary = {
+export const SUMMARY: TicketingEventSummary = {
   event: {
     id: "9f1c2a7e-3b4d-4e5f-8a6b-7c8d9e0f1a2b",
     name: "Harbour Night Market",
@@ -38,7 +38,7 @@ export const HASH_KEY = "5b0d3f1e8c2a4d6b9e7f1a3c5e7d9b2f";
  * valid "PX-0000000101" and "PX-0000000104", void "PX-0000000102",
  * admitted "PX-0000000103".
  */
-export const OFFLINE_LIST: PrintixOfflineList = {
+export const OFFLINE_LIST: TicketingOfflineList = {
   event: SUMMARY.event,
   generated_at: "2026-12-26T19:00:00Z",
   hash_key: HASH_KEY,
@@ -72,7 +72,7 @@ export const OFFLINE_LIST: PrintixOfflineList = {
 export const ANALYTICS_NOW = "2026-12-26T23:30:00Z";
 
 /** A busy night: two gates (one phone quiet for 25 minutes), refusals and an offline sync. */
-export const ANALYTICS: PrintixEventAnalytics = {
+export const ANALYTICS: TicketingEventAnalytics = {
   event: SUMMARY.event,
   generated_at: ANALYTICS_NOW,
   timezone: "America/Grenada",
@@ -147,7 +147,7 @@ export const ANALYTICS: PrintixEventAnalytics = {
 };
 
 /** The same event before anything happened: every part must still be shown. */
-export const EMPTY_ANALYTICS: PrintixEventAnalytics = {
+export const EMPTY_ANALYTICS: TicketingEventAnalytics = {
   ...ANALYTICS,
   admitted: 0,
   not_yet_in: 398,
@@ -169,7 +169,7 @@ export const EMPTY_ANALYTICS: PrintixEventAnalytics = {
   offline: { synced_late: 0, conflicts: 0, longest_delay_seconds: null },
 };
 
-export const SCAN_ADMITTED: PrintixScanItem = {
+export const SCAN_ADMITTED: TicketingScanItem = {
   id: "b2000000-0000-4000-8000-000000000001",
   scanned_at: "2026-12-26T23:29:10Z",
   gate: "Main gate",
@@ -179,7 +179,7 @@ export const SCAN_ADMITTED: PrintixScanItem = {
   offline: false,
 };
 
-export const SCAN_TYPED_REFUSED: PrintixScanItem = {
+export const SCAN_TYPED_REFUSED: TicketingScanItem = {
   id: "b2000000-0000-4000-8000-000000000002",
   scanned_at: "2026-12-26T23:28:40Z",
   gate: "Main gate",
@@ -189,7 +189,7 @@ export const SCAN_TYPED_REFUSED: PrintixScanItem = {
   offline: false,
 };
 
-export const SCAN_OFFLINE_UNKNOWN: PrintixScanItem = {
+export const SCAN_OFFLINE_UNKNOWN: TicketingScanItem = {
   id: "b2000000-0000-4000-8000-000000000003",
   scanned_at: "2026-12-26T23:20:00Z",
   gate: "North gate",
@@ -199,14 +199,14 @@ export const SCAN_OFFLINE_UNKNOWN: PrintixScanItem = {
   offline: true,
 };
 
-export const SCANS: PrintixScanPage = {
+export const SCANS: TicketingScanPage = {
   items: [SCAN_ADMITTED, SCAN_TYPED_REFUSED, SCAN_OFFLINE_UNKNOWN],
   total: 132,
   page: 1,
   size: 20,
 };
 
-export const EMPTY_SCANS: PrintixScanPage = {
+export const EMPTY_SCANS: TicketingScanPage = {
   items: [],
   total: 0,
   page: 1,

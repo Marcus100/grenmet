@@ -17,7 +17,10 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.eregister.exceptions import ObservationNotFoundError
+from src.eregister.exceptions import (
+    ObservationNotFoundError,
+    SendRefusedByPolicyError,
+)
 from src.exceptions import AppException, AppValidationError
 from src.notifications import service as notification_service
 from src.notifications.config import notification_settings
@@ -457,7 +460,10 @@ async def queue_wis2(
     del resend  # WIS2 files are never repeated (ADR-0032)
     reason = wis2_unavailable_reason(item)
     if reason:
-        raise AppException(reason, 409)
+        if wis2box_settings.sink is None:
+            raise AppException(reason, 409)
+        # A configured sink publishes its own station only.
+        raise SendRefusedByPolicyError(reason)
     await lock_wis2_hour(session, item.station_id, item.observed_at)
     # Recheck under the lock: a correction may have replaced this observation while
     # this request waited.
@@ -466,7 +472,7 @@ async def queue_wis2(
         {"id": str(observation_id)},
     )
     if current in transitions.NOT_SENDABLE_STATES:
-        raise AppException(f"A {current} observation cannot be sent", 409)
+        raise SendRefusedByPolicyError(f"A {current} observation cannot be sent")
     # The gate comes first: an hour owned by the automatic source is never
     # queued, and a station-hour is claimed by one observation only. A WIS2
     # file is never queued twice, so `resend` does not apply here.
@@ -634,7 +640,15 @@ async def dispatch_after_acceptance(
             if item is not None and not detail.startswith(REPEAT_SEND_PREFIX):
                 try:
                     await _record_refused(
-                        session, item, observation_id, target, detail, actor_id
+                        session,
+                        item,
+                        observation_id,
+                        target,
+                        detail,
+                        actor_id,
+                        by_policy=isinstance(
+                            exc, (gate.PublishGateError, SendRefusedByPolicyError)
+                        ),
                     )
                 except Exception:
                     # The acceptance is already committed; never turn it into a 500.
@@ -649,8 +663,16 @@ async def _record_refused(
     target: str,
     reason: str,
     actor_id: UUID,
+    *,
+    by_policy: bool,
 ) -> None:
-    """Keep a refused automatic hand-off visible in the send history."""
+    """Keep a refused automatic hand-off visible in the send history.
+
+    ``detail.policy`` marks a refusal by design (the hour belongs to the automatic
+    source, another station, a replaced observation): the failed-send duty alert
+    and the operations audit skip those. A missing configuration is not marked,
+    so duty still hears about it (#2789).
+    """
     session.add(
         ERegisterSend(
             observation_id=observation_id,
@@ -660,7 +682,7 @@ async def _record_refused(
             status=STATUS_FAILED,
             attempts=0,
             last_error=reason[:1000],
-            detail={"refused": True},
+            detail={"refused": True, "policy": by_policy},
             created_by=actor_id,
         )
     )

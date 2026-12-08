@@ -225,7 +225,13 @@ async def get_permissions_with_count(
     count_stmt = select(func.count()).select_from(Permission).where(grantable)
     count_result = await session.execute(count_stmt)
     total = count_result.scalar() or 0
-    list_stmt = select(Permission).where(grantable).offset(skip).limit(limit)
+    list_stmt = (
+        select(Permission)
+        .where(grantable)
+        .order_by(Permission.key)
+        .offset(skip)
+        .limit(limit)
+    )
     list_result = await session.execute(list_stmt)
     permissions = list(list_result.scalars().all())
     return permissions, total

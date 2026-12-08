@@ -308,9 +308,16 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
  * (`contentSecurityPolicyNonceHeaders`): `script-src` has `'nonce-<n>'` and
  * `'strict-dynamic'` and no `'unsafe-inline'`. `contentSecurityPolicyHeaders`
  * sends no CSP header for them, because a static header could not carry the
- * nonce. Nonces make every page of the app dynamically rendered (#2348).
+ * nonce. Nonces make every page of the app dynamically rendered (#2348):
+ * admin from slice 2, account and auth from slice 3. An inline `<script>` the
+ * app renders itself (next-themes' theme script) must carry the nonce, read
+ * with `scriptNonceFromHeaders`.
  */
-export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>(["admin"]);
+export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
+  "admin",
+  "account",
+  "auth",
+]);
 
 export interface CspOptions {
   app: CspApp;
@@ -463,4 +470,53 @@ export function contentSecurityPolicyNonceHeaders(
     headers.push(reportOnly);
   }
   return headers;
+}
+
+/**
+ * What Next sends for a page rendered per request, plus `no-transform`.
+ * Next keeps a Cache-Control the proxy has already set.
+ */
+const DYNAMIC_PAGE_CACHE_CONTROL =
+  "private, no-cache, no-store, max-age=0, must-revalidate";
+
+/**
+ * The Cache-Control for a response that carries a nonce policy: the existing
+ * value (or Next's dynamic-page value) with `no-transform` added. Cloudflare
+ * skips its HTML rewrites (Email Obfuscation, which injects
+ * `/cdn-cgi/.../email-decode.min.js` without the nonce) when a response has
+ * `no-transform`; under `'strict-dynamic'` that script is blocked and visitors
+ * see "[email protected]" instead of the address (#2348).
+ */
+export function noTransformCacheControl(existing: string | null): string {
+  const value = existing?.trim() || DYNAMIC_PAGE_CACHE_CONTROL;
+  const directives = value.split(",").map((part) => part.trim().toLowerCase());
+  return directives.includes("no-transform") ? value : `${value}, no-transform`;
+}
+
+const NONCE_SOURCE = /^'nonce-([A-Za-z0-9+/_-]+={0,2})'$/u;
+const WHITESPACE = /\s+/u;
+
+/**
+ * The script nonce of this request, read from the CSP request header the proxy
+ * forwards (enforcing first, then Report-Only on the rollback path), the same
+ * way Next reads it for its own scripts. Undefined outside production, where
+ * the proxy sends no policy. Pass it to an inline `<script>` the app renders.
+ */
+export function scriptNonceFromHeaders(headers: {
+  get: (name: string) => string | null;
+}): string | undefined {
+  const policy =
+    headers.get("content-security-policy") ??
+    headers.get("content-security-policy-report-only");
+  const directive = policy
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("script-src "));
+  for (const source of directive?.split(WHITESPACE).slice(1) ?? []) {
+    const match = NONCE_SOURCE.exec(source);
+    if (match) {
+      return match[1];
+    }
+  }
+  return undefined;
 }

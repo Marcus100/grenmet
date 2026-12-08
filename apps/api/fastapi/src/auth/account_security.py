@@ -80,9 +80,7 @@ async def verify_factor(session: AsyncSession, user: User, code: str) -> bool:
         await session.flush()
         await record_security(session, locked, "recovery_code_used")
         return True
-    if totp.verify_code(
-        secret=totp.decrypt_secret(locked.totp_secret or ""), code=code
-    ):
+    if await totp.accept_code(session, locked, code):
         if (
             not totp.is_encrypted(locked.totp_secret)
             and auth_settings.AUTH_TOTP_ENCRYPTION_KEYS

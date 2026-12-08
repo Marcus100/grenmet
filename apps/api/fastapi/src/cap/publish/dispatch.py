@@ -1,0 +1,361 @@
+"""Dispatch queued CAP job events (durable outbox) to their publish handlers.
+
+This is the testable core of the worker — no Redis/arq required. ``src/worker/main.py``
+is the thin arq entrypoint that calls ``process_due_jobs`` on a schedule.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timedelta
+from typing import Any
+
+import httpx
+from sqlalchemy import or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapScope, CapStatus
+from src.cap.publish import email_channel, last_known_good, publishers, push_channel
+from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
+from src.utils.datetime import utc_now
+from src.utils.retry_state import RetryTable, backoff_seconds
+
+logger = logging.getLogger(__name__)
+
+Handler = Callable[..., Awaitable[dict[str, Any]]]
+
+# Exponential backoff for FAILED-job retries: base * 2**(attempts-1), capped.
+_RETRY_BASE_SECONDS = 10
+_RETRY_MAX_SECONDS = 3600
+
+# A job is queued, claimed (running), then succeeded, skipped or failed. A failed job
+# is claimed again when due. Skipped covers both a handler that chose not to act and
+# a retired channel, which is moved from queued or failed by SQL (not checked here).
+STATUS_MOVES: RetryTable[CapJobStatus] = RetryTable(
+    {
+        CapJobStatus.QUEUED: frozenset({CapJobStatus.RUNNING, CapJobStatus.SKIPPED}),
+        CapJobStatus.RUNNING: frozenset(
+            {
+                CapJobStatus.RUNNING,
+                CapJobStatus.SUCCEEDED,
+                CapJobStatus.SKIPPED,
+                CapJobStatus.FAILED,
+            }
+        ),
+        CapJobStatus.FAILED: frozenset({CapJobStatus.RUNNING, CapJobStatus.SKIPPED}),
+        CapJobStatus.SUCCEEDED: frozenset(),
+        CapJobStatus.SKIPPED: frozenset(),
+    }
+)
+
+
+def _retry_delay_seconds(attempts: int) -> int:
+    """Backoff for a job that has failed ``attempts`` times (attempts >= 1)."""
+    return backoff_seconds(
+        attempts, base_seconds=_RETRY_BASE_SECONDS, max_seconds=_RETRY_MAX_SECONDS
+    )
+
+
+def _set_status(job: CapJobEvent, status: CapJobStatus) -> None:
+    STATUS_MOVES.require(job.status, status)
+    job.status = status
+
+
+def _keep_delivered(previous: object) -> dict[str, Any]:
+    """Recipients already served on earlier attempts, kept when a job is failed."""
+    delivered = sorted(_prior_delivered(previous))
+    return {"delivered": delivered} if delivered else {}
+
+
+#: A webhook job whose batch ran out of time, after reaching new hooks, is resumed
+#: without spending an attempt. This ceiling bounds those resumed runs (#2207): about
+#: six hooks fit in one run, so 40 runs cover well over 200 hooks.
+WEBHOOK_PROGRESS_ROUNDS_MAX = 40
+
+
+def _progress_rounds(result: object) -> int:
+    """How many runs of this job moved on to new hooks without using an attempt."""
+    if not isinstance(result, dict):
+        return 0
+    rounds = result.get("progress_rounds", 0)
+    return rounds if isinstance(rounds, int) else 0
+
+
+def _webhooks_moved_on(job: CapJobEvent, previous_result: object) -> bool:
+    """True when this run of a webhook job stopped at a hook it had not stopped at before.
+
+    ``job.result`` is the failure record of this run, so its ``next_hook`` is where
+    this run stopped; a run that stopped where the last one did made no progress.
+    """
+    if job.kind != "publish.webhooks":
+        return False
+    stopped_at = _prior_next_hook(job.result)
+    return stopped_at is not None and stopped_at != _prior_next_hook(previous_result)
+
+
+KIND_HANDLERS: dict[str, Handler] = {
+    "publish.webhooks": publishers.publish_webhooks,
+    "publish.pdf": publishers.publish_pdf,
+    "publish.static_map": publishers.publish_static_map,
+    "publish.social_image": publishers.publish_social_image,
+    "publish.last_known_good": last_known_good.publish_last_known_good,
+    "publish.email": email_channel.publish_email,
+    "publish.push": push_channel.publish_push,
+}
+
+
+async def dispatch_job(
+    *,
+    session: AsyncSession,
+    job: CapJobEvent,
+    http_client: httpx.AsyncClient,
+    deadline: float | None = None,
+) -> CapJobEvent:
+    """Run a single job's handler and persist its outcome (status/attempts/result)."""
+    # Commit RUNNING before anything is sent, so another worker tick no longer
+    # sees the job as due (and the row lock taken at selection is released).
+    previous_result = job.result
+    _set_status(job, CapJobStatus.RUNNING)
+    job.attempts += 1
+    job.updated_at = utc_now()
+    session.add(job)
+    await session.commit()
+
+    handler = KIND_HANDLERS.get(job.kind)
+    try:
+        if handler is None:
+            raise PublishError({"error": f"no handler for kind '{job.kind}'"})
+        alert = await session.get(CapAlert, job.alert_id) if job.alert_id else None
+        if job.alert_id is not None and alert is None:
+            raise PublishError({"error": "publish job alert not found"})
+        if alert is not None and (
+            alert.status != CapStatus.ACTUAL or alert.scope != CapScope.PUBLIC
+        ):
+            result = {"skipped": True, "reason": "CAP message is not Public Actual"}
+        else:
+            # Only webhooks deliver hook by hook and need the batch's deadline.
+            extra = (
+                {"deadline": deadline} if handler is publishers.publish_webhooks else {}
+            )
+            result = await handler(
+                session=session, job=job, http_client=http_client, **extra
+            )
+        _set_status(
+            job,
+            CapJobStatus.SKIPPED if result.get("skipped") else CapJobStatus.SUCCEEDED,
+        )
+        job.result = result
+        job.next_retry_at = None
+    except PublishError as exc:
+        _set_status(job, CapJobStatus.FAILED)
+        job.result = {**exc.details, "error_class": "PublishError"}
+        rounds = _progress_rounds(previous_result)
+        if _webhooks_moved_on(job, previous_result) and rounds < (
+            WEBHOOK_PROGRESS_ROUNDS_MAX
+        ):
+            # The batch ran out of time after reaching new hooks: this run made progress,
+            # so it does not use up one of the job's attempts (#2207).
+            rounds += 1
+            job.attempts -= 1
+            job.next_retry_at = utc_now()
+        else:
+            job.next_retry_at = utc_now() + timedelta(
+                seconds=_retry_delay_seconds(job.attempts)
+            )
+        if rounds:
+            job.result = {**job.result, "progress_rounds": rounds}
+        logger.warning(
+            "CAP job failed", extra={"job_id": str(job.id), "kind": job.kind}
+        )
+    except Exception as exc:  # noqa: BLE001 - never let one job kill the batch
+        # A failed statement leaves the transaction unusable: roll back, then reload the
+        # job as committed (including the hooks the run saved before it failed).
+        await session.rollback()
+        await session.refresh(job)
+        in_run = job.result
+        _set_status(job, CapJobStatus.FAILED)
+        job.result = {"error": str(exc), "error_class": type(exc).__name__}
+        # Keep who already received it so the retry does not send to them again.
+        delivered = sorted(_prior_delivered(previous_result) | _prior_delivered(in_run))
+        if delivered:
+            job.result = {**job.result, "delivered": delivered}
+        # Where the run had got to, so the retry does not restart at the first hook.
+        next_hook = _prior_next_hook(in_run)
+        if next_hook is not None:
+            job.result = {**job.result, "next_hook": next_hook}
+        rounds = _progress_rounds(in_run)
+        if rounds:
+            job.result = {**job.result, "progress_rounds": rounds}
+        job.next_retry_at = utc_now() + timedelta(
+            seconds=_retry_delay_seconds(job.attempts)
+        )
+        logger.exception("CAP job errored", extra={"job_id": str(job.id)})
+
+    job.updated_at = utc_now()
+    session.add(job)
+    await session.commit()
+    return job
+
+
+# A RUNNING job whose worker died is picked up again after this long.
+_STALE_RUNNING = timedelta(minutes=15)
+
+
+def _due_clause(*, now: Any, max_attempts: int) -> Any:
+    return or_(
+        CapJobEvent.status == CapJobStatus.QUEUED,
+        (CapJobEvent.status == CapJobStatus.FAILED)
+        & (CapJobEvent.attempts < max_attempts)
+        # Only retry once the backoff window has elapsed.
+        & (CapJobEvent.next_retry_at.is_(None) | (CapJobEvent.next_retry_at <= now)),
+        # A crashed worker leaves RUNNING behind; retry it once it is clearly stale.
+        (CapJobEvent.status == CapJobStatus.RUNNING)
+        & (CapJobEvent.attempts < max_attempts)
+        & (CapJobEvent.updated_at <= now - _STALE_RUNNING),
+    )
+
+
+async def fail_abandoned_jobs(*, session: AsyncSession, max_attempts: int) -> int:
+    """Mark RUNNING jobs whose worker died on the last attempt as FAILED.
+
+    A job stuck RUNNING with every attempt used is neither due (it has no attempt
+    left) nor reported (``exhausted_jobs`` only looks at FAILED rows), so delivery
+    would stop without anyone being told. Failing it keeps who already received it
+    and lets the exhausted-job check report it.
+    """
+    now = utc_now()
+    rows = await session.scalars(
+        select(CapJobEvent)
+        .where(
+            CapJobEvent.status == CapJobStatus.RUNNING,
+            CapJobEvent.attempts >= max_attempts,
+            CapJobEvent.updated_at <= now - _STALE_RUNNING,
+        )
+        .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
+    )
+    jobs = list(rows.all())
+    for job in jobs:
+        _set_status(job, CapJobStatus.FAILED)
+        job.next_retry_at = None
+        job.updated_at = now
+        job.result = {
+            "error": "worker stopped during the final attempt",
+            "error_class": "WorkerStopped",
+            **_keep_delivered(job.result),
+        }
+        session.add(job)
+    if jobs:
+        await session.commit()
+        logger.warning(
+            "CAP jobs abandoned on the final attempt", extra={"count": len(jobs)}
+        )
+    return len(jobs)
+
+
+# Channels that no longer have a publisher (owner decision 2026-10-30). Jobs queued
+# for them before that decision are retired here, not left to fail as exhausted.
+RETIRED_CHANNEL_KINDS = ("publish.mqtt", "publish.wis2box")
+RETIRED_CHANNEL_REASON = (
+    "channel not configured: MQTT is not planned and WIS2 waits for the local wis2box"
+)
+
+
+async def retire_unconfigured_channel_jobs(*, session: AsyncSession) -> int:
+    """Mark queued or failed jobs of retired channels SKIPPED, with the reason. Idempotent."""
+    result = await session.execute(
+        update(CapJobEvent)
+        .where(
+            CapJobEvent.kind.in_(RETIRED_CHANNEL_KINDS),
+            CapJobEvent.status.in_((CapJobStatus.QUEUED, CapJobStatus.FAILED)),
+        )
+        .values(
+            status=CapJobStatus.SKIPPED,
+            next_retry_at=None,
+            result={"skipped": True, "reason": RETIRED_CHANNEL_REASON},
+            updated_at=utc_now(),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
+    # The update statement reports how many rows it touched; typed as a generic Result.
+    rowcount = getattr(result, "rowcount", 0) or 0
+    return int(rowcount)
+
+
+async def process_due_jobs(
+    *,
+    session: AsyncSession,
+    limit: int = 20,
+    max_attempts: int = 5,
+    http_client: httpx.AsyncClient | None = None,
+) -> int:
+    """Process QUEUED jobs (and FAILED jobs under the retry limit). Returns count handled.
+
+    Jobs are claimed one at a time with ``FOR UPDATE SKIP LOCKED``; ``dispatch_job``
+    commits RUNNING before sending, so two overlapping runs never take the same job.
+    """
+    owns_client = http_client is None
+    client = http_client or httpx.AsyncClient()
+    handled = 0
+    # The worker cancels the whole batch at its job timeout: stop starting jobs early
+    # enough that the last one can finish.
+    deadline = publishers.batch_deadline()
+    try:
+        await retire_unconfigured_channel_jobs(session=session)
+        await fail_abandoned_jobs(session=session, max_attempts=max_attempts)
+        while handled < limit and publishers.batch_open(deadline):
+            result = await session.execute(
+                select(CapJobEvent)
+                .where(_due_clause(now=utc_now(), max_attempts=max_attempts))
+                .order_by(CapJobEvent.created_at)
+                .limit(1)
+                .with_for_update(skip_locked=True)
+                .execution_options(populate_existing=True)
+            )
+            job = result.scalars().first()
+            if job is None:
+                break
+            await dispatch_job(
+                session=session, job=job, http_client=client, deadline=deadline
+            )
+            handled += 1
+        if handled:
+            logger.info("Processed CAP jobs", extra={"count": handled})
+        return handled
+    finally:
+        if owns_client:
+            await client.aclose()
+
+
+async def exhausted_jobs(
+    *, session: AsyncSession, max_attempts: int, window: timedelta
+) -> list[CapJobEvent]:
+    """FAILED jobs that used every attempt: nobody will retry these."""
+    rows = await session.scalars(
+        select(CapJobEvent)
+        .where(
+            CapJobEvent.status == CapJobStatus.FAILED,
+            CapJobEvent.attempts >= max_attempts,
+            CapJobEvent.updated_at >= utc_now() - window,
+        )
+        .order_by(CapJobEvent.created_at)
+    )
+    return list(rows.all())
+
+
+# Key in ``job.result`` that records when an exhausted job was reported. The marker
+# goes when the job is retried (``dispatch_job`` replaces the result) or retired
+# (``retire_unconfigured_channel_jobs`` sets it SKIPPED with a new result).
+FAILURE_REPORTED_KEY = "failure_reported_at"
+
+
+def failure_reported(job: CapJobEvent) -> bool:
+    """True once the exhausted-job check has reported this job."""
+    return isinstance(job.result, dict) and FAILURE_REPORTED_KEY in job.result
+
+
+def mark_failure_reported(job: CapJobEvent, *, at: datetime) -> None:
+    """Record the report on the job. Leaves ``updated_at`` alone so the 7-day window holds."""
+    job.result = {**(job.result or {}), FAILURE_REPORTED_KEY: at.isoformat()}

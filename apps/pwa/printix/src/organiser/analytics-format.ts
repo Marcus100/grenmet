@@ -4,10 +4,10 @@
 // cannot make a gate look quiet or a scan look old.
 
 import type {
-  PrintixArrivalBucket,
-  PrintixEventAnalytics,
-  PrintixGatePhone,
-  PrintixScanItem,
+  TicketingArrivalBucket,
+  TicketingEventAnalytics,
+  TicketingGatePhone,
+  TicketingScanItem,
 } from "@barrelsgd/api-client";
 import { EVENT_TIME_ZONE } from "@/organiser/format";
 
@@ -91,7 +91,7 @@ export function agoWords(thenIso: string, nowIso: string): string {
 
 /** How long a phone has been quiet, in whole minutes; null if it is not flagged. */
 export function quietMinutes(
-  phone: PrintixGatePhone,
+  phone: TicketingGatePhone,
   generatedAt: string,
   eventOpen: boolean
 ): number | null {
@@ -134,7 +134,7 @@ export function refusalLabel(reason: string): string {
 }
 
 /** What happened to one scan, in the words a person reads. */
-export function outcomeWords(outcome: PrintixScanItem["outcome"]): string {
+export function outcomeWords(outcome: TicketingScanItem["outcome"]): string {
   switch (outcome) {
     case "admitted":
       return "Let in";
@@ -151,20 +151,20 @@ export function outcomeWords(outcome: PrintixScanItem["outcome"]): string {
   }
 }
 
-export function entryWords(scan: PrintixScanItem): string {
+export function entryWords(scan: TicketingScanItem): string {
   const how = scan.typed ? "typed" : "scanned";
   return scan.offline ? `${how}, sent late` : how;
 }
 
 /** The ticket number as printed, or a plain sentence when no ticket matched. */
-export function numberWords(scan: PrintixScanItem): string {
+export function numberWords(scan: TicketingScanItem): string {
   return scan.printed_number ?? "no ticket matched";
 }
 
 /** The chart's text summary: the same facts as the bars, in a sentence or two. */
 export function arrivalsSummary(
   analytics: Pick<
-    PrintixEventAnalytics,
+    TicketingEventAnalytics,
     | "admitted"
     | "first_admission_at"
     | "last_admission_at"
@@ -189,7 +189,7 @@ export function arrivalsSummary(
 }
 
 /** Index of the first bar with the most people, or -1 if every bar is empty. */
-export function peakIndex(arrivals: readonly PrintixArrivalBucket[]): number {
+export function peakIndex(arrivals: readonly TicketingArrivalBucket[]): number {
   let best = -1;
   let most = 0;
   arrivals.forEach((bucket, index) => {
@@ -214,7 +214,7 @@ export interface PhoneNote {
 
 /** One sentence about a gate phone, or none when there is nothing worth saying. */
 export function phoneNote(
-  phone: PrintixGatePhone,
+  phone: TicketingGatePhone,
   position: { readonly many: boolean; readonly number: number },
   generatedAt: string,
   eventOpen: boolean

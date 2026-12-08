@@ -13,7 +13,6 @@ import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import quote
 
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import and_, select
@@ -23,11 +22,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import User
-from src.bookings import paused
-from src.bookings.config import bookings_settings
 from src.db_io import end_transaction
 from src.utils.secret_value import secret_value
 
+from . import app_hooks
 from .app_subscription_transitions import move_app_subscription
 from .config import billing_settings
 from .exceptions import (
@@ -220,22 +218,22 @@ async def _resume_pending(
 
 
 def studio_plan_url(organisation_slug: str | None) -> str | None:
-    """The organisation's studio plan page at the bookings app address, built from
-    server settings only. None when there is no slug or the address is unset."""
-    base = bookings_settings.APP_URL.rstrip("/")
-    if not organisation_slug or not base:
-        return None
-    return f"{base}/studio/{quote(organisation_slug, safe='')}/plan"
+    """The organisation's plan page in the app whose admins manage billing
+    (``app_hooks.PORTAL_APP``, its registered ``plan_page``). None when there is no
+    slug or the app cannot build one."""
+    return app_hooks.plan_page_url(app_hooks.PORTAL_APP, organisation_slug)
 
 
-def checkout_return_urls(organisation_slug: str | None) -> tuple[str, str]:
+def checkout_return_urls(
+    organisation_slug: str | None, app_key: str = app_hooks.PORTAL_APP
+) -> tuple[str, str]:
     """``(success_url, cancel_url)`` for one organisation's app checkout (ADR-0065).
 
-    They are the organisation's studio plan page at the bookings app address
-    (``BOOKINGS_APP_URL``), with ``checkout=success`` or ``checkout=cancelled``. The
+    They are the organisation's plan page in the app (Bookings: the studio plan page
+    at ``BOOKINGS_APP_URL``), with ``checkout=success`` or ``checkout=cancelled``. The
     global Checkout settings are the fallback when the organisation has no slug or the
-    address is unset. Built here from server settings only: a request cannot set them."""
-    plan_page = studio_plan_url(organisation_slug)
+    app has no plan page. Built from server settings only: a request cannot set them."""
+    plan_page = app_hooks.plan_page_url(app_key, organisation_slug)
     if plan_page is None:
         return (
             str(billing_settings.CHECKOUT_SUCCESS_URL),
@@ -404,11 +402,24 @@ async def start_checkout(
             organisation_id=organisation_id,
             billing_email=str(user.email).lower(),
         )
-        session.add(customer)
-        await session.flush()
+        try:
+            # Added inside the savepoint: opening one flushes pending rows first, which
+            # would run the insert outside it and poison the whole transaction.
+            async with session.begin_nested():
+                session.add(customer)
+                await session.flush()
+        except IntegrityError:
+            # A concurrent first checkout for this organisation inserted the row
+            # first (unique on organisation_id, #2848): drop our insert and use theirs.
+            # The savepoint's rollback already detached the pending insert.
+            customer = await session.scalar(
+                select(Customer).where(Customer.organisation_id == organisation_id)
+            )
+            if customer is None:
+                raise
 
     subscription_id = uuid.uuid4()
-    success_url, cancel_url = checkout_return_urls(organisation_slug)
+    success_url, cancel_url = checkout_return_urls(organisation_slug, plan.app_key)
     trial_days = await _trial_days(
         session, organisation_id=organisation_id, plan_key=plan.key
     )
@@ -593,23 +604,26 @@ def _move(subscription: AppSubscription, target: AppSubscriptionStatus) -> None:
         )
 
 
-async def _re_evaluate_pause(
-    session: AsyncSession, subscription: AppSubscription
-) -> None:
-    """A status change can pause or resume a Bookings business (ADR-0066 item 6).
+async def _tell_app(session: AsyncSession, subscription: AppSubscription) -> None:
+    """Tell the subscription's app its status moved (Bookings: pause or resume the
+    business, ADR-0066 item 6).
 
-    Runs in its own savepoint and never fails the webhook: a bookings fault must
-    not stop the subscription update being saved (Stripe would retry it forever).
-    The daily ``evaluate_paused_businesses`` job repairs the pause state."""
-    if subscription.app_key != "bookings":
+    Runs in its own savepoint and never fails the webhook: an app fault must not stop
+    the subscription update being saved (Stripe would retry it forever). The app's own
+    job repairs its state (Bookings: the daily ``evaluate_paused_businesses``)."""
+    on_status_change = app_hooks.hooks_for(subscription.app_key).on_status_change
+    if on_status_change is None:
         return
     try:
         async with session.begin_nested():
-            await paused.evaluate_organisation(session, subscription.organisation_id)
+            await on_status_change(session, subscription.organisation_id)
     except Exception:
         logger.exception(
-            "pause re-evaluation failed; the daily job will retry",
-            extra={"organisation_id": subscription.organisation_id},
+            "app status hook failed; the app's repair job will retry",
+            extra={
+                "organisation_id": subscription.organisation_id,
+                "app_key": subscription.app_key,
+            },
         )
 
 
@@ -688,7 +702,7 @@ async def _subscription_event(
     subscription.cancel_at_period_end = bool(obj.get("cancel_at_period_end"))
     subscription.trial_end = _optional_time(obj.get("trial_end"))
     subscription.last_event_at = event_time
-    await _re_evaluate_pause(session, subscription)
+    await _tell_app(session, subscription)
     return "applied"
 
 
@@ -705,7 +719,7 @@ async def _invoice_payment_failed(
         return "ignored"
     _move(subscription, _PAST_DUE)
     subscription.last_event_at = event_time
-    await _re_evaluate_pause(session, subscription)
+    await _tell_app(session, subscription)
     return "applied"
 
 

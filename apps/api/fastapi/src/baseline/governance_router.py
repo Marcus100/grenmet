@@ -1,6 +1,7 @@
-"""GAA organisation, workflow configuration and access reviews."""
+"""GAA organisation and access reviews (workflow settings are HR's, #2873)."""
 
 import uuid
+from typing import Any
 
 from fastapi import APIRouter
 
@@ -13,21 +14,18 @@ from src.dependencies import (
     SessionDep,
     TokenDep,
 )
-from src.hr.workflow import configuration
-from src.hr.workflow.schemas import (
-    WorkflowConfigurationInput,
-    WorkflowConfigurationPublic,
-)
 from src.models import ApiError
 
-router = APIRouter(
-    tags=["governance"],
-    responses={
-        401: {"model": ApiError, "description": "Authentication required"},
-        403: {"model": ApiError, "description": "Insufficient access"},
-        409: {"model": ApiError, "description": "Configuration conflict"},
-    },
-)
+RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: {"model": ApiError, "description": "Authentication required"},
+    403: {"model": ApiError, "description": "Insufficient access"},
+    409: {"model": ApiError, "description": "Configuration conflict"},
+}
+
+# Two routers with the same tag: HR's workflow settings routes
+# (``hr.workflow_setup``, src/hr/workflow/setup_router.py) mount between them, so
+# the OpenAPI document keeps its path order (#2873).
+router = APIRouter(tags=["governance"], responses=RESPONSES)
 
 
 @router.get(
@@ -106,37 +104,10 @@ async def import_organisation(
     return await organisation.apply(session, current_user)
 
 
-@router.get(
-    "/hr/setup/workflows",
-    response_model=list[WorkflowConfigurationPublic],
-    status_code=200,
-    summary="Read workflow configuration",
-    description="Read active department templates with stage assignees and approval restrictions.",
-)
-async def read_workflow_configuration(
-    *, session: SessionDep, current_user: AdminUser
-) -> list[WorkflowConfigurationPublic]:
-    return await configuration.read(session, current_user)
+catalogue_router = APIRouter(tags=["governance"], responses=RESPONSES)
 
 
-@router.put(
-    "/hr/setup/workflows/{template_id}",
-    response_model=WorkflowConfigurationPublic,
-    status_code=200,
-    summary="Configure future workflows",
-    description="Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved.",
-)
-async def save_workflow_configuration(
-    *,
-    session: SessionDep,
-    current_user: AdminUser,
-    template_id: uuid.UUID,
-    body: WorkflowConfigurationInput,
-) -> WorkflowConfigurationPublic:
-    return await configuration.save(session, current_user, template_id, body)
-
-
-@router.get(
+@catalogue_router.get(
     "/hr/organisation",
     response_model=organisation.OrganisationCatalogue,
     status_code=200,

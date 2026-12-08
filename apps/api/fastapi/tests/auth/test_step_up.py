@@ -362,19 +362,19 @@ ROUTES = [
     ),
     (
         "PUT",
-        f"/api/v1/printix/admin/organisations/{ORG}/members/{ID}/access",
+        f"/api/v1/ticketing/admin/organisations/{ORG}/members/{ID}/access",
         {"access": "gate_lead", "reason": REASON},
     ),
     (
         "POST",
-        f"/api/v1/printix/admin/organisations/{ORG}/members",
+        f"/api/v1/ticketing/admin/organisations/{ORG}/members",
         {"email": "a@b.co", "access": "gate_lead", "reason": REASON},
     ),
     ("POST", f"/api/v1/admin/moderation/organisers/{ORG}/approve", {"reason": REASON}),
     ("PATCH", f"/api/v1/events/moderation/organisers/{ID}", {"verified": True}),
     (
         "POST",
-        "/api/v1/printix/admin/events",
+        "/api/v1/ticketing/admin/events",
         {
             "name": "Gala",
             "event_date": "2030-01-01",
@@ -382,10 +382,10 @@ ROUTES = [
             "organisation_id": ORG,
         },
     ),
-    ("POST", f"/api/v1/printix/admin/events/{ID}/pairings", {"gate": "A"}),
+    ("POST", f"/api/v1/ticketing/admin/events/{ID}/pairings", {"gate": "A"}),
     (
         "POST",
-        f"/api/v1/printix/admin/events/{ID}/organisation",
+        f"/api/v1/ticketing/admin/events/{ID}/organisation",
         {"organisation_id": None},
     ),
     ("PATCH", f"/api/v1/auth/users/{ID}", {"is_active": False}),
@@ -618,7 +618,8 @@ def _api_routes(routes: Any, prefix: str):
         inner = getattr(route, "original_router", None)
         if inner is not None:
             yield from _api_routes(inner.routes, prefix + route.include_context.prefix)
-        elif hasattr(route, "dependant"):
+        elif hasattr(route, "dependant") and "/printix/" not in prefix + route.path:
+            # Hidden /printix aliases share their live route's dependencies (#2851).
             yield prefix + route.path, route
 
 
@@ -706,13 +707,13 @@ ADR_SECTION_3_REQUIRED = [
     ("POST", "/api/v1/organisations/{}/admin/members"),
     ("PATCH", "/api/v1/organisations/{}/admin/members/{}"),
     ("DELETE", "/api/v1/organisations/{}/admin/members/{}"),
-    ("PUT", "/api/v1/printix/admin/organisations/{}/members/{}/access"),
-    ("POST", "/api/v1/printix/admin/organisations/{}/members"),
+    ("PUT", "/api/v1/ticketing/admin/organisations/{}/members/{}/access"),
+    ("POST", "/api/v1/ticketing/admin/organisations/{}/members"),
     ("POST", "/api/v1/admin/moderation/organisers/{}/approve"),
     ("PATCH", "/api/v1/events/moderation/organisers/{}"),
-    ("POST", "/api/v1/printix/admin/events"),
-    ("POST", "/api/v1/printix/admin/events/{}/pairings"),
-    ("POST", "/api/v1/printix/admin/events/{}/organisation"),
+    ("POST", "/api/v1/ticketing/admin/events"),
+    ("POST", "/api/v1/ticketing/admin/events/{}/pairings"),
+    ("POST", "/api/v1/ticketing/admin/events/{}/organisation"),
     ("PATCH", "/api/v1/auth/users/{}"),
     ("DELETE", "/api/v1/auth/users/{}"),
     ("POST", "/api/v1/auth/access-reviews/{}"),
@@ -1119,7 +1120,7 @@ async def test_printix_event_create_with_an_organisation_needs_step_up(
 ) -> None:
     admin = await make_admin(db_async)
     response = await async_client.post(
-        "/api/v1/printix/admin/events",
+        "/api/v1/ticketing/admin/events",
         json={**_EVENT, "organisation_id": ORG},
         headers=admin.headers,
     )
@@ -1132,7 +1133,9 @@ async def test_printix_event_create_without_an_organisation_needs_no_step_up(
 ) -> None:
     admin = await make_admin(db_async)
     response = await async_client.post(
-        "/api/v1/printix/admin/events", json={**_EVENT, **extra}, headers=admin.headers
+        "/api/v1/ticketing/admin/events",
+        json={**_EVENT, **extra},
+        headers=admin.headers,
     )
     assert response.status_code == 201, response.text
 
@@ -1145,7 +1148,7 @@ async def test_stepped_up_printix_event_create_with_an_organisation_works(
     org = await make_org(db_async, "Gala Co")
     admin = await make_admin(db_async, stepped_up=True)
     response = await async_client.post(
-        "/api/v1/printix/admin/events",
+        "/api/v1/ticketing/admin/events",
         json={**_EVENT, "organisation_id": org.id},
         headers=admin.headers,
     )
@@ -1159,7 +1162,7 @@ async def test_pairing_revoke_stays_open_without_step_up(
     """Revoking a gate pairing is an emergency action (ADR-0070 section 3)."""
     admin = await make_admin(db_async)
     response = await async_client.post(
-        f"/api/v1/printix/admin/pairings/{ID}/revoke", headers=admin.headers
+        f"/api/v1/ticketing/admin/pairings/{ID}/revoke", headers=admin.headers
     )
     assert not _needs_step_up(response), response.text
 
@@ -1172,11 +1175,11 @@ UNGATED_SUPERUSER_WRITES = {
     ("POST", "/api/v1/auth/onboarding/{}/admin-activate"),
     ("POST", "/api/v1/auth/onboarding/{}/resend-verification"),
     ("POST", "/api/v1/auth/password/recovery/preview"),
-    ("POST", "/api/v1/printix/admin/events/{}/close"),
-    ("POST", "/api/v1/printix/admin/events/{}/tickets/import"),
-    ("POST", "/api/v1/printix/admin/pairings/{}/revoke"),
-    ("POST", "/api/v1/printix/admin/tickets/{}/unvoid"),
-    ("POST", "/api/v1/printix/admin/tickets/{}/void"),
+    ("POST", "/api/v1/ticketing/admin/events/{}/close"),
+    ("POST", "/api/v1/ticketing/admin/events/{}/tickets/import"),
+    ("POST", "/api/v1/ticketing/admin/pairings/{}/revoke"),
+    ("POST", "/api/v1/ticketing/admin/tickets/{}/unvoid"),
+    ("POST", "/api/v1/ticketing/admin/tickets/{}/void"),
     ("POST", "/api/v1/bookings/admin/businesses/{}/listing/approve"),
     ("POST", "/api/v1/bookings/admin/businesses/{}/listing/withdraw"),
     ("POST", "/api/v1/rewards/admin/adjustments"),
@@ -1238,7 +1241,7 @@ WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
 
 _GUARDED_MODULES = {
     "organisations",
-    "printix",
+    "ticketing",
     "events",
     "bookings",
     "auth",
@@ -1277,8 +1280,8 @@ _SUPERUSER_DEPENDENCIES = {
     "get_current_active_superuser",
     "get_current_mfa_superuser",
     "get_step_up_superuser",
-    "require_printix_admin",
-    "require_printix_grant_admin",
+    "require_ticketing_admin",
+    "require_ticketing_grant_admin",
 }
 
 
@@ -1342,7 +1345,7 @@ def test_admin_writes_with_an_organisation_field_are_gated_or_allowlisted() -> N
     gated = _gated_routes()
     # The detection must see a known gated route that carries the field, or this test
     # could pass for the wrong reason.
-    known = ("POST", "/api/v1/printix/admin/events")
+    known = ("POST", "/api/v1/ticketing/admin/events")
     assert _admin_write_routes()[known] == {"organisation_id"}
     assert known in gated
     with_field = {key for key, fields in _admin_write_routes().items() if fields}

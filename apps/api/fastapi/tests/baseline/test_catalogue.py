@@ -4,9 +4,10 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
+from src.audit.models import SetupAudit
 from src.auth.models import Role, User
 from src.baseline import catalogue, product_access, service
-from src.baseline.models import ApprovalPolicy, BaselineAudit, StaffCredential
+from src.baseline.models import ApprovalPolicy, StaffCredential
 from src.baseline.schemas import StaffInput
 from src.exceptions import AppException
 from src.hr.models import Department, EmploymentStatus, Grade
@@ -73,9 +74,7 @@ async def test_preview_apply_repeat_preserves_online_records(db_async):
         len(
             (
                 await db_async.execute(
-                    select(BaselineAudit).where(
-                        BaselineAudit.action == "catalogue.import"
-                    )
+                    select(SetupAudit).where(SetupAudit.action == "catalogue.import")
                 )
             )
             .scalars()

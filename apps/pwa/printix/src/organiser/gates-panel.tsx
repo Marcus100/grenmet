@@ -1,6 +1,6 @@
 import type {
-  PrintixEventAnalytics,
-  PrintixGateAnalytics,
+  TicketingEventAnalytics,
+  TicketingGateAnalytics,
 } from "@barrelsgd/api-client";
 import {
   agoWords,
@@ -13,7 +13,7 @@ import {
 import { isEventClosed } from "@/organiser/event-state";
 
 interface GatesPanelProps {
-  readonly analytics: PrintixEventAnalytics;
+  readonly analytics: TicketingEventAnalytics;
 }
 
 /** Each gate: people let in, refused, the share typed by hand, and when it last scanned. */
@@ -41,14 +41,14 @@ export function GatesPanel({ analytics }: GatesPanelProps) {
   );
 }
 
-function typedWords(gate: PrintixGateAnalytics): string {
+function typedWords(gate: TicketingGateAnalytics): string {
   if (gate.typed_share === null || gate.typed_share === undefined) {
     return "No scans yet";
   }
   return `${percent(gate.typed_share)} (${count(gate.typed_scans)} of ${count(gate.scans)})`;
 }
 
-function lastScanWords(gate: PrintixGateAnalytics, now: string): string {
+function lastScanWords(gate: TicketingGateAnalytics, now: string): string {
   return gate.last_scan_at
     ? `${timeOf(gate.last_scan_at)} (${agoWords(gate.last_scan_at, now)})`
     : "None yet";
@@ -59,7 +59,7 @@ function GateCard({
   now,
   open,
 }: {
-  readonly gate: PrintixGateAnalytics;
+  readonly gate: TicketingGateAnalytics;
   readonly now: string;
   readonly open: boolean;
 }) {

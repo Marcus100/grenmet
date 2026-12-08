@@ -38,6 +38,9 @@ TRACKED_JOBS = {
     "run_notification_sweeps",
 }
 OVERDUE_AFTER = "15 minutes"
+# Failed sends count only while recent: the status is final, so an old failure
+# would otherwise keep the source red for good (#2789, #2791).
+FAILED_WITHIN = "7 days"
 SECRET_EXPIRY_WINDOW_DAYS = 21
 COMMAND_TIMEOUT_SECONDS = 30
 
@@ -100,7 +103,11 @@ def send_sql(target: str) -> str:
     return f"""BEGIN READ ONLY;
 SET LOCAL statement_timeout = '3s';
 SELECT
-  COUNT(*) FILTER (WHERE status = 'failed')::bigint,
+  COUNT(*) FILTER (
+    WHERE status = 'failed'
+      AND updated_at >= CURRENT_TIMESTAMP - INTERVAL '{FAILED_WITHIN}'
+      AND COALESCE(detail->>'policy', '') <> 'true'
+  )::bigint,
   COUNT(*) FILTER (
     WHERE status = 'queued'
       AND COALESCE(next_retry_at, created_at)

@@ -12,7 +12,7 @@ its router would be a circular import.
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from importlib import import_module
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter
 
@@ -41,6 +41,36 @@ def resolve_function(target: str) -> Callable[..., Any]:
     return found
 
 
+def resolve_attribute(target: str) -> object:
+    """The object a ``"module:Name.attribute"`` path names (a mapped column of
+    a model, for ``Domain.upload_references``)."""
+    module_name, _, dotted = target.partition(":")
+    if not module_name or not dotted:
+        raise ValueError(f"path {target!r} must be 'module:Name.attribute'")
+    found: object = import_module(module_name)
+    for part in dotted.split("."):
+        found = getattr(found, part)
+    return found
+
+
+@dataclass(frozen=True)
+class PermissionDef:
+    """One permission key, declared by the module that owns it (#2883).
+
+    ``binding`` says where the key can be held (ADR-0044): ``global`` keys are
+    granted to staff through roles; ``organisation`` keys only mean something
+    inside one organisation and never appear in the staff role editor.
+    Organisation keys are resolved only through OrgContext and the organisation
+    resolver, never through ``has_permission`` / ``require_permission``, which
+    deny them (a superuser bypass or a staff role must not grant them).
+    ``src/auth/permissions.py`` collects every manifest's keys into the catalogue.
+    """
+
+    key: str
+    description: str
+    binding: Literal["global", "organisation"] = "global"
+
+
 @dataclass(frozen=True)
 class WorkerJob:
     """One arq job of the main worker (``src.worker.main.WorkerSettings``).
@@ -49,11 +79,48 @@ class WorkerJob:
     (import task dependencies inside the function), because the worker health
     probe loads ``WorkerSettings`` without them. ``cron`` holds the keyword
     arguments of ``arq.cron`` (for example ``{"minute": {5, 35}}``); without it
-    the job is only enqueued on demand.
+    the job is only enqueued on demand. A schedule read from settings is the
+    ``"module:function"`` path of a function, in the job's own domain, that takes
+    no arguments and returns those keyword arguments (``src.domains.job_schedule``
+    calls it when the worker starts).
     """
 
     function: str
-    cron: Mapping[str, Any] | None = None
+    cron: Mapping[str, Any] | str | None = None
+
+
+@dataclass(frozen=True)
+class EventDef:
+    """One integration event a module publishes (#2886, ADR-0078, ADR-0079).
+
+    ``name`` is ``<domain>.<what_happened>`` in snake case, past tense
+    (``wxwatch.warning_issued``); it starts with the publishing domain's name.
+    ``schema`` is the ``"module:Model"`` path of the ``src.models.BaseModel``
+    that every payload must satisfy. ``version`` goes up when a change would
+    break a consumer; add a new event instead of changing a published one.
+    ``src/integration_events.py`` refuses to publish an event no manifest
+    declares.
+    """
+
+    name: str
+    schema: str
+    version: int = 1
+
+
+@dataclass(frozen=True)
+class EventConsumer:
+    """One module's handler for another module's integration event.
+
+    ``event`` is the declared event's name; ``handler`` is the
+    ``"module:function"`` path of an ``async`` function taking the session and
+    an ``IntegrationEvent``. The handler runs in the worker, in the same
+    transaction that records the event as received, so writes to the main
+    database happen once even when the event arrives again. A handler that
+    reaches anything else (mail, a provider) must tolerate a repeat.
+    """
+
+    event: str
+    handler: str
 
 
 @dataclass(frozen=True)
@@ -80,6 +147,22 @@ class Domain:
     exists (audit tracking, notification events), in the order given.
     ``worker_modules``: modules the main worker imports at startup and before each
     outbox drain (outbox handlers register on import). ``jobs``: its arq jobs.
+    ``permissions``: the permission keys it owns; each key is declared by exactly
+    one module, and a module left out of ``DOMAINS`` takes its keys with it.
+    ``events``: the integration events it publishes; ``consumes``: its handlers
+    for other modules' events (``src/integration_events.py``).
+    ``upload_references``: every column of its own tables that holds a
+    ``storage.org_upload`` id, as ``"src.<domain>.models:Model.column"``;
+    storage's upload sweep keeps any upload one of them points at and deletes
+    the rest (``src/storage/sweep.py``), so a column left out loses its files.
+    ``notification_sweeps``: ``"src.<domain>.<module>:<function>"`` paths of its
+    time-based GMS notification sweeps, each ``async (session, now) -> int``;
+    the worker job ``run_gms_notification_sweeps`` runs them every five minutes
+    (``src/notifications/gms_sweeps.py``).
+    ``account_deletion``: ``"src.<domain>.<module>:<function>"`` paths of its
+    steps in account deletion (``src/auth/account_deletion.py``): each clears or
+    releases the module's own data about the person, so a module that keeps
+    personal data and leaves this out keeps it after the account is deleted.
     """
 
     name: str
@@ -89,3 +172,9 @@ class Domain:
     registrations: tuple[str, ...] = ()
     worker_modules: tuple[str, ...] = ()
     jobs: tuple[WorkerJob, ...] = ()
+    permissions: tuple[PermissionDef, ...] = ()
+    events: tuple[EventDef, ...] = ()
+    consumes: tuple[EventConsumer, ...] = ()
+    upload_references: tuple[str, ...] = ()
+    notification_sweeps: tuple[str, ...] = ()
+    account_deletion: tuple[str, ...] = ()

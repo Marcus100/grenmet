@@ -78,7 +78,7 @@ origin is down. That is why every page also carries its own time and source line
 ## Static last-known-good snapshot (no origin needed)
 
 After any CAP publish, update or cancel the worker (job `publish.last_known_good`,
-`apps/api/fastapi/src/worker/last_known_good.py`) rewrites two objects in object
+`apps/api/fastapi/src/cap/publish/last_known_good.py`) rewrites two objects in object
 storage: `alerts/last-known-good.json` and `alerts/last-known-good.html`. They hold
 only active Public Actual alerts and no scripts or external assets. Skipped cleanly
 when storage is not configured.

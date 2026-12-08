@@ -22,6 +22,9 @@ class TrackedModel:
     exclude: frozenset[str]
     sensitive: frozenset[str]
     label: str
+    #: False: a new row is not recorded, only later changes (for a model whose
+    #: creation says nothing about the tracked fields, e.g. a user row).
+    record_create: bool
 
 
 _models: dict[type, TrackedModel] = {}
@@ -41,12 +44,14 @@ def track(
     exclude: tuple[str, ...] = (),
     sensitive: tuple[str, ...] = (),
     label: str | None = None,
+    record_create: bool = True,
 ) -> None:
     """Audit every insert/update/delete of ``model``.
 
     ``entity_type`` groups the row under a history subject (defaults to its own
     ``record_type``), read via ``entity_id_attr``. ``sensitive`` values are
-    stored but masked for readers without ``audit.view_sensitive``.
+    stored but masked for readers without ``audit.view_sensitive``. Pass
+    ``record_create=False`` to skip the insert row (see ``TrackedModel``).
     """
     _models[model] = TrackedModel(
         record_type=record_type,
@@ -55,6 +60,7 @@ def track(
         exclude=DEFAULT_EXCLUDE | frozenset(exclude),
         sensitive=frozenset(sensitive),
         label=label or record_type.replace("_", " ").capitalize(),
+        record_create=record_create,
     )
     _labels[record_type] = label or record_type.replace("_", " ").capitalize()
     _rebuild_sensitive_index()
