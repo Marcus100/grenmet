@@ -377,7 +377,7 @@ async def test_ending_employment_keeps_the_account_app_and_ends_staff_roles(
     from src.auth.access import effective_roles
     from src.auth.eligibility import eligible_user_ids_for_app
     from src.auth.models import RoleAssignmentScope
-    from src.hr import employment_status
+    from src.baseline import employment_status
     from src.hr.models import EmploymentStatus
     from src.utils.timezones import local_today
     from tests.factories import (
@@ -543,7 +543,7 @@ async def test_department_scoped_account_member_survives_ended_employment(
 ):
     from src.auth.access import effective_roles
     from src.auth.policy import active_assignments_of
-    from src.hr import employment_status
+    from src.baseline import employment_status
     from src.hr.models import EmploymentStatus
 
     _ = seeded
