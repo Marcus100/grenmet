@@ -1,4 +1,4 @@
-# contact domain — agent context
+# contact_forms domain — agent context
 
 **Owner:** Barrels platform. Public website contact forms for `ContactSite` values: `mbia` and `barrels`.
 

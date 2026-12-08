@@ -7,8 +7,8 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.contact.config import contact_settings, recipient_for
-from src.contact.models import ContactMessage
+from src.contact_forms.config import contact_settings, recipient_for
+from src.contact_forms.models import ContactMessage
 from src.notifications.models import OutboundEmail
 from tests.email_payload import payload_html
 

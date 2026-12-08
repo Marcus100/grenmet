@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.contact.models import ContactDataRequest, ContactMessage
+from src.contact_forms.models import ContactDataRequest, ContactMessage
 from src.feedback.models import PageFeedback
 from src.subscriptions.config import subscriptions_settings
 from src.subscriptions.models import ListSubscription, SubscriptionStatus

@@ -27,7 +27,7 @@ LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.billing.models",
     "src.bookings.models",
     "src.cap.models",
-    "src.contact.models",
+    "src.contact_forms.models",
     "src.content_distribution.models",
     "src.environmental.models",
     "src.eregister.models",
