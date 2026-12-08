@@ -8,7 +8,7 @@ in bytes, not characters: a 128-character password can be 512 bytes in UTF-8.
 
 from pydantic import AfterValidator
 
-BCRYPT_MAX_BYTES = 72
+from src.config import BCRYPT_MAX_BYTES
 
 TOO_LONG_MESSAGE = (
     "Password is too long: it must be at most 72 bytes. Letters, digits and "
