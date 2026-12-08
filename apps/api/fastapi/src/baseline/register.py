@@ -12,6 +12,7 @@ DOMAIN = Domain(
     name="baseline",
     mounts=(
         Mount("baseline.staff_setup", "src.baseline.router:router"),
+        Mount("baseline.organisation_setup", "src.baseline.router:setup_router"),
         Mount("baseline.governance", "src.baseline.governance_router:router"),
     ),
     permissions=(

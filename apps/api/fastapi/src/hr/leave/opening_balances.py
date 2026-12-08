@@ -1,4 +1,7 @@
-"""Bulk opening leave balances from a CSV export, posted through the leave ledger.
+"""Leave balances set by HR setup: one person's audited adjustment, or bulk
+opening balances from a CSV export, posted through the leave ledger.
+
+Moved from ``src/baseline`` (#2873): baseline imports no product.
 
 The same ledger path as the single-person balance dialog, so entries are
 ``OPENING`` or ``ADJUSTMENT`` exactly as there. Policy is not guessed: leave types
@@ -16,14 +19,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.baseline import service
 from src.baseline.models import BaselineAudit
-from src.baseline.schemas import (
-    BalanceImportRequest,
-    BalanceImportResult,
-    BalanceImportRow,
-)
 from src.exceptions import AppException
 from src.hr.leave import ledger
 from src.hr.leave.models import LeaveType
+from src.hr.leave.opening_balance_schemas import (
+    BalanceImportRequest,
+    BalanceImportResult,
+    BalanceImportRow,
+    BalanceInput,
+)
 from src.staff.models import EmploymentRecord, EmploymentStatus
 
 MAX_ROWS = 2000
@@ -61,6 +65,42 @@ def _balance(raw: str) -> Decimal:
     if value != value.quantize(TWO_PLACES):
         raise ValueError("Balance allows at most two decimal places")
     return value.quantize(TWO_PLACES)
+
+
+async def set_balance(
+    session: AsyncSession, actor: User, user_id: uuid.UUID, body: BalanceInput
+) -> None:
+    await service.require_setup_organisation(
+        session, actor, await service.staff_organisation_id(session, user_id)
+    )
+    user = (
+        (
+            await session.execute(
+                select(User).where(User.id == user_id).with_for_update()
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if not user or not await service.employment_for(session, user_id):
+        raise AppException("Complete employment setup first", 400)
+    await ledger.set_to(
+        session,
+        user_id=user_id,
+        leave_type=body.leave_type.value,
+        target=body.balance,
+        reason=body.reason,
+        actor_id=actor.id,
+    )
+    session.add(
+        BaselineAudit(
+            actor_id=actor.id,
+            subject_id=user_id,
+            action="leave.balance",
+            details=body.model_dump(mode="json"),
+        )
+    )
+    await session.commit()
 
 
 async def import_opening_balances(

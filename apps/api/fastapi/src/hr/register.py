@@ -35,6 +35,8 @@ DOMAIN = Domain(
         Mount("hr.parking", "src.hr.parking.router:router"),
         Mount("hr.documents", "src.hr.documents.router:router"),
         Mount("hr.dashboard", "src.hr.dashboard.router:router"),
+        # HR setup leave balances, under /hr/setup/staff (moved from baseline, #2873).
+        Mount("hr.staff_balances", "src.hr.leave.opening_balances_router:router"),
     ),
     permissions=(
         # HR — employment & profile

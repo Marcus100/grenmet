@@ -11,9 +11,7 @@
     "utils/router.py -> auth"
   ],
   "platform imports a product": [
-    "baseline/balance_import.py -> hr",
     "baseline/governance_router.py -> hr",
-    "baseline/schemas.py -> hr",
     "baseline/service.py -> hr",
     "contacts/erasure_backfill.py -> bookings",
     "contacts/erasure_backfill.py -> events",

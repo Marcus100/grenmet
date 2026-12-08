@@ -1,15 +1,13 @@
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, status
 
 from src.auth import step_up
-from src.baseline import balance_import, catalogue, product_access, service
+from src.baseline import catalogue, product_access, service
 from src.baseline.dependencies import AdminUser, HrSetupUser
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import (
-    BalanceImportRequest,
-    BalanceImportResult,
-    BalanceInput,
     CatalogueApply,
     CataloguePreview,
     DepartmentSetup,
@@ -30,21 +28,22 @@ from src.dependencies import ConsoleStepUp, CurrentUser, SessionDep, TokenDep
 from src.models import ApiError, Message
 from src.staff.models import Department, Grade
 
-router = APIRouter(
-    prefix="/hr",
-    tags=["staff-setup"],
-    responses={
-        403: {
-            "model": ApiError,
-            "description": "HR setup access required (hr.setup.manage for the organisation; superuser for role bundles and product access)",
-        },
-        404: {
-            "model": ApiError,
-            "description": "Record not found, or outside the organisation you administer",
-        },
-        409: {"model": ApiError, "description": "Setup conflict"},
+RESPONSES: dict[int | str, dict[str, Any]] = {
+    403: {
+        "model": ApiError,
+        "description": "HR setup access required (hr.setup.manage for the organisation; superuser for role bundles and product access)",
     },
-)
+    404: {
+        "model": ApiError,
+        "description": "Record not found, or outside the organisation you administer",
+    },
+    409: {"model": ApiError, "description": "Setup conflict"},
+}
+
+# Two routers with the same prefix and tag: HR's leave balance routes
+# (``hr.staff_balances``, src/hr/leave/opening_balances_router.py) mount between
+# them, so the OpenAPI document keeps its path order (#2873).
+router = APIRouter(prefix="/hr", tags=["staff-setup"], responses=RESPONSES)
 
 
 @router.get(
@@ -134,43 +133,10 @@ async def offboard_staff(
     )
 
 
-@router.post(
-    "/setup/staff/{user_id}/balance",
-    response_model=Message,
-    summary="Record an audited leave balance adjustment",
-    status_code=200,
-    description="Record an audited leave balance adjustment. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
-)
-async def update_staff_balance(
-    *,
-    session: SessionDep,
-    current_user: HrSetupUser,
-    user_id: uuid.UUID,
-    body: BalanceInput,
-) -> Message:
-    await service.set_balance(session, current_user, user_id, body)
-    return Message(message="Balance adjustment recorded")
+setup_router = APIRouter(prefix="/hr", tags=["staff-setup"], responses=RESPONSES)
 
 
-@router.post(
-    "/setup/staff/balances/import",
-    response_model=BalanceImportResult,
-    summary="Validate or apply opening leave balances from a CSV export",
-    status_code=200,
-    description=(
-        "Reads a CSV with employee_number, leave_type and balance columns (other "
-        "columns are ignored), checks every row, and posts through the leave ledger "
-        "only when apply is true and every row is valid. Needs hr.setup.manage for "
-        "the organisation named in the request; superusers may act for any organisation."
-    ),
-)
-async def import_staff_balances(
-    *, session: SessionDep, current_user: HrSetupUser, body: BalanceImportRequest
-) -> BalanceImportResult:
-    return await balance_import.import_opening_balances(session, current_user, body)
-
-
-@router.get(
+@setup_router.get(
     "/setup/departments",
     response_model=list[DepartmentSetup],
     summary="List department names for HR setup",
@@ -188,7 +154,7 @@ async def read_setup_departments(
     )
 
 
-@router.get(
+@setup_router.get(
     "/setup/grades",
     response_model=list[GradeSetup],
     summary="List editable grade definitions",
@@ -206,7 +172,7 @@ async def read_setup_grades(
     )
 
 
-@router.put(
+@setup_router.put(
     "/setup/grades/{grade_id}",
     response_model=GradeSetup,
     summary="Create or update a grade",
@@ -225,7 +191,7 @@ async def update_setup_grade(
     return await service.save_grade(session, current_user, grade_id, body)
 
 
-@router.get(
+@setup_router.get(
     "/setup/policies",
     response_model=list[PolicyPublic],
     summary="List approval policies",
@@ -243,7 +209,7 @@ async def read_setup_policies(
     )
 
 
-@router.put(
+@setup_router.put(
     "/setup/policies/{key}",
     response_model=PolicyPublic,
     summary="Configure approval policy for future submissions",
@@ -258,7 +224,7 @@ async def update_setup_policy(
     )
 
 
-@router.get(
+@setup_router.get(
     "/setup/roles",
     response_model=list[RoleConfiguration],
     summary="Review modular role permissions",
@@ -273,7 +239,7 @@ async def read_role_configuration(
     )
 
 
-@router.put(
+@setup_router.put(
     "/setup/roles/{role_id}",
     response_model=RoleConfiguration,
     summary="Edit a role permission bundle",
@@ -303,7 +269,7 @@ async def update_role_configuration(
     )
 
 
-@router.post(
+@setup_router.post(
     "/setup/staff/{user_id}/approve-registration",
     response_model=Message,
     summary="Approve a verified staff registration",
@@ -317,7 +283,7 @@ async def approve_staff_registration(
     return Message(message="Staff registration approved")
 
 
-@router.get(
+@setup_router.get(
     "/product-access/me",
     response_model=ProductAccessCurrent,
     status_code=200,
@@ -332,7 +298,7 @@ async def read_product_access(
     )
 
 
-@router.get(
+@setup_router.get(
     "/setup/product-access",
     response_model=list[ProductAccessPublic],
     status_code=200,
@@ -346,7 +312,7 @@ async def read_product_policies(
     return await product_access.policies(session)
 
 
-@router.put(
+@setup_router.put(
     "/setup/product-access/{kind}",
     response_model=ProductAccessPublic,
     status_code=200,
@@ -378,7 +344,7 @@ async def update_product_policy(
     return await product_access.save_policy(session, current_user, kind, body)
 
 
-@router.get(
+@setup_router.get(
     "/setup/catalogue",
     response_model=CataloguePreview,
     summary="Preview missing GMS reference data",
@@ -391,7 +357,7 @@ async def preview_catalogue(
     return await catalogue.preview(session, current_user, department_id)
 
 
-@router.post(
+@setup_router.post(
     "/setup/catalogue",
     response_model=CataloguePreview,
     summary="Import missing GMS reference data",
