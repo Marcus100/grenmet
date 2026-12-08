@@ -18,8 +18,6 @@
     "baseline/schemas.py -> hr",
     "baseline/seed.py -> hr",
     "baseline/service.py -> hr",
-    "monitoring/service.py -> eregister",
-    "monitoring/service.py -> models_guidance",
     "rewards/router.py -> events"
   ],
   "platform modules import each other": [
