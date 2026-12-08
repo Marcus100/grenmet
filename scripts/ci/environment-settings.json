@@ -50,6 +50,7 @@
       "WXWATCH_DB_PASSWORD"
     ],
     "variables": [
+      "CAP_DESK_CUTOVER",
       "CLOUDFLARE_PROXY_ENABLED",
       "CORE_POSTGRES_IMAGE",
       "CORE_PRIVATE_IP",
@@ -130,6 +131,9 @@
     "production": {
       "secrets": {
         "AUTH_TURNSTILE_SECRET_KEY": "Sign-in bot check (#959): the owner decided on 21 Nov to turn it on in production too. Move to shared once production has it.",
+        "BILLING_STRIPE_PRICES": "App subscriptions through Stripe (ADR-0065, docs/env.md): render-env.py needs BILLING_STRIPE_SECRET_KEY, BILLING_STRIPE_WEBHOOK_SECRET and BILLING_STRIPE_PRICES together; no live charge while BILLING_STRIPE_LIVE_ENABLED is off. Production only for now; move to shared once staging has test-mode values.",
+        "BILLING_STRIPE_SECRET_KEY": "App subscriptions through Stripe (ADR-0065, docs/env.md): render-env.py needs BILLING_STRIPE_SECRET_KEY, BILLING_STRIPE_WEBHOOK_SECRET and BILLING_STRIPE_PRICES together; no live charge while BILLING_STRIPE_LIVE_ENABLED is off. Production only for now; move to shared once staging has test-mode values.",
+        "BILLING_STRIPE_WEBHOOK_SECRET": "App subscriptions through Stripe (ADR-0065, docs/env.md): render-env.py needs BILLING_STRIPE_SECRET_KEY, BILLING_STRIPE_WEBHOOK_SECRET and BILLING_STRIPE_PRICES together; no live charge while BILLING_STRIPE_LIVE_ENABLED is off. Production only for now; move to shared once staging has test-mode values.",
         "CONTRACT_MEMBER_EMAIL": "Live API contract subset (#2927): the environment's synthetic member account, passed by deploy.yml to scripts/monitoring/install.sh. Optional; move to shared once both environments have it.",
         "CONTRACT_MEMBER_PASSWORD": "Live API contract subset (#2927): the environment's synthetic member account, passed by deploy.yml to scripts/monitoring/install.sh. Optional; move to shared once both environments have it.",
         "GMSDASH_SSO_CLIENT_SECRET": "GMS dashboard SSO client exists on production only (issue #1146).",
