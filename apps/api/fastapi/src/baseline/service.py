@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
+from src.audit.models import SetupAudit
 from src.auth import assignments as auth_assignments
 from src.auth import service as auth_service
 from src.auth.exceptions import LastSuperuserError
@@ -14,7 +15,7 @@ from src.auth.models import Session as LoginSession
 from src.auth.organisation_scope import department_for
 from src.auth.permissions import ORGANISATION_BOUND_KEYS
 from src.baseline import employment_status
-from src.baseline.models import ApprovalPolicy, BaselineAudit, StaffCredential
+from src.baseline.models import ApprovalPolicy, StaffCredential
 from src.baseline.schemas import (
     GradeInput,
     PolicyInput,
@@ -427,7 +428,7 @@ async def save_staff(
             setattr(employment, field, getattr(body, field))
     session.add(employment)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=actor.id,
             subject_id=user_id,
             action="staff.setup",
@@ -464,7 +465,7 @@ async def save_grade(
         grade.updated_at = utc_now()
     session.add(grade)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=actor.id,
             action="grade.update",
             details={"id": grade_id, **body.model_dump()},
@@ -537,7 +538,7 @@ async def offboard(
     session.add(user)
     session.add(credential)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=actor.id,
             subject_id=user_id,
             action="staff.offboard",
@@ -678,7 +679,7 @@ async def update_setup_policy(
         setattr(policy, field, value)
     session.add(policy)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=current_user.id,
             action="approval.policy",
             details={"key": key, **body.model_dump()},
@@ -741,7 +742,7 @@ async def update_role_configuration(
     role.permissions = selected
     session.add(role)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=current_user.id,
             action="role.permissions",
             details={"role_id": str(role_id), **body.model_dump()},
@@ -850,7 +851,7 @@ async def approve_registration(
     user.registration_pending = False
     session.add(user)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=actor.id,
             subject_id=user_id,
             action="registration.approved",

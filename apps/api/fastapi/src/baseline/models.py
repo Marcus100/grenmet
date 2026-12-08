@@ -23,19 +23,6 @@ class StaffCredential(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
-class BaselineAudit(Base):
-    __tablename__ = "baseline_audit"
-
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    actor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
-    subject_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id"), nullable=True
-    )
-    action: Mapped[str] = mapped_column(String(100))
-    details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
-    created_at: Mapped[datetime] = mapped_column(default=utc_now)
-
-
 class ApprovalPolicy(Base):
     __tablename__ = "approval_policy"
 

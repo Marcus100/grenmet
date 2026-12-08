@@ -16,9 +16,9 @@ from io import StringIO
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import SetupAudit
 from src.auth.models import User
 from src.baseline import service
-from src.baseline.models import BaselineAudit
 from src.exceptions import AppException
 from src.hr.leave import ledger
 from src.hr.leave.models import LeaveType
@@ -93,7 +93,7 @@ async def set_balance(
         actor_id=actor.id,
     )
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=actor.id,
             subject_id=user_id,
             action="leave.balance",
@@ -177,7 +177,7 @@ async def import_opening_balances(
                 actor_id=actor.id,
             )
             session.add(
-                BaselineAudit(
+                SetupAudit(
                     actor_id=actor.id,
                     subject_id=user_id,
                     action="leave.balance.import",

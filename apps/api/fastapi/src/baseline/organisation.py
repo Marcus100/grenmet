@@ -6,10 +6,11 @@ from pathlib import Path
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import SetupAudit
 from src.auth.models import User
 from src.baseline import service
 from src.baseline.department import GMS_DEPARTMENT_IDS
-from src.baseline.models import BaselineAudit, OrganisationPosition, OrganisationUnit
+from src.baseline.models import OrganisationPosition, OrganisationUnit
 from src.baseline.schemas import OrganisationCatalogue as OrganisationCatalogue
 from src.baseline.schemas import OrganisationPreview as OrganisationPreview
 from src.baseline.schemas import PositionSpec as PositionSpec
@@ -143,7 +144,7 @@ async def apply(session: AsyncSession, actor: User) -> OrganisationPreview:
             position.additional_connection_id = position_spec.additional_connection_id
     if before.missing_units or before.missing_positions or before.missing_departments:
         session.add(
-            BaselineAudit(
+            SetupAudit(
                 actor_id=actor.id,
                 action="organisation.import",
                 details={
