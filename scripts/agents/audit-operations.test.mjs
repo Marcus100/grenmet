@@ -83,16 +83,25 @@ test("eRegister and WIS2 use fixed read-only aggregate SQL and write a private r
   assert.ok(sql.includes("INTERVAL '15 minutes'"));
   // Only recent failures count (#2789): a failed send is final.
   assert.ok(sql.includes("INTERVAL '7 days'"));
-  // A send refused by design (detail.policy) is not a failure (#2789). That
-  // flag is the only part of detail the query reads.
-  const refusedFlag = "COALESCE(detail->>'policy', '') <> 'true'";
-  assert.equal(sql.split(refusedFlag).length - 1, 4);
-  assert.equal(
-    ["last_error", "detail", "observation_id", "station_id"].some((field) =>
-      sql.split(refusedFlag).join("").toLowerCase().includes(field)
-    ),
-    false
-  );
+  // The monitoring role may read only these four columns of eregister_send
+  // (docs/operations/launch-monitoring-inputs.md). Naming any other column makes
+  // PostgreSQL refuse the whole query, so the source reads "unavailable".
+  for (const field of [
+    "updated_at",
+    "detail",
+    "last_error",
+    "attempts",
+    "recipients",
+    "observation_id",
+    "station_id",
+    "created_by",
+  ]) {
+    assert.equal(
+      new RegExp(`\\b${field}\\b`, "i").test(sql),
+      false,
+      `the send query reads ${field}, which the monitoring role cannot`
+    );
+  }
   assert.ok(sql.includes("WHERE target = 'email'"));
   assert.ok(sql.includes("WHERE target = 'wis2'"));
 });
