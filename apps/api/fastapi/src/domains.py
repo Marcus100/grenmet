@@ -24,7 +24,7 @@ from importlib import import_module
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy.orm import InstrumentedAttribute
+from sqlalchemy.orm import ColumnProperty, InstrumentedAttribute
 
 from src.almanac.register import DOMAIN as ALMANAC
 from src.audit.register import DOMAIN as AUDIT
@@ -359,7 +359,10 @@ def upload_reference_columns(
                     f"name a column in src.{domain.name}.models"
                 )
             column = resolve_attribute(path)
-            if not isinstance(column, InstrumentedAttribute):
+            if not (
+                isinstance(column, InstrumentedAttribute)
+                and isinstance(column.property, ColumnProperty)
+            ):
                 raise TypeError(f"upload reference {path!r} is not a mapped column")
             columns.append(column)
     return tuple(columns)

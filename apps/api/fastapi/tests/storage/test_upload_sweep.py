@@ -696,7 +696,7 @@ def test_no_upload_reference_hides_under_another_name() -> None:
     }
     unexplained = suspicious - registered - set(NOT_UPLOAD_IDS)
     assert not unexplained, (
-        f"register these in sweep.reference_columns(): {unexplained}"
+        f"add these to upload_references in their module's register.py: {unexplained}"
     )
     # The allow list stays honest: each entry still exists.
     assert set(NOT_UPLOAD_IDS) <= suspicious

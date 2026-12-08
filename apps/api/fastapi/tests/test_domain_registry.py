@@ -314,3 +314,11 @@ def test_an_upload_reference_that_is_not_a_column_fails() -> None:
     bad = Domain("bookings", upload_references=("src.bookings.models:GalleryPhoto",))
     with pytest.raises(TypeError, match="not a mapped column"):
         upload_reference_columns((bad,))
+
+
+def test_an_upload_reference_that_names_a_relationship_fails() -> None:
+    from src.domains import upload_reference_columns
+
+    bad = Domain("auth", upload_references=("src.auth.models:User.user_image",))
+    with pytest.raises(TypeError, match="not a mapped column"):
+        upload_reference_columns((bad,))
