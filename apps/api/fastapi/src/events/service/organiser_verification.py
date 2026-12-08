@@ -1,8 +1,9 @@
 """Organiser verification cases for the admin moderation queue.
 
-The decision itself is ``organisations.service.admin_set_verified`` (one write
-path, one audit entry); this module reads the queue and case, mirrors the legacy
-organiser flag, writes the Events activity row and queues the notification.
+The decision itself is ``organisations.service.decide_verification`` (one write
+path, one audit entry); this module reads the queue and case, and
+``organiser_follows`` (a verification listener) mirrors the legacy organiser
+flag, writes the Events activity row and queues the notification.
 """
 
 from typing import Literal, cast
@@ -12,8 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
 from src.auth.models import User
+from src.organisations import product_hooks, verification
 from src.organisations import service as organisations
-from src.organisations import verification
 from src.organisations.models import (
     Membership,
     MembershipRole,
@@ -174,11 +175,10 @@ async def apply_decision(
     refuse_rejected: bool = False,
     reason: str,
 ) -> PlatformOrganisation:
-    """The single approval path (no commit): the platform write plus every Events
-    side effect for the organiser backing the organisation, if there is one.
-    Approve and reject notify the organiser's owners and admins; withdrawing an
-    approval does not. The legacy ``verified`` flag follows the organisation."""
-    organisation = await organisations.admin_set_verified(
+    """The single approval path (no commit): ``organisations.decide_verification``,
+    which writes the decision and runs ``organiser_follows`` (registered by
+    ``events.organisation_hooks``)."""
+    return await organisations.decide_verification(
         db,
         actor,
         organisation_id,
@@ -187,11 +187,24 @@ async def apply_decision(
         refuse_rejected=refuse_rejected,
         reason=reason,
     )
+
+
+async def organiser_follows(
+    db: AsyncSession, decision: product_hooks.VerificationDecided
+) -> None:
+    """Every Events side effect of a verification decision, for the organiser
+    backing the organisation, if there is one. Approve and reject notify the
+    organiser's owners and admins; withdrawing an approval does not. The legacy
+    ``verified`` flag follows the organisation."""
+    actor = decision.actor
+    organisation = decision.organisation
+    verified = decision.verified
+    rejected = decision.rejected
     organiser = await db.scalar(
         select(Organiser).where(Organiser.organisation_id == organisation.id)
     )
     if organiser is None:
-        return organisation
+        return
     organiser.verified = organisation.verified_at is not None
     if verified:
         action = "organiser.verified"
@@ -229,7 +242,6 @@ async def apply_decision(
         organiser_id=organiser.id,
         summary={"verified": verified},
     )
-    return organisation
 
 
 async def decide(

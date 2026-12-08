@@ -1,0 +1,83 @@
+"""What products do when organisation access or verification changes (#2873).
+
+Organisations is a platform module and imports no product. A product registers
+here from its manifest's ``registrations``:
+
+- ``watch_access(app_key, watcher)``: a product that hands out a sign-in role from
+  organisation access (Ticketing: ``ticketing-member``). Before a change that can
+  take access away (a demotion, a removal, a revoked grant, the app switched off),
+  and after the roster lock, ``before_access_change`` asks every watcher (or only
+  ``app_key``'s) for what it needs; each returns a coroutine function that
+  ``after_access_change`` runs once the change is flushed (Ticketing: drop the role
+  from whoever lost their last access). Neither commits.
+- ``on_verification_decided(listener)``: runs after every verification decision
+  (``service.decide_verification``), in the same transaction (Events: mark its
+  organiser verified and notify the owners).
+"""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import User
+
+from .models import PlatformOrganisation
+
+AfterAccessChange = Callable[[], Awaitable[None]]
+AccessWatcher = Callable[[AsyncSession, str], Awaitable[AfterAccessChange]]
+
+
+@dataclass(frozen=True)
+class VerificationDecided:
+    """One verification decision, already written (``service.admin_set_verified``)."""
+
+    actor: User
+    organisation: PlatformOrganisation
+    verified: bool
+    rejected: bool
+
+
+VerificationListener = Callable[[AsyncSession, VerificationDecided], Awaitable[None]]
+
+_access_watchers: dict[str, AccessWatcher] = {}
+_verification_listeners: list[VerificationListener] = []
+
+
+def watch_access(app_key: str, watcher: AccessWatcher) -> None:
+    """Install ``app_key``'s access watcher; a second call replaces it."""
+    _access_watchers[app_key] = watcher
+
+
+def watches(app_key: str) -> bool:
+    return app_key in _access_watchers
+
+
+async def before_access_change(
+    session: AsyncSession, organisation_id: str, *, app_key: str | None = None
+) -> list[AfterAccessChange]:
+    """Call after the roster lock and before the change; pass the result to
+    ``after_access_change``. ``app_key`` limits it to that app's watcher."""
+    return [
+        await watcher(session, organisation_id)
+        for key, watcher in _access_watchers.items()
+        if app_key is None or key == app_key
+    ]
+
+
+async def after_access_change(pending: list[AfterAccessChange]) -> None:
+    for after in pending:
+        await after()
+
+
+def on_verification_decided(listener: VerificationListener) -> None:
+    """Add a listener; registering the same function again is a no-op."""
+    if listener not in _verification_listeners:
+        _verification_listeners.append(listener)
+
+
+async def verification_decided(
+    session: AsyncSession, decision: VerificationDecided
+) -> None:
+    for listener in _verification_listeners:
+        await listener(session, decision)

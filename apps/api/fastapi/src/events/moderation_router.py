@@ -2,7 +2,7 @@
 
 Staff session routes. Moderators (``events.moderate``) and superusers read the
 queue and cases; only an MFA superuser decides. Decisions go through
-``organisations.service.admin_set_verified`` (one write path, one audit entry).
+``organisations.service.decide_verification`` (one write path, one audit entry).
 """
 
 from typing import Annotated, Any

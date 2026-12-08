@@ -22,10 +22,6 @@
     "contacts/erasure_backfill.py -> events",
     "monitoring/service.py -> eregister",
     "monitoring/service.py -> models_guidance",
-    "organisations/grants.py -> ticketing",
-    "organisations/members.py -> ticketing",
-    "organisations/router.py -> events",
-    "organisations/service.py -> ticketing",
     "rewards/router.py -> events"
   ],
   "platform modules import each other": [

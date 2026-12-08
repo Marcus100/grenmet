@@ -30,7 +30,7 @@ from src.audit import service as audit_service
 from src.auth.models import User
 from src.auth.permissions import ORGANISATION_BOUND_KEYS
 from src.exceptions import AppException
-from src.organisations import api_key_scopes, role_bundles
+from src.organisations import api_key_scopes, product_hooks, role_bundles
 from src.organisations.exceptions import (
     GrantCascadeTooLargeError,
     GrantExpiryExceedsGrantorError,
@@ -50,7 +50,6 @@ from src.organisations.models import (
     OrganisationApp,
     new_grant_id,
 )
-from src.ticketing import app_role as ticketing_app_role
 from src.utils.datetime import utc_now
 
 if TYPE_CHECKING:
@@ -529,9 +528,7 @@ async def revoke_grant_detailed(
     refused: the revoker's membership is re-read after the roster lock."""
     audit_service.set_actor(session, context.user.id)
     await lock_roster(session, context.organisation_id)
-    ticketing_holders = await ticketing_app_role.holders_of(
-        session, context.organisation_id
-    )
+    pending = await product_hooks.before_access_change(session, context.organisation_id)
     revoker = await session.get(
         Membership, context.membership.id, populate_existing=True
     )
@@ -600,9 +597,9 @@ async def revoke_grant_detailed(
                 grantor_membership_id=_grantor_membership(members, victim),
             )
         await session.flush()
-    # A revoked Printix bundle (or one that fell with it) may be someone's last
-    # Printix access: the sign-in role goes with it (#1564).
-    await ticketing_app_role.release_lost(session, organisation_id, ticketing_holders)
+    # A revoked bundle (or one that fell with it) may be someone's last access to an
+    # app: its sign-in role goes with it (Ticketing, #1564).
+    await product_hooks.after_access_change(pending)
     logger.info(
         "organisation grant revoked",
         extra={"organisation_id": organisation_id, "cascaded": len(victims)},
