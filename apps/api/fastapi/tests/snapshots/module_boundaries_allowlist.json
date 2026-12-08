@@ -20,8 +20,6 @@
     "baseline/service.py -> hr",
     "contacts/erasure_backfill.py -> bookings",
     "contacts/erasure_backfill.py -> events",
-    "monitoring/service.py -> eregister",
-    "monitoring/service.py -> models_guidance",
     "rewards/router.py -> events"
   ],
   "platform modules import each other": [

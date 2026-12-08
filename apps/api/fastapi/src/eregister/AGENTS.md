@@ -39,6 +39,8 @@
 
 ## Send actions (email and WIS2)
 
+- **Freshness feed:** `monitoring_feed.py` (manifest `registrations`) adds the `wis2box_publications` feed (15 min window, on only when a wis2box sink is set) to the staff freshness report through `monitoring.feeds.register_feed`; monitoring imports no eRegister code (#2873).
+
 - `POST /observations/{id}/email` and `/publish` (permission `eregister.send`) and `GET /observations/{id}/sends`. `sends.py` queues; `encode.py` is pure (FM 12 TAC from the keyed groups; the csv2bufr `Surface-RA-IV-100` CSV from the decoded SI values); `publisher.py` is the ARQ job body (`send_wis2_publications`, every 30 s).
 - The send log `eregister_send` lives in the application database (observations are in the separate register DB, so no foreign key). Email rows go to the notifications `outbound_email` outbox in the same transaction; the history mirrors their delivery. The WIS2 row stores the CSV and is the durable job (queued, retry with backoff on the row, then sent or failed).
 - Only validated SYNOP (no `error` issues on re-validation), not rejected or superseded; WIS2 publish always requires state `accepted`; email requires it too by default (`EREGISTER_SEND_REQUIRE_ACCEPTED`, default true). Set it false only if validated, unaccepted observations may be emailed, marked provisional. The BUFR check gates both sends (see Encodings). A repeat to the same target is 409 unless the body has `resend: true`.

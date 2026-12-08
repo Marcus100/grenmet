@@ -26,6 +26,8 @@ DOMAIN = Domain(
             "Accept, reject or reopen a register observation and change station settings (QC; reviewing another observer's record is optional)",
         ),
     ),
+    # Its feed in the staff freshness report (monitoring imports no eRegister code).
+    registrations=("src.eregister.monitoring_feed",),
     # Imported at worker startup so a broken publisher stops the worker early.
     worker_modules=("src.eregister.publisher",),
     jobs=(
