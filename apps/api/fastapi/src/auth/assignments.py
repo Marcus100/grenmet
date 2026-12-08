@@ -66,7 +66,7 @@ async def create_user_role_assignment(
 ) -> UserRoleAssignment:
     """Create an assignment. ``commit=False`` flushes only, so the caller can add
     its own audit row and commit once."""
-    from src.hr.organisations import department_for
+    from src.auth.organisation_scope import department_for
     from src.staff.models import EmploymentRecord, Organisation
 
     data = assignment_in.model_dump()
@@ -169,7 +169,7 @@ async def update_user_role_assignment(
     assignment_data = assignment_in.model_dump(exclude_unset=True)
     if "scope" in assignment_data and assignment_data["scope"] is None:
         raise AppException("Scope cannot be null", 400)
-    from src.hr.organisations import department_for
+    from src.auth.organisation_scope import department_for
 
     destination_id = assignment_data.get("department_id", db_assignment.department_id)
     if destination_id:
@@ -259,7 +259,7 @@ async def get_user_role_assignments(
 async def require_assignment_management(
     session: AsyncSession, actor: User, assignment: UserRoleAssignment
 ) -> None:
-    from src.hr.organisations import require_organisation_permission
+    from src.auth.organisation_scope import require_organisation_permission
     from src.staff.models import EmploymentRecord
 
     department_id = (
@@ -380,7 +380,7 @@ async def has_organisation_wide_hr_authority(
     session: AsyncSession, actor: User, organisation_id: str
 ) -> bool:
     """True when the actor's `hr.employment.manage` covers the whole organisation."""
-    from src.hr.organisations import require_organisation_permission
+    from src.auth.organisation_scope import require_organisation_permission
 
     try:
         await require_organisation_permission(
