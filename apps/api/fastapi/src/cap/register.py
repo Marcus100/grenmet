@@ -52,4 +52,6 @@ DOMAIN = Domain(
         ),
         PermissionDef("cap.feed.manage", "Manage external CAP feed sources"),
     ),
+    # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
+    notification_sweeps=("src.cap.gms_sweeps:run",),
 )

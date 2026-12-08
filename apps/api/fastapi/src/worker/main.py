@@ -326,26 +326,15 @@ async def run_notification_sweeps(ctx: dict[str, Any]) -> int:
 
 @monitored(schedule="*/5 * * * *", checkin_margin=5, max_runtime=10)
 async def run_gms_notification_sweeps(ctx: dict[str, Any]) -> int:
-    """Time-based GMS notifications (overdue forecast, expiring warning, missing hour...)."""
-    from contextlib import AsyncExitStack
-
+    """Time-based GMS notifications (overdue forecast, expiring warning, missing
+    hour...). Each module lists its sweeps in its manifest (``notification_sweeps``)."""
     from src.database import async_session_factory
-    from src.eregister import database as register_database
+    from src.domains import notification_sweeps
     from src.notifications import gms_sweeps
-    from src.wxproducts import database as weather_database
-    from src.wxwatch import database as archive_database
 
-    async with AsyncExitStack() as stack, async_session_factory() as session:
-        weather = weather_database.create_session()
-        register = register_database.create_session()
-        archive = archive_database.create_session()
-        for source in (weather, register, archive):
-            if source is not None:
-                await stack.enter_async_context(source)
+    async with async_session_factory() as session:
         try:
-            result = await gms_sweeps.run(
-                session, weather=weather, register=register, archive=archive
-            )
+            result = await gms_sweeps.run(session, notification_sweeps())
         except Exception:
             await operational_metrics.record_job(
                 ctx.get("redis"),

@@ -29,9 +29,6 @@
     "monitoring/service.py -> models_guidance",
     "notifications/gms.py -> hr",
     "notifications/gms.py -> wxwatch",
-    "notifications/gms_sweeps.py -> cap",
-    "notifications/gms_sweeps.py -> eregister",
-    "notifications/gms_sweeps.py -> wxproducts",
     "notifications/service.py -> hr",
     "organisations/grants.py -> ticketing",
     "organisations/members.py -> ticketing",
@@ -49,9 +46,6 @@
     "worker/cap_push.py -> cap",
     "worker/dispatch.py -> cap",
     "worker/last_known_good.py -> cap",
-    "worker/main.py -> eregister",
-    "worker/main.py -> wxproducts",
-    "worker/main.py -> wxwatch",
     "worker/publishers.py -> cap"
   ],
   "platform modules import each other": [
@@ -67,7 +61,6 @@
     "auth <-> worker",
     "notifications <-> organisations",
     "notifications <-> subscriptions",
-    "notifications <-> worker",
     "storage <-> worker",
     "subscriptions <-> worker"
   ],

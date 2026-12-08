@@ -40,4 +40,6 @@ DOMAIN = Domain(
             cron={"minute": {7, 37}, "timeout": 60},
         ),
     ),
+    # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
+    notification_sweeps=("src.eregister.gms_sweeps:run",),
 )
