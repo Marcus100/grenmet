@@ -33,7 +33,7 @@ from src.bookings.register import DOMAIN as BOOKINGS
 from src.cap.register import DOMAIN as CAP
 from src.cases.register import DOMAIN as CASES
 from src.commerce.register import DOMAIN as COMMERCE
-from src.contact.register import DOMAIN as CONTACT
+from src.contact_forms.register import DOMAIN as CONTACT_FORMS
 from src.contacts.register import DOMAIN as CONTACTS
 from src.content_distribution.register import DOMAIN as CONTENT_DISTRIBUTION
 from src.domain_manifest import (
@@ -92,7 +92,7 @@ DOMAINS: tuple[Domain, ...] = (
     STORAGE,
     WEBHOOKS,
     PUSH,
-    CONTACT,
+    CONTACT_FORMS,
     FEEDBACK,
     CONTENT_DISTRIBUTION,
     ENVIRONMENTAL,
@@ -172,7 +172,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "profile_images.profile_images",
     "subscriptions.subscriptions",
     "push.push",
-    "contact.contact",
+    "contact_forms.contact_forms",
     "feedback.feedback",
     "content_distribution.content_distribution",
     "flights.flights",

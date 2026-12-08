@@ -38,7 +38,7 @@ PLATFORM_MODULES: frozenset[str] = frozenset(
         "billing",
         "cases",
         "commerce",
-        "contact",
+        "contact_forms",
         "contacts",
         "content_distribution",
         "environmental",

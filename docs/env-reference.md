@@ -60,7 +60,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `BARRELS_ADMIN_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3012"`; web auth: unset |
 | `BARRELS_ADMIN_SESSION_COOKIE_NAME` | web: admin | no | no | `"barrels_admin_session"` |
 | `BARRELS_ADMIN_SSO_CLIENT_SECRET` | api: auth; web: admin | yes | no | hidden (secret) |
-| `BARRELS_CONTACT_RECIPIENT` | api: contact | no | no | unset |
+| `BARRELS_CONTACT_RECIPIENT` | api: contact_forms | no | no | unset |
 | `BCRYPT_ROUNDS` | api: auth | no | no | `12` |
 | `BILLING_CHECKOUT_CANCEL_URL` | api: billing | no | no | computed |
 | `BILLING_CHECKOUT_SUCCESS_URL` | api: billing | no | no | computed |
@@ -163,7 +163,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `GMSDASH_SESSION_COOKIE_NAME` | web: gmsdash | no | no | `"gmsdash_session"` |
 | `GMSDASH_SSO_CLIENT_SECRET` | api: auth; web: gmsdash | yes | no | hidden (secret) |
 | `GMS_APP_URL` | web: auth | no | no | unset |
-| `GMS_DATA_REQUEST_RECIPIENT` | api: contact | no | no | unset |
+| `GMS_DATA_REQUEST_RECIPIENT` | api: contact_forms | no | no | unset |
 | `GMS_PREVIEW_URL` | web: cms | no | no | unset |
 | `GMS_SITE_URL` | web: cap, cms | no | no | web cap: `"https://weather.barrels.gd"`; web cms: unset |
 | `GOOGLE_CLIENT_ID` | api: auth | no | no | `""` |
@@ -184,7 +184,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `LOG_FORMAT` | api: logging_config | no | no | `"json"` |
 | `LOG_LEVEL` | api: logging_config | no | no | computed |
 | `MBIA_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3005"`; web auth: unset |
-| `MBIA_CONTACT_RECIPIENT` | api: contact | no | no | unset |
+| `MBIA_CONTACT_RECIPIENT` | api: contact_forms | no | no | unset |
 | `MBIA_SESSION_COOKIE_NAME` | web: mbia | no | no | `"mbia_session"` |
 | `MBIA_SSO_CLIENT_SECRET` | api: auth; web: mbia | yes | no | hidden (secret) |
 | `META_GRAPH_API_VERSION` | api: content_distribution | no | no | `"v24.0"` |
