@@ -169,10 +169,11 @@ async def record_query(
 async def send_failed(session: AsyncSession, now: datetime | None = None) -> int:
     """WIS2 publications and observation emails that gave up.
 
-    A hand-off refused by policy (WIS2 or email not configured, or the hour
-    belongs to the automatic source) is stored as ``failed`` with
-    ``detail.refused`` so the send history shows it, but nothing was attempted,
-    so duty is not told (#2789).
+    A hand-off refused by design (the hour belongs to the automatic source,
+    another station's record, a replaced observation) is stored as ``failed``
+    with ``detail.policy`` so the send history shows it; it is not a fault, so
+    duty is not told (#2789). A missing WIS2 or email configuration is still a
+    failure duty hears about.
 
     Failed warning deliveries are the cap module's sweep (``delivery_failed``).
     """
@@ -184,8 +185,7 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
             .where(
                 ERegisterSend.status == "failed",
                 ERegisterSend.updated_at >= since,
-                func.coalesce(ERegisterSend.detail["refused"].as_string(), "")
-                != "true",
+                func.coalesce(ERegisterSend.detail["policy"].as_string(), "") != "true",
             )
             .order_by(ERegisterSend.updated_at)
             .limit(gms_sweeps.MAX_ROWS)
