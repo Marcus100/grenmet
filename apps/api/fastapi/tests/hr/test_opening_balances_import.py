@@ -6,11 +6,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.baseline.balance_import import import_opening_balances
-from src.baseline.schemas import BalanceImportRequest
 from src.exceptions import AppException
 from src.hr.leave import ledger
 from src.hr.leave.models import LeaveBalanceEvent, LeaveEntryKind
+from src.hr.leave.opening_balance_schemas import BalanceImportRequest
+from src.hr.leave.opening_balances import import_opening_balances
 from src.hr.models import Department, EmploymentRecord, EmploymentStatus
 from tests.factories import make_employee, make_user
 from tests.utils.utils import random_lower_string
