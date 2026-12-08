@@ -26,7 +26,6 @@
     "subscriptions <-> worker"
   ],
   "product imports another product": [
-    "bookings/external_calendar.py -> cap",
     "cap/escalation.py -> wxproducts",
     "cap/router.py -> wxproducts",
     "stores/access.py -> hr",
