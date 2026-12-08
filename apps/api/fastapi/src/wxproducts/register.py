@@ -12,7 +12,12 @@ DOMAIN = Domain(
     name="wxproducts",
     mounts=(Mount("wxproducts.wxproducts", "src.wxproducts.router:router"),),
     # The source of aerodrome reports for other modules (#2888).
-    registrations=("src.wxproducts.aerodrome_reports",),
+    # Aerodrome report handlers; the newsletter forecast (subscriptions imports
+    # no wxProducts code, #2873).
+    registrations=(
+        "src.wxproducts.aerodrome_reports",
+        "src.wxproducts.newsletter_source",
+    ),
     permissions=(
         # GMS tropical systems: renaming, linking, merging, closing or reopening a
         # tracked system (owner decision 29 Nov 2026). Separate from outlook access.

@@ -22,9 +22,7 @@
     "contacts/erasure_backfill.py -> events",
     "monitoring/service.py -> eregister",
     "monitoring/service.py -> models_guidance",
-    "rewards/router.py -> events",
-    "subscriptions/newsletter.py -> cap",
-    "subscriptions/newsletter.py -> wxproducts"
+    "rewards/router.py -> events"
   ],
   "platform modules import each other": [
     "audit <-> auth",
