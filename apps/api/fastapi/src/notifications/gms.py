@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import Permission, Role, RolePermissionLink, User
-from src.baseline.department import GMS_DEPARTMENT_IDS
+from src.staff.departments import GMS_DEPARTMENT_IDS
 from src.staff.models import EmploymentRecord, EmploymentStatus
 
 from . import events

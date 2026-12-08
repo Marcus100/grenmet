@@ -135,9 +135,9 @@ async def validate_absentee_report(
         and not (notes and notes.strip())
     ):
         raise HRValidationError(ERROR_ABSENTEE_REASON_REQUIRES_NOTES)
-    from src.baseline import service as baseline_service
+    from src.staff import service as staff_service
 
-    employment = await baseline_service.employment_for(session, user_id)
+    employment = await staff_service.employment_for(session, user_id)
     if not employment or employment.department_id != department_id:
         raise HRPermissionDeniedError("The employee does not belong to this department")
 

@@ -33,7 +33,6 @@ from src.auth.utils import (
     verify_password,
     verify_password_async,
 )
-from src.baseline.models import StaffCredential
 from src.contacts.models import Contact
 from src.exceptions import AppException
 from src.hr.models import (
@@ -59,6 +58,7 @@ from src.rewards import service as rewards_service
 from src.rewards.exceptions import RedemptionNotFoundError
 from src.rewards.models import Entry, EntryStatus
 from src.rewards.schemas import ProgramCreate
+from src.staff.models import StaffCredential
 from src.utils.datetime import utc_now
 from tests.factories import (
     make_department,
