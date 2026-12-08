@@ -267,13 +267,15 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   `ticketing-member` goes only when no other Printix access remains. An email with no account is
   404 (no new invitation flow). Screen: admin `organisations/[id]` "Printix access". Guide:
   `docs/operations/printix-onboarding.md`. Tests: `tests/ticketing/test_onboarding.py`.
-  **Sign-in role release (#1564, `app_role.py`):** a leaf module (models only) shared by this
-  domain and `organisations`, so neither imports the other's services. When a change ended a
+  **Sign-in role release (#1564, `app_role.py`, `access_watch.py`):** organisations imports no
+  Ticketing code (#2873); `access_watch.register()` (manifest `registrations`) installs the
+  watcher through `organisations.product_hooks.watch_access`. When a change ended a
   person's last Printix access (owner/admin or live bundle in an entitled organisation), the
   role goes and their `printix` sessions end: `members.apply_removal` (also the Barrels admin
   removal), `members.apply_role_change` on demotion, `grants.revoke_grant_detailed` (org-zone
-  revoke and its cascade) and `service.set_app_enabled(printix, off)`. Each takes
-  `holders_of(org)` after the roster lock and calls `release_lost` at the end. A role given by
+  revoke and its cascade) and `service.set_app_enabled(printix, off)`. Each calls
+  `product_hooks.before_access_change` after the roster lock (the watcher reads `holders_of(org)`)
+  and `after_access_change` at the end (the watcher calls `release_lost`). A role given by
   hand to someone who held no access is left alone. Account deletion does the same through
   this module's step `account_deletion.on_account_deleted` (manifest `account_deletion`, #2873). Lapsed (expired) bundles are not swept.
   The members list uses one batch sign-in check (`auth.eligibility.eligible_user_ids_for_app`).

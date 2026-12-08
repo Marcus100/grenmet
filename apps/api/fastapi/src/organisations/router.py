@@ -15,7 +15,6 @@ from src.dependencies import (
     StepUpAdminUser,
     TokenDep,
 )
-from src.events.service import organiser_verification as events_verification
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import (
@@ -778,7 +777,7 @@ async def verify_one(
     payload: VerificationDecision,
 ) -> Any:
     # One approval path: the same write and side effects as the Events queue.
-    await events_verification.apply_decision(
+    await service.decide_verification(
         session,
         admin,
         organisation_id,
@@ -809,7 +808,7 @@ async def unverify_one(
     payload: VerificationDecision,
 ) -> Any:
     # One approval path: the same write and side effects as the Events queue.
-    await events_verification.apply_decision(
+    await service.decide_verification(
         session,
         admin,
         organisation_id,
