@@ -14,8 +14,7 @@
     "baseline/balance_import.py -> hr",
     "baseline/governance_router.py -> hr",
     "baseline/schemas.py -> hr",
-    "baseline/service.py -> hr",
-    "rewards/router.py -> events"
+    "baseline/service.py -> hr"
   ],
   "platform modules import each other": [
     "audit <-> auth",
