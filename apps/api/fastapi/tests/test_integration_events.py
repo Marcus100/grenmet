@@ -1,10 +1,11 @@
 """Typed integration events (#2886): declared, validated, handled once."""
 
+import traceback
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
-from pydantic import ValidationError
+from pydantic import ConfigDict, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -332,6 +333,81 @@ async def test_an_erased_payload_is_dead_at_once(db_async: AsyncSession) -> None
     )
     assert row is not None
     assert row.status == OutboxStatus.DEAD.value
+
+
+async def test_a_payload_that_no_longer_fits_never_carries_its_values() -> None:
+    """The outbox logs a failure with its traceback; a ValidationError quotes the
+    payload, so the TerminalFailure must not chain it (ADR-0037)."""
+    events, _, event = _catalogue()
+    integration_events.install(events)
+    topic = events.routes[0].topic
+    secret = "person@example.com"
+    message = outbox.OutboxMessage(
+        id=uuid.uuid4(),
+        organisation_id=None,
+        topic=topic,
+        payload={
+            "id": str(uuid.uuid4()),
+            "name": event,
+            "version": 1,
+            "publisher": "x",
+            "occurred_at": "2026-12-07T12:00:00",
+            "data": {"station": secret, "rain_mm": "not a number"},
+        },
+        dedupe_key="x",
+        attempts=0,
+    )
+    with pytest.raises(outbox.TerminalFailure) as caught:
+        await integration_events._deliver(None, message)  # type: ignore[arg-type]
+    failure = caught.value
+    assert failure.__cause__ is None
+    assert failure.__suppress_context__
+    assert "ValidationError" in str(failure)
+    rendered = "".join(traceback.format_exception(failure))
+    assert secret not in rendered
+    assert "not a number" not in rendered
+
+
+class Dated(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    day: date
+    reading: uuid.UUID
+
+
+async def test_a_strict_schema_round_trips_through_the_outbox(
+    db_async: AsyncSession,
+) -> None:
+    """publish stores JSON; delivery reads it back in JSON mode, so a strict
+    schema's dates and UUIDs still fit."""
+    suffix = uuid.uuid4().hex[:8]
+    publisher = f"pub{suffix}"
+    event = f"{publisher}.day_closed"
+    events = EventCatalogue.from_domains(
+        (
+            Domain(name=publisher, events=(EventDef(event, f"{__name__}:Dated"),)),
+            Domain(
+                name=f"sub{suffix}",
+                consumes=(EventConsumer(event, f"{__name__}:record"),),
+            ),
+        )
+    )
+    integration_events.install(events)
+    topic = events.routes[0].topic
+    HANDLED.clear()
+    reading = uuid.uuid4()
+    await integration_events.publish(
+        db_async,
+        publisher=publisher,
+        event=event,
+        data=Dated(day=date(2026, 12, 7), reading=reading),
+        key="day-1",
+        events=events,
+    )
+    await db_async.commit()
+    assert await outbox.drain(db_async, only_topics={topic}) == 1
+    assert len(HANDLED) == 1
+    assert HANDLED[0].data == Dated(day=date(2026, 12, 7), reading=reading)
 
 
 async def test_an_aware_time_is_stored_as_naive_utc(db_async: AsyncSession) -> None:

@@ -29,11 +29,18 @@ An event that arrives again finds its receipt and is skipped, so a handler that
 only writes to the main database changes nothing the second time. A handler
 that reaches anything else (mail, a provider) must tolerate a repeat itself.
 
+A handler never commits or ends the transaction (no ``commit()``, no
+``end_transaction``): the receipt is in the same transaction, so a handler that
+commits and then fails would leave a receipt and the retry would skip it. Work
+that needs its own transaction, such as a provider call, goes on its own outbox
+topic: the handler enqueues it, and the outbox delivers it after the commit.
+
 Payloads follow the outbox rules: they may hold personal data, the outbox clears
 a delivered row's payload, and nothing here logs them. Receipts hold only the
 consumer, the event name and its id.
 """
 
+import json
 import re
 import uuid
 from collections.abc import Iterable, Mapping
@@ -275,7 +282,8 @@ def install(events: EventCatalogue | None = None) -> None:
 
 async def _deliver(session: AsyncSession, message: outbox.OutboxMessage) -> None:
     """Run one consumer's handler once per event (the outbox handler of every
-    ``event:`` topic). The receipt and the handler's writes commit together."""
+    ``event:`` topic). The receipt and the handler's writes commit together, so
+    the handler must not commit (see the module docstring)."""
     installed = _INSTALLED[message.topic]
     envelope = message.payload
     try:
@@ -286,14 +294,22 @@ async def _deliver(session: AsyncSession, message: outbox.OutboxMessage) -> None
             publisher=envelope["publisher"],
             organisation_id=message.organisation_id,
             occurred_at=datetime.fromisoformat(envelope["occurred_at"]),
-            data=resolve_schema(installed.schema).model_validate(envelope["data"]),
+            # publish stored the payload with model_dump(mode="json"), so it is
+            # read back in JSON mode: a strict schema's dates and UUIDs still fit.
+            data=resolve_schema(installed.schema).model_validate_json(
+                json.dumps(envelope["data"])
+            ),
         )
     except (KeyError, TypeError, ValueError) as exc:
         # An erased payload or one that no longer fits its schema
-        # (ValidationError is a ValueError): no retry can fix it.
+        # (ValidationError is a ValueError): no retry can fix it. The outbox
+        # logs failures with their traceback, and a ValidationError quotes the
+        # payload's values, so only the error's class travels: ``from None``
+        # drops the chain (ADR-0037, no personal data in logs).
         raise outbox.TerminalFailure(
             f"{installed.route.event} payload is missing or no longer fits"
-        ) from exc
+            f" ({type(exc).__name__})"
+        ) from None
     claimed = await session.execute(
         pg_insert(EventReceipt)
         .values(
