@@ -8,13 +8,6 @@ from src.orm import Base
 from src.utils.datetime import utc_now
 
 
-class BaselineStep(Base):
-    __tablename__ = "baseline_step"
-
-    key: Mapped[str] = mapped_column(String(150), primary_key=True)
-    completed_at: Mapped[datetime] = mapped_column(default=utc_now)
-
-
 class StaffCredential(Base):
     __tablename__ = "staff_credential"
 

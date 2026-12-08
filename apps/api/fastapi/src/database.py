@@ -8,13 +8,14 @@ from sqlalchemy.pool import NullPool
 
 from src import db_timeouts
 from src import rls as _rls  # after_begin hook: tenant per transaction (ADR-0071)
+from src import setup_steps as _setup_steps  # baseline_step table
 
 # Import all models so their SQLAlchemy tables are registered before startup.
 from src.audit import listener as _audit_listener  # flush hook
 from src.audit.models import AuditEntry, SetupAudit
 from src.auth.models import User
 from src.auth.modern_models import AuthChallenge, ExternalIdentity
-from src.baseline.models import ApprovalPolicy, BaselineStep, StaffCredential
+from src.baseline.models import ApprovalPolicy, StaffCredential
 from src.billing import audit as _billing_audit
 from src.cap.models import (
     CapAlert,

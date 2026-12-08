@@ -83,9 +83,13 @@ test("eRegister and WIS2 use fixed read-only aggregate SQL and write a private r
   assert.ok(sql.includes("INTERVAL '15 minutes'"));
   // Only recent failures count (#2789): a failed send is final.
   assert.ok(sql.includes("INTERVAL '7 days'"));
+  // A send refused by design (detail.policy) is not a failure (#2789). That
+  // flag is the only part of detail the query reads.
+  const refusedFlag = "COALESCE(detail->>'policy', '') <> 'true'";
+  assert.equal(sql.split(refusedFlag).length - 1, 4);
   assert.equal(
     ["last_error", "detail", "observation_id", "station_id"].some((field) =>
-      sql.toLowerCase().includes(field)
+      sql.split(refusedFlag).join("").toLowerCase().includes(field)
     ),
     false
   );

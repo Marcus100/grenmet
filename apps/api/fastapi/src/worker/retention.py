@@ -53,7 +53,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import placeholders
 from src.auth.models import DeletedUsernameHold, HeldUsername, User, UsernameRename
 from src.auth.utils import ANONYMISED_PASSWORD_MARKER
-from src.contact.models import ContactDataRequest, ContactMessage
+from src.contact_forms.models import ContactDataRequest, ContactMessage
 from src.feedback.models import PageFeedback
 from src.idempotency import IdempotencyKey
 from src.notifications.models import (

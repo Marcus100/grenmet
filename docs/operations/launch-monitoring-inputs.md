@@ -338,7 +338,7 @@ read from the `eregister_send` table in the app database (`POSTGRES_DB`:
 | Field | Detail |
 | --- | --- |
 | Inputs | The read-only role (step 2); optional `MONITORING_DB_ROLE`. |
-| What is counted | `failed` sends updated in the last 7 days plus `queued` sends older than 15 minutes, per target and environment. Non-zero is a real delivery problem: follow [WIS2 publishing runbook](wis2-publishing-runbook.md). |
+| What is counted | `failed` sends updated in the last 7 days (not those refused by design, such as an hour owned by the automatic station; a missing configuration still counts) plus `queued` sends older than 15 minutes, per target and environment. Non-zero is a real delivery problem: follow [WIS2 publishing runbook](wis2-publishing-runbook.md). |
 | Alert to owner | #645 as a GitHub issue. There is no live email alert for a stuck send; eRegister staff see failed sends in the app. |
 
 ### #646 worker-jobs

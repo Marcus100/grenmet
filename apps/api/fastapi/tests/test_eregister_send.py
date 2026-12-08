@@ -1886,6 +1886,36 @@ async def test_a_refused_hand_off_survives_the_rollback_that_expires_the_user(
         ("email", "failed"),
     }
     assert {log.created_by for log in logs} == {user.id}
+    # Neither WIS2 nor recipients are configured here: a fault, not a refusal by
+    # design, so the failed-send duty alert still counts both (#2789).
+    assert [log.detail for log in logs] == [{"refused": True, "policy": False}] * 2
+
+
+@pytest.mark.usefixtures("incoming")
+async def test_a_hand_off_the_gate_refuses_is_marked_as_by_design(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    """WIS2 is configured but the hour belongs to the automatic source: a refusal
+    by design, which the failed-send duty alert skips (#2789)."""
+    client, user = send_client
+    await register_exec(
+        "UPDATE observations.stations SET schedule = 'automatic', source_kind = 'automatic'"
+    )
+    observation = await save(client, accepted=True)
+    db_async.add(user)
+    async with asynccontextmanager(app.dependency_overrides[get_session])() as register:
+        await sends.dispatch_after_acceptance(
+            session=db_async,
+            register=register,
+            observation_id=UUID(observation),
+            user=user,
+        )
+    logs = (await db_async.scalars(select(ERegisterSend))).all()
+    assert {log.target: log.detail.get("policy") for log in logs} == {
+        "wis2": True,
+        # No recipients here: still a fault duty hears about.
+        "email": False,
+    }
 
 
 @pytest.mark.usefixtures("recipients")
