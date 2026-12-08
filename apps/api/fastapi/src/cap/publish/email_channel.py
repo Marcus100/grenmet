@@ -15,14 +15,14 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapJobEvent
+from src.cap.publish.content import load_content
+from src.cap.publish.publishers import PublishError, _resolve_alert
 from src.email_config import email_settings
 from src.notifications import service as notification_service
 from src.notifications.models import EmailSuppression
 from src.subscriptions import service as subscription_service
 from src.subscriptions.constants import CAP_ALERTS_LIST_KEY, MAILING_LISTS
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
-from src.worker.cap_content import load_content
-from src.worker.publishers import PublishError, _resolve_alert
 
 logger = logging.getLogger(__name__)
 

@@ -20,7 +20,7 @@ from src.auth.models import RoleAssignmentScope, User
 from src.baseline import product_access
 from src.baseline.models import ApprovalPolicy
 from src.cap import gms_sweeps as cap_sweeps
-from src.cap.models import CapAlert, CapLifecycleState
+from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapLifecycleState
 from src.cap.schemas import CapAlertCreate, CapPublishAction
 from src.cap.service import approve_alert, create_alert, publish_alert, submit_alert
 from src.eregister import gms_sweeps as eregister_sweeps
@@ -35,6 +35,7 @@ from src.hr.roster.models import (
 from src.notifications import gms, gms_sweeps
 from src.notifications.models import Notification
 from src.utils.datetime import utc_now
+from src.worker.config import worker_settings
 from src.wxproducts import gms_sweeps as wxproducts_sweeps
 from src.wxwatch import gms_sweeps as wxwatch_sweeps
 from tests.cap.test_cap_state_machine import _VALID_PAYLOAD_DICT
@@ -643,6 +644,34 @@ async def test_a_send_that_is_still_retrying_is_not_reported(
 
     assert await eregister_sweeps.send_failed(sources) == 0
     assert await _told(sources, sender, gms.SEND_FAILED) == []
+
+
+async def test_a_failed_warning_delivery_tells_senders_once(
+    sources: AsyncSession,
+) -> None:
+    sender = await _holder(sources, "cap.integrations.manage")
+    job = CapJobEvent(
+        kind="publish.webhooks",
+        payload={},
+        status=CapJobStatus.FAILED,
+        attempts=worker_settings.CAP_JOB_MAX_ATTEMPTS,
+    )
+    sources.add(job)
+    await sources.commit()
+
+    assert await cap_sweeps.delivery_failed(sources) >= 1
+    await sources.commit()
+    await cap_sweeps.delivery_failed(sources)
+    await sources.commit()
+
+    told = [
+        n
+        for n in await _told(sources, sender, gms.SEND_FAILED)
+        if n.entity_id == str(job.id)
+    ]
+    assert len(told) == 1
+    assert told[0].entity_type == "cap_job"
+    assert told[0].title == "Send failed: warning delivery"
 
 
 # ── National Hurricane Center product ────────────────────────────────────────

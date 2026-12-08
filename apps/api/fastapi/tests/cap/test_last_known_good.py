@@ -7,11 +7,11 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapJobEvent, CapJobStatus
+from src.cap.publish import last_known_good
+from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.tasks import PUBLISH_JOB_KINDS
 from src.storage.service import StorageNotConfiguredError, storage_service
-from src.worker import last_known_good
-from src.worker.dispatch import KIND_HANDLERS, process_due_jobs
-from tests.worker.test_dispatch import _add_published_alert
+from tests.cap.test_dispatch import _add_published_alert
 
 
 def test_publish_flow_queues_and_dispatches_the_snapshot() -> None:

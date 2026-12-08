@@ -39,14 +39,7 @@
     "rewards/summary.py -> bookings",
     "rewards/summary.py -> events",
     "subscriptions/newsletter.py -> cap",
-    "subscriptions/newsletter.py -> wxproducts",
-    "worker/cap_content.py -> cap",
-    "worker/cap_email.py -> cap",
-    "worker/cap_failure_mail.py -> cap",
-    "worker/cap_push.py -> cap",
-    "worker/dispatch.py -> cap",
-    "worker/last_known_good.py -> cap",
-    "worker/publishers.py -> cap"
+    "subscriptions/newsletter.py -> wxproducts"
   ],
   "platform modules import each other": [
     "audit <-> auth",

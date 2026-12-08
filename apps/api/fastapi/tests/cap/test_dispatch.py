@@ -29,13 +29,13 @@ from src.cap.models import (
     CapUrgency,
     CapWebhook,
 )
+from src.cap.publish import publishers
+from src.cap.publish.dispatch import exhausted_jobs, process_due_jobs
 from src.cap.tasks import enqueue_publish_side_effects
 from src.config import settings
 from src.storage.service import storage_service
 from src.utils.datetime import utc_now
 from src.webhooks_out import ssrf
-from src.worker import publishers
-from src.worker.dispatch import exhausted_jobs, process_due_jobs
 from tests.factories import make_user
 
 _HANDLERS: dict[str, Callable[[httpx.Request], httpx.Response]] = {}
@@ -443,7 +443,7 @@ async def test_two_concurrent_runs_deliver_a_slow_job_once(
 async def test_retry_after_unexpected_error_skips_recipients_already_sent(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from src.worker import dispatch
+    from src.cap.publish import dispatch
 
     calls: list[str] = []
 
@@ -488,7 +488,7 @@ async def test_exhausted_jobs_are_counted_and_logged(
 ) -> None:
     from unittest.mock import MagicMock
 
-    from src.worker import main as worker_main
+    from src.cap import jobs as cap_jobs
 
     job = await _add_job(db_async, "publish.email")
     job.status = CapJobStatus.FAILED
@@ -498,9 +498,9 @@ async def test_exhausted_jobs_are_counted_and_logged(
     other.attempts = 2
     await db_async.commit()
     log = MagicMock()
-    monkeypatch.setattr(worker_main, "logger", log)
+    monkeypatch.setattr(cap_jobs, "logger", log)
 
-    total = await worker_main.check_cap_job_failures({})
+    total = await cap_jobs.check_cap_job_failures({})
 
     assert total == 1
     log.error.assert_called_once()
@@ -515,19 +515,19 @@ async def test_exhausted_job_is_logged_once_across_repeated_checks(
 ) -> None:
     from unittest.mock import MagicMock
 
-    from src.worker import main as worker_main
+    from src.cap import jobs as cap_jobs
 
     job = await _add_job(db_async, "publish.email")
     job.status = CapJobStatus.FAILED
     job.attempts = 5
     await db_async.commit()
     log = MagicMock()
-    monkeypatch.setattr(worker_main, "logger", log)
+    monkeypatch.setattr(cap_jobs, "logger", log)
 
     # The gauge (returned count) keeps showing the current exhausted total...
-    assert await worker_main.check_cap_job_failures({}) == 1
-    assert await worker_main.check_cap_job_failures({}) == 1
-    assert await worker_main.check_cap_job_failures({}) == 1
+    assert await cap_jobs.check_cap_job_failures({}) == 1
+    assert await cap_jobs.check_cap_job_failures({}) == 1
+    assert await cap_jobs.check_cap_job_failures({}) == 1
     # ...but the Sentry error is raised once for the job.
     log.error.assert_called_once()
     assert log.error.call_args.kwargs["extra"] == {
@@ -541,23 +541,23 @@ async def test_newly_exhausted_job_is_logged_once_and_old_ones_are_not_repeated(
 ) -> None:
     from unittest.mock import MagicMock
 
-    from src.worker import main as worker_main
+    from src.cap import jobs as cap_jobs
 
     first = await _add_job(db_async, "publish.email")
     first.status = CapJobStatus.FAILED
     first.attempts = 5
     await db_async.commit()
     log = MagicMock()
-    monkeypatch.setattr(worker_main, "logger", log)
-    assert await worker_main.check_cap_job_failures({}) == 1
+    monkeypatch.setattr(cap_jobs, "logger", log)
+    assert await cap_jobs.check_cap_job_failures({}) == 1
 
     second = await _add_job(db_async, "publish.push")
     second.status = CapJobStatus.FAILED
     second.attempts = 5
     await db_async.commit()
 
-    assert await worker_main.check_cap_job_failures({}) == 2
-    assert await worker_main.check_cap_job_failures({}) == 2
+    assert await cap_jobs.check_cap_job_failures({}) == 2
+    assert await cap_jobs.check_cap_job_failures({}) == 2
     assert log.error.call_count == 2
     assert log.error.call_args.kwargs["extra"] == {
         "count": 1,
@@ -570,7 +570,7 @@ async def test_reported_exhausted_job_keeps_its_error_and_delivered_fields(
 ) -> None:
     from unittest.mock import MagicMock
 
-    from src.worker import main as worker_main
+    from src.cap import jobs as cap_jobs
 
     job = await _add_job(db_async, "publish.email")
     job.status = CapJobStatus.FAILED
@@ -578,9 +578,9 @@ async def test_reported_exhausted_job_keeps_its_error_and_delivered_fields(
     job.result = {"error_class": "X", "delivered": ["a"]}
     await db_async.commit()
     log = MagicMock()
-    monkeypatch.setattr(worker_main, "logger", log)
+    monkeypatch.setattr(cap_jobs, "logger", log)
 
-    assert await worker_main.check_cap_job_failures({}) == 1
+    assert await cap_jobs.check_cap_job_failures({}) == 1
 
     await db_async.refresh(job)
     assert job.result["error_class"] == "X"
@@ -594,21 +594,21 @@ async def test_job_that_fails_again_after_a_retry_is_reported_again(
 ) -> None:
     from unittest.mock import MagicMock
 
-    from src.worker import dispatch
-    from src.worker import main as worker_main
+    from src.cap import jobs as cap_jobs
+    from src.cap.publish import dispatch
 
     job = await _add_job(db_async, "publish.bogus")
     job.status = CapJobStatus.FAILED
     job.attempts = 4
     await db_async.commit()
     log = MagicMock()
-    monkeypatch.setattr(worker_main, "logger", log)
+    monkeypatch.setattr(cap_jobs, "logger", log)
 
     async with _client(lambda _r: httpx.Response(200)) as client:
         await process_due_jobs(session=db_async, http_client=client)  # attempt 5 fails
     await db_async.refresh(job)
     assert job.attempts == 5
-    assert await worker_main.check_cap_job_failures({}) == 1
+    assert await cap_jobs.check_cap_job_failures({}) == 1
     await db_async.refresh(job)
     assert dispatch.failure_reported(job)
     assert log.error.call_count == 1
@@ -625,7 +625,7 @@ async def test_job_that_fails_again_after_a_retry_is_reported_again(
     assert job.status == CapJobStatus.FAILED
     assert not dispatch.failure_reported(job)
 
-    assert await worker_main.check_cap_job_failures({}) == 1
+    assert await cap_jobs.check_cap_job_failures({}) == 1
     await db_async.refresh(job)
     assert dispatch.failure_reported(job)
     assert log.error.call_count == 2
@@ -634,8 +634,8 @@ async def test_job_that_fails_again_after_a_retry_is_reported_again(
 async def test_failure_email_is_queued_once_per_job_and_recipient_across_runs(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from src.cap import jobs as cap_jobs
     from src.notifications.models import OutboundEmail
-    from src.worker import main as worker_main
     from src.worker.config import worker_settings
 
     monkeypatch.setattr(
@@ -655,8 +655,8 @@ async def test_failure_email_is_queued_once_per_job_and_recipient_across_runs(
         await make_user(db_async, email=address)
     await db_async.commit()
 
-    assert await worker_main.check_cap_job_failures({}) == 2
-    assert await worker_main.check_cap_job_failures({}) == 2
+    assert await cap_jobs.check_cap_job_failures({}) == 2
+    assert await cap_jobs.check_cap_job_failures({}) == 2
 
     expected = sorted(
         f"cap-job-failed:{job.id}:{address}"
@@ -710,8 +710,8 @@ async def test_social_image_without_info_block_is_skipped_not_failed(
 async def test_exhausted_job_emails_gms_once_with_no_personal_data(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from src.cap import jobs as cap_jobs
     from src.notifications.models import OutboundEmail
-    from src.worker import main as worker_main
     from src.worker.config import worker_settings
 
     monkeypatch.setattr(
@@ -725,8 +725,8 @@ async def test_exhausted_job_emails_gms_once_with_no_personal_data(
     await make_user(db_async, email="duty@gms.example.com")
     await db_async.commit()
 
-    assert await worker_main.check_cap_job_failures({}) == 1
-    assert await worker_main.check_cap_job_failures({}) == 1  # re-run: no resend
+    assert await cap_jobs.check_cap_job_failures({}) == 1
+    assert await cap_jobs.check_cap_job_failures({}) == 1  # re-run: no resend
 
     rows = list(
         (
@@ -750,15 +750,15 @@ async def test_exhausted_job_emails_gms_once_with_no_personal_data(
 async def test_no_failure_email_when_no_recipients_are_configured(
     db_async: AsyncSession,
 ) -> None:
+    from src.cap import jobs as cap_jobs
     from src.notifications.models import OutboundEmail
-    from src.worker import main as worker_main
 
     job = await _add_job(db_async, "publish.email")
     job.status = CapJobStatus.FAILED
     job.attempts = 5
     await db_async.commit()
 
-    assert await worker_main.check_cap_job_failures({}) == 1
+    assert await cap_jobs.check_cap_job_failures({}) == 1
     count = await db_async.scalars(
         select(OutboundEmail).where(OutboundEmail.dedupe_key.like("cap-job-failed:%"))
     )
@@ -805,7 +805,7 @@ async def test_queued_and_failed_jobs_of_retired_channels_are_marked_skipped(
     db_async: AsyncSession,
 ) -> None:
     """Jobs queued before MQTT and WIS2 were retired are not left to exhaust."""
-    from src.worker.dispatch import (
+    from src.cap.publish.dispatch import (
         RETIRED_CHANNEL_REASON,
         retire_unconfigured_channel_jobs,
     )

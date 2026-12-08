@@ -16,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.eregister.gate import SOURCE_MANUAL, official_source
 from src.eregister.models import ERegisterSend
 from src.notifications import gms, gms_sweeps
-from src.worker.config import worker_settings
 
 OBSERVATION_GRACE = timedelta(minutes=15)
 LOOKBACK = timedelta(hours=24)
@@ -168,12 +167,12 @@ async def record_query(
 
 
 async def send_failed(session: AsyncSession, now: datetime | None = None) -> int:
-    """WIS2 publications, observation emails and warning deliveries that gave up."""
-    from src.worker import dispatch
+    """WIS2 publications and observation emails that gave up.
 
+    Failed warning deliveries are the cap module's sweep (``delivery_failed``).
+    """
     moment = gms_sweeps.utc_moment(now)
     since = gms_sweeps.naive_utc(moment - LOOKBACK)
-    items: list[tuple[str, str, str, str]] = []  # what, detail, entity id, link
     sends = (
         await session.scalars(
             select(ERegisterSend)
@@ -182,51 +181,31 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
             .limit(gms_sweeps.MAX_ROWS)
         )
     ).all()
-    for send in sends:
-        what = "WIS2 publication" if send.target == "wis2" else "observation email"
-        items.append(
-            (
-                what,
-                f"The {what} for station {send.station_id} ({gms_sweeps.hour_text(send.observed_at.replace(tzinfo=UTC))}) failed after {send.attempts} attempts.",
-                f"eregister_send:{send.id}",
-                "/wxproducts/hourly",
-            )
-        )
-    jobs = await dispatch.exhausted_jobs(
-        session=session,
-        max_attempts=worker_settings.CAP_JOB_MAX_ATTEMPTS,
-        window=LOOKBACK,
-    )
-    for job in jobs[: gms_sweeps.MAX_ROWS]:
-        items.append(
-            (
-                "warning delivery",
-                f"The {job.kind} delivery of a warning failed after {job.attempts} attempts.",
-                f"cap_job:{job.id}",
-                "/cap/integrations",
-            )
-        )
-    if not items:
+    if not sends:
         return 0
     recipients = await gms.duty_or_holders(session, gms.SENDER_PERMISSIONS, now=moment)
     told = 0
-    for what, detail, entity_id, link in items:
+    for send in sends:
+        what = "WIS2 publication" if send.target == "wis2" else "observation email"
         told += await gms.tell(
             session,
             gms.SEND_FAILED,
             recipients,
-            {"what": what, "detail": detail},
-            link_path=link,
-            entity_type=entity_id.split(":")[0],
-            entity_id=entity_id.split(":", 1)[1],
-            dedupe_key=f"{gms.SEND_FAILED}:{entity_id}",
+            {
+                "what": what,
+                "detail": f"The {what} for station {send.station_id} ({gms_sweeps.hour_text(send.observed_at.replace(tzinfo=UTC))}) failed after {send.attempts} attempts.",
+            },
+            link_path="/wxproducts/hourly",
+            entity_type="eregister_send",
+            entity_id=str(send.id),
+            dedupe_key=f"{gms.SEND_FAILED}:eregister_send:{send.id}",
         )
     return told
 
 
 async def run(session: AsyncSession, now: datetime | None = None) -> int:
     """Failed sends always, first, so a broken eRegister database setting cannot
-    hold back the CAP and WIS2 delivery alerts; then missing observations, review
+    hold back the WIS2 and observation email alerts; then missing observations, review
     requests and queries when the eRegister database is configured."""
     from src.eregister import database as register_database
 

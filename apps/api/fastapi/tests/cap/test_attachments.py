@@ -6,7 +6,7 @@ from src.cap import attachments
 from src.cap.models import CapLifecycleState, CapScope, CapStatus
 from src.config import settings
 from src.storage.service import storage_service
-from tests.worker.test_dispatch import _add_published_alert
+from tests.cap.test_dispatch import _add_published_alert
 
 
 @pytest.mark.asyncio

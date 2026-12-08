@@ -13,9 +13,9 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapAlert, CapJobEvent
+from src.cap.publish import content, dispatch
 from src.email_config import email_settings
 from src.notifications import service as notification_service
-from src.worker import cap_content, dispatch
 from src.worker.config import worker_settings
 
 logger = logging.getLogger(__name__)
@@ -32,8 +32,8 @@ async def _headline(*, session: AsyncSession, job: CapJobEvent) -> str:
     alert = await session.get(CapAlert, job.alert_id)
     if alert is None:
         return "(alert not found)"
-    content = await cap_content.load_content(session=session, alert=alert)
-    return content.headline if content else alert.identifier
+    loaded = await content.load_content(session=session, alert=alert)
+    return loaded.headline if loaded else alert.identifier
 
 
 async def queue_failure_emails(
