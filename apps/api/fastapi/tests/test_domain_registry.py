@@ -322,3 +322,17 @@ def test_an_upload_reference_that_names_a_relationship_fails() -> None:
     bad = Domain("auth", upload_references=("src.auth.models:User.user_image",))
     with pytest.raises(TypeError, match="not a mapped column"):
         upload_reference_columns((bad,))
+
+
+def test_product_outbox_handlers_and_startup_imports_come_from_manifests() -> None:
+    """The worker imports these through ``worker_modules()`` (#2873): dropping a
+    manifest line would leave payment rows pending with no handler."""
+    modules = worker_modules()
+    for module in (
+        "src.bookings.outbox_handlers",
+        "src.bookings.reminders",
+        "src.events.outbox",
+        "src.events.payment_handlers",
+        "src.eregister.publisher",
+    ):
+        assert module in modules
