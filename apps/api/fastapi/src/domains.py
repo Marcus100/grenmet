@@ -22,9 +22,7 @@ paths; ``worker_jobs()`` imports job modules when called), so
 from collections.abc import Callable, Iterable
 from importlib import import_module
 from pathlib import Path
-from typing import Any
-
-from sqlalchemy.orm import ColumnProperty, InstrumentedAttribute
+from typing import TYPE_CHECKING, Any
 
 from src.almanac.register import DOMAIN as ALMANAC
 from src.audit.register import DOMAIN as AUDIT
@@ -120,6 +118,9 @@ DOMAINS: tuple[Domain, ...] = (
     TRANSPORT,
     WXPRODUCTS,
 )
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import InstrumentedAttribute
 
 # Every router of the app, in mount order.
 MOUNT_ORDER: tuple[str, ...] = (
@@ -351,6 +352,10 @@ def upload_reference_columns(
     outside the declaring module's own ``models`` or one that is not a mapped
     column, so a typo fails the sweep and the public file route (nothing is
     deleted, the file is not served) instead of letting files be deleted."""
+    # Imported here: the worker health probe loads this module and must not
+    # load SQLAlchemy (tests/worker/test_health_import.py).
+    from sqlalchemy.orm import ColumnProperty, InstrumentedAttribute
+
     columns: list[InstrumentedAttribute[Any]] = []
     for domain in declared_domains() if domains is None else domains:
         for path in domain.upload_references:
