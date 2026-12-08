@@ -143,8 +143,8 @@ configured, so on this path Sentry stays an owner coverage issue.
 
 The remaining sources are `eregister-sends`, `wis2-sends`, `worker-jobs`,
 `notification-sweeps`, `secrets` and `backups`. Counts must cover both
-environments. Delivery collectors query only aggregate failed and overdue
-queued counts. Job and sweep collectors must check freshness as well as failures;
+environments. Delivery collectors query only aggregate counts of recent (7-day) failed and
+overdue queued sends. Job and sweep collectors must check freshness as well as failures;
 empty telemetry is unknown, not zero. Backup collectors validate off-host
 completion markers and coverage. Secret collectors use expiry metadata only;
 never export secret values. Missing, partial or stale reports create a monitoring

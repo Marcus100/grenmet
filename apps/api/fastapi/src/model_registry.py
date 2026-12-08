@@ -50,6 +50,7 @@ LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.hr.training.models",
     "src.hr.workflow.models",
     "src.idempotency",
+    "src.integration_events",
     "src.models_guidance.models",
     "src.notifications.models",
     "src.organisations.models",

@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Any, cast
 
 import sentry_sdk
-from fastapi import APIRouter, FastAPI
+from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, Response
@@ -24,28 +24,12 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from src import database as main_database
 from src import idempotency, operational_metrics, rls, turnstile
-from src.almanac.router import router as almanac_router
 from src.auth import app_service, devices, modern_service
-from src.auth.app_router import account_router as account_apps_router
-from src.auth.app_router import router as app_auth_router
-from src.auth.browser import router as browser_auth_router
 from src.auth.config import auth_settings
 from src.auth.lockout import rate_limit_store_warning
-from src.auth.modern import router as modern_auth_router
-from src.auth.onboarding_router import router as onboarding_router
-from src.auth.routers.admin import router as auth_admin_router
-from src.auth.routers.login import router as login_router
-from src.auth.routers.permissions import router as permissions_router
-from src.auth.routers.role_assignments import router as role_assignments_router
-from src.auth.routers.roles import router as roles_router
-from src.auth.routers.twofa import router as twofa_router
-from src.auth.routers.users import router as users_router
 from src.config import settings
-from src.contact.router import router as contact_router
-from src.content_distribution.router import router as content_distribution_router
-from src.domain_manifest import Mount, resolve_router
+from src.domain_manifest import resolve_router
 from src.domains import ordered_mounts
-from src.environmental.router import router as environmental_router
 from src.eregister import database as eregister_database
 from src.eregister.iwxxm import preload_schema_in_background
 from src.exceptions import (
@@ -55,32 +39,11 @@ from src.exceptions import (
     query_timeout_handler,
     request_validation_exception_handler,
 )
-from src.feedback.router import router as feedback_router
-from src.hr.absentee.router import router as hr_absentee_router
-from src.hr.attendance.clock_router import router as hr_clock_router
-from src.hr.attendance.router import router as hr_attendance_router
-from src.hr.attendance.terminal_router import router as hr_terminal_router
-from src.hr.calendar.router import router as hr_calendar_router
-from src.hr.dailystatus.router import router as hr_dailystatus_router
-from src.hr.dashboard.router import router as hr_dashboard_router
-from src.hr.documents.router import router as hr_documents_router
-from src.hr.exchange.router import router as hr_exchange_router
-from src.hr.leave.router import router as hr_leave_router
-from src.hr.parking.router import router as hr_parking_router
-from src.hr.payroll.router import router as hr_payroll_router
-from src.hr.roster.router import router as hr_roster_router
-from src.hr.routers.profile import router as hr_profile_router
-from src.hr.signatures.router import router as hr_signatures_router
-from src.hr.timesheet.router import router as hr_timesheet_router
-from src.hr.training.router import router as hr_training_router
-from src.hr.workflow.router import router as hr_workflow_router
 from src.janitorial import database as janitorial_database
 from src.logging_config import configure_logging
 from src.models import ValidationErrorResponse
 from src.monitoring.schemas import ClientErrorReport
 from src.organisations.dependencies import ORGANISATION_HEADER
-from src.organisations.router import router as organisations_router
-from src.push.router import router as push_router
 from src.rate_limit import DefaultRateLimitMiddleware, limiter, report_missing_store
 from src.request_context import (
     REQUEST_ID_HEADER,
@@ -89,18 +52,10 @@ from src.request_context import (
     resolve_request_id,
 )
 from src.startup_secrets import check_api_secrets
-from src.storage.router import router as weather_images_router
-from src.storage.uploads_router import router as uploads_router
 from src.telemetry import sentry_options
 from src.transport import database as transport_database
-from src.utils.router import router as utils_router
-from src.webhooks.router import router as webhooks_router
 from src.wxproducts import database as wxproducts_database
 from src.wxwatch import database as wxwatch_database
-from src.wxwatch.ingestion import router as wxwatch_ingestion_router
-from src.wxwatch.nhc_router import router as nhc_router
-from src.wxwatch.public_router import router as wxwatch_public_router
-from src.wxwatch.router import router as wxwatch_router
 
 configure_logging()
 # Outside local, refuse to start with a missing or weak secret (#2369).
@@ -572,67 +527,9 @@ if settings.all_cors_origins:
 app.add_middleware(RequestLoggingMiddleware)
 
 
-def _legacy(key: str, router: APIRouter, *, versioned: bool = True) -> Mount:
-    return Mount(key, router, versioned)
-
-
-# Routers not yet moved to a domain manifest (ADR-0031), by MOUNT_ORDER key.
-_LEGACY_MOUNTS: dict[str, Mount] = {
-    mount.key: mount
-    for mount in (
-        _legacy("auth.login", login_router),
-        _legacy("auth.users", users_router),
-        _legacy("auth.twofa", twofa_router),
-        _legacy("auth.roles", roles_router),
-        _legacy("auth.permissions", permissions_router),
-        _legacy("auth.role_assignments", role_assignments_router),
-        _legacy("auth.admin", auth_admin_router),
-        _legacy("hr.profile", hr_profile_router),
-        _legacy("hr.workflow", hr_workflow_router),
-        _legacy("hr.roster", hr_roster_router),
-        _legacy("hr.calendar", hr_calendar_router),
-        _legacy("hr.timesheet", hr_timesheet_router),
-        _legacy("hr.clock", hr_clock_router),
-        _legacy("hr.attendance", hr_attendance_router),
-        _legacy("hr.terminal", hr_terminal_router),
-        _legacy("hr.payroll", hr_payroll_router),
-        _legacy("hr.training", hr_training_router),
-        _legacy("hr.signatures", hr_signatures_router),
-        _legacy("hr.leave", hr_leave_router),
-        _legacy("hr.absentee", hr_absentee_router),
-        _legacy("hr.exchange", hr_exchange_router),
-        _legacy("hr.dailystatus", hr_dailystatus_router),
-        _legacy("hr.parking", hr_parking_router),
-        _legacy("hr.documents", hr_documents_router),
-        _legacy("organisations.organisations", organisations_router),
-        _legacy("utils.utils", utils_router),
-        _legacy("storage.weather_images", weather_images_router),
-        _legacy("storage.uploads", uploads_router),
-        _legacy("webhooks.webhooks", webhooks_router),
-        _legacy("push.push", push_router),
-        _legacy("contact.contact", contact_router),
-        _legacy("feedback.feedback", feedback_router),
-        _legacy(
-            "content_distribution.content_distribution", content_distribution_router
-        ),
-        _legacy("environmental.environmental", environmental_router),
-        _legacy("almanac.almanac", almanac_router),
-        _legacy("wxwatch.wxwatch", wxwatch_router),
-        _legacy("wxwatch.public", wxwatch_public_router),
-        _legacy("wxwatch.nhc", nhc_router),
-        _legacy("wxwatch.ingestion", wxwatch_ingestion_router),
-        _legacy("auth.browser", browser_auth_router),
-        _legacy("auth.onboarding", onboarding_router),
-        _legacy("auth.modern", modern_auth_router),
-        _legacy("auth.app", app_auth_router),
-        _legacy("auth.account_apps", account_apps_router),
-        _legacy("hr.dashboard", hr_dashboard_router),
-    )
-}
-
-
 def _mount_routers() -> None:
-    for mount in ordered_mounts(_LEGACY_MOUNTS):
+    """Every module's routers, from its manifest, in ``MOUNT_ORDER`` (ADR-0031)."""
+    for mount in ordered_mounts():
         router = resolve_router(mount.router)
         if mount.versioned:
             app.include_router(router, prefix=settings.API_V1_STR)

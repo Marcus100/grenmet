@@ -81,6 +81,8 @@ test("eRegister and WIS2 use fixed read-only aggregate SQL and write a private r
   assert.equal((sql.match(beginReadOnlyPattern) ?? []).length, 4);
   assert.ok(sql.includes("FROM public.eregister_send"));
   assert.ok(sql.includes("INTERVAL '15 minutes'"));
+  // Only recent failures count (#2789): a failed send is final.
+  assert.ok(sql.includes("INTERVAL '7 days'"));
   assert.equal(
     ["last_error", "detail", "observation_id", "station_id"].some((field) =>
       sql.toLowerCase().includes(field)

@@ -424,8 +424,9 @@ def test_the_app_boots_and_fails_closed_with_modules_switched_off(
 
     # Every mounted route outside the switched-off modules checks keys this boot
     # keeps active. Their own routes are skipped like their files are in
-    # test_active_code_checks_only_active_keys: janitorial's are unmounted, while
-    # bookings' manifest holds keys only and src/main.py still mounts its routers.
+    # test_active_code_checks_only_active_keys: this boot narrows DOMAINS after
+    # ordered_mounts() bound the full list, so their routers stay mounted
+    # (switching a module off for real also takes its keys out of MOUNT_ORDER).
     route_keys: dict[str, tuple[str, list[str]]] = boot["route_keys"]
     running = {
         route: set(keys)

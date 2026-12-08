@@ -1,15 +1,29 @@
 """What the auth module adds to the app (ADR-0031 manifest).
 
-Permission keys only for now (#2883): its routers, models and
-registrations are still wired in ``src/main.py`` and ``src/database.py``.
+Routers and permission keys so far (#2873): its models and registrations
+are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="auth",
+    mounts=(
+        Mount("auth.login", "src.auth.routers.login:router"),
+        Mount("auth.users", "src.auth.routers.users:router"),
+        Mount("auth.twofa", "src.auth.routers.twofa:router"),
+        Mount("auth.roles", "src.auth.routers.roles:router"),
+        Mount("auth.permissions", "src.auth.routers.permissions:router"),
+        Mount("auth.role_assignments", "src.auth.routers.role_assignments:router"),
+        Mount("auth.admin", "src.auth.routers.admin:router"),
+        Mount("auth.browser", "src.auth.browser:router"),
+        Mount("auth.onboarding", "src.auth.onboarding_router:router"),
+        Mount("auth.modern", "src.auth.modern:router"),
+        Mount("auth.app", "src.auth.app_router:router"),
+        Mount("auth.account_apps", "src.auth.app_router:account_router"),
+    ),
     permissions=(
         # Accounts — delegated administration (superuser-only actions are enforced
         # in routes: granting superuser, editing role/permission definitions)

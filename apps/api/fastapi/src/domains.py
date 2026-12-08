@@ -6,23 +6,23 @@ a ``Domain`` manifest, and this module holds the one shared, ordered list.
 public OpenAPI contract (path order in ``openapi.json``), so it is written out
 here rather than discovered from the filesystem.
 
-Domains not yet migrated keep their routers in ``main.py`` (``_LEGACY_MOUNTS``)
-under the same keys, their models and ``register()`` calls in
-``src/database.py`` and ``alembic/env.py``. Migration steps and what stays out
-of scope: ADR-0031. A manifest may be partial while its module migrates: several
-declare only their permission keys so far (#2883), which
-``permission_catalogue()`` collects for ``src/auth/permissions.py``.
+Every router is mounted from a manifest (#2873 slice 4). Models,
+``register()`` calls and the per-module database engines are still wired by
+hand in ``src/database.py``, ``alembic/env.py`` and ``src/main.py`` while
+those modules migrate (ADR-0031). ``permission_catalogue()`` collects every
+manifest's permission keys for ``src/auth/permissions.py``.
 
 This module imports no domain code at import time (manifests hold import
 paths; ``worker_jobs()`` imports job modules when called), so
 ``src.database`` and ``alembic/env.py`` can read it without a circular import.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from importlib import import_module
 from pathlib import Path
 from typing import Any
 
+from src.almanac.register import DOMAIN as ALMANAC
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
 from src.baseline.register import DOMAIN as BASELINE
@@ -31,7 +31,9 @@ from src.bookings.register import DOMAIN as BOOKINGS
 from src.cap.register import DOMAIN as CAP
 from src.cases.register import DOMAIN as CASES
 from src.commerce.register import DOMAIN as COMMERCE
+from src.contact.register import DOMAIN as CONTACT
 from src.contacts.register import DOMAIN as CONTACTS
+from src.content_distribution.register import DOMAIN as CONTENT_DISTRIBUTION
 from src.domain_manifest import (
     Domain,
     Mount,
@@ -39,9 +41,11 @@ from src.domain_manifest import (
     WorkerJob,
     resolve_function,
 )
+from src.environmental.register import DOMAIN as ENVIRONMENTAL
 from src.eregister.register import DOMAIN as EREGISTER
 from src.events.register import DOMAIN as EVENTS
 from src.feature_flags.register import DOMAIN as FEATURE_FLAGS
+from src.feedback.register import DOMAIN as FEEDBACK
 from src.flights.register import DOMAIN as FLIGHTS
 from src.hr.register import DOMAIN as HR
 from src.incidents.register import DOMAIN as INCIDENTS
@@ -50,15 +54,21 @@ from src.models_guidance.register import DOMAIN as MODELS_GUIDANCE
 from src.monitoring.register import DOMAIN as MONITORING
 from src.notifications.register import DOMAIN as NOTIFICATIONS
 from src.opslog.register import DOMAIN as OPSLOG
+from src.organisations.register import DOMAIN as ORGANISATIONS
 from src.payments.register import DOMAIN as PAYMENTS
 from src.profile_images.register import DOMAIN as PROFILE_IMAGES
+from src.push.register import DOMAIN as PUSH
 from src.rewards.register import DOMAIN as REWARDS
+from src.storage.register import DOMAIN as STORAGE
 from src.stores.register import DOMAIN as STORES
 from src.subscriptions.register import DOMAIN as SUBSCRIPTIONS
 from src.ticketing.register import DOMAIN as TICKETING
 from src.transport.register import DOMAIN as TRANSPORT
+from src.utils.register import DOMAIN as UTILS
+from src.webhooks.register import DOMAIN as WEBHOOKS
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
 from src.wxproducts.register import DOMAIN as WXPRODUCTS
+from src.wxwatch.register import DOMAIN as WXWATCH
 
 # Registered manifests, one line per domain. Leaving a line out drops everything
 # that manifest declares, its permission keys included; a domain with mounts must
@@ -74,7 +84,17 @@ DOMAINS: tuple[Domain, ...] = (
     INCIDENTS,
     CASES,
     COMMERCE,
-    # Permission keys only so far (#2883); the rest is still wired by hand.
+    ORGANISATIONS,
+    UTILS,
+    STORAGE,
+    WEBHOOKS,
+    PUSH,
+    CONTACT,
+    FEEDBACK,
+    CONTENT_DISTRIBUTION,
+    ENVIRONMENTAL,
+    ALMANAC,
+    WXWATCH,
     AUTH,
     AUDIT,
     BASELINE,
@@ -96,7 +116,7 @@ DOMAINS: tuple[Domain, ...] = (
     WXPRODUCTS,
 )
 
-# Every router of the app, in mount order (legacy and registered alike).
+# Every router of the app, in mount order.
 MOUNT_ORDER: tuple[str, ...] = (
     "auth.login",
     "auth.users",
@@ -185,9 +205,7 @@ MOUNT_ORDER: tuple[str, ...] = (
 )
 
 
-def ordered_mounts(
-    legacy: Mapping[str, Mount], domains: Iterable[Domain] = DOMAINS
-) -> list[Mount]:
+def ordered_mounts(domains: Iterable[Domain] = DOMAINS) -> list[Mount]:
     """Every mount in ``MOUNT_ORDER``; fails on a gap, a duplicate or a stray key."""
     by_key: dict[str, Mount] = {}
     names: set[str] = set()
@@ -203,12 +221,6 @@ def ordered_mounts(
             if mount.key in by_key:
                 raise ValueError(f"mount {mount.key!r} is registered twice")
             by_key[mount.key] = mount
-    for key, mount in legacy.items():
-        if key != mount.key:
-            raise ValueError(f"legacy mount {key!r} is filed as {mount.key!r}")
-        if key in by_key:
-            raise ValueError(f"mount {key!r} is both legacy and registered")
-        by_key[key] = mount
     if len(set(MOUNT_ORDER)) != len(MOUNT_ORDER):
         raise ValueError("MOUNT_ORDER lists a mount twice")
     missing = sorted(set(by_key) - set(MOUNT_ORDER))
