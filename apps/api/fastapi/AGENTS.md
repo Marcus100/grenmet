@@ -47,6 +47,8 @@ src/
 
 **Module boundaries (ADR-0077):** every package under `src/` is kernel, platform or product in `src/module_layers.py`. The kernel imports no module; platform modules never import a product; product modules never import another product. Cooperate through a platform hook registered in `register.py`, an integration event, the outbox, or stored IDs, never another module's tables. A new package is classified in the same change. `tests/test_module_boundaries.py` fails on any new wrong-way import; its allowlist (`tests/snapshots/module_boundaries_allowlist.json`) may only shrink.
 
+**Module names:** plural for collections, capability nouns unchanged; a rename keeps URLs, tags and tables (`docs/agents/code-conventions.md`).
+
 **Integration events (#2886, ADR-0079 decision 6):** when one module reacts to what another did, the publisher declares an `EventDef` and the consumer an `EventConsumer` in their manifests; `integration_events.publish()` refuses undeclared events, validates the payload and writes one outbox row per consumer, and a consumer handles each event once. Rules and examples: `docs/api/integration-events.md`.
 
 Imports use the module name, not individual symbols, for both cross-domain and intra-domain service imports. This avoids name collisions between route functions and service functions:

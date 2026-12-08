@@ -52,7 +52,7 @@ payslips for it, and a reconciliation trail.
   and tax live in the dated tables below, behind their own permission keys
   (`hr.payroll.rates.manage`, `hr.payroll.read.amounts`).
 - **Pay items are organisation data.** Rules live in `pay_item.params`, never in
-  code. GAA's items are loaded once by `catalogue.py` (BaselineStep marker
+  code. GAA's items are loaded once by `catalogue.py` (SetupStep marker
   `payroll:gaa-pay-items:v1`), all PROVISIONAL with a memorandum reference; every
   other organisation starts with an empty catalogue.
 - **Only approved attendance counts.** An `AttendanceRecord` whose current

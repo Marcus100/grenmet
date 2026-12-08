@@ -26,7 +26,7 @@ export const HIGH_API_DOMAINS = [
   "cap",
   "cases",
   "commerce",
-  "contact",
+  "contact_forms",
   "contacts",
   "content_distribution",
   "environmental",
