@@ -30,12 +30,14 @@ jobs:
     # Never execute privileged jobs from pull requests or arbitrary dispatch refs.
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: [self-hosted, '${{ matrix.environment }}', core]
-    # Schedules run from the default branch (main), which the `staging`
-    # environment's branch rule refuses. Staging maintenance therefore uses
-    # `staging-backup`: no branch rule, and only the backup-storage secrets
-    # (as `production-backup` does). Production keeps `production` and its
-    # required reviewer.
-    environment: ${{ matrix.environment == 'production' && 'production' || 'staging-backup' }}
+    # This job runs only from the default branch (main). The `staging`
+    # environment's branch rule refuses main and `production` accepts only
+    # release tags (`v*`), so a run there is rejected before it starts (#1582).
+    # Each target therefore uses its backup environment: no branch rule, and
+    # only the backup-storage secrets. Production shares `production-backup`
+    # with backup-database.yml, so its heartbeat is a separate secret,
+    # MAINTENANCE_HEARTBEAT_URL.
+    environment: ${{ matrix.environment == 'production' && 'production-backup' || 'staging-backup' }}
     concurrency:
       group: ${{ matrix.environment == 'production' && 'prod-droplet' || 'core-staging' }}
       cancel-in-progress: false
@@ -78,7 +80,9 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.DO_SPACES_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.DO_SPACES_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: ${{ secrets.DO_SPACES_REGION }}
-          BACKUP_HEARTBEAT_URL: ${{ secrets.BACKUP_HEARTBEAT_URL }}
+          # Never falls back to production's backup-database.yml heartbeat: a
+          # missing MAINTENANCE_HEARTBEAT_URL leaves this empty, and the step stops.
+          BACKUP_HEARTBEAT_URL: ${{ matrix.environment == 'production' && secrets.MAINTENANCE_HEARTBEAT_URL || matrix.environment != 'production' && secrets.BACKUP_HEARTBEAT_URL || '' }}
           GITHUB_SHA: ${{ steps.target.outputs.revision }}
         run: |
           set -euo pipefail

@@ -585,22 +585,26 @@ require at least 24 hours of staging evidence before production promotion.
   variable is unset there.
 - `Monitoring maintenance` runs daily at 02:17 UTC and restores weekly Sunday at
   04:17 UTC. The workflow must first land on `main`, where GitHub schedules execute.
-  Its protected environment variable `MONITORING_REVISION` must equal the full SHA
+  Its environment variable `MONITORING_REVISION` must equal the full SHA
   installed in `/opt/grenmet/monitoring-revision`; no mutable ref is accepted.
 - Set `MONITORING_STORAGE_VERIFIED=true` only after checking the existing storage
   capacity, lifecycle and cost limits; both manual and scheduled jobs require it.
-- Staging maintenance runs in the `staging-backup` GitHub environment, not
-  `staging`: schedules run from `main`, which the `staging` environment's branch
-  rule refuses. Put the staging maintenance variables and backup-storage secrets
-  there ([inputs](launch-monitoring-inputs.md)).
+- Maintenance runs only from `main`, so it uses the backup environments: staging
+  in `staging-backup` (the `staging` environment's branch rule refuses `main`) and
+  production in `production-backup` (`production` accepts only release tags, so a
+  run there was rejected before it started, #1582). Put each target's maintenance
+  variables there ([inputs](launch-monitoring-inputs.md)). Production's heartbeat
+  is `MAINTENANCE_HEARTBEAT_URL`, separate from the `BACKUP_HEARTBEAT_URL` that
+  `backup-database.yml` pings from the same environment. Staging maintenance is
+  off by the owner's decision (staging is throwaway, #648).
 - Set `MONITORING_MAINTENANCE_ENABLED=true` only after a manual backup and restore
   pass, the existing Spaces lifecycle/capacity/cost are verified, and the backup
-  heartbeat is ready. Production remains disabled until staging acceptance.
+  heartbeat is ready.
 - Backup, restore and deploy share environment concurrency and the existing host
   maintenance lock. The existing production backup schedule stays in place during the pilot;
   disable its old schedule before enabling the replacement production schedule.
   Scheduled runs currently select staging only; production is manual-dispatch only
-  and still requires the approved installed revision and protected secrets. Add production to the scheduled matrix in its reviewed promotion.
+  and still requires the approved installed revision and its environment secrets. Add production to the scheduled matrix in its reviewed promotion.
 - Restore uses the running database's immutable local image in a dedicated container,
   no network, one CPU, a 1 GiB memory limit with no extra swap, and a bounded
   1 GiB temporary database filesystem. Larger restores fail rather than filling the
