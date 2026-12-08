@@ -17,21 +17,16 @@ __all__ = ["TIMEOUT_SECONDS", "Fetched", "fetch_pinned"]
 
 
 def _message(error: PinnedFetchError, max_bytes: int) -> str:
-    match error.code:
-        case "scheme":
-            return "only https is fetched for CAP imports"
-        case "no_host":
-            return "import URL has no host"
-        case "port":
-            return "import URL has an invalid port"
-        case "redirect":
-            return "redirects are not followed for CAP imports"
-        case "too_large":
-            return f"import exceeds {max_bytes} byte limit"
-        case "deadline":
-            return "source did not finish within the deadline"
-        case "transport":
-            return f"could not fetch source: {error.detail}"
+    messages = {
+        "scheme": "only https is fetched for CAP imports",
+        "no_host": "import URL has no host",
+        "port": "import URL has an invalid port",
+        "redirect": "redirects are not followed for CAP imports",
+        "too_large": f"import exceeds {max_bytes} byte limit",
+        "deadline": "source did not finish within the deadline",
+        "transport": f"could not fetch source: {error.detail}",
+    }
+    return messages.get(error.code, "source was refused")
 
 
 async def fetch_pinned(
