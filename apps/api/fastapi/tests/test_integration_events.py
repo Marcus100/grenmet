@@ -335,7 +335,9 @@ async def test_an_erased_payload_is_dead_at_once(db_async: AsyncSession) -> None
     assert row.status == OutboxStatus.DEAD.value
 
 
-async def test_a_payload_that_no_longer_fits_never_carries_its_values() -> None:
+async def test_a_payload_that_no_longer_fits_never_carries_its_values(
+    db_async: AsyncSession,
+) -> None:
     """The outbox logs a failure with its traceback; a ValidationError quotes the
     payload, so the TerminalFailure must not chain it (ADR-0037)."""
     events, _, event = _catalogue()
@@ -358,7 +360,7 @@ async def test_a_payload_that_no_longer_fits_never_carries_its_values() -> None:
         attempts=0,
     )
     with pytest.raises(outbox.TerminalFailure) as caught:
-        await integration_events._deliver(None, message)  # type: ignore[arg-type]
+        await integration_events._deliver(db_async, message)
     failure = caught.value
     assert failure.__cause__ is None
     assert failure.__suppress_context__
