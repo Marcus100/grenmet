@@ -24,9 +24,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, selectinload
 
 from src.auth.models import Permission, Role
-from src.baseline.models import BaselineStep
 from src.domain_manifest import PermissionDef
 from src.domains import DOMAINS, declared_domains, permission_catalogue
+from src.setup_steps import SetupStep
 
 # --- Permission catalogue (declared by each module's manifest) ------------------
 
@@ -458,7 +458,7 @@ for _name in ("department-manager", "department-assistant-manager"):
 
 # Keys added to a default role after deployed databases first seeded it. Seeding
 # never re-touches an existing role, so each (role, key) is granted once, tracked by
-# a ``bundle:<role>:<key>`` BaselineStep marker. An owner's later removal then sticks.
+# a ``bundle:<role>:<key>`` SetupStep marker. An owner's later removal then sticks.
 LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     ("hr-admin", "hr.setup.manage"),
     # Tropical system edits: GMS leads hold it; everyone else needs a grant.
@@ -488,7 +488,7 @@ def _granted(keys: Sequence[str], known: dict[str, Permission]) -> list[Permissi
 
 
 # A default role seeded while some of its keys' modules were switched off gets a
-# ``role-pending:<role>:<key>`` BaselineStep per missing key. Each later seed grants a
+# ``role-pending:<role>:<key>`` SetupStep per missing key. Each later seed grants a
 # pending key once its module is back and then deletes the marker, so the role is
 # topped up exactly once and an owner's later removal sticks. A marker whose key never
 # returns (its module retired, or the key removed from its manifest) stays in
@@ -499,9 +499,9 @@ _PENDING = "role-pending:"
 
 def _pending_markers(
     role_name: str, keys: Sequence[str], known: dict[str, Permission]
-) -> list[BaselineStep]:
+) -> list[SetupStep]:
     return [
-        BaselineStep(key=f"{_PENDING}{role_name}:{key}")
+        SetupStep(key=f"{_PENDING}{role_name}:{key}")
         for key in keys
         if key not in known
     ]
@@ -561,13 +561,13 @@ def seed_permissions_and_roles(
 
     for role_name, (description, keys) in DEFAULT_ROLES.items():
         marker = f"role:{role_name}"
-        if session.get(BaselineStep, marker):
+        if session.get(SetupStep, marker):
             continue
         role = session.execute(
             select(Role).where(Role.name == role_name)
         ).scalar_one_or_none()
         if role is not None:
-            session.add(BaselineStep(key=marker))
+            session.add(SetupStep(key=marker))
             continue
         granted = _granted(keys, key_to_perm)
         if keys and not granted:
@@ -580,12 +580,12 @@ def seed_permissions_and_roles(
             if perm.key not in current:
                 role.permissions.append(perm)
         session.add(role)
-        session.add(BaselineStep(key=marker))
+        session.add(SetupStep(key=marker))
         session.add_all(_pending_markers(role_name, keys, key_to_perm))
     session.flush()
     for role_name, key in LATE_BUNDLE_KEYS:
         bundle_marker = f"bundle:{role_name}:{key}"
-        if session.get(BaselineStep, bundle_marker) or key not in key_to_perm:
+        if session.get(SetupStep, bundle_marker) or key not in key_to_perm:
             continue
         role = session.execute(
             select(Role).where(Role.name == role_name)
@@ -593,9 +593,9 @@ def seed_permissions_and_roles(
         if role is not None and key not in {p.key for p in role.permissions}:
             role.permissions.append(key_to_perm[key])
             session.add(role)
-        session.add(BaselineStep(key=bundle_marker))
+        session.add(SetupStep(key=bundle_marker))
     pending = session.execute(
-        select(BaselineStep).where(BaselineStep.key.startswith(_PENDING))
+        select(SetupStep).where(SetupStep.key.startswith(_PENDING))
     ).scalars()
     for step in pending.all():
         role_name, key = _pending_grant(step.key)
@@ -625,7 +625,7 @@ async def seed_permissions_and_roles_async(
 
     for role_name, (description, keys) in DEFAULT_ROLES.items():
         marker = f"role:{role_name}"
-        if await session.get(BaselineStep, marker):
+        if await session.get(SetupStep, marker):
             continue
         role_result = await session.execute(
             select(Role)
@@ -640,13 +640,13 @@ async def seed_permissions_and_roles_async(
             role = Role(name=role_name, description=description, permissions=granted)
             session.add(role)
             session.add_all(_pending_markers(role_name, keys, key_to_perm))
-        session.add(BaselineStep(key=marker))
+        session.add(SetupStep(key=marker))
     # The session does not autoflush: write the new roles so the late keys below
     # find them (without this a fresh database never got its late keys).
     await session.flush()
     for role_name, key in LATE_BUNDLE_KEYS:
         bundle_marker = f"bundle:{role_name}:{key}"
-        if await session.get(BaselineStep, bundle_marker) or key not in key_to_perm:
+        if await session.get(SetupStep, bundle_marker) or key not in key_to_perm:
             continue
         role_result = await session.execute(
             select(Role)
@@ -657,9 +657,9 @@ async def seed_permissions_and_roles_async(
         if role is not None and key not in {p.key for p in role.permissions}:
             role.permissions.append(key_to_perm[key])
             session.add(role)
-        session.add(BaselineStep(key=bundle_marker))
+        session.add(SetupStep(key=bundle_marker))
     pending = await session.execute(
-        select(BaselineStep).where(BaselineStep.key.startswith(_PENDING))
+        select(SetupStep).where(SetupStep.key.startswith(_PENDING))
     )
     for step in pending.scalars().all():
         role_name, key = _pending_grant(step.key)

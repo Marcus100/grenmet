@@ -17,8 +17,8 @@ from src import email_layout as layout
 from src.auth import email_cards as auth_cards
 from src.billing import email_cards as billing_cards
 from src.billing.models import ReminderStage
-from src.contact import email_cards as contact_cards
-from src.contact.models import ContactDataRequest
+from src.contact_forms import email_cards as contact_cards
+from src.contact_forms.models import ContactDataRequest
 from src.webhooks_out import email_cards as webhook_cards
 from tests.email_payload import card_html, payload_html, payload_text
 

@@ -1,4 +1,4 @@
-"""What the contact module adds to the app (ADR-0031 manifest).
+"""What the contact forms module adds to the app (ADR-0031 manifest).
 
 Routers only so far (#2873): any models and registrations are still
 wired in ``src/database.py``.
@@ -9,6 +9,6 @@ Import paths only: ``src.database`` reads this file (see
 from src.domain_manifest import Domain, Mount
 
 DOMAIN = Domain(
-    name="contact",
-    mounts=(Mount("contact.contact", "src.contact.router:router"),),
+    name="contact_forms",
+    mounts=(Mount("contact_forms.contact_forms", "src.contact_forms.router:router"),),
 )
