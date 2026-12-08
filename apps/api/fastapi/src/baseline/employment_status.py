@@ -1,5 +1,8 @@
 """Employment status changes and the roles they end (#797).
 
+Moved from ``src/hr`` (#2873): staff offboarding (platform) needs it, and it
+reads only staff records and role assignments; HR imports it from here.
+
 Every status change that is not a plain record edit goes through
 ``set_employment_status``: the HR employment route, staff offboarding and the
 daily job that ends records past their end date. So the rule "a change of
@@ -17,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.assignments import end_assignments_for_employment
-from src.hr.models import EmploymentRecord, EmploymentStatus
+from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)

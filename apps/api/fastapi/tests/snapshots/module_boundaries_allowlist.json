@@ -10,10 +10,6 @@
     "startup_secrets.py -> auth",
     "utils/router.py -> auth"
   ],
-  "platform imports a product": [
-    "baseline/governance_router.py -> hr",
-    "baseline/service.py -> hr"
-  ],
   "platform modules import each other": [
     "audit <-> auth",
     "auth <-> baseline",

@@ -1,0 +1,50 @@
+"""HR workflow settings routes (moved from ``src/baseline/governance_router.py``, #2873).
+
+Same tag, error responses, paths and function names as before, so the API
+contract is unchanged; mounted between ``baseline.governance`` and
+``baseline.governance_catalogue`` so the OpenAPI path order is unchanged too.
+"""
+
+import uuid
+
+from fastapi import APIRouter
+
+from src.baseline.governance_router import RESPONSES
+from src.dependencies import AdminUser, SessionDep
+from src.hr.workflow import configuration
+from src.hr.workflow.schemas import (
+    WorkflowConfigurationInput,
+    WorkflowConfigurationPublic,
+)
+
+router = APIRouter(tags=["governance"], responses=RESPONSES)
+
+
+@router.get(
+    "/hr/setup/workflows",
+    response_model=list[WorkflowConfigurationPublic],
+    status_code=200,
+    summary="Read workflow configuration",
+    description="Read active department templates with stage assignees and approval restrictions.",
+)
+async def read_workflow_configuration(
+    *, session: SessionDep, current_user: AdminUser
+) -> list[WorkflowConfigurationPublic]:
+    return await configuration.read(session, current_user)
+
+
+@router.put(
+    "/hr/setup/workflows/{template_id}",
+    response_model=WorkflowConfigurationPublic,
+    status_code=200,
+    summary="Configure future workflows",
+    description="Replace template stages and approval restrictions atomically. Existing instance snapshots are preserved.",
+)
+async def save_workflow_configuration(
+    *,
+    session: SessionDep,
+    current_user: AdminUser,
+    template_id: uuid.UUID,
+    body: WorkflowConfigurationInput,
+) -> WorkflowConfigurationPublic:
+    return await configuration.save(session, current_user, template_id, body)

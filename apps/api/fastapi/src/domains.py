@@ -201,6 +201,8 @@ MOUNT_ORDER: tuple[str, ...] = (
     "baseline.organisation_setup",
     "hr.dashboard",
     "baseline.governance",
+    "hr.workflow_setup",
+    "baseline.governance_catalogue",
     "ticketing.admin",
     "ticketing.scanner",
     "ticketing.org",

@@ -11,7 +11,9 @@ from src.auth import service as auth_service
 from src.auth.exceptions import LastSuperuserError
 from src.auth.models import Permission, Role, User, UserImage, UserRoleAssignment
 from src.auth.models import Session as LoginSession
+from src.auth.organisation_scope import department_for
 from src.auth.permissions import ORGANISATION_BOUND_KEYS
+from src.baseline import employment_status
 from src.baseline.models import ApprovalPolicy, BaselineAudit, StaffCredential
 from src.baseline.schemas import (
     GradeInput,
@@ -22,13 +24,8 @@ from src.baseline.schemas import (
     StaffInput,
     StaffSetup,
 )
+from src.baseline.staff_validation import validate_service_facts, validate_supervisor
 from src.exceptions import AppException
-from src.hr import employment_status as hr_employment_status
-from src.hr.organisations import (
-    department_for,
-    validate_service_facts,
-    validate_supervisor,
-)
 from src.staff.models import (
     Department,
     EmploymentRecord,
@@ -523,7 +520,7 @@ async def offboard(
     if employment:
         # Ends the person's roles in that organisation with audit entries, the
         # same as the HR route and the daily job (#797). The rows are deleted below.
-        await hr_employment_status.set_employment_status(
+        await employment_status.set_employment_status(
             session=session,
             employment=employment,
             status=EmploymentStatus.TERMINATED,
