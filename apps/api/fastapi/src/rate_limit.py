@@ -29,7 +29,7 @@ from starlette.routing import Match
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from src.config import settings
-from src.worker.config import worker_settings
+from src.redis_config import redis_config
 
 VISITOR_IP_HEADER = "X-Visitor-IP"
 VISITOR_SECRET_HEADER = "X-Visitor-Secret"
@@ -322,7 +322,7 @@ class AsyncSafeLimiter(Limiter):
 # rate limiting across multiple app instances); otherwise fall back to in-memory.
 limiter = AsyncSafeLimiter(
     key_func=visitor_address,
-    storage_uri=worker_settings.REDIS_URL,
+    storage_uri=redis_config.REDIS_URL,
     # slowapi types the options as str, but redis-py needs numbers
     storage_options=cast(
         "dict[str, str]",

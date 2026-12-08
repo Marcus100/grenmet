@@ -16,7 +16,7 @@ from arq import cron
 from arq.connections import RedisSettings
 
 from src import provider_health
-from src.worker.config import worker_settings
+from src.redis_config import redis_config
 from src.worker.main import startup
 from src.wxwatch.config import wxwatch_settings
 
@@ -323,7 +323,7 @@ class NhcWorkerSettings:
         )
     ]
     queue_name = "grenmet:nhc"
-    redis_settings = RedisSettings.from_dsn(worker_settings.redis_dsn)
+    redis_settings = RedisSettings.from_dsn(redis_config.redis_dsn)
     on_startup = startup
     max_jobs = 1
     job_timeout = 3300

@@ -1,7 +1,6 @@
-"""Background-worker settings (arq + Redis). Decoupled from global Settings.
+"""Background-worker settings (arq jobs). Decoupled from global Settings.
 
-When REDIS_URL is unset the app falls back to in-memory rate limiting and the worker
-uses a localhost default; set it in staging/prod for the shared Redis instance.
+The shared Redis URL lives in the kernel (``src/redis_config.py``, #2873).
 """
 
 from pydantic import Field, field_validator
@@ -15,8 +14,6 @@ class WorkerConfig(BaseSettings):
         extra="ignore",
     )
 
-    # When None: rate limiting stays in-memory; worker defaults to localhost.
-    REDIS_URL: str | None = None
     CAP_JOB_BATCH_SIZE: int = 20
     CAP_JOB_MAX_ATTEMPTS: int = 5
     CAP_JOB_POLL_SECONDS: int = 10
@@ -41,15 +38,5 @@ class WorkerConfig(BaseSettings):
             raise ValueError("CAP_JOB_POLL_SECONDS must be a positive divisor of 60")
         return value
 
-    @property
-    def redis_dsn(self) -> str:
-        return self.REDIS_URL or "redis://localhost:6379/0"
-
 
 worker_settings = WorkerConfig()
-
-# Request-path Redis clients (lockout, email codes, CAP and flight caches) must fail
-# fast when Redis stops answering, not hang the request. Each call site already
-# treats a Redis error as its fail-open or fail-closed path, so a timeout takes that
-# same path. Half a second is far above a healthy round trip on the shared instance.
-REQUEST_REDIS_TIMEOUT_SECONDS = 0.5
