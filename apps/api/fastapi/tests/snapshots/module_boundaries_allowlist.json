@@ -50,7 +50,6 @@
     "worker/dispatch.py -> cap",
     "worker/last_known_good.py -> cap",
     "worker/main.py -> eregister",
-    "worker/main.py -> hr",
     "worker/main.py -> wxproducts",
     "worker/main.py -> wxwatch",
     "worker/nhc.py -> wxwatch",
