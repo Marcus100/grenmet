@@ -15,6 +15,8 @@ DOMAIN = Domain(
         Mount("events.moderation", "src.events.moderation_router:router"),
         Mount("events.org", "src.events.org_router:router"),
         Mount("events.staff", "src.events.staff_router:router"),
+        # The account's tickets on the Barrels ID page, under /rewards (#2873).
+        Mount("events.account_tickets", "src.events.account_tickets_router:router"),
     ),
     # Its reward source and badges (rewards imports no Events code, #2873).
     registrations=("src.events.rewards_sources", "src.events.organisation_hooks"),

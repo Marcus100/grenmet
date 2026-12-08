@@ -10,7 +10,10 @@ from src.domain_manifest import Domain, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="rewards",
-    mounts=(Mount("rewards.rewards", "src.rewards.router:router"),),
+    mounts=(
+        Mount("rewards.rewards", "src.rewards.router:router"),
+        Mount("rewards.programs", "src.rewards.router:programs_router"),
+    ),
     permissions=(
         # Platform — Barrels rewards
         PermissionDef(

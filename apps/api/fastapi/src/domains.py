@@ -134,6 +134,8 @@ MOUNT_ORDER: tuple[str, ...] = (
     "billing.billing",
     "billing.invoices",
     "rewards.rewards",
+    "events.account_tickets",
+    "rewards.programs",
     "payments.payments",
     "bookings.bookings",
     "bookings.settings",

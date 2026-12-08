@@ -10,9 +10,6 @@
     "startup_secrets.py -> auth",
     "utils/router.py -> auth"
   ],
-  "platform imports a product": [
-    "rewards/router.py -> events"
-  ],
   "platform modules import each other": [
     "audit <-> auth",
     "auth <-> baseline",
