@@ -15,12 +15,10 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
-from urllib.parse import quote
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlalchemy import or_, select
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.email_config import email_settings
@@ -33,7 +31,6 @@ from src.utils.timezones import GRENADA
 from . import service
 from .config import subscriptions_settings
 from .constants import (
-    CAP_ALERTS_LIST_KEY,
     HURRICANE_MODE_FLAG,
     MAILING_LISTS,
     NEWSLETTER_LIST_KEY,
@@ -97,62 +94,38 @@ PostsLoader = Callable[[datetime, datetime], Awaitable[list[DigestPost]]]
 # ── Sources ──────────────────────────────────────────────────────────────────
 
 
-async def public_alerts(session: AsyncSession) -> list[DigestAlert]:
-    """Public CAP alerts in effect now (the same list the website shows)."""
-    from src.cap import public_queries
-
-    listing = await public_queries.public_latest_active(session=session)
-    alerts: list[DigestAlert] = []
-    for alert in listing.data:
-        if not alert.info:
-            continue
-        info = alert.info[0]
-        encoded = quote(alert.identifier, safe="")
-        alerts.append(
-            DigestAlert(
-                headline=info.headline,
-                event=info.event,
-                areas="; ".join(area.area_desc for area in info.areas),
-                expires=(
-                    info.expires.astimezone(GRENADA).strftime("%d %b %Y, %H:%M")
-                    if info.expires
-                    else None
-                ),
-                link=f"{service.site_url(CAP_ALERTS_LIST_KEY)}/alerts/{encoded}",
-            )
-        )
-    return alerts
+# Alerts and the forecast come from the products that own them (#2873): CAP and
+# wxProducts install them with ``set_alerts_source`` / ``set_forecast_source`` from
+# their manifests' ``registrations``, so this module imports no product. With a
+# product switched off its part of the digest is empty.
+_alerts_source: list[AlertsLoader] = []
+_forecast_source: list[ForecastLoader] = []
 
 
-def forecast_lines(forecast: Any) -> list[str]:
-    """One line per forecast day: the high and low in degrees Celsius (WMO units)."""
-    lines: list[str] = []
-    for period in forecast.periods[:FORECAST_DAYS]:
-        parts: list[str] = []
-        if period.high is not None:
-            parts.append(f"high {round(period.high)} °C")
-        if period.low is not None:
-            parts.append(f"low {round(period.low)} °C")
-        if parts:
-            lines.append(f"{period.date}: {', '.join(parts)}")
-    return lines
+def set_alerts_source(loader: AlertsLoader) -> None:
+    """The alerts in effect now (CAP: ``src/cap/newsletter_source.py``)."""
+    _alerts_source[:] = [loader]
 
 
-async def load_forecast_lines(now: datetime) -> list[str]:
-    """Forecast summary from the weather products database; empty when unavailable."""
-    from src.wxproducts import database as weather_database
-    from src.wxproducts import forecast as weather_forecast
+def set_forecast_source(loader: ForecastLoader) -> None:
+    """The forecast lines (wxProducts: ``src/wxproducts/newsletter_source.py``)."""
+    _forecast_source[:] = [loader]
 
-    weather = weather_database.create_session()
-    if weather is None:
-        return []
-    async with weather:
-        try:
-            forecast = await weather_forecast.load_forecast(weather, now)
-        except SQLAlchemyError, OSError, ValueError:
-            logger.warning("Newsletter forecast unavailable")
-            return []
-    return forecast_lines(forecast)
+
+async def _no_alerts(_session: AsyncSession) -> list[DigestAlert]:
+    return []
+
+
+async def _no_forecast(_now: datetime) -> list[str]:
+    return []
+
+
+def alerts_source() -> AlertsLoader:
+    return _alerts_source[0] if _alerts_source else _no_alerts
+
+
+def forecast_source() -> ForecastLoader:
+    return _forecast_source[0] if _forecast_source else _no_forecast
 
 
 class _FeedPost(BaseModel):
@@ -267,8 +240,8 @@ async def build(
     day = now.astimezone(GRENADA).date()
     if hurricane_mode is None:
         hurricane_mode = await flag_service.is_enabled(session, HURRICANE_MODE_FLAG)
-    alerts = await (alerts_loader or public_alerts)(session)
-    forecast = await (forecast_loader or load_forecast_lines)(now)
+    alerts = await (alerts_loader or alerts_source())(session)
+    forecast = await (forecast_loader or forecast_source())(now)
     since, until = send_window(now)
     posts = await (posts_loader or fetch_flagged_posts)(since, until)
     if hurricane_mode:

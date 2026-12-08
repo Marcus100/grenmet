@@ -69,4 +69,6 @@ DOMAIN = Domain(
     ),
     # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
     notification_sweeps=("src.cap.gms_sweeps:run",),
+    # The alerts in the daily newsletter (subscriptions imports no CAP code).
+    registrations=("src.cap.newsletter_source",),
 )

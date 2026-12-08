@@ -26,9 +26,7 @@
     "organisations/members.py -> ticketing",
     "organisations/router.py -> events",
     "organisations/service.py -> ticketing",
-    "rewards/router.py -> events",
-    "subscriptions/newsletter.py -> cap",
-    "subscriptions/newsletter.py -> wxproducts"
+    "rewards/router.py -> events"
   ],
   "platform modules import each other": [
     "audit <-> auth",
