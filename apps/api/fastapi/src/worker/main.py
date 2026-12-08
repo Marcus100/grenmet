@@ -18,9 +18,8 @@ from arq import cron
 from arq.connections import RedisSettings
 
 from src import operational_metrics
-from src.domains import worker_jobs, worker_modules
+from src.domains import job_schedule, worker_jobs, worker_modules
 from src.logging_config import configure_logging
-from src.models_guidance.config import guidance_settings
 from src.telemetry import sentry_options
 from src.worker.config import worker_settings
 from src.worker.cron_monitor import monitored
@@ -96,46 +95,6 @@ async def process_cap_jobs(ctx: dict[str, Any]) -> int:
             ctx.get("redis"), "process_cap_jobs", str(ctx.get("job_id", "")), True
         )
         await operational_metrics.worker_completed(ctx.get("redis"))
-        return result
-
-
-@monitored(schedule="*/5 * * * *", checkin_margin=5, max_runtime=5)
-async def expire_cap_alerts(ctx: dict[str, Any]) -> int:
-    """Expire published CAP warnings whose every info block has ended (idempotent)."""
-    from src.cap import expiry
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        try:
-            result = await expiry.expire_due_alerts(session=session)
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"), "expire_cap_alerts", str(ctx.get("job_id", "")), False
-            )
-            raise
-        await operational_metrics.record_job(
-            ctx.get("redis"), "expire_cap_alerts", str(ctx.get("job_id", "")), True
-        )
-        return result
-
-
-@monitored(schedule="*/5 * * * *", checkin_margin=5, max_runtime=5)
-async def ingest_cap_feeds(ctx: dict[str, Any]) -> int:
-    from src.cap import service as cap_service
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        try:
-            result = await cap_service.ingest_all_active_feeds(session=session)
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"), "ingest_cap_feeds", str(ctx.get("job_id", "")), False
-            )
-            raise
-        await operational_metrics.record_job(
-            ctx.get("redis"), "ingest_cap_feeds", str(ctx.get("job_id", "")), True
-        )
-        await operational_metrics.record_feed_success(ctx.get("redis"), "cap_feeds")
         return result
 
 
@@ -227,26 +186,6 @@ async def drain_outbox(ctx: dict[str, Any]) -> int:
         ctx.get("redis"), "drain_outbox", str(ctx.get("job_id", "")), True
     )
     return result
-
-
-@monitored(schedule="3-59/10 * * * *", checkin_margin=5, max_runtime=5)
-async def backfill_cap_webhook_secrets(ctx: dict[str, Any]) -> int:
-    """Seal a bounded batch of plain CAP webhook signing secrets (#2112).
-
-    Idempotent: only plain rows are selected, and a run that dies before its
-    commit is redone. Never logs a secret, only the count."""
-    from src.cap import webhook_secrets
-    from src.database import async_session_factory
-
-    async with async_session_factory() as session:
-        sealed = await webhook_secrets.backfill_batch(session, limit=100)
-        await session.commit()
-    logger.info(
-        "backfill_cap_webhook_secrets sealed=%s job_id=%s",
-        sealed,
-        ctx.get("job_id", ""),
-    )
-    return sealed
 
 
 @monitored(schedule="40 4 * * *", checkin_margin=30, max_runtime=30)
@@ -659,36 +598,13 @@ async def fetch_air_environment(ctx: dict[str, Any]) -> int:
     return stored
 
 
-@monitored(
-    schedule=f"{guidance_settings.POLL_MINUTE} * * * *",
-    checkin_margin=10,
-    max_runtime=60,
-)
-async def fetch_model_guidance(ctx: dict[str, Any]) -> dict[str, str]:
-    """Store the newest ECMWF/GFS runs not yet held. No-op unless enabled."""
-    from src.database import async_session_factory
-    from src.models_guidance import ingest
-    from src.models_guidance.config import guidance_settings
-
-    if not guidance_settings.ENABLED:
-        return {}
-    outcomes = await ingest.refresh_all(async_session_factory)
-    healthy = "error" not in outcomes.values()
-    await operational_metrics.record_job(
-        ctx.get("redis"),
-        "fetch_model_guidance",
-        str(ctx.get("job_id", "")),
-        healthy,
-    )
-    if healthy:
-        await operational_metrics.record_feed_success(
-            ctx.get("redis"), "model_guidance"
-        )
-    return outcomes
-
-
 # Jobs that domain manifests contribute (ADR-0031 step 5), with their schedules.
 _DOMAIN_JOBS = worker_jobs()
+_DOMAIN_SCHEDULES = [
+    (function, schedule)
+    for function, job in _DOMAIN_JOBS
+    if (schedule := job_schedule(job)) is not None
+]
 
 
 def __getattr__(name: str) -> Any:
@@ -707,12 +623,9 @@ class WorkerSettings:
     on_startup = startup
     functions = [
         process_cap_jobs,
-        ingest_cap_feeds,
-        expire_cap_alerts,
         send_notification_emails,
         send_outbound_emails,
         drain_outbox,
-        backfill_cap_webhook_secrets,
         reconcile_provider_refunds,
         run_notification_sweeps,
         run_gms_notification_sweeps,
@@ -728,7 +641,6 @@ class WorkerSettings:
         check_outbox_backlog,
         fetch_marine_environment,
         fetch_air_environment,
-        fetch_model_guidance,
         # Jobs listed in domain manifests (ADR-0031).
         *(function for function, _ in _DOMAIN_JOBS),
     ]
@@ -748,14 +660,6 @@ class WorkerSettings:
             second=set(range(0, 60, worker_settings.CAP_JOB_POLL_SECONDS)),
             run_at_startup=True,
         ),
-        # Expire published warnings whose every info block has ended, every 5 minutes.
-        cron(expire_cap_alerts, minute=set(range(0, 60, 5)), run_at_startup=False),
-        # Poll external CAP feeds every 5 minutes.
-        cron(
-            ingest_cap_feeds,
-            minute=set(range(0, 60, 5)),
-            run_at_startup=False,
-        ),
         # Drain the notification email outbox every 30 seconds.
         cron(send_notification_emails, second={0, 30}, run_at_startup=True),
         # Drain the public-flow email outbox (subscriptions, contact) too.
@@ -763,12 +667,6 @@ class WorkerSettings:
         # Platform outbox (ADR-0026): emails and other side effects, offset so the
         # email worker (seconds 15 and 45) sends what this run queues.
         cron(drain_outbox, second={10, 40}, run_at_startup=False),
-        # Plain CAP webhook secrets sealed in batches (#2112); a no-op once none remain.
-        cron(
-            backfill_cap_webhook_secrets,
-            minute=set(range(3, 60, 10)),
-            run_at_startup=False,
-        ),
         # Stripe refunds beyond a webhook's ten-refund list (#869), daily 00:40 Grenada.
         cron(reconcile_provider_refunds, hour=4, minute=40, run_at_startup=False),
         # Daily reminders (expiries, overdue approvals) at 06:00 Grenada (UTC-4).
@@ -818,20 +716,8 @@ class WorkerSettings:
             run_at_startup=False,
             timeout=1800,
         ),
-        # Model guidance (ECMWF IFS/AIFS, NOAA GFS point series): hourly check,
-        # fetches only runs not stored yet; no-op unless MODELS_GUIDANCE_ENABLED.
-        cron(
-            fetch_model_guidance,
-            minute={guidance_settings.POLL_MINUTE},
-            run_at_startup=False,
-            timeout=3600,
-        ),
         # Schedules listed in domain manifests (ADR-0031).
-        *(
-            cron(function, **job.cron)
-            for function, job in _DOMAIN_JOBS
-            if job.cron is not None
-        ),
+        *(cron(function, **schedule) for function, schedule in _DOMAIN_SCHEDULES),
     ]
 
 
