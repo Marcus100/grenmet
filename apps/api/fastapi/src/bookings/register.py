@@ -16,6 +16,8 @@ DOMAIN = Domain(
     ),
     # Outbox handlers (deposit paid and refunded, waitlist slot opened); reminders
     # is imported at startup so a broken dependency stops the worker early.
+    # Its plan page and subscription status reaction (billing imports no Bookings).
+    registrations=("src.bookings.billing_hooks",),
     worker_modules=("src.bookings.outbox_handlers", "src.bookings.reminders"),
     jobs=(
         # Booking reminders (24 hours ahead) and asked-for rebook reminders, hourly.

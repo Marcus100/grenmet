@@ -8,6 +8,7 @@ from src.dependencies import CurrentUser
 from src.organisations.dependencies import OrgContext, require_org_role_session
 from src.organisations.models import MembershipRole
 
+from . import app_hooks
 from .gateway import StripeGateway, stripe_gateway
 
 
@@ -30,5 +31,7 @@ BillingManager = Annotated[User, Depends(get_billing_manager)]
 #: (ADR-0065). No entitlement check: subscribing is how the app is bought.
 BillingOrgAdmin = Annotated[
     OrgContext,
-    Depends(require_org_role_session(MembershipRole.ADMIN, session_app="bookings")),
+    Depends(
+        require_org_role_session(MembershipRole.ADMIN, session_app=app_hooks.PORTAL_APP)
+    ),
 ]
