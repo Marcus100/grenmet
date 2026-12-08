@@ -661,7 +661,9 @@ async def test_a_failed_warning_delivery_tells_senders_once(
 
     assert await cap_sweeps.delivery_failed(sources) >= 1
     await sources.commit()
-    await cap_sweeps.delivery_failed(sources)
+    # The dedupe key holds: the second sweep tells nobody (a lost key would
+    # bump the grouped notification's repeat count instead of adding a row).
+    assert await cap_sweeps.delivery_failed(sources) == 0
     await sources.commit()
 
     told = [
