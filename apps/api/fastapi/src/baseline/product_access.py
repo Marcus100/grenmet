@@ -7,10 +7,11 @@ from collections.abc import Collection
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import SetupAudit
 from src.auth.models import User
 from src.baseline import service
 from src.baseline.department import GMS_DEPARTMENT_IDS, is_gms_department
-from src.baseline.models import BaselineAudit, ProductAccessPolicy, StaffCredential
+from src.baseline.models import ProductAccessPolicy, StaffCredential
 from src.baseline.schemas import ProductAccessInput, ProductAccessPublic
 from src.exceptions import AppException
 from src.staff.models import EmploymentRecord, Grade, live_employment_clause
@@ -124,7 +125,7 @@ async def save_policy(
     policy.grade_ids = grade_ids
     session.add(policy)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=actor.id,
             action="product.access",
             details={"kind": kind, "grade_ids": grade_ids},

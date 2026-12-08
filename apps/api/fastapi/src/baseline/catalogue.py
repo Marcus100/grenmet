@@ -6,10 +6,11 @@ from pathlib import Path
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import SetupAudit
 from src.auth.models import User
 from src.baseline import service, setup_hooks
 from src.baseline.department import is_gms_department
-from src.baseline.models import ApprovalPolicy, BaselineAudit
+from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import CataloguePreview
 from src.exceptions import AppException
 from src.staff.models import Department, Grade
@@ -121,7 +122,7 @@ async def apply(
         or before.missing_workflow_types
     ):
         session.add(
-            BaselineAudit(
+            SetupAudit(
                 actor_id=actor.id,
                 action="catalogue.import",
                 details=before.model_dump(),
