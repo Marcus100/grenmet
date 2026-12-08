@@ -10,6 +10,8 @@ from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="hr",
+    # The GMS duty roster that staff notifications ask (notifications.gms hook).
+    registrations=("src.hr.roster.duty",),
     mounts=(
         Mount("hr.profile", "src.hr.routers.profile:router"),
         Mount("hr.workflow", "src.hr.workflow.router:router"),

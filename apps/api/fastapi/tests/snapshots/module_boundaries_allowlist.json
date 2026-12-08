@@ -27,8 +27,6 @@
     "contacts/erasure_backfill.py -> events",
     "monitoring/service.py -> eregister",
     "monitoring/service.py -> models_guidance",
-    "notifications/gms.py -> hr",
-    "notifications/gms.py -> wxwatch",
     "notifications/service.py -> hr",
     "organisations/grants.py -> ticketing",
     "organisations/members.py -> ticketing",
