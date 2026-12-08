@@ -5,6 +5,8 @@ connection itself through CAP's wrapper; this covers the codes other modules
 (external booking calendars) depend on.
 """
 
+import asyncio
+
 import httpx
 import pytest
 
@@ -63,3 +65,20 @@ async def test_a_transport_failure_names_only_the_exception_type() -> None:
     assert caught.value.code == "transport"
     assert caught.value.detail == "ConnectError"
     assert "secret-host" not in str(caught.value)
+
+
+async def test_a_source_slower_than_the_total_deadline_is_refused() -> None:
+    async def handler(_request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(1)
+        return httpx.Response(200, content=b"late")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(PinnedFetchError) as caught:
+            await fetch_pinned(
+                client,
+                "https://a.example/",
+                address=PUBLIC,
+                max_bytes=100,
+                total_timeout=0.01,
+            )
+    assert caught.value.code == "deadline"

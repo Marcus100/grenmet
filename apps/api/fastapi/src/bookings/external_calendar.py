@@ -13,7 +13,7 @@ Trust rules:
 - Every fetch goes through the outbound guard: https only, no credentials, every
   resolved address public (``src.webhooks_out.ssrf``), connection pinned to the
   checked address, redirects refused, a total deadline that includes DNS, and a
-  size cap (``src.cap.safe_fetch``). Each feed read uses its own HTTP client, so no
+  size cap (``src.utils.pinned_fetch``). Each feed read uses its own HTTP client, so no
   connection is ever shared between two feeds. No database transaction is open
   during a read.
 - A failed or incomplete read keeps the last known busy periods and records a short
