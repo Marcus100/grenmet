@@ -4,14 +4,17 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.events import organisation_hooks
-from src.organisations import product_hooks
-from src.ticketing import access_watch
+from src.organisations import product_hooks, service
+from src.organisations.models import MembershipRole
+from src.ticketing import access_watch, app_role
+from tests.factories import make_user
+from tests.organisations.support import make_org
 
 
 def test_ticketing_and_events_install_their_hooks() -> None:
     # src.database ran every manifest's registrations when the app was imported.
-    assert product_hooks._access_watchers["ticketing"] is access_watch.watch
-    assert product_hooks.watches("ticketing")
+    assert product_hooks._access_watchers[app_role.APP_KEY] is access_watch.watch
+    assert product_hooks.watches(app_role.APP_KEY)
     assert organisation_hooks.organiser_follows in product_hooks._verification_listeners
 
 
@@ -68,3 +71,32 @@ def test_a_verification_listener_is_added_once(
     assert product_hooks._verification_listeners == [
         organisation_hooks.organiser_follows
     ]
+
+
+async def test_decide_verification_tells_every_listener(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    decisions: list[product_hooks.VerificationDecided] = []
+
+    async def listener(
+        _session: AsyncSession, decision: product_hooks.VerificationDecided
+    ) -> None:
+        decisions.append(decision)
+
+    monkeypatch.setattr(product_hooks, "_verification_listeners", [listener])
+    admin = await make_user(db_async, superuser=True)
+    owner = await make_user(db_async)
+    org = await make_org(db_async, "Hook Co", members=((owner, MembershipRole.OWNER),))
+
+    await service.decide_verification(
+        db_async, admin, org.id, verified=True, reason="Papers checked"
+    )
+    await service.decide_verification(
+        db_async, admin, org.id, verified=False, reason="Papers expired"
+    )
+
+    assert [(d.verified, d.rejected) for d in decisions] == [
+        (True, False),
+        (False, False),
+    ]
+    assert all(d.actor is admin and d.organisation.id == org.id for d in decisions)

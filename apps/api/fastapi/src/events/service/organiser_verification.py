@@ -1,8 +1,9 @@
 """Organiser verification cases for the admin moderation queue.
 
-The decision itself is ``organisations.service.admin_set_verified`` (one write
-path, one audit entry); this module reads the queue and case, mirrors the legacy
-organiser flag, writes the Events activity row and queues the notification.
+The decision itself is ``organisations.service.decide_verification`` (one write
+path, one audit entry); this module reads the queue and case, and
+``organiser_follows`` (a verification listener) mirrors the legacy organiser
+flag, writes the Events activity row and queues the notification.
 """
 
 from typing import Literal, cast
