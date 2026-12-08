@@ -90,16 +90,6 @@ class PolicyPublic(PolicyInput):
     key: str
 
 
-class RoleConfiguration(BaseModel):
-    id: uuid.UUID
-    name: str
-    permission_keys: list[str]
-
-
-class RolePermissionsInput(BaseModel):
-    permission_keys: list[str] = Field(max_length=100)
-
-
 class ProductAccessInput(BaseModel):
     grade_ids: list[str] = Field(max_length=50)
 

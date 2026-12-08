@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import SetupAudit
+from src.auth.access import require_admin
 from src.auth.models import User
 from src.baseline import service
 from src.baseline.department import GMS_DEPARTMENT_IDS, is_gms_department
@@ -107,7 +108,7 @@ async def users_who_may_author(
 async def save_policy(
     session: AsyncSession, actor: User, kind: str, body: ProductAccessInput
 ) -> ProductAccessPublic:
-    service.require_admin(actor)
+    require_admin(actor)
     if kind not in PRODUCT_KINDS:
         raise ProductPolicyError("Unknown authored product kind")
     grade_ids = sorted(set(body.grade_ids))
