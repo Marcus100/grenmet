@@ -274,7 +274,8 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   removal), `members.apply_role_change` on demotion, `grants.revoke_grant_detailed` (org-zone
   revoke and its cascade) and `service.set_app_enabled(printix, off)`. Each takes
   `holders_of(org)` after the roster lock and calls `release_lost` at the end. A role given by
-  hand to someone who held no access is left alone. Lapsed (expired) bundles are not swept.
+  hand to someone who held no access is left alone. Account deletion does the same through
+  this module's step `account_deletion.on_account_deleted` (manifest `account_deletion`, #2873). Lapsed (expired) bundles are not swept.
   The members list uses one batch sign-in check (`auth.eligibility.eligible_user_ids_for_app`).
   Tests: `tests/ticketing/test_app_role_release.py`.
 - **Tests:** `tests/ticketing/test_org_routes.py`.

@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
+from src.auth.account_deletion import AccountDeletion
 from src.organisations.models import (
     Membership,
     MembershipRole,
@@ -150,3 +151,13 @@ async def _decline_pending(
             # The account deletion must not call the payment provider (slice 2 follow-up a).
             defer_refund=True,
         )
+
+
+async def on_account_deleted(session: AsyncSession, deletion: AccountDeletion) -> None:
+    """Bookings' step in account deletion (``Domain.account_deletion``, #2873).
+
+    A self-created business whose last owner this is closes online booking and is
+    flagged for staff (ADR-0066 item 7). Runs before the memberships end, so the
+    owner check still sees the account.
+    """
+    await on_owner_leaves(session, user_id=deletion.user_id, now=deletion.now)

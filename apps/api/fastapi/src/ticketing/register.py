@@ -7,6 +7,8 @@ from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="ticketing",
+    # Account deletion step (src/auth/account_deletion.py): Printix access the deletion ends is released (#1564).
+    account_deletion=("src.ticketing.account_deletion:on_account_deleted",),
     mounts=(
         Mount("ticketing.admin", "src.ticketing.admin_router:router"),
         Mount("ticketing.scanner", "src.ticketing.scanner_router:router"),

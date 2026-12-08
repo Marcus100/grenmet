@@ -12,9 +12,6 @@
   ],
   "platform imports a product": [
     "auth/assignments.py -> hr",
-    "auth/service.py -> bookings",
-    "auth/service.py -> hr",
-    "auth/service.py -> ticketing",
     "baseline/balance_import.py -> hr",
     "baseline/catalogue.py -> hr",
     "baseline/governance_router.py -> hr",
