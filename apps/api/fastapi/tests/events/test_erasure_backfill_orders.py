@@ -47,4 +47,4 @@ async def test_an_erased_walk_in_loses_its_order_copies_and_a_live_one_keeps_the
     assert live is not None
     assert live.buyer_name == "Live Walk" and live.buyer_phone == "473-555-0102"
     assert result.contacts == 1
-    assert result.order_rows == 1
+    assert result.copy_rows["order_rows"] == 1
