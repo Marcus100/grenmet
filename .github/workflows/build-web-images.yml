@@ -17,9 +17,14 @@ on:
         default: ""
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   image-selection:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       web: ${{ steps.select.outputs.web }}
     steps:

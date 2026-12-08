@@ -216,7 +216,9 @@ pilot department. The platform then onboards other departments using
 configuration and scoped access rather than forks.
 
 The durable architecture is recorded in
-[ADR-0009](../adr/0009-gaa-staff-platform.md). External commercialization is
+[ADR-0039](../adr/0039-gaa-staff-platform.md) (which superseded ADR-0009),
+[ADR-0040](../adr/0040-staff-attendance.md) and
+[ADR-0079](../adr/0079-airport-and-met-ecosystem.md). External commercialization is
 not part of the client programme; it remains a later Barrels productization
 gate.
 

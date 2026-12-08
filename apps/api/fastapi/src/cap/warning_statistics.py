@@ -21,6 +21,7 @@ from sqlalchemy.dialects.postgresql import JSONB, JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from src import db_timeouts
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.cap import catalogue, levels
@@ -218,6 +219,7 @@ async def read_statistics(
 ) -> CapStatisticsPublic:
     """Counts for the period; needs ``cap.alert.read`` like the warning board."""
     require_permission(current_user=current_user, permission_key="cap.alert.read")
+    await db_timeouts.extend_statement_timeout(session)
     first_day, last_day = resolve_period(start, end)
     where = _conditions(first_day, last_day, hazard)
     joined = sa.join(CapAlert, CapInfo, CapInfo.alert_id == CapAlert.id)

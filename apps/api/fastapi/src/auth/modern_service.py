@@ -47,6 +47,7 @@ from src.auth.modern_schemas import (
 )
 from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPublic
 from src.auth.utils import get_password_hash_async
+from src.db_io import end_transaction
 from src.dependencies import SessionDep
 from src.email import run_send, send_email
 from src.exceptions import AppException
@@ -192,6 +193,9 @@ async def email_request(
         return Message(message=_GENERIC_LINK_REPLY)
     user = await service.get_user_by_email(session=session, email=body.email)
     if user and user.is_active:
+        if await_delivery:
+            await _deliver_setup_link_now(session, user_id=user.id, email=user.email)
+            return Message(message=_GENERIC_LINK_REPLY)
         await session.execute(
             delete(AuthChallenge).where(
                 AuthChallenge.user_id == user.id,
@@ -201,24 +205,61 @@ async def email_request(
         token = await issue(
             session, "email", user_id=user.id, data={"email": user.email}
         )
-        url = f"{auth_settings.AUTH_FRONTEND_URL.rstrip('/')}/verify-email?{urlencode({'token': token})}"
-        if await_delivery:
-            try:
-                await run_send(
-                    send_email,
-                    email_to=user.email,
-                    subject="Verify your email and set your password",
-                    html_content=_setup_mail_html(url),
-                )
-            except Exception as exc:
-                raise VerificationDeliveryError(
-                    "Verification delivery unavailable"
-                ) from exc
-            await session.commit()
-        else:
-            await session.commit()
-            _schedule_setup_email(email=user.email, url=url)
+        await session.commit()
+        _schedule_setup_email(email=user.email, url=_setup_url(token))
     return Message(message=_GENERIC_LINK_REPLY)
+
+
+def _setup_url(token: str) -> str:
+    query = urlencode({"token": token})
+    return f"{auth_settings.AUTH_FRONTEND_URL.rstrip('/')}/verify-email?{query}"
+
+
+async def _deliver_setup_link_now(
+    session: AsyncSession, *, user_id: uuid.UUID, email: str
+) -> None:
+    """Send a new setup link and report a failed delivery (an administrator's resend).
+
+    No transaction is open while the mail provider answers (#2842): the new link is
+    committed first, next to any older one, then sent. Its token hash is the key of
+    the second, short transaction: a delivered link replaces the older ones, and an
+    undelivered one is deleted, so the older link keeps working, as before. Only the
+    links that existed before this send are replaced: one a concurrent request issued
+    while the mail was being sent is newer and keeps working (#2866)."""
+    token = await issue(session, "email", user_id=user_id, data={"email": email})
+    token_hash = digest(token)
+    older = list(
+        await session.scalars(
+            select(AuthChallenge.token_hash).where(
+                AuthChallenge.user_id == user_id,
+                AuthChallenge.purpose == "email",
+                AuthChallenge.token_hash != token_hash,
+            )
+        )
+    )
+    await end_transaction(session)
+    try:
+        await run_send(
+            send_email,
+            email_to=email,
+            subject="Verify your email and set your password",
+            html_content=_setup_mail_html(_setup_url(token)),
+        )
+    except Exception as exc:
+        await session.execute(
+            delete(AuthChallenge).where(AuthChallenge.token_hash == token_hash)
+        )
+        await session.commit()
+        raise VerificationDeliveryError("Verification delivery unavailable") from exc
+    if older:
+        await session.execute(
+            delete(AuthChallenge).where(
+                AuthChallenge.user_id == user_id,
+                AuthChallenge.purpose == "email",
+                AuthChallenge.token_hash.in_(older),
+            )
+        )
+        await session.commit()
 
 
 async def email_confirm(

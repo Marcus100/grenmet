@@ -9,13 +9,6 @@ from src.orm import Base
 from src.utils.datetime import utc_now
 
 
-class BaselineStep(Base):
-    __tablename__ = "baseline_step"
-
-    key: Mapped[str] = mapped_column(String(150), primary_key=True)
-    completed_at: Mapped[datetime] = mapped_column(default=utc_now)
-
-
 class StaffCredential(Base):
     __tablename__ = "staff_credential"
 
@@ -27,19 +20,6 @@ class StaffCredential(Base):
     grade_id: Mapped[str] = mapped_column(ForeignKey("hr.grade.id"))
     mailbox_ready: Mapped[bool] = mapped_column(default=False, server_default=false())
     revoked_at: Mapped[datetime | None]
-    created_at: Mapped[datetime] = mapped_column(default=utc_now)
-
-
-class BaselineAudit(Base):
-    __tablename__ = "baseline_audit"
-
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    actor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
-    subject_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id"), nullable=True
-    )
-    action: Mapped[str] = mapped_column(String(100))
-    details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 

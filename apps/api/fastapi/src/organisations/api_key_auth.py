@@ -150,7 +150,8 @@ def require_api_key_scope(
 ) -> Callable[..., Awaitable[ApiKeyContext]]:
     """Build a dependency requiring ``scope`` on the key and the organisation's
     current entitlement to the scope's product."""
-    if not api_key_scopes.is_valid(scope):
+    # Declared, not only active: a route of a switched-off product still builds.
+    if not api_key_scopes.is_declared(scope):
         raise ValueError(f"Unknown API key scope: {scope}")
 
     async def dependency(
@@ -211,7 +212,8 @@ def org_or_key(
     ``session_app`` opts the route in to the app-scoped session of that app: a JWT
     whose ``app`` claim equals it takes the member path (active account with
     ``app.<key>.access``). Any other app's token stays 401."""
-    if not api_key_scopes.is_valid(scope):
+    # Declared, not only active: a route of a switched-off product still builds.
+    if not api_key_scopes.is_declared(scope):
         raise ValueError(f"Unknown API key scope: {scope}")
     if api_key_scopes.product_of(scope) != app_key:
         raise ValueError(f"Scope {scope} does not belong to {app_key}")

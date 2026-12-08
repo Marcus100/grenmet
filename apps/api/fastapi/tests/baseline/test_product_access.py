@@ -4,10 +4,11 @@ import pytest
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 
+from src.audit.models import SetupAudit
 from src.auth.models import User
 from src.auth.permissions import seed_permissions_and_roles_async
 from src.baseline import product_access, service
-from src.baseline.models import BaselineAudit, StaffCredential
+from src.baseline.models import StaffCredential
 from src.baseline.schemas import ProductAccessInput
 from src.hr.models import EmploymentStatus, Grade
 from src.utils import timezones
@@ -59,7 +60,7 @@ async def test_grade_policy_changes_apply_immediately_and_stay_product_specific(
     assert (
         (
             await db_async.execute(
-                select(BaselineAudit).where(BaselineAudit.action == "product.access")
+                select(SetupAudit).where(SetupAudit.action == "product.access")
             )
         )
         .scalars()

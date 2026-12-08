@@ -1,4 +1,4 @@
-"""Rewards routes: the account's cards, badges and tickets; organisation programmes
+"""Rewards routes: the account's cards and badges; organisation programmes
 and staff redemption; superuser/``rewards.manage`` administration.
 
 Routers commit; service functions flush.
@@ -10,8 +10,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, status
 
 from src.dependencies import AccountUser, OwnAccountAnyUser, SessionDep
-from src.events import schemas as events_schemas
-from src.events import service as events_service
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.pagination import PaginationDep
 from src.utils.datetime import utc_now
@@ -49,6 +47,11 @@ from .schemas import (
 from .schemas_gamification import RewardsOrgEntryListPublic, RewardsOrgEntryPublic
 
 router = APIRouter(prefix="/rewards", tags=["rewards"])
+# The rest of the rewards routes. ``GET /rewards/me/tickets`` belongs to Events
+# (src/events/account_tickets_router.py, mounted as ``events.account_tickets``)
+# and mounts between the two routers, so the OpenAPI document keeps its path
+# order (#2873).
+programs_router = APIRouter(prefix="/rewards", tags=["rewards"])
 
 router.include_router(gamification_router)
 router.include_router(social_router)
@@ -167,24 +170,7 @@ async def list_my_badges(
     return await badges.badges_for(session, current_user.id)
 
 
-@router.get(
-    "/me/tickets",
-    response_model=list[events_schemas.TicketSummary],
-    summary="My tickets (account page)",
-    description=(
-        "The account's Events tickets for the Barrels ID page, read-only. "
-        "Manage tickets in Barrels Events."
-    ),
-    operation_id="rewardsListMyTickets",
-    responses={**AUTHENTICATED},
-)
-async def list_my_tickets(
-    *, session: SessionDep, current_user: OwnAccountAnyUser
-) -> Any:
-    return await events_service.my_tickets(session, current_user)
-
-
-@router.get(
+@programs_router.get(
     "/me/summary",
     response_model=RewardsSummaryPublic,
     summary="My Barrels level and points",
@@ -207,7 +193,7 @@ async def my_summary(*, session: SessionDep, current_user: OwnAccountAnyUser) ->
 # --- organisation programmes and staff redemption ------------------------------
 
 
-@router.get(
+@programs_router.get(
     "/programs",
     response_model=list[ProgramPublic],
     summary="List my organisation's reward programmes",
@@ -219,7 +205,7 @@ async def list_programs(*, session: SessionDep, org: RewardsOrgRead) -> Any:
     return await service.list_programs(session, organisation_id=org.organisation_id)
 
 
-@router.post(
+@programs_router.post(
     "/programs",
     response_model=ProgramPublic,
     status_code=status.HTTP_201_CREATED,
@@ -241,7 +227,7 @@ async def create_program(
     return program
 
 
-@router.patch(
+@programs_router.patch(
     "/programs/{program_id}",
     response_model=ProgramPublic,
     summary="Update a stamp card programme",
@@ -264,7 +250,7 @@ async def update_program(
     return program
 
 
-@router.post(
+@programs_router.post(
     "/redemptions/confirm",
     response_model=RedemptionConfirmed,
     summary="Confirm a customer's redemption code",
@@ -293,7 +279,7 @@ async def confirm_redemption(
     )
 
 
-@router.post(
+@programs_router.post(
     "/org/programs/{program_id}/pause",
     response_model=ProgramPublic,
     summary="Pause a programme",
@@ -314,7 +300,7 @@ async def org_pause_program(
     return program
 
 
-@router.post(
+@programs_router.post(
     "/org/programs/{program_id}/resume",
     response_model=ProgramPublic,
     summary="Resume a programme",
@@ -361,7 +347,7 @@ async def _org_entries(
     )
 
 
-@router.get(
+@programs_router.get(
     "/org/entries",
     response_model=RewardsOrgEntryListPublic,
     summary="List my organisation's ledger entries",
@@ -390,7 +376,7 @@ async def org_list_entries(
     )
 
 
-@router.get(
+@programs_router.get(
     "/org/redemptions",
     response_model=RewardsOrgEntryListPublic,
     summary="List my organisation's redemptions",
@@ -418,7 +404,7 @@ async def org_list_redemptions(
 # --- administration (rewards.manage) -------------------------------------------
 
 
-@router.get(
+@programs_router.get(
     "/admin/programs",
     response_model=ProgramAdminListPublic,
     summary="List all reward programmes",
@@ -440,7 +426,7 @@ async def admin_list_programs(
     )
 
 
-@router.post(
+@programs_router.post(
     "/admin/adjustments",
     response_model=RewardEntryPublic,
     status_code=status.HTTP_201_CREATED,
@@ -482,7 +468,7 @@ async def admin_adjust(
     )
 
 
-@router.get(
+@programs_router.get(
     "/admin/flags",
     response_model=list[FlagPublic],
     summary="List accounts flagged for review",
@@ -499,7 +485,7 @@ async def admin_list_flags(
     return await service.list_flags(session, include_resolved=include_resolved)
 
 
-@router.post(
+@programs_router.post(
     "/admin/flags/{flag_id}/resolve",
     response_model=FlagPublic,
     summary="Resolve a review flag",

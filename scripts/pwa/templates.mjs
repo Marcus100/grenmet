@@ -75,16 +75,20 @@ export const GITIGNORE_SCANNER = `# Copied from node_modules by pwa-kit-copy-zxi
 /public/zxing/
 `;
 
-export const HEADERS = `# Response headers for static hosting (copied to out/ by next build).
-# connect-src lists the only API origin the app may call. Changing it means
-# changing NEXT_PUBLIC_API_URL together.
+export const HEADERS = `# Response headers for Cloudflare Pages (copied to out/ by next build).
+# connect-src names the production API origin and nothing else. The build
+# rewrites that one origin in out/_headers from NEXT_PUBLIC_API_URL
+# (pwa-kit-pages-headers), so a staging build calls the staging API and this
+# file keeps allowing production only. The same step adds the SHA-256 hash of
+# every inline script in the export to script-src, so no 'unsafe-inline' is
+# needed for scripts.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=__CAMERA__, microphone=(), geolocation=()
   Strict-Transport-Security: max-age=31536000
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'__WASM__; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.barrels.gd; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self'__WASM__; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://api.barrels.gd; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
 `;
 
 export const ENV = `// Typed environment for __TITLE__. The only place that reads \`process.env\`.

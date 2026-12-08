@@ -8,10 +8,12 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.cap import newsletter_source as cap_newsletter
 from src.feature_flags import service as flag_service
 from src.subscriptions import newsletter
 from src.subscriptions.config import subscriptions_settings
 from src.subscriptions.constants import HURRICANE_MODE_FLAG
+from src.wxproducts import newsletter_source as wx_newsletter
 
 _NOW = datetime(2026, 10, 28, 15, 0, tzinfo=UTC)  # 11:00 in Grenada
 _DAY = _NOW.astimezone(newsletter.GRENADA).date()
@@ -216,7 +218,7 @@ def test_forecast_lines_report_the_first_two_days_in_celsius() -> None:
             SimpleNamespace(date="2026-11-01", high=30.0, low=23.6),
         ]
     )
-    assert newsletter.forecast_lines(forecast) == [
+    assert wx_newsletter.forecast_lines(forecast) == [
         "2026-10-28: high 31 °C, low 24 °C",
     ]
 
@@ -368,11 +370,37 @@ async def test_no_feed_url_means_no_posts(monkeypatch: pytest.MonkeyPatch) -> No
 async def test_public_alerts_link_to_the_alert_page_in_grenada_time(
     db_async: AsyncSession,
 ) -> None:
-    from tests.worker.test_dispatch import _add_published_alert
+    from tests.cap.test_dispatch import _add_published_alert
 
     alert = await _add_published_alert(db_async)
-    alerts = await newsletter.public_alerts(db_async)
+    alerts = await cap_newsletter.public_alerts(db_async)
     encoded = quote(alert.identifier, safe="")
     ours = [a for a in alerts if a.link.endswith(f"/alerts/{encoded}")]
     assert ours, "the published alert is in the digest"
     assert "/alerts/" in ours[0].link
+
+
+def test_cap_and_wxproducts_install_the_digest_sources() -> None:
+    # src.database ran every manifest's registrations when the app was imported.
+    assert newsletter.alerts_source() is cap_newsletter.public_alerts
+    assert newsletter.forecast_source() is wx_newsletter.load_forecast_lines
+
+
+async def test_without_the_products_the_digest_has_no_alerts_or_forecast(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(newsletter, "_alerts_source", [])
+    monkeypatch.setattr(newsletter, "_forecast_source", [])
+
+    async def no_posts(
+        _since: datetime, _until: datetime
+    ) -> list[newsletter.DigestPost]:
+        return []
+
+    digest = await newsletter.build(
+        db_async, hurricane_mode=False, posts_loader=no_posts
+    )
+
+    assert digest.alerts == ()
+    assert digest.forecast_lines == ()
+    assert digest.empty

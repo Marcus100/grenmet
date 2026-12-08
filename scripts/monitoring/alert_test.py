@@ -95,7 +95,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError):  # fmt: skip
         raise SystemExit(
             "Synthetic acceptance failed. Check Better Stack for an unresolved TEST ONLY incident; no delivery evidence is claimed."
         ) from None

@@ -226,6 +226,13 @@ async def _organisation_admin(
     return actor.is_superuser
 
 
+#: The one phone number is the person's Account number (#2732): only that column of
+#: the user row is recorded for the employee history; every other user column is out.
+_OTHER_USER_COLUMNS = tuple(
+    attr.key for attr in User.__mapper__.column_attrs if attr.key != "contact_phone"
+)
+
+
 def register() -> None:
     # Employee record: profile, address, employment and approval authority all
     # read as one history under the person's user id.
@@ -243,6 +250,17 @@ def register() -> None:
             "emergency_contact_phone",
             "emergency_contact_relationship",
         ),
+    )
+    registry.track(
+        User,
+        record_type="account_contact",
+        entity_type="employee",
+        label="Account contact",
+        exclude=_OTHER_USER_COLUMNS,
+        sensitive=("contact_phone",),
+        # A new user row (sign-up, seeds, the test factory) is not an Account number
+        # change: only later changes to the number are recorded (#2732).
+        record_create=False,
     )
     registry.track(
         UserAddress,

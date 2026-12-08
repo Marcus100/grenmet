@@ -1068,7 +1068,7 @@
           "users"
         ],
         "summary": "Update my profile",
-        "description": "Save the signed-in person's own first name, last name and phone number. A field left out is not changed. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. Accepts an account token or the account app's session.",
+        "description": "Save the signed-in person's own title, first name, middle name, last name and phone number. A field left out is not changed. The title is one of the HR profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 characters. The phone number is a contact detail: it is normalised to E.164, nothing is sent, and it is not a sign-in factor; a blank or null phone removes it. Accepts an account token or the account app's session.",
         "operationId": "authUpdateMyProfile",
         "requestBody": {
           "content": {
@@ -22989,7 +22989,7 @@
           "hr"
         ],
         "summary": "Update my HR profile",
-        "description": "Update the current user's HR profile (identity, address, preferences).",
+        "description": "Update the current user's HR profile (identity, address, preferences). `profile.phone`: a Grenadian local form (for example 440 1234 or +1 473 440 1234) or a valid E.164 number is saved to the person's Barrels account number, the one Account shows, and is normalised to E.164. Any other text is accepted and kept as typed, not refused, and is shown in place of the account number until a number is saved. Blank removes the number. `identity.phone` shows that value. The GMS portal keeps sending `profile.phone`. #2732.",
         "operationId": "hrUpdateHrProfileMe",
         "requestBody": {
           "content": {
@@ -75231,7 +75231,7 @@
           "auth"
         ],
         "summary": "List the apps on this account",
-        "description": "Which single sign-on apps this account can use, and which it may leave. Needs the auth.barrels.gd account session, not an app session.",
+        "description": "The single sign-on apps this account uses, is waiting for, or can join by itself, and which it may leave. Staff and admin tools appear only once an administrator gives access or while an access request waits. Needs the auth.barrels.gd account session, not an app session.",
         "operationId": "authListAccountApps",
         "requestBody": {
           "content": {
@@ -77689,14 +77689,14 @@
         ]
       }
     },
-    "/api/v1/printix/admin/events": {
+    "/api/v1/ticketing/admin/events": {
       "post": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "Create a Printix event",
         "description": "Creates an open event with a name, a date and the time it closes at the gate. The close time must be in the future and not before the event date. Sending an `organisation_id` (not null) gives that organisation's organisers the event, so it needs a fresh step-up (403 `step_up_required`); without one it does not.",
-        "operationId": "printixCreateEvent",
+        "operationId": "ticketingCreateEvent",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -77707,7 +77707,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrintixEventCreate"
+                "$ref": "#/components/schemas/TicketingEventCreate"
               }
             }
           }
@@ -77718,7 +77718,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixEventPublic"
+                  "$ref": "#/components/schemas/TicketingEventPublic"
                 }
               }
             }
@@ -77757,11 +77757,11 @@
       },
       "get": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "List Printix events",
         "description": "Every Printix event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.",
-        "operationId": "printixListEvents",
+        "operationId": "ticketingListEvents",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -77803,7 +77803,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixEventPage"
+                  "$ref": "#/components/schemas/TicketingEventPage"
                 }
               }
             }
@@ -77841,14 +77841,14 @@
         }
       }
     },
-    "/api/v1/printix/admin/events/{event_id}/organisation": {
+    "/api/v1/ticketing/admin/events/{event_id}/organisation": {
       "post": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "Set the organisation that owns a Printix event",
         "description": "Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here. Needs a fresh step-up (403 `step_up_required`).",
-        "operationId": "printixSetEventOrganisation",
+        "operationId": "ticketingSetEventOrganisation",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -77871,7 +77871,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrintixEventOrganisationUpdate"
+                "$ref": "#/components/schemas/TicketingEventOrganisationUpdate"
               }
             }
           }
@@ -77882,7 +77882,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixEventPublic"
+                  "$ref": "#/components/schemas/TicketingEventPublic"
                 }
               }
             }
@@ -77930,14 +77930,14 @@
         }
       }
     },
-    "/api/v1/printix/admin/events/{event_id}/close": {
+    "/api/v1/ticketing/admin/events/{event_id}/close": {
       "post": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "Close a Printix event",
         "description": "Closes the event: every scan answers event_closed, no new pairing is made, and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Closing a closed event changes nothing.",
-        "operationId": "printixCloseEvent",
+        "operationId": "ticketingCloseEvent",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -77961,7 +77961,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixEventPublic"
+                  "$ref": "#/components/schemas/TicketingEventPublic"
                 }
               }
             }
@@ -78009,14 +78009,14 @@
         }
       }
     },
-    "/api/v1/printix/admin/events/{event_id}/summary": {
+    "/api/v1/ticketing/admin/events/{event_id}/summary": {
       "get": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "Printix event summary",
         "description": "Issued, void, admitted and not-yet-in counts, duplicate scans refused, and admissions per gate.",
-        "operationId": "printixEventSummary",
+        "operationId": "ticketingEventSummary",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -78040,7 +78040,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixEventSummary"
+                  "$ref": "#/components/schemas/TicketingEventSummary"
                 }
               }
             }
@@ -78088,14 +78088,14 @@
         }
       }
     },
-    "/api/v1/printix/admin/events/{event_id}/tickets/import": {
+    "/api/v1/ticketing/admin/events/{event_id}/tickets/import": {
       "post": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "Import the printer's ticket list",
         "description": "Uploads the printer's CSV (a number column and an optional barcode column). With dry_run (the default) it only checks the file and reports every problem with its line, plus warnings. Without dry_run it writes every row, or nothing when any row has a problem. Refused for a closed event.",
-        "operationId": "printixImportTickets",
+        "operationId": "ticketingImportTickets",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -78142,7 +78142,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_printixImportTickets"
+                "$ref": "#/components/schemas/Body_ticketingImportTickets"
               }
             }
           }
@@ -78153,7 +78153,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixImportReport"
+                  "$ref": "#/components/schemas/TicketingImportReport"
                 }
               }
             }
@@ -78221,14 +78221,14 @@
         }
       }
     },
-    "/api/v1/printix/admin/events/{event_id}/tickets": {
+    "/api/v1/ticketing/admin/events/{event_id}/tickets": {
       "get": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "List Printix tickets",
         "description": "Tickets of one event, in printed-number order (digits numerically), with optional filters. The total counts every ticket that matches. Barcode values are not returned.",
-        "operationId": "printixListTickets",
+        "operationId": "ticketingListTickets",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -78252,7 +78252,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/PrintixTicketStatus"
+                  "$ref": "#/components/schemas/TicketingTicketStatus"
                 },
                 {
                   "type": "null"
@@ -78316,7 +78316,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixTicketPage"
+                  "$ref": "#/components/schemas/TicketingTicketPage"
                 }
               }
             }
@@ -78364,14 +78364,14 @@
         }
       }
     },
-    "/api/v1/printix/admin/tickets/{ticket_id}/void": {
+    "/api/v1/ticketing/admin/tickets/{ticket_id}/void": {
       "post": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "Void a Printix ticket",
         "description": "A void ticket is refused at the gate. An admitted ticket cannot be voided, and nothing changes after the event closes. Voiding a void ticket changes nothing.",
-        "operationId": "printixVoidTicket",
+        "operationId": "ticketingVoidTicket",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -78395,7 +78395,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixTicketPublic"
+                  "$ref": "#/components/schemas/TicketingTicketPublic"
                 }
               }
             }
@@ -78453,14 +78453,14 @@
         }
       }
     },
-    "/api/v1/printix/admin/tickets/{ticket_id}/unvoid": {
+    "/api/v1/ticketing/admin/tickets/{ticket_id}/unvoid": {
       "post": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "Restore a void Printix ticket",
         "description": "Makes a void ticket valid again. Refused after the event closes. A valid ticket changes nothing.",
-        "operationId": "printixUnvoidTicket",
+        "operationId": "ticketingUnvoidTicket",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -78484,7 +78484,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixTicketPublic"
+                  "$ref": "#/components/schemas/TicketingTicketPublic"
                 }
               }
             }
@@ -78542,14 +78542,14 @@
         }
       }
     },
-    "/api/v1/printix/admin/events/{event_id}/pairings": {
+    "/api/v1/ticketing/admin/events/{event_id}/pairings": {
       "post": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "Create a gate pairing",
         "description": "Creates a pairing for one gate of one event. The response carries the secret once; it is not stored and never returned again. Expiry defaults to six hours after the event closes and may be at most a day after close. Typed printed numbers are off unless allow_typed_numbers is set. Needs a fresh step-up (403 `step_up_required`); revoking a pairing does not.",
-        "operationId": "printixCreatePairing",
+        "operationId": "ticketingCreatePairing",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -78572,7 +78572,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrintixPairingCreate"
+                "$ref": "#/components/schemas/TicketingPairingCreate"
               }
             }
           }
@@ -78583,7 +78583,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixPairingCreated"
+                  "$ref": "#/components/schemas/TicketingPairingCreated"
                 }
               }
             }
@@ -78642,11 +78642,11 @@
       },
       "get": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "List gate pairings",
         "description": "Every pairing of one event, newest first. Secrets are never returned here.",
-        "operationId": "printixListPairings",
+        "operationId": "ticketingListPairings",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -78672,9 +78672,9 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/PrintixPairingPublic"
+                    "$ref": "#/components/schemas/TicketingPairingPublic"
                   },
-                  "title": "Response Printixlistpairings"
+                  "title": "Response Ticketinglistpairings"
                 }
               }
             }
@@ -78722,14 +78722,14 @@
         }
       }
     },
-    "/api/v1/printix/admin/pairings/{pairing_id}/revoke": {
+    "/api/v1/ticketing/admin/pairings/{pairing_id}/revoke": {
       "post": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "Revoke a gate pairing",
         "description": "Ends a pairing at once, for a lost or stolen phone. Its next scan is refused. Revoking a revoked pairing changes nothing.",
-        "operationId": "printixRevokePairing",
+        "operationId": "ticketingRevokePairing",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -78753,7 +78753,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixPairingPublic"
+                  "$ref": "#/components/schemas/TicketingPairingPublic"
                 }
               }
             }
@@ -78801,14 +78801,14 @@
         }
       }
     },
-    "/api/v1/printix/admin/organisations/{organisation_id}/members": {
+    "/api/v1/ticketing/admin/organisations/{organisation_id}/members": {
       "get": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "List an organisation's members with their Printix access",
         "description": "Active members of any organisation, each with the Printix bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Printix now.",
-        "operationId": "printixListMemberAccess",
+        "operationId": "ticketingListMemberAccess",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -78859,7 +78859,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixMemberAccessPage"
+                  "$ref": "#/components/schemas/TicketingMemberAccessPage"
                 }
               }
             }
@@ -78908,11 +78908,11 @@
       },
       "post": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "Add a person to a Printix organisation (audited)",
-        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the printix-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on. Needs a fresh step-up (403 `step_up_required`).",
-        "operationId": "printixAddMember",
+        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the ticketing-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on. Needs a fresh step-up (403 `step_up_required`).",
+        "operationId": "ticketingAddMember",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -78934,7 +78934,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrintixMemberAdd"
+                "$ref": "#/components/schemas/TicketingMemberAdd"
               }
             }
           }
@@ -78945,7 +78945,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixMemberAccess"
+                  "$ref": "#/components/schemas/TicketingMemberAccess"
                 }
               }
             }
@@ -79003,14 +79003,14 @@
         }
       }
     },
-    "/api/v1/printix/admin/organisations/{organisation_id}/members/{membership_id}/access": {
+    "/api/v1/ticketing/admin/organisations/{organisation_id}/members/{membership_id}/access": {
       "put": {
         "tags": [
-          "printix-admin"
+          "ticketing-admin"
         ],
         "summary": "Set a member's Printix access (audited)",
-        "description": "Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the printix-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).",
-        "operationId": "printixSetMemberAccess",
+        "description": "Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the ticketing-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).",
+        "operationId": "ticketingSetMemberAccess",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -79041,7 +79041,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrintixMemberAccessUpdate"
+                "$ref": "#/components/schemas/TicketingMemberAccessUpdate"
               }
             }
           }
@@ -79052,7 +79052,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixMemberAccess"
+                  "$ref": "#/components/schemas/TicketingMemberAccess"
                 }
               }
             }
@@ -79110,19 +79110,19 @@
         }
       }
     },
-    "/api/v1/printix/public/admissions": {
+    "/api/v1/ticketing/public/admissions": {
       "post": {
         "tags": [
-          "printix-scanner"
+          "ticketing-scanner"
         ],
         "summary": "Admit a scanned ticket",
         "description": "Admits a scanned barcode value, or a typed printed number when the pairing allows typed numbers, to the pairing's event. Outcomes: admitted; already_admitted (with the first admission's time and gate); void; unknown (not a ticket for this event, whether or not it is one for another event); event_closed. Exactly one of two concurrent scans of the same ticket is admitted. Control characters are refused with 422.",
-        "operationId": "printixAdmitTicket",
+        "operationId": "ticketingAdmitTicket",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrintixScanRequest"
+                "$ref": "#/components/schemas/TicketingScanRequest"
               }
             }
           },
@@ -79134,7 +79134,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixScanResult"
+                  "$ref": "#/components/schemas/TicketingScanResult"
                 }
               }
             }
@@ -79182,7 +79182,7 @@
                       "$ref": "#/components/schemas/ErrorMessage"
                     }
                   ],
-                  "title": "Response 429 Printixadmitticket"
+                  "title": "Response 429 Ticketingadmitticket"
                 }
               }
             }
@@ -79190,26 +79190,26 @@
         },
         "security": [
           {
-            "PrintixPairing": []
+            "TicketingPairing": []
           }
         ]
       }
     },
-    "/api/v1/printix/public/summary": {
+    "/api/v1/ticketing/public/summary": {
       "get": {
         "tags": [
-          "printix-scanner"
+          "ticketing-scanner"
         ],
         "summary": "Live count for the pairing's event",
         "description": "The event's issued, admitted and not-yet-in counts, for the promoter's live view. Limited to 30 reads a minute per pairing.",
-        "operationId": "printixPairingSummary",
+        "operationId": "ticketingPairingSummary",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixEventSummary"
+                  "$ref": "#/components/schemas/TicketingEventSummary"
                 }
               }
             }
@@ -79257,7 +79257,7 @@
                       "$ref": "#/components/schemas/ErrorMessage"
                     }
                   ],
-                  "title": "Response 429 Printixpairingsummary"
+                  "title": "Response 429 Ticketingpairingsummary"
                 }
               }
             }
@@ -79265,26 +79265,26 @@
         },
         "security": [
           {
-            "PrintixPairing": []
+            "TicketingPairing": []
           }
         ]
       }
     },
-    "/api/v1/printix/public/offline-tickets": {
+    "/api/v1/ticketing/public/offline-tickets": {
       "get": {
         "tags": [
-          "printix-scanner"
+          "ticketing-scanner"
         ],
         "summary": "The event's ticket list for offline checking",
         "description": "Every ticket on the pairing's event, so a phone can check tickets while it has no signal. Barcodes are never sent: each is an HMAC-SHA256 keyed with this pairing's hash_key, cut to 32 hex characters. States: valid, void, admitted (with the first admission's time and gate). No personal data. Refused with 409 (offline_not_available) when any barcode is its printed number or shorter than twelve characters, since the hashes could then be reversed. The key is known to the phone, so this stops correlation across pairings only, not guessing weak barcodes. Limited to 4 reads a minute per pairing.",
-        "operationId": "printixOfflineTickets",
+        "operationId": "ticketingOfflineTickets",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixOfflineList"
+                  "$ref": "#/components/schemas/TicketingOfflineList"
                 }
               }
             }
@@ -79332,7 +79332,7 @@
                       "$ref": "#/components/schemas/ErrorMessage"
                     }
                   ],
-                  "title": "Response 429 Printixofflinetickets"
+                  "title": "Response 429 Ticketingofflinetickets"
                 }
               }
             }
@@ -79342,7 +79342,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixOfflineUnavailableBody"
+                  "$ref": "#/components/schemas/TicketingOfflineUnavailableBody"
                 }
               }
             }
@@ -79350,24 +79350,24 @@
         },
         "security": [
           {
-            "PrintixPairing": []
+            "TicketingPairing": []
           }
         ]
       }
     },
-    "/api/v1/printix/public/offline-admissions": {
+    "/api/v1/ticketing/public/offline-admissions": {
       "post": {
         "tags": [
-          "printix-scanner"
+          "ticketing-scanner"
         ],
         "summary": "Sync admissions made offline",
         "description": "Records up to 100 admissions a phone made while offline: the phone's reference, the scanned barcode value and the time. The server stays the source of truth: the first admission it records wins, and any other answer (already_admitted with the first time and gate, void, unknown, event_closed) is a conflict to show at the gate. Barcode only: a typed number is never looked up. A retried reference returns its first answer. Unknown values share the live cap of 20 a minute; past it, the rest of the batch is counted in deferred and must be sent again later. Other answers than admitted share a cap of 60 a minute; past it the rest is deferred. A scan synced more than 12 hours after the close is event_closed. scanned_at must be between 2020-01-01 UTC and a day ahead (else 422). Refused with 409 (offline_not_available) when any barcode is its printed number or shorter than twelve characters. Limited to 12 requests a minute per pairing.",
-        "operationId": "printixOfflineAdmissions",
+        "operationId": "ticketingOfflineAdmissions",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrintixOfflineSyncRequest"
+                "$ref": "#/components/schemas/TicketingOfflineSyncRequest"
               }
             }
           },
@@ -79379,7 +79379,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixOfflineSyncResult"
+                  "$ref": "#/components/schemas/TicketingOfflineSyncResult"
                 }
               }
             }
@@ -79427,7 +79427,7 @@
                       "$ref": "#/components/schemas/ErrorMessage"
                     }
                   ],
-                  "title": "Response 429 Printixofflineadmissions"
+                  "title": "Response 429 Ticketingofflineadmissions"
                 }
               }
             }
@@ -79437,7 +79437,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixOfflineUnavailableBody"
+                  "$ref": "#/components/schemas/TicketingOfflineUnavailableBody"
                 }
               }
             }
@@ -79445,19 +79445,19 @@
         },
         "security": [
           {
-            "PrintixPairing": []
+            "TicketingPairing": []
           }
         ]
       }
     },
-    "/api/v1/printix/org/events": {
+    "/api/v1/ticketing/org/events": {
       "get": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "List my organisation's Printix events",
-        "description": "The events of the organisation named in X-Barrels-Organisation, newest date first. Needs printix.events.manage or printix.gates.manage, the printix app and an authenticator session. Events with no organisation are not listed.",
-        "operationId": "printixListOrgEvents",
+        "description": "The events of the organisation named in X-Barrels-Organisation, newest date first. Needs ticketing.events.manage or ticketing.gates.manage, the printix app and an authenticator session. Events with no organisation are not listed.",
+        "operationId": "ticketingListOrgEvents",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -79505,10 +79505,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "responses": {
@@ -79517,7 +79517,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixEventPage"
+                  "$ref": "#/components/schemas/TicketingEventPage"
                 }
               }
             }
@@ -79566,11 +79566,11 @@
       },
       "post": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "Create a Printix event for my organisation",
-        "description": "Creates an open event owned by the organisation named in X-Barrels-Organisation (never taken from the body). The close time must be in the future and not before the event date. Needs printix.events.manage.",
-        "operationId": "printixCreateOrgEvent",
+        "description": "Creates an open event owned by the organisation named in X-Barrels-Organisation (never taken from the body). The close time must be in the future and not before the event date. Needs ticketing.events.manage.",
+        "operationId": "ticketingCreateOrgEvent",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -79590,10 +79590,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "requestBody": {
@@ -79601,7 +79601,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrintixOrgEventCreate"
+                "$ref": "#/components/schemas/TicketingOrgEventCreate"
               }
             }
           }
@@ -79612,7 +79612,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixEventPublic"
+                  "$ref": "#/components/schemas/TicketingEventPublic"
                 }
               }
             }
@@ -79660,14 +79660,14 @@
         }
       }
     },
-    "/api/v1/printix/org/events/{event_id}/summary": {
+    "/api/v1/ticketing/org/events/{event_id}/summary": {
       "get": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "Printix event summary for my organisation",
-        "description": "The same summary as the administrator route, for an event of the organisation named in X-Barrels-Organisation. Needs printix.events.manage or printix.gates.manage. Another organisation's event, or one with none, is 404.",
-        "operationId": "printixOrgEventSummary",
+        "description": "The same summary as the administrator route, for an event of the organisation named in X-Barrels-Organisation. Needs ticketing.events.manage or ticketing.gates.manage. Another organisation's event, or one with none, is 404.",
+        "operationId": "ticketingOrgEventSummary",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -79697,10 +79697,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "responses": {
@@ -79709,7 +79709,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixEventSummary"
+                  "$ref": "#/components/schemas/TicketingEventSummary"
                 }
               }
             }
@@ -79767,14 +79767,14 @@
         }
       }
     },
-    "/api/v1/printix/org/events/{event_id}/analytics": {
+    "/api/v1/ticketing/org/events/{event_id}/analytics": {
       "get": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "Live analytics and report for my organisation's event",
-        "description": "Arrivals per five minutes, the entry rate over the last ten minutes, the busiest periods, each gate's admitted and refused scans, typed share and last scan time, refusals by reason, offline syncs and conflicts, totals and the no-show rate. Times follow America/Grenada. No barcode is ever returned. Needs printix.events.manage or printix.gates.manage. Another organisation's event, or one with none, is 404.",
-        "operationId": "printixOrgEventAnalytics",
+        "description": "Arrivals per five minutes, the entry rate over the last ten minutes, the busiest periods, each gate's admitted and refused scans, typed share and last scan time, refusals by reason, offline syncs and conflicts, totals and the no-show rate. Times follow America/Grenada. No barcode is ever returned. Needs ticketing.events.manage or ticketing.gates.manage. Another organisation's event, or one with none, is 404.",
+        "operationId": "ticketingOrgEventAnalytics",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -79804,10 +79804,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "responses": {
@@ -79816,7 +79816,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixEventAnalytics"
+                  "$ref": "#/components/schemas/TicketingEventAnalytics"
                 }
               }
             }
@@ -79874,14 +79874,14 @@
         }
       }
     },
-    "/api/v1/printix/org/events/{event_id}/scans": {
+    "/api/v1/ticketing/org/events/{event_id}/scans": {
       "get": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "Recent scans of my organisation's event",
-        "description": "Scans of one event, newest first, 20 a page by default and at most 100. Each has the time, gate, printed number (empty when no ticket matched), outcome, whether it was typed and whether it was synced late. The scanned barcode is never returned. Needs printix.events.manage or printix.gates.manage.",
-        "operationId": "printixListOrgScans",
+        "description": "Scans of one event, newest first, 20 a page by default and at most 100. Each has the time, gate, printed number (empty when no ticket matched), outcome, whether it was typed and whether it was synced late. The scanned barcode is never returned. Needs ticketing.events.manage or ticketing.gates.manage.",
+        "operationId": "ticketingListOrgScans",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -79939,10 +79939,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "responses": {
@@ -79951,7 +79951,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixScanPage"
+                  "$ref": "#/components/schemas/TicketingScanPage"
                 }
               }
             }
@@ -80009,14 +80009,14 @@
         }
       }
     },
-    "/api/v1/printix/org/events/{event_id}/scans/export": {
+    "/api/v1/ticketing/org/events/{event_id}/scans/export": {
       "get": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "Download the scan log of my organisation's event as CSV",
-        "description": "Every scan, oldest first: time (Grenada clock), gate, printed number, outcome, entry (scanned or typed) and offline. Printed numbers only, never barcodes. Cells that start with =, +, - or @ (also after spaces) get a leading apostrophe. The last line is `# end,<rows> rows`: a file without it was cut short. Streamed, Cache-Control no-store, at most six downloads a minute. Needs printix.events.manage or printix.gates.manage.",
-        "operationId": "printixExportOrgScans",
+        "description": "Every scan, oldest first: time (Grenada clock), gate, printed number, outcome, entry (scanned or typed) and offline. Printed numbers only, never barcodes. Cells that start with =, +, - or @ (also after spaces) get a leading apostrophe. The last line is `# end,<rows> rows`: a file without it was cut short. Streamed, Cache-Control no-store, at most six downloads a minute. Needs ticketing.events.manage or ticketing.gates.manage.",
+        "operationId": "ticketingExportOrgScans",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -80046,10 +80046,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "responses": {
@@ -80126,14 +80126,14 @@
         }
       }
     },
-    "/api/v1/printix/org/events/{event_id}/tickets": {
+    "/api/v1/ticketing/org/events/{event_id}/tickets": {
       "get": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "List tickets of my organisation's event",
-        "description": "Tickets of one event in printed-number order, with the same filters as the administrator route. Barcode values are never returned. Needs printix.events.manage.",
-        "operationId": "printixListOrgTickets",
+        "description": "Tickets of one event in printed-number order, with the same filters as the administrator route. Barcode values are never returned. Needs ticketing.events.manage.",
+        "operationId": "ticketingListOrgTickets",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -80157,7 +80157,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/PrintixTicketStatus"
+                  "$ref": "#/components/schemas/TicketingTicketStatus"
                 },
                 {
                   "type": "null"
@@ -80227,10 +80227,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "responses": {
@@ -80239,7 +80239,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixTicketPage"
+                  "$ref": "#/components/schemas/TicketingTicketPage"
                 }
               }
             }
@@ -80297,14 +80297,14 @@
         }
       }
     },
-    "/api/v1/printix/org/events/{event_id}/pairings": {
+    "/api/v1/ticketing/org/events/{event_id}/pairings": {
       "get": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "List gate QR codes of my organisation's event",
-        "description": "Every gate pairing of one event, newest first. Secrets are never returned here; the secret is shown once, when the code is made. Needs printix.gates.manage.",
-        "operationId": "printixListOrgPairings",
+        "description": "Every gate pairing of one event, newest first. Secrets are never returned here; the secret is shown once, when the code is made. Needs ticketing.gates.manage.",
+        "operationId": "ticketingListOrgPairings",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -80334,10 +80334,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "responses": {
@@ -80348,9 +80348,9 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/PrintixPairingPublic"
+                    "$ref": "#/components/schemas/TicketingPairingPublic"
                   },
-                  "title": "Response Printixlistorgpairings"
+                  "title": "Response Ticketinglistorgpairings"
                 }
               }
             }
@@ -80409,11 +80409,11 @@
       },
       "post": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "Make a gate QR code for my organisation's event",
-        "description": "Makes a pairing for one gate of the event. The response carries the secret once, for the QR code on the organiser's screen; it is never stored or returned again. Expiry defaults to six hours after the event closes and may be at most a day after close. Typed printed numbers are off unless allow_typed_numbers is set. Needs printix.gates.manage.",
-        "operationId": "printixCreateOrgPairing",
+        "description": "Makes a pairing for one gate of the event. The response carries the secret once, for the QR code on the organiser's screen; it is never stored or returned again. Expiry defaults to six hours after the event closes and may be at most a day after close. Typed printed numbers are off unless allow_typed_numbers is set. Needs ticketing.gates.manage.",
+        "operationId": "ticketingCreateOrgPairing",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -80443,10 +80443,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "requestBody": {
@@ -80454,7 +80454,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrintixPairingCreate"
+                "$ref": "#/components/schemas/TicketingPairingCreate"
               }
             }
           }
@@ -80465,7 +80465,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixPairingCreated"
+                  "$ref": "#/components/schemas/TicketingPairingCreated"
                 }
               }
             }
@@ -80533,14 +80533,14 @@
         }
       }
     },
-    "/api/v1/printix/org/events/{event_id}/close": {
+    "/api/v1/ticketing/org/events/{event_id}/close": {
       "post": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "Close my organisation's Printix event",
-        "description": "Closes the event: every scan answers event_closed and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Needs printix.events.manage.",
-        "operationId": "printixCloseOrgEvent",
+        "description": "Closes the event: every scan answers event_closed and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Needs ticketing.events.manage.",
+        "operationId": "ticketingCloseOrgEvent",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -80570,10 +80570,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "responses": {
@@ -80582,7 +80582,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixEventPublic"
+                  "$ref": "#/components/schemas/TicketingEventPublic"
                 }
               }
             }
@@ -80640,14 +80640,14 @@
         }
       }
     },
-    "/api/v1/printix/org/events/{event_id}/tickets/import": {
+    "/api/v1/ticketing/org/events/{event_id}/tickets/import": {
       "post": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "Import the printer's ticket list for my organisation's event",
-        "description": "Uploads the printer's CSV (a number column and an optional barcode column). With dry_run (the default) it writes nothing and reports every problem with its line, plus the number of barcodes shorter than 12 characters and of barcodes equal to their printed number (offline scanning stays off while either is above zero). Without dry_run it writes every row, or nothing when any row has a problem. Needs printix.events.manage.",
-        "operationId": "printixImportOrgTickets",
+        "description": "Uploads the printer's CSV (a number column and an optional barcode column). With dry_run (the default) it writes nothing and reports every problem with its line, plus the number of barcodes shorter than 12 characters and of barcodes equal to their printed number (offline scanning stays off while either is above zero). Without dry_run it writes every row, or nothing when any row has a problem. Needs ticketing.events.manage.",
+        "operationId": "ticketingImportOrgTickets",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -80701,10 +80701,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "requestBody": {
@@ -80712,7 +80712,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_printixImportOrgTickets"
+                "$ref": "#/components/schemas/Body_ticketingImportOrgTickets"
               }
             }
           }
@@ -80723,7 +80723,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixImportReport"
+                  "$ref": "#/components/schemas/TicketingImportReport"
                 }
               }
             }
@@ -80801,14 +80801,14 @@
         }
       }
     },
-    "/api/v1/printix/org/tickets/{ticket_id}/void": {
+    "/api/v1/ticketing/org/tickets/{ticket_id}/void": {
       "post": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "Void a ticket of my organisation's event",
-        "description": "A void ticket is refused at the gate. An admitted ticket cannot be voided, and nothing changes after the event closes. Needs printix.events.manage.",
-        "operationId": "printixVoidOrgTicket",
+        "description": "A void ticket is refused at the gate. An admitted ticket cannot be voided, and nothing changes after the event closes. Needs ticketing.events.manage.",
+        "operationId": "ticketingVoidOrgTicket",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -80838,10 +80838,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "responses": {
@@ -80850,7 +80850,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixTicketPublic"
+                  "$ref": "#/components/schemas/TicketingTicketPublic"
                 }
               }
             }
@@ -80918,14 +80918,14 @@
         }
       }
     },
-    "/api/v1/printix/org/tickets/{ticket_id}/unvoid": {
+    "/api/v1/ticketing/org/tickets/{ticket_id}/unvoid": {
       "post": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "Restore a void ticket of my organisation's event",
-        "description": "Makes a void ticket valid again. Refused after the event closes. Needs printix.events.manage.",
-        "operationId": "printixUnvoidOrgTicket",
+        "description": "Makes a void ticket valid again. Refused after the event closes. Needs ticketing.events.manage.",
+        "operationId": "ticketingUnvoidOrgTicket",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -80955,10 +80955,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "responses": {
@@ -80967,7 +80967,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixTicketPublic"
+                  "$ref": "#/components/schemas/TicketingTicketPublic"
                 }
               }
             }
@@ -81035,14 +81035,14 @@
         }
       }
     },
-    "/api/v1/printix/org/pairings/{pairing_id}/revoke": {
+    "/api/v1/ticketing/org/pairings/{pairing_id}/revoke": {
       "post": {
         "tags": [
-          "printix-org"
+          "ticketing-org"
         ],
         "summary": "Cancel a gate QR code of my organisation",
-        "description": "Ends a pairing at once. Its next scan is refused. Revoking a revoked pairing changes nothing. Needs printix.gates.manage.",
-        "operationId": "printixRevokeOrgPairing",
+        "description": "Ends a pairing at once. Its next scan is refused. Revoking a revoked pairing changes nothing. Needs ticketing.gates.manage.",
+        "operationId": "ticketingRevokeOrgPairing",
         "security": [
           {
             "OAuth2PasswordBearer": []
@@ -81072,10 +81072,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app.",
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
               "title": "X-Barrels-Organisation"
             },
-            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the printix app."
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
           }
         ],
         "responses": {
@@ -81084,7 +81084,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PrintixPairingPublic"
+                  "$ref": "#/components/schemas/TicketingPairingPublic"
                 }
               }
             }
@@ -81142,14 +81142,14 @@
         }
       }
     },
-    "/api/v1/printix/me/organisations": {
+    "/api/v1/ticketing/me/organisations": {
       "get": {
         "tags": [
-          "printix-me"
+          "ticketing-me"
         ],
         "summary": "List the organisations I can run Printix for",
-        "description": "The organisations where the signed-in person is an active member, the organisation is entitled to printix, and they hold printix.events.manage or printix.gates.manage. Each item says which of the two keys they hold. Needs a printix app session that passed the authenticator.",
-        "operationId": "printixListMyOrganiserOrganisations",
+        "description": "The organisations where the signed-in person is an active member, the organisation is entitled to printix, and they hold ticketing.events.manage or ticketing.gates.manage. Each item says which of the two keys they hold. Needs a printix app session that passed the authenticator.",
+        "operationId": "ticketingListMyOrganiserOrganisations",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -81157,10 +81157,10 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/PrintixOrganiserOrganisation"
+                    "$ref": "#/components/schemas/TicketingOrganiserOrganisation"
                   },
                   "type": "array",
-                  "title": "Response Printixlistmyorganiserorganisations"
+                  "title": "Response Ticketinglistmyorganiserorganisations"
                 }
               }
             }
@@ -92489,6 +92489,27 @@
               }
             ],
             "title": "Phone"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Title"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "middle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Middle Name"
           }
         },
         "type": "object",
@@ -92526,6 +92547,28 @@
               }
             ],
             "title": "Last Name"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Title"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "middle_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Middle Name"
           },
           "phone": {
             "anyOf": [
@@ -97440,7 +97483,7 @@
         ],
         "title": "Body_hrUploadDocument"
       },
-      "Body_printixImportOrgTickets": {
+      "Body_ticketingImportOrgTickets": {
         "properties": {
           "file": {
             "type": "string",
@@ -97453,9 +97496,9 @@
         "required": [
           "file"
         ],
-        "title": "Body_printixImportOrgTickets"
+        "title": "Body_ticketingImportOrgTickets"
       },
-      "Body_printixImportTickets": {
+      "Body_ticketingImportTickets": {
         "properties": {
           "file": {
             "type": "string",
@@ -97468,7 +97511,7 @@
         "required": [
           "file"
         ],
-        "title": "Body_printixImportTickets"
+        "title": "Body_ticketingImportTickets"
       },
       "BookingAddOnLine": {
         "properties": {
@@ -133822,1523 +133865,6 @@
         ],
         "title": "PrincipalPhase"
       },
-      "PrintixAccess": {
-        "type": "string",
-        "enum": [
-          "none",
-          "gate_lead",
-          "organiser"
-        ],
-        "title": "PrintixAccess"
-      },
-      "PrintixArrivalBucket": {
-        "properties": {
-          "starts_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Starts At",
-            "description": "Start of a five-minute period, on the Grenada clock (quarter-hour aligned)."
-          },
-          "admitted": {
-            "type": "integer",
-            "title": "Admitted",
-            "description": "People let in during these five minutes."
-          }
-        },
-        "type": "object",
-        "required": [
-          "starts_at",
-          "admitted"
-        ],
-        "title": "PrintixArrivalBucket"
-      },
-      "PrintixBusyPeriod": {
-        "properties": {
-          "starts_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Starts At"
-          },
-          "minutes": {
-            "type": "integer",
-            "title": "Minutes",
-            "description": "Length of the period: 5 or 15."
-          },
-          "admitted": {
-            "type": "integer",
-            "title": "Admitted"
-          }
-        },
-        "type": "object",
-        "required": [
-          "starts_at",
-          "minutes",
-          "admitted"
-        ],
-        "title": "PrintixBusyPeriod"
-      },
-      "PrintixEventAnalytics": {
-        "properties": {
-          "event": {
-            "$ref": "#/components/schemas/PrintixEventPublic"
-          },
-          "generated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Generated At"
-          },
-          "timezone": {
-            "type": "string",
-            "title": "Timezone",
-            "description": "The clock all buckets follow: America/Grenada."
-          },
-          "issued": {
-            "type": "integer",
-            "title": "Issued"
-          },
-          "void": {
-            "type": "integer",
-            "title": "Void"
-          },
-          "admitted": {
-            "type": "integer",
-            "title": "Admitted"
-          },
-          "not_yet_in": {
-            "type": "integer",
-            "title": "Not Yet In",
-            "description": "Valid tickets not yet admitted."
-          },
-          "no_show_rate": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "No Show Rate",
-            "description": "Valid tickets never admitted divided by valid tickets, 0 to 1. While the event is open it is the share not in yet. Empty when there are no valid tickets."
-          },
-          "first_admission_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "First Admission At"
-          },
-          "last_admission_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Admission At"
-          },
-          "admitted_last_10_minutes": {
-            "type": "integer",
-            "title": "Admitted Last 10 Minutes"
-          },
-          "entry_rate_per_minute": {
-            "type": "number",
-            "title": "Entry Rate Per Minute",
-            "description": "Admissions in the last ten minutes divided by ten."
-          },
-          "arrivals": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixArrivalBucket"
-            },
-            "type": "array",
-            "title": "Arrivals",
-            "description": "Admissions per five minutes from the first admission, empty periods included, at most the latest 288 (24 hours)."
-          },
-          "busiest_5_minutes": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PrintixBusyPeriod"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "busiest_15_minutes": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PrintixBusyPeriod"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "gates": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixGateAnalytics"
-            },
-            "type": "array",
-            "title": "Gates"
-          },
-          "refusals": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixRefusalCount"
-            },
-            "type": "array",
-            "title": "Refusals"
-          },
-          "offline": {
-            "$ref": "#/components/schemas/PrintixOfflineAnalytics"
-          }
-        },
-        "type": "object",
-        "required": [
-          "event",
-          "generated_at",
-          "timezone",
-          "issued",
-          "void",
-          "admitted",
-          "not_yet_in",
-          "admitted_last_10_minutes",
-          "entry_rate_per_minute",
-          "arrivals",
-          "gates",
-          "refusals",
-          "offline"
-        ],
-        "title": "PrintixEventAnalytics"
-      },
-      "PrintixEventCreate": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Name"
-          },
-          "event_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Event Date"
-          },
-          "closes_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Closes At",
-            "description": "When the event closes at the gate. Sent with a timezone."
-          },
-          "organisation_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Organisation Id",
-            "description": "The organisation that owns the event. Omit it for an event only administrators see; organisers see an event once it has their organisation."
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "event_date",
-          "closes_at"
-        ],
-        "title": "PrintixEventCreate"
-      },
-      "PrintixEventOrganisationUpdate": {
-        "properties": {
-          "organisation_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Organisation Id",
-            "description": "The owning organisation, or null to take the event away from every organisation."
-          }
-        },
-        "type": "object",
-        "required": [
-          "organisation_id"
-        ],
-        "title": "PrintixEventOrganisationUpdate"
-      },
-      "PrintixEventPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixEventPublic"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "page": {
-            "type": "integer",
-            "title": "Page"
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "total",
-          "page",
-          "size"
-        ],
-        "title": "PrintixEventPage"
-      },
-      "PrintixEventPublic": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "event_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Event Date"
-          },
-          "closes_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Closes At"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PrintixEventStatus"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "organisation_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Organisation Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "event_date",
-          "closes_at",
-          "status",
-          "created_at"
-        ],
-        "title": "PrintixEventPublic"
-      },
-      "PrintixEventStatus": {
-        "type": "string",
-        "enum": [
-          "open",
-          "closed"
-        ],
-        "title": "PrintixEventStatus"
-      },
-      "PrintixEventSummary": {
-        "properties": {
-          "event": {
-            "$ref": "#/components/schemas/PrintixEventPublic"
-          },
-          "issued": {
-            "type": "integer",
-            "title": "Issued",
-            "description": "Valid and void tickets imported."
-          },
-          "void": {
-            "type": "integer",
-            "title": "Void"
-          },
-          "admitted": {
-            "type": "integer",
-            "title": "Admitted"
-          },
-          "not_yet_in": {
-            "type": "integer",
-            "title": "Not Yet In",
-            "description": "Valid tickets not yet admitted."
-          },
-          "duplicates_refused": {
-            "type": "integer",
-            "title": "Duplicates Refused",
-            "description": "Live scans of an already admitted ticket, refused."
-          },
-          "offline_conflicts": {
-            "type": "integer",
-            "title": "Offline Conflicts",
-            "description": "Offline admissions that the server could not record when the phone synced: the ticket was already admitted elsewhere, void, unknown or the event had closed. The person was let in at the gate.",
-            "default": 0
-          },
-          "admitted_by_gate": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixGateCount"
-            },
-            "type": "array",
-            "title": "Admitted By Gate"
-          }
-        },
-        "type": "object",
-        "required": [
-          "event",
-          "issued",
-          "void",
-          "admitted",
-          "not_yet_in",
-          "duplicates_refused",
-          "admitted_by_gate"
-        ],
-        "title": "PrintixEventSummary"
-      },
-      "PrintixGateAnalytics": {
-        "properties": {
-          "gate": {
-            "type": "string",
-            "title": "Gate"
-          },
-          "admitted": {
-            "type": "integer",
-            "title": "Admitted"
-          },
-          "refused": {
-            "type": "integer",
-            "title": "Refused",
-            "description": "Scans that did not admit anyone."
-          },
-          "scans": {
-            "type": "integer",
-            "title": "Scans",
-            "description": "Admitted plus refused."
-          },
-          "typed_scans": {
-            "type": "integer",
-            "title": "Typed Scans",
-            "description": "Scans made by typing a printed number."
-          },
-          "typed_share": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Typed Share",
-            "description": "Typed scans divided by scans, 0 to 1. Empty when the gate has no scans."
-          },
-          "admitted_share": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admitted Share",
-            "description": "This gate's share of everyone let in, 0 to 1. Empty when nobody is in."
-          },
-          "last_scan_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Scan At",
-            "description": "The most recent scan of any phone at this gate."
-          },
-          "phones": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixGatePhone"
-            },
-            "type": "array",
-            "title": "Phones"
-          }
-        },
-        "type": "object",
-        "required": [
-          "gate",
-          "admitted",
-          "refused",
-          "scans",
-          "typed_scans",
-          "phones"
-        ],
-        "title": "PrintixGateAnalytics"
-      },
-      "PrintixGateCount": {
-        "properties": {
-          "gate": {
-            "type": "string",
-            "title": "Gate"
-          },
-          "admitted": {
-            "type": "integer",
-            "title": "Admitted"
-          }
-        },
-        "type": "object",
-        "required": [
-          "gate",
-          "admitted"
-        ],
-        "title": "PrintixGateCount"
-      },
-      "PrintixGatePhone": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id",
-            "description": "The gate code (pairing) this phone scans with."
-          },
-          "last_scan_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Scan At",
-            "description": "When this phone last scanned at the gate (the phone's own time for a scan made offline). Empty if it has never scanned."
-          },
-          "active": {
-            "type": "boolean",
-            "title": "Active",
-            "description": "True while its gate code is neither cancelled nor past its expiry."
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "active"
-        ],
-        "title": "PrintixGatePhone"
-      },
-      "PrintixImportIssue": {
-        "properties": {
-          "line": {
-            "type": "integer",
-            "title": "Line",
-            "description": "Line of the uploaded file (the header is line 1)."
-          },
-          "message": {
-            "type": "string",
-            "title": "Message"
-          }
-        },
-        "type": "object",
-        "required": [
-          "line",
-          "message"
-        ],
-        "title": "PrintixImportIssue"
-      },
-      "PrintixImportReport": {
-        "properties": {
-          "dry_run": {
-            "type": "boolean",
-            "title": "Dry Run"
-          },
-          "applied": {
-            "type": "boolean",
-            "title": "Applied",
-            "description": "True only when every row was written. A file with any error writes nothing."
-          },
-          "rows": {
-            "type": "integer",
-            "title": "Rows",
-            "description": "Data rows read from the file, blank lines excluded."
-          },
-          "to_add": {
-            "type": "integer",
-            "title": "To Add",
-            "description": "Rows that a clean apply would write."
-          },
-          "errors": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixImportIssue"
-            },
-            "type": "array",
-            "title": "Errors"
-          },
-          "errors_truncated": {
-            "type": "boolean",
-            "title": "Errors Truncated",
-            "description": "True when more than 100 problems were found."
-          },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Warnings",
-            "description": "Checks that do not block the import but need the operator's attention."
-          },
-          "short_barcodes": {
-            "type": "integer",
-            "title": "Short Barcodes",
-            "description": "Tickets on the event once this file is in (tickets already there plus this file's rows) whose barcode is shorter than 12 characters. Offline scanning stays off for the event while this is above zero.",
-            "default": 0
-          },
-          "barcode_equals_number": {
-            "type": "integer",
-            "title": "Barcode Equals Number",
-            "description": "Tickets on the event once this file is in (tickets already there plus this file's rows) whose barcode equals their printed number, including barcodes defaulted from the number. Offline scanning stays off for the event while this is above zero.",
-            "default": 0
-          }
-        },
-        "type": "object",
-        "required": [
-          "dry_run",
-          "applied",
-          "rows",
-          "to_add",
-          "errors",
-          "errors_truncated",
-          "warnings"
-        ],
-        "title": "PrintixImportReport"
-      },
-      "PrintixMemberAccess": {
-        "properties": {
-          "membership_id": {
-            "type": "string",
-            "title": "Membership Id"
-          },
-          "user_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "User Id"
-          },
-          "email": {
-            "type": "string",
-            "title": "Email"
-          },
-          "full_name": {
-            "type": "string",
-            "title": "Full Name"
-          },
-          "role": {
-            "$ref": "#/components/schemas/MembershipRole"
-          },
-          "access": {
-            "$ref": "#/components/schemas/PrintixAccess",
-            "description": "The Printix bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Printix permission through their role and show none here; see full_access."
-          },
-          "full_access": {
-            "type": "boolean",
-            "title": "Full Access",
-            "description": "True for owners and admins, who need no Printix bundle."
-          },
-          "can_sign_in": {
-            "type": "boolean",
-            "title": "Can Sign In",
-            "description": "True when the account may sign in to the Printix app now."
-          }
-        },
-        "type": "object",
-        "required": [
-          "membership_id",
-          "user_id",
-          "email",
-          "full_name",
-          "role",
-          "access",
-          "full_access",
-          "can_sign_in"
-        ],
-        "title": "PrintixMemberAccess",
-        "description": "One member of an organisation and what they can do in Printix."
-      },
-      "PrintixMemberAccessPage": {
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixMemberAccess"
-            },
-            "type": "array",
-            "title": "Data"
-          },
-          "count": {
-            "type": "integer",
-            "title": "Count"
-          },
-          "page": {
-            "type": "integer",
-            "title": "Page"
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size"
-          },
-          "entitled": {
-            "type": "boolean",
-            "title": "Entitled",
-            "description": "Whether the organisation has the Printix app turned on."
-          }
-        },
-        "type": "object",
-        "required": [
-          "data",
-          "count",
-          "page",
-          "size",
-          "entitled"
-        ],
-        "title": "PrintixMemberAccessPage"
-      },
-      "PrintixMemberAccessUpdate": {
-        "properties": {
-          "access": {
-            "$ref": "#/components/schemas/PrintixAccess"
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 10,
-            "title": "Reason"
-          }
-        },
-        "type": "object",
-        "required": [
-          "access",
-          "reason"
-        ],
-        "title": "PrintixMemberAccessUpdate"
-      },
-      "PrintixMemberAdd": {
-        "properties": {
-          "user_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Id"
-          },
-          "email": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "email"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "access": {
-            "$ref": "#/components/schemas/PrintixAccess"
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 10,
-            "title": "Reason"
-          }
-        },
-        "type": "object",
-        "required": [
-          "access",
-          "reason"
-        ],
-        "title": "PrintixMemberAdd",
-        "description": "Add an existing account to the organisation with a Printix access."
-      },
-      "PrintixOfflineAdmission": {
-        "properties": {
-          "client_ref": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Client Ref",
-            "description": "The phone's reference for this queued admission. A retry with the same reference gets the first answer back and is not scanned again."
-          },
-          "value": {
-            "type": "string",
-            "maxLength": 256,
-            "minLength": 1,
-            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
-            "title": "Value",
-            "description": "The scanned barcode value. Control characters are refused."
-          },
-          "scanned_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Scanned At",
-            "description": "When the phone admitted the ticket offline, between 2020-01-01 UTC and a day after the server's time (else 422). Kept between the pairing's creation and the time of the sync."
-          }
-        },
-        "type": "object",
-        "required": [
-          "client_ref",
-          "value",
-          "scanned_at"
-        ],
-        "title": "PrintixOfflineAdmission"
-      },
-      "PrintixOfflineAdmissionResult": {
-        "properties": {
-          "outcome": {
-            "$ref": "#/components/schemas/PrintixScanOutcome"
-          },
-          "printed_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Printed Number",
-            "description": "Set when the value matched a ticket on this event."
-          },
-          "admitted_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admitted At",
-            "description": "For admitted, the time of this admission. For already_admitted, the first one."
-          },
-          "admitted_gate": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admitted Gate",
-            "description": "The gate of the admission named in admitted_at."
-          },
-          "client_ref": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Client Ref"
-          }
-        },
-        "type": "object",
-        "required": [
-          "outcome",
-          "client_ref"
-        ],
-        "title": "PrintixOfflineAdmissionResult"
-      },
-      "PrintixOfflineAnalytics": {
-        "properties": {
-          "synced_late": {
-            "type": "integer",
-            "title": "Synced Late",
-            "description": "Admissions made without a connection and sent to the server later."
-          },
-          "conflicts": {
-            "type": "integer",
-            "title": "Conflicts",
-            "description": "Offline scans the server could not record as an admission: the ticket was already in, void, unknown or the event had closed."
-          },
-          "longest_delay_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Longest Delay Seconds",
-            "description": "The longest wait between an offline admission and its sync."
-          }
-        },
-        "type": "object",
-        "required": [
-          "synced_late",
-          "conflicts"
-        ],
-        "title": "PrintixOfflineAnalytics"
-      },
-      "PrintixOfflineList": {
-        "properties": {
-          "event": {
-            "$ref": "#/components/schemas/PrintixEventPublic"
-          },
-          "generated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Generated At",
-            "description": "When the server built this list. Admissions after it are not in it."
-          },
-          "hash_key": {
-            "type": "string",
-            "title": "Hash Key",
-            "description": "The key for barcode_hash, unique to this pairing. The phone hashes a scanned value (trimmed) with it to look the ticket up offline."
-          },
-          "tickets": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixOfflineTicket"
-            },
-            "type": "array",
-            "title": "Tickets"
-          }
-        },
-        "type": "object",
-        "required": [
-          "event",
-          "generated_at",
-          "hash_key",
-          "tickets"
-        ],
-        "title": "PrintixOfflineList"
-      },
-      "PrintixOfflineSyncRequest": {
-        "properties": {
-          "admissions": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixOfflineAdmission"
-            },
-            "type": "array",
-            "maxItems": 100,
-            "minItems": 1,
-            "title": "Admissions"
-          }
-        },
-        "type": "object",
-        "required": [
-          "admissions"
-        ],
-        "title": "PrintixOfflineSyncRequest"
-      },
-      "PrintixOfflineSyncResult": {
-        "properties": {
-          "results": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixOfflineAdmissionResult"
-            },
-            "type": "array",
-            "title": "Results",
-            "description": "One answer per admission the server handled, in the order sent. Anything other than admitted is a conflict: the person was let in offline, but the server did not record this admission."
-          },
-          "deferred": {
-            "type": "integer",
-            "title": "Deferred",
-            "description": "Admissions at the end of the batch that were not handled, because too many unknown values were sent in the last minute. Keep them and send them again after retry_after_seconds."
-          },
-          "retry_after_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Retry After Seconds"
-          }
-        },
-        "type": "object",
-        "required": [
-          "results",
-          "deferred"
-        ],
-        "title": "PrintixOfflineSyncResult"
-      },
-      "PrintixOfflineTicket": {
-        "properties": {
-          "barcode_hash": {
-            "type": "string",
-            "title": "Barcode Hash",
-            "description": "HMAC-SHA256 of the barcode value with the list's hash_key, hex, cut to 32 characters. The barcode itself is never sent."
-          },
-          "printed_number": {
-            "type": "string",
-            "title": "Printed Number"
-          },
-          "state": {
-            "$ref": "#/components/schemas/PrintixOfflineTicketState"
-          },
-          "admitted_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admitted At",
-            "description": "For admitted, the first admission's time."
-          },
-          "admitted_gate": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admitted Gate",
-            "description": "For admitted, the first admission's gate."
-          }
-        },
-        "type": "object",
-        "required": [
-          "barcode_hash",
-          "printed_number",
-          "state"
-        ],
-        "title": "PrintixOfflineTicket"
-      },
-      "PrintixOfflineTicketState": {
-        "type": "string",
-        "enum": [
-          "valid",
-          "void",
-          "admitted"
-        ],
-        "title": "PrintixOfflineTicketState",
-        "description": "A ticket's state in the offline list: may enter, void, or already in."
-      },
-      "PrintixOfflineUnavailableBody": {
-        "properties": {
-          "detail": {
-            "type": "string",
-            "title": "Detail"
-          },
-          "code": {
-            "type": "string",
-            "const": "offline_not_available",
-            "title": "Code",
-            "description": "Stable code. Offline mode is off for this event; use the live scanner."
-          }
-        },
-        "type": "object",
-        "required": [
-          "detail",
-          "code"
-        ],
-        "title": "PrintixOfflineUnavailableBody",
-        "description": "A 409 that refuses offline mode for an event with weak barcodes."
-      },
-      "PrintixOrgEventCreate": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Name"
-          },
-          "event_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Event Date"
-          },
-          "closes_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Closes At",
-            "description": "When the event closes at the gate. Sent with a timezone."
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "event_date",
-          "closes_at"
-        ],
-        "title": "PrintixOrgEventCreate",
-        "description": "An organiser's new event. The organisation is the caller's, never sent."
-      },
-      "PrintixOrganiserOrganisation": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "can_manage_events": {
-            "type": "boolean",
-            "title": "Can Manage Events",
-            "description": "Holds printix.events.manage: may set up events and read them."
-          },
-          "can_manage_gates": {
-            "type": "boolean",
-            "title": "Can Manage Gates",
-            "description": "Holds printix.gates.manage: may make gate codes and read the summary."
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "can_manage_events",
-          "can_manage_gates"
-        ],
-        "title": "PrintixOrganiserOrganisation",
-        "description": "An organisation the signed-in person may run Printix organiser routes for."
-      },
-      "PrintixPairingCreate": {
-        "properties": {
-          "gate": {
-            "type": "string",
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Gate"
-          },
-          "expires_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expires At",
-            "description": "Defaults to six hours after the event closes. At most a day after close."
-          },
-          "allow_typed_numbers": {
-            "type": "boolean",
-            "title": "Allow Typed Numbers",
-            "description": "Off by default: only an exact barcode admits. On, a typed printed number admits too, under a lower cap (20 a minute).",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "gate"
-        ],
-        "title": "PrintixPairingCreate"
-      },
-      "PrintixPairingCreated": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "gate": {
-            "type": "string",
-            "title": "Gate"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Expires At"
-          },
-          "revoked_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revoked At"
-          },
-          "allow_typed_numbers": {
-            "type": "boolean",
-            "title": "Allow Typed Numbers",
-            "default": false
-          },
-          "secret": {
-            "type": "string",
-            "title": "Secret",
-            "description": "Shown once. Put it in the pairing QR code; it is never returned again."
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "gate",
-          "created_at",
-          "expires_at",
-          "secret"
-        ],
-        "title": "PrintixPairingCreated"
-      },
-      "PrintixPairingPublic": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "gate": {
-            "type": "string",
-            "title": "Gate"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Expires At"
-          },
-          "revoked_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revoked At"
-          },
-          "allow_typed_numbers": {
-            "type": "boolean",
-            "title": "Allow Typed Numbers",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "gate",
-          "created_at",
-          "expires_at"
-        ],
-        "title": "PrintixPairingPublic"
-      },
-      "PrintixRefusalCount": {
-        "properties": {
-          "reason": {
-            "$ref": "#/components/schemas/PrintixRefusalCountPropertiesReasonEnum"
-          },
-          "count": {
-            "type": "integer",
-            "title": "Count"
-          }
-        },
-        "type": "object",
-        "required": [
-          "reason",
-          "count"
-        ],
-        "title": "PrintixRefusalCount"
-      },
-      "PrintixScanItem": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id",
-            "description": "The scan's own id, for listing. Not the barcode."
-          },
-          "scanned_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Scanned At",
-            "description": "When the scan happened at the gate (the phone's time for an offline scan)."
-          },
-          "gate": {
-            "type": "string",
-            "title": "Gate"
-          },
-          "printed_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Printed Number",
-            "description": "Empty when the value matched no ticket. The scanned barcode is never returned."
-          },
-          "outcome": {
-            "$ref": "#/components/schemas/PrintixScanOutcome"
-          },
-          "typed": {
-            "type": "boolean",
-            "title": "Typed",
-            "description": "True when a printed number was typed, not scanned."
-          },
-          "offline": {
-            "type": "boolean",
-            "title": "Offline",
-            "description": "True when the scan was made offline and synced later."
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "scanned_at",
-          "gate",
-          "outcome",
-          "typed",
-          "offline"
-        ],
-        "title": "PrintixScanItem"
-      },
-      "PrintixScanOutcome": {
-        "type": "string",
-        "enum": [
-          "admitted",
-          "already_admitted",
-          "void",
-          "unknown",
-          "event_closed"
-        ],
-        "title": "PrintixScanOutcome",
-        "description": "Stable machine codes returned to the scanner. ``unknown`` covers both a\nvalue that is not on the event and one that is on another event, so a\npairing never learns whether another event's ticket exists."
-      },
-      "PrintixScanPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixScanItem"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "page": {
-            "type": "integer",
-            "title": "Page"
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "total",
-          "page",
-          "size"
-        ],
-        "title": "PrintixScanPage"
-      },
-      "PrintixScanRequest": {
-        "properties": {
-          "value": {
-            "type": "string",
-            "maxLength": 256,
-            "minLength": 1,
-            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
-            "title": "Value",
-            "description": "The barcode value, or a typed printed number. Control characters are refused."
-          }
-        },
-        "type": "object",
-        "required": [
-          "value"
-        ],
-        "title": "PrintixScanRequest"
-      },
-      "PrintixScanResult": {
-        "properties": {
-          "outcome": {
-            "$ref": "#/components/schemas/PrintixScanOutcome"
-          },
-          "printed_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Printed Number",
-            "description": "Set when the value matched a ticket on this event."
-          },
-          "admitted_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admitted At",
-            "description": "For admitted, the time of this admission. For already_admitted, the first one."
-          },
-          "admitted_gate": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admitted Gate",
-            "description": "The gate of the admission named in admitted_at."
-          }
-        },
-        "type": "object",
-        "required": [
-          "outcome"
-        ],
-        "title": "PrintixScanResult"
-      },
-      "PrintixTicketPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/PrintixTicketPublic"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "page": {
-            "type": "integer",
-            "title": "Page"
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "total",
-          "page",
-          "size"
-        ],
-        "title": "PrintixTicketPage"
-      },
-      "PrintixTicketPublic": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "printed_number": {
-            "type": "string",
-            "title": "Printed Number"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PrintixTicketStatus"
-          },
-          "admitted_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admitted At"
-          },
-          "admitted_gate": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Admitted Gate"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "printed_number",
-          "status"
-        ],
-        "title": "PrintixTicketPublic"
-      },
-      "PrintixTicketStatus": {
-        "type": "string",
-        "enum": [
-          "valid",
-          "void"
-        ],
-        "title": "PrintixTicketStatus"
-      },
       "ProbeReport": {
         "properties": {
           "healthy": {
@@ -152325,6 +150851,1523 @@
         ],
         "title": "TicketSummary"
       },
+      "TicketingAccess": {
+        "type": "string",
+        "enum": [
+          "none",
+          "gate_lead",
+          "organiser"
+        ],
+        "title": "TicketingAccess"
+      },
+      "TicketingArrivalBucket": {
+        "properties": {
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At",
+            "description": "Start of a five-minute period, on the Grenada clock (quarter-hour aligned)."
+          },
+          "admitted": {
+            "type": "integer",
+            "title": "Admitted",
+            "description": "People let in during these five minutes."
+          }
+        },
+        "type": "object",
+        "required": [
+          "starts_at",
+          "admitted"
+        ],
+        "title": "TicketingArrivalBucket"
+      },
+      "TicketingBusyPeriod": {
+        "properties": {
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes",
+            "description": "Length of the period: 5 or 15."
+          },
+          "admitted": {
+            "type": "integer",
+            "title": "Admitted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "starts_at",
+          "minutes",
+          "admitted"
+        ],
+        "title": "TicketingBusyPeriod"
+      },
+      "TicketingEventAnalytics": {
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/TicketingEventPublic"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "The clock all buckets follow: America/Grenada."
+          },
+          "issued": {
+            "type": "integer",
+            "title": "Issued"
+          },
+          "void": {
+            "type": "integer",
+            "title": "Void"
+          },
+          "admitted": {
+            "type": "integer",
+            "title": "Admitted"
+          },
+          "not_yet_in": {
+            "type": "integer",
+            "title": "Not Yet In",
+            "description": "Valid tickets not yet admitted."
+          },
+          "no_show_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Show Rate",
+            "description": "Valid tickets never admitted divided by valid tickets, 0 to 1. While the event is open it is the share not in yet. Empty when there are no valid tickets."
+          },
+          "first_admission_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Admission At"
+          },
+          "last_admission_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Admission At"
+          },
+          "admitted_last_10_minutes": {
+            "type": "integer",
+            "title": "Admitted Last 10 Minutes"
+          },
+          "entry_rate_per_minute": {
+            "type": "number",
+            "title": "Entry Rate Per Minute",
+            "description": "Admissions in the last ten minutes divided by ten."
+          },
+          "arrivals": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingArrivalBucket"
+            },
+            "type": "array",
+            "title": "Arrivals",
+            "description": "Admissions per five minutes from the first admission, empty periods included, at most the latest 288 (24 hours)."
+          },
+          "busiest_5_minutes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketingBusyPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "busiest_15_minutes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketingBusyPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gates": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingGateAnalytics"
+            },
+            "type": "array",
+            "title": "Gates"
+          },
+          "refusals": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingRefusalCount"
+            },
+            "type": "array",
+            "title": "Refusals"
+          },
+          "offline": {
+            "$ref": "#/components/schemas/TicketingOfflineAnalytics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event",
+          "generated_at",
+          "timezone",
+          "issued",
+          "void",
+          "admitted",
+          "not_yet_in",
+          "admitted_last_10_minutes",
+          "entry_rate_per_minute",
+          "arrivals",
+          "gates",
+          "refusals",
+          "offline"
+        ],
+        "title": "TicketingEventAnalytics"
+      },
+      "TicketingEventCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "event_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Event Date"
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Closes At",
+            "description": "When the event closes at the gate. Sent with a timezone."
+          },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id",
+            "description": "The organisation that owns the event. Omit it for an event only administrators see; organisers see an event once it has their organisation."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "event_date",
+          "closes_at"
+        ],
+        "title": "TicketingEventCreate"
+      },
+      "TicketingEventOrganisationUpdate": {
+        "properties": {
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id",
+            "description": "The owning organisation, or null to take the event away from every organisation."
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id"
+        ],
+        "title": "TicketingEventOrganisationUpdate"
+      },
+      "TicketingEventPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingEventPublic"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size"
+        ],
+        "title": "TicketingEventPage"
+      },
+      "TicketingEventPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "event_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Event Date"
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Closes At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketingEventStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "event_date",
+          "closes_at",
+          "status",
+          "created_at"
+        ],
+        "title": "TicketingEventPublic"
+      },
+      "TicketingEventStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "closed"
+        ],
+        "title": "TicketingEventStatus"
+      },
+      "TicketingEventSummary": {
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/TicketingEventPublic"
+          },
+          "issued": {
+            "type": "integer",
+            "title": "Issued",
+            "description": "Valid and void tickets imported."
+          },
+          "void": {
+            "type": "integer",
+            "title": "Void"
+          },
+          "admitted": {
+            "type": "integer",
+            "title": "Admitted"
+          },
+          "not_yet_in": {
+            "type": "integer",
+            "title": "Not Yet In",
+            "description": "Valid tickets not yet admitted."
+          },
+          "duplicates_refused": {
+            "type": "integer",
+            "title": "Duplicates Refused",
+            "description": "Live scans of an already admitted ticket, refused."
+          },
+          "offline_conflicts": {
+            "type": "integer",
+            "title": "Offline Conflicts",
+            "description": "Offline admissions that the server could not record when the phone synced: the ticket was already admitted elsewhere, void, unknown or the event had closed. The person was let in at the gate.",
+            "default": 0
+          },
+          "admitted_by_gate": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingGateCount"
+            },
+            "type": "array",
+            "title": "Admitted By Gate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event",
+          "issued",
+          "void",
+          "admitted",
+          "not_yet_in",
+          "duplicates_refused",
+          "admitted_by_gate"
+        ],
+        "title": "TicketingEventSummary"
+      },
+      "TicketingGateAnalytics": {
+        "properties": {
+          "gate": {
+            "type": "string",
+            "title": "Gate"
+          },
+          "admitted": {
+            "type": "integer",
+            "title": "Admitted"
+          },
+          "refused": {
+            "type": "integer",
+            "title": "Refused",
+            "description": "Scans that did not admit anyone."
+          },
+          "scans": {
+            "type": "integer",
+            "title": "Scans",
+            "description": "Admitted plus refused."
+          },
+          "typed_scans": {
+            "type": "integer",
+            "title": "Typed Scans",
+            "description": "Scans made by typing a printed number."
+          },
+          "typed_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Typed Share",
+            "description": "Typed scans divided by scans, 0 to 1. Empty when the gate has no scans."
+          },
+          "admitted_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted Share",
+            "description": "This gate's share of everyone let in, 0 to 1. Empty when nobody is in."
+          },
+          "last_scan_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scan At",
+            "description": "The most recent scan of any phone at this gate."
+          },
+          "phones": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingGatePhone"
+            },
+            "type": "array",
+            "title": "Phones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gate",
+          "admitted",
+          "refused",
+          "scans",
+          "typed_scans",
+          "phones"
+        ],
+        "title": "TicketingGateAnalytics"
+      },
+      "TicketingGateCount": {
+        "properties": {
+          "gate": {
+            "type": "string",
+            "title": "Gate"
+          },
+          "admitted": {
+            "type": "integer",
+            "title": "Admitted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gate",
+          "admitted"
+        ],
+        "title": "TicketingGateCount"
+      },
+      "TicketingGatePhone": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The gate code (pairing) this phone scans with."
+          },
+          "last_scan_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scan At",
+            "description": "When this phone last scanned at the gate (the phone's own time for a scan made offline). Empty if it has never scanned."
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "True while its gate code is neither cancelled nor past its expiry."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "active"
+        ],
+        "title": "TicketingGatePhone"
+      },
+      "TicketingImportIssue": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line",
+            "description": "Line of the uploaded file (the header is line 1)."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "message"
+        ],
+        "title": "TicketingImportIssue"
+      },
+      "TicketingImportReport": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          },
+          "applied": {
+            "type": "boolean",
+            "title": "Applied",
+            "description": "True only when every row was written. A file with any error writes nothing."
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows",
+            "description": "Data rows read from the file, blank lines excluded."
+          },
+          "to_add": {
+            "type": "integer",
+            "title": "To Add",
+            "description": "Rows that a clean apply would write."
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingImportIssue"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "errors_truncated": {
+            "type": "boolean",
+            "title": "Errors Truncated",
+            "description": "True when more than 100 problems were found."
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Checks that do not block the import but need the operator's attention."
+          },
+          "short_barcodes": {
+            "type": "integer",
+            "title": "Short Barcodes",
+            "description": "Tickets on the event once this file is in (tickets already there plus this file's rows) whose barcode is shorter than 12 characters. Offline scanning stays off for the event while this is above zero.",
+            "default": 0
+          },
+          "barcode_equals_number": {
+            "type": "integer",
+            "title": "Barcode Equals Number",
+            "description": "Tickets on the event once this file is in (tickets already there plus this file's rows) whose barcode equals their printed number, including barcodes defaulted from the number. Offline scanning stays off for the event while this is above zero.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "dry_run",
+          "applied",
+          "rows",
+          "to_add",
+          "errors",
+          "errors_truncated",
+          "warnings"
+        ],
+        "title": "TicketingImportReport"
+      },
+      "TicketingMemberAccess": {
+        "properties": {
+          "membership_id": {
+            "type": "string",
+            "title": "Membership Id"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MembershipRole"
+          },
+          "access": {
+            "$ref": "#/components/schemas/TicketingAccess",
+            "description": "The Printix bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Printix permission through their role and show none here; see full_access."
+          },
+          "full_access": {
+            "type": "boolean",
+            "title": "Full Access",
+            "description": "True for owners and admins, who need no Printix bundle."
+          },
+          "can_sign_in": {
+            "type": "boolean",
+            "title": "Can Sign In",
+            "description": "True when the account may sign in to the Printix app now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "membership_id",
+          "user_id",
+          "email",
+          "full_name",
+          "role",
+          "access",
+          "full_access",
+          "can_sign_in"
+        ],
+        "title": "TicketingMemberAccess",
+        "description": "One member of an organisation and what they can do in Printix."
+      },
+      "TicketingMemberAccessPage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingMemberAccess"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "entitled": {
+            "type": "boolean",
+            "title": "Entitled",
+            "description": "Whether the organisation has the Printix app turned on."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count",
+          "page",
+          "size",
+          "entitled"
+        ],
+        "title": "TicketingMemberAccessPage"
+      },
+      "TicketingMemberAccessUpdate": {
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/TicketingAccess"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access",
+          "reason"
+        ],
+        "title": "TicketingMemberAccessUpdate"
+      },
+      "TicketingMemberAdd": {
+        "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "email"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "access": {
+            "$ref": "#/components/schemas/TicketingAccess"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 10,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access",
+          "reason"
+        ],
+        "title": "TicketingMemberAdd",
+        "description": "Add an existing account to the organisation with a Printix access."
+      },
+      "TicketingOfflineAdmission": {
+        "properties": {
+          "client_ref": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Ref",
+            "description": "The phone's reference for this queued admission. A retry with the same reference gets the first answer back and is not scanned again."
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Value",
+            "description": "The scanned barcode value. Control characters are refused."
+          },
+          "scanned_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scanned At",
+            "description": "When the phone admitted the ticket offline, between 2020-01-01 UTC and a day after the server's time (else 422). Kept between the pairing's creation and the time of the sync."
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_ref",
+          "value",
+          "scanned_at"
+        ],
+        "title": "TicketingOfflineAdmission"
+      },
+      "TicketingOfflineAdmissionResult": {
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/TicketingScanOutcome"
+          },
+          "printed_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Number",
+            "description": "Set when the value matched a ticket on this event."
+          },
+          "admitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted At",
+            "description": "For admitted, the time of this admission. For already_admitted, the first one."
+          },
+          "admitted_gate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted Gate",
+            "description": "The gate of the admission named in admitted_at."
+          },
+          "client_ref": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Ref"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "client_ref"
+        ],
+        "title": "TicketingOfflineAdmissionResult"
+      },
+      "TicketingOfflineAnalytics": {
+        "properties": {
+          "synced_late": {
+            "type": "integer",
+            "title": "Synced Late",
+            "description": "Admissions made without a connection and sent to the server later."
+          },
+          "conflicts": {
+            "type": "integer",
+            "title": "Conflicts",
+            "description": "Offline scans the server could not record as an admission: the ticket was already in, void, unknown or the event had closed."
+          },
+          "longest_delay_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longest Delay Seconds",
+            "description": "The longest wait between an offline admission and its sync."
+          }
+        },
+        "type": "object",
+        "required": [
+          "synced_late",
+          "conflicts"
+        ],
+        "title": "TicketingOfflineAnalytics"
+      },
+      "TicketingOfflineList": {
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/TicketingEventPublic"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At",
+            "description": "When the server built this list. Admissions after it are not in it."
+          },
+          "hash_key": {
+            "type": "string",
+            "title": "Hash Key",
+            "description": "The key for barcode_hash, unique to this pairing. The phone hashes a scanned value (trimmed) with it to look the ticket up offline."
+          },
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingOfflineTicket"
+            },
+            "type": "array",
+            "title": "Tickets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event",
+          "generated_at",
+          "hash_key",
+          "tickets"
+        ],
+        "title": "TicketingOfflineList"
+      },
+      "TicketingOfflineSyncRequest": {
+        "properties": {
+          "admissions": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingOfflineAdmission"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Admissions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "admissions"
+        ],
+        "title": "TicketingOfflineSyncRequest"
+      },
+      "TicketingOfflineSyncResult": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingOfflineAdmissionResult"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "One answer per admission the server handled, in the order sent. Anything other than admitted is a conflict: the person was let in offline, but the server did not record this admission."
+          },
+          "deferred": {
+            "type": "integer",
+            "title": "Deferred",
+            "description": "Admissions at the end of the batch that were not handled, because too many unknown values were sent in the last minute. Keep them and send them again after retry_after_seconds."
+          },
+          "retry_after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "results",
+          "deferred"
+        ],
+        "title": "TicketingOfflineSyncResult"
+      },
+      "TicketingOfflineTicket": {
+        "properties": {
+          "barcode_hash": {
+            "type": "string",
+            "title": "Barcode Hash",
+            "description": "HMAC-SHA256 of the barcode value with the list's hash_key, hex, cut to 32 characters. The barcode itself is never sent."
+          },
+          "printed_number": {
+            "type": "string",
+            "title": "Printed Number"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TicketingOfflineTicketState"
+          },
+          "admitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted At",
+            "description": "For admitted, the first admission's time."
+          },
+          "admitted_gate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted Gate",
+            "description": "For admitted, the first admission's gate."
+          }
+        },
+        "type": "object",
+        "required": [
+          "barcode_hash",
+          "printed_number",
+          "state"
+        ],
+        "title": "TicketingOfflineTicket"
+      },
+      "TicketingOfflineTicketState": {
+        "type": "string",
+        "enum": [
+          "valid",
+          "void",
+          "admitted"
+        ],
+        "title": "TicketingOfflineTicketState",
+        "description": "A ticket's state in the offline list: may enter, void, or already in."
+      },
+      "TicketingOfflineUnavailableBody": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "code": {
+            "type": "string",
+            "const": "offline_not_available",
+            "title": "Code",
+            "description": "Stable code. Offline mode is off for this event; use the live scanner."
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "code"
+        ],
+        "title": "TicketingOfflineUnavailableBody",
+        "description": "A 409 that refuses offline mode for an event with weak barcodes."
+      },
+      "TicketingOrgEventCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "event_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Event Date"
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Closes At",
+            "description": "When the event closes at the gate. Sent with a timezone."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "event_date",
+          "closes_at"
+        ],
+        "title": "TicketingOrgEventCreate",
+        "description": "An organiser's new event. The organisation is the caller's, never sent."
+      },
+      "TicketingOrganiserOrganisation": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "can_manage_events": {
+            "type": "boolean",
+            "title": "Can Manage Events",
+            "description": "Holds ticketing.events.manage: may set up events and read them."
+          },
+          "can_manage_gates": {
+            "type": "boolean",
+            "title": "Can Manage Gates",
+            "description": "Holds ticketing.gates.manage: may make gate codes and read the summary."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "can_manage_events",
+          "can_manage_gates"
+        ],
+        "title": "TicketingOrganiserOrganisation",
+        "description": "An organisation the signed-in person may run Printix organiser routes for."
+      },
+      "TicketingPairingCreate": {
+        "properties": {
+          "gate": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Gate"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "Defaults to six hours after the event closes. At most a day after close."
+          },
+          "allow_typed_numbers": {
+            "type": "boolean",
+            "title": "Allow Typed Numbers",
+            "description": "Off by default: only an exact barcode admits. On, a typed printed number admits too, under a lower cap (20 a minute).",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "gate"
+        ],
+        "title": "TicketingPairingCreate"
+      },
+      "TicketingPairingCreated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "gate": {
+            "type": "string",
+            "title": "Gate"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "allow_typed_numbers": {
+            "type": "boolean",
+            "title": "Allow Typed Numbers",
+            "default": false
+          },
+          "secret": {
+            "type": "string",
+            "title": "Secret",
+            "description": "Shown once. Put it in the pairing QR code; it is never returned again."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "gate",
+          "created_at",
+          "expires_at",
+          "secret"
+        ],
+        "title": "TicketingPairingCreated"
+      },
+      "TicketingPairingPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "gate": {
+            "type": "string",
+            "title": "Gate"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "allow_typed_numbers": {
+            "type": "boolean",
+            "title": "Allow Typed Numbers",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "gate",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "TicketingPairingPublic"
+      },
+      "TicketingRefusalCount": {
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/TicketingRefusalCountPropertiesReasonEnum"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "count"
+        ],
+        "title": "TicketingRefusalCount"
+      },
+      "TicketingScanItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "The scan's own id, for listing. Not the barcode."
+          },
+          "scanned_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scanned At",
+            "description": "When the scan happened at the gate (the phone's time for an offline scan)."
+          },
+          "gate": {
+            "type": "string",
+            "title": "Gate"
+          },
+          "printed_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Number",
+            "description": "Empty when the value matched no ticket. The scanned barcode is never returned."
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/TicketingScanOutcome"
+          },
+          "typed": {
+            "type": "boolean",
+            "title": "Typed",
+            "description": "True when a printed number was typed, not scanned."
+          },
+          "offline": {
+            "type": "boolean",
+            "title": "Offline",
+            "description": "True when the scan was made offline and synced later."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "scanned_at",
+          "gate",
+          "outcome",
+          "typed",
+          "offline"
+        ],
+        "title": "TicketingScanItem"
+      },
+      "TicketingScanOutcome": {
+        "type": "string",
+        "enum": [
+          "admitted",
+          "already_admitted",
+          "void",
+          "unknown",
+          "event_closed"
+        ],
+        "title": "TicketingScanOutcome",
+        "description": "Stable machine codes returned to the scanner. ``unknown`` covers both a\nvalue that is not on the event and one that is on another event, so a\npairing never learns whether another event's ticket exists."
+      },
+      "TicketingScanPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingScanItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size"
+        ],
+        "title": "TicketingScanPage"
+      },
+      "TicketingScanRequest": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Value",
+            "description": "The barcode value, or a typed printed number. Control characters are refused."
+          }
+        },
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "title": "TicketingScanRequest"
+      },
+      "TicketingScanResult": {
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/TicketingScanOutcome"
+          },
+          "printed_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Number",
+            "description": "Set when the value matched a ticket on this event."
+          },
+          "admitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted At",
+            "description": "For admitted, the time of this admission. For already_admitted, the first one."
+          },
+          "admitted_gate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted Gate",
+            "description": "The gate of the admission named in admitted_at."
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome"
+        ],
+        "title": "TicketingScanResult"
+      },
+      "TicketingTicketPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TicketingTicketPublic"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size"
+        ],
+        "title": "TicketingTicketPage"
+      },
+      "TicketingTicketPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "printed_number": {
+            "type": "string",
+            "title": "Printed Number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketingTicketStatus"
+          },
+          "admitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted At"
+          },
+          "admitted_gate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admitted Gate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "printed_number",
+          "status"
+        ],
+        "title": "TicketingTicketPublic"
+      },
+      "TicketingTicketStatus": {
+        "type": "string",
+        "enum": [
+          "valid",
+          "void"
+        ],
+        "title": "TicketingTicketStatus"
+      },
       "TideEvent": {
         "properties": {
           "event_type": {
@@ -159595,16 +159638,6 @@
           "last_quarter"
         ]
       },
-      "PrintixRefusalCountPropertiesReasonEnum": {
-        "type": "string",
-        "enum": [
-          "already_admitted",
-          "void",
-          "unknown",
-          "event_closed"
-        ],
-        "description": "unknown also covers a barcode from another event and a typed number that is switched off for the gate: the scanner never tells them apart."
-      },
       "ProfilePublicPropertiesConnectionStateEnum": {
         "type": "string",
         "enum": [
@@ -159810,6 +159843,16 @@
           "group"
         ]
       },
+      "TicketingRefusalCountPropertiesReasonEnum": {
+        "type": "string",
+        "enum": [
+          "already_admitted",
+          "void",
+          "unknown",
+          "event_closed"
+        ],
+        "description": "unknown also covers a barcode from another event and a typed number that is switched off for the gate: the scanner never tells them apart."
+      },
       "TideEventPropertiesEventTypeEnum": {
         "type": "string",
         "enum": [
@@ -159941,14 +159984,21 @@
         "type": "string",
         "format": "binary"
       },
+      "ClientErrorApp": {
+        "description": "Phone apps that report client errors: the old and the new scanner name (#2851).",
+        "enum": [
+          "printix",
+          "events-scanner"
+        ],
+        "title": "ClientErrorApp",
+        "type": "string"
+      },
       "ClientErrorReport": {
         "additionalProperties": false,
         "description": "One error a phone app caught, sent once per coalesced group (ADR-0037).\n\nUnknown fields are refused. ``occurred_at`` is checked against the clock in\nthe service (within the last 24 hours, not in the future).",
         "properties": {
           "app": {
-            "const": "printix",
-            "title": "App",
-            "type": "string"
+            "$ref": "#/components/schemas/ClientErrorApp"
           },
           "area": {
             "maxLength": 40,
@@ -160035,7 +160085,7 @@
         "type": "http",
         "scheme": "bearer"
       },
-      "PrintixPairing": {
+      "TicketingPairing": {
         "type": "apiKey",
         "description": "The pairing secret from the pairing QR code: `Bearer <secret>`.",
         "in": "header",
@@ -160057,19 +160107,19 @@
       "description": "Operations log: named logbooks, categories, time-stamped entries and comments for an organisation (opslog entitlement, organisation-bound keys)."
     },
     {
-      "name": "printix-me",
+      "name": "ticketing-me",
       "description": "Printix self service: the organisations the signed-in organiser may run Printix for (printix app session)."
     },
     {
-      "name": "printix-org",
+      "name": "ticketing-org",
       "description": "Printix organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session)."
     },
     {
-      "name": "printix-admin",
+      "name": "ticketing-admin",
       "description": "Printix ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in)."
     },
     {
-      "name": "printix-scanner",
+      "name": "ticketing-scanner",
       "description": "Printix gate scanner: admit a scanned ticket and read the live count, authenticated by a gate pairing secret."
     },
     {

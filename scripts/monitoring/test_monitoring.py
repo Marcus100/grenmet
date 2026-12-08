@@ -2,7 +2,7 @@ from datetime import datetime, timezone, timedelta
 import json
 import os
 import unittest
-from probe import CATALOGUE, check, request_headers, transition
+from probe import CATALOGUE, check, check_scan_api, request_headers, transition
 from report import build_reports
 from journal import compact
 from incidents import reconcile
@@ -10,7 +10,7 @@ from alert_test import exercise
 import betterstack
 import io
 import urllib.error
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 
 class MonitoringTests(unittest.TestCase):
@@ -80,6 +80,33 @@ class MonitoringTests(unittest.TestCase):
             self.assertTrue(entry["origin"].startswith("https://"))
             self.assertNotEqual(entry["deployment"], "pending")
 
+    def test_scan_api_probe_is_up_only_on_a_401_for_an_unknown_pairing(self):
+        api = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}["api"]
+
+        def answer(code):
+            opener = Mock()
+            opener.open.side_effect = urllib.error.HTTPError(
+                "u", code, "m", {}, io.BytesIO(b"")
+            )
+            return check_scan_api(api, "production", opener), opener
+
+        up, opener = answer(401)
+        self.assertEqual((up["status"], up["app"]), ("up", "printix-scan-api"))
+        sent = opener.open.call_args.args[0]
+        self.assertTrue(sent.full_url.endswith("/api/v1/printix/public/summary"))
+        self.assertTrue(sent.get_header("Authorization").startswith("Bearer "))
+        # Long enough to pass the API's length check, so the database lookup runs.
+        self.assertGreaterEqual(len(sent.get_header("Authorization")) - 7, 43)
+        for code in (404, 429, 500, 503):
+            self.assertEqual(answer(code)[0]["status"], "down")
+        ok = MagicMock()
+        ok.open.return_value.__enter__.return_value.status = 200
+        self.assertEqual(check_scan_api(api, "production", ok)["status"], "down")
+        dead = Mock()
+        dead.open.side_effect = OSError
+        self.assertEqual(check_scan_api(api, "production", dead)["status"], "down")
+        self.assertEqual(check_scan_api(api, "development")["status"], "pending")
+
     def test_staging_edge_credential_only_reaches_staging_web_hosts(self):
         services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}
         with patch.dict(os.environ, {"STAGING_PROBE_CREDENTIALS": "probe:secret"}):
@@ -102,6 +129,83 @@ class MonitoringTests(unittest.TestCase):
         sent = opener.open.call_args.args[0]
         self.assertTrue(sent.get_header("Authorization").startswith("Basic "))
 
+    def _live(self, app):
+        services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}
+        live = json.loads(json.dumps(services[app]))
+        live["environments"]["production"]["deployment"] = "unverified"
+        return live
+
+    def _redirected(self, location):
+        opener = Mock()
+        opener.open.side_effect = urllib.error.HTTPError(
+            "https://admin.barrels.gd/api/health",
+            302,
+            "Found",
+            {"Location": location},
+            None,
+        )
+        return opener
+
+    def test_access_token_reaches_only_hosts_behind_cloudflare_access(self):
+        token = {
+            "PROBE_ACCESS_CLIENT_ID": "id.access",
+            "PROBE_ACCESS_CLIENT_SECRET": "s",
+        }
+        with patch.dict(os.environ, token):
+            sent = request_headers(self._live("admin"), "production")
+            self.assertEqual(sent["CF-Access-Client-Id"], "id.access")
+            self.assertEqual(sent["CF-Access-Client-Secret"], "s")
+            for app, environment in (
+                ("admin", "staging"),
+                ("auth", "production"),
+                ("api", "production"),
+            ):
+                service = self._live(app)
+                headers = request_headers(service, environment)
+                self.assertNotIn("CF-Access-Client-Id", headers)
+                self.assertNotIn("CF-Access-Client-Secret", headers)
+        with patch.dict(
+            os.environ,
+            {"PROBE_ACCESS_CLIENT_ID": "id.access", "PROBE_ACCESS_CLIENT_SECRET": ""},
+        ):
+            self.assertNotIn(
+                "CF-Access-Client-Id",
+                request_headers(self._live("admin"), "production"),
+            )
+
+    def test_access_login_redirect_is_access_gated_without_a_token(self):
+        login = "https://broad-fire-5917.cloudflareaccess.com/cdn-cgi/access/login/admin.barrels.gd"
+        empty = {"PROBE_ACCESS_CLIENT_ID": "", "PROBE_ACCESS_CLIENT_SECRET": ""}
+        with patch.dict(os.environ, empty):
+            gated = check(self._live("admin"), "production", self._redirected(login))
+            self.assertEqual(
+                (gated["status"], gated["httpStatus"]), ("access-gated", 302)
+            )
+            # A redirect anywhere else is still down.
+            elsewhere = check(
+                self._live("admin"),
+                "production",
+                self._redirected("https://cloudflareaccess.com.evil.example/x"),
+            )
+            self.assertEqual(elsewhere["status"], "down")
+            # Another Access team's login is not ours: down.
+            other_team = check(
+                self._live("admin"),
+                "production",
+                self._redirected("https://someone.cloudflareaccess.com/x"),
+            )
+            self.assertEqual(other_team["status"], "down")
+            # An app that should be public is down if it starts asking for Access.
+            public = check(self._live("auth"), "production", self._redirected(login))
+            self.assertEqual(public["status"], "down")
+        # With a token, a redirect to the login means the token was refused: down.
+        with patch.dict(
+            os.environ,
+            {"PROBE_ACCESS_CLIENT_ID": "id.access", "PROBE_ACCESS_CLIENT_SECRET": "s"},
+        ):
+            refused = check(self._live("admin"), "production", self._redirected(login))
+            self.assertEqual(refused["status"], "down")
+
     def test_staging_edge_credential_never_reaches_a_pages_host(self):
         # Shop Keeper and Salesbus have staging hosts on Cloudflare Pages, which
         # the staging Traefik does not serve and which ask for no credential.
@@ -121,6 +225,31 @@ class MonitoringTests(unittest.TestCase):
         sent = opener.open.call_args.args[0]
         self.assertEqual(sent.full_url, "https://shopkeeper.staging.barrels.gd/")
         self.assertIsNone(sent.get_header("Authorization"))
+
+    def test_staging_edge_credential_follows_the_platform_for_every_service(self):
+        # A wrong `platform` on any entry would send the credential to a public
+        # host or withhold it from the staging Traefik, so every service with a
+        # staging host is checked, not only the newest apps.
+        services = json.loads(CATALOGUE.read_text())["services"]
+        known = {"digitalocean", "cloudflare-pages", "vercel", "external"}
+        checked = 0
+        with patch.dict(os.environ, {"STAGING_PROBE_CREDENTIALS": "probe:secret"}):
+            for service in services:
+                self.assertIn(service["platform"], known, service["id"])
+                if not service["environments"]["staging"]["origin"]:
+                    continue
+                checked += 1
+                sent = "Authorization" in request_headers(service, "staging")
+                expected = (
+                    service["platform"] == "digitalocean" and service["id"] != "api"
+                )
+                self.assertEqual(sent, expected, service["id"])
+                self.assertNotIn(
+                    "Authorization",
+                    request_headers(service, "production"),
+                    service["id"],
+                )
+        self.assertGreater(checked, 10)
 
     def test_pages_apps_that_are_not_live_are_listed_and_never_requested(self):
         services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}

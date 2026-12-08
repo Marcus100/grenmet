@@ -189,10 +189,10 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    command: arq src.worker.nhc.NhcWorkerSettings
+    command: arq src.wxwatch.nhc_worker.NhcWorkerSettings
     # Staging cold startup reached its first heartbeat after 167 seconds.
     healthcheck:
-      test: ["CMD", "arq", "--check", "src.worker.nhc.NhcWorkerSettings"]
+      test: ["CMD", "arq", "--check", "src.wxwatch.nhc_worker.NhcWorkerSettings"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -377,9 +377,9 @@ services:
       - "traefik.http.routers.traefik-dashboard.service=api@internal"
       - "traefik.http.routers.traefik-dashboard.middlewares=dashboard-auth"
       - "traefik.http.middlewares.dashboard-auth.basicauth.users=${USERNAME}:${HASHED_PASSWORD}"
-      # Global security headers. HSTS starts at 30 days (raise once proven);
+      # Global security headers. HSTS is one year (#2348);
       # SAMEORIGIN (not DENY) so apps can iframe their own pages (print previews).
-      - "traefik.http.middlewares.secure-headers.headers.stsSeconds=2592000"
+      - "traefik.http.middlewares.secure-headers.headers.stsSeconds=31536000"
       - "traefik.http.middlewares.secure-headers.headers.stsIncludeSubdomains=true"
       - "traefik.http.middlewares.secure-headers.headers.contentTypeNosniff=true"
       - "traefik.http.middlewares.secure-headers.headers.customFrameOptionsValue=SAMEORIGIN"

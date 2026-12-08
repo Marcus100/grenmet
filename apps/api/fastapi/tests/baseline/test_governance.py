@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from src.audit.models import SetupAudit
 from src.auth import access
 from src.auth import service as auth_service
 from src.auth.models import (
@@ -20,12 +21,7 @@ from src.auth.permissions import seed_permissions_and_roles_async
 from src.auth.schemas import UserRoleAssignmentCreate
 from src.baseline import organisation
 from src.baseline import service as baseline_service
-from src.baseline.models import (
-    AccessReview,
-    ApprovalPolicy,
-    BaselineAudit,
-    OrganisationPosition,
-)
+from src.baseline.models import AccessReview, ApprovalPolicy, OrganisationPosition
 from src.baseline.schemas import PolicyInput
 from src.exceptions import AppException
 from src.hr.models import Department
@@ -343,7 +339,7 @@ async def test_policy_update_audits_the_policy_key(db_async):
     assert policy.require_distinct_approvers is False
     audit = (
         await db_async.execute(
-            select(BaselineAudit).where(BaselineAudit.action == "approval.policy")
+            select(SetupAudit).where(SetupAudit.action == "approval.policy")
         )
     ).scalar_one()
     assert audit.details["key"] == "hr:gms:LEAVE_REQUEST"

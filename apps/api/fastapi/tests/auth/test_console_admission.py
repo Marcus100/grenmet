@@ -246,7 +246,7 @@ async def test_other_apps_admit_as_before(db_async: AsyncSession) -> None:
             assert await app.admits(session=db_async, user=plain)
     # The console key opens the console and nothing else.
     holder = await person(db_async, role="console-admin")
-    for key in ("events", "cms", "printix", "bookings", "account"):
+    for key in ("events", "cms", "ticketing", "bookings", "account"):
         assert not await is_eligible_for_app(session=db_async, user=holder, app_key=key)
 
 
@@ -631,9 +631,9 @@ async def test_the_app_list_and_join_follow_the_flag(
     holder = await person(db_async, role="console-staff")
     secret = await account_session(db_async, holder)
 
+    # Not admitted yet: the console is left off the list (owner, 7 Dec 2026).
     listed = await _list_apps(async_client, secret)
-    assert listed["barrels-admin"]["joined"] is False
-    assert listed["barrels-admin"]["can_join"] is False
+    assert "barrels-admin" not in listed
     assert (await _join(async_client, secret)).status_code == 403
 
     await flag_on(db_async)
@@ -652,7 +652,7 @@ async def test_the_app_list_never_shows_a_plain_person_the_console_as_joined(
     plain = await person(db_async)
     secret = await account_session(db_async, plain)
     listed = await _list_apps(async_client, secret)
-    assert listed["barrels-admin"]["joined"] is False
+    assert "barrels-admin" not in listed
     refused = await _join(async_client, secret)
     assert refused.status_code == 403
     assert "Barrels staff only" in refused.text
@@ -677,7 +677,7 @@ async def test_a_console_holder_gets_no_other_app(
     cms = await start(async_client, secret, state, base="/api/v1/auth/apps/cms")
     assert cms.status_code == 403
     listed = await _list_apps(async_client, secret)
-    for key in ("events", "cms", "printix"):
+    for key in ("events", "cms", "ticketing"):
         if key in listed:
             assert listed[key]["joined"] is False, key
 

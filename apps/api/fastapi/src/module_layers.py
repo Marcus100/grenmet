@@ -1,0 +1,92 @@
+"""Which layer each package under ``src/`` belongs to (ADR-0077).
+
+Three layers, each allowed to import only from the layers below it:
+
+1. **Kernel**: the shared plumbing in ``src/*.py`` and ``src/utils`` (database,
+   orm, pagination, rate limits, email transport, outbox, request context). It
+   imports no module.
+2. **Platform modules**: the fundamentals every product builds on. They may use
+   the kernel and other platform modules, never a product module.
+3. **Product modules**: one business capability each. They may use the kernel
+   and the platform, never another product module. Two products that must
+   react to each other use the outbox, or a hook that a platform module defines
+   and the product registers.
+
+The composition roots (``main.py``, ``domains.py``, ``database.py``) wire every
+module into the app and may import anything.
+
+Plain data only: this file imports nothing, so anything can read it.
+``tests/test_module_boundaries.py`` enforces the rules and fails when a package
+is missing from both sets below.
+"""
+
+from __future__ import annotations
+
+# Kernel files allowed to import any module because they assemble the app.
+COMPOSITION_ROOTS: frozenset[str] = frozenset({"main.py", "domains.py", "database.py"})
+
+# Kernel packages (directories under src/ that are plumbing, not modules).
+KERNEL_PACKAGES: frozenset[str] = frozenset({"utils"})
+
+# Fundamentals any product may use. Keep this list short: a module belongs here
+# only when several unrelated products need it and it knows no product.
+PLATFORM_MODULES: frozenset[str] = frozenset(
+    {
+        "audit",
+        "auth",
+        "baseline",
+        "billing",
+        "cases",
+        "commerce",
+        "contact_forms",
+        "contacts",
+        "content_distribution",
+        "environmental",
+        "feature_flags",
+        "feedback",
+        "flights",
+        "monitoring",
+        "notifications",
+        "organisations",
+        "payments",
+        "profile_images",
+        "push",
+        "rewards",
+        "staff",
+        "storage",
+        "subscriptions",
+        "webhooks",
+        "webhooks_out",
+        "worker",
+    }
+)
+
+# One business capability each; never import one another.
+PRODUCT_MODULES: frozenset[str] = frozenset(
+    {
+        "almanac",
+        "bookings",
+        "cap",
+        "eregister",
+        "events",
+        "hr",
+        "incidents",
+        "janitorial",
+        "models_guidance",
+        "opslog",
+        "stores",
+        "ticketing",
+        "transport",
+        "wxproducts",
+        "wxwatch",
+    }
+)
+
+# Imports that are never allowed, whatever the layers say, with no allowlist.
+# HR and the staff directory never read safety cases or incidents: ICAO Annex 19
+# protects safety reports from being used against the people who file them
+# (ADR-0079 decision 9, #2889).
+NEVER_IMPORTS: dict[str, frozenset[str]] = {
+    "hr": frozenset({"cases", "incidents"}),
+    "staff": frozenset({"cases", "incidents"}),
+}

@@ -134,7 +134,7 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
   },
   "shop-keeper": {
     audiences: ["business"],
-    install: "open",
+    install: "pwa",
     publisher: "barrels",
     category: "commerce",
     name: "Shop Keeper",
@@ -142,7 +142,7 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
   },
   salesbus: {
     audiences: ["business"],
-    install: "open",
+    install: "pwa",
     publisher: "barrels",
     category: "commerce",
     name: "Salesbus",

@@ -1,0 +1,43 @@
+{
+  "kernel imports a module": [
+    "config.py -> auth",
+    "dependencies.py -> audit",
+    "dependencies.py -> auth",
+    "email.py -> auth",
+    "rate_limit.py -> worker",
+    "record_links.py -> organisations",
+    "rls_audit.py -> audit",
+    "startup_secrets.py -> auth",
+    "utils/router.py -> auth"
+  ],
+  "platform modules import each other": [
+    "audit <-> auth",
+    "auth <-> baseline",
+    "auth <-> contacts",
+    "auth <-> feature_flags",
+    "auth <-> notifications",
+    "auth <-> organisations",
+    "auth <-> profile_images",
+    "auth <-> rewards",
+    "auth <-> subscriptions",
+    "auth <-> worker",
+    "notifications <-> organisations",
+    "notifications <-> subscriptions",
+    "storage <-> worker",
+    "subscriptions <-> worker"
+  ],
+  "product imports another product": [
+    "bookings/external_calendar.py -> cap",
+    "cap/escalation.py -> wxproducts",
+    "cap/router.py -> wxproducts",
+    "stores/access.py -> hr",
+    "stores/audit.py -> hr",
+    "wxproducts/advisories.py -> cap",
+    "wxproducts/forecast_pdf.py -> cap",
+    "wxproducts/forecast_pdf.py -> wxwatch",
+    "wxproducts/guidance.py -> wxwatch",
+    "wxproducts/schemas.py -> wxwatch",
+    "wxproducts/tropical_systems.py -> wxwatch",
+    "wxwatch/nhc_router.py -> wxproducts"
+  ]
+}

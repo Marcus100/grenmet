@@ -227,6 +227,7 @@ export function cancelOutcomeMessage(
 /** Counts shown after a whole event is cancelled. */
 export interface CancelCounts {
   readonly ordersKept: number;
+  readonly ordersPending: number;
   readonly ordersQueued: number;
   readonly ordersRefunded: number;
   readonly ordersReleased: number;

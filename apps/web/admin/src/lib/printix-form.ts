@@ -5,8 +5,8 @@
  */
 
 import {
-  printixMemberAccessUpdateSchema,
-  printixMemberAddSchema,
+  ticketingMemberAccessUpdateSchema,
+  ticketingMemberAddSchema,
 } from "@barrelsgd/api-client";
 import { z } from "zod";
 import type { Parsed } from "@/lib/organisation-form";
@@ -28,8 +28,8 @@ const UUID = z.uuid();
 
 export function parsePrintixAccess(
   data: FormData
-): Parsed<z.infer<typeof printixMemberAccessUpdateSchema>> {
-  const result = printixMemberAccessUpdateSchema.safeParse({
+): Parsed<z.infer<typeof ticketingMemberAccessUpdateSchema>> {
+  const result = ticketingMemberAccessUpdateSchema.safeParse({
     access: text(data, "access"),
     reason: text(data, "reason"),
   });
@@ -39,14 +39,14 @@ export function parsePrintixAccess(
 /** The add form only offers gate lead and organiser; "none" is not an add. */
 export function parsePrintixAdd(
   data: FormData
-): Parsed<z.infer<typeof printixMemberAddSchema>> {
+): Parsed<z.infer<typeof ticketingMemberAddSchema>> {
   const user = text(data, "user");
   const target = UUID.safeParse(user).success
     ? { user_id: user }
     : { email: user };
   const access = text(data, "access");
   if (access === "none") return { ok: false };
-  const result = printixMemberAddSchema.safeParse({
+  const result = ticketingMemberAddSchema.safeParse({
     ...target,
     access,
     reason: text(data, "reason"),

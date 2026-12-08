@@ -463,65 +463,69 @@ button:focus-visible {
     display: none;
   }
 }
-.privacy-card,
-.privacy-open {
-  position: fixed;
-  bottom: calc(var(--line-height-body-base) + env(safe-area-inset-bottom, 0px));
-  left: calc(var(--line-height-body-base) + env(safe-area-inset-left, 0px));
-  color: var(--barrels-ink);
-  background: var(--barrels-mist);
-  box-shadow: var(--brand-shadow-card);
-}
 .privacy-card {
-  right: calc(var(--line-height-body-base) + env(safe-area-inset-right, 0px));
-  max-width: calc(var(--line-height-heading-lg) * 12);
-  /* Read more can make the card tall: it scrolls inside the screen instead
-     of running off the top. */
-  max-height: calc(
-    100dvh -
-    var(--line-height-body-base) *
-    2 -
-    env(safe-area-inset-top, 0px) -
+  /* The shared prompt's place (#2703, #2800): a bar on the bottom edge at
+     every width, never over the page's first screen. */
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--line-height-caption) var(--line-height-body-base);
+  align-items: center;
+  justify-content: space-between;
+  max-height: 50dvh;
+  padding: var(--line-height-caption) var(--line-height-body-base);
+  padding-right: calc(
+    var(--line-height-body-base) +
+    env(safe-area-inset-right, 0px)
+  );
+  padding-bottom: calc(
+    var(--line-height-caption) +
     env(safe-area-inset-bottom, 0px)
   );
-  padding: var(--line-height-body-base);
+  padding-left: calc(
+    var(--line-height-body-base) +
+    env(safe-area-inset-left, 0px)
+  );
   overflow-y: auto;
   color: var(--barrels-ink);
   background: var(--barrels-ground);
-  border: thin solid var(--barrels-line);
-  border-radius: calc(var(--radius) * 3);
+  border-top: thin solid var(--barrels-line);
+  box-shadow: var(--brand-shadow-card);
 }
 .privacy-card[hidden],
-.privacy-open[hidden] {
+.privacy-choices[hidden] {
   display: none;
 }
-.privacy-card h2 {
-  display: inline;
+.privacy-card p {
+  flex: 1 1 20rem;
   margin: 0;
-  font-size: var(--font-size-body-base);
-  font-weight: normal;
+  line-height: var(--line-height-body-base);
 }
-.privacy-details {
-  display: inline;
-}
-.privacy-details summary {
-  display: inline;
+.privacy-link,
+.privacy-choices {
+  color: var(--barrels-link);
   text-decoration: underline;
-  cursor: pointer;
 }
-.privacy-details summary::-webkit-details-marker {
-  display: none;
+/* Sitewide links are tall inline-flex boxes; in the sentence this one is text. */
+.privacy-link {
+  display: inline;
+  padding-block: 0;
 }
 .privacy-actions {
   display: grid;
-  /* minmax(0, ...) lets both buttons shrink to the card on a 320px phone. */
+  /* minmax(0, ...) lets both buttons shrink on a 320px phone. */
+  flex: 1 1 14rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--line-height-caption);
-  margin-top: var(--line-height-body-base);
+  max-width: 22rem;
 }
 /* Equal weight: declining is as easy as accepting. */
 .privacy-actions button,
-.privacy-open {
+.privacy-choices {
   font: inherit;
   cursor: pointer;
   border: 0;
@@ -541,29 +545,32 @@ button:focus-visible {
   cursor: not-allowed;
   opacity: 0.5;
 }
-.privacy-open {
+/* The footer link that reopens the prompt. */
+.privacy-choices {
   min-height: calc(var(--line-height-body-base) + var(--line-height-body-sm));
-  padding: var(--font-size-caption) var(--line-height-body-base);
-  font-size: var(--font-size-caption);
-  border: thin solid var(--barrels-field-line);
-  border-radius: var(--line-height-heading-lg);
-}
-.privacy-open:hover {
-  color: var(--barrels-ink);
-  background: var(--barrels-line);
+  padding: 0;
+  background: none;
 }
 .privacy-actions button:focus-visible,
-.privacy-details summary:focus-visible,
-.privacy-open:focus-visible {
+.privacy-link:focus-visible,
+.privacy-choices:focus-visible {
   outline: medium solid var(--barrels-focus);
   outline-offset: var(--font-size-caption);
 }
-/* Keep the footer clear of the fixed privacy button. */
-body:has(.privacy-open:not([hidden])) {
-  /* The button itself rises by the bottom inset, so the clearance adds it. */
+/* Room beneath the page while the bar is open, so no footer link stays
+   hidden behind it. One size for every width: the bar wraps to text above
+   the buttons below about 960px, and the analytics-off note adds lines. */
+body:has(.privacy-card:not([hidden])) {
   padding-bottom: calc(
     var(--line-height-heading-lg) *
-    3 +
+    8 +
+    env(safe-area-inset-bottom, 0px)
+  );
+}
+html:has(.privacy-card:not([hidden])) {
+  scroll-padding-bottom: calc(
+    var(--line-height-heading-lg) *
+    8 +
     env(safe-area-inset-bottom, 0px)
   );
 }
@@ -643,67 +650,6 @@ body:has(.privacy-open:not([hidden])) {
   .hero > h1,
   .hero > .lead {
     margin-block: 0;
-  }
-  .privacy-card {
-    bottom: calc(var(--line-height-caption) + env(safe-area-inset-bottom, 0px));
-    padding: var(--line-height-caption);
-  }
-  /* The line shown when the browser has turned analytics off. */
-  .privacy-card > p {
-    margin: var(--font-size-caption) 0 0;
-  }
-  .privacy-card .privacy-actions {
-    margin-top: var(--font-size-caption);
-  }
-  .privacy-card .privacy-actions button {
-    padding-block: var(--font-size-micro);
-  }
-  /* Room for the card (about 116px, or 140px if its text wraps to a second
-     line), its gap from the edge and the bottom inset. */
-  body:has(.privacy-card:not([hidden])) {
-    padding-bottom: calc(
-      var(--line-height-heading-lg) *
-      4 +
-      var(--line-height-body-base) +
-      env(safe-area-inset-bottom, 0px)
-    );
-  }
-  /* Keyboard focus scrolls to a place the card does not cover. */
-  html:has(.privacy-card:not([hidden])) {
-    scroll-padding-bottom: calc(
-      var(--line-height-heading-lg) *
-      4 +
-      var(--line-height-body-base) +
-      env(safe-area-inset-bottom, 0px)
-    );
-  }
-  /* With the analytics-off line showing, the card is up to three lines
-     taller. */
-  body:has(.privacy-card:not([hidden]) > p:not([hidden])) {
-    padding-bottom: calc(
-      var(--line-height-heading-lg) *
-      6 +
-      var(--line-height-body-base) +
-      env(safe-area-inset-bottom, 0px)
-    );
-  }
-  html:has(.privacy-card:not([hidden]) > p:not([hidden])) {
-    scroll-padding-bottom: calc(
-      var(--line-height-heading-lg) *
-      6 +
-      var(--line-height-body-base) +
-      env(safe-area-inset-bottom, 0px)
-    );
-  }
-}
-@media (min-width: 640px) {
-  .privacy-card {
-    top: 50%;
-    right: auto;
-    bottom: auto;
-    left: 50%;
-    width: calc(100% - var(--line-height-heading-lg));
-    transform: translate(-50%, -50%);
   }
 }
 /* Desktop (64rem and up). The hero spans the container: the headline runs

@@ -121,6 +121,9 @@ class User(Base):
     # Versioned Fernet ciphertext; legacy plaintext is read only during rollout.
     totp_secret: Mapped[str | None] = mapped_column(String(512), nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(default=False)
+    #: The last authenticator time step accepted; a code at or before it is a
+    #: replay (#2917). Cleared when a new authenticator is set up.
+    totp_last_step: Mapped[int | None] = mapped_column(nullable=True)
     last_login_at: Mapped[datetime | None]
     # Null until the password is next changed, reset or set up after this
     # column shipped; the account page says so rather than guessing.
