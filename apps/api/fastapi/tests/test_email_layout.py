@@ -307,7 +307,14 @@ def test_layout_module_imports_no_domain_code() -> None:
     from pathlib import Path
 
     source = Path(layout.__file__).read_text()
-    for domain in ("bookings", "events", "auth", "billing", "contact_forms"):
+    for domain in (
+        "bookings",
+        "events",
+        "auth",
+        "billing",
+        "contact_forms",
+        "contacts",
+    ):
         assert f"from src.{domain}" not in source
 
 
