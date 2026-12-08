@@ -163,7 +163,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "cap.cap",
     "cap.public",
     "utils.utils",
-    "storage.weather_images",
+    "wxwatch.weather_images",
     "storage.uploads",
     "webhooks.webhooks",
     "webhooks_out.webhooks_out",

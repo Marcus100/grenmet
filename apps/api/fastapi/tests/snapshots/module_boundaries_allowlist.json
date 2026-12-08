@@ -41,7 +41,6 @@
     "rewards/router.py -> events",
     "rewards/summary.py -> bookings",
     "rewards/summary.py -> events",
-    "storage/router.py -> wxwatch",
     "subscriptions/newsletter.py -> cap",
     "subscriptions/newsletter.py -> wxproducts",
     "worker/cap_content.py -> cap",

@@ -1,4 +1,7 @@
-"""Authenticated access to private weather image objects, without cross-domain table access."""
+"""Authenticated access to private weather image objects, without cross-domain table access.
+
+Lives in wxwatch, whose images it serves; it uses storage (a platform module)
+for object access (#2873: storage imports no product)."""
 
 import re
 from uuid import UUID

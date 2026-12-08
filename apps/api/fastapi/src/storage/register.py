@@ -10,8 +10,5 @@ from src.domain_manifest import Domain, Mount
 
 DOMAIN = Domain(
     name="storage",
-    mounts=(
-        Mount("storage.weather_images", "src.storage.router:router"),
-        Mount("storage.uploads", "src.storage.uploads_router:router"),
-    ),
+    mounts=(Mount("storage.uploads", "src.storage.uploads_router:router"),),
 )

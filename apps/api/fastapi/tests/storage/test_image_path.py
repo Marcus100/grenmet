@@ -5,7 +5,7 @@ import time
 import pytest
 
 from src.janitorial.catalogue.service import _slug
-from src.storage.router import _is_safe_image_path
+from src.wxwatch.image_router import _is_safe_image_path
 
 
 @pytest.mark.parametrize(
