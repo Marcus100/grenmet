@@ -106,6 +106,7 @@ SELECT
   COUNT(*) FILTER (
     WHERE status = 'failed'
       AND updated_at >= CURRENT_TIMESTAMP - INTERVAL '{FAILED_WITHIN}'
+      AND COALESCE(detail->>'policy', '') <> 'true'
   )::bigint,
   COUNT(*) FILTER (
     WHERE status = 'queued'
