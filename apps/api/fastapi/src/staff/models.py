@@ -12,7 +12,7 @@ from datetime import date, datetime
 from enum import Enum
 
 import sqlalchemy as sa
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ForeignKey, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.orm import Base
@@ -179,3 +179,55 @@ def live_employment_clause(today: date) -> sa.ColumnElement[bool]:
         EmploymentRecord.status == EmploymentStatus.ACTIVE,
         sa.or_(EmploymentRecord.end_date.is_(None), EmploymentRecord.end_date >= today),
     )
+
+
+class StaffCredential(Base):
+    """A person's staff credential: number, department and grade at onboarding (#2873: from baseline)."""
+
+    __tablename__ = "staff_credential"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"), primary_key=True)
+    number: Mapped[str] = mapped_column(
+        String(36), unique=True, default=lambda: f"GAA-{uuid.uuid4().hex.upper()}"
+    )
+    department_id: Mapped[str] = mapped_column(ForeignKey("hr.department.id"))
+    grade_id: Mapped[str] = mapped_column(ForeignKey("hr.grade.id"))
+    mailbox_ready: Mapped[bool] = mapped_column(default=False, server_default=false())
+    revoked_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class OrganisationUnit(Base):
+    """One unit of an organisation chart, tied to one department (#2873: from baseline)."""
+
+    __tablename__ = "organisation_unit"
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    department_id: Mapped[str] = mapped_column(
+        ForeignKey("hr.department.id"), unique=True
+    )
+    parent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("organisation_unit.id"), nullable=True
+    )
+    source_slide: Mapped[int]
+
+
+class OrganisationPosition(Base):
+    """One post in an organisation chart unit and the post it reports to (#2873: from baseline)."""
+
+    __tablename__ = "organisation_position"
+
+    id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    unit_id: Mapped[str] = mapped_column(ForeignKey("organisation_unit.id"), index=True)
+    reports_to_position_id: Mapped[str | None] = mapped_column(
+        String(120), ForeignKey("organisation_position.id"), nullable=True
+    )
+    additional_connection_id: Mapped[str | None] = mapped_column(
+        String(120), ForeignKey("organisation_position.id"), nullable=True
+    )
+    grade_code: Mapped[str] = mapped_column(String(50))
+    title: Mapped[str] = mapped_column(String(255))
+    authorised_posts: Mapped[int | None]
+    reported_vacancies: Mapped[int | None]
+    source_slide: Mapped[int]
+    notes: Mapped[str] = mapped_column(String(2000), default="")

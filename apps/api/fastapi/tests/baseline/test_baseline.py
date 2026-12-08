@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from src.auth.models import Role, User, UserRoleAssignment
 from src.auth.permissions import seed_permissions_and_roles_async
-from src.baseline.models import StaffCredential
 from src.baseline.seed import seed_baseline
 from src.database import engine
+from src.staff.models import StaffCredential
 
 PROFILE = Path(__file__).resolve().parents[5] / "scripts/gms-roster/profiles/gms.json"
 
@@ -93,6 +93,7 @@ async def test_pending_staff_grade_edit_updates_profile_source_and_preserves_log
     from src.baseline import service
     from src.baseline.schemas import StaffInput
     from src.hr.models import Grade
+    from src.staff import service as staff_service
 
     await seed_permissions_and_roles_async(db_async)
     await run_in_threadpool(seed, True)
@@ -105,7 +106,7 @@ async def test_pending_staff_grade_edit_updates_profile_source_and_preserves_log
     user.email_verification_required = False
     db_async.add(user)
     await db_async.commit()
-    employment = await service.employment_for(db_async, user.id)
+    employment = await staff_service.employment_for(db_async, user.id)
     original_grade = employment.grade_id
     grade = (
         (await db_async.execute(select(Grade).where(Grade.id != original_grade)))

@@ -10,12 +10,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import SetupAudit
 from src.auth.access import require_admin
 from src.auth.models import User
-from src.baseline import service
-from src.baseline.department import GMS_DEPARTMENT_IDS, is_gms_department
-from src.baseline.models import ProductAccessPolicy, StaffCredential
+from src.baseline.models import ProductAccessPolicy
 from src.baseline.schemas import ProductAccessInput, ProductAccessPublic
 from src.exceptions import AppException
-from src.staff.models import EmploymentRecord, Grade, live_employment_clause
+from src.staff import service as staff_service
+from src.staff.departments import GMS_DEPARTMENT_IDS, is_gms_department
+from src.staff.models import (
+    EmploymentRecord,
+    Grade,
+    StaffCredential,
+    live_employment_clause,
+)
 from src.utils import timezones
 
 logger = logging.getLogger(__name__)
@@ -146,7 +151,7 @@ async def allowed_kinds(session: AsyncSession, user: User) -> list[str]:
     if user.is_superuser:
         return list(PRODUCT_KINDS)
     credential = await session.get(StaffCredential, user.id)
-    employment = await service.employment_for(session, user.id)
+    employment = await staff_service.employment_for(session, user.id)
     if (
         credential is None
         or credential.revoked_at is not None

@@ -12,7 +12,6 @@
   ],
   "platform modules import each other": [
     "audit <-> auth",
-    "auth <-> baseline",
     "auth <-> contacts",
     "auth <-> feature_flags",
     "auth <-> notifications",

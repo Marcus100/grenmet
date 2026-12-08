@@ -10,10 +10,10 @@ from src.auth import usernames
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import get_password_hash
 from src.baseline import setup_hooks
-from src.baseline.department import GMS_DEPARTMENT_IDS
-from src.baseline.models import ApprovalPolicy, StaffCredential
+from src.baseline.models import ApprovalPolicy
 from src.setup_steps import SetupStep
-from src.staff.models import Department, EmploymentRecord, Grade
+from src.staff.departments import GMS_DEPARTMENT_IDS
+from src.staff.models import Department, EmploymentRecord, Grade, StaffCredential
 
 KEY = "gaa-gms-production-v1"
 

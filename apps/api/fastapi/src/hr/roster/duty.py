@@ -13,7 +13,6 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.baseline.department import GMS_DEPARTMENT_IDS
 from src.hr.roster.models import (
     ROSTER_VISIBLE_PERIOD_STATUSES,
     RosterAssignment,
@@ -22,6 +21,7 @@ from src.hr.roster.models import (
     ShiftCategory,
 )
 from src.notifications import gms
+from src.staff.departments import GMS_DEPARTMENT_IDS
 from src.utils.timezones import GRENADA
 
 

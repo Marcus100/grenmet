@@ -9,14 +9,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import SetupAudit
 from src.auth.access import require_admin
 from src.auth.models import User
-from src.baseline.department import GMS_DEPARTMENT_IDS
-from src.baseline.models import OrganisationPosition, OrganisationUnit
 from src.baseline.schemas import OrganisationCatalogue as OrganisationCatalogue
 from src.baseline.schemas import OrganisationPreview as OrganisationPreview
 from src.baseline.schemas import PositionSpec as PositionSpec
 from src.baseline.schemas import UnitSpec as UnitSpec
 from src.exceptions import AppException
-from src.staff.models import Department, EmploymentRecord, Grade
+from src.staff.departments import GMS_DEPARTMENT_IDS
+from src.staff.models import (
+    Department,
+    EmploymentRecord,
+    Grade,
+    OrganisationPosition,
+    OrganisationUnit,
+)
 
 CATALOGUE = OrganisationCatalogue.model_validate_json(
     Path(__file__).with_name("gaa-organisation.json").read_text()
