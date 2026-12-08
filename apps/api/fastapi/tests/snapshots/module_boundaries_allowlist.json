@@ -11,8 +11,6 @@
     "utils/router.py -> auth"
   ],
   "platform imports a product": [
-    "baseline/governance_router.py -> hr",
-    "baseline/service.py -> hr",
     "rewards/router.py -> events"
   ],
   "platform modules import each other": [

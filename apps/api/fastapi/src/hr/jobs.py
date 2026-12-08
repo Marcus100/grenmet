@@ -17,8 +17,8 @@ async def end_due_employment_records(ctx: dict[str, Any]) -> int:
 
     Uses the Grenada calendar date. Idempotent: only ACTIVE records are ended.
     """
+    from src.baseline import employment_status
     from src.database import async_session_factory
-    from src.hr import employment_status
     from src.utils.timezones import local_today
 
     async with async_session_factory() as session:

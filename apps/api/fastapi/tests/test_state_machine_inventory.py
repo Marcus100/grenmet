@@ -152,7 +152,7 @@ INVENTORY: dict[str, Decision] = {
     "src/hr/leave/models.py:LeaveRequest.status": _HR_REQUEST,
     "src/staff/models.py:EmploymentRecord.status": _switch(
         "HR sets active, inactive or terminated in any order; "
-        "hr/employment_status.py makes the change and ends the roles with it "
+        "baseline/employment_status.py makes the change and ends the roles with it "
         "(hr/service.py then re-applies the same value with the rest of the form)"
     ),
     "src/hr/parking/models.py:ParkingPermit.status": _HR_REQUEST,
@@ -261,7 +261,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/eregister/publisher.py": "send lifecycle (IN_PLACE)",
     "src/eregister/sends.py": "send lifecycle (IN_PLACE)",
     "src/events/service/moderation.py": "report and suggestion labels (SWITCH)",
-    "src/hr/employment_status.py": "changes employment status and ends roles (SWITCH)",
+    "src/baseline/employment_status.py": "changes employment status and ends roles (SWITCH)",
     "src/hr/leave/service.py": (
         "legacy leave decision for requests that have no workflow instance; "
         "checked in place, kept until those requests are gone"
