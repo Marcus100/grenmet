@@ -19,8 +19,9 @@ so a Barrels outage cannot take the page down with it.
 ## Cost
 
 Free. Better Stack's free plan includes one status page, 1,000 email
-subscribers and a custom subdomain such as `status.barrels.gd` (pricing page,
-read 8 December 2026). Do not turn on "send emails from your own domain": it is
+subscribers and a custom subdomain such as `status.barrels.gd`, according to
+<https://betterstack.com/pricing>, read 8 December 2026. The owner confirms
+this on the account's billing page in step 1. Do not turn on "send emails from your own domain": it is
 a paid add-on (about USD 250 a month). Subscriber emails come from Better
 Stack's address, which is fine.
 
@@ -38,15 +39,15 @@ no new monitor is needed. All 10 free monitor slots are in use.
 | Sign-in and accounts | Sign-in | Monitor `Production · Barrels ID (auth) health` (5237462) | |
 | Sign-in and accounts | Your account | Monitor `Production · Account health` (5326212) | |
 | Events and tickets | Events and tickets | Monitor `Production · Events health` (5326073) | |
-| Weather | Weather website | Monitor `Production · GMS weather health` (5237464) | GMS's public site; see "Client services" below |
-| Weather | Weather warnings | Monitor `Production · CAP alert hub health` (5237465) | |
-| Weather | Met office staff portal | Monitor `Production · GAA staff portal health` (5237463) | |
+| Weather | Weather website | Monitor `Production · GMS weather health` (5237464) | GMS's public site; added only with GMS's agreement (see "Client services") |
+| Weather | Weather warnings | Monitor `Production · CAP alert hub health` (5237465) | Added only with GMS's agreement |
 
 Not shown, on purpose:
 
-- **Data freshness, backup, worker and CMS checks.** They are internal: a
-  customer cannot act on them, and the data-freshness monitor carries a secret
-  header. They keep alerting the owner as before.
+- **Data freshness, backup, worker, CMS and staff portal checks.** They are
+  internal: a customer cannot act on them, a public page should not advertise
+  a staff-only service (the GMS and GAA staff portal), and the data-freshness
+  monitor carries a secret header. They keep alerting the owner as before.
 - **Probe runner heartbeat.** It goes on "Sign-in" (or the `api-contract-*`
   incidents are shown) once the live signed-in checks are switched on
   ([live contract checks](live-contract-checks.md), #2927). Until then it would
@@ -64,7 +65,9 @@ Signed in to Better Stack as the owner:
    Grenada`. Subdomain: any free `*.betteruptime.com` name for now. Public, no
    password.
 2. **Structure:** add the sections and components exactly as in the table
-   above, using the public names, in that order. Show history for 90 days.
+   above, using the public names, in that order. Add the **Weather** section
+   only after the GMS contact has agreed to it (see "Client services"); until
+   then the page shows the other sections. Show history for 90 days.
    Leave "Show response times" off: our numbers are not a promise.
 3. **Look:** the Barrels logo from `apps/web/barrels/brand/`, a link back to
    `https://barrels.gd`, timezone `America/Grenada`.
@@ -74,7 +77,7 @@ Signed in to Better Stack as the owner:
    (grey cloud), unless Better Stack's page asks for proxied. Its certificate is
    issued only when the record is not proxied. The unknown-hosts redirect and
    the origin-secret rule already allow `status.barrels.gd` (checked 7 Dec
-   2026), so nothing else in Cloudflare changes.
+   2026, recorded on #2198), so nothing else in Cloudflare changes.
 6. **Check:** open `https://status.barrels.gd` in a private window. It shows
    every component as operational, with a valid certificate and a working
    subscribe form.
@@ -87,7 +90,7 @@ keeps redirecting to the homepage.
 ## After it is live (agent, one pull request)
 
 - Add a "Status" link to the barrels.gd footer (`apps/web/barrels/partials/site-footer.html`)
-  and the Bookings footer.
+  and the Bookings storefront footer (`apps/web/bookings/src/app/[slug]/layout.tsx`).
 - `docs/ports.md` and `docs/deployment.md`: `status.barrels.gd` becomes "Better
   Stack hosted"; port 3021 is no longer reserved.
 - Remove `status.${BASE_DOMAIN}` from the Traefik `unused-planned` router in
@@ -97,8 +100,9 @@ keeps redirecting to the homepage.
 
 ## Posting an incident
 
-Better Stack opens an incident on the page by itself when a component's monitor
-fails, and resolves it when the monitor recovers. A person adds the words. The
+A component turns red on the page by itself when its monitor fails, and green
+when the monitor recovers (Better Stack's behaviour for monitors linked to a
+status page; check it on the first real incident). A person adds the words. The
 roles and severity levels are in the [incident runbook](incident-runbook.md).
 
 **Who posts:** whoever is handling the incident (today, the owner). An agent
@@ -115,9 +119,11 @@ may draft the text but never posts it.
 
 **Client services:** the Weather components are GMS's services, which Barrels
 runs for them (ADR-0033). The incident runbook gives public communication
-about them to the client sponsor. For a Weather incident, agree the wording
-with the GMS contact first, or post only Better Stack's automatic status
-without text. During an active hazard, GMS's own backup channels come first
+about them to the client sponsor. Better Stack's automatic status changes and
+subscriber emails are themselves public communication, so the Weather section
+goes on the page only after the GMS contact agrees to that automatic
+behaviour (owner step 2). After that, agree the wording of any written Weather
+post with the GMS contact first. During an active hazard, GMS's own backup channels come first
 ([cybersecurity continuity](cybersecurity-continuity.md#8-backup-dissemination-channels)).
 
 **Rules for the words:** say what people cannot do, since when, and when the
@@ -140,7 +146,8 @@ person affected.
   `<end>` (Grenada time) while we `<upgrade / move>` it."
 
 **Closing:** resolve the incident only after the monitor has been green for 20
-minutes. Within 5 working days, link the incident review (see "After the
+minutes (our rule, the same quiet period the probe runner uses before it closes
+an incident). Within 5 working days, link the incident review (see "After the
 incident" in the [incident runbook](incident-runbook.md#after-the-incident)).
 
 ## Live settings
