@@ -3,7 +3,6 @@
     "dependencies.py -> audit",
     "dependencies.py -> auth",
     "rate_limit.py -> worker",
-    "rls_audit.py -> audit",
     "startup_secrets.py -> auth",
     "utils/router.py -> auth"
   ],

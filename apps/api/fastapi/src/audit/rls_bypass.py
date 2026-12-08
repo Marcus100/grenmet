@@ -1,4 +1,4 @@
-"""Audit-domain record of a row-level security bypass (ADR-0071, decision 11).
+"""Audit record of a row-level security bypass (ADR-0071, decision 11).
 
 Written through the audit service on the caller's own session, so it commits with
 the caller's transaction: no second connection, no write of its own. Callers record
