@@ -6,7 +6,7 @@
 Separate PostgreSQL database with its own Alembic history (`alembic.ini`, `migrations/`); image objects in S3-compatible storage.
 
 ## Layout
-`router.py` (`/api/v1/wxwatch/*`: gallery, catalogue, metadata), `ingestion.py` (worker-only archive writes), `catalogue.py`, `derivations.py`, `assets.py`, `service.py` (UTC gallery selection in three-hour floor buckets), `nhc_import.py`.
+`router.py` (`/api/v1/wxwatch/*`: gallery, catalogue, metadata), `image_router.py` (`/wxwatch/images/…` signed redirects or local files, `/wxwatch/assets/{id}`; account-limited 600/minute; sends file bodies after `release_before_streaming` on the sign-in and archive sessions, #2599, tests `tests/test_stream_releases_session.py`), `ingestion.py` (worker-only archive writes), `catalogue.py`, `derivations.py`, `assets.py`, `service.py` (UTC gallery selection in three-hour floor buckets), `nhc_import.py`.
 
 ## Invariants
 - Ingestion is **worker-only**: bearer token `INGEST_TOKEN` (≥32 chars) compared with `hmac.compare_digest`, per-source expiring leases, idempotency keys. The Scrapy collector (`scripts/scrapy-wxwatch`) submits through this API; it has no database credentials.
