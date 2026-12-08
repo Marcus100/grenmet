@@ -31,8 +31,8 @@ from tests.auth.test_token_session_revocation import _account, _me, _sign_in
 
 SRC = Path(__file__).resolve().parents[2] / "src"
 #: Modules allowed to verify a JWT signed with ``SECRET_KEY`` themselves: the
-#: access-token decoder, and the two issuers of other token types, which check
-#: their own claims.
+#: access-token decoder, and the subscription-link issuer, which checks its own
+#: claims. (Nothing verifies the password-reset preview token.)
 DECODERS = {"auth/utils.py", "subscriptions/service.py"}
 
 
