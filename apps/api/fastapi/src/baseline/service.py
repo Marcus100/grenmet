@@ -14,7 +14,6 @@ from src.auth.models import Session as LoginSession
 from src.auth.permissions import ORGANISATION_BOUND_KEYS
 from src.baseline.models import ApprovalPolicy, BaselineAudit, StaffCredential
 from src.baseline.schemas import (
-    BalanceInput,
     GradeInput,
     PolicyInput,
     RoleConfiguration,
@@ -25,8 +24,6 @@ from src.baseline.schemas import (
 )
 from src.exceptions import AppException
 from src.hr import employment_status as hr_employment_status
-from src.hr.leave import ledger
-from src.hr.leave.models import UNTRACKED_LEAVE_TYPES
 from src.hr.organisations import (
     department_for,
     validate_service_facts,
@@ -100,7 +97,7 @@ async def require_setup_organisation(
         raise AppException("Organisation not found", 404)
 
 
-async def _staff_organisation_id(
+async def staff_organisation_id(
     session: AsyncSession, user_id: uuid.UUID
 ) -> str | None:
     """The organisation a staff member belongs to: employment first, then credential."""
@@ -328,14 +325,16 @@ async def save_staff(
     if not grade or not grade.is_active or grade.department_id != body.department_id:
         raise AppException("Choose an active grade in this department", 400)
     department = await department_for(session, body.department_id)
-    staff_organisation_id = await _staff_organisation_id(session, user_id)
-    if not actor.is_superuser and (staff_organisation_id is None or user.is_superuser):
+    subject_organisation_id = await staff_organisation_id(session, user_id)
+    if not actor.is_superuser and (
+        subject_organisation_id is None or user.is_superuser
+    ):
         # An account with no organisation yet is only listed to platform
         # administrators (the unassigned list is superuser only), so claiming it
         # for an organisation stays theirs too; so does any superuser account.
         raise AppException("Administrator access required", 403)
     await require_setup_organisation(
-        session, actor, department.organisation_id, staff_organisation_id
+        session, actor, department.organisation_id, subject_organisation_id
     )
     if (
         body.organisation_id is not None
@@ -485,42 +484,6 @@ async def save_grade(
     return grade
 
 
-async def set_balance(
-    session: AsyncSession, actor: User, user_id: uuid.UUID, body: BalanceInput
-) -> None:
-    await require_setup_organisation(
-        session, actor, await _staff_organisation_id(session, user_id)
-    )
-    user = (
-        (
-            await session.execute(
-                select(User).where(User.id == user_id).with_for_update()
-            )
-        )
-        .scalars()
-        .first()
-    )
-    if not user or not await employment_for(session, user_id):
-        raise AppException("Complete employment setup first", 400)
-    await ledger.set_to(
-        session,
-        user_id=user_id,
-        leave_type=body.leave_type.value,
-        target=body.balance,
-        reason=body.reason,
-        actor_id=actor.id,
-    )
-    session.add(
-        BaselineAudit(
-            actor_id=actor.id,
-            subject_id=user_id,
-            action="leave.balance",
-            details=body.model_dump(mode="json"),
-        )
-    )
-    await session.commit()
-
-
 # Shown on the HR route instead of the auth route's last-superuser text (#1491): an HR
 # manager must not learn that the target is the only superuser.
 STAFF_OFFBOARD_CONFLICT = "Offboarding conflicts with the current account state. Ask an administrator to review it."
@@ -536,7 +499,7 @@ async def offboard(
     if not user or not credential:
         raise AppException("Staff credential not found", 404)
     await require_setup_organisation(
-        session, actor, await _staff_organisation_id(session, user_id)
+        session, actor, await staff_organisation_id(session, user_id)
     )
     from src.auth import superuser_invitation
 
@@ -634,20 +597,6 @@ async def require_ready(
         raise AppException(
             "Complete active employment setup in this department before using HR workflows",
             409,
-        )
-
-
-async def require_leave_ready(
-    session: AsyncSession, user_id: uuid.UUID, department_id: str, leave_type: str
-) -> None:
-    await require_ready(session, user_id, department_id)
-    if leave_type in {item.value for item in UNTRACKED_LEAVE_TYPES}:
-        return
-    if await session.get(StaffCredential, user_id) and not await ledger.has_entry(
-        session, user_id, leave_type
-    ):
-        raise AppException(
-            "Verify the opening balance for this leave type before submission", 409
         )
 
 
@@ -829,7 +778,7 @@ async def approve_registration(
     if user is None:
         raise AppException("User not found", 404)
     await require_setup_organisation(
-        session, actor, await _staff_organisation_id(session, user_id)
+        session, actor, await staff_organisation_id(session, user_id)
     )
     if not user.registration_pending:
         raise AppException("This registration has already been resolved", 409)

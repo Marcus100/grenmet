@@ -664,7 +664,8 @@ async def apply_workflow_action(
                 "Submit through the form so its validation and signature are checked"
             )
         from src.baseline.models import ApprovalPolicy
-        from src.baseline.service import require_leave_ready, require_ready
+        from src.baseline.service import require_ready
+        from src.hr.leave.readiness import require_leave_ready
 
         # A pay period's requester is its preparer, not a subject of the record:
         # they need not be set-up staff of the approving department.
