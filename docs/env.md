@@ -355,7 +355,7 @@ see "Deploy and GitHub settings" below.
 
 ### Startup secret checks
 
-Outside `ENVIRONMENT=local` the API process refuses to start (`src/startup_secrets.py`,
+Outside `ENVIRONMENT=local` the API process refuses to start (`src/auth/startup_secrets.py`,
 called from `src/main.py`; issue #2369) and names every setting at fault, never a value, when:
 
 - `EMAIL_HASH_PEPPER` is empty;
