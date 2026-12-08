@@ -21,4 +21,6 @@ DOMAIN = Domain(
             "Rename, link NHC identifiers, merge, close or reopen a tracked tropical system (outlook access alone does not allow it)",
         ),
     ),
+    # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
+    notification_sweeps=("src.wxproducts.gms_sweeps:run",),
 )

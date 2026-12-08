@@ -19,9 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import RoleAssignmentScope, User
 from src.baseline import product_access
 from src.baseline.models import ApprovalPolicy
+from src.cap import gms_sweeps as cap_sweeps
 from src.cap.models import CapAlert, CapLifecycleState
 from src.cap.schemas import CapAlertCreate, CapPublishAction
 from src.cap.service import approve_alert, create_alert, publish_alert, submit_alert
+from src.eregister import gms_sweeps as eregister_sweeps
 from src.eregister.models import ERegisterSend
 from src.hr.roster.models import (
     RosterAssignment,
@@ -33,6 +35,8 @@ from src.hr.roster.models import (
 from src.notifications import gms, gms_sweeps
 from src.notifications.models import Notification
 from src.utils.datetime import utc_now
+from src.wxproducts import gms_sweeps as wxproducts_sweeps
+from src.wxwatch import gms_sweeps as wxwatch_sweeps
 from tests.cap.test_cap_state_machine import _VALID_PAYLOAD_DICT
 from tests.factories import (
     assign_role,
@@ -186,9 +190,9 @@ async def test_overdue_forecast_goes_to_the_forecaster_on_duty_once(
     off_duty = await _staff(sources)
     await _on_roster(sources, on_duty, date(2026, 10, 23), "06:00", "18:00")
 
-    assert await gms_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 1
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 1
     await sources.commit()
-    assert await gms_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 0
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 0
 
     (told,) = await _told(sources, on_duty, gms.FORECAST_OVERDUE)
     assert told.title == "Morning forecast is overdue"
@@ -202,7 +206,7 @@ async def test_forecast_is_not_overdue_before_fifteen_minutes(
     staff = await _staff(sources)
 
     early = LATE_MORNING.replace(minute=10)
-    assert await gms_sweeps.forecast_overdue(sources, sources, early) == 0
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, early) == 0
     assert await _told(sources, staff, gms.FORECAST_OVERDUE) == []
 
 
@@ -216,7 +220,7 @@ async def test_an_issued_forecast_is_not_overdue(sources: AsyncSession) -> None:
     )
     await sources.commit()
 
-    assert await gms_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 0
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 0
     assert await _told(sources, staff, gms.FORECAST_OVERDUE) == []
 
 
@@ -225,7 +229,7 @@ async def test_without_a_roster_every_forecaster_is_told(
 ) -> None:
     first, second = await _staff(sources), await _staff(sources)
 
-    assert await gms_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 2
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 2
     assert len(await _told(sources, first, gms.FORECAST_OVERDUE)) == 1
     assert len(await _told(sources, second, gms.FORECAST_OVERDUE)) == 1
 
@@ -241,12 +245,12 @@ async def test_marine_forecast_is_overdue_after_the_grace_time_and_told_once(
 ) -> None:
     staff = await _staff(sources)
 
-    assert await gms_sweeps.forecast_overdue(sources, sources, MARINE_LATE) == 1
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, MARINE_LATE) == 1
     await sources.commit()
     # The next sweep, and a restart, do not tell anyone twice.
-    assert await gms_sweeps.forecast_overdue(sources, sources, MARINE_LATE) == 0
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, MARINE_LATE) == 0
     later = MARINE_LATE + timedelta(minutes=5)
-    assert await gms_sweeps.forecast_overdue(sources, sources, later) == 0
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, later) == 0
 
     (told,) = await _told(sources, staff, gms.FORECAST_OVERDUE)
     assert told.title == "Marine forecast is overdue"
@@ -259,7 +263,7 @@ async def test_marine_forecast_is_not_overdue_inside_the_grace_time(
 ) -> None:
     staff = await _staff(sources)
     early = MARINE_LATE.replace(minute=10)  # 05:10
-    assert await gms_sweeps.forecast_overdue(sources, sources, early) == 0
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, early) == 0
     assert await _told(sources, staff, gms.FORECAST_OVERDUE) == []
 
 
@@ -267,7 +271,7 @@ async def test_an_issued_marine_forecast_is_not_overdue(sources: AsyncSession) -
     staff = await _staff(sources)
     await _publish(sources, "marine-forecast", "2026-10-24T05:00")
 
-    assert await gms_sweeps.forecast_overdue(sources, sources, MARINE_LATE) == 0
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, MARINE_LATE) == 0
     assert await _told(sources, staff, gms.FORECAST_OVERDUE) == []
 
 
@@ -278,7 +282,7 @@ async def test_marine_forecast_is_not_overdue_after_it_has_been_given_up_on(
     await _publish(sources, "morning", "2026-10-24T07:00")  # keep land out of it
     # 11:20 Grenada: six hours after the issue time.
     assert (
-        await gms_sweeps.forecast_overdue(
+        await wxproducts_sweeps.forecast_overdue(
             sources, sources, datetime(2026, 10, 24, 15, 20, tzinfo=UTC)
         )
         == 0
@@ -290,7 +294,7 @@ async def test_a_land_forecast_does_not_clear_the_marine_forecast(
 ) -> None:
     await _staff(sources)
     await _publish(sources, "morning", "2026-10-24T07:00")
-    assert await gms_sweeps.forecast_overdue(sources, sources, MARINE_LATE) == 1
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, MARINE_LATE) == 1
 
 
 async def test_only_people_allowed_to_author_marine_are_paged_for_it(
@@ -309,7 +313,7 @@ async def test_only_people_allowed_to_author_marine_are_paged_for_it(
 
     monkeypatch.setattr(product_access, "users_who_may_author", kind_sensitive)
 
-    assert await gms_sweeps.forecast_overdue(sources, sources, MARINE_LATE) == 1
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, MARINE_LATE) == 1
 
     assert "marine-forecast" in asked  # duty_forecasters asked about the marine kind
     assert await _told(sources, morning_only, gms.FORECAST_OVERDUE) == []
@@ -330,7 +334,7 @@ async def test_duty_forecasters_is_asked_about_the_marine_kind(
         return await real(session, kind, now=now)
 
     monkeypatch.setattr(gms, "duty_forecasters", spy)
-    await gms_sweeps.forecast_overdue(sources, sources, MARINE_LATE)
+    await wxproducts_sweeps.forecast_overdue(sources, sources, MARINE_LATE)
     assert kinds == ["marine-forecast"]
 
 
@@ -339,11 +343,11 @@ async def test_land_forecasts_are_overdue_exactly_as_before(
 ) -> None:
     staff = await _staff(sources)
     # 07:20 on the 23rd: only the morning forecast is late (marine is already out).
-    assert await gms_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 1
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 1
     await sources.commit()
     # 12:20: midday is late too; morning is not told again.
     midday = datetime(2026, 10, 23, 16, 20, tzinfo=UTC)
-    assert await gms_sweeps.forecast_overdue(sources, sources, midday) == 1
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, midday) == 1
     titles = sorted(n.title for n in await _told(sources, staff, gms.FORECAST_OVERDUE))
     assert titles == ["Midday forecast is overdue", "Morning forecast is overdue"]
 
@@ -380,9 +384,9 @@ async def test_warning_expiring_in_an_hour_tells_the_author_and_duty_staff_once(
     alert = await _published_warning(sources, author, expires)
     half_hour_before = expires - timedelta(minutes=30)
 
-    assert await gms_sweeps.warning_expiring(sources, half_hour_before) == 2
+    assert await cap_sweeps.warning_expiring(sources, half_hour_before) == 2
     await sources.commit()
-    assert await gms_sweeps.warning_expiring(sources, half_hour_before) == 0
+    assert await cap_sweeps.warning_expiring(sources, half_hour_before) == 0
 
     (told,) = await _told(sources, author, gms.WARNING_EXPIRING)
     # An expiring warning is a staff matter: open the workflow page, not the public one.
@@ -399,7 +403,7 @@ async def test_warning_more_than_an_hour_from_expiry_is_left_alone(
     await _published_warning(sources, author, expires)
 
     two_hours_before = expires - timedelta(hours=2)
-    assert await gms_sweeps.warning_expiring(sources, two_hours_before) == 0
+    assert await cap_sweeps.warning_expiring(sources, two_hours_before) == 0
 
 
 async def test_a_replaced_warning_does_not_expire_unannounced(
@@ -415,7 +419,7 @@ async def test_a_replaced_warning_does_not_expire_unannounced(
     await sources.commit()
 
     assert (
-        await gms_sweeps.warning_expiring(sources, expires - timedelta(minutes=30)) == 0
+        await cap_sweeps.warning_expiring(sources, expires - timedelta(minutes=30)) == 0
     )
 
 
@@ -460,11 +464,13 @@ async def test_missing_hourly_observation_tells_the_observer_once(
     await sources.execute(text("INSERT INTO observations.stations VALUES ('78958')"))
     await sources.commit()
 
-    assert await gms_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 1
+    assert (
+        await eregister_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 1
+    )
     await sources.commit()
     # The next five-minute run, still inside the same hour.
     later = FIFTEEN_PAST + timedelta(minutes=5)
-    assert await gms_sweeps.observation_missing(sources, sources, later) == 0
+    assert await eregister_sweeps.observation_missing(sources, sources, later) == 0
 
     (told,) = await _told(sources, observer, gms.OBSERVATION_MISSING)
     assert "12:00 UTC" in told.title
@@ -475,7 +481,9 @@ async def test_a_recorded_observation_is_not_missing(sources: AsyncSession) -> N
     await sources.execute(text("INSERT INTO observations.stations VALUES ('78958')"))
     await _add_observation(sources, observer=observer)
 
-    assert await gms_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 0
+    assert (
+        await eregister_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 0
+    )
 
 
 async def test_a_rejected_observation_still_counts_as_missing(
@@ -485,7 +493,9 @@ async def test_a_rejected_observation_still_counts_as_missing(
     await sources.execute(text("INSERT INTO observations.stations VALUES ('78958')"))
     await _add_observation(sources, observer=observer, state="rejected")
 
-    assert await gms_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 1
+    assert (
+        await eregister_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 1
+    )
 
 
 async def test_observer_on_duty_gets_it_and_nobody_on_shift_tells_all_observers(
@@ -498,14 +508,16 @@ async def test_observer_on_duty_gets_it_and_nobody_on_shift_tells_all_observers(
     # 12:15 UTC is 08:15 in Grenada: only the day shift is on duty.
     await _on_roster(sources, on_duty, date(2026, 10, 23), "06:00", "18:00")
 
-    assert await gms_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 1
+    assert (
+        await eregister_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 1
+    )
     assert len(await _told(sources, on_duty, gms.OBSERVATION_MISSING)) == 1
     assert await _told(sources, other, gms.OBSERVATION_MISSING) == []
 
     # 02:15 in Grenada: the roster covers today but nobody is on shift, so
     # every holder of the permission to record observations is told.
     night = datetime(2026, 10, 23, 6, 15, tzinfo=UTC)
-    assert await gms_sweeps.observation_missing(sources, sources, night) == 2
+    assert await eregister_sweeps.observation_missing(sources, sources, night) == 2
     assert len(await _told(sources, other, gms.OBSERVATION_MISSING)) == 1
 
 
@@ -523,11 +535,13 @@ async def test_accepted_unreviewed_record_asks_register_staff_other_than_the_obs
     )
 
     assert (
-        await gms_sweeps.register_review_requested(sources, sources, FIFTEEN_PAST) == 2
+        await eregister_sweeps.register_review_requested(sources, sources, FIFTEEN_PAST)
+        == 2
     )
     await sources.commit()
     assert (
-        await gms_sweeps.register_review_requested(sources, sources, FIFTEEN_PAST) == 0
+        await eregister_sweeps.register_review_requested(sources, sources, FIFTEEN_PAST)
+        == 0
     )
 
     # Two records fold into one notification with a count.
@@ -550,7 +564,8 @@ async def test_a_reviewed_record_is_not_offered_for_review(
     )
 
     assert (
-        await gms_sweeps.register_review_requested(sources, sources, FIFTEEN_PAST) == 0
+        await eregister_sweeps.register_review_requested(sources, sources, FIFTEEN_PAST)
+        == 0
     )
 
 
@@ -567,9 +582,9 @@ async def test_a_query_tells_the_observer_once_and_a_new_query_tells_again(
         reviewed_at=NOON + timedelta(minutes=5),
     )
 
-    assert await gms_sweeps.record_query(sources, sources, FIFTEEN_PAST) == 1
+    assert await eregister_sweeps.record_query(sources, sources, FIFTEEN_PAST) == 1
     await sources.commit()
-    assert await gms_sweeps.record_query(sources, sources, FIFTEEN_PAST) == 0
+    assert await eregister_sweeps.record_query(sources, sources, FIFTEEN_PAST) == 0
     assert await _told(sources, bystander, gms.RECORD_QUERY) == []
 
     # The reviewer replaces the review with a fresh query: the observer is told again.
@@ -578,7 +593,7 @@ async def test_a_query_tells_the_observer_once_and_a_new_query_tells_again(
         {"at": NOON + timedelta(minutes=10), "id": record},
     )
     await sources.commit()
-    assert await gms_sweeps.record_query(sources, sources, FIFTEEN_PAST) == 1
+    assert await eregister_sweeps.record_query(sources, sources, FIFTEEN_PAST) == 1
     assert len(await _told(sources, observer, gms.RECORD_QUERY)) == 2
 
 
@@ -601,9 +616,9 @@ async def test_a_failed_wis2_publication_tells_senders_once_and_reaches_the_bell
     )
     await sources.commit()
 
-    assert await gms_sweeps.send_failed(sources) == 1
+    assert await eregister_sweeps.send_failed(sources) == 1
     await sources.commit()
-    assert await gms_sweeps.send_failed(sources) == 0
+    assert await eregister_sweeps.send_failed(sources) == 0
 
     (told,) = await _told(sources, sender, gms.SEND_FAILED)
     assert told.title == "Send failed: WIS2 publication"
@@ -626,7 +641,7 @@ async def test_a_send_that_is_still_retrying_is_not_reported(
     )
     await sources.commit()
 
-    assert await gms_sweeps.send_failed(sources) == 0
+    assert await eregister_sweeps.send_failed(sources) == 0
     assert await _told(sources, sender, gms.SEND_FAILED) == []
 
 
@@ -646,9 +661,9 @@ async def test_new_nhc_product_tells_gms_staff_once(sources: AsyncSession) -> No
     )
     await sources.commit()
 
-    assert await gms_sweeps.nhc_products(sources, sources, now) == 1
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 1
     await sources.commit()
-    assert await gms_sweeps.nhc_products(sources, sources, now) == 0
+    assert await wxwatch_sweeps.nhc_products(sources, sources, now) == 0
     (told,) = await _told(sources, staff, gms.NHC_PRODUCT)
     assert told.body == "tropical-outlook was collected."
 
@@ -675,21 +690,28 @@ async def test_one_failing_source_does_not_stop_the_others(
         {"now": now},
     )
     await sources.commit()
+    broken = cast(AsyncSession, _Broken())
 
-    total = await gms_sweeps.run(
+    total = await gms_sweeps.run_steps(
         sources,
-        weather=cast(AsyncSession, _Broken()),
-        register=cast(AsyncSession, _Broken()),
-        archive=sources,
-        now=now,
+        {
+            "forecast_overdue": lambda: wxproducts_sweeps.forecast_overdue(
+                sources, broken, now
+            ),
+            "observation_missing": lambda: eregister_sweeps.observation_missing(
+                sources, broken, now
+            ),
+            "nhc_products": lambda: wxwatch_sweeps.nhc_products(sources, sources, now),
+        },
+        sources=(sources,),
     )
 
     assert total == 1
     assert len(await _told(sources, staff, gms.NHC_PRODUCT)) == 1
 
 
-async def test_an_unexpected_error_in_one_sweep_does_not_stop_the_next(
-    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+async def test_one_failing_module_does_not_stop_the_next(
+    sources: AsyncSession,
 ) -> None:
     staff = await _staff(sources)
     now = datetime.now(UTC)
@@ -701,16 +723,75 @@ async def test_an_unexpected_error_in_one_sweep_does_not_stop_the_next(
     )
     await sources.commit()
 
-    async def broken(*_args: object, **_kwargs: object) -> int:
+    async def broken(_session: AsyncSession, _now: datetime | None) -> int:
         raise KeyError("surprise")
 
-    monkeypatch.setattr(gms_sweeps, "warning_expiring", broken)
-    monkeypatch.setattr(gms_sweeps, "send_failed", broken)
+    async def nhc(session: AsyncSession, at: datetime | None) -> int:
+        told = await wxwatch_sweeps.nhc_products(session, sources, at)
+        await session.commit()
+        return told
 
-    total = await gms_sweeps.run(sources, archive=sources, now=now)
+    total = await gms_sweeps.run(sources, [broken, nhc, broken], now)
 
     assert total == 1
     assert len(await _told(sources, staff, gms.NHC_PRODUCT)) == 1
+
+
+async def _failed_wis2_send(db: AsyncSession) -> User:
+    sender = await _holder(db, "eregister.send")
+    db.add(
+        ERegisterSend(
+            observation_id=uuid.uuid4(),
+            station_id="78958",
+            observed_at=utc_now() - timedelta(hours=1),
+            target="wis2",
+            status="failed",
+            attempts=5,
+        )
+    )
+    await db.commit()
+    return sender
+
+
+async def test_failed_sends_are_told_without_an_eregister_database(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.eregister import database as register_database
+
+    sender = await _failed_wis2_send(sources)
+    monkeypatch.setattr(register_database, "create_session", lambda: None)
+
+    assert await eregister_sweeps.run(sources) == 1
+    assert len(await _told(sources, sender, gms.SEND_FAILED)) == 1
+
+
+async def test_a_broken_eregister_setting_cannot_hold_back_failed_send_alerts(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.eregister import database as register_database
+
+    sender = await _failed_wis2_send(sources)
+
+    def broken() -> AsyncSession:
+        raise ValueError("not a PostgreSQL URL")
+
+    monkeypatch.setattr(register_database, "create_session", broken)
+
+    await gms_sweeps.run(sources, [eregister_sweeps.run])
+    assert len(await _told(sources, sender, gms.SEND_FAILED)) == 1
+
+
+async def test_modules_without_their_database_skip_their_sweeps(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.wxproducts import database as weather_database
+    from src.wxwatch import database as archive_database
+
+    monkeypatch.setattr(weather_database, "create_session", lambda: None)
+    monkeypatch.setattr(archive_database, "create_session", lambda: None)
+
+    assert await wxproducts_sweeps.run(sources, LATE_MORNING) == 0
+    assert await wxwatch_sweeps.run(sources, LATE_MORNING) == 0
 
 
 async def _nothing(*_args: object) -> set[uuid.UUID]:
@@ -724,7 +805,7 @@ async def test_nobody_allowed_to_author_falls_back_to_senior_holders_not_all_sta
     senior = await _holder(sources, "eregister.qc")
     monkeypatch.setattr(product_access, "users_who_may_author", _nothing)
 
-    assert await gms_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 1
+    assert await wxproducts_sweeps.forecast_overdue(sources, sources, LATE_MORNING) == 1
 
     assert await _told(sources, ordinary, gms.FORECAST_OVERDUE) == []
     assert len(await _told(sources, senior, gms.FORECAST_OVERDUE)) == 1
@@ -742,7 +823,9 @@ async def test_an_automatic_station_never_raises_a_missing_observation(
     )
     await sources.commit()
 
-    assert await gms_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 0
+    assert (
+        await eregister_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 0
+    )
 
 
 async def test_an_inactive_station_never_raises_a_missing_observation(
@@ -757,7 +840,9 @@ async def test_an_inactive_station_never_raises_a_missing_observation(
     )
     await sources.commit()
 
-    assert await gms_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 0
+    assert (
+        await eregister_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 0
+    )
 
 
 async def test_a_hybrid_station_is_only_missing_in_its_manual_hours(
@@ -770,10 +855,12 @@ async def test_a_hybrid_station_is_only_missing_in_its_manual_hours(
     await sources.commit()
 
     # 12:00 UTC is a manual hour; 13:00 UTC is the automatic station's.
-    assert await gms_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 1
+    assert (
+        await eregister_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 1
+    )
     await sources.commit()
     later = FIFTEEN_PAST + timedelta(hours=1)
-    assert await gms_sweeps.observation_missing(sources, sources, later) == 0
+    assert await eregister_sweeps.observation_missing(sources, sources, later) == 0
 
 
 async def test_a_department_scoped_observer_hears_about_a_missing_observation(
@@ -792,7 +879,9 @@ async def test_a_department_scoped_observer_hears_about_a_missing_observation(
     await sources.execute(text("INSERT INTO observations.stations VALUES ('78958')"))
     await sources.commit()
 
-    assert await gms_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 1
+    assert (
+        await eregister_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 1
+    )
 
     assert len(await _told(sources, observer, gms.OBSERVATION_MISSING)) == 1
 
@@ -814,7 +903,9 @@ async def test_a_grant_scoped_to_another_department_hears_nothing(
     await sources.execute(text("INSERT INTO observations.stations VALUES ('78958')"))
     await sources.commit()
 
-    assert await gms_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 0
+    assert (
+        await eregister_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 0
+    )
 
 
 async def test_finding_the_duty_forecasters_does_not_query_per_staff_member(

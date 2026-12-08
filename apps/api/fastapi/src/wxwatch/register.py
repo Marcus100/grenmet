@@ -25,4 +25,6 @@ DOMAIN = Domain(
         # Quiet weather image collectors, twice an hour; one message a day per source.
         WorkerJob("src.wxwatch.jobs:check_feed_freshness", cron={"minute": {12, 42}}),
     ),
+    # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
+    notification_sweeps=("src.wxwatch.gms_sweeps:run",),
 )

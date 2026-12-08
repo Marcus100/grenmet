@@ -275,6 +275,19 @@ def worker_modules(domains: Iterable[Domain] = DOMAINS) -> tuple[str, ...]:
     return tuple(module for domain in domains for module in domain.worker_modules)
 
 
+def notification_sweeps(
+    domains: Iterable[Domain] = DOMAINS,
+) -> list[Callable[..., Any]]:
+    """Each registered module's time-based GMS notification sweep, in module order."""
+    sweeps: list[Callable[..., Any]] = []
+    for domain in domains:
+        for path in domain.notification_sweeps:
+            if not path.startswith(f"src.{domain.name}."):
+                raise ValueError(f"sweep {path!r} must live in src.{domain.name}")
+            sweeps.append(resolve_function(path))
+    return sweeps
+
+
 def worker_jobs(
     domains: Iterable[Domain] = DOMAINS,
 ) -> list[tuple[Callable[..., Any], WorkerJob]]:

@@ -386,3 +386,23 @@ def test_product_outbox_handlers_and_startup_imports_come_from_manifests() -> No
         "src.eregister.publisher",
     ):
         assert module in modules
+
+
+def test_gms_notification_sweeps_come_from_the_product_manifests() -> None:
+    from src.cap import gms_sweeps as cap_sweeps
+    from src.domains import notification_sweeps
+    from src.eregister import gms_sweeps as eregister_sweeps
+    from src.wxproducts import gms_sweeps as wxproducts_sweeps
+    from src.wxwatch import gms_sweeps as wxwatch_sweeps
+
+    sweeps = notification_sweeps()
+    for module in (cap_sweeps, eregister_sweeps, wxproducts_sweeps, wxwatch_sweeps):
+        assert sweeps.count(module.run) == 1
+
+
+def test_a_sweep_outside_its_domain_fails() -> None:
+    from src.domains import notification_sweeps
+
+    stray = Domain("cap", notification_sweeps=("src.wxwatch.gms_sweeps:run",))
+    with pytest.raises(ValueError, match="must live in src.cap"):
+        notification_sweeps((stray,))

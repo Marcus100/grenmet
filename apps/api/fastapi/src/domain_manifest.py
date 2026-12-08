@@ -155,6 +155,10 @@ class Domain:
     ``storage.org_upload`` id, as ``"src.<domain>.models:Model.column"``;
     storage's upload sweep keeps any upload one of them points at and deletes
     the rest (``src/storage/sweep.py``), so a column left out loses its files.
+    ``notification_sweeps``: ``"src.<domain>.<module>:<function>"`` paths of its
+    time-based GMS notification sweeps, each ``async (session, now) -> int``;
+    the worker job ``run_gms_notification_sweeps`` runs them every five minutes
+    (``src/notifications/gms_sweeps.py``).
     """
 
     name: str
@@ -168,3 +172,4 @@ class Domain:
     events: tuple[EventDef, ...] = ()
     consumes: tuple[EventConsumer, ...] = ()
     upload_references: tuple[str, ...] = ()
+    notification_sweeps: tuple[str, ...] = ()
