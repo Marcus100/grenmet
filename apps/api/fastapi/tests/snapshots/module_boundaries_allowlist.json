@@ -28,8 +28,6 @@
   "product imports another product": [
     "cap/escalation.py -> wxproducts",
     "cap/router.py -> wxproducts",
-    "stores/access.py -> hr",
-    "stores/audit.py -> hr",
     "wxproducts/advisories.py -> cap",
     "wxproducts/forecast_pdf.py -> cap",
     "wxproducts/forecast_pdf.py -> wxwatch",
