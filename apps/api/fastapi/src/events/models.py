@@ -488,3 +488,30 @@ async def _erase_walk_in_copies(session: AsyncSession, contact_id: str) -> None:
 contact_references.register(
     cast(sa.Table, Order.__table__), erase=_erase_walk_in_copies
 )
+
+
+def _walk_in_copy() -> sa.ColumnElement[bool]:
+    return sa.or_(Order.buyer_name.is_not(None), Order.buyer_phone.is_not(None))
+
+
+async def _count_walk_in_copies(session: AsyncSession, ids: list[str]) -> int:
+    return int(
+        await session.scalar(
+            sa.select(sa.func.count(Order.id)).where(
+                Order.contact_id.in_(ids), _walk_in_copy()
+            )
+        )
+        or 0
+    )
+
+
+# What ``_erase_walk_in_copies`` clears, for the erasure backfill (#2028, #2873).
+contact_references.register_copy_check(
+    contact_references.CopyCheck(
+        "order_rows",
+        holds=lambda contact_id: sa.exists().where(
+            Order.contact_id == contact_id, _walk_in_copy()
+        ),
+        count=_count_walk_in_copies,
+    )
+)

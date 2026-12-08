@@ -137,8 +137,8 @@ async def test_contact_erased_before_the_rules_loses_its_copies(
     events = await _events(db_async, str(gone_booking))
     assert events and all(event.note is None for event in events)
     assert result.contacts == 1
-    assert result.booking_rows == 1
-    assert result.booking_event_rows == len(events)
+    assert result.copy_rows.get("booking_rows", 0) == 1
+    assert result.copy_rows.get("booking_event_rows", 0) == len(events)
     assert result.contacts_remaining == 0
 
 
@@ -156,9 +156,9 @@ async def test_contact_erased_after_the_rules_is_a_no_op(
     result = await erasure_backfill.backfill_erased_copies(db_async)
 
     assert result.contacts == 0
-    assert result.booking_rows == 0
-    assert result.booking_event_rows == 0
-    assert result.order_rows == 0
+    assert result.copy_rows.get("booking_rows", 0) == 0
+    assert result.copy_rows.get("booking_event_rows", 0) == 0
+    assert result.copy_rows.get("order_rows", 0) == 0
     assert result.mail_rows == 0
     row = await _booking(db_async, gone_booking)
     assert row.booked_name is None and row.notes is None
