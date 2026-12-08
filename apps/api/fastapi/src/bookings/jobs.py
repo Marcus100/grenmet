@@ -208,3 +208,31 @@ async def evaluate_paused_businesses(ctx: dict[str, Any]) -> int:
         ctx.get("redis"), "evaluate_paused_businesses", str(ctx.get("job_id", "")), True
     )
     return result
+
+
+@monitored(schedule="35 3 * * *", checkin_margin=30, max_runtime=30)
+async def clear_old_booking_manage_tokens(ctx: dict[str, Any]) -> int:
+    """Old manage links stop working: both hashes of bookings that ended over 90
+    days ago are cleared (``retention.py``). Idempotent and batched; logs counts
+    only."""
+    from src.bookings import retention
+    from src.database import async_session_factory
+
+    async with async_session_factory() as session:
+        try:
+            cleared = await retention.clear_old_manage_tokens(session=session)
+        except Exception:
+            await operational_metrics.record_job(
+                ctx.get("redis"),
+                "clear_old_booking_manage_tokens",
+                str(ctx.get("job_id", "")),
+                False,
+            )
+            raise
+    await operational_metrics.record_job(
+        ctx.get("redis"),
+        "clear_old_booking_manage_tokens",
+        str(ctx.get("job_id", "")),
+        True,
+    )
+    return cleared
