@@ -30,7 +30,7 @@ scoped: the airport authority is one organisation like any other.
   and dead-letters
   (`TerminalFailure`) a bad payload or a `log_id` that is not the organisation's.
 - **Photos** (`attachments.py`, purpose `opslog-photo`) hold an upload id only; an
-  entry's `record` gets its title from `src/record_links.py` when the viewer may see it.
+  entry's `record` gets its title from `src/organisations/record_links.py` when the viewer may see it.
 - **Daily summary** (`summary.py`, job `jobs.send_opslog_daily_summaries` at 10:05
   UTC): members subscribe per log; the notifications module delivers it (event
   `opslog.daily_summary`); private entries are never counted or quoted;

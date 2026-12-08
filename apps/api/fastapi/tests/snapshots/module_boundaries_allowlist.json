@@ -2,8 +2,6 @@
   "kernel imports a module": [
     "dependencies.py -> audit",
     "dependencies.py -> auth",
-    "record_links.py -> organisations",
-    "startup_secrets.py -> auth",
     "utils/router.py -> auth"
   ],
   "platform modules import each other": [
