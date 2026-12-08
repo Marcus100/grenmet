@@ -11,7 +11,8 @@ from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import get_password_hash
 from src.baseline import setup_hooks
 from src.baseline.department import GMS_DEPARTMENT_IDS
-from src.baseline.models import ApprovalPolicy, BaselineStep, StaffCredential
+from src.baseline.models import ApprovalPolicy, StaffCredential
+from src.setup_steps import SetupStep
 from src.staff.models import Department, EmploymentRecord, Grade
 
 KEY = "gaa-gms-production-v1"
@@ -47,7 +48,7 @@ def seed_baseline(
         )
     if apply:
         session.execute(text("SELECT pg_advisory_xact_lock(73190506)"))
-    if session.get(BaselineStep, KEY):
+    if session.get(SetupStep, KEY):
         return {"status": "already_initialised", "changes": []}
     # The stored form of a username (#2693): trimmed and lower-cased, as every other
     # create path stores it. The database refuses outer whitespace. An account from
@@ -264,6 +265,6 @@ def seed_baseline(
             session.add(ApprovalPolicy(key=policy_key))
     if session.get(ApprovalPolicy, "cap") is None:
         session.add(ApprovalPolicy(key="cap"))
-    session.add(BaselineStep(key=KEY))
+    session.add(SetupStep(key=KEY))
     session.flush()
     return {"status": "initialised", "changes": changes}

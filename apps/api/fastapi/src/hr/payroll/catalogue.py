@@ -6,7 +6,7 @@ an empty catalogue. Each item is PROVISIONAL and names where its rule was read
 see docs/hr/policy-rules.md). No amount or rate is stored: the memorandum's
 dollar figures stay in HrPlus.
 
-The load is recorded with a BaselineStep marker, so an item HR later edits or
+The load is recorded with a SetupStep marker, so an item HR later edits or
 retires is never re-created by a later seed run.
 """
 
@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from src.baseline.models import BaselineStep
+from src.setup_steps import SetupStep
 
 from .models import (
     DeductionKind,
@@ -172,7 +172,7 @@ def _rows(existing: set[str]) -> list[PayItem]:
 
 
 def seed_gaa_pay_items(session: Session) -> None:
-    if session.get(BaselineStep, MARKER) is not None:
+    if session.get(SetupStep, MARKER) is not None:
         seed_gaa_rates(session)
         seed_gaa_statutory(session)
         return
@@ -184,14 +184,14 @@ def seed_gaa_pay_items(session: Session) -> None:
         .all()
     )
     session.add_all(_rows(existing))
-    session.add(BaselineStep(key=MARKER))
+    session.add(SetupStep(key=MARKER))
     session.flush()
     seed_gaa_rates(session)
     seed_gaa_statutory(session)
 
 
 async def seed_gaa_pay_items_async(session: AsyncSession) -> None:
-    if await session.get(BaselineStep, MARKER) is not None:
+    if await session.get(SetupStep, MARKER) is not None:
         await seed_gaa_rates_async(session)
         await seed_gaa_statutory_async(session)
         return
@@ -207,7 +207,7 @@ async def seed_gaa_pay_items_async(session: AsyncSession) -> None:
         .all()
     )
     session.add_all(_rows(existing))
-    session.add(BaselineStep(key=MARKER))
+    session.add(SetupStep(key=MARKER))
     await session.flush()
     await seed_gaa_rates_async(session)
     await seed_gaa_statutory_async(session)
@@ -305,7 +305,7 @@ def _basic_item() -> PayItem:
 
 
 def seed_gaa_rates(session: Session) -> None:
-    if session.get(BaselineStep, RATES_MARKER) is not None:
+    if session.get(SetupStep, RATES_MARKER) is not None:
         return
     items: dict[str, uuid.UUID] = {
         row[0]: row[1]
@@ -320,12 +320,12 @@ def seed_gaa_rates(session: Session) -> None:
         session.add(basic)
         session.flush()
     session.add_all(_rate_rows(items))
-    session.add(BaselineStep(key=RATES_MARKER))
+    session.add(SetupStep(key=RATES_MARKER))
     session.flush()
 
 
 async def seed_gaa_rates_async(session: AsyncSession) -> None:
-    if await session.get(BaselineStep, RATES_MARKER) is not None:
+    if await session.get(SetupStep, RATES_MARKER) is not None:
         return
     items: dict[str, uuid.UUID] = {
         row[0]: row[1]
@@ -341,7 +341,7 @@ async def seed_gaa_rates_async(session: AsyncSession) -> None:
         session.add(_basic_item())
         await session.flush()
     session.add_all(_rate_rows(items))
-    session.add(BaselineStep(key=RATES_MARKER))
+    session.add(SetupStep(key=RATES_MARKER))
     await session.flush()
 
 
@@ -452,22 +452,22 @@ def _statutory_rows() -> list[object]:
 
 
 def seed_gaa_statutory(session: Session) -> None:
-    if session.get(BaselineStep, STATUTORY_MARKER) is not None:
+    if session.get(SetupStep, STATUTORY_MARKER) is not None:
         return
     rows = _statutory_rows()
     session.add_all(rows[:1])
     session.flush()
     session.add_all(rows[1:])
-    session.add(BaselineStep(key=STATUTORY_MARKER))
+    session.add(SetupStep(key=STATUTORY_MARKER))
     session.flush()
 
 
 async def seed_gaa_statutory_async(session: AsyncSession) -> None:
-    if await session.get(BaselineStep, STATUTORY_MARKER) is not None:
+    if await session.get(SetupStep, STATUTORY_MARKER) is not None:
         return
     rows = _statutory_rows()
     session.add_all(rows[:1])
     await session.flush()
     session.add_all(rows[1:])
-    session.add(BaselineStep(key=STATUTORY_MARKER))
+    session.add(SetupStep(key=STATUTORY_MARKER))
     await session.flush()
