@@ -9,23 +9,33 @@ Notifications carry a summary and a link only.
 """
 
 from datetime import UTC, datetime, timedelta
+from typing import Final
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.eregister.gate import SOURCE_MANUAL, official_source
 from src.eregister.models import ERegisterSend
+from src.feature_flags import service as flag_service
 from src.notifications import gms, gms_sweeps
 
 OBSERVATION_GRACE = timedelta(minutes=15)
 LOOKBACK = timedelta(hours=24)
 QUERY_LOOKBACK = timedelta(hours=48)
 
+#: The hourly "Observation missing" alert stays off until GMS records 78958 in
+#: eRegister (owner, 8 Dec 2026, #3027): observers still use another system, so
+#: an empty hour is expected and the alert would fire every hour. An unknown flag
+#: is off; on the move-over day the owner creates it enabled for everyone.
+OBSERVATION_ALERTS_FLAG: Final = "eregister-observation-alerts"
+
 
 async def observation_missing(
     session: AsyncSession, register: AsyncSession, now: datetime | None = None
 ) -> int:
     """Fifteen minutes after the hour, tell the observer on duty nothing was recorded."""
+    if not await flag_service.is_enabled(session, OBSERVATION_ALERTS_FLAG):
+        return 0
     moment = gms_sweeps.utc_moment(now)
     hour = (moment - OBSERVATION_GRACE).replace(minute=0, second=0, microsecond=0)
     stations = (

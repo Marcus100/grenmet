@@ -166,8 +166,8 @@ async def test_staff_role_cannot_be_given_organisation_keys(
     import pytest
 
     from src.auth.models import User
-    from src.baseline.schemas import RolePermissionsInput
-    from src.baseline.service import update_role_configuration
+    from src.auth.role_configuration import update_role_configuration
+    from src.auth.schemas import RolePermissionsInput
     from src.exceptions import AppException
 
     await seed_permissions_and_roles_async(db_async)
@@ -211,8 +211,8 @@ async def test_role_with_scope_key_can_be_saved_and_cleaned(
     from sqlalchemy.orm import selectinload
 
     from src.auth.models import User
-    from src.baseline.schemas import RolePermissionsInput
-    from src.baseline.service import update_role_configuration
+    from src.auth.role_configuration import update_role_configuration
+    from src.auth.schemas import RolePermissionsInput
 
     await seed_permissions_and_roles_async(db_async)
     role = (

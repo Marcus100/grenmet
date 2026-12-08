@@ -83,15 +83,49 @@ test("eRegister and WIS2 use fixed read-only aggregate SQL and write a private r
   assert.ok(sql.includes("INTERVAL '15 minutes'"));
   // Only recent failures count (#2789): a failed send is final.
   assert.ok(sql.includes("INTERVAL '7 days'"));
-  // A send refused by design (detail.policy) is not a failure (#2789). That
-  // flag is the only part of detail the query reads.
-  const refusedFlag = "COALESCE(detail->>'policy', '') <> 'true'";
-  assert.equal(sql.split(refusedFlag).length - 1, 4);
-  assert.equal(
-    ["last_error", "detail", "observation_id", "station_id"].some((field) =>
-      sql.split(refusedFlag).join("").toLowerCase().includes(field)
-    ),
-    false
+  // The monitoring role may read only these four columns of eregister_send
+  // (docs/operations/launch-monitoring-inputs.md). Naming any other column makes
+  // PostgreSQL refuse the whole query, so the source reads "unavailable".
+  // Every word left after removing string literals must be SQL syntax, the
+  // table name or one of the four granted columns: an allowlist, so a new
+  // column in the query fails here before it fails in production.
+  const granted = new Set(["status", "target", "next_retry_at", "created_at"]);
+  const syntax = new Set([
+    "begin",
+    "read",
+    "only",
+    "set",
+    "local",
+    "statement_timeout",
+    "select",
+    "count",
+    "filter",
+    "where",
+    "and",
+    "current_timestamp",
+    "interval",
+    "bigint",
+    "coalesce",
+    "from",
+    "public",
+    "eregister_send",
+    "commit",
+  ]);
+  // The log also holds psql's arguments: check only the query text.
+  const queries = sql.match(/BEGIN READ ONLY;[\s\S]*?COMMIT;/g) ?? [];
+  assert.equal(queries.length, 4);
+  const words = queries
+    .join(" ")
+    .replace(/'[^']*'/g, " ")
+    .toLowerCase()
+    .match(/[a-z_]+/g);
+  const unknown = [...new Set(words)].filter(
+    (word) => !(granted.has(word) || syntax.has(word))
+  );
+  assert.deepEqual(
+    unknown,
+    [],
+    `the send query names ${unknown.join(", ")}, which the monitoring role cannot read`
   );
   assert.ok(sql.includes("WHERE target = 'email'"));
   assert.ok(sql.includes("WHERE target = 'wis2'"));

@@ -112,7 +112,12 @@ async def test_a_verified_account_lists_and_claims_its_guest_booking(
     assert body["data"][0]["business_slug"] == studio.slug
     # Nothing in the answer is an address, a name or a phone number.
     assert address.lower() not in listed.text.lower()
-    assert "Ada Lovelace" not in listed.text and "555" not in listed.text
+    assert "Ada Lovelace" not in listed.text
+    # The row keys above are the real guard (no phone field). Also check the
+    # booked phone's own digits (_body: "+1 473 555 0100") in either spacing:
+    # a bare "555" turns up by chance inside random ids and timestamps, which
+    # made this test flaky.
+    assert "555 0100" not in listed.text and "5550100" not in listed.text
 
     mine = await async_client.get(f"{API}/me/bookings", headers=headers)
     assert mine.json()["count"] == 0

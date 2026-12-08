@@ -21,7 +21,7 @@ _THROWAWAY_SECRETS = (
     ("POSTGRES_PASSWORD", 24),
     ("FIRST_SUPERUSER_PASSWORD", 24),
     ("SECRET_KEY", 48),
-    # The API refuses to start outside local without these (src/startup_secrets.py).
+    # The API refuses to start outside local without these (src/auth/startup_secrets.py).
     ("EMAIL_HASH_PEPPER", 48),
     ("GAA_ADMIN_SSO_CLIENT_SECRET", 48),
     ("CMS_SSO_CLIENT_SECRET", 48),

@@ -28,6 +28,7 @@ from src.hr.leave.opening_balance_schemas import (
     BalanceImportRow,
     BalanceInput,
 )
+from src.staff import service as staff_service
 from src.staff.models import EmploymentRecord, EmploymentStatus
 
 MAX_ROWS = 2000
@@ -82,7 +83,7 @@ async def set_balance(
         .scalars()
         .first()
     )
-    if not user or not await service.employment_for(session, user_id):
+    if not user or not await staff_service.employment_for(session, user_id):
         raise AppException("Complete employment setup first", 400)
     await ledger.set_to(
         session,

@@ -15,7 +15,7 @@ from redis.asyncio import Redis
 
 from src.auth.config import auth_settings
 from src.rate_limit import report_store_unavailable, store_recovered
-from src.worker.config import REQUEST_REDIS_TIMEOUT_SECONDS, worker_settings
+from src.redis_config import REQUEST_REDIS_TIMEOUT_SECONDS, redis_config
 
 logger = logging.getLogger(__name__)
 
@@ -153,13 +153,13 @@ class LoginLockout:
 # addresses buys an attacker nothing new. Both apply to unknown
 # emails exactly as to known ones. Use the helpers below, not the keys directly.
 login_lockout = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=auth_settings.LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT,
     lockout_seconds=auth_settings.LOGIN_LOCKOUT_SECONDS,
     window_seconds=auth_settings.LOGIN_FAILURE_WINDOW_SECONDS,
 )
 login_address_lockout = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=auth_settings.LOGIN_MAX_FAILED_ATTEMPTS,
     lockout_seconds=auth_settings.LOGIN_LOCKOUT_SECONDS,
     window_seconds=auth_settings.LOGIN_FAILURE_WINDOW_SECONDS,
@@ -200,7 +200,7 @@ async def reset_sign_in(email: str, address: str) -> None:
 # It shares LOGIN_MAX_FAILED_ATTEMPTS with the per-address sign-in key, so it locks after
 # 5 wrong codes since #2342 (10 before).
 factor_lockout = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=auth_settings.LOGIN_MAX_FAILED_ATTEMPTS,
     lockout_seconds=auth_settings.LOGIN_LOCKOUT_SECONDS,
     window_seconds=auth_settings.LOGIN_FAILURE_WINDOW_SECONDS,
@@ -226,7 +226,7 @@ def normalised_address(email: str) -> str:
 # Emailed codes. Each limit fails open without Redis, like login lockout.
 # Five code requests per mailbox per hour (email bombing).
 email_code_send_limit = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=5,
     lockout_seconds=3600,
     window_seconds=3600,
@@ -235,7 +235,7 @@ email_code_send_limit = LoginLockout(
 # One code per mailbox per cooldown. A request inside the cooldown is ignored
 # silently, so no one can replace a live code faster than this.
 email_code_cooldown = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=1,
     lockout_seconds=60,
     window_seconds=60,
@@ -243,7 +243,7 @@ email_code_cooldown = LoginLockout(
 )
 # Twenty code requests per client address per hour, across all mailboxes.
 email_code_ip_limit = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=20,
     lockout_seconds=3600,
     window_seconds=3600,
@@ -251,7 +251,7 @@ email_code_ip_limit = LoginLockout(
 )
 # New accounts created through Google (#2513): ten per client address per hour.
 google_signup_ip_limit = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=10,
     lockout_seconds=3600,
     window_seconds=3600,
@@ -259,14 +259,14 @@ google_signup_ip_limit = LoginLockout(
 )
 # Password setup links (/auth/password/setup): the same mailbox rule as codes.
 password_setup_send_limit = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=5,
     lockout_seconds=3600,
     window_seconds=3600,
     prefix="setupsend",
 )
 password_setup_ip_limit = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=20,
     lockout_seconds=3600,
     window_seconds=3600,
@@ -277,14 +277,14 @@ password_setup_ip_limit = LoginLockout(
 # Password recovery (/auth/password/recovery): the same caps as emailed codes, on
 # their own keys, so recovery mail cannot be used to bomb a mailbox (#2342).
 password_recovery_send_limit = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=5,
     lockout_seconds=3600,
     window_seconds=3600,
     prefix="recoverysend",
 )
 password_recovery_ip_limit = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=20,
     lockout_seconds=3600,
     window_seconds=3600,
@@ -294,7 +294,7 @@ password_recovery_ip_limit = LoginLockout(
 
 def rate_limit_store_warning() -> str | None:
     """Name the fail-open state when Redis is not configured outside local work."""
-    if worker_settings.REDIS_URL or auth_settings.ENVIRONMENT == "local":
+    if redis_config.REDIS_URL or auth_settings.ENVIRONMENT == "local":
         return None
     return (
         "REDIS_URL is not set: the emailed-code send cap, code cooldown, per-IP code "

@@ -11,6 +11,7 @@ from src.audit.models import SetupAudit
 from src.auth import access
 from src.auth import service as auth_service
 from src.auth.models import (
+    AccessReview,
     Role,
     RoleAssignmentScope,
     User,
@@ -21,7 +22,7 @@ from src.auth.permissions import seed_permissions_and_roles_async
 from src.auth.schemas import UserRoleAssignmentCreate
 from src.baseline import organisation
 from src.baseline import service as baseline_service
-from src.baseline.models import AccessReview, ApprovalPolicy, OrganisationPosition
+from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import PolicyInput
 from src.exceptions import AppException
 from src.hr.models import Department
@@ -36,6 +37,7 @@ from src.hr.workflow.models import (
     WorkflowType,
 )
 from src.hr.workflow.schemas import WorkflowActionRequest, WorkflowConfigurationInput
+from src.staff.models import OrganisationPosition
 from src.utils.datetime import utc_now
 from tests.factories import assign_role
 

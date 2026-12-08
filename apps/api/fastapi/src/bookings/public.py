@@ -23,7 +23,8 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
-from src import rls, rls_audit, turnstile
+from src import rls, turnstile
+from src.audit import rls_bypass
 from src.audit import service as audit_service
 from src.auth.config import auth_settings
 from src.auth.email_verification import EmailNotVerifiedError
@@ -1324,7 +1325,7 @@ async def load_by_token(
     # the caller locks the row, i.e. a request that changes it and commits. A
     # read-only lookup keeps just the INFO log line: its audit row would roll back.
     if lock:
-        await rls_audit.record_bypass(
+        await rls_bypass.record_bypass(
             session,
             rls.BypassReason.PUBLIC_TOKEN,
             job="public_booking_token",

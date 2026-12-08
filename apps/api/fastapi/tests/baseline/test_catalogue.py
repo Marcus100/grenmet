@@ -7,10 +7,12 @@ from sqlalchemy import select
 from src.audit.models import SetupAudit
 from src.auth.models import Role, User
 from src.baseline import catalogue, product_access, service
-from src.baseline.models import ApprovalPolicy, StaffCredential
+from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import StaffInput
 from src.exceptions import AppException
 from src.hr.models import Department, EmploymentStatus, Grade
+from src.staff import service as staff_service
+from src.staff.models import StaffCredential
 from src.utils.datetime import utc_now
 
 
@@ -130,11 +132,13 @@ async def test_incomplete_personnel_can_save_grade_but_cannot_submit(db_async):
             mailbox_ready=True,
         ),
     )
-    employment = await service.employment_for(db_async, actor.id)
+    employment = await staff_service.employment_for(db_async, actor.id)
     assert employment.employee_number == "MET-TEST" and employment.start_date is None
-    assert not service.employment_complete(employment)
+    assert not staff_service.employment_complete(employment)
     with pytest.raises(AppException):
-        await service.require_ready(db_async, actor.id, "meteorological_department")
+        await staff_service.require_ready(
+            db_async, actor.id, "meteorological_department"
+        )
     actor.is_superuser = False
     assert "morning" in await product_access.allowed_kinds(db_async, actor)
     employment.department_id = "gms"
@@ -296,7 +300,7 @@ async def test_group_authoring_check_refuses_what_the_single_rule_refuses(
 ):
     actor = await _staffed_actor(db_async)
     await _agree(db_async, actor, True)
-    employment = await service.employment_for(db_async, actor.id)
+    employment = await staff_service.employment_for(db_async, actor.id)
     if case == "employment_inactive":
         employment.status = EmploymentStatus.INACTIVE
     elif case == "non_gms_department":

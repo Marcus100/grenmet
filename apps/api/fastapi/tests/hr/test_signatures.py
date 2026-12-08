@@ -61,7 +61,7 @@ def leave_payload(department_id, **extra):
 
 @pytest.mark.asyncio
 async def test_leave_pdf_snapshot_resolves_employee_supervisor_and_department(db_async):
-    from src.baseline.service import employment_for
+    from src.staff.service import employment_for
 
     supervisor, employee, department, _ = await make_supervised_pair(db_async)
     employment = await employment_for(db_async, employee.id)

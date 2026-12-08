@@ -7,7 +7,7 @@ from collections.abc import Generator
 import pytest
 
 from src.auth.lockout import LoginLockout
-from src.worker.config import REQUEST_REDIS_TIMEOUT_SECONDS
+from src.redis_config import REQUEST_REDIS_TIMEOUT_SECONDS
 
 
 @pytest.fixture

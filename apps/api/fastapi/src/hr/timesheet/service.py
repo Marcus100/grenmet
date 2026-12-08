@@ -500,7 +500,7 @@ async def approve_timesheet(
         )
         await session.refresh(timesheet)
         return timesheet
-    from src.baseline.models import StaffCredential
+    from src.staff.models import StaffCredential
 
     if await session.get(StaffCredential, timesheet.user_id):
         raise HRValidationError(
@@ -667,7 +667,7 @@ async def ensure_timesheet_workflow(
     )
     template = result.scalars().first()
     if not template:
-        from src.baseline.models import StaffCredential
+        from src.staff.models import StaffCredential
 
         if await session.get(StaffCredential, timesheet.user_id):
             raise HRValidationError("Configure a timesheet approval workflow first")

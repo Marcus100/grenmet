@@ -27,6 +27,7 @@ from src import idempotency, operational_metrics, rls, turnstile
 from src.auth import app_service, devices, modern_service
 from src.auth.config import auth_settings
 from src.auth.lockout import rate_limit_store_warning
+from src.auth.startup_secrets import check_api_secrets
 from src.config import settings
 from src.domain_manifest import resolve_router
 from src.domains import ordered_mounts
@@ -51,7 +52,6 @@ from src.request_context import (
     reset_request_id,
     resolve_request_id,
 )
-from src.startup_secrets import check_api_secrets
 from src.telemetry import sentry_options
 from src.transport import database as transport_database
 from src.wxproducts import database as wxproducts_database

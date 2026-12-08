@@ -267,7 +267,7 @@ async def _fetch_document(
     """GET a CAP document through the SSRF guard, reading at most MAX_IMPORT_BYTES.
 
     The host is checked on every fetch, whether or not a client was injected, and the
-    connection goes to the address that check returned (see ``src.cap.safe_fetch``).
+    connection goes to the address that check returned (see ``src.utils.pinned_fetch``).
     """
     address = await ensure_public_host(urlparse(url).hostname or "")
     owns_client = http_client is None

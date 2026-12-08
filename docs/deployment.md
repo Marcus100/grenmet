@@ -752,8 +752,9 @@ Turn it on in this order:
    `true` on the `production` environment and deploy with the release (Part 4).
    Check that `https://gms.<domain>/cap` answers 307 to `https://cap.<domain>/desk`.
 
-To roll back, set `CAP_DESK_CUTOVER` to `false` (or delete it) on the affected
-environment and deploy that environment again. The portal's own CAP pages return.
+To roll back, set `CAP_DESK_CUTOVER` to `false` on the affected environment
+and deploy that environment again. Do not delete the variable: the daily
+environment settings check expects it in both environments. The portal's own CAP pages return.
 Nothing is lost, because the switch only changes routing.
 
 Removing the portal's CAP pages is a separate follow-up. It waits until the

@@ -3725,7 +3725,7 @@ Another organisation's records are 404.
   a duplicate is 409. Entry and incident details list `attachments`; read each photo
   with `GET /storage/files/{file_id}`. Attachments are never changed or removed;
   locked or archived logs and closed incidents refuse them (409).
-- Record links (`src/record_links.py`): a domain that owns a record kind registers a
+- Record links (`src/organisations/record_links.py`): a domain that owns a record kind registers a
   resolver; a domain that shows a `(kind, id)` reference asks for its title. Operations
   log entries return `record.title` and `record.available`; the title is filled only
   for a viewer who may see the record (for `incidents.incident`, a holder of

@@ -25,6 +25,8 @@ from src.cap.schemas import CapAlertCreate, CapPublishAction
 from src.cap.service import approve_alert, create_alert, publish_alert, submit_alert
 from src.eregister import gms_sweeps as eregister_sweeps
 from src.eregister.models import ERegisterSend
+from src.feature_flags import service as flag_service
+from src.feature_flags.models import FeatureFlag
 from src.hr.roster.models import (
     RosterAssignment,
     RosterPeriod,
@@ -96,6 +98,22 @@ async def _staff(db: AsyncSession) -> User:
 
 
 _REAL_AUTHOR_CHECK = product_access.users_who_may_author
+
+
+@pytest.fixture(autouse=True)
+async def _observation_alerts_on(sources: AsyncSession) -> AsyncGenerator[None]:
+    """The hourly missing-observation alert is behind a flag (#3027); on here."""
+    sources.add(
+        FeatureFlag(
+            key=eregister_sweeps.OBSERVATION_ALERTS_FLAG,
+            enabled=True,
+            audience={"everyone": True},
+        )
+    )
+    await sources.commit()
+    flag_service.clear_cache()
+    yield
+    flag_service.clear_cache()
 
 
 @pytest.fixture(autouse=True)
@@ -477,6 +495,24 @@ async def test_missing_hourly_observation_tells_the_observer_once(
     assert "12:00 UTC" in told.title
 
 
+async def test_no_missing_observation_alert_while_the_flag_is_off(
+    sources: AsyncSession,
+) -> None:
+    observer = await _holder(sources, "eregister.observe")
+    await sources.execute(text("INSERT INTO observations.stations VALUES ('78958')"))
+    await sources.execute(
+        text("UPDATE flags.feature_flag SET enabled = false WHERE key = :key"),
+        {"key": eregister_sweeps.OBSERVATION_ALERTS_FLAG},
+    )
+    await sources.commit()
+    flag_service.clear_cache()
+
+    assert (
+        await eregister_sweeps.observation_missing(sources, sources, FIFTEEN_PAST) == 0
+    )
+    assert await _told(sources, observer, gms.OBSERVATION_MISSING) == []
+
+
 async def test_a_recorded_observation_is_not_missing(sources: AsyncSession) -> None:
     observer = await _holder(sources, "eregister.observe")
     await sources.execute(text("INSERT INTO observations.stations VALUES ('78958')"))
@@ -784,6 +820,8 @@ async def test_one_failing_source_does_not_stop_the_others(
         },
         sources=(sources,),
     )
+    # The failed steps rolled the session back, which expires every loaded row.
+    await sources.refresh(staff)
 
     assert total == 1
     assert len(await _told(sources, staff, gms.NHC_PRODUCT)) == 1
