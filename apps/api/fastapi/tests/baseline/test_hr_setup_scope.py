@@ -20,8 +20,9 @@ from src.auth.permissions import (
     seed_permissions_and_roles_async,
 )
 from src.auth.utils import create_access_token
-from src.baseline.models import ApprovalPolicy, BaselineStep, StaffCredential
+from src.baseline.models import ApprovalPolicy, BaselineStep
 from src.hr.models import Grade, Organisation
+from src.staff.models import StaffCredential
 from tests.factories import (
     assign_role,
     make_department,

@@ -226,7 +226,7 @@ async def finalize_entity(
         and target == RequestStatus.APPROVED
         and entity.leave_type not in UNTRACKED_LEAVE_TYPES
     ):
-        from src.baseline.models import StaffCredential
+        from src.staff.models import StaffCredential
 
         credential = await session.get(StaffCredential, entity.user_id)
         if credential is not None and not await ledger.has_entry(

@@ -9,11 +9,11 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.baseline.models import StaffCredential
-from src.baseline.service import require_ready
 from src.exceptions import AppException
 from src.hr.leave import ledger
 from src.hr.leave.models import UNTRACKED_LEAVE_TYPES
+from src.staff.models import StaffCredential
+from src.staff.service import require_ready
 
 
 async def require_leave_ready(

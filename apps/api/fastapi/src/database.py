@@ -14,7 +14,7 @@ from src.audit import listener as _audit_listener  # flush hook
 from src.audit.models import AuditEntry, SetupAudit
 from src.auth.models import User
 from src.auth.modern_models import AuthChallenge, ExternalIdentity
-from src.baseline.models import ApprovalPolicy, BaselineStep, StaffCredential
+from src.baseline.models import ApprovalPolicy, BaselineStep
 from src.billing import audit as _billing_audit
 from src.cap.models import (
     CapAlert,
@@ -91,6 +91,7 @@ from src.notifications.models import (
 )
 from src.organisations import audit as _organisations_audit
 from src.rewards import audit as _rewards_audit
+from src.staff.models import StaffCredential
 from src.stores import audit as _stores_audit
 from src.stores import notifications as _stores_notifications
 from src.stores.models import (

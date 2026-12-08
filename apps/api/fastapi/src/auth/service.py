@@ -601,12 +601,12 @@ async def delete_user(
     from src.auth.app_service import revoke_access_material
     from src.auth.models import UserImage
     from src.auth.modern_models import AuthChallenge
-    from src.baseline.models import StaffCredential
     from src.notifications import address_log
     from src.notifications.models import Notification, NotificationPreference
     from src.organisations import grants as organisation_grants
     from src.profile_images import service as profile_images
     from src.rewards import service as rewards_service
+    from src.staff.models import StaffCredential
 
     # The account lock is first (#1523): every path that creates or reactivates a
     # membership for this person takes it before its roster lock, so after it is held

@@ -9,10 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import SetupAudit
 from src.auth.models import User
 from src.baseline import service, setup_hooks
-from src.baseline.department import is_gms_department
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import CataloguePreview
 from src.exceptions import AppException
+from src.staff.departments import is_gms_department
 from src.staff.models import Department, Grade
 
 GRADE_SPECS = json.loads(Path(__file__).with_name("gms-grades.json").read_text())

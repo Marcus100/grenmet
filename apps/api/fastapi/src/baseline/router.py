@@ -1,10 +1,10 @@
 import uuid
-from typing import Any
 
 from fastapi import APIRouter, status
 
 from src.auth import step_up
 from src.auth.access import require_admin
+from src.auth.routers.governance import SETUP_RESPONSES
 from src.baseline import catalogue, product_access, service
 from src.baseline.dependencies import AdminUser, HrSetupUser
 from src.baseline.models import ApprovalPolicy
@@ -27,17 +27,9 @@ from src.dependencies import CurrentUser, SessionDep, TokenDep
 from src.models import ApiError, Message
 from src.staff.models import Department, Grade
 
-RESPONSES: dict[int | str, dict[str, Any]] = {
-    403: {
-        "model": ApiError,
-        "description": "HR setup access required (hr.setup.manage for the organisation; superuser for role bundles and product access)",
-    },
-    404: {
-        "model": ApiError,
-        "description": "Record not found, or outside the organisation you administer",
-    },
-    409: {"model": ApiError, "description": "Setup conflict"},
-}
+# One definition of the HR Setup screen's error responses, in auth, which
+# also serves the role permission routes (#2873).
+RESPONSES = SETUP_RESPONSES
 
 # Two routers with the same prefix and tag: HR's leave balance routes
 # (``hr.staff_balances``, src/hr/leave/opening_balances_router.py) mount between

@@ -29,7 +29,8 @@ RESPONSES: dict[int | str, dict[str, Any]] = {
     409: {"model": ApiError, "description": "Configuration conflict"},
 }
 
-# The HR Setup screen's error responses, shared with baseline's staff setup routers.
+# The HR Setup screen's error responses. Baseline's staff setup routers and HR's
+# leave balance routes use this same dict (through ``src.baseline.router.RESPONSES``).
 SETUP_RESPONSES: dict[int | str, dict[str, Any]] = {
     403: {
         "model": ApiError,

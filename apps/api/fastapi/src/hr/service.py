@@ -509,7 +509,7 @@ async def _build_profile_response(
         else None
     )
 
-    from src.baseline.service import employment_complete
+    from src.staff.service import employment_complete
 
     supervisor = (
         await session.get(User, employment_record.supervisor_id)
