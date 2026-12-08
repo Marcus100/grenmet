@@ -29,6 +29,10 @@ def encryption(monkeypatch):
     monkeypatch.setattr(app_service, "new_code", lambda: "424242")
 
 
+# These tests use several authenticator codes within one 30-second step.
+pytestmark = pytest.mark.usefixtures("reusable_authenticator_codes")
+
+
 async def enrol(session, user):
     secret = await service.begin_totp_setup(session=session, user=user)
     assert await service.activate_totp(
