@@ -37,6 +37,8 @@ DOMAIN = Domain(
         Mount("hr.dashboard", "src.hr.dashboard.router:router"),
         # HR setup leave balances, under /hr/setup/staff (moved from baseline, #2873).
         Mount("hr.staff_balances", "src.hr.leave.opening_balances_router:router"),
+        # HR Setup > Workflows (moved from baseline governance, #2873).
+        Mount("hr.workflow_setup", "src.hr.workflow.setup_router:router"),
     ),
     permissions=(
         # HR — employment & profile
