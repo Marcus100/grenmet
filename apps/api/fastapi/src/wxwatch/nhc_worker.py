@@ -317,7 +317,7 @@ class NhcWorkerSettings:
     functions = [drain_requests]
     cron_jobs = [
         cron(
-            "src.worker.nhc.drain_requests",
+            "src.wxwatch.nhc_worker.drain_requests",
             second=set(range(0, 60, 5)),
             unique=True,
         )

@@ -10,7 +10,7 @@ import pytest
 
 @pytest.mark.parametrize(
     "worker_path",
-    ["src.worker.main.WorkerSettings", "src.worker.nhc.NhcWorkerSettings"],
+    ["src.worker.main.WorkerSettings", "src.wxwatch.nhc_worker.NhcWorkerSettings"],
 )
 @pytest.mark.parametrize("startup_failure", [False, True])
 @pytest.mark.parametrize("heartbeat,expected", [("alive", 0), ("", 1)])
