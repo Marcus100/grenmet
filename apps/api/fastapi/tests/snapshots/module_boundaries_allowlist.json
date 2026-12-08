@@ -2,7 +2,6 @@
   "kernel imports a module": [
     "dependencies.py -> audit",
     "dependencies.py -> auth",
-    "rate_limit.py -> worker",
     "record_links.py -> organisations",
     "startup_secrets.py -> auth",
     "utils/router.py -> auth"
@@ -16,11 +15,8 @@
     "auth <-> profile_images",
     "auth <-> rewards",
     "auth <-> subscriptions",
-    "auth <-> worker",
     "notifications <-> organisations",
-    "notifications <-> subscriptions",
-    "storage <-> worker",
-    "subscriptions <-> worker"
+    "notifications <-> subscriptions"
   ],
   "product imports another product": [
     "cap/escalation.py -> wxproducts",

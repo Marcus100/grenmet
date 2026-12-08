@@ -134,7 +134,7 @@ def test_missing_store_outside_local_alerts_at_startup(
     sentry: list[dict[str, Any]],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.setattr(lockout.worker_settings, "REDIS_URL", None)
+    monkeypatch.setattr(lockout.redis_config, "REDIS_URL", None)
     monkeypatch.setattr(auth_settings, "ENVIRONMENT", "staging")
     caplog.set_level(logging.WARNING)
     warning = rate_limit_store_warning()
