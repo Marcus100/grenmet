@@ -18,10 +18,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, status
 
-from src import record_links
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
-from src.organisations import grants
+from src.organisations import grants, record_links
 from src.organisations.dependencies import OrgContext, require_org_permission
 
 from . import attachments, service, summary

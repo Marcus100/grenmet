@@ -5,7 +5,6 @@
     "dependencies.py -> auth",
     "email.py -> auth",
     "rate_limit.py -> worker",
-    "record_links.py -> organisations",
     "rls_audit.py -> audit",
     "startup_secrets.py -> auth",
     "utils/router.py -> auth"
