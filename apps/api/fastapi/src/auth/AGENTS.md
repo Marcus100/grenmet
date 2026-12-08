@@ -10,6 +10,7 @@
 - Browser session auth for web apps (`browser.py`) — opaque sessions per ADR-0002.
 - App-scoped sign-in (`apps.py`, `app_router.py`, `app_service.py`, `app_dependencies.py`, `otp.py`) under `/api/v1/auth/apps/{app}` — ADR-0016; single sign-on handoff (`/handoff`, `/handoff/redeem`) — ADR-0017.
 - Authorization: `policy.py` (`has_permission`, `require_permission`, `can_act_on_user…`) and `access.py` (effective roles, access reviews).
+- Organisation scope: `organisation_scope.py` (`require_organisation_permission`, `department_for`, `resolve_organisation` over role assignments and employment records) moved from `hr/organisations.py` (#2873) so platform modules check organisation scope without importing HR. HR re-exports the names and keeps its wider organisation list (HR documents and training records count too). Tests: `tests/auth/test_organisation_scope.py`.
 
 ## Invariants
 - **Account deletion is anonymisation (ADR-0058 section 7, #1375):** `service.delete_user` never removes the `user` row (90+ foreign keys); it deactivates, replaces personal fields (`_anonymise_fields`), revokes sessions and access material, removes role links and writes an `account_deletion` audit row. Full rules, HR per-field handling and the replay guard: docs/security.md "Account deletion (anonymisation)". Tests: `tests/auth/test_account_anonymisation.py`, `tests/auth/test_account_lifecycle.py`.

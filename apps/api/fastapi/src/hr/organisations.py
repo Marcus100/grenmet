@@ -9,9 +9,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
-from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment
+from src.auth.models import RoleAssignmentScope, User
+
+# Organisation-scope checks live in auth (#2873); re-exported for HR code.
+from src.auth.organisation_scope import active_assignments as active_assignments
+from src.auth.organisation_scope import department_for as department_for
+from src.auth.organisation_scope import (
+    require_organisation_permission as require_organisation_permission,
+)
 from src.exceptions import AppException
-from src.hr.exceptions import DepartmentNotFoundError
 from src.hr.models import (
     Department,
     EmploymentRecord,
@@ -23,14 +29,6 @@ from src.hr.schemas import HrMeOrganisationPublic, OrganisationPublic
 from src.organisations import service as organisations_service
 from src.organisations.models import PlatformOrganisation
 from src.utils.timezones import GRENADA, local_today
-
-
-async def active_assignments(
-    session: AsyncSession, user_id: uuid.UUID
-) -> list[UserRoleAssignment]:
-    from src.auth.policy import _active_assignments
-
-    return await _active_assignments(session=session, user_id=user_id)
 
 
 async def organisation_choices(
@@ -150,44 +148,6 @@ async def resolve_organisation(
     if len(choices) != 1:
         raise AppException("Select an organisation; context is not unique", 400)
     return next(iter(choices))
-
-
-async def require_organisation_permission(
-    session: AsyncSession,
-    actor: User,
-    organisation_id: str,
-    key: str,
-    department_id: str | None = None,
-) -> None:
-    if actor.is_superuser:
-        return
-    roles = {
-        role.id
-        for role in actor.roles
-        if any(p.key.lower() == key.lower() for p in role.permissions)
-    }
-    for assignment in await active_assignments(session, actor.id):
-        if (
-            assignment.organisation_id != organisation_id
-            or assignment.role_id not in roles
-        ):
-            continue
-        if assignment.scope == RoleAssignmentScope.ALL:
-            return
-        if (
-            department_id
-            and assignment.scope == RoleAssignmentScope.DEPARTMENT
-            and assignment.department_id == department_id
-        ):
-            return
-    raise AppException("Insufficient scope for this organisation", 403)
-
-
-async def department_for(session: AsyncSession, department_id: str) -> Department:
-    department = await session.get(Department, department_id)
-    if not department:
-        raise DepartmentNotFoundError()
-    return department
 
 
 async def permitted_departments(
