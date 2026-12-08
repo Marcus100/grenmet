@@ -19,6 +19,8 @@ DOMAIN = Domain(
             cron={"hour": {10}, "minute": {5}},
         ),
     ),
+    # Columns holding a storage upload id; the upload sweep keeps what they name.
+    upload_references=("src.opslog.models:OpsLogAttachment.file_id",),
     permissions=(
         # Operations log (ADR-0067). Organisation keys; owners and admins hold them all.
         # API key scopes (ADR-0029) every product has; no opslog route takes an API key yet.

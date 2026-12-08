@@ -16,6 +16,11 @@ DOMAIN = Domain(
         Mount("events.org", "src.events.org_router:router"),
         Mount("events.staff", "src.events.staff_router:router"),
     ),
+    # Columns holding a storage upload id; the upload sweep keeps what they name.
+    upload_references=(
+        "src.events.models:Organiser.logo_file_id",
+        "src.events.models:Listing.image_file_id",
+    ),
     permissions=(
         # Barrels Events — app access is a permission; module keys narrow it further
         PermissionDef("app.events.access", "Sign in to Barrels Events"),

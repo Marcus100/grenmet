@@ -41,6 +41,18 @@ def resolve_function(target: str) -> Callable[..., Any]:
     return found
 
 
+def resolve_attribute(target: str) -> object:
+    """The object a ``"module:Name.attribute"`` path names (a mapped column of
+    a model, for ``Domain.upload_references``)."""
+    module_name, _, dotted = target.partition(":")
+    if not module_name or not dotted:
+        raise ValueError(f"path {target!r} must be 'module:Name.attribute'")
+    found: object = import_module(module_name)
+    for part in dotted.split("."):
+        found = getattr(found, part)
+    return found
+
+
 @dataclass(frozen=True)
 class PermissionDef:
     """One permission key, declared by the module that owns it (#2883).
@@ -136,6 +148,10 @@ class Domain:
     one module, and a module left out of ``DOMAINS`` takes its keys with it.
     ``events``: the integration events it publishes; ``consumes``: its handlers
     for other modules' events (``src/integration_events.py``).
+    ``upload_references``: every column of its own tables that holds a
+    ``storage.org_upload`` id, as ``"src.<domain>.models:Model.column"``;
+    storage's upload sweep keeps any upload one of them points at and deletes
+    the rest (``src/storage/sweep.py``), so a column left out loses its files.
     """
 
     name: str
@@ -148,3 +164,4 @@ class Domain:
     permissions: tuple[PermissionDef, ...] = ()
     events: tuple[EventDef, ...] = ()
     consumes: tuple[EventConsumer, ...] = ()
+    upload_references: tuple[str, ...] = ()

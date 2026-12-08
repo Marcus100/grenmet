@@ -10,7 +10,9 @@ Every router is mounted from a manifest (#2873 slice 4). Models,
 ``register()`` calls and the per-module database engines are still wired by
 hand in ``src/database.py``, ``alembic/env.py`` and ``src/main.py`` while
 those modules migrate (ADR-0031). ``permission_catalogue()`` collects every
-manifest's permission keys for ``src/auth/permissions.py``.
+manifest's permission keys for ``src/auth/permissions.py``, and
+``upload_reference_columns()`` every manifest's upload-id columns for the
+storage sweep.
 
 This module imports no domain code at import time (manifests hold import
 paths; ``worker_jobs()`` imports job modules when called), so
@@ -21,6 +23,8 @@ from collections.abc import Callable, Iterable
 from importlib import import_module
 from pathlib import Path
 from typing import Any
+
+from sqlalchemy.orm import InstrumentedAttribute
 
 from src.almanac.register import DOMAIN as ALMANAC
 from src.audit.register import DOMAIN as AUDIT
@@ -39,6 +43,7 @@ from src.domain_manifest import (
     Mount,
     PermissionDef,
     WorkerJob,
+    resolve_attribute,
     resolve_function,
 )
 from src.environmental.register import DOMAIN as ENVIRONMENTAL
@@ -332,3 +337,29 @@ def permission_catalogue(
             owners[permission.key] = domain.name
             catalogue.append(permission)
     return tuple(catalogue)
+
+
+def upload_reference_columns(
+    domains: Iterable[Domain] | None = None,
+) -> tuple[InstrumentedAttribute[Any], ...]:
+    """Every manifest's ``upload_references``, resolved to mapped columns, in
+    folder order (``src/storage/sweep.py``).
+
+    Reads every manifest on disk (``declared_domains()``), not only the
+    registered ones: a module switched off in ``DOMAINS`` keeps its tables and
+    the uploads they name, and the sweep must not delete those. Fails on a path
+    outside the declaring module's own ``models`` or one that is not a mapped
+    column, so a typo stops the app instead of letting files be deleted."""
+    columns: list[InstrumentedAttribute[Any]] = []
+    for domain in declared_domains() if domains is None else domains:
+        for path in domain.upload_references:
+            if not path.startswith(f"src.{domain.name}.models:"):
+                raise ValueError(
+                    f"{domain.name} declares upload reference {path!r}; it must "
+                    f"name a column in src.{domain.name}.models"
+                )
+            column = resolve_attribute(path)
+            if not isinstance(column, InstrumentedAttribute):
+                raise TypeError(f"upload reference {path!r} is not a mapped column")
+            columns.append(column)
+    return tuple(columns)

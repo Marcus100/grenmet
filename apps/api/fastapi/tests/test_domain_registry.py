@@ -275,3 +275,42 @@ def test_a_manifest_job_may_not_reuse_a_built_in_job_name() -> None:
     with pytest.raises(ValueError, match="purge_expired_data"):
         worker._check_unique_job_names(functions)
     worker._check_unique_job_names(worker.WorkerSettings.functions)
+
+
+# --- upload references (#2873 slice 5: storage imports no product) -----------------------
+
+
+def test_upload_references_come_from_every_manifest_on_disk() -> None:
+    """The sweep keeps files a switched-off module still names, so it reads every
+    manifest on disk, not only the registered ones."""
+    from src.domains import declared_domains, upload_reference_columns
+
+    expected = [
+        path for domain in declared_domains() for path in domain.upload_references
+    ]
+    found = [
+        f"{column.class_.__module__}:{column.class_.__name__}.{column.key}"
+        for column in upload_reference_columns()
+    ]
+    assert found == expected
+    assert {"bookings", "events", "incidents", "opslog"} <= {
+        domain.name for domain in declared_domains() if domain.upload_references
+    }
+
+
+def test_an_upload_reference_outside_its_module_fails() -> None:
+    from src.domains import upload_reference_columns
+
+    stray = Domain(
+        "extra", upload_references=("src.bookings.models:GalleryPhoto.file_id",)
+    )
+    with pytest.raises(ValueError, match="src.extra.models"):
+        upload_reference_columns((stray,))
+
+
+def test_an_upload_reference_that_is_not_a_column_fails() -> None:
+    from src.domains import upload_reference_columns
+
+    bad = Domain("bookings", upload_references=("src.bookings.models:GalleryPhoto",))
+    with pytest.raises(TypeError, match="not a mapped column"):
+        upload_reference_columns((bad,))
