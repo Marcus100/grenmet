@@ -522,6 +522,28 @@ async def test_observer_on_duty_gets_it_and_nobody_on_shift_tells_all_observers(
     assert len(await _told(sources, other, gms.OBSERVATION_MISSING)) == 1
 
 
+def test_hr_installs_the_duty_roster() -> None:
+    from src.hr.roster import duty
+
+    assert gms._duty_rosters == [duty.gms_duty_roster]
+
+
+async def test_without_a_duty_roster_every_holder_hears(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    on_duty = await _holder(sources, "eregister.observe")
+    other = await _holder(sources, "eregister.observe")
+    await _on_roster(sources, on_duty, date(2026, 10, 23), "06:00", "18:00")
+    # HR switched off: notifications has no roster to ask.
+    monkeypatch.setattr(gms, "_duty_rosters", [])
+
+    assert await gms.duty_roster(sources, FIFTEEN_PAST) == (set(), False)
+    told = await gms.duty_or_holders(
+        sources, gms.OBSERVER_PERMISSIONS, now=FIFTEEN_PAST
+    )
+    assert {on_duty.id, other.id} <= told
+
+
 # ── Register review requested and query ──────────────────────────────────────
 
 
