@@ -40,7 +40,14 @@ no new monitor is needed. All 10 free monitor slots are in use.
 | Sign-in and accounts | Your account | Monitor `Production · Account health` (5326212) | |
 | Events and tickets | Events and tickets | Monitor `Production · Events health` (5326073) | |
 | Weather | Weather website | Monitor `Production · GMS weather health` (5237464) | GMS's public site; added only with GMS's agreement (see "Client services") |
-| Weather | Weather warnings | Monitor `Production · CAP alert hub health` (5237465) | Added only with GMS's agreement |
+| Weather | Warnings website | Monitor `Production · CAP alert hub health` (5237465) | Added only with GMS's agreement. It shows whether the warnings site answers, not whether the warnings feed works (see below) |
+
+**Limit of "Warnings website":** its monitor calls the warnings app's health
+route, which answers 200 without reading the warnings feed. If the feed fails
+while the app is up, the weather site shows warnings as unavailable, but this
+component stays green. A component that reports warnings availability needs a
+monitor on the warnings feed itself, which needs a free monitor slot. Until then
+the public name says "website" on purpose.
 
 Not shown, on purpose:
 
@@ -72,7 +79,10 @@ Signed in to Better Stack as the owner:
    Leave "Show response times" off: our numbers are not a promise.
 3. **Look:** the Barrels logo from `apps/web/barrels/brand/`, a link back to
    `https://barrels.gd`, timezone `America/Grenada`.
-4. **Subscriptions:** allow email subscribers. Leave SMS, Slack and webhooks off.
+4. **Subscriptions:** allow email subscribers, and turn on **automatic reports**
+   (`automatic_reports` in Better Stack's API, off by default), so that a monitor
+   failure opens a report on the page and emails subscribers without anyone
+   writing it. Leave SMS, Slack and webhooks off.
 5. **Custom domain:** set `status.barrels.gd`. Better Stack then shows a DNS
    record (a CNAME). Add it in Cloudflare (zone `barrels.gd`) as **DNS only**
    (grey cloud), unless Better Stack's page asks for proxied. Its certificate is
