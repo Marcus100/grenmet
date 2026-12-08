@@ -9,13 +9,9 @@ from sqlalchemy.orm import Session
 from src.auth import usernames
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import get_password_hash
+from src.baseline import setup_hooks
 from src.baseline.department import GMS_DEPARTMENT_IDS
 from src.baseline.models import ApprovalPolicy, BaselineStep, StaffCredential
-from src.hr.workflow.models import (
-    DEPARTMENT_WORKFLOW_TYPES,
-    WorkflowStepTemplate,
-    WorkflowTemplate,
-)
 from src.staff.models import Department, EmploymentRecord, Grade
 
 KEY = "gaa-gms-production-v1"
@@ -253,48 +249,14 @@ def seed_baseline(
                         else None,
                     )
                 )
-    for kind in DEPARTMENT_WORKFLOW_TYPES:
-        template = (
-            session.execute(
-                select(WorkflowTemplate).where(
-                    WorkflowTemplate.department_id == dept_id,
-                    WorkflowTemplate.workflow_type == kind,
-                    WorkflowTemplate.is_active.is_(True),
-                )
-            )
-            .scalars()
-            .first()
-        )  # noqa: E712
-        if template is None:
-            template = WorkflowTemplate(
-                department_id=dept_id,
-                workflow_type=kind,
-                name=kind.value.replace("_", " ").title(),
-            )
-            session.add(template)
-            session.flush()
-            for order, name in enumerate(
-                ("hr-supervisor", "management", "hr-recorder"), 1
-            ):
-                session.add(
-                    WorkflowStepTemplate(
-                        workflow_template_id=template.id,
-                        step_order=order,
-                        required_role_id=roles[name].id,
-                        label=("Supervisor approval", "Manager review", "HR recording")[
-                            order - 1
-                        ],
-                        purpose=("APPROVAL", "REVIEW", "RECORDING")[order - 1],
-                        is_required=order != 3,
-                        scope_enforced=True,
-                        required_scope=RoleAssignmentScope.ALL
-                        if order == 3
-                        else RoleAssignmentScope.DEPARTMENT,
-                    )
-                )
-        policy_key = f"hr:{dept_id}:{kind.value}"
-        if session.get(ApprovalPolicy, policy_key) is None:
-            session.add(ApprovalPolicy(key=policy_key))
+    # HR's default approval workflows, through setup_hooks (#2873).
+    workflows = setup_hooks.department_workflows()
+    if workflows is not None:
+        workflows.seed(session, dept_id, roles)
+        for kind in workflows.kinds:
+            policy_key = f"hr:{dept_id}:{kind}"
+            if session.get(ApprovalPolicy, policy_key) is None:
+                session.add(ApprovalPolicy(key=policy_key))
     if session.get(ApprovalPolicy, "cap") is None:
         session.add(ApprovalPolicy(key="cap"))
     session.add(BaselineStep(key=KEY))

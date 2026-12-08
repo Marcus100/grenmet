@@ -6,18 +6,12 @@ from pathlib import Path
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import Role, RoleAssignmentScope, User
-from src.baseline import service
+from src.auth.models import User
+from src.baseline import service, setup_hooks
 from src.baseline.department import is_gms_department
 from src.baseline.models import ApprovalPolicy, BaselineAudit
 from src.baseline.schemas import CataloguePreview
 from src.exceptions import AppException
-from src.hr.workflow.models import (
-    DEPARTMENT_WORKFLOW_TYPES,
-    WorkflowStepTemplate,
-    WorkflowTemplate,
-    WorkflowType,
-)
 from src.staff.models import Department, Grade
 
 GRADE_SPECS = json.loads(Path(__file__).with_name("gms-grades.json").read_text())
@@ -81,59 +75,18 @@ async def preview(
             result.conflicts.append(
                 f"{grade_id} is inactive; review activation separately"
             )
-    for kind in DEPARTMENT_WORKFLOW_TYPES:
-        key = f"hr:{department_id}:{kind.value}"
-        if not await session.get(ApprovalPolicy, key):
-            result.missing_policy_keys.append(key)
-        templates = (
-            (
-                await session.execute(
-                    select(WorkflowTemplate).where(
-                        WorkflowTemplate.department_id == department_id,
-                        WorkflowTemplate.workflow_type == kind,
-                    )
-                )
-            )
-            .scalars()
-            .all()
-        )
-        if not templates:
-            result.missing_workflow_types.append(kind.value)
-        elif not any(template.is_active for template in templates):
-            result.conflicts.append(
-                f"{kind.value} has only inactive workflows; review them before onboarding"
-            )
-        for template in (item for item in templates if item.is_active):
-            steps = (
-                (
-                    await session.execute(
-                        select(WorkflowStepTemplate).where(
-                            WorkflowStepTemplate.workflow_template_id == template.id
-                        )
-                    )
-                )
-                .scalars()
-                .all()
-            )
-            required_orders = sorted(
-                {step.step_order for step in steps if step.is_required}
-            )
-            all_orders = sorted(step.step_order for step in steps)
-            if not required_orders or all_orders != list(range(1, len(all_orders) + 1)):
-                result.conflicts.append(
-                    f"{kind.value} requires consecutive stages starting at 1 and a required approval stage"
-                )
+    workflows = setup_hooks.department_workflows()
+    if workflows is not None:
+        for kind in workflows.kinds:
+            key = f"hr:{department_id}:{kind}"
+            if not await session.get(ApprovalPolicy, key):
+                result.missing_policy_keys.append(key)
     if not await session.get(ApprovalPolicy, "cap"):
         result.missing_policy_keys.append("cap")
-    if result.missing_workflow_types:
-        for name in ("hr-supervisor", "management", "hr-recorder"):
-            role = (
-                (await session.execute(select(Role).where(Role.name == name)))
-                .scalars()
-                .first()
-            )
-            if role is None:
-                result.conflicts.append(f"Required approval role is missing: {name}")
+    if workflows is not None:
+        missing, conflicts = await workflows.preview(session, department_id)
+        result.missing_workflow_types.extend(missing)
+        result.conflicts.extend(conflicts)
     return result
 
 
@@ -159,36 +112,9 @@ async def apply(
                 key=key, allow_self_approval=False, require_distinct_approvers=True
             )
         )
-    for kind in before.missing_workflow_types:
-        template = WorkflowTemplate(
-            department_id=department_id,
-            workflow_type=WorkflowType(kind),
-            name=kind.replace("_", " ").title(),
-        )
-        session.add(template)
-        await session.flush()
-        for order, name in enumerate(("hr-supervisor", "management", "hr-recorder"), 1):
-            role = (
-                (await session.execute(select(Role).where(Role.name == name)))
-                .scalars()
-                .one()
-            )
-            session.add(
-                WorkflowStepTemplate(
-                    workflow_template_id=template.id,
-                    step_order=order,
-                    required_role_id=role.id,
-                    label=("Supervisor approval", "Manager review", "HR recording")[
-                        order - 1
-                    ],
-                    purpose=("APPROVAL", "REVIEW", "RECORDING")[order - 1],
-                    is_required=order != 3,
-                    scope_enforced=True,
-                    required_scope=RoleAssignmentScope.ALL
-                    if order == 3
-                    else RoleAssignmentScope.DEPARTMENT,
-                )
-            )
+    workflows = setup_hooks.department_workflows()
+    if workflows is not None and before.missing_workflow_types:
+        await workflows.apply(session, department_id, before.missing_workflow_types)
     if (
         before.missing_grade_ids
         or before.missing_policy_keys
