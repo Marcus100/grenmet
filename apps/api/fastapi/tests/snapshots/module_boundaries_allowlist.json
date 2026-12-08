@@ -11,10 +11,6 @@
     "utils/router.py -> auth"
   ],
   "platform imports a product": [
-    "auth/assignments.py -> hr",
-    "auth/service.py -> bookings",
-    "auth/service.py -> hr",
-    "auth/service.py -> ticketing",
     "baseline/balance_import.py -> hr",
     "baseline/catalogue.py -> hr",
     "baseline/governance_router.py -> hr",
@@ -27,7 +23,6 @@
     "contacts/erasure_backfill.py -> events",
     "monitoring/service.py -> eregister",
     "monitoring/service.py -> models_guidance",
-    "notifications/service.py -> hr",
     "organisations/grants.py -> ticketing",
     "organisations/members.py -> ticketing",
     "organisations/router.py -> events",
@@ -37,14 +32,7 @@
     "rewards/summary.py -> bookings",
     "rewards/summary.py -> events",
     "subscriptions/newsletter.py -> cap",
-    "subscriptions/newsletter.py -> wxproducts",
-    "worker/cap_content.py -> cap",
-    "worker/cap_email.py -> cap",
-    "worker/cap_failure_mail.py -> cap",
-    "worker/cap_push.py -> cap",
-    "worker/dispatch.py -> cap",
-    "worker/last_known_good.py -> cap",
-    "worker/publishers.py -> cap"
+    "subscriptions/newsletter.py -> wxproducts"
   ],
   "platform modules import each other": [
     "audit <-> auth",

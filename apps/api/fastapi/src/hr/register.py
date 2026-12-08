@@ -12,6 +12,8 @@ DOMAIN = Domain(
     name="hr",
     # The GMS duty roster that staff notifications ask (notifications.gms hook).
     registrations=("src.hr.roster.duty",),
+    # Account deletion step (src/auth/account_deletion.py): HR personal details are cleared (ADR-0058 section 7).
+    account_deletion=("src.hr.account_deletion:on_account_deleted",),
     mounts=(
         Mount("hr.profile", "src.hr.routers.profile:router"),
         Mount("hr.workflow", "src.hr.workflow.router:router"),

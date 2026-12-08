@@ -43,7 +43,8 @@ async def enqueue_publish_side_effects(
     """Record publish side effects for a worker to process.
 
     The rows are durable in Postgres. The ARQ worker (``process_cap_jobs`` in
-    ``src/worker/main.py``) consumes them, with retries and backoff.
+    ``src/cap/jobs.py``, running ``src/cap/publish/dispatch.py``) consumes them,
+    with retries and backoff.
     """
     if status != CapStatus.ACTUAL or scope != CapScope.PUBLIC:
         return []

@@ -12,8 +12,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapJobEvent
+from src.cap.publish import failure_mail
 from src.notifications.models import OutboundEmail
-from src.worker import cap_failure_mail
 from src.worker.config import worker_settings
 from tests.factories import make_user
 
@@ -59,12 +59,12 @@ async def test_a_recipient_with_no_account_is_skipped_and_logged_without_address
 
     logged: list[str] = []
     monkeypatch.setattr(
-        cap_failure_mail.logger,
+        failure_mail.logger,
         "warning",
         lambda msg, *args, **kwargs: logged.append(f"{msg} {args} {kwargs}"),
     )
 
-    queued = await cap_failure_mail.queue_failure_emails(session=db_async, jobs=[job])
+    queued = await failure_mail.queue_failure_emails(session=db_async, jobs=[job])
     await db_async.commit()
 
     assert queued == 1
@@ -88,7 +88,7 @@ async def test_an_address_with_an_account_is_matched_case_insensitively(
     )
     job = await _failed_job(db_async)
 
-    queued = await cap_failure_mail.queue_failure_emails(session=db_async, jobs=[job])
+    queued = await failure_mail.queue_failure_emails(session=db_async, jobs=[job])
     await db_async.commit()
 
     assert queued == 1
@@ -107,7 +107,7 @@ async def test_no_recipient_with_an_account_queues_nothing(
     )
     job = await _failed_job(db_async)
 
-    queued = await cap_failure_mail.queue_failure_emails(session=db_async, jobs=[job])
+    queued = await failure_mail.queue_failure_emails(session=db_async, jobs=[job])
 
     assert queued == 0
 
@@ -126,19 +126,19 @@ async def test_all_recipients_skipped_logs_an_error_and_does_not_crash(
     warnings: list[str] = []
     errors: list[tuple[str, dict[str, object]]] = []
     monkeypatch.setattr(
-        cap_failure_mail.logger,
+        failure_mail.logger,
         "warning",
         lambda msg, *args, **kwargs: warnings.append(f"{msg} {args} {kwargs}"),
     )
     monkeypatch.setattr(
-        cap_failure_mail.logger,
+        failure_mail.logger,
         "error",
         lambda msg, *args, **kwargs: errors.append(
             (msg % args if args else msg, kwargs.get("extra", {}))
         ),
     )
 
-    queued = await cap_failure_mail.queue_failure_emails(session=db_async, jobs=[job])
+    queued = await failure_mail.queue_failure_emails(session=db_async, jobs=[job])
     await db_async.commit()
 
     assert queued == 0

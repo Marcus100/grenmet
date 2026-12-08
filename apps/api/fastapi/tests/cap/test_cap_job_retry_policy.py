@@ -1,10 +1,10 @@
-"""Pins the CAP job retry numbers and status moves (src/worker/dispatch.py)."""
+"""Pins the CAP job retry numbers and status moves (src/cap/publish/dispatch.py)."""
 
 import pytest
 
 from src.cap.models import CapJobStatus
+from src.cap.publish import dispatch
 from src.utils.retry_state import RetryTransitionError
-from src.worker import dispatch
 
 
 @pytest.mark.parametrize(

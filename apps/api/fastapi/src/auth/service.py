@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as SQLAlchemySession
 
 from src.auth import breached_passwords, placeholders, usernames
+from src.auth.account_deletion import AccountDeletion
 from src.auth.account_security import record_factor_failure, verify_factor
 from src.auth.assignments import (
     audit_assignment,
@@ -506,45 +507,6 @@ async def require_no_live_employment(session: AsyncSession, user: User) -> None:
         )
 
 
-async def _clear_hr_personal_details(
-    session: AsyncSession, user_id: uuid.UUID, now: datetime
-) -> None:
-    """Owner decision (14 Nov 2026), ADR-0058 section 7. Contact details always go.
-    Date of birth and the address are kept for a person who has or had an employment
-    record, for six years after employment ends (provisional, pending GAA), and removed
-    for anyone else. Employment, pay, leave and attendance records are not touched.
-
-    Core statements, not ORM changes: the HR audit tracks these tables, and an ORM
-    change would store the old phone number or birth date in the audit trail."""
-    from src.hr.models import UserAddress, UserProfile
-    from src.staff.models import EmploymentRecord
-
-    employed_before = (
-        await session.scalar(
-            select(EmploymentRecord.id)
-            .where(EmploymentRecord.user_id == user_id)
-            .limit(1)
-        )
-        is not None
-    )
-    values: dict[str, Any] = {
-        "phone": None,
-        "emergency_contact_name": None,
-        "emergency_contact_phone": None,
-        "emergency_contact_relationship": None,
-        "gender": None,
-        "nationality": None,
-        "updated_at": now,
-    }
-    if not employed_before:
-        values["date_of_birth"] = None
-    await session.execute(
-        update(UserProfile).where(UserProfile.user_id == user_id).values(**values)
-    )
-    if not employed_before:
-        await session.execute(delete(UserAddress).where(UserAddress.user_id == user_id))
-
-
 def is_anonymised(user: User) -> bool:
     """True only for an account ``delete_user`` has really anonymised. Every marker is
     one a person cannot set: deactivation, the shared password hash only the
@@ -645,7 +607,6 @@ async def delete_user(
     from src.organisations import grants as organisation_grants
     from src.profile_images import service as profile_images
     from src.rewards import service as rewards_service
-    from src.ticketing import app_role as ticketing_app_role
 
     # The account lock is first (#1523): every path that creates or reactivates a
     # membership for this person takes it before its roster lock, so after it is held
@@ -702,29 +663,29 @@ async def delete_user(
     await revoke_access_material(session, user)
     await rewards_service.cancel_open_redemptions(session, account=user)
     await _end_access_links(session, user_id, now)
-    # Who holds Printix access in those organisations now: the deletion ends grants
-    # the account issued, which can end a recipient's last access (#1564).
-    ticketing_holders: dict[str, set[uuid.UUID]] = {
-        organisation_id: await ticketing_app_role.holders_of(session, organisation_id)
-        for organisation_id in locked_organisations
-    }
-    # A self-created Bookings business whose last owner this is closes online booking
-    # and is flagged for staff (ADR-0066 item 7). Before the memberships end, so the
-    # owner check still sees this account. Local import: bookings imports auth.
-    from src.bookings import owner_leaves as bookings_owner_leaves
+    # Product steps (Domain.account_deletion, src/auth/account_deletion.py): each
+    # runs now, while the memberships still exist, and may return a step for after
+    # they end. Ticketing notes who holds Printix access (#1564), Bookings closes a
+    # business whose last owner this is (ADR-0066 item 7), HR clears personal
+    # details (ADR-0058 section 7).
+    from src.domains import account_deletion_steps
 
-    await bookings_owner_leaves.on_owner_leaves(session, user_id=user_id, now=now)
+    deletion = AccountDeletion(
+        user_id=user_id, now=now, organisations=tuple(locked_organisations)
+    )
+    after_access_ends = [
+        after
+        for step in account_deletion_steps()
+        if (after := await step(session, deletion)) is not None
+    ]
     await _end_organisation_access(session, user_id, now)
     # Grants the account handed to others end too (#1496). Runs after its memberships
     # are removed, which the cascade relies on.
     await organisation_grants.end_grants_of_deleted_account(
         session, user_id=user_id, actor_id=actor_id
     )
-    for organisation_id, before in ticketing_holders.items():
-        await ticketing_app_role.release_lost(
-            session, organisation_id, before - {user_id}
-        )
-    await _clear_hr_personal_details(session, user_id, now)
+    for after in after_access_ends:
+        await after()
     # The delivery log and queued mail keep the address (#1629). Runs before
     # _anonymise_fields replaces the address, and uses the same placeholder token.
     await address_log.clear_address(

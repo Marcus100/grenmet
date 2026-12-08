@@ -16,10 +16,10 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapAlert, CapJobEvent, CapJobStatus, CapScope, CapStatus
+from src.cap.publish import email_channel, last_known_good, publishers, push_channel
+from src.cap.publish.publishers import PublishError, _prior_delivered, _prior_next_hook
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds
-from src.worker import cap_email, cap_push, last_known_good, publishers
-from src.worker.publishers import PublishError, _prior_delivered, _prior_next_hook
 
 logger = logging.getLogger(__name__)
 
@@ -100,8 +100,8 @@ KIND_HANDLERS: dict[str, Handler] = {
     "publish.static_map": publishers.publish_static_map,
     "publish.social_image": publishers.publish_social_image,
     "publish.last_known_good": last_known_good.publish_last_known_good,
-    "publish.email": cap_email.publish_email,
-    "publish.push": cap_push.publish_push,
+    "publish.email": email_channel.publish_email,
+    "publish.push": push_channel.publish_push,
 }
 
 

@@ -24,9 +24,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapIntegrationStatus, CapJobEvent, CapJobStatus, CapWebhook
+from src.cap.publish import publishers
+from src.cap.publish.dispatch import dispatch_job, process_due_jobs
 from src.webhooks_out import ssrf
-from src.worker import publishers
-from src.worker.dispatch import dispatch_job, process_due_jobs
 
 PUBLIC_V4 = "93.184.216.34"
 PUBLIC_V6 = "2001:4860:4860::8888"
@@ -577,8 +577,9 @@ async def test_a_healthy_hook_after_30_slow_ones_is_reached(
     assert healthy_id in job.result["delivered"]
 
 
+@pytest.mark.usefixtures("receivers")
 async def test_an_unexpected_error_after_some_rounds_keeps_the_round_count(
-    db_async: AsyncSession, receivers: Receivers, monkeypatch: pytest.MonkeyPatch
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Saving progress keeps ``progress_rounds``, so an unexpected error later in the
     run does not reset the 40-round ceiling (#2295)."""

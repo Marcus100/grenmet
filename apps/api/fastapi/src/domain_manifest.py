@@ -159,6 +159,10 @@ class Domain:
     time-based GMS notification sweeps, each ``async (session, now) -> int``;
     the worker job ``run_gms_notification_sweeps`` runs them every five minutes
     (``src/notifications/gms_sweeps.py``).
+    ``account_deletion``: ``"src.<domain>.<module>:<function>"`` paths of its
+    steps in account deletion (``src/auth/account_deletion.py``): each clears or
+    releases the module's own data about the person, so a module that keeps
+    personal data and leaves this out keeps it after the account is deleted.
     """
 
     name: str
@@ -173,3 +177,4 @@ class Domain:
     consumes: tuple[EventConsumer, ...] = ()
     upload_references: tuple[str, ...] = ()
     notification_sweeps: tuple[str, ...] = ()
+    account_deletion: tuple[str, ...] = ()

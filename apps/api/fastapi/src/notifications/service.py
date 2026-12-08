@@ -628,12 +628,12 @@ async def update_preferences(
 async def _require_manage(
     session: AsyncSession, actor: User, organisation_id: str | None
 ) -> str:
-    from src.hr import organisations
+    from src.auth import organisation_scope
 
-    organisation_id = await organisations.resolve_organisation(
+    organisation_id = await organisation_scope.resolve_organisation(
         session, actor, organisation_id
     )
-    await organisations.require_organisation_permission(
+    await organisation_scope.require_organisation_permission(
         session, actor, organisation_id, MANAGE_PERMISSION
     )
     return organisation_id

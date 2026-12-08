@@ -232,7 +232,7 @@ def test_the_digest_runs_at_0730_grenada_time() -> None:
 async def test_a_real_published_alert_feeds_the_digest(
     db_async: AsyncSession, digest_on: None
 ) -> None:
-    from tests.worker.test_dispatch import _add_published_alert
+    from tests.cap.test_dispatch import _add_published_alert
 
     _ = digest_on
     await _subscriber(db_async)

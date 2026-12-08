@@ -112,7 +112,7 @@ INVENTORY: dict[str, Decision] = {
     "src/cap/models.py:CapWebhook.status": _CAP_SWITCH,
     "src/cap/models.py:CapMqttBroker.status": _CAP_SWITCH,
     "src/cap/models.py:CapFeedImport.status": _CAP_SWITCH,
-    "src/cap/models.py:CapJobEvent.status": _table("src/worker/dispatch.py"),
+    "src/cap/models.py:CapJobEvent.status": _table("src/cap/publish/dispatch.py"),
     "src/cap/models.py:CapHazardProfile.state": _table("src/cap/transitions.py"),
     "src/content_distribution/models.py:ContentDelivery.status": _in_place(
         "pending to scheduled, then posted, skipped, dry-run sent or dead; checked "
