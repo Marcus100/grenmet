@@ -4,7 +4,6 @@ import smtplib
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr
@@ -16,11 +15,9 @@ from typing import Any, NamedTuple
 import anyio
 import anyio.to_thread
 import httpx
-import jwt
 import resend
 from anyio.lowlevel import RunVar
 from jinja2 import Template
-from jwt.exceptions import InvalidTokenError
 from resend.exceptions import (
     ApplicationError,
     InvalidApiKeyError,
@@ -32,7 +29,6 @@ from resend.exceptions import (
 )
 
 from src import provider_health
-from src.auth.config import auth_settings
 from src.config import settings
 from src.email_config import email_settings
 
@@ -670,32 +666,6 @@ def _render_jinja2(*, template_name: str, context: dict[str, Any]) -> str:
 
 # Keep the old name available for any code that imports it directly.
 render_email_template = _render_jinja2
-
-
-# ── Token helpers ─────────────────────────────────────────────────────────────
-
-
-def generate_password_reset_token(email: str) -> str:
-    """Generate a signed JWT for password reset."""
-    delta = timedelta(hours=email_settings.EMAIL_RESET_TOKEN_EXPIRE_HOURS)
-    now = datetime.now(UTC)
-    expires = now + delta
-    return jwt.encode(
-        {"exp": expires.timestamp(), "nbf": now, "sub": email, "typ": "password-reset"},
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithm="HS256",
-    )
-
-
-def verify_password_reset_token(token: str) -> str | None:
-    """Verify a password-reset JWT and return the email subject, or None if invalid."""
-    try:
-        decoded_token = jwt.decode(
-            token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=["HS256"]
-        )
-        return str(decoded_token["sub"])
-    except InvalidTokenError:
-        return None
 
 
 # ── Email generators ──────────────────────────────────────────────────────────

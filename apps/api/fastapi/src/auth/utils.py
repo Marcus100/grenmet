@@ -9,6 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from src.auth.config import auth_settings
 from src.auth.password_policy import BCRYPT_MAX_BYTES
+from src.email_config import email_settings
 
 ALGORITHM = "HS256"
 
@@ -138,3 +139,19 @@ async def get_password_hash_async(password: str) -> str:
 async def verify_password_async(plain_password: str, hashed_password: str) -> bool:
     """Verify a password off the event loop (bcrypt is CPU-bound ~50-100ms)."""
     return await run_in_threadpool(verify_password, plain_password, hashed_password)
+
+
+def generate_password_reset_token(email: str) -> str:
+    """Sign the token shown in the superuser password-recovery email preview.
+
+    Nothing redeems it: real resets use the one-time challenge from
+    ``modern_service``. It lives in auth (not the kernel ``src.email``) because
+    it signs with the auth secret.
+    """
+    now = datetime.now(UTC)
+    expires = now + timedelta(hours=email_settings.EMAIL_RESET_TOKEN_EXPIRE_HOURS)
+    return jwt.encode(
+        {"exp": expires.timestamp(), "nbf": now, "sub": email, "typ": "password-reset"},
+        auth_settings.SECRET_KEY.get_secret_value(),
+        algorithm="HS256",
+    )

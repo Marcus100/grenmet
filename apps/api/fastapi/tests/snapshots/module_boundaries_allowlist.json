@@ -1,9 +1,7 @@
 {
   "kernel imports a module": [
-    "config.py -> auth",
     "dependencies.py -> audit",
     "dependencies.py -> auth",
-    "email.py -> auth",
     "rate_limit.py -> worker",
     "record_links.py -> organisations",
     "startup_secrets.py -> auth",
