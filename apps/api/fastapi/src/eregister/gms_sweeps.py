@@ -225,22 +225,29 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
 
 
 async def run(session: AsyncSession, now: datetime | None = None) -> int:
-    """Failed sends always; missing observations, review requests and queries
-    when the eRegister database is configured."""
+    """Failed sends always, first, so a broken eRegister database setting cannot
+    hold back the CAP and WIS2 delivery alerts; then missing observations, review
+    requests and queries when the eRegister database is configured."""
     from src.eregister import database as register_database
 
+    total = await gms_sweeps.run_steps(
+        session, {"send_failed": lambda: send_failed(session, now)}
+    )
     register = register_database.create_session()
-    steps: dict[str, gms_sweeps.Step] = {
-        "send_failed": lambda: send_failed(session, now),
-    }
     if register is None:
-        return await gms_sweeps.run_steps(session, steps)
+        return total
     async with register:
-        steps["observation_missing"] = lambda: observation_missing(
-            session, register, now
+        total += await gms_sweeps.run_steps(
+            session,
+            {
+                "observation_missing": lambda: observation_missing(
+                    session, register, now
+                ),
+                "register_review_requested": lambda: register_review_requested(
+                    session, register, now
+                ),
+                "record_query": lambda: record_query(session, register, now),
+            },
+            sources=(register,),
         )
-        steps["register_review_requested"] = lambda: register_review_requested(
-            session, register, now
-        )
-        steps["record_query"] = lambda: record_query(session, register, now)
-        return await gms_sweeps.run_steps(session, steps, sources=(register,))
+    return total

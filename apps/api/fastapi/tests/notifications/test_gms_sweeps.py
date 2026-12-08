@@ -737,6 +737,63 @@ async def test_one_failing_module_does_not_stop_the_next(
     assert len(await _told(sources, staff, gms.NHC_PRODUCT)) == 1
 
 
+async def _failed_wis2_send(db: AsyncSession) -> User:
+    sender = await _holder(db, "eregister.send")
+    db.add(
+        ERegisterSend(
+            observation_id=uuid.uuid4(),
+            station_id="78958",
+            observed_at=utc_now() - timedelta(hours=1),
+            target="wis2",
+            status="failed",
+            attempts=5,
+        )
+    )
+    await db.commit()
+    return sender
+
+
+async def test_failed_sends_are_told_without_an_eregister_database(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.eregister import database as register_database
+
+    sender = await _failed_wis2_send(sources)
+    monkeypatch.setattr(register_database, "create_session", lambda: None)
+
+    assert await eregister_sweeps.run(sources) == 1
+    assert len(await _told(sources, sender, gms.SEND_FAILED)) == 1
+
+
+async def test_a_broken_eregister_setting_cannot_hold_back_failed_send_alerts(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.eregister import database as register_database
+
+    sender = await _failed_wis2_send(sources)
+
+    def broken() -> AsyncSession:
+        raise ValueError("not a PostgreSQL URL")
+
+    monkeypatch.setattr(register_database, "create_session", broken)
+
+    await gms_sweeps.run(sources, [eregister_sweeps.run])
+    assert len(await _told(sources, sender, gms.SEND_FAILED)) == 1
+
+
+async def test_modules_without_their_database_skip_their_sweeps(
+    sources: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.wxproducts import database as weather_database
+    from src.wxwatch import database as archive_database
+
+    monkeypatch.setattr(weather_database, "create_session", lambda: None)
+    monkeypatch.setattr(archive_database, "create_session", lambda: None)
+
+    assert await wxproducts_sweeps.run(sources, LATE_MORNING) == 0
+    assert await wxwatch_sweeps.run(sources, LATE_MORNING) == 0
+
+
 async def _nothing(*_args: object) -> set[uuid.UUID]:
     return set()
 

@@ -77,19 +77,19 @@ async def run(
     session: AsyncSession, sweeps: Iterable[Sweep], now: datetime | None = None
 ) -> int:
     """Run every module's sweeps (``src.domains.notification_sweeps``); one failing
-    module never blocks another."""
+    module never blocks another. A module that fails (its source database cannot
+    be opened, say) is logged with its module name; the job itself still succeeds,
+    like a failing step inside a module."""
     total = 0
     for sweep in sweeps:
+        module = getattr(sweep, "__module__", "")
         try:
             total += await sweep(session, now)
         except Exception:
-            logger.exception(
-                "GMS notification sweep failed",
-                extra={"sweep": getattr(sweep, "__module__", "")},
-            )
+            logger.exception("GMS notification sweep failed", extra={"sweep": module})
             try:
                 await session.rollback()
             except Exception:
-                logger.exception("GMS sweep rollback failed")
+                logger.exception("GMS sweep rollback failed", extra={"sweep": module})
     logger.info("GMS notification sweeps finished", extra={"notified": total})
     return total
