@@ -24,10 +24,6 @@ from sqlalchemy import Select, cast, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Text
 
-from src.bookings import completions as booking_completions
-from src.events.models import Admission, Order, Ticket
-from src.events.transitions import OrderStatus, TicketStatus
-
 from . import sources
 from .models import Entry, EntryKind, EntryStatus
 from .models_gamification import CheckIn
@@ -98,55 +94,40 @@ def level_for(points: int) -> Level:
 # --- one SELECT per source shape: (source_type, source_id, occurred_at) ----------
 
 
-def _text(value: str) -> Any:
+def source_label(value: str) -> Any:
+    """A source key as a text column (the ``source_type`` of a reader's SELECT)."""
     return cast(literal(value), Text)
-
-
-def _events_admission(user_id: uuid.UUID) -> Select[Any]:
-    return (
-        select(
-            _text(sources.EVENTS_ADMISSION).label("source_type"),
-            cast(Admission.id, Text).label("source_id"),
-            Admission.admitted_at.label("occurred_at"),
-        )
-        .join(Ticket, Ticket.id == Admission.ticket_id)
-        .join(Order, Order.id == Ticket.order_id)
-        .where(
-            Ticket.user_id == user_id,
-            Ticket.status == TicketStatus.VALID.value,
-            Order.status == OrderStatus.CONFIRMED.value,
-        )
-    )
-
-
-def _bookings_completed(user_id: uuid.UUID) -> Select[Any]:
-    """Completions Bookings says earn a reward (see ``bookings.completions``)."""
-    completions = booking_completions.staff_marked_completions(user_id).subquery(
-        "completions"
-    )
-    return select(
-        _text(sources.BOOKINGS_COMPLETED).label("source_type"),
-        cast(completions.c.booking_id, Text).label("source_id"),
-        completions.c.completed_at.label("occurred_at"),
-    )
 
 
 def _venue_check_in(user_id: uuid.UUID) -> Select[Any]:
     return select(
-        _text(sources.VENUE_CHECK_IN).label("source_type"),
+        source_label(sources.VENUE_CHECK_IN).label("source_type"),
         cast(CheckIn.id, Text).label("source_id"),
         CheckIn.created_at.label("occurred_at"),
     ).where(CheckIn.user_id == user_id)
 
 
+Reader = Callable[[uuid.UUID], Select[Any]]
+
 #: Sources read from their own record. Any other catalogue source is read from the
 #: qualifying-action ledger, so a source added to the catalogue counts without a
-#: change to this module.
-DIRECT_READERS: Final[dict[str, Callable[[uuid.UUID], Select[Any]]]] = {
-    sources.EVENTS_ADMISSION: _events_admission,
-    sources.BOOKINGS_COMPLETED: _bookings_completed,
+#: change to this module. Products add theirs with ``register_reader`` from their
+#: manifest's ``registrations`` (#2873), so rewards imports no product.
+DIRECT_READERS: Final[dict[str, Reader]] = {
     sources.VENUE_CHECK_IN: _venue_check_in,
 }
+
+
+def register_reader(source_type: str, reader: Reader) -> None:
+    """Read ``source_type`` from the product's own record instead of the ledger.
+
+    ``reader(user_id)`` selects ``(source_type, source_id, occurred_at)`` for the
+    person's non-reversed actions. Registering a source again replaces its reader.
+    """
+    if not sources.is_qualifying_source(source_type):
+        msg = f"{source_type!r} is not a qualifying source"
+        raise ValueError(msg)
+    DIRECT_READERS[source_type] = reader
 
 
 def ledger_sources() -> tuple[str, ...]:
