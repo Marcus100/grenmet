@@ -7,9 +7,9 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import SetupAudit
+from src.auth.access import require_admin
 from src.auth.models import Role, User
 from src.baseline.models import ApprovalPolicy
-from src.baseline.service import require_admin
 from src.exceptions import AppException
 
 from .models import WorkflowStepTemplate, WorkflowTemplate

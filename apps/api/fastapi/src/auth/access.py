@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 
 from src.auth import app_connections
 from src.auth.models import (
+    AccessReview,
     Role,
     RoleAssignmentScope,
     User,
@@ -22,9 +23,12 @@ from src.auth.schemas import EffectiveAccess as EffectiveAccess
 from src.auth.schemas import ReviewAssignment as ReviewAssignment
 from src.auth.schemas import ReviewInput as ReviewInput
 from src.auth.schemas import ReviewPublic as ReviewPublic
-from src.baseline.models import AccessReview
-from src.baseline.service import require_admin
 from src.exceptions import AppException
+
+
+def require_admin(user: User) -> None:
+    if not user.is_superuser:
+        raise AppException("Administrator access required", 403)
 
 
 async def effective_roles(session: AsyncSession, user: User) -> list[Role]:

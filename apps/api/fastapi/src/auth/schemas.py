@@ -505,3 +505,13 @@ class AccessReviewData(BaseModel):
     assignments: list[ReviewAssignment]
     reviews: list[ReviewPublic]
     superusers: list[str]
+
+
+class RoleConfiguration(BaseModel):
+    id: uuid.UUID
+    name: str
+    permission_keys: list[str]
+
+
+class RolePermissionsInput(BaseModel):
+    permission_keys: list[str] = Field(max_length=100)

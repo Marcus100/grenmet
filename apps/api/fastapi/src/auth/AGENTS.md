@@ -9,7 +9,7 @@
 - Sessions, tokens and passwords (`routers/login.py`): `/auth/sessions*`, `/auth/token` (OAuth2 `tokenUrl`), `/auth/staff/me` (staff gate check), `/auth/password/{recovery,reset}`. 2FA (`routers/twofa.py`) lives at `/auth/users/me/security/2fa`.
 - Browser session auth for web apps (`browser.py`) — opaque sessions per ADR-0002.
 - App-scoped sign-in (`apps.py`, `app_router.py`, `app_service.py`, `app_dependencies.py`, `otp.py`) under `/api/v1/auth/apps/{app}` — ADR-0016; single sign-on handoff (`/handoff`, `/handoff/redeem`) — ADR-0017.
-- Authorization: `policy.py` (`has_permission`, `require_permission`, `can_act_on_user…`) and `access.py` (effective roles, access reviews).
+- Authorization: `policy.py` (`has_permission`, `require_permission`, `can_act_on_user…`) and `access.py` (effective roles, access reviews; routes and role edits: `routers/governance.py`, `role_configuration.py`).
 - Organisation scope: `organisation_scope.py` (`require_organisation_permission`, `department_for`, `resolve_organisation` over role assignments and employment records) moved from `hr/organisations.py` (#2873) so platform modules check organisation scope without importing HR. HR re-exports the names and keeps its wider organisation list (HR documents and training records count too). Tests: `tests/auth/test_organisation_scope.py`.
 
 ## Invariants

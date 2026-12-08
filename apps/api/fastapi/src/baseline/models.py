@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime
-from typing import Any
 
 from sqlalchemy import JSON, ForeignKey, String, false
 from sqlalchemy.orm import Mapped, mapped_column
@@ -75,16 +74,3 @@ class OrganisationPosition(Base):
     reported_vacancies: Mapped[int | None]
     source_slide: Mapped[int]
     notes: Mapped[str] = mapped_column(String(2000), default="")
-
-
-class AccessReview(Base):
-    __tablename__ = "access_review"
-
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    assignment_id: Mapped[uuid.UUID] = mapped_column(index=True)
-    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
-    reviewer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
-    decision: Mapped[str] = mapped_column(String(20))
-    reason: Mapped[str] = mapped_column(String(1000))
-    snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(default=utc_now)
