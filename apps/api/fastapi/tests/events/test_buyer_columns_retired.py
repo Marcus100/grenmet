@@ -152,7 +152,7 @@ async def test_the_erasure_backfill_clears_legacy_order_columns_of_an_erased_wal
 
     # The legacy copy of an erased walk-in's order is found through its contact and cleared.
     assert result.contacts == 1
-    assert result.order_rows == 1
+    assert result.copy_rows["order_rows"] == 1
     async with events_db() as events:
         row = await events.get(Order, order_id)
         assert row is not None
