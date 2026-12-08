@@ -61,7 +61,8 @@ Not shown, on purpose:
 
 Signed in to Better Stack as the owner:
 
-1. **Uptime → Status pages → Create status page.** Company name `Barrels
+1. **Billing:** confirm the free plan's status page limits (one page, 1,000
+   subscribers, custom subdomain). Then **Uptime → Status pages → Create status page.** Company name `Barrels
    Grenada`. Subdomain: any free `*.betteruptime.com` name for now. Public, no
    password.
 2. **Structure:** add the sections and components exactly as in the table
