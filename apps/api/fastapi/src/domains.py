@@ -349,7 +349,8 @@ def upload_reference_columns(
     registered ones: a module switched off in ``DOMAINS`` keeps its tables and
     the uploads they name, and the sweep must not delete those. Fails on a path
     outside the declaring module's own ``models`` or one that is not a mapped
-    column, so a typo stops the app instead of letting files be deleted."""
+    column, so a typo fails the sweep and the public file route (nothing is
+    deleted, the file is not served) instead of letting files be deleted."""
     columns: list[InstrumentedAttribute[Any]] = []
     for domain in declared_domains() if domains is None else domains:
         for path in domain.upload_references:

@@ -73,8 +73,17 @@ def reference_columns() -> tuple[InstrumentedAttribute[Any], ...]:
     ``upload_references`` in ``src/<module>/register.py``. The guard tests in
     ``tests/storage/test_upload_sweep.py`` fail on an unlisted ``*file_id`` column and
     on any UUID column with a file-like name (upload, image, photo, logo, cover,
-    attachment, document, ...) that is neither listed nor declared not-an-upload."""
-    return upload_reference_columns()
+    attachment, document, ...) that is neither listed nor declared not-an-upload.
+
+    An empty list would make every old booking upload unreferenced, so it raises
+    instead: the sweep then deletes nothing."""
+    columns = upload_reference_columns()
+    if not columns:
+        raise RuntimeError(
+            "no module declares upload_references; refusing to treat every upload "
+            "as unreferenced"
+        )
+    return columns
 
 
 def unreferenced() -> ColumnElement[bool]:
