@@ -115,7 +115,7 @@ An alert is active when it is `PUBLISHED` and has no expired info block, or at l
 
 ## Publish Side Effects
 
-Publishing creates durable `CapJobEvent` rows, and the ARQ worker (`process_cap_jobs`, `src/worker/main.py`) processes them with retries and backoff. The rows cover:
+Publishing creates durable `CapJobEvent` rows, and the ARQ worker (`process_cap_jobs`, `src/cap/jobs.py`) processes them with retries and backoff. The rows cover:
 
 - `publish.webhooks`
 - `publish.static_map`

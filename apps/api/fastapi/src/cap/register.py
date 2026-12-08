@@ -14,7 +14,22 @@ DOMAIN = Domain(
         Mount("cap.cap", "src.cap.router:router"),
         Mount("cap.public", "src.cap.router:public_router", versioned=False),
     ),
+    # The publish pipeline loads at worker startup, so a broken import stops the
+    # worker before it takes jobs.
+    worker_modules=("src.cap.publish.dispatch",),
     jobs=(
+        # Drain the publish outbox (PDF, images, webhooks, email, push, saved copy)
+        # every CAP_JOB_POLL_SECONDS; the schedule is read from worker settings.
+        WorkerJob(
+            "src.cap.jobs:process_cap_jobs",
+            cron="src.cap.jobs:process_cap_jobs_schedule",
+        ),
+        # Publish jobs that used all their attempts (logged as an error for Sentry,
+        # and emailed to CAP_DELIVERY_FAILURE_RECIPIENTS).
+        WorkerJob(
+            "src.cap.jobs:check_cap_job_failures",
+            cron={"minute": {7, 22, 37, 52}, "run_at_startup": False},
+        ),
         # Expire published warnings whose every info block has ended, every 5 minutes.
         WorkerJob(
             "src.cap.jobs:expire_cap_alerts",

@@ -2,9 +2,9 @@
 
 Run with:  uv run --frozen --package fast-back arq src.worker.main.WorkerSettings
 
-Polls the CAP durable outbox (cap.job_event) on a schedule and dispatches publish
-side-effects. The dispatch logic lives in ``src/worker/dispatch.py`` (unit-tested
-without Redis).
+Runs the platform's scheduled jobs and the jobs that domain manifests list
+(``src/<domain>/register.py``, ADR-0031). The CAP publish outbox is drained by
+``process_cap_jobs`` in ``src/cap/jobs.py``.
 """
 
 from __future__ import annotations
@@ -41,7 +41,6 @@ async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
     for module in (
         "src.database",
         "src.cap.service",
-        "src.worker.dispatch",
         "src.notifications.dispatch",
         "src.notifications.scheduler",
         "src.billing.reminders",
@@ -70,32 +69,6 @@ async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
             environment=settings.ENVIRONMENT,
             **sentry_options(),
         )
-
-
-@monitored(
-    schedule="* * * * *", checkin_margin=2, max_runtime=5, min_interval_seconds=60
-)
-async def process_cap_jobs(ctx: dict[str, Any]) -> int:
-    from src.database import async_session_factory
-    from src.worker import dispatch
-
-    async with async_session_factory() as session:
-        try:
-            result = await dispatch.process_due_jobs(
-                session=session,
-                limit=worker_settings.CAP_JOB_BATCH_SIZE,
-                max_attempts=worker_settings.CAP_JOB_MAX_ATTEMPTS,
-            )
-        except Exception:
-            await operational_metrics.record_job(
-                ctx.get("redis"), "process_cap_jobs", str(ctx.get("job_id", "")), False
-            )
-            raise
-        await operational_metrics.record_job(
-            ctx.get("redis"), "process_cap_jobs", str(ctx.get("job_id", "")), True
-        )
-        await operational_metrics.worker_completed(ctx.get("redis"))
-        return result
 
 
 @monitored(
@@ -373,49 +346,6 @@ async def check_alert_outbox(ctx: dict[str, Any]) -> int:
     return 0
 
 
-@monitored(schedule="7,22,37,52 * * * *", checkin_margin=5, max_runtime=5)
-async def check_cap_job_failures(ctx: dict[str, Any]) -> int:
-    """Log an error once per exhausted CAP job (nothing retries it).
-
-    The error is raised only for jobs not reported before (``failure_reported_at``
-    in the job result), so a job that stays failed does not repeat it every run.
-    The return value is the current exhausted count. Counts and job kinds only: no
-    recipients, payloads or error text.
-    """
-    from datetime import timedelta
-
-    _ = ctx  # arq passes the job context; this check needs none of it
-
-    from src.database import async_session_factory
-    from src.utils.datetime import utc_now
-    from src.worker import cap_failure_mail, dispatch
-
-    async with async_session_factory() as session:
-        jobs = await dispatch.exhausted_jobs(
-            session=session,
-            max_attempts=worker_settings.CAP_JOB_MAX_ATTEMPTS,
-            window=timedelta(days=7),
-        )
-        if jobs:
-            now = utc_now()
-            new_jobs = [job for job in jobs if not dispatch.failure_reported(job)]
-            if new_jobs:
-                logger.error(
-                    "CAP jobs failed on every attempt",
-                    extra={
-                        "count": len(new_jobs),
-                        "kinds": sorted({job.kind for job in new_jobs}),
-                    },
-                )
-            # Emails are deduplicated per job and recipient, so queuing for every
-            # exhausted job still reaches a recipient configured after the failure.
-            await cap_failure_mail.queue_failure_emails(session=session, jobs=jobs)
-            for job in new_jobs:
-                dispatch.mark_failure_reported(job, at=now)
-            await session.commit()
-    return len(jobs)
-
-
 @monitored(schedule="2,17,32,47 * * * *", checkin_margin=5, max_runtime=5)
 async def check_outbox_backlog(ctx: dict[str, Any]) -> int:
     """Gauge dead and overdue rows in the platform outbox; warn above the threshold."""
@@ -611,7 +541,6 @@ class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(worker_settings.redis_dsn)
     on_startup = startup
     functions = [
-        process_cap_jobs,
         send_notification_emails,
         send_outbound_emails,
         drain_outbox,
@@ -626,7 +555,6 @@ class WorkerSettings:
         backfill_erased_contact_copies,
         purge_superuser_invitations,
         check_alert_outbox,
-        check_cap_job_failures,
         check_outbox_backlog,
         fetch_marine_environment,
         fetch_air_environment,
@@ -643,12 +571,6 @@ class WorkerSettings:
     # leaves time to shut down (tests/test_runtime_limits.py checks the margin).
     job_completion_wait = 45
     cron_jobs = [
-        # Drain the CAP publish outbox every CAP_JOB_POLL_SECONDS (default 10s).
-        cron(
-            process_cap_jobs,
-            second=set(range(0, 60, worker_settings.CAP_JOB_POLL_SECONDS)),
-            run_at_startup=True,
-        ),
         # Drain the notification email outbox every 30 seconds.
         cron(send_notification_emails, second={0, 30}, run_at_startup=True),
         # Drain the public-flow email outbox (subscriptions, contact) too.
@@ -684,8 +606,6 @@ class WorkerSettings:
         cron(purge_superuser_invitations, hour=4, minute=25, run_at_startup=False),
         # Is the email outbox draining? Every 15 minutes.
         cron(check_alert_outbox, minute={0, 15, 30, 45}, run_at_startup=False),
-        # CAP jobs that used all their attempts (logged as an error for Sentry).
-        cron(check_cap_job_failures, minute={7, 22, 37, 52}, run_at_startup=False),
         # Dead and overdue rows in the platform outbox, every 15 minutes.
         cron(check_outbox_backlog, minute={2, 17, 32, 47}, run_at_startup=False),
         # Copernicus Marine analysis/forecast, every 6 hours; no-op without credentials.

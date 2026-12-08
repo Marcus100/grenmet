@@ -1,6 +1,6 @@
 """Daily climate newsletter fan-out: the ``send_daily_newsletter`` job (07:30 Grenada).
 
-Copies the shape of ``cap_email.py``: one non-transactional email per confirmed,
+Copies the shape of ``src/cap/publish/email_channel.py``: one non-transactional email per confirmed,
 unsuppressed subscriber, idempotent per (day, subscriber) through the outbox
 ``dedupe_key``, and sent by the platform outbox with its retries. Batches are
 paced with ``run_at`` so a large list drains over minutes. Nothing is queued

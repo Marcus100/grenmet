@@ -15,13 +15,13 @@ from src.cap import service as cap_service
 from src.cap import webhook_secrets
 from src.cap.exceptions import CapWebhookSecretStorageUnavailableError
 from src.cap.models import CapIntegrationStatus, CapJobEvent, CapWebhook
+from src.cap.publish import publishers
+from src.cap.publish.publishers import PublishError, publish_webhooks
 from src.cap.schemas import CapWebhookCreate
 from src.organisations.config import organisations_settings
 from src.utils import secret_box
 from src.utils.signing import sign_body
 from src.webhooks_out import ssrf
-from src.worker import publishers
-from src.worker.publishers import PublishError, publish_webhooks
 from tests.factories import make_user
 
 HOOK_URL = "https://hooks.test/cap"

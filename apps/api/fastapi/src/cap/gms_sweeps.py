@@ -22,8 +22,10 @@ from src.cap.models import (
 )
 from src.notifications import gms, gms_sweeps
 from src.utils.timezones import GRENADA
+from src.worker.config import worker_settings
 
 WARNING_LEAD = timedelta(hours=1)
+DELIVERY_LOOKBACK = timedelta(hours=24)
 
 
 async def warning_expiring(session: AsyncSession, now: datetime | None = None) -> int:
@@ -73,8 +75,49 @@ async def warning_expiring(session: AsyncSession, now: datetime | None = None) -
     return told
 
 
+async def delivery_failed(session: AsyncSession, now: datetime | None = None) -> int:
+    """Warning deliveries (CAP publish jobs) that used every attempt.
+
+    Moved from the eRegister ``send_failed`` sweep: same notification kind,
+    recipients and dedupe key (``send_failed:cap_job:<id>``), so a job told
+    before the move is not told again.
+    """
+    from src.cap.publish import dispatch
+
+    jobs = await dispatch.exhausted_jobs(
+        session=session,
+        max_attempts=worker_settings.CAP_JOB_MAX_ATTEMPTS,
+        window=DELIVERY_LOOKBACK,
+    )
+    if not jobs:
+        return 0
+    recipients = await gms.duty_or_holders(
+        session, gms.SENDER_PERMISSIONS, now=gms_sweeps.utc_moment(now)
+    )
+    told = 0
+    for job in jobs[: gms_sweeps.MAX_ROWS]:
+        told += await gms.tell(
+            session,
+            gms.SEND_FAILED,
+            recipients,
+            {
+                "what": "warning delivery",
+                "detail": f"The {job.kind} delivery of a warning failed after {job.attempts} attempts.",
+            },
+            link_path="/cap/integrations",
+            entity_type="cap_job",
+            entity_id=str(job.id),
+            dedupe_key=f"{gms.SEND_FAILED}:cap_job:{job.id}",
+        )
+    return told
+
+
 async def run(session: AsyncSession, now: datetime | None = None) -> int:
-    """Warning expiring (main database only)."""
+    """Warning expiring and failed warning deliveries (main database only)."""
     return await gms_sweeps.run_steps(
-        session, {"warning_expiring": lambda: warning_expiring(session, now)}
+        session,
+        {
+            "warning_expiring": lambda: warning_expiring(session, now),
+            "delivery_failed": lambda: delivery_failed(session, now),
+        },
     )

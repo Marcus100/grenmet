@@ -368,7 +368,7 @@ async def test_no_feed_url_means_no_posts(monkeypatch: pytest.MonkeyPatch) -> No
 async def test_public_alerts_link_to_the_alert_page_in_grenada_time(
     db_async: AsyncSession,
 ) -> None:
-    from tests.worker.test_dispatch import _add_published_alert
+    from tests.cap.test_dispatch import _add_published_alert
 
     alert = await _add_published_alert(db_async)
     alerts = await newsletter.public_alerts(db_async)

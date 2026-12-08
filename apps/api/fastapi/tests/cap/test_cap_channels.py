@@ -13,6 +13,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapAlert, CapJobEvent, CapJobStatus
+from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
 from src.cap.tasks import NOT_CONFIGURED_CHANNELS, PUBLISH_JOB_KINDS
 from src.notifications import service as notification_service
 from src.notifications.models import OutboundEmail, SuppressionReason
@@ -21,8 +22,7 @@ from src.push.config import push_settings
 from src.push.models import PushSubscription
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
-from src.worker.dispatch import KIND_HANDLERS, process_due_jobs
-from tests.worker.test_dispatch import _add_published_alert
+from tests.cap.test_dispatch import _add_published_alert
 
 _LIST = "gms-alerts"
 
