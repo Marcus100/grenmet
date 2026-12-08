@@ -55,7 +55,6 @@
     "worker/main.py -> models_guidance",
     "worker/main.py -> wxproducts",
     "worker/main.py -> wxwatch",
-    "worker/nhc.py -> wxwatch",
     "worker/publishers.py -> cap",
     "worker/retention.py -> bookings"
   ],
