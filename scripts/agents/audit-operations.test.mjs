@@ -86,22 +86,47 @@ test("eRegister and WIS2 use fixed read-only aggregate SQL and write a private r
   // The monitoring role may read only these four columns of eregister_send
   // (docs/operations/launch-monitoring-inputs.md). Naming any other column makes
   // PostgreSQL refuse the whole query, so the source reads "unavailable".
-  for (const field of [
-    "updated_at",
-    "detail",
-    "last_error",
-    "attempts",
-    "recipients",
-    "observation_id",
-    "station_id",
-    "created_by",
-  ]) {
-    assert.equal(
-      new RegExp(`\\b${field}\\b`, "i").test(sql),
-      false,
-      `the send query reads ${field}, which the monitoring role cannot`
-    );
-  }
+  // Every word left after removing string literals must be SQL syntax, the
+  // table name or one of the four granted columns: an allowlist, so a new
+  // column in the query fails here before it fails in production.
+  const granted = new Set(["status", "target", "next_retry_at", "created_at"]);
+  const syntax = new Set([
+    "begin",
+    "read",
+    "only",
+    "set",
+    "local",
+    "statement_timeout",
+    "select",
+    "count",
+    "filter",
+    "where",
+    "and",
+    "current_timestamp",
+    "interval",
+    "bigint",
+    "coalesce",
+    "from",
+    "public",
+    "eregister_send",
+    "commit",
+  ]);
+  // The log also holds psql's arguments: check only the query text.
+  const queries = sql.match(/BEGIN READ ONLY;[\s\S]*?COMMIT;/g) ?? [];
+  assert.equal(queries.length, 4);
+  const words = queries
+    .join(" ")
+    .replace(/'[^']*'/g, " ")
+    .toLowerCase()
+    .match(/[a-z_]+/g);
+  const unknown = [...new Set(words)].filter(
+    (word) => !(granted.has(word) || syntax.has(word))
+  );
+  assert.deepEqual(
+    unknown,
+    [],
+    `the send query names ${unknown.join(", ")}, which the monitoring role cannot read`
+  );
   assert.ok(sql.includes("WHERE target = 'email'"));
   assert.ok(sql.includes("WHERE target = 'wis2'"));
 });
