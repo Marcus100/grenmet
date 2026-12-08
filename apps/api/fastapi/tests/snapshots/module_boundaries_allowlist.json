@@ -3,7 +3,6 @@
     "dependencies.py -> audit",
     "dependencies.py -> auth",
     "rate_limit.py -> worker",
-    "record_links.py -> organisations",
     "utils/router.py -> auth"
   ],
   "platform modules import each other": [
