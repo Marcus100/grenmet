@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { test as base, expect, type Page } from "@playwright/test";
 
 /**
@@ -5,9 +6,19 @@ import { test as base, expect, type Page } from "@playwright/test";
  * environment once and passes it in as options, so specs never read it and no
  * helper prints a credential. Hosts are always on the staging domain.
  */
+export interface StagingAccount {
+  email: string;
+  password: string;
+  totpSecret?: string;
+}
+
 export interface StagingOptions {
-  /** The signed-in journeys' test account; undefined skips them. */
-  account: { email: string; password: string } | undefined;
+  /**
+   * The signed-in journeys' test account; undefined skips them. `totpSecret` is
+   * the base32 authenticator secret when the account has two-step verification
+   * on (#2899); never printed.
+   */
+  account: StagingAccount | undefined;
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */
   basicAuth: { username: string; password: string } | undefined;
   /**
@@ -87,11 +98,12 @@ export async function openPasswordSignIn(page: Page): Promise<void> {
 /**
  * Signs in by password from the sign-in page and clicks Sign in. Confirms the
  * Email value stuck before submitting, so a lost keystroke fails here, not as
- * a browser "fill out this field" tooltip.
+ * a browser "fill out this field" tooltip. When the account has two-step
+ * verification on, enters a fresh authenticator code (#2899).
  */
 export async function signInWithPassword(
   page: Page,
-  account: { email: string; password: string }
+  account: StagingAccount
 ): Promise<void> {
   await openPasswordSignIn(page);
   const email = page.getByLabel(EMAIL).first();
@@ -101,4 +113,76 @@ export async function signInWithPassword(
   // Retries, so a late reset of the form is caught before submitting.
   await expect(email).toHaveValue(account.email);
   await page.getByRole("button", { name: SIGN_IN }).click();
+  if (account.totpSecret) {
+    await enterAuthenticatorCode(page, account.totpSecret);
+  }
+}
+
+/**
+ * Waits for the authenticator step after a password, or for the redirect away
+ * from the auth host when the account was not asked for a code. Fails on
+ * neither within the expect timeout.
+ */
+async function enterAuthenticatorCode(
+  page: Page,
+  secret: string
+): Promise<void> {
+  const field = page.getByLabel(AUTHENTICATOR_CODE);
+  const asked = await Promise.race([
+    field.waitFor({ state: "visible" }).then(() => true),
+    page
+      .waitForURL((url) => !url.hostname.startsWith("auth."))
+      .then(() => false),
+  ]);
+  if (!asked) {
+    return;
+  }
+  await field.fill(await freshTotp(secret));
+  await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
+}
+
+const TOTP_STEP_SECONDS = 30;
+const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const AUTHENTICATOR_CODE = /^authenticator code$/iu;
+const VERIFY_AND_SIGN_IN = /^verify and sign in$/iu;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** RFC 6238: SHA-1, 30 second steps, 6 digits. The secret is base32. */
+export function totpCode(base32Secret: string, nowMs = Date.now()): string {
+  const clean = base32Secret.replace(/[\s=-]/gu, "").toUpperCase();
+  let bits = "";
+  for (const char of clean) {
+    const value = BASE32.indexOf(char);
+    if (value < 0) {
+      throw new Error("The authenticator secret is not base32.");
+    }
+    bits += value.toString(2).padStart(5, "0");
+  }
+  const bytes: number[] = [];
+  for (let index = 0; index + 8 <= bits.length; index += 8) {
+    bytes.push(Number.parseInt(bits.slice(index, index + 8), 2));
+  }
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(
+    BigInt(Math.floor(nowMs / 1000 / TOTP_STEP_SECONDS))
+  );
+  const digest = createHmac("sha1", Buffer.from(bytes))
+    .update(counter)
+    .digest();
+  const offset = (digest.at(-1) ?? 0) % 16;
+  const binary = digest.readUInt32BE(offset) % 2 ** 31;
+  return String(binary % 1_000_000).padStart(6, "0");
+}
+
+/** A fresh code: if the current one ends within 3 seconds, wait for the next. */
+export async function freshTotp(secret: string): Promise<string> {
+  const left =
+    TOTP_STEP_SECONDS - (Math.floor(Date.now() / 1000) % TOTP_STEP_SECONDS);
+  if (left <= 3) {
+    await sleep((left + 1) * 1000);
+  }
+  return totpCode(secret);
 }
