@@ -10,7 +10,9 @@
 //   promote-images.mjs plan              dev: which images to build, which to reuse
 //   promote-images.mjs reuse             dev: retag unchanged images to this tree
 //   promote-images.mjs promote <target>  staging | production: verify and retag
-//   promote-images.mjs verified          staging: record the deployed digests
+//   promote-images.mjs verified          staging: after smoke and journeys passed,
+//                                        record the digests of STAGING_SHA (ADR-0081)
+//   promote-images.mjs verified-override owner escape: same, smoke passed, journeys did not
 //   promote-images.mjs publish-release   production: move latest and the release tag
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
@@ -292,6 +294,79 @@ export function promote({
   return { tree, source, digests };
 }
 
+/**
+ * staging: records the digests staging deployed for `sha` as the ones
+ * production may promote (`staging-verified-tree-<tree>`). Run only after the
+ * staging smoke and journeys passed on that commit (ADR-0081, #3064), so it
+ * reads the digests back from the `staging-sha-<sha>` tags the staging
+ * promotion wrote instead of taking them from the pipeline run.
+ */
+export function verifyStaging({ sha, tree, docker, owner, repository }) {
+  if (!COMMIT.test(sha ?? "")) throw new Error("STAGING_SHA is required");
+  if (!TREE.test(tree ?? "")) throw new Error("TREE is required");
+  const digests = [];
+  const absent = [];
+  for (const { repo } of imageRepositories(owner, repository)) {
+    const digest = digestOf(`${repo}:staging-sha-${sha}`, docker);
+    if (digest) digests.push({ repo, digest });
+    else absent.push(`${repo}:staging-sha-${sha}`);
+  }
+  if (absent.length)
+    throw new Error(
+      `Staging never promoted commit ${sha}; nothing to verify: ${absent.join(", ")}`
+    );
+  for (const { repo, digest } of digests)
+    retag(repo, digest, [`staging-verified-tree-${tree}`], docker);
+  return digests;
+}
+
+const SMOKE_JOB = "Smoke test staging";
+const MIN_REASON = 10;
+const ANY_SPACE = /\s+/gu;
+
+/** One line of text, so a reason cannot add lines to the run summary. */
+export function cleanReason(reason) {
+  const text = String(reason ?? "")
+    .replace(ANY_SPACE, " ")
+    .trim();
+  if (text.length < MIN_REASON)
+    throw new Error(
+      `A reason of at least ${MIN_REASON} characters is required for an override`
+    );
+  return text.slice(0, 500);
+}
+
+/**
+ * The owner's override tags only a commit whose smoke job passed (the journeys
+ * did not): finds the newest Staging Smoke run for `sha` (staging-smoke.yml puts
+ * the commit in its run name) and requires that job to have succeeded.
+ */
+export function smokePassed({ sha, gh }) {
+  if (!COMMIT.test(sha ?? "")) throw new Error("STAGING_SHA is required");
+  const runs = JSON.parse(
+    gh([
+      "run",
+      "list",
+      "--workflow",
+      "staging-smoke.yml",
+      "--limit",
+      "200",
+      "--json",
+      "databaseId,displayTitle",
+    ])
+  ).filter((run) => run.displayTitle.includes(sha));
+  if (!runs.length) throw new Error(`No Staging Smoke run found for ${sha}`);
+  const { jobs } = JSON.parse(
+    gh(["run", "view", String(runs[0].databaseId), "--json", "jobs"])
+  );
+  const smoke = jobs.find((job) => job.name === SMOKE_JOB);
+  if (smoke?.conclusion !== "success")
+    throw new Error(
+      `The smoke job did not pass for ${sha} (${smoke?.conclusion ?? "not run"}); an override covers failed journeys only`
+    );
+  return true;
+}
+
 /** Parses `repo@sha256:…` lines, the deploy manifest format. */
 export function parseDigests(text) {
   return text
@@ -392,16 +467,27 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         `Promoted tree ${result.tree} (dev commit ${result.source}) to ${target}:\n\n${result.digests.map(({ repo, digest }) => `- \`${repo}@${digest}\``).join("\n")}`
       );
     } else if (command === "verified") {
-      if (!TREE.test(env.TREE ?? "")) throw new Error("TREE is required");
-      for (const { repo, digest } of parseDigests(
-        env.DEPLOY_IMAGE_DIGESTS ?? ""
-      ))
-        retag(
-          repo,
-          digest,
-          [`staging-verified-tree-${env.TREE}`],
-          context.docker
-        );
+      const result = verifyStaging({
+        ...context,
+        sha: env.STAGING_SHA,
+        tree: env.TREE,
+      });
+      summary(
+        `Staging-verified tree ${env.TREE} (staging commit ${env.STAGING_SHA}):\n\n${result.map(({ repo, digest }) => `- \`${repo}@${digest}\``).join("\n")}`
+      );
+    } else if (command === "verified-override") {
+      // Owner escape (staging-verify-override.yml): the smoke passed, the
+      // journeys did not, and the owner approved the environment gate.
+      const reason = cleanReason(env.OVERRIDE_REASON);
+      smokePassed({ sha: env.STAGING_SHA, gh: context.gh });
+      const result = verifyStaging({
+        ...context,
+        sha: env.STAGING_SHA,
+        tree: env.TREE,
+      });
+      summary(
+        `OVERRIDE: tree ${env.TREE} (staging commit ${env.STAGING_SHA}) marked staging-verified without green journeys.\n\nReason: ${reason}\n\nRun by: ${env.GITHUB_ACTOR}\n\n${result.map(({ repo, digest }) => `- \`${repo}@${digest}\``).join("\n")}`
+      );
     } else if (command === "publish-release") {
       if (!env.RELEASE_TAG) throw new Error("RELEASE_TAG is required");
       for (const { repo, digest } of parseDigests(
