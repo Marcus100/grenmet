@@ -112,7 +112,10 @@ Not yet decided by the owner. Until decided, the first pass applies.
 
 ## Rollback
 
-Revert the PR and let the apply workflow run. If the pipeline itself fails,
+Revert the PR. On staging, the revert applies when it reaches the staging root's
+trigger (see Open items). For the zone and production roots a merged revert is not
+enough: those apply only on a published `v*` release, so publish the release that
+carries the revert and approve the production environment. If the pipeline itself fails,
 use the dashboard under break-glass, then import the result within 24 hours.
 The whole approach can be abandoned without outage: the resources exist
 independently of the state, so deleting the state bucket and workflows returns
