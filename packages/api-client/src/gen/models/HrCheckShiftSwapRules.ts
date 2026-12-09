@@ -26,6 +26,12 @@ export type HrCheckShiftSwapRulesStatus200 = ShiftSwapRuleCheckPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrCheckShiftSwapRulesStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrCheckShiftSwapRulesStatus403 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type HrCheckShiftSwapRulesOptions = {
 
 export type HrCheckShiftSwapRulesResponses = {
   "200": HrCheckShiftSwapRulesStatus200;
+  "401": HrCheckShiftSwapRulesStatus401;
   "403": HrCheckShiftSwapRulesStatus403;
   "404": HrCheckShiftSwapRulesStatus404;
   "422": HrCheckShiftSwapRulesStatus422;

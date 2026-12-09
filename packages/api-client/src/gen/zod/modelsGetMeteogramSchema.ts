@@ -26,6 +26,10 @@ export const modelsGetMeteogramHeaderXBarrelsOrganisationSchema = z
 
 export const modelsGetMeteogramStatus200Schema = meteogramPublicSchema;
 
+export const modelsGetMeteogramStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const modelsGetMeteogramStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -47,6 +51,7 @@ export const modelsGetMeteogramResponseSchema =
   modelsGetMeteogramStatus200Schema;
 
 export const modelsGetMeteogramErrorSchema = z.union([
+  modelsGetMeteogramStatus400Schema,
   modelsGetMeteogramStatus401Schema,
   modelsGetMeteogramStatus403Schema,
   modelsGetMeteogramStatus404Schema,

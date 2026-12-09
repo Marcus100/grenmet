@@ -34,6 +34,9 @@ export const organisationsListTeamMembersHeaderXBarrelsOrganisationSchema = z
 export const organisationsListTeamMembersStatus200Schema =
   teamMemberListPublicSchema;
 
+export const organisationsListTeamMembersStatus400Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const organisationsListTeamMembersStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -52,6 +55,7 @@ export const organisationsListTeamMembersResponseSchema =
   organisationsListTeamMembersStatus200Schema;
 
 export const organisationsListTeamMembersErrorSchema = z.union([
+  organisationsListTeamMembersStatus400Schema,
   organisationsListTeamMembersStatus401Schema,
   organisationsListTeamMembersStatus403Schema,
   organisationsListTeamMembersStatus404Schema,

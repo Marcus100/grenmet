@@ -15,6 +15,7 @@ import { wxproductsLoadAviationDrafts } from "../clients/wxproductsLoadAviationD
 import type {
   WxproductsLoadAviationDraftsOptions,
   WxproductsLoadAviationDraftsStatus200,
+  WxproductsLoadAviationDraftsStatus401,
   WxproductsLoadAviationDraftsStatus403,
   WxproductsLoadAviationDraftsStatus422,
   WxproductsLoadAviationDraftsStatus503,
@@ -42,6 +43,7 @@ export function wxproductsLoadAviationDraftsQueryOptions(
   return queryOptions<
     WxproductsLoadAviationDraftsStatus200,
     ResponseErrorConfig<
+      | WxproductsLoadAviationDraftsStatus401
       | WxproductsLoadAviationDraftsStatus403
       | WxproductsLoadAviationDraftsStatus422
       | WxproductsLoadAviationDraftsStatus503
@@ -83,6 +85,7 @@ export function useWxproductsLoadAviationDrafts<
       QueryObserverOptions<
         WxproductsLoadAviationDraftsStatus200,
         ResponseErrorConfig<
+          | WxproductsLoadAviationDraftsStatus401
           | WxproductsLoadAviationDraftsStatus403
           | WxproductsLoadAviationDraftsStatus422
           | WxproductsLoadAviationDraftsStatus503
@@ -116,6 +119,7 @@ export function useWxproductsLoadAviationDrafts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | WxproductsLoadAviationDraftsStatus401
       | WxproductsLoadAviationDraftsStatus403
       | WxproductsLoadAviationDraftsStatus422
       | WxproductsLoadAviationDraftsStatus503

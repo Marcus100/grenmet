@@ -15,6 +15,8 @@ import type {
   AuthUpdateUserMeOptions,
   AuthUpdateUserMeStatus200,
   AuthUpdateUserMeStatus400,
+  AuthUpdateUserMeStatus401,
+  AuthUpdateUserMeStatus403,
   AuthUpdateUserMeStatus409,
   AuthUpdateUserMeStatus422,
   AuthUpdateUserMeStatus429,
@@ -33,6 +35,8 @@ export function authUpdateUserMeMutationOptions<TContext = unknown>(
     AuthUpdateUserMeStatus200,
     ResponseErrorConfig<
       | AuthUpdateUserMeStatus400
+      | AuthUpdateUserMeStatus401
+      | AuthUpdateUserMeStatus403
       | AuthUpdateUserMeStatus409
       | AuthUpdateUserMeStatus422
       | AuthUpdateUserMeStatus429
@@ -58,6 +62,8 @@ export function useAuthUpdateUserMe<TContext>(
       AuthUpdateUserMeStatus200,
       ResponseErrorConfig<
         | AuthUpdateUserMeStatus400
+        | AuthUpdateUserMeStatus401
+        | AuthUpdateUserMeStatus403
         | AuthUpdateUserMeStatus409
         | AuthUpdateUserMeStatus422
         | AuthUpdateUserMeStatus429
@@ -81,6 +87,8 @@ export function useAuthUpdateUserMe<TContext>(
     AuthUpdateUserMeStatus200,
     ResponseErrorConfig<
       | AuthUpdateUserMeStatus400
+      | AuthUpdateUserMeStatus401
+      | AuthUpdateUserMeStatus403
       | AuthUpdateUserMeStatus409
       | AuthUpdateUserMeStatus422
       | AuthUpdateUserMeStatus429
@@ -93,6 +101,8 @@ export function useAuthUpdateUserMe<TContext>(
     AuthUpdateUserMeStatus200,
     ResponseErrorConfig<
       | AuthUpdateUserMeStatus400
+      | AuthUpdateUserMeStatus401
+      | AuthUpdateUserMeStatus403
       | AuthUpdateUserMeStatus409
       | AuthUpdateUserMeStatus422
       | AuthUpdateUserMeStatus429
@@ -110,6 +120,8 @@ export function useAuthUpdateUserMe<TContext>(
     AuthUpdateUserMeStatus200,
     ResponseErrorConfig<
       | AuthUpdateUserMeStatus400
+      | AuthUpdateUserMeStatus401
+      | AuthUpdateUserMeStatus403
       | AuthUpdateUserMeStatus409
       | AuthUpdateUserMeStatus422
       | AuthUpdateUserMeStatus429

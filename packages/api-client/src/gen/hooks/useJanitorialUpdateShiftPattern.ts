@@ -14,6 +14,7 @@ import { janitorialUpdateShiftPattern } from "../clients/janitorialUpdateShiftPa
 import type {
   JanitorialUpdateShiftPatternOptions,
   JanitorialUpdateShiftPatternStatus200,
+  JanitorialUpdateShiftPatternStatus401,
   JanitorialUpdateShiftPatternStatus403,
   JanitorialUpdateShiftPatternStatus404,
   JanitorialUpdateShiftPatternStatus409,
@@ -33,6 +34,7 @@ export function janitorialUpdateShiftPatternMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialUpdateShiftPatternStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateShiftPatternStatus401
       | JanitorialUpdateShiftPatternStatus403
       | JanitorialUpdateShiftPatternStatus404
       | JanitorialUpdateShiftPatternStatus409
@@ -64,6 +66,7 @@ export function useJanitorialUpdateShiftPattern<TContext>(
     mutation?: UseMutationOptions<
       JanitorialUpdateShiftPatternStatus200,
       ResponseErrorConfig<
+        | JanitorialUpdateShiftPatternStatus401
         | JanitorialUpdateShiftPatternStatus403
         | JanitorialUpdateShiftPatternStatus404
         | JanitorialUpdateShiftPatternStatus409
@@ -88,6 +91,7 @@ export function useJanitorialUpdateShiftPattern<TContext>(
   ) as UseMutationOptions<
     JanitorialUpdateShiftPatternStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateShiftPatternStatus401
       | JanitorialUpdateShiftPatternStatus403
       | JanitorialUpdateShiftPatternStatus404
       | JanitorialUpdateShiftPatternStatus409
@@ -101,6 +105,7 @@ export function useJanitorialUpdateShiftPattern<TContext>(
   return useMutation<
     JanitorialUpdateShiftPatternStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateShiftPatternStatus401
       | JanitorialUpdateShiftPatternStatus403
       | JanitorialUpdateShiftPatternStatus404
       | JanitorialUpdateShiftPatternStatus409
@@ -119,6 +124,7 @@ export function useJanitorialUpdateShiftPattern<TContext>(
   ) as UseMutationResult<
     JanitorialUpdateShiftPatternStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateShiftPatternStatus401
       | JanitorialUpdateShiftPatternStatus403
       | JanitorialUpdateShiftPatternStatus404
       | JanitorialUpdateShiftPatternStatus409

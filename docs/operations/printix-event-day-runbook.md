@@ -181,8 +181,8 @@ Use this only if a production change breaks the door. It needs the owner's go.
 - **Find the last good release and its run:**
 
 ```bash
-gh release list --repo Marcus100/grenmet --limit 3
-gh run list --repo Marcus100/grenmet --workflow=pipeline-prod.yml --limit 5
+gh release list --repo barrels-grenada/grenmet --limit 3
+gh run list --repo barrels-grenada/grenmet --workflow=pipeline-prod.yml --limit 5
 ```
 
   The run summary lists the image digests it deployed.
@@ -193,7 +193,7 @@ gh run list --repo Marcus100/grenmet --workflow=pipeline-prod.yml --limit 5
   [release runbook](release-runbook.md#rollback--redeploy); check it before you run this):
 
 ```bash
-gh workflow run deploy.yml --repo Marcus100/grenmet \
+gh workflow run deploy.yml --repo barrels-grenada/grenmet \
   --ref v<x.y.z-of-last-good-release> \
   -f environment=production \
   -f image_tag=sha-<full-40-char-sha-of-last-good-release> \

@@ -14,6 +14,12 @@ export type TransportCreateTimetableDraftStatus201 = TimetableVersionDetail;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type TransportCreateTimetableDraftStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type TransportCreateTimetableDraftStatus403 = ApiError;
 
 /**
@@ -45,6 +51,7 @@ export type TransportCreateTimetableDraftOptions = {
 
 export type TransportCreateTimetableDraftResponses = {
   "201": TransportCreateTimetableDraftStatus201;
+  "401": TransportCreateTimetableDraftStatus401;
   "403": TransportCreateTimetableDraftStatus403;
   "409": TransportCreateTimetableDraftStatus409;
   "422": TransportCreateTimetableDraftStatus422;

@@ -15,6 +15,7 @@ import { commerceOrgListFavourites } from "../clients/commerceOrgListFavourites.
 import type {
   CommerceOrgListFavouritesOptions,
   CommerceOrgListFavouritesStatus200,
+  CommerceOrgListFavouritesStatus400,
   CommerceOrgListFavouritesStatus401,
   CommerceOrgListFavouritesStatus403,
   CommerceOrgListFavouritesStatus404,
@@ -43,6 +44,7 @@ export function commerceOrgListFavouritesQueryOptions(
   return queryOptions<
     CommerceOrgListFavouritesStatus200,
     ResponseErrorConfig<
+      | CommerceOrgListFavouritesStatus400
       | CommerceOrgListFavouritesStatus401
       | CommerceOrgListFavouritesStatus403
       | CommerceOrgListFavouritesStatus404
@@ -90,6 +92,7 @@ export function useCommerceOrgListFavourites<
       QueryObserverOptions<
         CommerceOrgListFavouritesStatus200,
         ResponseErrorConfig<
+          | CommerceOrgListFavouritesStatus400
           | CommerceOrgListFavouritesStatus401
           | CommerceOrgListFavouritesStatus403
           | CommerceOrgListFavouritesStatus404
@@ -125,6 +128,7 @@ export function useCommerceOrgListFavourites<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | CommerceOrgListFavouritesStatus400
       | CommerceOrgListFavouritesStatus401
       | CommerceOrgListFavouritesStatus403
       | CommerceOrgListFavouritesStatus404

@@ -17,6 +17,12 @@ export type HrGetSetupDepartmentsStatus200 = DepartmentSetup[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetSetupDepartmentsStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetSetupDepartmentsStatus403 = ApiError;
 
 /**
@@ -46,6 +52,7 @@ export type HrGetSetupDepartmentsOptions = {
 
 export type HrGetSetupDepartmentsResponses = {
   "200": HrGetSetupDepartmentsStatus200;
+  "401": HrGetSetupDepartmentsStatus401;
   "403": HrGetSetupDepartmentsStatus403;
   "404": HrGetSetupDepartmentsStatus404;
   "409": HrGetSetupDepartmentsStatus409;

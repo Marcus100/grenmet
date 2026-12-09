@@ -20,6 +20,12 @@ export type HrCreateTrainingRecordStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrCreateTrainingRecordStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrCreateTrainingRecordStatus403 = ApiError;
 
 /**
@@ -40,6 +46,7 @@ export type HrCreateTrainingRecordOptions = {
 export type HrCreateTrainingRecordResponses = {
   "201": HrCreateTrainingRecordStatus201;
   "400": HrCreateTrainingRecordStatus400;
+  "401": HrCreateTrainingRecordStatus401;
   "403": HrCreateTrainingRecordStatus403;
   "422": HrCreateTrainingRecordStatus422;
 };

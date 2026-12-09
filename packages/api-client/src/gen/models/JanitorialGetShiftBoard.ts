@@ -32,6 +32,12 @@ export type JanitorialGetShiftBoardStatus200 = JanitorialShiftBoard;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialGetShiftBoardStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialGetShiftBoardStatus403 = ApiError;
 
 /**
@@ -61,6 +67,7 @@ export type JanitorialGetShiftBoardOptions = {
 
 export type JanitorialGetShiftBoardResponses = {
   "200": JanitorialGetShiftBoardStatus200;
+  "401": JanitorialGetShiftBoardStatus401;
   "403": JanitorialGetShiftBoardStatus403;
   "404": JanitorialGetShiftBoardStatus404;
   "422": JanitorialGetShiftBoardStatus422;

@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 This skill takes the current conversation context and codebase understanding and produces a PRD. Do NOT interview the user — just synthesize what you already know.
 
-The issue tracker is GitHub Issues for `Marcus100/grenmet` (`gh`); the triage label strings are in `docs/agents/triage-labels.md`.
+The issue tracker is GitHub Issues for `barrels-grenada/grenmet` (`gh`); the triage label strings are in `docs/agents/triage-labels.md`.
 
 ## Process
 

@@ -13,6 +13,7 @@ import {
   MAX_PATHS,
   narrowJobs,
   recordSummary,
+  runWebChecks,
   selectChecks,
   selectFromEvent,
   selectionRecord,
@@ -580,4 +581,65 @@ test("Markdown outside docs/, the agent folders and the root runs everything (#2
   }
   for (const path of ["docs/a.md", "README.md", "AGENTS.md", "LICENSE"])
     assert.deepEqual(picked(pr([path])), [], path);
+});
+
+// #3140: Type Check and Peer Dependencies skip for a docs-only pull request.
+const webChecks = (paths, extra = {}) =>
+  runWebChecks(paths, { mode: "affected", baseRef: "dev", ...extra });
+
+test("runWebChecks: docs-only diff skips the web type check and peer audit", () => {
+  for (const rollout of ["on", "shadow", undefined])
+    assert.equal(
+      webChecks(["docs/adr/0082-passkeys.md", "docs/adr/README.md"], {
+        rollout,
+      }),
+      false,
+      String(rollout)
+    );
+});
+
+test("runWebChecks: agent-rules Markdown skips them (guardrails still run elsewhere)", () => {
+  assert.equal(
+    webChecks([
+      "AGENTS.md",
+      "docs/agents/workflow.md",
+      ".claude/skills/x/SKILL.md",
+      ".agents/skills/y/SKILL.md",
+    ]),
+    false
+  );
+});
+
+test("runWebChecks: a mixed docs and code diff runs them", () => {
+  assert.equal(
+    webChecks(["docs/adr/README.md", "apps/web/bookings/src/lib/format.ts"]),
+    true
+  );
+});
+
+test("runWebChecks: a nested apps/web/*/AGENTS.md runs them", () => {
+  assert.equal(webChecks(["apps/web/gms/AGENTS.md"]), true);
+  assert.equal(
+    webChecks(["docs/adr/README.md", "apps/web/gms/AGENTS.md"]),
+    true
+  );
+});
+
+test("runWebChecks: hooks, CI files and the full label keep them", () => {
+  assert.equal(webChecks([".claude/hooks/x.mjs"]), true);
+  assert.equal(webChecks([".github/workflows/ci-web.yml"]), true);
+  assert.equal(
+    webChecks(["docs/adr/README.md"], { labels: [FULL_LABEL] }),
+    true
+  );
+});
+
+test("runWebChecks: rollout off, pushes, promotion and unknown diffs keep them", () => {
+  const docs = ["docs/adr/README.md"];
+  assert.equal(webChecks(docs, { rollout: "off" }), true);
+  assert.equal(runWebChecks(docs, { mode: "affected" }), true);
+  assert.equal(webChecks(docs, { mode: "full" }), true);
+  assert.equal(runWebChecks(docs, { mode: "affected", baseRef: "main" }), true);
+  assert.equal(webChecks(undefined), true);
+  assert.equal(webChecks([]), true);
 });

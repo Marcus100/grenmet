@@ -15,6 +15,7 @@ import type {
   HrProposeAttendanceCorrectionOptions,
   HrProposeAttendanceCorrectionStatus201,
   HrProposeAttendanceCorrectionStatus400,
+  HrProposeAttendanceCorrectionStatus401,
   HrProposeAttendanceCorrectionStatus403,
   HrProposeAttendanceCorrectionStatus404,
   HrProposeAttendanceCorrectionStatus409,
@@ -36,6 +37,7 @@ export function hrProposeAttendanceCorrectionMutationOptions<
     HrProposeAttendanceCorrectionStatus201,
     ResponseErrorConfig<
       | HrProposeAttendanceCorrectionStatus400
+      | HrProposeAttendanceCorrectionStatus401
       | HrProposeAttendanceCorrectionStatus403
       | HrProposeAttendanceCorrectionStatus404
       | HrProposeAttendanceCorrectionStatus409
@@ -67,6 +69,7 @@ export function useHrProposeAttendanceCorrection<TContext>(
       HrProposeAttendanceCorrectionStatus201,
       ResponseErrorConfig<
         | HrProposeAttendanceCorrectionStatus400
+        | HrProposeAttendanceCorrectionStatus401
         | HrProposeAttendanceCorrectionStatus403
         | HrProposeAttendanceCorrectionStatus404
         | HrProposeAttendanceCorrectionStatus409
@@ -91,6 +94,7 @@ export function useHrProposeAttendanceCorrection<TContext>(
     HrProposeAttendanceCorrectionStatus201,
     ResponseErrorConfig<
       | HrProposeAttendanceCorrectionStatus400
+      | HrProposeAttendanceCorrectionStatus401
       | HrProposeAttendanceCorrectionStatus403
       | HrProposeAttendanceCorrectionStatus404
       | HrProposeAttendanceCorrectionStatus409
@@ -104,6 +108,7 @@ export function useHrProposeAttendanceCorrection<TContext>(
     HrProposeAttendanceCorrectionStatus201,
     ResponseErrorConfig<
       | HrProposeAttendanceCorrectionStatus400
+      | HrProposeAttendanceCorrectionStatus401
       | HrProposeAttendanceCorrectionStatus403
       | HrProposeAttendanceCorrectionStatus404
       | HrProposeAttendanceCorrectionStatus409
@@ -122,6 +127,7 @@ export function useHrProposeAttendanceCorrection<TContext>(
     HrProposeAttendanceCorrectionStatus201,
     ResponseErrorConfig<
       | HrProposeAttendanceCorrectionStatus400
+      | HrProposeAttendanceCorrectionStatus401
       | HrProposeAttendanceCorrectionStatus403
       | HrProposeAttendanceCorrectionStatus404
       | HrProposeAttendanceCorrectionStatus409

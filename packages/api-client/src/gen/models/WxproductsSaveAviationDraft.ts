@@ -3,12 +3,19 @@
  * Do not edit manually.
  */
 
+import type { ApiError } from "./ApiError.js";
 import type { AuthoringError } from "./AuthoringError.js";
 import type { AviationDraftRead } from "./AviationDraftRead.js";
 import type { AviationDraftWrite } from "./AviationDraftWrite.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type WxproductsSaveAviationDraftStatus200 = AviationDraftRead;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type WxproductsSaveAviationDraftStatus401 = ApiError;
 
 export type WxproductsSaveAviationDraftStatus403 = AuthoringError;
 
@@ -33,6 +40,7 @@ export type WxproductsSaveAviationDraftOptions = {
 
 export type WxproductsSaveAviationDraftResponses = {
   "200": WxproductsSaveAviationDraftStatus200;
+  "401": WxproductsSaveAviationDraftStatus401;
   "403": WxproductsSaveAviationDraftStatus403;
   "409": WxproductsSaveAviationDraftStatus409;
   "422": WxproductsSaveAviationDraftStatus422;

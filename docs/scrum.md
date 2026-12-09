@@ -2,7 +2,7 @@
 
 **Status:** Active  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-03 (staging automation and automatic rollback on; agents never open the staging pull request by hand)  
+**Last updated:** 2026-12-09 (Definition of Ready, backlog classes and intake rule after the first full refinement)  
 **Started:** Monday 30 November 2026
 
 Grenmet runs one-week Scrum sprints. This page records what the owner and the
@@ -73,9 +73,14 @@ the owner is at the keyboard.
    The Scrum Master writes the notes and the exact `gh release create`
    command, and recommends go or no-go.
 3. **Skip, never force.** No release that night if staging has nothing new,
-   the smoke run is red, or the browser checks found a problem. The fix rides
-   the next cut. A skipped night needs no meeting, only a line in the
-   stand-up report.
+   the smoke or journeys run is red, or the browser checks found a problem.
+   A red or aborted smoke or journeys run is a hard stop, not a judgement: the
+   tree is never tagged staging-verified (the end-to-end testing decision (#3077)), so `promote production`
+   refuses it. Re-run the journeys on the same commit if the run was aborted or
+   flaky (`docs/operations/release-runbook.md`); a real fix rides the next cut,
+   which the red night does not block. There is no override (owner decision,
+   9 Dec 2026): fix and re-run.
+   A skipped night needs no meeting, only a line in the stand-up report.
 4. **Data-changing migrations** (a contract migration that deletes or renames
    data, flagged in the promotion pull request) go out only on a night the
    owner explicitly approves them, after the backup gate passes. Additive
@@ -114,7 +119,57 @@ bumps the patch number (`v1.18.1`).
   and says why, and `scripts/agents/sprint-share.mjs` reports the sprint share
   of closed issues and merged PRs for the Sunday review.
 - After two or three sprints, the average points done per week (velocity) sets
-  how much planning pulls in.
+  how much planning pulls in. Plan by what CI and review can absorb, not by how
+  fast agents can build: review and CI are the limit.
+
+## The backlog
+
+Open issues are the Product Backlog. Milestones are sprints only. Refinement
+puts each open issue in one class, shown by its label (first full refinement:
+9 December 2026, all 401 open issues, applied with the owner's approval). Who
+may apply `ready-for-agent` (a trusted labeler, one allowed `area:` label) is
+in [triage-labels.md](agents/triage-labels.md); what else the factory checks
+(no `agent-claimed`, no open task pull request) is in the `factory-run` skill.
+
+| Class | Label | Meaning | Who picks it |
+| --- | --- | --- | --- |
+| Ready | `ready-for-agent` | Meets the Definition of Ready below | Builders and factory routines |
+| Needs shaping | `needs-shaping` | Wanted, but missing part of the Definition of Ready; a comment lists what | Thursday refinement |
+| Needs the owner | `ready-for-human` | A decision, credential, console action, money or client conversation, or work an agent could not finish; a comment names it | The owner |
+| Epic | `tracking` | A parent whose work is in its sub-issues | Nobody builds it directly |
+| Idea | `idea` | A possibility with no near-term commitment; no milestone | Nobody until refinement promotes it |
+| Not yet triaged | `needs-triage`, `needs-info` | New from an outsider, or waiting on its reporter | The owner only |
+
+### Definition of Ready
+
+An issue gets `ready-for-agent` only when an agent could build it without
+guessing:
+
+1. **Why:** who it is for, or the problem it solves.
+2. **Acceptance criteria** someone can check.
+3. **A size:** S, M or L. Bigger is split first.
+4. **Where it lives:** the app or module, its parent epic, and any ADR or doc
+   to read.
+5. **No open owner decision** blocks it.
+
+### Intake
+
+- New ideas from brainstorming, and follow-ups an agent finds in planning or
+  review, are filed with `idea` or `needs-shaping`, never straight to
+  `ready-for-agent`.
+- Friction, red CI, alerts and roadmap items an agent hit itself keep their
+  own path: the `file-friction` skill and the trusted sources in
+  [triage-labels.md](agents/triage-labels.md#who-may-apply-ready-for-agent).
+- A tiny finding inside the files the task already touches is fixed in the
+  same pull request when it is in scope; otherwise it is filed.
+- Work that spans several pull requests gets an execution plan in
+  `docs/exec-plans/` and an epic with sub-issues, so agents read the plan
+  for context.
+- Thursday refinement promotes `needs-shaping` and `idea` items to ready, and
+  closes what is done (with evidence), duplicated or obsolete. Agents may
+  propose classes, but the owner approves the promotions to `ready-for-agent`,
+  and an issue opened by an outsider is promoted by the owner alone, never by
+  an agent (triage-labels.md, "Who may apply `ready-for-agent`").
 
 ## Definition of Done
 

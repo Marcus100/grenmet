@@ -296,10 +296,16 @@ export async function authApiFetchResponse(
     accessToken?: string;
     /** Sent as the `Idempotency-Key` header (ADR-0026) so a retry is safe. */
     idempotencyKey?: string;
+    /**
+     * A poll nobody is looking at: sent as `X-Background-Request: 1`, so the request
+     * does not count as activity for the session's idle timeout (#2915).
+     */
+    background?: boolean;
   } = {}
 ): Promise<Response> {
   const requestHeaders = await getForwardHeaders(config);
-  const { accessToken, idempotencyKey, ...requestInit } = init;
+  const { accessToken, idempotencyKey, background, ...requestInit } = init;
+  if (background) requestHeaders.set("x-background-request", "1");
   if (accessToken) requestHeaders.set("authorization", `Bearer ${accessToken}`);
   if (idempotencyKey) requestHeaders.set("idempotency-key", idempotencyKey);
   const hasBody = init.body !== undefined;
@@ -334,6 +340,8 @@ export async function authApiFetch<T>(
     accessToken?: string;
     /** Sent as the `Idempotency-Key` header (ADR-0026) so a retry is safe. */
     idempotencyKey?: string;
+    /** See `authApiFetchResponse`. */
+    background?: boolean;
   } = {}
 ): Promise<T> {
   const response = await authApiFetchResponse(config, path, init);

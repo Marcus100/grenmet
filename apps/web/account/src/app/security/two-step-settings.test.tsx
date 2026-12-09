@@ -32,15 +32,15 @@ function typeInto(label: string, value: string) {
 describe("TwoStepSettings", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("walks through scan, confirm and recovery codes", async () => {
+  it("is one step: scan, one code, then the recovery codes", async () => {
     vi.mocked(beginMfa).mockResolvedValue({
       secret: "SETUP-KEY",
       provisioning_uri: "otpauth://totp/test",
       email_code_required: false,
     });
-    vi.mocked(activateMfa).mockResolvedValue({ enabled: true });
-    vi.mocked(replaceRecoveryCodes).mockResolvedValue({
-      codes: ["CODE-ONE", "CODE-TWO"],
+    vi.mocked(activateMfa).mockResolvedValue({
+      enabled: true,
+      recovery_codes: ["CODE-ONE", "CODE-TWO"],
     });
     render(<TwoStepSettings enabled={false} recoveryCodesRemaining={0} />);
 
@@ -56,19 +56,13 @@ describe("TwoStepSettings", () => {
       expect(activateMfa).toHaveBeenCalledWith("123456", undefined)
     );
 
-    expect(
-      await screen.findByText("Two-step verification is on")
-    ).toBeInTheDocument();
-    typeInto("Account password", "secret-password");
-    typeInto("New 6-digit code", "654321");
-    fireEvent.click(
-      screen.getByRole("button", { name: "Create recovery codes" })
-    );
     expect(await screen.findByText("CODE-ONE")).toBeInTheDocument();
-    expect(replaceRecoveryCodes).toHaveBeenCalledWith(
-      "secret-password",
-      "654321"
-    );
+    expect(screen.getByText("CODE-TWO")).toBeInTheDocument();
+    expect(screen.getByText(SHOWN_ONCE_NOTICE)).toBeInTheDocument();
+    // No second code or password is asked for.
+    expect(screen.queryByLabelText("Account password")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("New 6-digit code")).not.toBeInTheDocument();
+    expect(replaceRecoveryCodes).not.toHaveBeenCalled();
     expect(screen.queryByText("SETUP-KEY")).not.toBeInTheDocument();
   });
 
@@ -78,8 +72,10 @@ describe("TwoStepSettings", () => {
       provisioning_uri: "otpauth://totp/test",
       email_code_required: true,
     });
-    vi.mocked(activateMfa).mockResolvedValue({ enabled: true });
-    vi.mocked(replaceRecoveryCodes).mockResolvedValue({ codes: ["CODE-ONE"] });
+    vi.mocked(activateMfa).mockResolvedValue({
+      enabled: true,
+      recovery_codes: ["CODE-ONE"],
+    });
     render(<TwoStepSettings enabled={false} recoveryCodesRemaining={0} />);
     fireEvent.click(screen.getByRole("button", { name: "Set up" }));
     await screen.findByText("SETUP-KEY");

@@ -1,8 +1,7 @@
 {
   "kernel imports a module": [
     "dependencies.py -> audit",
-    "dependencies.py -> auth",
-    "utils/router.py -> auth"
+    "dependencies.py -> auth"
   ],
   "platform modules import each other": [
     "audit <-> auth",

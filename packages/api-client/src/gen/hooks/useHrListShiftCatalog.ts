@@ -15,6 +15,7 @@ import { hrListShiftCatalog } from "../clients/hrListShiftCatalog.js";
 import type {
   HrListShiftCatalogOptions,
   HrListShiftCatalogStatus200,
+  HrListShiftCatalogStatus401,
   HrListShiftCatalogStatus403,
   HrListShiftCatalogStatus422,
 } from "../models/HrListShiftCatalog.js";
@@ -36,7 +37,9 @@ export function hrListShiftCatalogQueryOptions(
   return queryOptions<
     HrListShiftCatalogStatus200,
     ResponseErrorConfig<
-      HrListShiftCatalogStatus403 | HrListShiftCatalogStatus422
+      | HrListShiftCatalogStatus401
+      | HrListShiftCatalogStatus403
+      | HrListShiftCatalogStatus422
     >,
     HrListShiftCatalogStatus200,
     typeof queryKey
@@ -75,7 +78,9 @@ export function useHrListShiftCatalog<
       QueryObserverOptions<
         HrListShiftCatalogStatus200,
         ResponseErrorConfig<
-          HrListShiftCatalogStatus403 | HrListShiftCatalogStatus422
+          | HrListShiftCatalogStatus401
+          | HrListShiftCatalogStatus403
+          | HrListShiftCatalogStatus422
         >,
         TData,
         TQueryData,
@@ -105,7 +110,9 @@ export function useHrListShiftCatalog<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrListShiftCatalogStatus403 | HrListShiftCatalogStatus422
+      | HrListShiftCatalogStatus401
+      | HrListShiftCatalogStatus403
+      | HrListShiftCatalogStatus422
     >
   > & { queryKey: TQueryKey };
 

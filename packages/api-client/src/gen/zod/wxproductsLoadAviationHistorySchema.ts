@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { apiErrorSchema } from "./apiErrorSchema.js";
 import { authoringErrorSchema } from "./authoringErrorSchema.js";
 import { aviationHistorySchema } from "./aviationHistorySchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -12,6 +13,9 @@ export const wxproductsLoadAviationHistoryPathDraftIdSchema = z.uuid();
 
 export const wxproductsLoadAviationHistoryStatus200Schema =
   aviationHistorySchema;
+
+export const wxproductsLoadAviationHistoryStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
 export const wxproductsLoadAviationHistoryStatus403Schema =
   authoringErrorSchema;
@@ -28,6 +32,7 @@ export const wxproductsLoadAviationHistoryResponseSchema =
   wxproductsLoadAviationHistoryStatus200Schema;
 
 export const wxproductsLoadAviationHistoryErrorSchema = z.union([
+  wxproductsLoadAviationHistoryStatus401Schema,
   wxproductsLoadAviationHistoryStatus403Schema,
   wxproductsLoadAviationHistoryStatus422Schema,
   wxproductsLoadAviationHistoryStatus503Schema,

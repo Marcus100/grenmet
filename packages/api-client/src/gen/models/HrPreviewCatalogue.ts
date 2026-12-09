@@ -17,6 +17,12 @@ export type HrPreviewCatalogueStatus200 = CataloguePreview;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrPreviewCatalogueStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrPreviewCatalogueStatus403 = ApiError;
 
 /**
@@ -46,6 +52,7 @@ export type HrPreviewCatalogueOptions = {
 
 export type HrPreviewCatalogueResponses = {
   "200": HrPreviewCatalogueStatus200;
+  "401": HrPreviewCatalogueStatus401;
   "403": HrPreviewCatalogueStatus403;
   "404": HrPreviewCatalogueStatus404;
   "409": HrPreviewCatalogueStatus409;

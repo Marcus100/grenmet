@@ -13,6 +13,12 @@ export type JanitorialCreateAreaStatus201 = JanitorialArea;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialCreateAreaStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialCreateAreaStatus403 = ApiError;
 
 /**
@@ -50,6 +56,7 @@ export type JanitorialCreateAreaOptions = {
 
 export type JanitorialCreateAreaResponses = {
   "201": JanitorialCreateAreaStatus201;
+  "401": JanitorialCreateAreaStatus401;
   "403": JanitorialCreateAreaStatus403;
   "404": JanitorialCreateAreaStatus404;
   "409": JanitorialCreateAreaStatus409;

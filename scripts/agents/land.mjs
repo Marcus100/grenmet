@@ -41,6 +41,8 @@ import {
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
+import { baseChangeProblem } from "../lib/base-change.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import {
   checkRiskTier,
@@ -49,8 +51,9 @@ import {
   runGate,
   stripComments,
 } from "./review-gate.mjs";
+import { cleanupAfterMerge } from "./worktree-clean.mjs";
 
-export const DEFAULT_REPO = "Marcus100/grenmet";
+export const DEFAULT_REPO = GRENMET_REPO;
 export const EXIT = {
   BLOCKED: 1,
   MERGE_UNCONFIRMED: 5,
@@ -236,6 +239,7 @@ function readPull(gh, target, wait) {
 export function loadPull(number, repo, gh = defaultGh, wait = pause) {
   const target = [String(number), "--repo", repo];
   const pull = readPull(gh, target, wait);
+  const baseGuard = baseChangeProblem(number, repo, pull.headRefOid, gh);
   const comments = ghJson(
     gh,
     [
@@ -247,6 +251,7 @@ export function loadPull(number, repo, gh = defaultGh, wait = pause) {
     "reading the inline review comments"
   ).flat();
   return {
+    baseGuard,
     checks: loadChecks(gh, number, repo),
     comments,
     // The hook's own reader: the complete list, with the old name of a
@@ -553,7 +558,7 @@ const VERDICT_EXIT = {
 
 /** One PR's data to the report and its verdict. Pure: no GitHub calls. */
 export function evaluate(
-  { pull, checks: rawChecks, comments, files },
+  { pull, checks: rawChecks, comments, files, baseGuard },
   { repo = DEFAULT_REPO, find = findBlockedPattern } = {}
 ) {
   const head = pull.headRefOid;
@@ -585,7 +590,12 @@ export function evaluate(
   ].filter(Boolean);
   const waiting = waits(pull, checks);
   const [kind, reason] = decide({
-    hard: stateProblems(pull),
+    hard: [
+      ...stateProblems(pull),
+      ...(baseGuard === ""
+        ? []
+        : [baseGuard ?? "the base-change check did not run"]),
+    ],
     lastChecks: () =>
       MERGEABLE_STATES.has(pull.mergeStateStatus)
         ? askHook(pull, files, repo, find)
@@ -927,6 +937,7 @@ export function run(
     wait = pause,
     find = findBlockedPattern,
     gate = defaultGate,
+    cleanup = cleanupAfterMerge,
   } = {}
 ) {
   const options = parseArgs(argv);
@@ -940,6 +951,15 @@ export function run(
       ? gateFor(report, gate)
       : GATE_NOT_RUN;
   const outcome = options.merge ? mergeOutcome(report, gateResult, gh) : null;
+  // Tidy the merged PR's local worktree; a failure here never changes the exit.
+  let cleanupLine = null;
+  if (outcome?.line.startsWith("MERGED ")) {
+    try {
+      cleanupLine = cleanup(options.number, { repo: options.repo });
+    } catch (error) {
+      cleanupLine = `worktree cleanup: kept, ${clean(error.message)}`;
+    }
+  }
   if (options.json)
     log(
       JSON.stringify(
@@ -952,6 +972,7 @@ export function run(
             ran: gateResult.ran,
           },
           merge: outcome?.line ?? null,
+          cleanup: cleanupLine,
         },
         null,
         2
@@ -963,6 +984,7 @@ export function run(
         render(report),
         gateResult.line,
         ...(outcome ? [outcome.line] : []),
+        ...(cleanupLine ? [cleanupLine] : []),
       ].join("\n")
     );
   if (outcome) return outcome.exitCode;

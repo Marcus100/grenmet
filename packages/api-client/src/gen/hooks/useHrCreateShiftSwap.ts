@@ -15,6 +15,7 @@ import type {
   HrCreateShiftSwapOptions,
   HrCreateShiftSwapStatus201,
   HrCreateShiftSwapStatus400,
+  HrCreateShiftSwapStatus401,
   HrCreateShiftSwapStatus403,
   HrCreateShiftSwapStatus422,
 } from "../models/HrCreateShiftSwap.js";
@@ -32,6 +33,7 @@ export function hrCreateShiftSwapMutationOptions<TContext = unknown>(
     HrCreateShiftSwapStatus201,
     ResponseErrorConfig<
       | HrCreateShiftSwapStatus400
+      | HrCreateShiftSwapStatus401
       | HrCreateShiftSwapStatus403
       | HrCreateShiftSwapStatus422
     >,
@@ -60,6 +62,7 @@ export function useHrCreateShiftSwap<TContext>(
       HrCreateShiftSwapStatus201,
       ResponseErrorConfig<
         | HrCreateShiftSwapStatus400
+        | HrCreateShiftSwapStatus401
         | HrCreateShiftSwapStatus403
         | HrCreateShiftSwapStatus422
       >,
@@ -82,6 +85,7 @@ export function useHrCreateShiftSwap<TContext>(
     HrCreateShiftSwapStatus201,
     ResponseErrorConfig<
       | HrCreateShiftSwapStatus400
+      | HrCreateShiftSwapStatus401
       | HrCreateShiftSwapStatus403
       | HrCreateShiftSwapStatus422
     >,
@@ -93,6 +97,7 @@ export function useHrCreateShiftSwap<TContext>(
     HrCreateShiftSwapStatus201,
     ResponseErrorConfig<
       | HrCreateShiftSwapStatus400
+      | HrCreateShiftSwapStatus401
       | HrCreateShiftSwapStatus403
       | HrCreateShiftSwapStatus422
     >,
@@ -109,6 +114,7 @@ export function useHrCreateShiftSwap<TContext>(
     HrCreateShiftSwapStatus201,
     ResponseErrorConfig<
       | HrCreateShiftSwapStatus400
+      | HrCreateShiftSwapStatus401
       | HrCreateShiftSwapStatus403
       | HrCreateShiftSwapStatus422
     >,

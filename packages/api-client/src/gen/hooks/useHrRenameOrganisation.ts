@@ -14,6 +14,7 @@ import { hrRenameOrganisation } from "../clients/hrRenameOrganisation.js";
 import type {
   HrRenameOrganisationOptions,
   HrRenameOrganisationStatus200,
+  HrRenameOrganisationStatus401,
   HrRenameOrganisationStatus403,
   HrRenameOrganisationStatus404,
   HrRenameOrganisationStatus422,
@@ -31,6 +32,7 @@ export function hrRenameOrganisationMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrRenameOrganisationStatus200,
     ResponseErrorConfig<
+      | HrRenameOrganisationStatus401
       | HrRenameOrganisationStatus403
       | HrRenameOrganisationStatus404
       | HrRenameOrganisationStatus422
@@ -60,6 +62,7 @@ export function useHrRenameOrganisation<TContext>(
     mutation?: UseMutationOptions<
       HrRenameOrganisationStatus200,
       ResponseErrorConfig<
+        | HrRenameOrganisationStatus401
         | HrRenameOrganisationStatus403
         | HrRenameOrganisationStatus404
         | HrRenameOrganisationStatus422
@@ -82,6 +85,7 @@ export function useHrRenameOrganisation<TContext>(
   ) as UseMutationOptions<
     HrRenameOrganisationStatus200,
     ResponseErrorConfig<
+      | HrRenameOrganisationStatus401
       | HrRenameOrganisationStatus403
       | HrRenameOrganisationStatus404
       | HrRenameOrganisationStatus422
@@ -93,6 +97,7 @@ export function useHrRenameOrganisation<TContext>(
   return useMutation<
     HrRenameOrganisationStatus200,
     ResponseErrorConfig<
+      | HrRenameOrganisationStatus401
       | HrRenameOrganisationStatus403
       | HrRenameOrganisationStatus404
       | HrRenameOrganisationStatus422
@@ -109,6 +114,7 @@ export function useHrRenameOrganisation<TContext>(
   ) as UseMutationResult<
     HrRenameOrganisationStatus200,
     ResponseErrorConfig<
+      | HrRenameOrganisationStatus401
       | HrRenameOrganisationStatus403
       | HrRenameOrganisationStatus404
       | HrRenameOrganisationStatus422

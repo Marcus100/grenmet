@@ -15,6 +15,7 @@ import { hrGetPeriodRevisions } from "../clients/hrGetPeriodRevisions.js";
 import type {
   HrGetPeriodRevisionsOptions,
   HrGetPeriodRevisionsStatus200,
+  HrGetPeriodRevisionsStatus401,
   HrGetPeriodRevisionsStatus403,
   HrGetPeriodRevisionsStatus404,
   HrGetPeriodRevisionsStatus422,
@@ -41,6 +42,7 @@ export function hrGetPeriodRevisionsQueryOptions(
   return queryOptions<
     HrGetPeriodRevisionsStatus200,
     ResponseErrorConfig<
+      | HrGetPeriodRevisionsStatus401
       | HrGetPeriodRevisionsStatus403
       | HrGetPeriodRevisionsStatus404
       | HrGetPeriodRevisionsStatus422
@@ -82,6 +84,7 @@ export function useHrGetPeriodRevisions<
       QueryObserverOptions<
         HrGetPeriodRevisionsStatus200,
         ResponseErrorConfig<
+          | HrGetPeriodRevisionsStatus401
           | HrGetPeriodRevisionsStatus403
           | HrGetPeriodRevisionsStatus404
           | HrGetPeriodRevisionsStatus422
@@ -112,6 +115,7 @@ export function useHrGetPeriodRevisions<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetPeriodRevisionsStatus401
       | HrGetPeriodRevisionsStatus403
       | HrGetPeriodRevisionsStatus404
       | HrGetPeriodRevisionsStatus422

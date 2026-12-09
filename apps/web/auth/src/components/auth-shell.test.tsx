@@ -20,6 +20,17 @@ describe("AuthShell", () => {
     ).toHaveAttribute("href", "mailto:support@barrels.gd");
   });
 
+  it("anchors the content to the top so late-arriving content cannot move it (#3203)", () => {
+    render(
+      <AuthShell>
+        <p>Form</p>
+      </AuthShell>
+    );
+    // Vertical centring moved the whole column whenever the page grew while it
+    // streamed in (layout shift 0.16 to 0.21 at phone width).
+    expect(screen.getByRole("main").className).not.toContain("justify-center");
+  });
+
   it("offers the privacy choices on every page", () => {
     render(
       <AuthShell>

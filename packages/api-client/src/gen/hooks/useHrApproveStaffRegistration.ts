@@ -14,6 +14,7 @@ import { hrApproveStaffRegistration } from "../clients/hrApproveStaffRegistratio
 import type {
   HrApproveStaffRegistrationOptions,
   HrApproveStaffRegistrationStatus200,
+  HrApproveStaffRegistrationStatus401,
   HrApproveStaffRegistrationStatus403,
   HrApproveStaffRegistrationStatus404,
   HrApproveStaffRegistrationStatus409,
@@ -32,6 +33,7 @@ export function hrApproveStaffRegistrationMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrApproveStaffRegistrationStatus200,
     ResponseErrorConfig<
+      | HrApproveStaffRegistrationStatus401
       | HrApproveStaffRegistrationStatus403
       | HrApproveStaffRegistrationStatus404
       | HrApproveStaffRegistrationStatus409
@@ -61,6 +63,7 @@ export function useHrApproveStaffRegistration<TContext>(
     mutation?: UseMutationOptions<
       HrApproveStaffRegistrationStatus200,
       ResponseErrorConfig<
+        | HrApproveStaffRegistrationStatus401
         | HrApproveStaffRegistrationStatus403
         | HrApproveStaffRegistrationStatus404
         | HrApproveStaffRegistrationStatus409
@@ -84,6 +87,7 @@ export function useHrApproveStaffRegistration<TContext>(
   ) as UseMutationOptions<
     HrApproveStaffRegistrationStatus200,
     ResponseErrorConfig<
+      | HrApproveStaffRegistrationStatus401
       | HrApproveStaffRegistrationStatus403
       | HrApproveStaffRegistrationStatus404
       | HrApproveStaffRegistrationStatus409
@@ -96,6 +100,7 @@ export function useHrApproveStaffRegistration<TContext>(
   return useMutation<
     HrApproveStaffRegistrationStatus200,
     ResponseErrorConfig<
+      | HrApproveStaffRegistrationStatus401
       | HrApproveStaffRegistrationStatus403
       | HrApproveStaffRegistrationStatus404
       | HrApproveStaffRegistrationStatus409
@@ -113,6 +118,7 @@ export function useHrApproveStaffRegistration<TContext>(
   ) as UseMutationResult<
     HrApproveStaffRegistrationStatus200,
     ResponseErrorConfig<
+      | HrApproveStaffRegistrationStatus401
       | HrApproveStaffRegistrationStatus403
       | HrApproveStaffRegistrationStatus404
       | HrApproveStaffRegistrationStatus409

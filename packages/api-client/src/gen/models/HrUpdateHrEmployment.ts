@@ -29,6 +29,12 @@ export type HrUpdateHrEmploymentStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrUpdateHrEmploymentStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrUpdateHrEmploymentStatus403 = ApiError;
 
 /**
@@ -55,6 +61,7 @@ export type HrUpdateHrEmploymentOptions = {
 export type HrUpdateHrEmploymentResponses = {
   "200": HrUpdateHrEmploymentStatus200;
   "400": HrUpdateHrEmploymentStatus400;
+  "401": HrUpdateHrEmploymentStatus401;
   "403": HrUpdateHrEmploymentStatus403;
   "404": HrUpdateHrEmploymentStatus404;
   "422": HrUpdateHrEmploymentStatus422;

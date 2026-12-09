@@ -11,6 +11,9 @@ import { shiftAssignmentCreateSchema } from "./shiftAssignmentCreateSchema.js";
 export const janitorialCreateShiftAssignmentStatus201Schema =
   janitorialShiftAssignmentSchema;
 
+export const janitorialCreateShiftAssignmentStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const janitorialCreateShiftAssignmentStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -30,6 +33,7 @@ export const janitorialCreateShiftAssignmentResponseSchema =
   janitorialCreateShiftAssignmentStatus201Schema;
 
 export const janitorialCreateShiftAssignmentErrorSchema = z.union([
+  janitorialCreateShiftAssignmentStatus401Schema,
   janitorialCreateShiftAssignmentStatus403Schema,
   janitorialCreateShiftAssignmentStatus404Schema,
   janitorialCreateShiftAssignmentStatus409Schema,

@@ -15,6 +15,8 @@ import { authGetRoleAssignment } from "../clients/authGetRoleAssignment.js";
 import type {
   AuthGetRoleAssignmentOptions,
   AuthGetRoleAssignmentStatus200,
+  AuthGetRoleAssignmentStatus401,
+  AuthGetRoleAssignmentStatus403,
   AuthGetRoleAssignmentStatus404,
   AuthGetRoleAssignmentStatus422,
 } from "../models/AuthGetRoleAssignment.js";
@@ -40,7 +42,10 @@ export function authGetRoleAssignmentQueryOptions(
   return queryOptions<
     AuthGetRoleAssignmentStatus200,
     ResponseErrorConfig<
-      AuthGetRoleAssignmentStatus404 | AuthGetRoleAssignmentStatus422
+      | AuthGetRoleAssignmentStatus401
+      | AuthGetRoleAssignmentStatus403
+      | AuthGetRoleAssignmentStatus404
+      | AuthGetRoleAssignmentStatus422
     >,
     AuthGetRoleAssignmentStatus200,
     typeof queryKey
@@ -79,7 +84,10 @@ export function useAuthGetRoleAssignment<
       QueryObserverOptions<
         AuthGetRoleAssignmentStatus200,
         ResponseErrorConfig<
-          AuthGetRoleAssignmentStatus404 | AuthGetRoleAssignmentStatus422
+          | AuthGetRoleAssignmentStatus401
+          | AuthGetRoleAssignmentStatus403
+          | AuthGetRoleAssignmentStatus404
+          | AuthGetRoleAssignmentStatus422
         >,
         TData,
         TQueryData,
@@ -107,7 +115,10 @@ export function useAuthGetRoleAssignment<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      AuthGetRoleAssignmentStatus404 | AuthGetRoleAssignmentStatus422
+      | AuthGetRoleAssignmentStatus401
+      | AuthGetRoleAssignmentStatus403
+      | AuthGetRoleAssignmentStatus404
+      | AuthGetRoleAssignmentStatus422
     >
   > & { queryKey: TQueryKey };
 

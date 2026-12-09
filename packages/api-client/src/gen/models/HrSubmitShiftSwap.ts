@@ -29,6 +29,12 @@ export type HrSubmitShiftSwapStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrSubmitShiftSwapStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrSubmitShiftSwapStatus403 = ApiError;
 
 /**
@@ -55,6 +61,7 @@ export type HrSubmitShiftSwapOptions = {
 export type HrSubmitShiftSwapResponses = {
   "200": HrSubmitShiftSwapStatus200;
   "400": HrSubmitShiftSwapStatus400;
+  "401": HrSubmitShiftSwapStatus401;
   "403": HrSubmitShiftSwapStatus403;
   "404": HrSubmitShiftSwapStatus404;
   "422": HrSubmitShiftSwapStatus422;

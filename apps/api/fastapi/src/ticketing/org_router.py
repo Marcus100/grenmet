@@ -27,7 +27,7 @@ from src.organisations import grants as organisation_grants
 from src.pagination import MAX_PAGE, PaginationDep
 from src.streaming import release_before_streaming
 
-from . import analytics, constants, export_slots, service
+from . import analytics, constants, export_slots, scan_exports, service
 from .constants import TicketingTicketStatus
 from .dependencies import (
     TicketingOrgEventExporter,
@@ -49,6 +49,7 @@ from .schemas import (
     TicketingPairingCreate,
     TicketingPairingCreated,
     TicketingPairingPublic,
+    TicketingScanExportPublic,
     TicketingScanPage,
     TicketingTicketPage,
     TicketingTicketPublic,
@@ -235,6 +236,87 @@ async def export_org_scans_endpoint(
         # Nothing will send this download, so its place is free again at once.
         await export_slots.give_back(organiser, place)
         raise
+
+
+_EXPORT_JOB = {
+    **_FIND,
+    413: {
+        "model": ApiError,
+        "description": "The event has more scans than one export holds",
+    },
+    429: {"model": ApiError, "description": "Too many exports waiting at once"},
+    503: {"model": ApiError, "description": "Large exports are not configured"},
+}
+
+
+@router.post(
+    "/events/{event_id}/scans/exports",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=TicketingScanExportPublic,
+    summary="Start a background export of my organisation's event scans",
+    description=(
+        "For events too large to download in one request (the edge cuts a response "
+        "after about two minutes). Queues a job in the worker that builds the same CSV "
+        "as the download route, then answer with the export. Poll "
+        "`GET /events/{event_id}/scans/exports/{export_id}` until it is ready, then "
+        "use its short-lived link. An export already waiting for this event is "
+        "returned instead of a second. At most two waiting per organiser (429). Needs "
+        "ticketing.events.manage or ticketing.gates.manage."
+    ),
+    responses=_EXPORT_JOB,
+)
+async def request_org_scans_export_endpoint(
+    *,
+    session: SessionDep,
+    context: TicketingOrgEventExporter,
+    event_id: uuid.UUID,
+    response: Response,
+) -> TicketingScanExportPublic:
+    event = await service.get_event(
+        session, event_id, organisation_id=context.organisation_id
+    )
+    export = await scan_exports.request_export(
+        session,
+        event=event,
+        organisation_id=context.organisation_id,
+        user_id=context.user.id,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return scan_exports.export_view(export, event)
+
+
+@router.get(
+    "/events/{event_id}/scans/exports/{export_id}",
+    response_model=TicketingScanExportPublic,
+    summary="Read a background scans export and get its download link",
+    description=(
+        "The status of an export started for my organisation's event. When it is "
+        "ready, `download_url` is a link that works for `download_url_expires_in` "
+        "seconds (at most five minutes); each call makes a new one. The file is "
+        "deleted an hour after it is built, then the status is `expired`. Another "
+        "organisation's export is 404. Cache-Control no-store."
+    ),
+    responses=_FIND,
+)
+async def read_org_scans_export_endpoint(
+    *,
+    session: SessionDep,
+    context: TicketingOrgEventExporter,
+    event_id: uuid.UUID,
+    export_id: uuid.UUID,
+    response: Response,
+) -> TicketingScanExportPublic:
+    event = await service.get_event(
+        session, event_id, organisation_id=context.organisation_id
+    )
+    export = await scan_exports.get_export(
+        session,
+        export_id=export_id,
+        event_id=event.id,
+        organisation_id=context.organisation_id,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return scan_exports.export_view(export, event)
 
 
 @router.get(

@@ -23,7 +23,7 @@ It needs no approvals, so the factory keeps a current `origin/dev`.
 The owner applies it (it needs repository admin rights). From the repository root:
 
 ```bash
-gh api -X POST repos/Marcus100/grenmet/rulesets --input - <<'EOF'
+gh api -X POST repos/barrels-grenada/grenmet/rulesets --input - <<'EOF'
 {
   "name": "Protect dev",
   "target": "branch",

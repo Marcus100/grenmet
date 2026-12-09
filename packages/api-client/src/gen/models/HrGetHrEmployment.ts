@@ -22,6 +22,12 @@ export type HrGetHrEmploymentStatus200 = EmploymentRecordPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetHrEmploymentStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetHrEmploymentStatus403 = ApiError;
 
 /**
@@ -45,6 +51,7 @@ export type HrGetHrEmploymentOptions = {
 
 export type HrGetHrEmploymentResponses = {
   "200": HrGetHrEmploymentStatus200;
+  "401": HrGetHrEmploymentStatus401;
   "403": HrGetHrEmploymentStatus403;
   "404": HrGetHrEmploymentStatus404;
   "422": HrGetHrEmploymentStatus422;

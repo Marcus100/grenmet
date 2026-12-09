@@ -16,6 +16,7 @@ import type {
   HrGetAttendanceWeekOptions,
   HrGetAttendanceWeekStatus200,
   HrGetAttendanceWeekStatus400,
+  HrGetAttendanceWeekStatus401,
   HrGetAttendanceWeekStatus403,
   HrGetAttendanceWeekStatus404,
   HrGetAttendanceWeekStatus409,
@@ -42,6 +43,7 @@ export function hrGetAttendanceWeekQueryOptions(
     HrGetAttendanceWeekStatus200,
     ResponseErrorConfig<
       | HrGetAttendanceWeekStatus400
+      | HrGetAttendanceWeekStatus401
       | HrGetAttendanceWeekStatus403
       | HrGetAttendanceWeekStatus404
       | HrGetAttendanceWeekStatus409
@@ -85,6 +87,7 @@ export function useHrGetAttendanceWeek<
         HrGetAttendanceWeekStatus200,
         ResponseErrorConfig<
           | HrGetAttendanceWeekStatus400
+          | HrGetAttendanceWeekStatus401
           | HrGetAttendanceWeekStatus403
           | HrGetAttendanceWeekStatus404
           | HrGetAttendanceWeekStatus409
@@ -119,6 +122,7 @@ export function useHrGetAttendanceWeek<
     TData,
     ResponseErrorConfig<
       | HrGetAttendanceWeekStatus400
+      | HrGetAttendanceWeekStatus401
       | HrGetAttendanceWeekStatus403
       | HrGetAttendanceWeekStatus404
       | HrGetAttendanceWeekStatus409

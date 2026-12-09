@@ -39,6 +39,12 @@ export type CommerceOrgListProductsStatus200 = PaginatedResponseProductPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type CommerceOrgListProductsStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type CommerceOrgListProductsStatus401 = ApiError;
 
 /**
@@ -68,6 +74,7 @@ export type CommerceOrgListProductsOptions = {
 
 export type CommerceOrgListProductsResponses = {
   "200": CommerceOrgListProductsStatus200;
+  "400": CommerceOrgListProductsStatus400;
   "401": CommerceOrgListProductsStatus401;
   "403": CommerceOrgListProductsStatus403;
   "404": CommerceOrgListProductsStatus404;

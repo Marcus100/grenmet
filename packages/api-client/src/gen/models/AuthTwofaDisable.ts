@@ -18,6 +18,18 @@ export type AuthTwofaDisableStatus200 = TwoFactorStatusPublic;
 export type AuthTwofaDisableStatus400 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthTwofaDisableStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthTwofaDisableStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -37,6 +49,8 @@ export type AuthTwofaDisableOptions = {
 export type AuthTwofaDisableResponses = {
   "200": AuthTwofaDisableStatus200;
   "400": AuthTwofaDisableStatus400;
+  "401": AuthTwofaDisableStatus401;
+  "403": AuthTwofaDisableStatus403;
   "422": AuthTwofaDisableStatus422;
   "429": AuthTwofaDisableStatus429;
 };

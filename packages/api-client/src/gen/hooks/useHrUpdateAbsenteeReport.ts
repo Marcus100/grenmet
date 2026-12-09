@@ -15,6 +15,7 @@ import type {
   HrUpdateAbsenteeReportOptions,
   HrUpdateAbsenteeReportStatus200,
   HrUpdateAbsenteeReportStatus400,
+  HrUpdateAbsenteeReportStatus401,
   HrUpdateAbsenteeReportStatus403,
   HrUpdateAbsenteeReportStatus404,
   HrUpdateAbsenteeReportStatus422,
@@ -33,6 +34,7 @@ export function hrUpdateAbsenteeReportMutationOptions<TContext = unknown>(
     HrUpdateAbsenteeReportStatus200,
     ResponseErrorConfig<
       | HrUpdateAbsenteeReportStatus400
+      | HrUpdateAbsenteeReportStatus401
       | HrUpdateAbsenteeReportStatus403
       | HrUpdateAbsenteeReportStatus404
       | HrUpdateAbsenteeReportStatus422
@@ -63,6 +65,7 @@ export function useHrUpdateAbsenteeReport<TContext>(
       HrUpdateAbsenteeReportStatus200,
       ResponseErrorConfig<
         | HrUpdateAbsenteeReportStatus400
+        | HrUpdateAbsenteeReportStatus401
         | HrUpdateAbsenteeReportStatus403
         | HrUpdateAbsenteeReportStatus404
         | HrUpdateAbsenteeReportStatus422
@@ -86,6 +89,7 @@ export function useHrUpdateAbsenteeReport<TContext>(
     HrUpdateAbsenteeReportStatus200,
     ResponseErrorConfig<
       | HrUpdateAbsenteeReportStatus400
+      | HrUpdateAbsenteeReportStatus401
       | HrUpdateAbsenteeReportStatus403
       | HrUpdateAbsenteeReportStatus404
       | HrUpdateAbsenteeReportStatus422
@@ -98,6 +102,7 @@ export function useHrUpdateAbsenteeReport<TContext>(
     HrUpdateAbsenteeReportStatus200,
     ResponseErrorConfig<
       | HrUpdateAbsenteeReportStatus400
+      | HrUpdateAbsenteeReportStatus401
       | HrUpdateAbsenteeReportStatus403
       | HrUpdateAbsenteeReportStatus404
       | HrUpdateAbsenteeReportStatus422
@@ -115,6 +120,7 @@ export function useHrUpdateAbsenteeReport<TContext>(
     HrUpdateAbsenteeReportStatus200,
     ResponseErrorConfig<
       | HrUpdateAbsenteeReportStatus400
+      | HrUpdateAbsenteeReportStatus401
       | HrUpdateAbsenteeReportStatus403
       | HrUpdateAbsenteeReportStatus404
       | HrUpdateAbsenteeReportStatus422
