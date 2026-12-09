@@ -144,9 +144,11 @@ async def google_finish(
     },
 )
 async def read_account_security(
-    *, session: SessionDep, current_user: OwnAccountAnyUser
+    *, session: SessionDep, current_user: OwnAccountAnyUser, token: TokenDep
 ) -> AccountSecurityPublic:
-    return await service.account_security(session=session, user=current_user)
+    return await service.account_security(
+        session=session, user=current_user, token=token
+    )
 
 
 @router.post(

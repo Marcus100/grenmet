@@ -5,7 +5,7 @@ profile (name, email, profile photo, account details, staff request), security
 (two-step sign-in, recovery codes, sign-in methods, email, password), sessions,
 my apps, my access (roles and permissions), rewards, tickets, my organisations
 and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
-(`apps/web/auth`): this app never shows a password or code form.
+(`apps/web/auth`): this app never shows a sign-in form (the Security page asks for a new password and an emailed confirmation code, never a sign-in one).
 
 ## Auth pattern
 
@@ -14,9 +14,9 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
   `/auth/logout` ends this app's session only. Registry key `account`
   (`apps/api/fastapi/src/auth/apps.py`). Production sign-in was reported live in a
   2 Dec 2026 audit (not re-verified; no record of it is kept in the repository).
-  Whether `ACCOUNT_SSO_CLIENT_SECRET` is set on each host is unconfirmed: agents
-  cannot read it, so ask the owner. The callback returns 503 while the secret is
-  empty. The account app asks no "Join" question: its default role is granted on
+  `ACCOUNT_SSO_CLIENT_SECRET` exists in the staging and production GitHub
+  environments (checked by name, 8 Dec 2026; agents cannot read the value). The
+  callback returns 503 while the secret is empty. The account app asks no "Join" question: its default role is granted on
   first sign-in (#1335).
 - The session is a host-only `ACCOUNT_SESSION_COOKIE_NAME` cookie
   (`account_session`). `src/lib/session.ts` exchanges it for an app-scoped
@@ -60,7 +60,7 @@ src/app/
   profile/name|phone/page.tsx  ← one-field editors; server actions in `profile/actions.ts` PATCH `/auth/users/me/profile`, then `/profile?saved=…`
   appearance/page.tsx          ← Appearance (#2476): the theme choice (`ThemeChoice`); a "Data & privacy" row beside notification preferences
   security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)
-  security/password/page.tsx   ← change password (asks for the current one; every session ends)
+  security/password/page.tsx   ← change password (asks for the current one; every session ends), or for an email-code account `AddPasswordForm` (#3078): two fields right after a code sign-in, else an inline emailed 6-digit code; this session stays signed in
   security/sessions/page.tsx   ← devices signed in, sign one out, sign out everywhere
   apps/page.tsx                ← my apps (#2728): a logo grid in two shelves, "Your apps" and "More apps" (both always shown); a joined tile with a known address opens the app, any other tile opens its sheet (native `<dialog>`, `components/app-gallery/`); every sheet trigger is a real link to `/apps?app=<key>`, which shows the same details in the page without script; Join, Leave and the wording live in the sheet (`apps/actions.ts`, `lib/account-apps.ts`, `lib/app-gallery.ts`); the API's session is this app's cookie
   access/page.tsx              ← my access: roles and permissions (`getEffectiveAccess` from `@barrelsgd/auth/server`; `lib/permissions.ts` groups keys)

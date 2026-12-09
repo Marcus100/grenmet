@@ -34,6 +34,11 @@ export {
   useAuthAccountEmailCodeVerify,
 } from "./useAuthAccountEmailCodeVerify.js";
 export {
+  authAddPasswordMeMutationKey,
+  authAddPasswordMeMutationOptions,
+  useAuthAddPasswordMe,
+} from "./useAuthAddPasswordMe.js";
+export {
   authAdminActivateAccountMutationKey,
   authAdminActivateAccountMutationOptions,
   useAuthAdminActivateAccount,
@@ -473,6 +478,11 @@ export {
   authRevokeSuperuserInvitationMutationOptions,
   useAuthRevokeSuperuserInvitation,
 } from "./useAuthRevokeSuperuserInvitation.js";
+export {
+  authSendAddPasswordCodeMutationKey,
+  authSendAddPasswordCodeMutationOptions,
+  useAuthSendAddPasswordCode,
+} from "./useAuthSendAddPasswordCode.js";
 export {
   authSendEmailChangeCodeMutationKey,
   authSendEmailChangeCodeMutationOptions,

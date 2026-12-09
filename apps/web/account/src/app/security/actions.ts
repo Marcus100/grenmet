@@ -121,6 +121,81 @@ export async function changeAccountPassword(
   await clearSessionCookie(getAuthConfig());
 }
 
+/** What adding a first password came to. `needs_code` means the session's proof ran
+ * out: show the emailed-code field. */
+export type AddPasswordResult =
+  | { status: "added" }
+  | { status: "needs_code" }
+  | { status: "error"; error: string };
+
+const PASSWORD_PROOF_REQUIRED = "password_proof_required";
+
+/** Email a 6-digit code to the account address, for a session whose proof is old. */
+export async function sendAddPasswordCodeAction(): Promise<EmailChangeState> {
+  const config = getAuthConfig();
+  const sessionToken = await readSessionCookie(config);
+  if (!sessionToken) redirect("/signin");
+  try {
+    const { access_token: accessToken } = await exchangeSessionForAccessToken(
+      config,
+      sessionToken
+    );
+    await authApiFetch(config, "/auth/users/me/password/code", messageParser, {
+      accessToken,
+      method: "POST",
+    });
+  } catch (error) {
+    reportError(error, "account-security-password-code");
+    return {
+      error: isAuthApiError(error)
+        ? error.detail
+        : "Unable to send a code. Try again.",
+      codeSent: false,
+    };
+  }
+  return { error: null, codeSent: true };
+}
+
+/** Add the first password to an email-code account. No current password; the API
+ * wants fresh proof of the mailbox or `emailCode`. This session stays signed in. */
+export async function addAccountPassword(
+  newPassword: string,
+  emailCode?: string
+): Promise<AddPasswordResult> {
+  const config = getAuthConfig();
+  const sessionToken = await readSessionCookie(config);
+  if (!sessionToken) redirect("/signin");
+  const body: Record<string, string> = { new_password: newPassword };
+  if (emailCode) body.email_code = emailCode;
+  try {
+    const { access_token: accessToken } = await exchangeSessionForAccessToken(
+      config,
+      sessionToken
+    );
+    await authApiFetch(config, "/auth/users/me/password", messageParser, {
+      accessToken,
+      body,
+      method: "POST",
+    });
+  } catch (error) {
+    if (isAuthApiError(error) && error.code === PASSWORD_PROOF_REQUIRED) {
+      return { status: "needs_code" };
+    }
+    reportError(error, "account-security-add-password");
+    if (isAuthApiError(error) && error.status === 429) {
+      return { status: "error", error: TOO_MANY_ATTEMPTS };
+    }
+    return {
+      status: "error",
+      error:
+        isAuthApiError(error) && error.status < 500
+          ? error.detail
+          : "Unable to add your password. Try again.",
+    };
+  }
+  return { status: "added" };
+}
+
 /** `password` is undefined for an email-code account, which has none to confirm. */
 export async function replaceRecoveryCodes(
   password: string | undefined,

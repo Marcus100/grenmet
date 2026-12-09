@@ -1,6 +1,6 @@
 # Launch monitoring inputs (operator checklist)
 
-**Status:** Active checklist; every item below is open until the owner ticks it  
+**Status:** Active checklist, partly done (checked 8 Dec 2026 by names only). Steps 1, 4 and 8 are done, step 5 is mostly done (`MONITORING_SECRET_EXPIRY_DATES` is not set), and #644 and #645 are closed. #646, #647 and #648 are still open  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
 **Last updated:** 2026-12-05 (backups are not checked on staging, [#648](https://github.com/Marcus100/grenmet/issues/648); provider settings table last re-checked 2026-11-14)
 
@@ -98,7 +98,7 @@ first and test it with `environment=staging` (step 9), but the five issues only
 close once production is complete too. Backups are the exception: staging needs
 no backup inputs at all (see "How these issues are produced").
 
-### Step 1: create two monitoring environments
+### Step 1: create two monitoring environments (done: `staging-monitoring` and `production-monitoring` exist)
 
 The existing `production` environment requires a reviewer, so a daily job there
 would wait for approval every day. The monitoring jobs use their own
@@ -222,7 +222,7 @@ staging (its backups are "not applicable", see step 5).
   `-production`). Copy the key ID and secret straight into the environment
   secrets in step 5. Never reuse the backup job's write key.
 
-### Step 4: create a read-only Sentry token
+### Step 4: create a read-only Sentry token (done: `MONITORING_SENTRY_TOKEN` exists in both environments)
 
 - [ ] Sentry, Settings, Developer Settings, Custom Integrations, Create New
   Integration, **Internal Integration**, named `grenmet-monitoring-read`.
@@ -235,7 +235,7 @@ The collector counts, per project, unresolved issues first seen in the last 24
 hours plus unresolved regressed issues seen in the last 24 hours. It keeps only
 the count; no titles, events or identities leave Sentry.
 
-### Step 5: set the environment secrets and variables
+### Step 5: set the environment secrets and variables (mostly done; `MONITORING_SECRET_EXPIRY_DATES` is still missing)
 
 Set each item in **both** `staging-monitoring` and `production-monitoring`
 unless the table says otherwise. Use `gh variable set <name> --env <environment>
@@ -286,7 +286,7 @@ unless the table says otherwise. Use `gh variable set <name> --env <environment>
   keeps its health and certificate probes but leaves the seven sources to the
   runners. Without this it reopens the issues at 05:30 with "needs configuration".
 
-### Step 8: enable
+### Step 8: enable (done: `MONITORING_DAILY_ENABLED` is set in both environments)
 
 - [ ] The workflow only runs from `main`, so it starts once this change has been
   promoted to `main`.

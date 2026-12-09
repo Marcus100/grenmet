@@ -204,6 +204,17 @@ class UpdatePassword(BaseModel):
     )
 
 
+class AddPassword(BaseModel):
+    """The first password of a code-only account (#3078).
+
+    ``email_code`` is needed only when the session did not prove the mailbox lately."""
+
+    new_password: Annotated[str, BcryptSafe] = Field(
+        min_length=12, max_length=128, description=PASSWORD_DESCRIPTION
+    )
+    email_code: str | None = Field(default=None, min_length=6, max_length=64)
+
+
 # Properties to return via API, id is always required
 class UserPublic(UserBase):
     cms_access: Literal["none", "writer", "publisher"] = "none"
