@@ -103,7 +103,10 @@ Every PR, in this order:
    `security-reviewer` pass named in the PR body. A cross-family review is
    advisory and never gates a merge.
 3. Run `node scripts/agents/review-gate.mjs <num>` (`pnpm agents:review-gate`)
-   and continue only on exit 0. The script is the only rule: it reads the
+   and continue only on exit 0 (an agent-rules PR passes with a Security review
+   line for the head; enforcement files give exit 3, owner-merge). For a covered
+   web app the gate does not read the UI smoke comment: check it for that head
+   (`land-flow.mjs` does) before merging. The script is the only rule: it reads the
    cross-family review as advisory and CodeRabbit as set in `review-gate.json`
    (required), and no prose overrides it (#3269, #3282). Merge pinned to the reviewed head, alone in its command:
    `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`

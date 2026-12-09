@@ -31,6 +31,7 @@ Write code that is **accessible, performant, type-safe, and maintainable**. Focu
 - Prefer `for...of` loops over `.forEach()` and indexed `for` loops
 - Use optional chaining (`?.`) and nullish coalescing (`??`) for safer property access
 - Prefer template literals over string concatenation
+- Use destructuring for object and array assignments
 - Use `const` by default, `let` only when reassignment is needed, never `var`
 
 ### Async & Promises
@@ -82,6 +83,7 @@ Write code that is **accessible, performant, type-safe, and maintainable**. Focu
 - Avoid spread syntax in accumulators within loops
 - Use top-level regex literals instead of creating them in loops
 - Prefer specific imports over namespace imports
+- Avoid barrel files (index files that re-export everything)
 - Use proper image components (e.g., Next.js `<Image>`) over `<img>` tags
 
 ### Framework-Specific Guidance
