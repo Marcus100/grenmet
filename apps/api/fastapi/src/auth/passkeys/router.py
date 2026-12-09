@@ -1,7 +1,9 @@
 """Passkey routes under ``/auth/passkeys`` (ADR-0082). Behind the ``passkeys`` flag:
-off, every route answers 404 as if it did not exist."""
+off, every route answers 404 as if it did not exist. Signed-in routes check the session
+first (a logged-out request is 401 whatever the flag says), then the flag."""
 
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from starlette.requests import Request
@@ -23,11 +25,11 @@ from src.models import ApiError, Message
 from src.openapi_responses import RateLimitedBody
 from src.rate_limit import limiter
 
-router = APIRouter(
-    prefix="/auth/passkeys",
-    tags=["passkeys"],
-    dependencies=[Depends(require_flag(PASSKEYS))],
-)
+router = APIRouter(prefix="/auth/passkeys", tags=["passkeys"])
+
+_passkeys_on = Depends(require_flag(PASSKEYS))
+# Declared after the user parameter so authentication answers first.
+PasskeysOn = Annotated[None, _passkeys_on]
 
 _FLAG_OFF = {"model": ApiError, "description": "Passkeys are not switched on"}
 _RATE_LIMITED = {"model": RateLimitedBody, "description": "Too many attempts"}
@@ -39,6 +41,7 @@ _GENERIC = {
 
 @router.post(
     "/sign-in/options",
+    dependencies=[_passkeys_on],
     response_model=PasskeyOptionsPublic,
     status_code=200,
     summary="Start a passkey sign-in",
@@ -55,6 +58,7 @@ async def sign_in_options(
 
 @router.post(
     "/sign-in/verify",
+    dependencies=[_passkeys_on],
     response_model=SessionLoginResponse,
     status_code=200,
     summary="Sign in with a passkey",
@@ -92,6 +96,7 @@ async def register_options(
     request: Request,
     session: SessionDep,
     current_user: OwnAccountAnyUser,
+    _flag: PasskeysOn,
     token: TokenDep,
 ) -> PasskeyOptionsPublic:
     _ = request
@@ -118,6 +123,7 @@ async def register_verify(
     request: Request,
     session: SessionDep,
     current_user: OwnAccountAnyUser,
+    _flag: PasskeysOn,
     token: TokenDep,
     body: PasskeyRegisterVerify,
 ) -> PasskeyRegistered:
@@ -137,7 +143,7 @@ async def register_verify(
     },
 )
 async def list_passkeys(
-    *, session: SessionDep, current_user: OwnAccountAnyUser
+    *, session: SessionDep, current_user: OwnAccountAnyUser, _flag: PasskeysOn
 ) -> list[PasskeyPublic]:
     return await service.list_passkeys(session, current_user)
 
@@ -157,6 +163,7 @@ async def rename_passkey(
     *,
     session: SessionDep,
     current_user: OwnAccountAnyUser,
+    _flag: PasskeysOn,
     passkey_id: uuid.UUID,
     body: PasskeyRename,
 ) -> PasskeyPublic:
@@ -183,6 +190,7 @@ async def remove_passkey(
     *,
     session: SessionDep,
     current_user: OwnAccountAnyUser,
+    _flag: PasskeysOn,
     token: TokenDep,
     passkey_id: uuid.UUID,
 ) -> Message:
