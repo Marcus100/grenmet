@@ -3,7 +3,7 @@
 Adds ``list_subscription.notified_at`` and ``list_subscription.set_aside``, both
 nullable with no default and no backfill. ``set_aside`` records a row the run left
 unmailed because its address was suppressed or its mail was already queued.
-The "now open" sender (``src/app_waitlists/app_open.py``) sets it on each confirmed
+The "now open" sender (``src/subscriptions/app_open.py``) sets it on each confirmed
 row in the same transaction that queues that row's mail, and only rows where it is
 NULL are claimed, so a second run cannot mail the same address again.
 
