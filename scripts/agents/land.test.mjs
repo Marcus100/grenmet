@@ -8,6 +8,7 @@ import {
   findBlockedPattern,
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import {
   classifyPaths,
@@ -22,7 +23,6 @@ import {
   summariseChecks,
   summariseComments,
 } from "./land.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./land.mjs", import.meta.url));
 const HOOK = fileURLToPath(
@@ -153,6 +153,9 @@ function fakeGh({
   mergeIgnored = false,
   changedCount,
   secondView,
+  timeline = [],
+  runs,
+  timelineFails = false,
 } = {}) {
   const calls = [];
   const state = { merged: false, views: 0 };
@@ -191,6 +194,12 @@ function fakeGh({
       state.merged = !mergeIgnored;
       return ok("");
     }
+    if (group === "api" && action.includes("/timeline"))
+      return timelineFails
+        ? { status: 1, stderr: "timeline boom", stdout: "" }
+        : ok([timeline]);
+    if (group === "api" && action.includes("/actions/runs"))
+      return ok({ workflow_runs: runs ?? [] });
     if (group === "api" && action.endsWith("/comments?per_page=100"))
       return ok([comments]);
     if (group === "api" && action.endsWith("/files"))
@@ -589,6 +598,58 @@ test("read-only: the gate runs only with --gate, and a failure is not exit 0", (
     { pass: report.gate.pass, ran: report.gate.ran },
     { pass: false, ran: true }
   );
+});
+
+const CI_RUN = (at) => ({
+  created_at: at,
+  head_sha: HEAD,
+  name: "CI",
+  run_started_at: at,
+});
+const NO_CI_RUN = /no readable CI run exists for the head/u;
+const BLOCKED_TIMELINE = /^BLOCKED: the base-change check failed/mu;
+const BASE_CHANGED = (at) => ({ created_at: at, event: "base_ref_changed" });
+const BLOCKED_RETARGETED =
+  /^BLOCKED: base changed after CI; push a commit or re-run CI against dev$/mu;
+
+test("retarget guard: no base change leaves the verdict alone", () => {
+  const result = land(["7", "--merge"], { timeline: [{ event: "labeled" }] });
+  assert.equal(result.exitCode, EXIT.READY);
+  assert.match(result.text, MERGED);
+});
+
+test("retarget guard: a base change before the CI run is fine", () => {
+  const result = land(["7", "--merge"], {
+    runs: [CI_RUN("2026-12-09T10:00:00Z")],
+    timeline: [BASE_CHANGED("2026-12-09T09:00:00Z")],
+  });
+  assert.equal(result.exitCode, EXIT.READY);
+  assert.equal(result.merges.length, 1);
+});
+
+test("retarget guard: a base change after the latest CI run blocks", () => {
+  const result = land(["7", "--merge"], {
+    runs: [CI_RUN("2026-12-09T08:00:00Z"), CI_RUN("2026-12-09T09:00:00Z")],
+    timeline: [BASE_CHANGED("2026-12-09T10:00:00Z")],
+  });
+  assert.equal(result.exitCode, EXIT.BLOCKED);
+  assert.match(result.text, BLOCKED_RETARGETED);
+  assert.deepEqual(result.merges, []);
+});
+
+test("retarget guard: a base change with no CI run for the head blocks", () => {
+  const result = land(["7"], {
+    timeline: [BASE_CHANGED("2026-12-09T10:00:00Z")],
+  });
+  assert.equal(result.exitCode, EXIT.BLOCKED);
+  assert.match(result.text, NO_CI_RUN);
+});
+
+test("retarget guard: a timeline read error blocks, never merges", () => {
+  const result = land(["7", "--merge"], { timelineFails: true });
+  assert.equal(result.exitCode, EXIT.BLOCKED);
+  assert.match(result.text, BLOCKED_TIMELINE);
+  assert.deepEqual(result.merges, []);
 });
 
 test("--merge re-reads head and base just before merging and stops on a change", () => {

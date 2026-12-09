@@ -41,6 +41,7 @@ import {
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import {
   checkRiskTier,
@@ -49,7 +50,6 @@ import {
   runGate,
   stripComments,
 } from "./review-gate.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 export const DEFAULT_REPO = GRENMET_REPO;
 export const EXIT = {
@@ -233,10 +233,63 @@ function readPull(gh, target, wait) {
   return pull;
 }
 
+const CI_WORKFLOW = "CI";
+const BASE_CHANGED_MESSAGE =
+  "base changed after CI; push a commit or re-run CI against dev";
+
+function timeOf(text) {
+  const time = Date.parse(text ?? "");
+  return Number.isNaN(time) ? null : time;
+}
+
+/**
+ * Whether the PR's base moved after the latest CI run on its head. A PR can
+ * get green checks against staging and be retargeted to dev; CI does not run
+ * on `edited`, so those checks would still count (#3221). Returns a problem
+ * text, "" when fine. Any read or parse failure is a problem: fail closed.
+ */
+export function baseChangeProblem(number, repo, head, gh = defaultGh) {
+  try {
+    const events = ghJson(
+      gh,
+      [
+        "api",
+        `repos/${repo}/issues/${number}/timeline?per_page=100`,
+        "--paginate",
+        "--slurp",
+      ],
+      "reading the PR timeline"
+    ).flat();
+    const changes = events
+      .filter((event) => event?.event === "base_ref_changed")
+      .map((event) => timeOf(event.created_at));
+    if (changes.length === 0) return "";
+    if (changes.includes(null)) return "a base change has no readable time";
+    const changedAt = Math.max(...changes);
+    const runs = ghJson(
+      gh,
+      [
+        "api",
+        `repos/${repo}/actions/runs?head_sha=${head}&event=pull_request&per_page=100`,
+      ],
+      "reading the CI runs for the head"
+    ).workflow_runs;
+    const times = (Array.isArray(runs) ? runs : [])
+      .filter((run) => run?.name === CI_WORKFLOW && run.head_sha === head)
+      .map((run) => timeOf(run.run_started_at ?? run.created_at));
+    if (times.length === 0 || times.includes(null))
+      return `the base changed and no readable ${CI_WORKFLOW} run exists for the head; ${BASE_CHANGED_MESSAGE}`;
+    return Math.max(...times) < changedAt ? BASE_CHANGED_MESSAGE : "";
+  } catch (error) {
+    return `the base-change check failed (${clean(error instanceof Error ? error.message : error)}); a PR retargeted after CI cannot be ruled out`;
+  }
+}
+
 /** Everything the report needs, read once for one PR. */
 export function loadPull(number, repo, gh = defaultGh, wait = pause) {
   const target = [String(number), "--repo", repo];
   const pull = readPull(gh, target, wait);
+  const baseGuard = baseChangeProblem(number, repo, pull.headRefOid, gh);
   const comments = ghJson(
     gh,
     [
@@ -248,6 +301,7 @@ export function loadPull(number, repo, gh = defaultGh, wait = pause) {
     "reading the inline review comments"
   ).flat();
   return {
+    baseGuard,
     checks: loadChecks(gh, number, repo),
     comments,
     // The hook's own reader: the complete list, with the old name of a
@@ -554,7 +608,7 @@ const VERDICT_EXIT = {
 
 /** One PR's data to the report and its verdict. Pure: no GitHub calls. */
 export function evaluate(
-  { pull, checks: rawChecks, comments, files },
+  { pull, checks: rawChecks, comments, files, baseGuard },
   { repo = DEFAULT_REPO, find = findBlockedPattern } = {}
 ) {
   const head = pull.headRefOid;
@@ -586,7 +640,12 @@ export function evaluate(
   ].filter(Boolean);
   const waiting = waits(pull, checks);
   const [kind, reason] = decide({
-    hard: stateProblems(pull),
+    hard: [
+      ...stateProblems(pull),
+      ...(baseGuard === ""
+        ? []
+        : [baseGuard ?? "the base-change check did not run"]),
+    ],
     lastChecks: () =>
       MERGEABLE_STATES.has(pull.mergeStateStatus)
         ? askHook(pull, files, repo, find)
