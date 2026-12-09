@@ -164,20 +164,20 @@ def test_named_state_groups() -> None:
     assert transitions.PENDING_STATES == PENDING
     assert transitions.LIVE_STATES == LIVE
     assert transitions.REVIEWABLE_STATES == LIVE
-    assert transitions.NOT_SENDABLE_STATES == {
+    assert {
         "rejected",
         "superseded",
         "historical",
-    }
+    } == transitions.NOT_SENDABLE_STATES
     # Historical is never awaiting acceptance, but it can be reviewed and corrected.
     assert "historical" not in transitions.PENDING_STATES
     assert "historical" in transitions.REVIEWABLE_STATES
-    assert transitions.NOT_SENDABLE_STATES | transitions.LIVE_STATES == set(STATES)
+    assert set(STATES) == transitions.NOT_SENDABLE_STATES | transitions.LIVE_STATES
 
 
 def test_every_offered_action_is_in_the_table() -> None:
     assert set(transitions.OFFERED_ACTIONS) <= set(transitions.TRANSITIONS)
-    assert transitions.SYNOP_ONLY <= set(transitions.TRANSITIONS)
+    assert set(transitions.TRANSITIONS) >= transitions.SYNOP_ONLY
 
 
 @pytest.mark.parametrize("state", STATES)

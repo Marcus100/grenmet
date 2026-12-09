@@ -453,7 +453,7 @@ async def test_record_failure_sets_the_ttl_with_the_count() -> None:
 
 
 @pytest.mark.asyncio
-async def test_record_failure_sets_the_ttl_with_the_count() -> None:
+async def test_record_failure_writes_count_and_ttl_in_one_transaction() -> None:
     """The counter and its TTL are written in one transaction (no key without a TTL)."""
     from fakeredis import FakeAsyncRedis
 

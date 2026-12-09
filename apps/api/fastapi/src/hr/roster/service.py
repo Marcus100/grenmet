@@ -789,8 +789,7 @@ async def bulk_upsert_roster_assignments(
             RosterAssignment.roster_period_id == payload.roster_period_id
         )
     )
-    created_assignments = list(result.scalars().all())
-    return created_assignments
+    return list(result.scalars().all())
 
 
 async def _enforce_published_change(

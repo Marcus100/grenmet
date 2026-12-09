@@ -24,6 +24,7 @@ from src.hr.models import EmploymentRecord, EmploymentStatus
 from src.notifications.models import OutboundEmail
 from src.organisations.models import Membership, MembershipRole, MembershipStatus
 from src.utils.datetime import utc_now
+from tests.email_payload import payload_html
 from tests.factories import (
     assign_role,
     make_employee,
@@ -31,7 +32,6 @@ from tests.factories import (
     make_supervised_pair,
     make_user,
 )
-from tests.email_payload import payload_html
 
 BASE = "/api/v1/auth/onboarding"
 PASSWORD = "My-new-password-123!"
