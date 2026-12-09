@@ -12,9 +12,10 @@ import { join } from "node:path";
 import test from "node:test";
 import { EXIT, parseArgs, reviewLine, run } from "./attest.mjs";
 import { reviewLineState } from "./land.mjs";
+import { ownPatchId } from "./review-carry.mjs";
 import { parseRecord } from "./review-gate.mjs";
 
-const RE_1 = /the PR's own diff changed/u;
+const RE_1 = /the PR.s own diff changed|differs from a clean merge/u;
 const RE_2 = /not a two-parent merge/u;
 const RE_3 = /which is not on origin\/dev/u;
 const RE_4 = /no clean review record by security-reviewer/u;
@@ -76,7 +77,7 @@ const RECORD = (
 ) =>
   `**Fresh-context review**\nReviewer: ${reviewer}\nHead: ${head}\nVerdict: ${verdict}\n`;
 
-function fakeGh({ head, body, comments }) {
+function fakeGh({ head, body, comments, reviews }) {
   const calls = [];
   const pr = { body };
   const ok = (stdout) => ({ status: 0, stderr: "", stdout });
@@ -92,6 +93,8 @@ function fakeGh({ head, body, comments }) {
           state: "OPEN",
         })
       );
+    if (args[0] === "api" && args.some((a) => a.endsWith("/pulls/7/reviews")))
+      return ok((reviews ?? []).map((c) => JSON.stringify(c)).join("\n"));
     if (args[0] === "api")
       return ok(comments.map((c) => JSON.stringify(c)).join("\n"));
     if (args[0] === "pr" && args[1] === "comment") {
@@ -112,7 +115,15 @@ function fakeGh({ head, body, comments }) {
   return { calls, gh, pr };
 }
 
-function carry({ dir, A, B, body, comments, reviewer = "security-reviewer" }) {
+function carry({
+  dir,
+  A,
+  B,
+  body,
+  comments,
+  reviews,
+  reviewer = "security-reviewer",
+}) {
   const fake = fakeGh({
     body: body ?? `Summary.\n\n${reviewLine("security-reviewer", A)}\n`,
     comments: comments ?? [
@@ -124,6 +135,7 @@ function carry({ dir, A, B, body, comments, reviewer = "security-reviewer" }) {
       },
     ],
     head: B,
+    reviews,
   });
   const out = [];
   const exitCode = run(["7", "--reviewer", reviewer, "--carry-from", A], {
@@ -375,4 +387,140 @@ test("--carry-from is exclusive with --reviewed-head and needs a full sha", () =
       .reviewedHead,
     sha
   );
+});
+
+const RE_TREE = /differs from a clean merge|merge base/u;
+const RE_NOT_CLEAN = /is not clean/u;
+const MEMBER = {
+  author_association: "OWNER",
+  user: { login: "me", type: "User" },
+};
+
+test("an evil merge (-s ours) that drops dev work refuses even with the PR diff unchanged", () => {
+  const { A, dir } = repo();
+  try {
+    sh(
+      dir,
+      "merge",
+      "-q",
+      "--no-ff",
+      "-s",
+      "ours",
+      "-m",
+      "merge dev (ours)",
+      "origin/dev"
+    );
+    const B = sh(dir, "rev-parse", "HEAD");
+    const r = carry({ A, B, dir });
+    assert.equal(r.exitCode, EXIT.REFUSED, r.text);
+    assert.match(r.text, RE_TREE);
+    assert.equal(
+      r.calls.filter((c) => c[1] === "comment" || c[1] === "edit").length,
+      0
+    );
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a merge of an older dev commit with two merge bases refuses", () => {
+  const { A, dir } = repo();
+  try {
+    // Criss-cross: two dev commits both merged into feature in different orders.
+    sh(dir, "checkout", "-q", "dev");
+    const D1 = sh(dir, "rev-parse", "HEAD");
+    commit(dir, "dev2.txt", "dev2\n", "dev work 2");
+    sh(dir, "update-ref", "refs/remotes/origin/dev", "HEAD");
+    sh(dir, "checkout", "-q", "feature");
+    sh(dir, "merge", "-q", "--no-ff", "-m", "merge dev 1", D1);
+    sh(dir, "checkout", "-q", "-b", "side", "origin/dev");
+    sh(dir, "merge", "-q", "--no-ff", "-m", "dev takes feature", "feature");
+    const sideTip = sh(dir, "rev-parse", "HEAD");
+    sh(dir, "checkout", "-q", "feature");
+    sh(dir, "merge", "-q", "--no-ff", "-m", "merge dev 2", "origin/dev");
+    const B = sh(dir, "rev-parse", "HEAD");
+    sh(dir, "update-ref", "refs/remotes/origin/dev", sideTip);
+    const r = carry({ A, B, dir });
+    assert.equal(r.exitCode, EXIT.REFUSED, r.text);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a whitespace-only change to the PR diff has a different patch-id", () => {
+  const { dir } = repo();
+  try {
+    const base = sh(dir, "rev-parse", "origin/dev");
+    sh(dir, "checkout", "-q", "-b", "ws1", base);
+    const X = commit(dir, "code.py", "if admin:\n    do()\n", "indented");
+    sh(dir, "checkout", "-q", "-b", "ws2", base);
+    const Y = commit(dir, "code.py", "if admin:\ndo()\n", "dedented");
+    const git = gitFor(dir);
+    const a = ownPatchId(git, "origin/dev", X);
+    const b = ownPatchId(git, "origin/dev", Y);
+    assert.ok(a.id && b.id);
+    assert.notEqual(a.id, b.id);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a blocking PR review body for the reviewed head refuses", () => {
+  const { A, dir } = repo();
+  try {
+    const B = mergeDev(dir);
+    const reviews = [
+      {
+        ...MEMBER,
+        body: RECORD(A, "one major finding remains"),
+        submitted_at: "2026-12-09T11:00:00Z",
+      },
+    ];
+    const r = carry({ A, B, dir, reviews });
+    assert.equal(r.exitCode, EXIT.REFUSED, r.text);
+    assert.match(r.text, RE_NOT_CLEAN);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a blocking record for a head between A and B refuses", () => {
+  const { A, dir } = repo();
+  try {
+    const B = mergeDev(dir);
+    const comments = [
+      { ...MEMBER, body: RECORD(A), created_at: "2026-12-09T10:00:00Z" },
+      {
+        ...MEMBER,
+        body: RECORD(B, "one major finding remains"),
+        created_at: "2026-12-09T11:00:00Z",
+      },
+    ];
+    const r = carry({ A, B, dir, comments });
+    assert.equal(r.exitCode, EXIT.REFUSED, r.text);
+    assert.match(r.text, RE_NOT_CLEAN);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a later blocking record for A, posted as a review, beats the earlier clean comment", () => {
+  const { A, dir } = repo();
+  try {
+    const B = mergeDev(dir);
+    const comments = [
+      { ...MEMBER, body: RECORD(A), created_at: "2026-12-09T10:00:00Z" },
+    ];
+    const reviews = [
+      {
+        ...MEMBER,
+        body: RECORD(A, "blocking: auth bypass"),
+        submitted_at: "2026-12-09T12:00:00Z",
+      },
+    ];
+    const r = carry({ A, B, dir, comments, reviews });
+    assert.equal(r.exitCode, EXIT.REFUSED, r.text);
+  } finally {
+    cleanup(dir);
+  }
 });

@@ -6,7 +6,7 @@
 //      is a merge with exactly two parents whose second parent is already on
 //      origin/dev (no new commit by anyone else's hand);
 //   2. the PR's own diff (merge base with origin/dev .. head) has the same
-//      `git patch-id --stable` at A and at B, so a conflict resolution that
+//      `git patch-id --verbatim` (whitespace counts) at A and at B, so a conflict resolution that
 //      touched PR content, or a regenerated file that differs, refuses.
 // Every git error fails closed with a reason. Nothing here writes anything.
 
@@ -38,7 +38,7 @@ export function defaultGit(args, { cwd, input } = {}) {
 
 const firstLine = (text) => String(text).trim().split("\n")[0] ?? "";
 
-/** Stable patch-id of the PR's own diff at `head`, or { reason }. */
+/** Verbatim patch-id of the PR's own diff at `head`, or { reason }. */
 export function ownPatchId(git, base, head) {
   const mergeBase = git(["merge-base", base, head]);
   const point = mergeBase.stdout.trim();
@@ -56,7 +56,7 @@ export function ownPatchId(git, base, head) {
     return { reason: `git diff failed for ${head}: ${firstLine(diff.stderr)}` };
   if (diff.stdout.trim() === "")
     return { reason: `the PR's own diff at ${head} is empty` };
-  const id = git(["patch-id", "--stable"], { input: diff.stdout });
+  const id = git(["patch-id", "--verbatim"], { input: diff.stdout });
   const value = id.stdout.trim().split(WHITESPACE)[0];
   if (id.status !== 0 || !PATCH_ID.test(value ?? ""))
     return {
@@ -66,7 +66,33 @@ export function ownPatchId(git, base, head) {
 }
 
 /** Every commit on the branch line after `from` is a dev merge: { merges } or { reason }. */
+/**
+ * Why one merge commit is not a plain, clean merge of dev, or null: a single
+ * merge base, the second parent on dev's first-parent line, and a tree equal to
+ * the clean `git merge-tree` result (so no evil merge or edit hides in it).
+ */
+function mergeFlaw(git, sha, [first, second], devLine) {
+  if (!devLine.has(second))
+    return `merge ${sha} brings in ${second}, which is not on the first-parent line of dev`;
+  const bases = git(["merge-base", "--all", first, second]);
+  if (bases.status !== 0 || bases.stdout.trim().split("\n").length !== 1)
+    return `merge ${sha} has no single merge base (a criss-cross or unrelated history): needs its own review`;
+  const clean = git(["merge-tree", "--write-tree", first, second]);
+  if (clean.status !== 0)
+    return `merge ${sha} conflicts when redone (${firstLine(clean.stderr || clean.stdout)}): a resolution is new work, needs its own review`;
+  const actual = git(["rev-parse", `${sha}^{tree}`]).stdout.trim();
+  if (firstLine(clean.stdout) !== actual)
+    return `merge ${sha} has a tree that differs from a clean merge of its parents: it changed content`;
+  return null;
+}
+
 function checkChain(git, { base, commits, from, to }) {
+  const line = git(["rev-list", "--first-parent", base]);
+  if (line.status !== 0)
+    return {
+      reason: `git rev-list failed for ${base}: ${firstLine(line.stderr)}`,
+    };
+  const devLine = new Set(line.stdout.trim().split("\n"));
   let expected = from;
   const merges = [];
   // The walk runs newest first; check each link back down to `from`.
@@ -83,6 +109,8 @@ function checkChain(git, { base, commits, from, to }) {
       return {
         reason: `merge ${sha} brings in ${parents[1]}, which is not on ${base}`,
       };
+    const flaw = mergeFlaw(git, sha, parents, devLine);
+    if (flaw) return { reason: flaw };
     merges.push(sha);
     expected = sha;
   }
@@ -152,29 +180,32 @@ export function verifyCarry(git, { from, to, base = "origin/dev" }) {
   return { ok: true, merges, patchId: after.id };
 }
 
+const at = (c) => String(c.created_at ?? c.submitted_at ?? "");
 const isBot = (user) =>
   user?.type === "Bot" || BOT_LOGIN.test(user?.login ?? "");
 
 /**
  * The latest clean record per (kind, reviewer) for head `from` among member
- * comments, or { reason } when none exists or any latest record blocks.
+ * comments and review bodies (also checking every head in `between`), or { reason } when none exists or any latest record blocks.
  */
-export function cleanRecordsFor(comments, from, reviewer) {
+export function cleanRecordsFor(sources, from, reviewer, between = []) {
+  const heads = new Set([from, ...between]);
   const latest = new Map();
-  const sorted = [...comments]
+  const sorted = [...sources]
     .filter((c) => TRUSTED.has(c?.author_association) && !isBot(c?.user))
-    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-  for (const comment of sorted) {
-    const parsed = parseRecord(comment.body);
-    if (parsed?.reviewer && parsed.head === from)
-      latest.set(`${parsed.kind}:${parsed.reviewer}`, parsed);
+    .sort((a, b) => at(a).localeCompare(at(b)));
+  for (const source of sorted) {
+    const parsed = parseRecord(source.body);
+    if (parsed?.reviewer && heads.has(parsed.head))
+      latest.set(`${parsed.head}:${parsed.kind}:${parsed.reviewer}`, parsed);
   }
-  const records = [...latest.values()];
-  const blocking = records.filter((r) => !cleanVerdict(r.verdict, r.head));
+  const all = [...latest.values()];
+  const blocking = all.filter((r) => !cleanVerdict(r.verdict, r.head));
   if (blocking.length > 0)
     return {
-      reason: `the review of ${from} by ${blocking.map((r) => r.reviewer).join(", ")} is not clean`,
+      reason: `the review of ${blocking.map((r) => `${r.head} by ${r.reviewer}`).join(", ")} is not clean`,
     };
+  const records = all.filter((r) => r.head === from);
   if (!records.some((r) => r.reviewer === reviewer.toLowerCase()))
     return { reason: `no clean review record by ${reviewer} for ${from}` };
   return { records };
@@ -191,7 +222,7 @@ export function carriedRecordBody(record, { from, to, patchId, merges }) {
     `Reviewer: ${record.reviewer}`,
     `Head: ${to}`,
     `Carried from: ${from} (the review there was clean; this record was written by attest --carry-from, not by a new review run)`,
-    `Patch-id: ${patchId} (stable patch-id of the PR's own diff, identical at both heads)`,
+    `Patch-id: ${patchId} (verbatim patch-id of the PR's own diff, identical at both heads)`,
     `Merge commits since the reviewed head: ${merges.join(", ")}; each merges only commits already on dev`,
     "Verdict: no blocking findings",
     "",

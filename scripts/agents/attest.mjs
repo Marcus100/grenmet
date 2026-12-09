@@ -26,7 +26,7 @@
 //
 // --carry-from <sha> (#3142) moves a clean review of an earlier head <sha> to
 // the live head when the PR's own change is unchanged: every commit after
-// <sha> is a two-parent merge from origin/dev and the stable patch-id of the
+// <sha> is a two-parent merge from origin/dev and the verbatim patch-id of the
 // PR's own diff (merge base with origin/dev .. head) is the same at both
 // heads (scripts/agents/review-carry.mjs). It needs the clean review
 // record(s) for <sha> among the PR's member comments, posts a carried record
@@ -358,17 +358,17 @@ function write(options, pull, next, gh) {
       };
 }
 
-function readComments(gh, number, repo) {
+function readList(gh, group, number, name, repo) {
   const result = gh([
     "api",
     "--paginate",
-    `repos/${repo}/issues/${number}/comments`,
+    `repos/${repo}/${group}/${number}/${name}`,
     "--jq",
     ".[] | tojson",
   ]);
   if (result.status !== 0)
     throw new Error(
-      `gh api comments failed: ${clean(String(result.stderr).split("\n")[0])}`
+      `gh api ${name} failed: ${clean(String(result.stderr).split("\n")[0])}`
     );
   return String(result.stdout)
     .split("\n")
@@ -433,14 +433,18 @@ function runCarry(options, { gh, git, log }) {
   const early = carryPrecheck(options, pull);
   if (early.reason) return refuse(early.reason);
   const { earlier, live } = early;
-  const found = cleanRecordsFor(
-    readComments(gh, options.number, options.repo),
-    options.carryFrom,
-    options.reviewer
-  );
-  if (found.reason) return refuse(found.reason);
   const carry = verifyCarry(git, { from: options.carryFrom, to: live });
   if (!carry.ok) return refuse(carry.reason);
+  const found = cleanRecordsFor(
+    [
+      ...readList(gh, "issues", options.number, "comments", options.repo),
+      ...readList(gh, "pulls", options.number, "reviews", options.repo),
+    ],
+    options.carryFrom,
+    options.reviewer,
+    carry.merges
+  );
+  if (found.reason) return refuse(found.reason);
   out.push(
     `Carry: ${options.carryFrom} -> ${live}; ${carry.merges.length} merge commit(s) from dev; patch-id ${carry.patchId} identical.`,
     disclaimer(options)
