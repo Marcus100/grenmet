@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { processEnv, storageStatePath } from "../../../../tests/kit";
 import { REGISTER_ACCOUNT_INDEX } from "./eregister-accounts";
@@ -20,6 +20,7 @@ const STACK_SCRIPT = resolve(
   process.cwd(),
   "../../../scripts/verification/e2e-api.sh"
 );
+const DROP_NAME = "barrels-e2e-wis2-incoming";
 const TOPIC =
   "origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop";
 const LINE_BREAK = /\r?\n/u;
@@ -31,6 +32,14 @@ function stack(command: "reset-wis2" | "drain-wis2"): string[] {
   return execFileSync("bash", [STACK_SCRIPT, command], { encoding: "utf8" })
     .trim()
     .split("\n");
+}
+
+/** Deletes the stand-in drop only: never any other directory the stack names. */
+function removeDrop(path: string): void {
+  if (!isAbsolute(path) || basename(path) !== DROP_NAME) {
+    throw new Error(`Refusing to delete ${path}: not the journey's own drop.`);
+  }
+  rmSync(path, { force: true, recursive: true });
 }
 
 /** Parses the one-row csv2bufr file the register writes into column: value. */
@@ -64,7 +73,7 @@ test("an approved observation reaches the wis2box drop as a WIS2 file", {
     const [, dropDirectory] = stack("drain-wis2");
     drop = dropDirectory;
     expect(drop).toBeTruthy();
-    rmSync(drop as string, { force: true, recursive: true });
+    removeDrop(drop as string);
 
     const page = await context.newPage();
     await page.goto("/wxproducts/hourly");
@@ -72,6 +81,9 @@ test("an approved observation reaches the wis2box drop as a WIS2 file", {
     // Key two readings over the form's defaults.
     await page.getByLabel("Air Temperature (TTT)", { exact: true }).fill("271");
     await page.getByLabel("Wind Speed ((fmfm) ff)", { exact: true }).fill("14");
+    // The station's fixed pressure amounts load after the form; a confirmation
+    // opened before they arrive is dropped by the form, so wait for them.
+    await expect(page.getByLabel("QFE amount (hPa)")).toHaveValue("0.3");
     await page.getByRole("button", { name: "Save and approve" }).click();
 
     // A main hour (00, 06, 12, 18 UTC) asks for the missing 24 hour groups
@@ -152,7 +164,7 @@ test("an approved observation reaches the wis2box drop as a WIS2 file", {
     ]);
   } finally {
     if (drop) {
-      rmSync(drop, { force: true, recursive: true });
+      removeDrop(drop);
     }
     await context.close();
   }

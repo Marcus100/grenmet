@@ -30,8 +30,24 @@ set -euo pipefail
 # The eRegister journey (apps/web/gaa-admin/e2e): the separate register database
 # on the same local server, and a drop directory as the stand-in for the wis2box
 # incoming data. Nothing is ever published to a real wis2box or MQTT broker.
-: "${EREGISTER_DATABASE_URL:=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_SERVER}:${POSTGRES_PORT}/eregister}"
-: "${WIS2BOX_INCOMING_DIR:=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/barrels-e2e-wis2-incoming}"
+# The journey resets the register and drains into the drop, so both are fixed to
+# the throwaway ones: an inherited value that differs is refused, never used.
+register_default="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_SERVER}:${POSTGRES_PORT}/eregister"
+drop_default="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/barrels-e2e-wis2-incoming"
+if [[ "${PROJECT_NAME}" != *"(browser journeys)"* ]]; then
+  echo "e2e-api.sh: refusing PROJECT_NAME='$PROJECT_NAME'; it must name the browser journeys." >&2
+  exit 2
+fi
+for pair in "EREGISTER_DATABASE_URL:$register_default" "WIS2BOX_INCOMING_DIR:$drop_default"; do
+  name="${pair%%:*}"
+  want="${pair#*:}"
+  if [[ -n "${!name:-}" && "${!name}" != "$want" ]]; then
+    echo "e2e-api.sh: refusing inherited $name; the journeys use their own throwaway value." >&2
+    exit 2
+  fi
+done
+EREGISTER_DATABASE_URL="$register_default"
+WIS2BOX_INCOMING_DIR="$drop_default"
 export EREGISTER_DATABASE_URL WIS2BOX_INCOMING_DIR
 export PROJECT_NAME ENVIRONMENT SECRET_KEY FIRST_SUPERUSER FIRST_SUPERUSER_PASSWORD \
   POSTGRES_SERVER POSTGRES_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
