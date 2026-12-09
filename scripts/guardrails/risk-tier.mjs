@@ -118,8 +118,8 @@ const HIGH = [
     "container build",
   ],
   [/^\.claude\/(?:hooks|settings[^/]*\.json)|^\.codex\//u, "agent guardrail"],
-  // Agent-rules files are owner-merge with security and Codex review lines
-  // (AGENTS.md): every AGENTS.md, .claude, .agents, docs/agents; guardrail
+  // Agent-rules files merge once the body carries the Security review
+  // line (AGENTS.md): every AGENTS.md, .claude, .agents, docs/agents; guardrail
   // tests are covered by the scripts rule below.
   [
     /(?:^|\/)AGENTS\.md$|^\.(?:claude|agents)\/|^docs\/agents\//u,
