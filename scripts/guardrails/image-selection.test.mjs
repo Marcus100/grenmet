@@ -73,10 +73,7 @@ test("shared package source selects only the images that depend on it", () => {
     "cms-migrate",
   ]);
   // A package every app uses still selects all of them.
-  assert.deepEqual(
-    selectImages(["packages/ui/src/button.tsx"]).web,
-    webImages
-  );
+  assert.deepEqual(selectImages(["packages/ui/src/button.tsx"]).web, webImages);
   // Unknown package directories stay conservative.
   assert.deepEqual(
     selectImages(["packages/new-thing/src/a.ts"]).web,
@@ -94,10 +91,10 @@ test("workspace graph follows indirect dependents", () => {
     ]),
     dirs: [],
   };
-  assert.deepEqual(
-    [...dependentsOf("packages/b", graph)].sort(),
-    ["apps/web/x", "packages/a"]
-  );
+  assert.deepEqual([...dependentsOf("packages/b", graph)].sort(), [
+    "apps/web/x",
+    "packages/a",
+  ]);
 });
 test("Elections source deploys independently while mixed changes retain core checks", () => {
   for (const path of [
@@ -238,6 +235,8 @@ test("CLI selects all images when comparison history or event data is missing", 
           app,
           path,
         })),
+        // Type Check and Peer Dependencies always run when the diff is unknown.
+        webchecks: true,
       });
     }
   } finally {
@@ -491,9 +490,10 @@ test("Dockerfile COPY lines name the packages an image builds, even undeclared o
       join(root, "apps/web/x/Dockerfile"),
       "COPY --from=source /app/packages/gms/src ./node_modules/gms/src\n"
     );
-    assert.deepEqual([...dockerfilePackages({ path: "apps/web/x" }, root)], [
-      "packages/gms",
-    ]);
+    assert.deepEqual(
+      [...dockerfilePackages({ path: "apps/web/x" }, root)],
+      ["packages/gms"]
+    );
     // Manifest-only copies do not make a package a source input.
     writeFileSync(
       join(root, "apps/web/x/Dockerfile"),
@@ -507,7 +507,11 @@ test("Dockerfile COPY lines name the packages an image builds, even undeclared o
       "ADD packages/ui/ packages/ui/",
     ]) {
       writeFileSync(join(root, "apps/web/x/Dockerfile"), `${line}\n`);
-      assert.equal(dockerfilePackages({ path: "apps/web/x" }, root), null, line);
+      assert.equal(
+        dockerfilePackages({ path: "apps/web/x" }, root),
+        null,
+        line
+      );
     }
     // No Dockerfile: unknown inputs.
     assert.equal(dockerfilePackages({ path: "apps/web/none" }, root), null);

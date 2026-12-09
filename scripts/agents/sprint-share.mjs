@@ -4,13 +4,14 @@
 // Sunday review and the sprint retro.
 //
 // Usage: node scripts/agents/sprint-share.mjs --from 2026-11-30 --to 2026-12-06
-//          [--repo Marcus100/grenmet]
+//          [--repo owner/name]
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const SPRINT_TITLE = /^Sprint \d+$/u;
-const DEFAULT_REPO = "Marcus100/grenmet";
+const DEFAULT_REPO = GRENMET_REPO;
 const PERCENT = 100;
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 

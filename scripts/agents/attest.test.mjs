@@ -7,9 +7,11 @@ import { missingReviewLines } from "../../.claude/hooks/block-dangerous-git.mjs"
 import { codeReviews, securityReviews } from "./review-lines.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import { EXIT, parseArgs, reviewLine, rewriteBody, run } from "./attest.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
 
 const SCRIPT = fileURLToPath(new URL("./attest.mjs", import.meta.url));
-const REPO = "Marcus100/grenmet";
+const REPO = GRENMET_REPO;
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
 const OLDER = "c".repeat(40);
@@ -37,9 +39,15 @@ const WRITE_FAILED = /^WRITE FAILED: denied$/mu;
 const REFUSED_EDITED =
   /^REFUSED: the PR body or head changed while attest was running; nothing was written, run it again$/mu;
 const OTHER_REPO =
-  /attest writes only to Marcus100\/grenmet; to write to someone\/else add --allow-other-repo/u;
+  new RegExp(
+    `attest writes only to ${escapeRegExp(GRENMET_REPO)}; to write to someone/else add --allow-other-repo`,
+    "u"
+  );
 const OTHER_REPO_NOTE =
-  /^Writing outside Marcus100\/grenmet because --allow-other-repo was given\.$/mu;
+  new RegExp(
+    `^Writing outside ${escapeRegExp(GRENMET_REPO)} because --allow-other-repo was given\\.$`,
+    "mu"
+  );
 const UNSAFE_CHARACTERS = ["\u001b", "\r", "\u200b"];
 const SECRET = /do-not-print-this-body-text/u;
 const USAGE = /Usage: node scripts\/agents\/attest\.mjs/u;
@@ -277,8 +285,8 @@ test("another repository needs --allow-other-repo, and says so when used", () =>
     OTHER_REPO
   );
   assert.equal(
-    parseArgs([...args, "--repo", "marcus100/GRENMET"]).repo,
-    "marcus100/GRENMET"
+    parseArgs([...args, "--repo", GRENMET_REPO.toUpperCase()]).repo,
+    GRENMET_REPO.toUpperCase()
   );
   const { exitCode, text, edits } = attest(
     ["--repo", "someone/else", "--allow-other-repo"],
