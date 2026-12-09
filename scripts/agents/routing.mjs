@@ -42,7 +42,7 @@ const AREAS = [...ROUTED_AREAS, "all"];
 // The owner's stated preference, used whenever the benchmark has not measured an area.
 export const PREFERENCES = {
   web: { agent: "claude", model: "claude-haiku-5-5" },
-  api: { agent: "codex", model: "gpt-6-luna" },
+  api: { agent: "claude", model: "claude-sonnet-5-5" },
   // Docs are "either, cheapest first"; Haiku is the cheap Claude tier.
   docs: { agent: "claude", model: "claude-haiku-5-5" },
   ci: { agent: "claude", model: "claude-haiku-5-5" },

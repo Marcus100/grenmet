@@ -56,7 +56,7 @@ pnpm agents:report --file ~/.cache/grenmet-bench/results.json --only benchmark
 Every run must name its model with `--model <name>` or `--tier cheap|balanced`, because a
 CLI default hides which model was measured. The tiers pair comparable models: cheap is
 `claude-haiku-5-5` with `gpt-6-luna`, balanced is `claude-sonnet-5-5` with
-`gpt-6.1-sol`. Each run uses a standalone clone with no remote and no later history, a scrubbed
+`gpt-6-luna`. Each run uses a standalone clone with no remote and no later history, a scrubbed
 environment, and (for Claude) no MCP servers and only the built-in tools it needs.
 Results land in `results.json` beside the logs, including model and token usage
 from the agents' own logs as the cost proxy. A clone with dependencies installed is
