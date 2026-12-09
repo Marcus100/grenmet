@@ -82,6 +82,34 @@ MAX_IMPORT_BYTES = 2 * 1024 * 1024
 MAX_IMPORT_ROWS = 20_000
 MAX_REPORTED_ERRORS = 100
 
+#: Scans exports built by the worker (#3061). A finished file is kept this long and
+#: then deleted; the link the status route hands out lives for a much shorter time.
+SCAN_EXPORT_FILE_TTL = timedelta(hours=1)
+SCAN_EXPORT_LINK_SECONDS = 300
+#: Exports one organiser may have waiting or being built at the same time.
+SCAN_EXPORTS_ACTIVE_PER_ORGANISER = 2
+#: A build that has not finished after this long was lost with its worker.
+SCAN_EXPORT_STALE_AFTER = timedelta(minutes=20)
+#: Finished, failed and expired rows are deleted after this long.
+SCAN_EXPORT_ROW_RETENTION = timedelta(days=7)
+
+
+class TicketingScanExportStatus(str, Enum):
+    QUEUED = "queued"
+    BUILDING = "building"
+    READY = "ready"
+    FAILED = "failed"
+    EXPIRED = "expired"
+
+
+class TicketingScanExportFailure(str, Enum):
+    """Why an export failed. Codes only: no text from an exception is kept."""
+
+    INCOMPLETE = "incomplete"
+    STORAGE = "storage"
+    INTERRUPTED = "interrupted"
+    UNEXPECTED = "unexpected"
+
 
 class TicketingEventStatus(str, Enum):
     OPEN = "open"
