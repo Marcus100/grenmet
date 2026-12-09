@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import itertools
 import uuid
+from typing import cast
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +20,7 @@ from src.auth import organisation_scope
 from src.auth.access import effective_roles
 from src.auth.eligibility import has_effective_permission
 from src.auth.models import RoleAssignmentScope, User
+from src.auth.permissions import PERMISSIONS
 from src.auth.policy import (
     AccessScope,
     _active_assignments,
@@ -29,7 +31,10 @@ from src.auth.policy import (
     is_organisation_bound,
 )
 from src.exceptions import AppException
-from src.staff.models import Organisation
+from datetime import timedelta
+
+from src.utils.timezones import local_today
+from src.staff.models import EmploymentStatus, Organisation
 from tests.factories import (
     assign_role,
     make_department,
@@ -293,3 +298,104 @@ async def test_impossible_questions_are_refused_not_guessed(
         )
     with pytest.raises(ValueError, match="plain global question"):
         await can(db_async, person, KEY, organisation="gaa", role_source="effective")
+
+
+async def test_a_question_that_lost_its_organisation_is_refused(
+    db_async: AsyncSession,
+) -> None:
+    """An organisation question with no organisation must not become the global one."""
+    people = await _people(db_async)
+    holder = people["all"]
+    assert await can(db_async, holder, KEY) is True
+    assert await can(db_async, holder, KEY, scope=AccessScope()) is False
+    assert await can(db_async, holder, KEY, scope=AccessScope(allow_self=True)) is False
+    assert await can(db_async, people["superuser"], KEY, scope=AccessScope()) is False
+    with pytest.raises(AppException) as refused:
+        await organisation_scope.require_organisation_permission(
+            db_async,
+            holder,
+            cast("str", None),
+            KEY,
+        )
+    assert refused.value.status_code == 403
+
+
+async def test_holders_whose_employment_ended_match(db_async: AsyncSession) -> None:
+    """Ended, non-active or lapsed employment drops the assignment in every answer."""
+    today = local_today()
+    dept = await make_department(db_async, "can_dept_ended")
+    role, _ = await make_role_with_permission(db_async, KEY)
+    target = await make_user(db_async)
+    await make_employee(db_async, user=target, department_id=dept.id)
+    holders: list[User] = []
+    for status, end_date in (
+        (EmploymentStatus.ACTIVE, None),
+        (EmploymentStatus.INACTIVE, None),
+        (EmploymentStatus.TERMINATED, None),
+        (EmploymentStatus.ACTIVE, today - timedelta(days=3)),
+        (EmploymentStatus.ACTIVE, today + timedelta(days=3)),
+    ):
+        person = await make_user(db_async)
+        record = await make_employee(db_async, user=person, department_id=dept.id)
+        record.status = status
+        record.end_date = end_date
+        db_async.add(record)
+        await db_async.commit()
+        await assign_role(
+            db_async, user=person, role=role, scope=RoleAssignmentScope.ALL
+        )
+        holders.append(person)
+    deactivated = await make_user(db_async)
+    await make_employee(db_async, user=deactivated, department_id=dept.id)
+    await assign_role(
+        db_async, user=deactivated, role=role, scope=RoleAssignmentScope.ALL
+    )
+    deactivated.is_active = False
+    db_async.add(deactivated)
+    await db_async.commit()
+    holders.append(deactivated)
+
+    answers: list[bool] = []
+    for person in holders:
+        expected_org = await legacy_require_organisation_permission(
+            db_async, person, "gaa", KEY, None
+        )
+        expected_act = await legacy_can_act_on_user(
+            db_async, person, target.id, KEY, False
+        )
+        answers.append(expected_org)
+        assert (
+            await can(
+                db_async, person, KEY, organisation="gaa", scope=AccessScope()
+            )
+            == expected_org
+        )
+        assert (
+            await can(
+                db_async, person, KEY, scope=AccessScope(target_user_id=target.id)
+            )
+            == expected_act
+        )
+    # Only the live holders (active, and an end date still ahead) are admitted.
+    assert answers == [True, False, False, False, True, False]
+
+
+async def test_a_key_outside_the_active_catalogue_matches(
+    db_async: AsyncSession,
+) -> None:
+    """The legacy checks never consulted the catalogue, so neither does ``can``."""
+    retired = "retired.module.read"
+    assert retired not in {p.key for p in PERMISSIONS}
+    role, _ = await make_role_with_permission(db_async, retired)
+    holder = await make_user(db_async)
+    await assign_role(db_async, user=holder, role=role, scope=RoleAssignmentScope.ALL)
+    nobody = await make_user(db_async)
+    for person in (holder, nobody, await make_user(db_async, superuser=True)):
+        assert await can(db_async, person, retired) == legacy_has_permission(
+            person, retired
+        )
+        assert await can(
+            db_async, person, retired, organisation="gaa"
+        ) == await legacy_require_organisation_permission(
+            db_async, person, "gaa", retired, None
+        )
