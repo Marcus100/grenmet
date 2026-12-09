@@ -46,7 +46,7 @@ under the fine-grained permission **Environments: read**. Create it at
 
 | Field | Value |
 | --- | --- |
-| Resource owner | `Marcus100` |
+| Resource owner | `barrels-grenada` |
 | Repository access | Only select repositories: `barrels-grenada/grenmet` |
 | Repository permissions | **Environments: Read-only**; **Metadata: Read-only** (GitHub adds it to every token) |
 | Everything else | No access. **Secrets** and **Variables** cover repository-level settings, which the check does not read |

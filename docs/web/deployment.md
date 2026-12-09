@@ -10,7 +10,7 @@ This document covers web-app-specific details only.
 
 ## Docker images
 
-The build workflow publishes these images under `ghcr.io/marcus100/`:
+The build workflow publishes these images under `ghcr.io/barrels-grenada/`:
 
 | Target | Image name |
 | --- | --- |
