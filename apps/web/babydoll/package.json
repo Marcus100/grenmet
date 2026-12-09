@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --turbopack --port 3014",
-    "build": "next build",
+    "build": "next build && node scripts/pages-headers.mjs",
     "start": "next start --port 3014",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
@@ -14,7 +14,7 @@
     "check:fix": "biome check --write .",
     "check:ci": "biome ci .",
     "type-check": "rm -f next-env.d.ts && rm -rf .next/dev/types && next typegen && tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run && node --test scripts/pages-headers.test.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {

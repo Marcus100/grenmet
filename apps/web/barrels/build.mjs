@@ -1,6 +1,11 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { argv } from "node:process";
+import {
+  buildEnvironment,
+  cspReportingFromEnv,
+  withCspReporting,
+} from "../../../scripts/ops/csp-report-headers.mjs";
 import { apiOriginFor, cspForApi } from "./api-origin.mjs";
 import {
   assertStoreCatalogue,
@@ -202,7 +207,7 @@ writeFileSync(
   `export const TURNSTILE_SITE_KEY = ${JSON.stringify(siteKey)};\n`
 );
 // The API origin, production only for the production branch (#2183).
-const apiOrigin = apiOriginFor(process.env);
+const apiOrigin = apiOriginFor(buildEnvironment());
 writeFileSync(
   new URL("api-config.mjs", output),
   `export const API_ORIGIN = ${JSON.stringify(apiOrigin)};\n`
@@ -291,4 +296,9 @@ const headerRules = headers.map((rule) => {
   );
   return [path, ...lines, ""].join("\n");
 });
-writeFileSync(new URL("_headers", output), headerRules.join("\n"));
+// CSP violation reports (#2901): with NEXT_PUBLIC_SENTRY_DSN set, the policy
+// also names the report address. No Sentry SDK runs on this site.
+writeFileSync(
+  new URL("_headers", output),
+  withCspReporting(headerRules.join("\n"), cspReportingFromEnv())
+);
