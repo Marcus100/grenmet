@@ -95,14 +95,13 @@ async def _find_or_create(
 
 
 def _scope_for(role: Role) -> RoleAssignmentScope:
-    """Where a role works: managers in their department, ordinary staff roles on the
-    person's own records, and every other role organisation-wide (a self-scope grant
-    of an administrator role would carry no authority)."""
-    if role.name in DEPARTMENT_AUTHORITY_ROLES:
-        return RoleAssignmentScope.DEPARTMENT
-    if ordinary_role(role):
+    """Where a role works: ordinary staff roles on the person's own records, every
+    other role in the department being set up, as the create-user dialog does (a
+    self-scope grant of an administrator role would carry no authority). Add staff
+    never grants organisation-wide scope (#3284)."""
+    if ordinary_role(role) and role.name not in DEPARTMENT_AUTHORITY_ROLES:
         return RoleAssignmentScope.SELF
-    return RoleAssignmentScope.ALL
+    return RoleAssignmentScope.DEPARTMENT
 
 
 async def _holds_live(
@@ -226,6 +225,7 @@ async def _add(
         approved = changed = True
     employment = await employment_for(session, user.id)
     assert employment is not None  # save_staff just wrote it
+    access_restored = False
     if not approved and not await _holds_live(
         session, user.id, STAFF_ROLE, employment.organisation_id
     ):
@@ -233,12 +233,12 @@ async def _add(
         await service.ensure_staff_access(
             session, actor, user.id, employment.organisation_id
         )
-        changed = True
+        changed = access_restored = True
     granted: list[str] = []
     held: list[str] = []
     for role in roles:
-        department_scoped = role.name in DEPARTMENT_AUTHORITY_ROLES
         scope = _scope_for(role)
+        department_scoped = scope == RoleAssignmentScope.DEPARTMENT
         if await _holds_live(
             session,
             user.id,
@@ -246,6 +246,16 @@ async def _add(
             employment.organisation_id,
             scope=scope,
             department_id=body.department_id if department_scoped else None,
+        ) or (
+            # An organisation-wide grant from before #3284 already covers the department.
+            department_scoped
+            and await _holds_live(
+                session,
+                user.id,
+                role.name,
+                employment.organisation_id,
+                scope=RoleAssignmentScope.ALL,
+            )
         ):
             held.append(role.name)
             continue
@@ -274,6 +284,7 @@ async def _add(
                 "grade_id": body.grade_id,
                 "account_created": created,
                 "approved": approved,
+                "staff_access_restored": access_restored,
                 "roles_granted": granted,
                 "roles_already_held": held,
             },
