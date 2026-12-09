@@ -92,6 +92,25 @@ Coverage reports help locate unexecuted code. They do not prove requirements,
 assertion quality or permission coverage. Do not pursue an arbitrary percentage
 by adding tests that merely repeat the implementation.
 
+## Writing browser tests
+
+Rules for Playwright specs in `apps/**/e2e` and `tests/staging` (ADR-0081). The
+mechanical ones are enforced by `node scripts/testing/check-browser-tests.mjs`,
+which `pnpm test:guardrails` runs.
+
+- **Locators.** `getByRole` and `getByLabel` first, then `getByText`. Use `getByTestId` only for a `data-testid` the app states as a contract. No CSS or XPath (`page.locator("...")`, `page.$`, `waitForSelector`): they break when markup changes and say nothing about what a person sees.
+- **Waiting.** Wait for a state with an `expect` assertion or `expect.poll`. No `waitForTimeout`: a fixed sleep is either too short (flaky) or too long (slow).
+- **No `.only`.** A committed `.only` skips every other test in the run.
+- **One journey per file.** Name it with a tag on the file's tests, for example `test.describe("Sign-in page", { tag: "@journey-sign-in" }, ...)`. A `*.spec.ts` without an `@journey-<name>` tag fails the guard (setup and helper files are not specs).
+- **Fixtures over page objects.** Share set-up, accounts and data as Playwright fixtures (`tests/kit`: `docs/web/development.md`, "The shared Playwright kit"). Keep helpers shallow; do not wrap a whole page in a class.
+- **Sign in once, through the API.** Use the kit's storage state, not a page sign-in, except in the dedicated sign-in and two-step specs.
+- **Every user-facing feature ships a journey, or says why not.** State which journey covers the change, or the reason there is none (for example "copy change only"), in the pull request body.
+- **Healer output is code.** A change Playwright's healer or an agent proposes to a test gets the same review as any code: check it still asserts what a person would see, and that it did not relax an assertion or add a wait to turn a test green.
+
+Existing violations are listed in `scripts/testing/browser-test-baseline.json`. The
+list may only shrink: a new hit fails, and so does a fixed hit still listed (run
+`node scripts/testing/check-browser-tests.mjs --update` after fixing one).
+
 ## Coverage floors
 
 Line and branch floors live in `scripts/guardrails/coverage-baseline.json`:
