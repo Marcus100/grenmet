@@ -278,6 +278,22 @@ async def list_staff(
     return result
 
 
+async def roles_ended_by_transfer(
+    session: AsyncSession, user_id: uuid.UUID, department_id: str
+) -> list[uuid.UUID]:
+    """Roles a department transfer would end for this person (#3307), for the console step-up check before the write. Empty when there is no transfer."""
+    employment = await employment_for(session, user_id)
+    if (
+        employment is None
+        or employment.department_id is None
+        or employment.department_id == department_id
+    ):
+        return []
+    return await auth_assignments.role_ids_ended_by_employment_end(
+        session, user_id=user_id, organisation_id=employment.organisation_id
+    )
+
+
 async def save_staff(
     session: AsyncSession,
     actor: User,

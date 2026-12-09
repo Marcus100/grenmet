@@ -1,8 +1,9 @@
 """Role assignments and delegated authority."""
 
 import uuid
+from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import app_connections
@@ -391,6 +392,49 @@ async def has_organisation_wide_hr_authority(
     return True
 
 
+def _ending_conditions(
+    user_id: uuid.UUID,
+    organisation_id: str,
+    now: datetime,
+    *,
+    organisation_wide: bool,
+) -> list[ColumnElement[bool]]:
+    conditions: list[ColumnElement[bool]] = [
+        UserRoleAssignment.user_id == user_id,
+        UserRoleAssignment.organisation_id == organisation_id,
+        ~(
+            UserRoleAssignment.role_id.in_(
+                select(Role.id).where(Role.name == STAFF_ROLE)
+            )
+            & (UserRoleAssignment.scope == RoleAssignmentScope.SELF)
+        ),
+        ~UserRoleAssignment.role_id.in_(
+            select(Role.id).where(Role.name == ACCOUNT_APP_ROLE)
+        ),
+        UserRoleAssignment.effective_to.is_(None)
+        | (UserRoleAssignment.effective_to > now),
+    ]
+    if not organisation_wide:
+        conditions.append(UserRoleAssignment.scope != RoleAssignmentScope.ALL)
+    return conditions
+
+
+async def role_ids_ended_by_employment_end(
+    session: AsyncSession, *, user_id: uuid.UUID, organisation_id: str
+) -> list[uuid.UUID]:
+    """Role ids of the live assignments `end_assignments_for_employment(organisation_wide=True)` would end (#3307), so a caller can check step-up before the write."""
+    conditions = _ending_conditions(
+        user_id, organisation_id, utc_now(), organisation_wide=True
+    )
+    return list(
+        (
+            await session.scalars(
+                select(UserRoleAssignment.role_id).where(*conditions).distinct()
+            )
+        ).all()
+    )
+
+
 async def end_assignments_for_employment(
     *,
     session: AsyncSession,
@@ -411,23 +455,9 @@ async def end_assignments_for_employment(
     is ended. Callers state this explicitly: there is no default.
     """
     now = utc_now()
-    conditions = [
-        UserRoleAssignment.user_id == user_id,
-        UserRoleAssignment.organisation_id == organisation_id,
-        ~(
-            UserRoleAssignment.role_id.in_(
-                select(Role.id).where(Role.name == STAFF_ROLE)
-            )
-            & (UserRoleAssignment.scope == RoleAssignmentScope.SELF)
-        ),
-        ~UserRoleAssignment.role_id.in_(
-            select(Role.id).where(Role.name == ACCOUNT_APP_ROLE)
-        ),
-        UserRoleAssignment.effective_to.is_(None)
-        | (UserRoleAssignment.effective_to > now),
-    ]
-    if not organisation_wide:
-        conditions.append(UserRoleAssignment.scope != RoleAssignmentScope.ALL)
+    conditions = _ending_conditions(
+        user_id, organisation_id, now, organisation_wide=organisation_wide
+    )
     rows = (await session.scalars(select(UserRoleAssignment).where(*conditions))).all()
     for row in rows:
         row.effective_to = max(now, row.effective_from)

@@ -63,6 +63,19 @@ async def _roles(session: AsyncSession, role_ids: list[uuid.UUID]) -> list[Role]
     return [found[role_id] for role_id in unique]
 
 
+async def roles_ended_by_transfer(
+    session: AsyncSession, body: StaffAddInput
+) -> list[uuid.UUID]:
+    """Roles an existing account's department transfer would end (#3307); empty for a new account or no move. Read-only, so the route can check console step-up before the write."""
+    email = str(body.email).strip().lower()
+    user_id = await session.scalar(
+        select(User.id).where(func.lower(User.email) == email)
+    )
+    if user_id is None:
+        return []
+    return await service.roles_ended_by_transfer(session, user_id, body.department_id)
+
+
 async def _find_or_create(
     session: AsyncSession, actor: User, body: StaffAddInput
 ) -> tuple[User, bool]:

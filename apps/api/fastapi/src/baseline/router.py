@@ -95,7 +95,13 @@ async def update_staff_setup(
     current_user: HrSetupUser,
     user_id: uuid.UUID,
     body: StaffInput,
+    token: TokenDep,
 ) -> Message:
+    ended = await service.roles_ended_by_transfer(session, user_id, body.department_id)
+    if ended:
+        await step_up.require_step_up_for_console_roles(
+            session, current_user, token, role_ids=ended
+        )
     await service.save_staff(session, current_user, user_id, body)
     return Message(message="Staff setup saved")
 
@@ -261,9 +267,12 @@ async def add_staff_member(
     token: TokenDep,
     body: StaffAddInput,
 ) -> StaffAddResult:
-    if body.role_ids:
+    # A department transfer ends the person's live roles, so a console role that
+    # the move ends needs step-up like the selected ones (#3307).
+    role_ids = [*body.role_ids, *await add_staff.roles_ended_by_transfer(session, body)]
+    if role_ids:
         await step_up.require_step_up_for_console_roles(
-            session, current_user, token, role_ids=body.role_ids
+            session, current_user, token, role_ids=role_ids
         )
     return await add_staff.add_staff(session, current_user, body)
 
