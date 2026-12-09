@@ -452,6 +452,8 @@ test("the module tier list check runs in its own job that never runs PR code", (
   assert.ok(job, "ci-web.yml has no tier-list job");
   assert.ok(job.includes("pull_request.base.sha"));
   assert.ok(job.includes("--compare-tiers"));
+  assert.ok(job.includes("base.ref == 'dev'"));
+  assert.ok(job.includes("ref=$MERGE_SHA"));
   for (const forbidden of [
     "pnpm",
     "npm ",

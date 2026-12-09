@@ -149,7 +149,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out the base commit's guardrail script (never the PR head)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev'
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -159,12 +159,14 @@ jobs:
             apps/api/fastapi/module-tiers.json
           sparse-checkout-cone-mode: false
 
-      - name: Compare the PR's tier list with the base's
-        if: github.event_name == 'pull_request'
+      - name: Compare the base's tier list with the one in the PR's merge commit
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REPO: ${{ github.repository }}
+          # refs/pull/N/merge lives in the base repo: a branch forked before
+          # another PR added a module shows no change unless it edits the file.
+          MERGE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           if [ ! -f apps/api/fastapi/module-tiers.json ]; then
@@ -172,9 +174,9 @@ jobs:
             exit 0
           fi
           head="$RUNNER_TEMP/head-module-tiers.json"
-          # Only data from the PR head; a deleted file fails the request.
+          # Only data from the merge commit; a deleted file fails the request.
           gh api -H "Accept: application/vnd.github.raw+json" \
-            "repos/$HEAD_REPO/contents/apps/api/fastapi/module-tiers.json?ref=$HEAD_SHA" > "$head"
+            "repos/$BASE_REPO/contents/apps/api/fastapi/module-tiers.json?ref=$MERGE_SHA" > "$head"
           node scripts/guardrails/risk-tier.mjs --compare-tiers apps/api/fastapi/module-tiers.json "$head"
 
   guardrails:
