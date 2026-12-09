@@ -57,6 +57,7 @@ from src.janitorial.register import DOMAIN as JANITORIAL
 from src.models_guidance.register import DOMAIN as MODELS_GUIDANCE
 from src.monitoring.register import DOMAIN as MONITORING
 from src.notifications.register import DOMAIN as NOTIFICATIONS
+from src.operations.register import DOMAIN as OPERATIONS
 from src.opslog.register import DOMAIN as OPSLOG
 from src.organisations.register import DOMAIN as ORGANISATIONS
 from src.payments.register import DOMAIN as PAYMENTS
@@ -70,7 +71,6 @@ from src.stores.register import DOMAIN as STORES
 from src.subscriptions.register import DOMAIN as SUBSCRIPTIONS
 from src.ticketing.register import DOMAIN as TICKETING
 from src.transport.register import DOMAIN as TRANSPORT
-from src.utils.register import DOMAIN as UTILS
 from src.webhooks.register import DOMAIN as WEBHOOKS
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
 from src.wxproducts.register import DOMAIN as WXPRODUCTS
@@ -92,7 +92,7 @@ DOMAINS: tuple[Domain, ...] = (
     COMMERCE,
     SALESBUS,
     ORGANISATIONS,
-    UTILS,
+    OPERATIONS,
     STORAGE,
     WEBHOOKS,
     PUSH,
@@ -171,7 +171,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "contacts.contacts",
     "cap.cap",
     "cap.public",
-    "utils.utils",
+    "operations.utils",
     "wxwatch.weather_images",
     "storage.uploads",
     "webhooks.webhooks",

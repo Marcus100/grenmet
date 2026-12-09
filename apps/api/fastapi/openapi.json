@@ -98438,22 +98438,26 @@
           "can_approve_leave": {
             "type": "boolean",
             "title": "Can Approve Leave",
-            "default": false
+            "default": false,
+            "deprecated": true
           },
           "can_approve_shift_swap": {
             "type": "boolean",
             "title": "Can Approve Shift Swap",
-            "default": false
+            "default": false,
+            "deprecated": true
           },
           "can_approve_timesheets": {
             "type": "boolean",
             "title": "Can Approve Timesheets",
-            "default": false
+            "default": false,
+            "deprecated": true
           },
           "can_approve_absentee_reports": {
             "type": "boolean",
             "title": "Can Approve Absentee Reports",
-            "default": false
+            "default": false,
+            "deprecated": true
           }
         },
         "type": "object",
@@ -98470,7 +98474,8 @@
                 "type": "null"
               }
             ],
-            "title": "Can Approve Leave"
+            "title": "Can Approve Leave",
+            "deprecated": true
           },
           "can_approve_shift_swap": {
             "anyOf": [
@@ -98481,7 +98486,8 @@
                 "type": "null"
               }
             ],
-            "title": "Can Approve Shift Swap"
+            "title": "Can Approve Shift Swap",
+            "deprecated": true
           },
           "can_approve_timesheets": {
             "anyOf": [
@@ -98492,7 +98498,8 @@
                 "type": "null"
               }
             ],
-            "title": "Can Approve Timesheets"
+            "title": "Can Approve Timesheets",
+            "deprecated": true
           },
           "can_approve_absentee_reports": {
             "anyOf": [
@@ -98503,11 +98510,13 @@
                 "type": "null"
               }
             ],
-            "title": "Can Approve Absentee Reports"
+            "title": "Can Approve Absentee Reports",
+            "deprecated": true
           }
         },
         "type": "object",
-        "title": "ApprovalAuthorityUpdate"
+        "title": "ApprovalAuthorityUpdate",
+        "description": "Accepted and ignored (#3244): the flags are no longer written."
       },
       "ApprovalLine": {
         "properties": {
@@ -117211,7 +117220,9 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed. Accepted and ignored.",
+            "deprecated": true
           }
         },
         "type": "object",
@@ -159652,7 +159663,9 @@
             "$ref": "#/components/schemas/LeavePublic"
           },
           "approval_authority": {
-            "$ref": "#/components/schemas/ApprovalAuthorityPublic"
+            "$ref": "#/components/schemas/ApprovalAuthorityPublic",
+            "description": "Deprecated (#3244): no approval reads this flag; permission keys and role assignments decide. Kept for one release, then removed.",
+            "deprecated": true
           },
           "audit": {
             "$ref": "#/components/schemas/ProfileAuditPublic"

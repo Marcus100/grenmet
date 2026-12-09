@@ -61,7 +61,6 @@ from .models import (
 from .schemas import (
     AddressPublic,
     ApprovalAuthorityPublic,
-    ApprovalAuthorityUpdate,
     DepartmentCreate,
     DepartmentPublic,
     DepartmentUpdate,
@@ -850,24 +849,12 @@ def _apply_employment_update(
     return employment
 
 
-def _apply_approval_update(
-    authority: ApprovalAuthority, updates: ApprovalAuthorityUpdate
-) -> ApprovalAuthority:
-    approval_data = updates.model_dump(exclude_unset=True)
-    if approval_data:
-        for key, value in approval_data.items():
-            setattr(authority, key, value)
-        authority.updated_at = utc_now()
-    return authority
-
-
 async def update_employment_for_user(
     *,
     session: AsyncSession,
     current_user: User,
     target_user_id: uuid.UUID,
     employment_update: EmploymentUpdate | None,
-    approval_update: ApprovalAuthorityUpdate | None,
 ) -> UserProfilePublic:
     stmt = (
         select(User)
@@ -1020,13 +1007,6 @@ async def update_employment_for_user(
                 organisation_id=employment.organisation_id,
                 organisation_wide=organisation_wide,
             )
-
-    if approval_update:
-        authority = await _get_or_create_approval_authority(
-            session=session, user_id=target_user_id
-        )
-        _apply_approval_update(authority, approval_update)
-        session.add(authority)
 
     await session.commit()
     await session.refresh(target_user)

@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from src import turnstile
-from src.utils.router import health_check, ready
+from src.operations.router import health_check, ready
 
 
 @pytest.mark.asyncio
@@ -91,7 +91,7 @@ async def test_schema_ahead_needs_a_recorded_newer_release(
     extra_known: list[str],
     ready_expected: bool,
 ) -> None:
-    from src.utils.schema_release import _migration_heads
+    from src.operations.schema_release import _migration_heads
 
     ours = sorted(_migration_heads()) if extra_known else []
     try:
@@ -112,8 +112,8 @@ async def test_schema_ahead_needs_a_recorded_newer_release(
 async def test_prestart_records_this_release(db_async: AsyncSession) -> None:
     """record() writes this release's heads, every revision it ships and the
     expand revision of every contract migration it ships."""
-    from src.utils import schema_release
-    from src.utils.schema_release import _known_revisions, _migration_heads, record
+    from src.operations import schema_release
+    from src.operations.schema_release import _known_revisions, _migration_heads, record
 
     try:
         with patch.object(
@@ -188,7 +188,7 @@ async def test_the_prestart_check_reads_the_same_tables(
     db_async: AsyncSession, extra_known: list[str], expected: bool
 ) -> None:
     """``schema_release.ahead`` (the SQL prestart runs) agrees with readiness."""
-    from src.utils import schema_release
+    from src.operations import schema_release
 
     ours = sorted(schema_release._migration_heads()) if extra_known else []
     try:
