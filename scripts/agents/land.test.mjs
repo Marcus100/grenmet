@@ -259,12 +259,17 @@ function land(argv, scenario = {}) {
   const out = [];
   const waits = [];
   const gates = [];
+  const cleanups = [];
   const exitCode = run(argv, {
     find: scenario.find,
     gate: (number, head) => {
       gates.push([number, head]);
       if (scenario.gateThrows) throw new Error("gh api failed");
       return scenario.gate ?? gateOutcome();
+    },
+    cleanup: (number) => {
+      cleanups.push(number);
+      return `worktree cleanup: kept, test ${number}`;
     },
     gh,
     log: (text) => out.push(text),
@@ -273,7 +278,15 @@ function land(argv, scenario = {}) {
   const merges = calls.filter(
     ([group, action]) => group === "pr" && action === "merge"
   );
-  return { calls, exitCode, gates, merges, text: out.join("\n"), waits };
+  return {
+    calls,
+    cleanups,
+    exitCode,
+    gates,
+    merges,
+    text: out.join("\n"),
+    waits,
+  };
 }
 
 test("READY: green checks, ordinary paths, base dev", () => {
@@ -459,6 +472,15 @@ test("--merge on READY merges alone, pinned to the head, and confirms", () => {
   ]);
   assert.ok(!calls.flat().includes("--auto"), "never arms auto-merge");
   assert.ok(!calls.flat().includes("--admin"));
+});
+
+test("--merge cleans the merged worktree only after MERGED, and a throw keeps the exit", () => {
+  const done = land(["7", "--merge"]);
+  assert.deepEqual(done.cleanups, [7]);
+  assert.ok(done.text.includes("worktree cleanup: kept, test 7"));
+  assert.deepEqual(land(["7"]).cleanups, [], "no cleanup without --merge");
+  assert.deepEqual(land(["7", "--merge"], { mergeFails: true }).cleanups, []);
+  assert.deepEqual(land(["7", "--merge"], { mergeIgnored: true }).cleanups, []);
 });
 
 test("--merge reports a failed or unconfirmed merge with its own exit code", () => {

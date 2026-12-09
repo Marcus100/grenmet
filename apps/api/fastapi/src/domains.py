@@ -63,6 +63,7 @@ from src.payments.register import DOMAIN as PAYMENTS
 from src.profile_images.register import DOMAIN as PROFILE_IMAGES
 from src.push.register import DOMAIN as PUSH
 from src.rewards.register import DOMAIN as REWARDS
+from src.rewards_social.register import DOMAIN as REWARDS_SOCIAL
 from src.salesbus.register import DOMAIN as SALESBUS
 from src.storage.register import DOMAIN as STORAGE
 from src.stores.register import DOMAIN as STORES
@@ -116,6 +117,7 @@ DOMAINS: tuple[Domain, ...] = (
     NOTIFICATIONS,
     PAYMENTS,
     REWARDS,
+    REWARDS_SOCIAL,
     STORES,
     SUBSCRIPTIONS,
     APP_WAITLISTS,
@@ -138,6 +140,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "billing.billing",
     "billing.invoices",
     "rewards.rewards",
+    "rewards_social.social",
     "events.account_tickets",
     "rewards.programs",
     "payments.payments",

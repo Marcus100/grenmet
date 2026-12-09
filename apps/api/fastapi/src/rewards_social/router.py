@@ -17,12 +17,12 @@ from src.openapi_responses import (
     NOT_FOUND,
     ResponseMap,
 )
+from src.rewards.config import rewards_settings
+from src.rewards.dependencies import RewardsOrgAdmin, RewardsOrgMember
 
-from . import social
-from .config import rewards_settings
-from .dependencies import RewardsOrgAdmin, RewardsOrgMember
-from .models_social import ChallengeMetric, ChallengeStatus, ScopeKind
-from .schemas_social import (
+from . import service
+from .models import ChallengeMetric, ChallengeStatus, ScopeKind
+from .schemas import (
     RewardsChallengeCreate,
     RewardsChallengePublic,
     RewardsGiftCreate,
@@ -33,7 +33,7 @@ from .schemas_social import (
     RewardsLeaderboardRow,
 )
 
-router = APIRouter()
+router = APIRouter(prefix="/rewards", tags=["rewards"])
 
 ERRORS: ResponseMap = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 FLAGGED = "Answers 404 while its feature flag is off."
@@ -42,7 +42,7 @@ MetricQuery = Annotated[ChallengeMetric, Query(description="Real-world action to
 LimitQuery = Annotated[int, Query(ge=1, le=50, description="Rows to return (max 50)")]
 
 
-def _board(board: social.Board) -> RewardsLeaderboardPublic:
+def _board(board: service.Board) -> RewardsLeaderboardPublic:
     return RewardsLeaderboardPublic(
         scope_kind=board.kind,
         scope_id=board.scope_id,
@@ -79,7 +79,7 @@ def _opt_in(row: Any) -> RewardsLeaderboardOptInPublic:
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def list_my_opt_ins(*, session: SessionDep, current_user: AccountUser) -> Any:
-    return [_opt_in(row) for row in await social.my_opt_ins(session, current_user)]
+    return [_opt_in(row) for row in await service.my_opt_ins(session, current_user)]
 
 
 @router.put(
@@ -102,14 +102,14 @@ async def opt_in_to_leaderboard(
     scope_id: str,
     payload: RewardsLeaderboardOptInCreate,
 ) -> Any:
-    organisation_id = await social.resolve_scope(session, scope_kind, scope_id)
-    await social.require_social_flag(
+    organisation_id = await service.resolve_scope(session, scope_kind, scope_id)
+    await service.require_social_flag(
         session,
-        social.FLAG_LEADERBOARDS,
+        service.FLAG_LEADERBOARDS,
         user_id=current_user.id,
         organisation_id=organisation_id,
     )
-    row = await social.opt_in(
+    row = await service.opt_in(
         session,
         user=current_user,
         kind=scope_kind,
@@ -138,7 +138,7 @@ async def withdraw_from_leaderboard(
     scope_kind: ScopeKind,
     scope_id: str,
 ) -> Response:
-    await social.withdraw(
+    await service.withdraw(
         session, user=current_user, kind=scope_kind, scope_id=scope_id
     )
     await session.commit()
@@ -167,14 +167,14 @@ async def get_leaderboard(
     metric: MetricQuery = ChallengeMetric.VENUE_CHECK_INS,
     limit: LimitQuery = 10,
 ) -> Any:
-    organisation_id = await social.resolve_scope(session, scope_kind, scope_id)
-    await social.require_social_flag(
+    organisation_id = await service.resolve_scope(session, scope_kind, scope_id)
+    await service.require_social_flag(
         session,
-        social.FLAG_LEADERBOARDS,
+        service.FLAG_LEADERBOARDS,
         user_id=current_user.id,
         organisation_id=organisation_id,
     )
-    board = await social.leaderboard(
+    board = await service.leaderboard(
         session,
         kind=scope_kind,
         scope_id=scope_id,
@@ -203,13 +203,13 @@ async def org_get_leaderboard(
     metric: MetricQuery = ChallengeMetric.VENUE_CHECK_INS,
     limit: LimitQuery = 10,
 ) -> Any:
-    await social.require_social_flag(
+    await service.require_social_flag(
         session,
-        social.FLAG_LEADERBOARDS,
+        service.FLAG_LEADERBOARDS,
         user_id=org.user.id,
         organisation_id=org.organisation_id,
     )
-    board = await social.leaderboard(
+    board = await service.leaderboard(
         session,
         kind=ScopeKind.ORGANISATION,
         scope_id=org.organisation_id,
@@ -232,13 +232,13 @@ async def org_get_leaderboard(
     responses={**ERRORS},
 )
 async def org_list_challenges(*, session: SessionDep, org: RewardsOrgMember) -> Any:
-    await social.require_social_flag(
+    await service.require_social_flag(
         session,
-        social.FLAG_CHALLENGES,
+        service.FLAG_CHALLENGES,
         user_id=org.user.id,
         organisation_id=org.organisation_id,
     )
-    rows = await social.list_org_challenges(
+    rows = await service.list_org_challenges(
         session, organisation_id=org.organisation_id
     )
     await session.commit()
@@ -261,16 +261,16 @@ async def org_list_challenges(*, session: SessionDep, org: RewardsOrgMember) -> 
 async def org_create_challenge(
     *, session: SessionDep, org: RewardsOrgAdmin, payload: RewardsChallengeCreate
 ) -> Any:
-    await social.require_social_flag(
+    await service.require_social_flag(
         session,
-        social.FLAG_CHALLENGES,
+        service.FLAG_CHALLENGES,
         user_id=org.user.id,
         organisation_id=org.organisation_id,
     )
-    challenge = await social.create_challenge(
+    challenge = await service.create_challenge(
         session, organisation_id=org.organisation_id, payload=payload
     )
-    view = await social.challenge_view(session, challenge)
+    view = await service.challenge_view(session, challenge)
     await session.commit()
     return view
 
@@ -281,17 +281,17 @@ async def _set_status(
     challenge_id: uuid.UUID,
     new_status: ChallengeStatus,
 ) -> Any:
-    await social.require_social_flag(
+    await service.require_social_flag(
         session,
-        social.FLAG_CHALLENGES,
+        service.FLAG_CHALLENGES,
         user_id=org.user.id,
         organisation_id=org.organisation_id,
     )
-    challenge = await social.get_challenge(
+    challenge = await service.get_challenge(
         session, challenge_id, organisation_id=org.organisation_id
     )
-    await social.set_challenge_status(session, challenge, new_status)
-    view = await social.challenge_view(session, challenge)
+    await service.set_challenge_status(session, challenge, new_status)
+    view = await service.challenge_view(session, challenge)
     await session.commit()
     return view
 
@@ -338,10 +338,10 @@ async def org_resume_challenge(
 async def list_active_challenges(
     *, session: SessionDep, current_user: AccountUser
 ) -> Any:
-    await social.require_social_flag(
-        session, social.FLAG_CHALLENGES, user_id=current_user.id
+    await service.require_social_flag(
+        session, service.FLAG_CHALLENGES, user_id=current_user.id
     )
-    rows = await social.list_active_challenges(session)
+    rows = await service.list_active_challenges(session)
     await session.commit()
     return rows
 
@@ -368,14 +368,14 @@ async def list_active_challenges(
 async def create_gift(
     *, session: SessionDep, current_user: AccountUser, payload: RewardsGiftCreate
 ) -> Any:
-    await social.require_gifting(session, current_user.id)
-    gift = await social.create_gift(
+    await service.require_gifting(session, current_user.id)
+    gift = await service.create_gift(
         session,
         sender=current_user,
         recipient_email=str(payload.recipient_email),
         venue_id=payload.venue_id,
     )
-    view = await social.gift_view(session, gift)
+    view = await service.gift_view(session, gift)
     await session.commit()
     return view
 
@@ -389,8 +389,8 @@ async def create_gift(
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def list_sent_gifts(*, session: SessionDep, current_user: AccountUser) -> Any:
-    await social.require_gifting(session, current_user.id)
-    return await social.list_gifts(session, current_user, sent=True)
+    await service.require_gifting(session, current_user.id)
+    return await service.list_gifts(session, current_user, sent=True)
 
 
 @router.get(
@@ -402,8 +402,8 @@ async def list_sent_gifts(*, session: SessionDep, current_user: AccountUser) -> 
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def list_received_gifts(*, session: SessionDep, current_user: AccountUser) -> Any:
-    await social.require_gifting(session, current_user.id)
-    return await social.list_gifts(session, current_user, sent=False)
+    await service.require_gifting(session, current_user.id)
+    return await service.list_gifts(session, current_user, sent=False)
 
 
 @router.post(
@@ -420,7 +420,7 @@ async def list_received_gifts(*, session: SessionDep, current_user: AccountUser)
 async def reverse_gift(
     *, session: SessionDep, current_user: AccountUser, gift_id: uuid.UUID
 ) -> Response:
-    await social.require_gifting(session, current_user.id)
-    await social.reverse_gift(session, sender=current_user, gift_id=gift_id)
+    await service.require_gifting(session, current_user.id)
+    await service.reverse_gift(session, sender=current_user, gift_id=gift_id)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
