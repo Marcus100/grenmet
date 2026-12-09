@@ -81,6 +81,7 @@ export function detailOf(data: unknown): string | undefined {
     const { detail } = data;
     return typeof detail === "string" ? detail : undefined;
   }
+  return undefined;
 }
 
 /** The API's `{ "code": "..." }` marker, when it sent one. */
@@ -89,6 +90,7 @@ export function codeOf(data: unknown): string | undefined {
     const { code } = data;
     return typeof code === "string" ? code : undefined;
   }
+  return undefined;
 }
 
 /**

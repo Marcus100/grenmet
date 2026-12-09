@@ -849,7 +849,7 @@ def test_a_latin_1_export_is_refused_with_a_clear_encoding_message() -> None:
     with pytest.raises(AcuityImportError, match="encoding"):
         acuity_import.read_export_text(latin1, "utf-8-sig")
     assert "Jos" in acuity_import.read_export_text(latin1, "latin-1")
-    with_bom = "﻿Appointment ID\n1\n".encode("utf-8")
+    with_bom = "﻿Appointment ID\n1\n".encode()
     assert acuity_import.read_export_text(with_bom, "utf-8-sig").startswith(
         "Appointment ID"
     )

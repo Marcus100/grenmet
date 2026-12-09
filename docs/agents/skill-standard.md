@@ -43,7 +43,10 @@ Keep each skill to one job.
   `policy.allow_implicit_invocation: false`, so neither agent starts them on
   its own. **(linted)** Exception: a workflow `AGENTS.md` already authorizes
   and that routines or other skills must load (`commit`, `release`) stays
-  model-invoked; its own steps and the hooks hold the boundaries.
+  model-invoked; its own steps and the hooks hold the boundaries. `land`
+  stays model-invoked because "is it ready, merge it" is a plain request and
+  `land.mjs` pins the merge to the head sha; `factory-run` because scheduled
+  routines start it by name and its own steps hold the boundaries.
 - `allowed-tools` pre-approves only what the skill needs. Claude Code honours
   it; other clients may ignore it.
 

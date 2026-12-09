@@ -21,8 +21,9 @@ Workflow:
 - Commit, push the branch, open a PR into dev, then stop at "needs review". Do not merge, arm auto-merge or post review records.
 
 Hard rules:
-- Heavy commands (tests, builds, installs, lint, type-check, commits and pushes) go through `~/.local/bin/heavy`, one at a time. Never wrap quick reads (`cat`, `grep`, `ps`, `ls`, `git status`, `git log`) in heavy: they queue behind tests for many minutes.
-- Never wait with a `pgrep -f "<pattern>"` loop, inside or outside heavy: the pattern matches the loop's own command line, so it never ends (it froze the only heavy slot for 20 minutes, #2125). Never wait on another heavy job from inside a heavy job. Wait on a PID you hold (`wait $pid`, `tail --pid=$pid -f /dev/null`) or on an output file.
+- Heavy commands (tests, builds, installs, lint, type-check, commits and pushes) go through `~/.local/bin/heavy`, within its `HEAVY_SLOTS` limit. Never wrap quick reads (`cat`, `grep`, `ps`, `ls`, `git status`, `git log`) in heavy: they queue behind tests for many minutes.
+- Never wait with a `pgrep -f "<pattern>"` loop, inside or outside heavy: the pattern matches the loop's own command line, so it never ends (it froze a heavy slot for 20 minutes, #2125). Never wait on another heavy job from inside a heavy job. Wait on a PID you hold (`wait $pid`, `tail --pid=$pid -f /dev/null`) or on an output file.
+- Run long or heavy commands with `run_in_background` and wait with a single Monitor until-loop, or with a timeout of up to 600 s. Never sleep-poll output files or the heavy queue.
 - Never use `git stash`, `git checkout -- <path>`, `git restore`, `git reset --hard`, `git clean`, `git branch -D`, rebase-then-force-push or any force-push. Never pass `--no-verify` or `-c core.hooksPath`. To undo your own edit, edit it back by hand.
 - Always pass file arguments to `pnpm exec ultracite fix`; never run it bare.
 - Never push to dev, staging or main. Never edit hooks, `.claude/settings*`, `.codex` or Codex rules, with no exception. Edit `.github`, `.husky`, `scripts/production`, lockfiles or the root `package.json` only when the owner has directed it, and such a PR is owner-merge. Never write `.env*` files, set secrets or print credentials.

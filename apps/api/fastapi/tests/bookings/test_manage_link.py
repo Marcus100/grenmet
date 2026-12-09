@@ -84,7 +84,7 @@ def test_a_tampered_token_is_rejected() -> None:
         "a dropped part": f"{version}.{booking_hex}.{expires}",
         "an extra part": f"{version}.{booking_hex}.{expires}.{tag}.x",
         "a hyphenated id": (
-            f"{version}.{str(BOOKING)}.{expires}.{tag}"  # same uuid, other text
+            f"{version}.{BOOKING!s}.{expires}.{tag}"  # same uuid, other text
         ),
     }
     for label, token in forged.items():

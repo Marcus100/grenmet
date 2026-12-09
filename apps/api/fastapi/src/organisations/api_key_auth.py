@@ -14,6 +14,7 @@ The user dependencies (``get_current_user`` and friends) only accept JWTs, so a
 ``bk_`` key is refused there; this dependency never accepts a JWT.
 """
 
+import contextlib
 import hmac
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -138,11 +139,9 @@ async def get_api_key_context(
     try:
         yield context
     finally:
-        try:
+        # Teardown ran in a different context; the request task is ending.
+        with contextlib.suppress(ValueError):
             reset_organisation_id(token)
-        except ValueError:
-            # Teardown ran in a different context; the request task is ending.
-            pass
 
 
 def require_api_key_scope(
@@ -264,9 +263,7 @@ def org_or_key(
         try:
             yield access
         finally:
-            try:
+            with contextlib.suppress(ValueError):
                 reset_organisation_id(token)
-            except ValueError:
-                pass
 
     return dependency

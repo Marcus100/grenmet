@@ -651,7 +651,7 @@ async def test_a_custom_factor_written_first_still_seeds_the_defaults(
             )
         ).json()
     }
-    assert DEFAULT_NAMES <= names
+    assert names >= DEFAULT_NAMES
     assert "Refresher overdue" in names
     assert len(names) == 17
 

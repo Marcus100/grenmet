@@ -116,10 +116,10 @@ list may only shrink: a new hit fails, and so does a fixed hit still listed (run
 ## Coverage floors
 
 Line and branch floors live in `scripts/guardrails/coverage-baseline.json`:
-the API and five web apps (`auth`, `gaa-admin`, `gms`, `mbia`, `signal`).
-Current floors (lines / branches): API 89 / 74; auth 79 / 71; gaa-admin 64.8 /
-63.7; gms 90 / 79; mbia 23 / 38; signal 64 / 55. Measured values and their
-source are in [quality-score](quality-score.md).
+the API and each web app listed there. Read the current floors in that file;
+measured values and their
+source are in [quality-score](quality-score.md), which does not list every app
+here (it has no admin row and marks events as not measured).
 
 Where each floor is enforced:
 
@@ -137,7 +137,7 @@ Where each floor is enforced:
   Coverage is branch-aware (`branch = true` in
   `apps/api/fastapi/pyproject.toml`); the floor check uses the Cobertura line and
   branch rates, so no separate `fail_under` is set in pyproject.
-- **Web, locally.** Each of the five apps sets `coverage.thresholds` in its
+- **Web, locally.** Each app in that file sets `coverage.thresholds` in its
   `vitest.config.ts`, so `pnpm --filter <app> test:coverage` (or `vitest run --coverage`)
   fails below the floor. `pnpm coverage:check` then compares the
   `coverage/coverage-summary.json` reports with the baseline. Apps without a report

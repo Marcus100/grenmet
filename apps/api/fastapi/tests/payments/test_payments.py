@@ -1,4 +1,3 @@
-# ruff: noqa: ARG001  (pytest fixtures requested for their side effects)
 """Payments core (PF4): manual flow, ledger, refunds, callbacks, isolation, admin."""
 
 import uuid
