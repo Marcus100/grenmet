@@ -7,8 +7,9 @@
 #
 # `prepare` runs the same prestart script the API container runs (migrations,
 # the sign-in catalogue, the first superuser) and then the Babydoll bookings
-# seed and the two HR accounts (scripts/seed_e2e_hr.py), so the journeys use the
-# repository's own seed data and nothing else.
+# seed, the two HR accounts (scripts/seed_e2e_hr.py) and the eRegister register
+# database (scripts/e2e_wis2.py), so the journeys use the repository's own seed
+# data and nothing else.
 # Values already in the environment win. The defaults are placeholders for a
 # local database, never real credentials, and this script writes no env file.
 set -euo pipefail
@@ -33,6 +34,36 @@ set -euo pipefail
 : "${SMTP_TLS:=false}"
 # The manage link in the seeded profile points at the bookings app under test.
 : "${BOOKINGS_APP_URL:=http://localhost:3015}"
+# The eRegister journey (apps/web/gaa-admin/e2e): the separate register database
+# on the same local server, and a drop directory as the stand-in for the wis2box
+# incoming data. Nothing is ever published to a real wis2box or MQTT broker.
+# The journey resets the register and drains into the drop, so both are fixed to
+# the throwaway ones: an inherited value that differs is refused, never used.
+register_default="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_SERVER}:${POSTGRES_PORT}/barrels_e2e_eregister"
+drop_default="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/barrels-e2e-wis2-incoming"
+if [[ "${PROJECT_NAME}" != *"(browser journeys)"* ]]; then
+  echo "e2e-api.sh: refusing PROJECT_NAME='$PROJECT_NAME'; it must name the browser journeys." >&2
+  exit 2
+fi
+for pair in "EREGISTER_DATABASE_URL:$register_default" "WIS2BOX_INCOMING_DIR:$drop_default"; do
+  name="${pair%%:*}"
+  want="${pair#*:}"
+  if [[ -n "${!name:-}" && "${!name}" != "$want" ]]; then
+    echo "e2e-api.sh: refusing inherited $name; the journeys use their own throwaway value." >&2
+    exit 2
+  fi
+done
+# `pnpm start` creates databases named app and eregister on :5432 for a developer;
+# the journeys touch only their own names. `app` is allowed in CI, where the
+# workflow's Postgres service is the throwaway one.
+if [[ "${POSTGRES_DB}" != grenmet_e2e && ! ( "${CI:-}" != "" && "${POSTGRES_DB}" == app ) ]]; then
+  echo "e2e-api.sh: refusing POSTGRES_DB='$POSTGRES_DB'; use a database named grenmet_e2e (docs/web/development.md)." >&2
+  exit 2
+fi
+EREGISTER_DATABASE_URL="$register_default"
+WIS2BOX_INCOMING_DIR="$drop_default"
+EREGISTER_DB_NAME=barrels_e2e_eregister
+export EREGISTER_DATABASE_URL WIS2BOX_INCOMING_DIR EREGISTER_DB_NAME
 export PROJECT_NAME ENVIRONMENT SECRET_KEY FIRST_SUPERUSER FIRST_SUPERUSER_PASSWORD \
   POSTGRES_SERVER POSTGRES_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
   REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST SMTP_PORT SMTP_TLS BOOKINGS_APP_URL
@@ -90,10 +121,20 @@ run=(uv run --frozen --package fast-back)
 
 case "${1:-}" in
   prepare)
+    # The register database must exist before prestart migrates it.
+    "${run[@]}" python scripts/e2e_wis2.py create-database
     "${run[@]}" bash scripts/prestart.sh
     "${run[@]}" python -m src.bookings.seed
     # The employee and approver of the HR request journey (apps/web/gaa-admin/e2e).
     "${run[@]}" python scripts/seed_e2e_hr.py
+    ;;
+  reset-wis2)
+    # Empties the register's observations and the send log (the eRegister journey).
+    exec "${run[@]}" python scripts/e2e_wis2.py reset
+    ;;
+  drain-wis2)
+    # Runs the worker's WIS2 transfer once; prints the count, then the drop directory.
+    exec "${run[@]}" python scripts/e2e_wis2.py drain
     ;;
   serve)
     # The API's worker runs beside it: booking emails go through the outbox and
@@ -123,7 +164,7 @@ case "${1:-}" in
     wait "${pids[-1]}"
     ;;
   *)
-    echo "usage: scripts/verification/e2e-api.sh prepare|serve" >&2
+    echo "usage: scripts/verification/e2e-api.sh prepare|serve|reset-wis2|drain-wis2" >&2
     exit 2
     ;;
 esac

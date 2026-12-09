@@ -156,6 +156,7 @@ in production mode (`next start`) and runs its Playwright suite:
 | salesbus | `apps/pwa/salesbus/e2e/driver-day.spec.ts` | Written but not run by any workflow yet (ADR-0081, step 5). |
 | cap | `e2e/desk-cache.spec.ts` | Desk and sign-in responses are never cached; the desk proxy refuses what is outside its allow-list. |
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |
+| gaa-admin | `e2e/eregister-wis2.signed-in.spec.ts` | An observer keys and approves a SYNOP in the eRegister; the file that reaches the stand-in wis2box drop has the dataset topic, station 78958, the observation hour and the keyed values; the register's send is `sent`. |
 | gms | `e2e/smoke.spec.ts` | The public pages render; missing pages answer 404 from the server. |
 
 Not covered: a booking that takes a deposit. The emailed booking code exists only
@@ -199,6 +200,20 @@ runs in the gaa-admin suite, because the leave form and approvals inbox are
 gaa-admin screens. `prepare` seeds its two accounts (`scripts/seed_e2e_hr.py`); the
 suite's setup project signs them in through the API. It needs a placeholder
 `RESEND_API_KEY` for the app's env module, as CI sets.
+
+The eRegister journey needs two more things from the stack, both set up by
+`e2e-api.sh` itself: the separate register database (`barrels_e2e_eregister` on the same
+local server, created and migrated by `prepare`) and `WIS2BOX_INCOMING_DIR`, a
+drop directory that stands in for wis2box. There is no worker or broker in the
+stack, so the journey runs the worker's transfer once (`e2e-api.sh drain-wis2`,
+`apps/api/fastapi/scripts/e2e_wis2.py`) and reads the file from the drop; nothing
+is published to a real wis2box or MQTT broker. `reset-wis2` empties the register
+and the send log so a retry starts clean. These commands refuse any database that
+is not the journeys' own: the application database must be named `grenmet_e2e`
+(`app` only in CI), never the `app` and `eregister` that `pnpm start` creates, and
+the drop must be a real directory you own. Export the same `POSTGRES_*` values in
+the terminal that runs Playwright as in the one that runs the API. Run it with `--project=signed-in`, and
+set `E2E_API_URL` (and `AUTH_API_URL`) when the API is not on :8000.
 
 `E2E_WEB_SERVER=start` makes Playwright serve the production build instead, as CI
 does; run `pnpm exec turbo run build --filter=@barrelsgd/web-bookings` first. On a
