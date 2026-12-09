@@ -59,6 +59,12 @@ const SITE_PAGES = [
   ["mbia privacy", "mbia", "/privacy"],
 ] as const;
 const ACCESS_HOST = /cloudflareaccess\.com/u;
+/**
+ * Apps expected to sit behind Cloudflare Access on staging (admin, per
+ * docs/deployment.md). These skip, with the reason. Any other app that
+ * redirects to Access fails: it means a public page was put behind a gate.
+ */
+const BEHIND_ACCESS = new Set<string>(["admin"]);
 
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`maintained sites (${colorScheme})`, () => {
@@ -69,11 +75,28 @@ for (const colorScheme of ["light", "dark"] as const) {
       }, testInfo) => {
         await page.emulateMedia({ colorScheme });
         await page.goto(host(stagingDomain, app, path));
+        const redirectedToAccess = ACCESS_HOST.test(page.url());
         test.skip(
-          ACCESS_HOST.test(page.url()),
+          redirectedToAccess && BEHIND_ACCESS.has(app),
           `${app} is behind Cloudflare Access here`
         );
+        expect(
+          redirectedToAccess,
+          `${app} redirected to Cloudflare Access but is not expected to be gated`
+        ).toBe(false);
         await page.waitForLoadState("networkidle");
+        // None of these six apps boots a theme or sets a .dark class (the
+        // theme boot is in gms, gaa-admin, bookings and admin-kit only), so a
+        // visitor's dark mode is the device setting alone. Forcing the class
+        // would test a state nobody reaches. Assert the emulation took effect
+        // so a dark run can never silently be a light one.
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => matchMedia("(prefers-color-scheme: dark)").matches
+            )
+          )
+          .toBe(colorScheme === "dark");
         const results = await new AxeBuilder({ page })
           .withTags(WCAG_TAGS)
           .analyze();
