@@ -64,3 +64,32 @@ export const signInServiceDown = http.post(`${BASE}/auth/sessions`, () =>
 export const signOutSuccess = http.post(`${BASE}/auth/sessions/logout`, () =>
   HttpResponse.json({ message: "Logged out" })
 );
+
+export const resetSignInSuccess = http.post(
+  `${BASE}/auth/password/reset/sign-in`,
+  () =>
+    HttpResponse.json({ message: "Password updated", session: SESSION_SUCCESS })
+);
+
+export const resetSignInMfaRequired = http.post(
+  `${BASE}/auth/password/reset/sign-in`,
+  () =>
+    HttpResponse.json(
+      { detail: "Two-factor authentication code required or invalid" },
+      { status: 400 }
+    )
+);
+
+export const resetSignInWithoutSession = http.post(
+  `${BASE}/auth/password/reset/sign-in`,
+  () => HttpResponse.json({ message: "Password updated", session: null })
+);
+
+export const resetSignInBadLink = http.post(
+  `${BASE}/auth/password/reset/sign-in`,
+  () =>
+    HttpResponse.json(
+      { detail: "Link expired or already used. Request a new link." },
+      { status: 400 }
+    )
+);

@@ -31,7 +31,7 @@ export const dynamic = "force-dynamic";
 
 const SHORTCUTS = [
   { href: "/security/password", label: "Password" },
-  { href: "/security/sessions", label: "Sessions" },
+  { href: "/security/sessions", label: "Your devices" },
   { href: "/security", label: "Two-step sign-in" },
   { href: "/bookings", label: "Bookings" },
   { href: "/rewards", label: "Rewards" },

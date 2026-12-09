@@ -100,7 +100,7 @@ async def test_public_accounts_join_public_apps_but_not_staff_apps(
     async_client, db_async, seeded
 ):
     _ = seeded
-    await _public_account(db_async)
+    user = await _public_account(db_async)
     account = (await _sign_in(async_client))["session_token"]
 
     def start(app, join=False):
@@ -113,8 +113,32 @@ async def test_public_accounts_join_public_apps_but_not_staff_apps(
             },
         )
 
-    assert (await start("events")).status_code == 409
+    # No Join page (#3081): the handoff starts, but nothing is granted until the
+    # app redeems its code with the state it holds.
+    state = secrets.token_urlsafe(24)
+    started = await async_client.post(
+        "/api/v1/auth/apps/events/handoff",
+        json={"session_token": account, "state": state, "join": False},
+    )
+    assert started.status_code == 200, started.text
+    await db_async.refresh(user)
+    assert not await service.is_eligible_for_app(
+        session=db_async, user=user, app_key="events"
+    )
+    redeemed = await async_client.post(
+        "/api/v1/auth/apps/events/handoff/redeem",
+        json={
+            "code": started.json()["code"],
+            "state": state,
+            "client_secret": SECRET,
+        },
+    )
+    assert redeemed.status_code == 200, redeemed.text
+    assert await service.is_eligible_for_app(
+        session=db_async, user=user, app_key="events"
+    )
     assert (await start("events", join=True)).status_code == 200
+    # A staff app is never joined this way.
     assert (await start("gaa-admin", join=True)).status_code == 403
 
 
@@ -202,28 +226,32 @@ async def test_email_code_respects_closed_sign_up(
 
 
 @pytest.mark.asyncio
-async def test_information_sites_ask_to_join_then_join_instantly(
+async def test_information_sites_let_everyone_straight_in(
     async_client, db_async, seeded, monkeypatch
 ):
     _ = seeded
     monkeypatch.setattr(auth_settings, "WEATHER_SSO_CLIENT_SECRET", SecretStr(SECRET))
     user = await _public_account(db_async)
     account = (await _sign_in(async_client))["session_token"]
-    asked = await async_client.post(
-        "/api/v1/auth/apps/weather/handoff",
-        json={"session_token": account, "state": secrets.token_urlsafe(24)},
-    )
-    assert asked.status_code == 409, asked.text
-    assert asked.json()["detail"].startswith("Join ")
+    state = secrets.token_urlsafe(24)
     started = await async_client.post(
         "/api/v1/auth/apps/weather/handoff",
-        json={
-            "session_token": account,
-            "state": secrets.token_urlsafe(24),
-            "join": True,
-        },
+        json={"session_token": account, "state": state},
     )
     assert started.status_code == 200, started.text
+    # Not joined by the start alone: only the app's redeem, with its state, joins.
+    assert not await service.is_eligible_for_app(
+        session=db_async, user=user, app_key="weather"
+    )
+    redeemed = await async_client.post(
+        "/api/v1/auth/apps/weather/handoff/redeem",
+        json={
+            "code": started.json()["code"],
+            "state": state,
+            "client_secret": SECRET,
+        },
+    )
+    assert redeemed.status_code == 200, redeemed.text
     assert await service.is_eligible_for_app(
         session=db_async, user=user, app_key="weather"
     )

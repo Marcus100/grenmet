@@ -531,6 +531,33 @@ describe("where the focus goes when the hint closes", () => {
     expect(screen.getByRole("button", { name: "New sale" })).toHaveFocus();
   });
 
+  it("hands the focus back when another tab's Not now hides the hint", () => {
+    markInstallValue(APP);
+    browserOffersInstall();
+    page();
+    const notNow = screen.getByRole("button", { name: "Not now" });
+    notNow.focus();
+
+    localStorage.setItem(
+      installStateKey(APP),
+      JSON.stringify({
+        dismissals: 1,
+        lastVisitAt: null,
+        snoozedUntil: START + INSTALL_FIRST_SNOOZE_DAYS * DAY,
+        valued: true,
+        visits: 0,
+      })
+    );
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: installStateKey(APP) })
+      );
+    });
+
+    expect(hint()).toBeNull();
+    expect(screen.getByRole("button", { name: "New sale" })).toHaveFocus();
+  });
+
   it("is left alone when it was somewhere else", () => {
     markInstallValue(APP);
     browserOffersInstall();

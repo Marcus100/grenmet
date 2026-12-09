@@ -83,15 +83,24 @@ test("eRegister and WIS2 use fixed read-only aggregate SQL and write a private r
   assert.ok(sql.includes("INTERVAL '15 minutes'"));
   // Only recent failures count (#2789): a failed send is final.
   assert.ok(sql.includes("INTERVAL '7 days'"));
-  // The monitoring role may read only these four columns of eregister_send
+  // The monitoring role may read only these five columns of eregister_send
   // (docs/operations/launch-monitoring-inputs.md). Naming any other column makes
   // PostgreSQL refuse the whole query, so the source reads "unavailable".
   // Every word left after removing string literals must be SQL syntax, the
-  // table name or one of the four granted columns: an allowlist, so a new
+  // table name or one of the five granted columns: an allowlist, so a new
   // column in the query fails here before it fails in production.
-  const granted = new Set(["status", "target", "next_retry_at", "created_at"]);
+  const granted = new Set([
+    "status",
+    "target",
+    "next_retry_at",
+    "created_at",
+    "refused_by_policy",
+  ]);
+  // A refusal by design is not counted as a failure (#3030).
+  assert.ok(sql.includes("NOT refused_by_policy"));
   const syntax = new Set([
     "begin",
+    "not",
     "read",
     "only",
     "set",
@@ -129,6 +138,36 @@ test("eRegister and WIS2 use fixed read-only aggregate SQL and write a private r
   );
   assert.ok(sql.includes("WHERE target = 'email'"));
   assert.ok(sql.includes("WHERE target = 'wis2'"));
+});
+
+test("without the refused_by_policy grant the send query falls back to counting every failure (#3030)", (t) => {
+  const { config, dir } = fixture(t, {
+    staging: { databaseUrl: "postgresql://readonly:fake@db/staging" },
+    production: { databaseUrl: "postgresql://readonly:fake@db/production" },
+  });
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  const sqlLog = join(dir, "sql.log");
+  makeExecutable(
+    join(bin, "psql"),
+    `#!/bin/sh\nq=$(cat)\nprintf '%s\\n' "$q" >> '${sqlLog}'\ncase "$q" in *refused_by_policy*) echo 'ERROR: permission denied for table eregister_send' >&2; exit 1 ;; esac\nprintf '2,3\\n'\n`
+  );
+  const output = join(dir, "receipt.json");
+  const result = run(
+    ["--source", "eregister-sends", "--config", config, "--output", output],
+    { PATH: `${bin}:${process.env.PATH}` }
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const receipt = JSON.parse(readFileSync(output, "utf8"));
+  assert.equal(receipt.complete, true);
+  assert.match(
+    result.stderr,
+    /refused_by_policy not readable; counting all failed sends/u
+  );
+  assert.deepEqual(receipt.environments, {
+    staging: { failures: 5 },
+    production: { failures: 5 },
+  });
 });
 
 test("database failure publishes no receipt and does not leak command output", (t) => {
