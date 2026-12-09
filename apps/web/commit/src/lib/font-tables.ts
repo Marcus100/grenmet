@@ -15,12 +15,17 @@ const CONTINUATION = 128;
 // Positions of the tags this reader needs in the WOFF2 known-tag list.
 const KNOWN_TAGS: Record<number, string> = {
   0: "cmap",
+  5: "name",
   10: "glyf",
   11: "loca",
   47: "fvar",
 };
 const UINT16_RANGE = 65_536;
 const FIXED_ONE = 65_536;
+const MAX_CODE_POINT = 0x10_ff_ff;
+const NAME_RECORD_LENGTH = 12;
+const NAME_PLATFORM_WINDOWS = 3;
+const NAME_ENCODING_UNICODE_BMP = 1;
 
 export interface FontAxis {
   max: number;
@@ -31,6 +36,8 @@ export interface FontAxis {
 export interface FontFacts {
   axes: FontAxis[];
   codePoints: Set<number>;
+  /** Name-table strings by name ID (Windows Unicode records), such as 1 for the family. */
+  names: Map<number, string>;
 }
 
 function readBase128(data: Buffer, start: number) {
@@ -104,9 +111,11 @@ function readSegmentSubtable(cmap: Buffer, start: number, into: Set<number>) {
     for (let code = first; code <= last && code < UINT16_RANGE - 1; code += 1) {
       let glyph = (code + delta) % UINT16_RANGE;
       if (rangeOffset !== 0) {
-        glyph = cmap.readUInt16BE(
+        // idDelta applies to a glyph read from the array, but not to 0 (unmapped).
+        const indexed = cmap.readUInt16BE(
           rangeOffsetAt + rangeOffset + (code - first) * 2
         );
+        glyph = indexed === 0 ? 0 : (indexed + delta) % UINT16_RANGE;
       }
       if (glyph !== 0) {
         into.add(code);
@@ -120,9 +129,13 @@ function readGroupSubtable(cmap: Buffer, start: number, into: Set<number>) {
   for (let group = 0; group < groups; group += 1) {
     const at = start + 16 + group * 12;
     const first = cmap.readUInt32BE(at);
-    const last = cmap.readUInt32BE(at + 4);
+    const last = Math.min(cmap.readUInt32BE(at + 4), MAX_CODE_POINT);
+    const startGlyph = cmap.readUInt32BE(at + 8);
     for (let code = first; code <= last; code += 1) {
-      into.add(code);
+      // Glyph 0 is the "missing" glyph, so a group that maps to it covers nothing.
+      if (startGlyph + (code - first) !== 0) {
+        into.add(code);
+      }
     }
   }
 }
@@ -161,6 +174,43 @@ function readAxes(fvar: Buffer | undefined): FontAxis[] {
   return axes;
 }
 
+/** Decodes big-endian UTF-16 without touching the table's bytes. */
+function readUtf16Be(data: Buffer, start: number, length: number): string {
+  let text = "";
+  for (let at = start; at + 1 < start + length; at += 2) {
+    text += String.fromCharCode(data.readUInt16BE(at));
+  }
+  return text;
+}
+
+/** Format 0 name table: Windows Unicode (UTF-16BE) strings, by name ID. */
+function readNames(name: Buffer | undefined): Map<number, string> {
+  const names = new Map<number, string>();
+  if (!name) {
+    return names;
+  }
+  const count = name.readUInt16BE(2);
+  const stringsStart = name.readUInt16BE(4);
+  for (let index = 0; index < count; index += 1) {
+    const at = 6 + index * NAME_RECORD_LENGTH;
+    const platform = name.readUInt16BE(at);
+    const encoding = name.readUInt16BE(at + 2);
+    if (
+      platform !== NAME_PLATFORM_WINDOWS ||
+      encoding !== NAME_ENCODING_UNICODE_BMP
+    ) {
+      continue;
+    }
+    const nameId = name.readUInt16BE(at + 6);
+    const length = name.readUInt16BE(at + 8);
+    const start = stringsStart + name.readUInt16BE(at + 10);
+    if (!names.has(nameId)) {
+      names.set(nameId, readUtf16Be(name, start, length));
+    }
+  }
+  return names;
+}
+
 export function readFontFacts(file: Buffer): FontFacts {
   const tables = readTables(file);
   const cmap = tables.get("cmap");
@@ -170,5 +220,6 @@ export function readFontFacts(file: Buffer): FontFacts {
   return {
     axes: readAxes(tables.get("fvar")),
     codePoints: readCodePoints(cmap),
+    names: readNames(tables.get("name")),
   };
 }

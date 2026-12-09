@@ -5,6 +5,7 @@ address on file, and never for a refused attempt.
 """
 
 import time
+import uuid
 
 import pyotp
 import pytest
@@ -145,9 +146,15 @@ async def test_turning_two_step_on_and_off_sends_notices(
     assert await service.activate_totp(session=db_async, user=user, code=code) is True
     assert await _subjects(db_async, user.email) == [SUBJECTS[CHANGE.TWO_STEP_ON]]
 
-    # Activating again while two-step is already on sends no second "turned on" notice.
+    # Activating again while two-step is already on is refused: it would replace the
+    # recovery codes without the password (ADR-0059 rule 3) and send no notice.
+    hashes = list(user.mfa_recovery_hashes or [])
     later = pyotp.TOTP(secret).at(time.time() + 30)
-    assert await service.activate_totp(session=db_async, user=user, code=later) is True
+    with pytest.raises(AppException) as refused:
+        await service.activate_totp(session=db_async, user=user, code=later)
+    assert refused.value.status_code == 409
+    await db_async.refresh(user)
+    assert list(user.mfa_recovery_hashes or []) == hashes
     assert await _subjects(db_async, user.email) == [SUBJECTS[CHANGE.TWO_STEP_ON]]
 
     await service.disable_totp(session=db_async, user=user)
@@ -310,3 +317,34 @@ async def test_administrator_email_and_password_change_notifies_previous_address
     )
     assert await _subjects(db_async, old) == [SUBJECTS[CHANGE.PASSWORD_CHANGED]]
     assert await _mail_to(db_async, new) == []
+
+
+async def test_activation_uses_sign_in_time_of_a_refreshed_session(
+    db_async: AsyncSession,
+) -> None:
+    from datetime import timedelta
+
+    from src.auth.models import Session as AuthSession
+    from src.auth.totp_enrolment import _fresh_session
+    from src.utils.datetime import utc_now
+
+    user = await make_user(db_async)
+    now = utc_now()
+    refreshed = AuthSession(
+        user_id=user.id,
+        session_token=str(uuid.uuid4()),
+        expires_at=now + timedelta(hours=1),
+        created_at=now,
+        signed_in_at=now - timedelta(minutes=30),
+    )
+    recent = AuthSession(
+        user_id=user.id,
+        session_token=str(uuid.uuid4()),
+        expires_at=now + timedelta(hours=1),
+        created_at=now - timedelta(minutes=30),
+        signed_in_at=now,
+    )
+    db_async.add_all([refreshed, recent])
+    await db_async.commit()
+    assert await _fresh_session(db_async, user, refreshed.id) is None
+    assert await _fresh_session(db_async, user, recent.id) is not None

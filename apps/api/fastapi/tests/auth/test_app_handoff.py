@@ -87,9 +87,6 @@ async def test_join_once_then_handoff_creates_an_app_session(
     secret = await _account_session(db_async)
     state = _state()
 
-    first = await _start(async_client, secret, state)
-    assert first.status_code == 409  # not a member yet: auth shows "Join"
-
     joined = await _start(async_client, secret, state, join=True)
     assert joined.status_code == 200, joined.text
     body = joined.json()

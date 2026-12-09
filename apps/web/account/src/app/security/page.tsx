@@ -54,8 +54,8 @@ function MfaGuidance({ security }: { readonly security: Security }) {
       ) : null}
       {!security.authenticator_storage_ready && (
         <p className="text-destructive text-sm" role="alert">
-          Authenticator setup is awaiting secure storage configuration by the
-          platform operator.
+          Authenticator setup is not available yet. The Barrels team needs to
+          finish setting it up.
         </p>
       )}
     </>
@@ -118,27 +118,18 @@ export default async function SecurityPage({
             </SettingsRow>
             <SettingsRow
               action={
-                security.password_changed_at ? (
-                  <Link className={outlineLink} href="/security/password">
-                    Change
-                  </Link>
-                ) : (
-                  <a
-                    className={outlineLink}
-                    href={authPageUrl("/verify-email")}
-                  >
-                    Add a password
-                  </a>
-                )
+                <Link className={outlineLink} href="/security/password">
+                  {security.has_password ? "Change" : "Add a password"}
+                </Link>
               }
               description={
-                security.password_changed_at
+                security.has_password
                   ? "Sign in with your email and this password."
-                  : "Not set. Add one to sign in without a code. We email a link to set it."
+                  : "Not set. Add one to sign in without a code."
               }
               title="Password"
             >
-              {security.password_changed_at ? (
+              {security.has_password ? (
                 <StatusBadge tone="on">Set</StatusBadge>
               ) : (
                 <StatusBadge tone="off">Not set</StatusBadge>

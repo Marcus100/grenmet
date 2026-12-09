@@ -17,11 +17,11 @@ This IS the auth app — it does not delegate to itself. It integrates directly 
 src/app/
   page.tsx                        ← "Sign in or create an account": email, Continue, Google; `?method=password` (or a reauth step) shows the password form. A signed-in visitor with no `returnTo` is sent to the account home (ADR-0057, #2272); with a `returnTo` they go there
   signup/page.tsx                 ← redirects to `/`, keeping `app` and `returnTo`
-  forgot-password/page.tsx
-  reset-password/page.tsx
+  forgot-password/page.tsx        ← keeps `returnTo` in a cookie (`lib/reset-return.ts`)
+  reset-password/page.tsx         ← one password field; signs in after reset (#3085)
   code/page.tsx                   ← sign in with an emailed one-time code (account session)
   superuser-invite/page.tsx       ← accept a Barrels superuser invitation: token read from the #fragment in the browser, POST body only, no-referrer (ADR-0059)
-  continue/page.tsx               ← single sign-on into another app (ADR-0017): hand off, "Join <app>?", or "no access"; an instant-join app is joined without the question only with the mark a code sign-in for that app leaves (`lib/join-intent.ts`), never on the GET alone
+  continue/page.tsx               ← single sign-on into another app (ADR-0017): hand off, staff access request, or "no access"; no "Join <app>?" for self-service apps (#3081)
   password/route.ts, security/route.ts, sessions/route.ts, access/route.ts, apps/route.ts, rewards/route.ts, tickets/route.ts, organisations/route.ts, organisations/accept/route.ts, organisations/[organisationId]/rewards/route.ts, organisations/[organisationId]/rewards/venues/[venueId]/code/route.ts  ← moved to the account app (ADR-0057, #2272): each answers 308 to `accountPageUrl()` (`src/lib/account-links.ts`, the only way auth builds a link to them; a fixed path list, with organisation and venue ids checked by `isOrganisationPathId` first, else 404), keeping the query string (the emailed invitation `?token=` still works). Without a known account host, or while account sign-in is not configured (`ACCOUNT_SSO_ENABLED`, `accountSsoEnabled()` in `account-links.ts`; the deploy compose sets it only when the account secret is set, auth never reads the secret, #2307), they answer 503 with no redirect, and the signed-in home keeps the visitor on auth. The account pages live in `apps/web/account`.
   api/email/render/route.ts       ← internal endpoint: FastAPI calls this to render email templates
   api/health/route.ts

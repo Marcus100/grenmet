@@ -5,7 +5,7 @@ import { requireSessionDetails } from "@/lib/session";
 import { loadSecurity } from "../actions";
 import { SessionsList } from "./sessions-list";
 
-export const metadata: Metadata = { title: "Sessions — Barrels" };
+export const metadata: Metadata = { title: "Your devices — Barrels" };
 export const dynamic = "force-dynamic";
 
 export default async function SessionsPage() {
@@ -17,7 +17,7 @@ export default async function SessionsPage() {
       current="security"
       description="Devices and apps signed in to your account. Sign out any you don't recognise."
       securitySection="sessions"
-      title="Sessions"
+      title="Your devices"
     >
       {security ? (
         <SessionsList
@@ -26,7 +26,7 @@ export default async function SessionsPage() {
         />
       ) : (
         <p className="text-destructive text-sm" role="alert">
-          Sessions could not be loaded. Refresh to try again.
+          Your devices could not be loaded. Refresh to try again.
         </p>
       )}
 

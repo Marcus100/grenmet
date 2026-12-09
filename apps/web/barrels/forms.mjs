@@ -18,13 +18,16 @@ import {
   statusPageText,
   withToken,
 } from "./form-logic.mjs";
+import { API_ORIGIN as BUILD_API_ORIGIN } from "./api-config.mjs";
 import { TURNSTILE_SITE_KEY } from "./turnstile-config.mjs";
 
-// Production API. Local preview talks to a locally running FastAPI.
+// The build chooses the API (api-origin.mjs): production only for the main
+// branch, staging for every preview. A local preview talks to a locally running
+// FastAPI, never production (#2183).
 const API_ORIGIN =
   location.hostname === "localhost" || location.hostname === "127.0.0.1"
     ? "http://localhost:8000"
-    : "https://api.barrels.gd";
+    : BUILD_API_ORIGIN;
 // The site key names the barrels public site (organisation-owned, accepts contact).
 // The site comes from the path, so the body carries no site field.
 const CONTACT_URL = `${API_ORIGIN}/api/v1/contact/public/barrels/messages`;
