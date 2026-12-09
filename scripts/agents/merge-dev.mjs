@@ -106,9 +106,33 @@ function reportHeads(multi, branchAdded) {
   }
 }
 
-function resolveGenerated(root, base, unmerged, runner) {
+const MARKER = /^(<{7}|>{7})( |$)/mu;
+
+// Refuse to commit staged content that still has conflict markers.
+function stagedConflictProblem(root) {
+  const check = git(root, ["diff", "--cached", "--check"]);
+  if (check.status !== 0)
+    return `staged content fails git diff --cached --check: ${check.out}`;
+  const staged = git(root, [
+    "diff",
+    "--cached",
+    "--name-only",
+    "--diff-filter=AM",
+  ])
+    .out.split("\n")
+    .filter(Boolean);
+  for (const file of staged) {
+    const path = join(root, file);
+    if (existsSync(path) && MARKER.test(readFileSync(path, "utf8"))) {
+      return `conflict markers remain in staged file ${file}`;
+    }
+  }
+  return null;
+}
+
+function resolveGenerated(root, ref, unmerged, runner) {
   for (const file of unmerged) {
-    const onDev = git(root, ["cat-file", "-e", `${base}:${file}`]).status === 0;
+    const onDev = git(root, ["cat-file", "-e", `${ref}:${file}`]).status === 0;
     const r = onDev
       ? git(root, ["checkout", "--theirs", "--", file])
       : git(root, ["rm", "-q", "--", file]);
@@ -126,6 +150,8 @@ function resolveGenerated(root, base, unmerged, runner) {
   );
   const add = git(root, ["add", "-A", "--", ...new Set(paths)]);
   if (add.status !== 0) return `merge-dev: git add failed: ${add.out}`;
+  const bad = stagedConflictProblem(root);
+  if (bad) return `merge-dev: merge left in progress, ${bad}`;
   const commit = git(root, ["commit", "--no-edit"]);
   if (commit.status !== 0) return `merge-dev: commit failed: ${commit.out}`;
   return null;
@@ -137,25 +163,30 @@ export function mergeDev({
   fetch = true,
   runner = defaultRunner,
 } = {}) {
-  const root = resolve(cwd);
-  if (fetch) {
+  const top = git(resolve(cwd), ["rev-parse", "--show-toplevel"]);
+  if (top.status !== 0)
+    return { code: 1, message: "merge-dev: not inside a git repository" };
+  const root = top.out;
+  // A merge already in progress is resumed against its own MERGE_HEAD: no new
+  // fetch (origin/dev may have moved) and no second merge.
+  const mergeHead = git(root, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]);
+  const resuming = mergeHead.status === 0;
+  const ref = resuming ? mergeHead.out : base;
+  if (fetch && !resuming) {
     const [remote, ...branch] = base.split("/");
     const f = git(root, ["fetch", "-q", remote, branch.join("/")]);
     if (f.status !== 0)
       return { code: 1, message: "merge-dev: git fetch failed" };
   }
   const preHead = git(root, ["rev-parse", "HEAD"]).out;
-  const merge = git(root, ["merge", "--no-edit", base]);
+  const merge = resuming
+    ? { out: "", status: 1 }
+    : git(root, ["merge", "--no-edit", base]);
   const unmerged = git(root, ["diff", "--name-only", "--diff-filter=U"])
     .out.split("\n")
     .filter(Boolean);
   const branchAdded = new Set(
-    git(root, [
-      "diff",
-      "--name-only",
-      "--diff-filter=A",
-      `${base}...${preHead}`,
-    ])
+    git(root, ["diff", "--name-only", "--diff-filter=A", `${ref}...${preHead}`])
       .out.split("\n")
       .filter(Boolean)
   );
@@ -172,7 +203,7 @@ export function mergeDev({
     }
     return { code: 0, message: `merge-dev: merged ${base}, no conflicts` };
   }
-  if (unmerged.length === 0) {
+  if (unmerged.length === 0 && !resuming) {
     return {
       code: 1,
       message: `merge-dev: git merge failed without conflicts: ${merge.out}`,
@@ -193,7 +224,7 @@ export function mergeDev({
       message: "merge-dev: merge left in progress, Alembic has two heads",
     };
   }
-  const failure = resolveGenerated(root, base, unmerged, runner);
+  const failure = resolveGenerated(root, ref, unmerged, runner);
   if (failure) return { code: 1, message: failure };
   return {
     code: 0,

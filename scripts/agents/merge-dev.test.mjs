@@ -24,6 +24,7 @@ const RE_TWO_HEADS = /two heads/u;
 const RE_IDS = /rev_dev and rev_task|rev_task and rev_dev/u;
 const RE_PARENT_KEPT = /down_revision = "rev_a"/u;
 const RE_HAND = /hand-written conflicts in: src\/app\.txt/u;
+const RE_MARKERS = /conflict marker|--check/u;
 const RE_REPARENT = /Re-parent .*b_task\.py/u;
 const HAND = "src/app.txt";
 const VERSIONS = "apps/api/fastapi/alembic/versions";
@@ -198,4 +199,59 @@ test("two Alembic heads are reported, not edited", (t) => {
     readFileSync(join(work, VERSIONS, "b_task.py"), "utf8"),
     RE_PARENT_KEPT
   );
+});
+
+function mixedConflict(t) {
+  const { other, work } = fixture(t);
+  write(other, ROUTES, "routes dev\n");
+  write(other, HAND, "dev line\n");
+  commitAll(other, "dev");
+  pushDev(other);
+  write(work, ROUTES, "routes task\n");
+  write(work, HAND, "task line\n");
+  commitAll(work, "task");
+  assert.equal(mergeDev({ cwd: work, runner: () => 0 }).code, 1);
+  return { other, work };
+}
+
+test("a re-run refuses staged conflict markers", (t) => {
+  const { work } = mixedConflict(t);
+  git(work, "add", HAND); // staged with markers still inside
+  const calls = [];
+  const r = mergeDev({ cwd: work, runner: stubRunner(calls) });
+  assert.equal(r.code, 1);
+  assert.match(r.message, RE_MARKERS);
+  assert.ok(existsSync(join(work, ".git", "MERGE_HEAD")));
+});
+
+test("a re-run resumes against MERGE_HEAD without fetching again", (t) => {
+  const { other, work } = mixedConflict(t);
+  write(other, "newer.txt", "newer\n");
+  commitAll(other, "dev moved on");
+  pushDev(other);
+  write(work, HAND, "resolved\n");
+  git(work, "add", HAND);
+  const r = mergeDev({ cwd: work, runner: stubRunner([]) });
+  assert.equal(r.code, 0, r.message);
+  assert.ok(!existsSync(join(work, "newer.txt")));
+  assert.equal(git(work, "status", "--porcelain"), "");
+});
+
+test("running from a subdirectory still scans every Alembic head", (t) => {
+  const { other, work } = fixture(t);
+  write(other, `${VERSIONS}/b_dev.py`, migration("rev_dev", "rev_a"));
+  commitAll(other, "dev migration");
+  pushDev(other);
+  write(work, `${VERSIONS}/b_task.py`, migration("rev_task", "rev_a"));
+  commitAll(work, "task migration");
+  const original = console.error;
+  console.error = () => undefined;
+  let r;
+  try {
+    r = mergeDev({ cwd: join(work, "docs"), runner: () => 0 });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(r.code, 1);
+  assert.match(r.message, RE_TWO_HEADS);
 });
