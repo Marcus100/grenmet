@@ -241,12 +241,25 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   out. The first passkey on a privileged account follows the first-authenticator
   rules of ADR-0059 (`totp_enrolment`, #952): an emailed code (a Google-only or
   password-only session is not enough), the person's other sessions ended, and
-  an alert to the owner. A staff member whose only second factor was a lost passkey recovers with
+  an alert to the owner. Enrolling the first passkey also issues the recovery
+  codes, exactly as enrolling TOTP does today, so a passkey-only privileged
+  account is never left without them. The recovery-code paths in
+  `account_security.py` must therefore stop requiring TOTP: generation is tied
+  to "has a second factor" (a passkey or TOTP), and redemption works for a
+  passkey-only account (slice #3095). The administrator reset in
+  `docs/operations/privileged-mfa.md` is not built yet; until it is, recovery
+  codes are the only recovery path, which is why the first passkey must issue
+  them. A staff member whose only second factor was a lost passkey recovers with
   a recovery code, or an administrator reset that writes an audit entry; the
   email code alone never restores a privileged session.
 - **Removing a passkey takes back what it granted.** The session records
-  the credential that verified it (`session.mfa_credential_id`), so "sessions it
-  verified" is exact: those sessions lose their two-step and step-up stamps
+  the credential that verified each stamp: `session.mfa_credential_id` for
+  the two-step stamp and `session.step_up_credential_id` for the step-up stamp
+  (written when the request is redeemed, from the credential the ceremony
+  used), so "sessions it verified" is exact even when two passkeys supplied the
+  two stamps. Removing a passkey clears every stamp whose credential column
+  names it, and a session where either column names it loses both stamps.
+  Those sessions lose their two-step and step-up stamps
   (as `disable_totp` clears `mfa_verified_at`), including
   `mfa_method="passkey"`. Passkeys join
   `app_service.revoke_access_material` and `_retire_unverified_password`
@@ -288,7 +301,15 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
 - Behind a feature flag `passkeys` (`feature_flags` module, ADR-0020), off by
   default; with the flag off the routes answer 404 and the screens do not
   show. Staging first, then production for staff accounts, then everyone,
-  each step on the owner's say-so. Success measure for the flag: share of
+  each step on the owner's say-so. The anonymous sign-in routes cannot know the
+  account before the assertion is verified, and the subjectless `require_flag`
+  gate only supports everyone and environment audiences. So the staff pilot has
+  two parts: the routes open when the flag is on for the environment, and after
+  the assertion verifies the API evaluates the flag for the resolved user
+  (subject-based, staff audience). A user outside the audience gets the same
+  generic sign-in failure as a bad assertion, with no session and no hint that
+  passkeys exist. Registration, which has a session, uses the subject check
+  directly. Success measure for the flag: share of
   passkey sign-ins that succeed first try, and the number of support cases.
 - Slices ship in the order below; no slice turns the flag on.
 
