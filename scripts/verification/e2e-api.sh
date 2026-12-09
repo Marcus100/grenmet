@@ -7,7 +7,8 @@
 #
 # `prepare` runs the same prestart script the API container runs (migrations,
 # the sign-in catalogue, the first superuser) and then the Babydoll bookings
-# seed, so the journeys use the repository's own seed data and nothing else.
+# seed and the two HR accounts (scripts/seed_e2e_hr.py), so the journeys use the
+# repository's own seed data and nothing else.
 # Values already in the environment win. The defaults are placeholders for a
 # local database, never real credentials, and this script writes no env file.
 set -euo pipefail
@@ -24,12 +25,15 @@ set -euo pipefail
 : "${POSTGRES_DB:=app}"
 : "${REDIS_URL:=redis://127.0.0.1:6379/0}"
 : "${EMAILS_FROM_EMAIL:=test@example.com}"
-: "${SMTP_HOST:=smtp.example.invalid}"
+: "${SMTP_HOST:=127.0.0.1}"
+# The mail catcher (Mailpit) the journeys read codes from; it does not use TLS.
+: "${SMTP_PORT:=1025}"
+: "${SMTP_TLS:=false}"
 # The manage link in the seeded profile points at the bookings app under test.
 : "${BOOKINGS_APP_URL:=http://localhost:3015}"
 export PROJECT_NAME ENVIRONMENT SECRET_KEY FIRST_SUPERUSER FIRST_SUPERUSER_PASSWORD \
   POSTGRES_SERVER POSTGRES_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
-  REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST BOOKINGS_APP_URL
+  REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST SMTP_PORT SMTP_TLS BOOKINGS_APP_URL
 
 # `prepare` migrates and creates a superuser with a known placeholder password, so
 # it only ever runs against a database on this machine.
@@ -45,13 +49,49 @@ if [[ "$ENVIRONMENT" != local ]]; then
   exit 2
 fi
 
+# Email goes only to a catcher on this machine: Resend is never used here (a
+# placeholder key some web apps need at build time must not reach the API) and
+# no other SMTP host is accepted, so no mail leaves the runner.
+unset RESEND_API_KEY
+# The settings are not case-sensitive: a lowercase or mixed-case variable would
+# load a key too. Refuse without printing the value. No pipeline: under
+# pipefail `env | grep -q` can fail open when env gets SIGPIPE.
+resend_key_set=0
+while IFS= read -r name; do
+  if [[ ${name,,} == resend_api_key && -n ${!name-} ]]; then
+    resend_key_set=1
+  fi
+done < <(compgen -e)
+if ((resend_key_set)); then
+  echo "e2e-api.sh: a RESEND_API_KEY variable (in some letter case) is set in the environment, so the journeys could send real email. Unset it and run again." >&2
+  exit 2
+fi
+case "$SMTP_HOST" in
+  127.0.0.1 | localhost | ::1) ;;
+  *)
+    echo "e2e-api.sh: refusing SMTP_HOST='$SMTP_HOST'; only a local mail catcher (127.0.0.1, localhost) is allowed." >&2
+    exit 2
+    ;;
+esac
+
 cd "$(dirname "$0")/../../apps/api/fastapi"
+
+# The API also reads RESEND_API_KEY from .env.local (src/email_config.py), and an
+# empty value is ignored there, so unsetting it above is not enough: with a key
+# in that file the journeys would send real email through Resend (any letter case). Refuse instead.
+# Only the key name is searched; the value is never printed.
+if [[ -f .env.local ]] && grep -Eiq "^[[:space:]]*(export[[:space:]]+)?RESEND_API_KEY[[:space:]]*=[[:space:]]*[\"']?[^[:space:]\"'#]" .env.local; then
+  echo "e2e-api.sh: apps/api/fastapi/.env.local sets RESEND_API_KEY, so the journeys would send real email. Move that file aside (or remove the line) and run again with a clean env file." >&2
+  exit 2
+fi
 run=(uv run --frozen --package fast-back)
 
 case "${1:-}" in
   prepare)
     "${run[@]}" bash scripts/prestart.sh
     "${run[@]}" python -m src.bookings.seed
+    # The employee and approver of the HR request journey (apps/web/gaa-admin/e2e).
+    "${run[@]}" python scripts/seed_e2e_hr.py
     ;;
   serve)
     exec "${run[@]}" uvicorn src.main:app --host 127.0.0.1 --port "${E2E_API_PORT:-8000}"

@@ -12066,6 +12066,19 @@ export type {
 export type { TicketingGateAnalytics } from "./TicketingGateAnalytics.js";
 export type { TicketingGateCount } from "./TicketingGateCount.js";
 export type { TicketingGatePhone } from "./TicketingGatePhone.js";
+export type {
+  TicketingGetOrgScansExportHeaders,
+  TicketingGetOrgScansExportOptions,
+  TicketingGetOrgScansExportPath,
+  TicketingGetOrgScansExportResponse,
+  TicketingGetOrgScansExportResponses,
+  TicketingGetOrgScansExportStatus200,
+  TicketingGetOrgScansExportStatus400,
+  TicketingGetOrgScansExportStatus401,
+  TicketingGetOrgScansExportStatus403,
+  TicketingGetOrgScansExportStatus404,
+  TicketingGetOrgScansExportStatus422,
+} from "./TicketingGetOrgScansExport.js";
 export type { TicketingImportIssue } from "./TicketingImportIssue.js";
 export type {
   TicketingImportOrgTicketsBody,
@@ -12289,6 +12302,22 @@ export type { TicketingRefusalCount } from "./TicketingRefusalCount.js";
 export type { TicketingRefusalCountPropertiesReasonEnum } from "./TicketingRefusalCountPropertiesReasonEnum.js";
 export { ticketingRefusalCountPropertiesReasonEnum } from "./TicketingRefusalCountPropertiesReasonEnum.js";
 export type {
+  TicketingRequestOrgScansExportHeaders,
+  TicketingRequestOrgScansExportOptions,
+  TicketingRequestOrgScansExportPath,
+  TicketingRequestOrgScansExportResponse,
+  TicketingRequestOrgScansExportResponses,
+  TicketingRequestOrgScansExportStatus202,
+  TicketingRequestOrgScansExportStatus400,
+  TicketingRequestOrgScansExportStatus401,
+  TicketingRequestOrgScansExportStatus403,
+  TicketingRequestOrgScansExportStatus404,
+  TicketingRequestOrgScansExportStatus413,
+  TicketingRequestOrgScansExportStatus422,
+  TicketingRequestOrgScansExportStatus429,
+  TicketingRequestOrgScansExportStatus503,
+} from "./TicketingRequestOrgScansExport.js";
+export type {
   TicketingRevokeOrgPairingHeaders,
   TicketingRevokeOrgPairingOptions,
   TicketingRevokeOrgPairingPath,
@@ -12312,6 +12341,11 @@ export type {
   TicketingRevokePairingStatus404,
   TicketingRevokePairingStatus422,
 } from "./TicketingRevokePairing.js";
+export type { TicketingScanExportFailure } from "./TicketingScanExportFailure.js";
+export { ticketingScanExportFailure } from "./TicketingScanExportFailure.js";
+export type { TicketingScanExportPublic } from "./TicketingScanExportPublic.js";
+export type { TicketingScanExportStatus } from "./TicketingScanExportStatus.js";
+export { ticketingScanExportStatus } from "./TicketingScanExportStatus.js";
 export type { TicketingScanItem } from "./TicketingScanItem.js";
 export type { TicketingScanOutcome } from "./TicketingScanOutcome.js";
 export { ticketingScanOutcome } from "./TicketingScanOutcome.js";

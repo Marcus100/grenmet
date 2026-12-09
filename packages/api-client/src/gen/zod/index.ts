@@ -12102,6 +12102,21 @@ export {
 export { ticketingGateAnalyticsSchema } from "./ticketingGateAnalyticsSchema.js";
 export { ticketingGateCountSchema } from "./ticketingGateCountSchema.js";
 export { ticketingGatePhoneSchema } from "./ticketingGatePhoneSchema.js";
+export {
+  ticketingGetOrgScansExportErrorSchema,
+  ticketingGetOrgScansExportHeadersSchema,
+  ticketingGetOrgScansExportHeaderXBarrelsOrganisationSchema,
+  ticketingGetOrgScansExportPathEventIdSchema,
+  ticketingGetOrgScansExportPathExportIdSchema,
+  ticketingGetOrgScansExportPathSchema,
+  ticketingGetOrgScansExportResponseSchema,
+  ticketingGetOrgScansExportStatus200Schema,
+  ticketingGetOrgScansExportStatus400Schema,
+  ticketingGetOrgScansExportStatus401Schema,
+  ticketingGetOrgScansExportStatus403Schema,
+  ticketingGetOrgScansExportStatus404Schema,
+  ticketingGetOrgScansExportStatus422Schema,
+} from "./ticketingGetOrgScansExportSchema.js";
 export { ticketingImportIssueSchema } from "./ticketingImportIssueSchema.js";
 export {
   ticketingImportOrgTicketsBodySchema,
@@ -12344,6 +12359,23 @@ export {
 export { ticketingRefusalCountPropertiesReasonEnumSchema } from "./ticketingRefusalCountPropertiesReasonEnumSchema.js";
 export { ticketingRefusalCountSchema } from "./ticketingRefusalCountSchema.js";
 export {
+  ticketingRequestOrgScansExportErrorSchema,
+  ticketingRequestOrgScansExportHeadersSchema,
+  ticketingRequestOrgScansExportHeaderXBarrelsOrganisationSchema,
+  ticketingRequestOrgScansExportPathEventIdSchema,
+  ticketingRequestOrgScansExportPathSchema,
+  ticketingRequestOrgScansExportResponseSchema,
+  ticketingRequestOrgScansExportStatus202Schema,
+  ticketingRequestOrgScansExportStatus400Schema,
+  ticketingRequestOrgScansExportStatus401Schema,
+  ticketingRequestOrgScansExportStatus403Schema,
+  ticketingRequestOrgScansExportStatus404Schema,
+  ticketingRequestOrgScansExportStatus413Schema,
+  ticketingRequestOrgScansExportStatus422Schema,
+  ticketingRequestOrgScansExportStatus429Schema,
+  ticketingRequestOrgScansExportStatus503Schema,
+} from "./ticketingRequestOrgScansExportSchema.js";
+export {
   ticketingRevokeOrgPairingErrorSchema,
   ticketingRevokeOrgPairingHeadersSchema,
   ticketingRevokeOrgPairingHeaderXBarrelsOrganisationSchema,
@@ -12368,6 +12400,9 @@ export {
   ticketingRevokePairingStatus404Schema,
   ticketingRevokePairingStatus422Schema,
 } from "./ticketingRevokePairingSchema.js";
+export { ticketingScanExportFailureSchema } from "./ticketingScanExportFailureSchema.js";
+export { ticketingScanExportPublicSchema } from "./ticketingScanExportPublicSchema.js";
+export { ticketingScanExportStatusSchema } from "./ticketingScanExportStatusSchema.js";
 export { ticketingScanItemSchema } from "./ticketingScanItemSchema.js";
 export { ticketingScanOutcomeSchema } from "./ticketingScanOutcomeSchema.js";
 export { ticketingScanPageSchema } from "./ticketingScanPageSchema.js";

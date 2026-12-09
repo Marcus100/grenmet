@@ -86,13 +86,18 @@ jobs:
       ENVIRONMENT: local
       PROJECT_NAME: Barrels Grenada (browser journeys)
       EMAILS_FROM_EMAIL: test@example.com
-      SMTP_HOST: smtp.example.invalid
+      # The mail catcher service below; scripts/verification/e2e-api.sh unsets
+      # RESEND_API_KEY for the API, so no email leaves the runner.
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: 1025
+      SMTP_TLS: "false"
+      MAILPIT_URL: http://127.0.0.1:8025
       # Manage links in the seeded booking profile point at the app under test.
       BOOKINGS_APP_URL: http://localhost:3015
       # Playwright serves each app's production build instead of `pnpm dev`.
       E2E_WEB_SERVER: start
       # gaa-admin's env module requires a value; the same placeholder its
-      # Dockerfile builds with. No email is sent by these journeys.
+      # Dockerfile builds with. Only the web apps see it: the API never does.
       RESEND_API_KEY: build-only-placeholder
       # No Turnstile site key: the booking form shows no widget. No Stripe key:
       # nothing is paid online. The web apps use their env modules' defaults
@@ -113,6 +118,19 @@ jobs:
           --health-retries 5
         ports:
           - 5432:5432
+      mailpit:
+        # The mail catcher: tests read the emailed codes from its API (#3066).
+        # Same pinned image as infra/docker/docker-compose.yml (mirrored). CI and
+        # the local test stack only; staging and production have none.
+        image: ghcr.io/marcus100/base/axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+        options: >-
+          --health-cmd "/mailpit readyz"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 1025:1025
+          - 8025:8025
 
     steps:
       - name: Checkout code
@@ -168,6 +186,15 @@ jobs:
         # The API container's own prestart script (migrations, sign-in
         # catalogue, first superuser), then the Babydoll bookings seed.
         run: bash scripts/verification/e2e-api.sh prepare
+
+      - name: Mail catcher is ready
+        run: |
+          for attempt in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8025/api/v1/info >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          echo "The mail catcher did not answer on :8025" >&2
+          exit 1
 
       - name: Start the API
         run: |

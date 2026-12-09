@@ -1,5 +1,5 @@
 import type { TicketingEventAnalytics } from "@barrelsgd/api-client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { downloadScanList } from "@/organiser/analytics-api";
 import {
   count,
@@ -7,9 +7,14 @@ import {
   scanListFileName,
   timeOf,
 } from "@/organiser/analytics-format";
-import { type Problem, problemMessage } from "@/organiser/errors";
+import { type Outcome, type Problem, problemMessage } from "@/organiser/errors";
 import { isEventClosed } from "@/organiser/event-state";
 import { formatMoment } from "@/organiser/format";
+import {
+  buildScanExport,
+  exportProgressText,
+  usesBackgroundExport,
+} from "@/organiser/scan-export";
 import type { OrganiserSession } from "@/organiser/session";
 import { ALERT, BUTTON_SECONDARY } from "@/organiser/styles";
 
@@ -17,6 +22,8 @@ interface ReportPanelProps {
   readonly analytics: TicketingEventAnalytics;
   readonly onAnnounce: (text: string) => void;
   readonly organisationId: string;
+  /** Gap between reads of a background export. Tests pass a short one. */
+  readonly pollMs?: number;
   readonly session: OrganiserSession;
 }
 
@@ -37,15 +44,38 @@ function saveText(text: string, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }
 
+/**
+ * Opens a link the server made for a file. The link itself says to download it, so
+ * no page is loaded and nothing is fetched here.
+ */
+function saveLink(url: string, fileName: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
 /** The after-event report: totals, who did not come, the busiest times, each gate's share. */
 export function ReportPanel({
   analytics,
   session,
   organisationId,
   onAnnounce,
+  pollMs,
 }: ReportPanelProps) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const closed = isEventClosed(
     analytics.event,
     new Date(analytics.generated_at)
@@ -53,20 +83,67 @@ export function ReportPanel({
   const busiest = analytics.busiest_15_minutes;
   const withShare = analytics.gates.filter((gate) => gate.admitted > 0);
 
+  const fileName = scanListFileName(analytics.event.event_date);
+
+  /** Leaves the busy state, unless the screen has gone (then nothing is set). */
+  const finish = (next: Problem | null) => {
+    if (!alive.current) {
+      return;
+    }
+    setBusy(false);
+    setNotice(null);
+    setProgress(null);
+    setProblem(next);
+  };
+
+  /** Builds the list on the server, then opens its link. */
+  const saveInBackground = async () => {
+    const built: Outcome<string> = await buildScanExport(
+      session,
+      organisationId,
+      analytics.event.id,
+      {
+        active: () => alive.current,
+        onProgress: (next) => setProgress(exportProgressText(next)),
+        pollMs,
+      }
+    );
+    if (!built.ok) {
+      finish(built.problem);
+      return;
+    }
+    saveLink(built.value, fileName);
+    finish(null);
+    onAnnounce("The scan list is ready and downloading to this device.");
+  };
+
   const download = async () => {
     setBusy(true);
     setProblem(null);
-    const outcome = await downloadScanList(
+    if (usesBackgroundExport(analytics)) {
+      await saveInBackground();
+      return;
+    }
+    // A small event downloads in one request, as before. If that request stalls
+    // (the server counts first, then sends), the list is built in the background.
+    const streamed = await downloadScanList(
       session,
       organisationId,
       analytics.event.id
     );
-    setBusy(false);
-    if (!outcome.ok) {
-      setProblem(outcome.problem);
+    if (!streamed.ok && streamed.problem.kind === "download-too-slow") {
+      setNotice(
+        "The list was too slow to download here, so the server is building it in the background."
+      );
+      await saveInBackground();
       return;
     }
-    saveText(outcome.value, scanListFileName(analytics.event.event_date));
+    if (!streamed.ok) {
+      finish(streamed.problem);
+      return;
+    }
+    saveText(streamed.value, fileName);
+    finish(null);
     onAnnounce("The scan list was saved to this device.");
   };
 
@@ -174,6 +251,14 @@ export function ReportPanel({
         >
           {busy ? "Preparing the scan list…" : "Save the scan list"}
         </button>
+        {notice || progress ? (
+          <div aria-live="polite" className="flex flex-col gap-1">
+            {notice ? <p className="text-px-muted text-sm">{notice}</p> : null}
+            {progress ? (
+              <p className="text-px-muted text-sm">{progress}</p>
+            ) : null}
+          </div>
+        ) : null}
         {problem ? (
           <p className={ALERT} role="alert">
             {problemMessage(problem)}
