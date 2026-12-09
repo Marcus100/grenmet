@@ -20,6 +20,23 @@ const IMPORTS = [
   'import { captureException } from "@sentry/nextjs";',
 ];
 
+// Events runs on Cloudflare Workers (ADR-0073), where the isolate may stop once
+// the response is sent. Its wiring also asks the platform to flush Sentry
+// (src/lib/flush-sentry.ts). Any other app must use the plain wiring.
+const WORKERS_APPS = new Map([
+  [
+    "events",
+    {
+      imports: [
+        'import { flushSentryAfterResponse } from "@/lib/flush-sentry";',
+      ],
+      wiring:
+        "export const reportError = createReportError((error, context) => {",
+      codeLines: 8,
+    },
+  ],
+]);
+
 const apps = readdirSync(WEB, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
@@ -39,15 +56,19 @@ test("apps with a report-error file are the Sentry-instrumented ones", () => {
 test("each app's report-error.ts only wires captureException into the factory", () => {
   for (const app of apps) {
     const source = readFileSync(join(WEB, app, FILE), "utf8");
-    for (const line of [...IMPORTS, WIRING])
+    const variant = WORKERS_APPS.get(app);
+    const required = variant
+      ? [...IMPORTS, ...variant.imports, variant.wiring]
+      : [...IMPORTS, WIRING];
+    for (const line of required)
       assert.ok(source.includes(line), `${app}: missing \`${line}\``);
     const code = source
       .split("\n")
       .filter((line) => line.trim() && !COMMENT_LINE.test(line));
     assert.equal(
       code.length,
-      3,
-      `${app}: report-error.ts must stay a 3-line wiring file`
+      variant ? variant.codeLines : 3,
+      `${app}: report-error.ts must stay a ${variant ? variant.codeLines : 3}-line wiring file`
     );
   }
 });
