@@ -32,9 +32,9 @@ import {
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { requiredContextsFrom } from "./pr-queue.mjs";
 import { securityReviewsFor } from "./review-lines.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 export const REPO = GRENMET_REPO;
 export const EXIT_FAIL = 1;
@@ -640,13 +640,16 @@ export function checkHighRisk(data) {
     const family = reviewerFamily(record.reviewer);
     return author !== null && family !== null && family !== author;
   });
-  const details = [
-    crossFamily.length === 0
-      ? "INFO no cross-family review; it is advisory and never gates the merge"
-      : crossFamily.every((record) => cleanVerdict(record.verdict, record.head))
-        ? "INFO cross-family review is advisory and came back clean"
-        : "INFO cross-family review is advisory and has findings: read them, they do not gate the merge",
-  ];
+  let advisoryNote =
+    "INFO cross-family review is advisory and has findings: read them, they do not gate the merge";
+  if (crossFamily.length === 0)
+    advisoryNote =
+      "INFO no cross-family review; it is advisory and never gates the merge";
+  else if (
+    crossFamily.every((record) => cleanVerdict(record.verdict, record.head))
+  )
+    advisoryNote = "INFO cross-family review is advisory and came back clean";
+  const details = [advisoryNote];
   if (security)
     return result(
       "high-risk",
@@ -923,6 +926,50 @@ function coderabbitFindings(data) {
  * each new head "skipped / Review paused" until someone asks for a review.
  */
 export function coderabbitState(data) {
+  const state = coderabbitCheckState(data);
+  if (
+    (state.state === "skipped" || state.state === "none") &&
+    summaryNamesHead(data)
+  )
+    return { state: "done", title: state.title };
+  return state;
+}
+
+// CodeRabbit's summary comment, edited in place after each review, ends with
+// "Reviewing files that changed from the base of the PR and between <a> and
+// <b>." where <b> is the last head it reviewed. A later manual command it
+// answers with "No files to review" (already reviewed) must not undo that.
+const SUMMARY_RANGE =
+  /Reviewing files that changed from the base of the PR and between [0-9a-f]{7,40} and ([0-9a-f]{7,40})\b/gu;
+
+/** Does CodeRabbit's latest summary name the head as the end of its range? */
+function summaryNamesHead(data) {
+  const ends = [];
+  for (const comment of data.issueComments) {
+    if (comment.user?.login !== CODERABBIT) continue;
+    for (const match of (comment.body ?? "").matchAll(SUMMARY_RANGE))
+      ends.push({
+        at: comment.updated_at ?? comment.created_at ?? "",
+        end: match[1],
+      });
+  }
+  if (ends.length === 0) return false;
+  ends.sort((a, b) => a.at.localeCompare(b.at));
+  const { end } = ends.at(-1);
+  return end.length >= 7 && data.head.startsWith(end);
+}
+
+const NO_FILES = /No files to review/iu;
+
+/** Has CodeRabbit answered a manual command with "No files to review"? */
+function saidNoFiles(data) {
+  return data.issueComments.some(
+    (comment) =>
+      comment.user?.login === CODERABBIT && NO_FILES.test(comment.body ?? "")
+  );
+}
+
+function coderabbitCheckState(data) {
   if (
     data.reviews.some(
       (review) =>
@@ -995,7 +1042,9 @@ export function checkCodeRabbit(data) {
   const config = coderabbitSetting(data.config?.coderabbit);
   const { state, title } = coderabbitState(data);
   const advisory = config === "advisory";
-  const ask = `comment "@coderabbitai review" on the PR, wait about a minute, then run the gate again; if CodeRabbit is unavailable the owner can set "coderabbit": "off" in scripts/agents/review-gate.json`;
+  const ask = saidNoFiles(data)
+    ? `CodeRabbit already answered "No files to review" and its summary does not end at this head, so asking again will not help; push a new commit, or if CodeRabbit is unavailable the owner can set "coderabbit": "off" in scripts/agents/review-gate.json`
+    : `comment "@coderabbitai review" on the PR, wait about a minute, then run the gate again; if CodeRabbit is unavailable the owner can set "coderabbit": "off" in scripts/agents/review-gate.json`;
   if (config !== "off" && (state === "failed" || state === "skipped"))
     failures.unshift(
       `CodeRabbit did not review ${short(data.head)} (${state}: ${title}); ${ask}`
@@ -1116,10 +1165,10 @@ export function checkOwnerPaths(data, find = findBlockedPattern) {
       "owner-paths",
       "OWNER-MERGE",
       "enforcement files changed; agents stop, the owner merges",
-      [...owner, ...groups["agent-rules"].map((p) => `agent-rules: ${p}`)].slice(
-        0,
-        30
-      )
+      [
+        ...owner,
+        ...groups["agent-rules"].map((p) => `agent-rules: ${p}`),
+      ].slice(0, 30)
     );
   if (groups["agent-rules"].length > 0) {
     const missing = missingReviewLines(
@@ -1151,9 +1200,7 @@ export function verdictFor(results) {
   if (results.some((entry) => entry.status === "OWNER-MERGE"))
     return "owner-merge";
   if (results.some((entry) => entry.status === "FAIL")) return "blocked";
-  return results.some((entry) => entry.status === "WAIT")
-    ? "wait"
-    : "merge-ok";
+  return results.some((entry) => entry.status === "WAIT") ? "wait" : "merge-ok";
 }
 
 const EXIT_FOR_VERDICT = {
