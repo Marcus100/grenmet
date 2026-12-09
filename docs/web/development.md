@@ -142,12 +142,14 @@ below.
 
 The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs on every pull
 request into `dev`. It starts the API from source against a Postgres service and
-a local Redis, runs the migrations and seeds, builds five apps once, serves each
+a local Redis, runs the migrations and seeds, builds six apps once (the account app runs beside auth for the two-step journey), serves each
 in production mode (`next start`) and runs its Playwright suite:
 
 | App | Spec | What it proves |
 | --- | --- | --- |
 | auth | `e2e/sign-in.spec.ts` | The emailed code is offered first; the seeded first superuser signs in with a password and sees their profile; a wrong password is refused; `returnTo` is followed. |
+| auth | `e2e/mail-catcher.spec.ts` | A sign-in code requested through the page arrives at the mail catcher (#3066). |
+| auth | `e2e/sign-up-two-step.spec.ts` | A new person signs up with the emailed code, turns on two-step verification in the account app (real authenticator code from the kit), then signs in with an emailed code and an authenticator code. Not `@smoke`: the 60-second emailed-code cooldown makes it about 90 seconds (#3068). |
 | bookings | `e2e/booking.spec.ts` | A guest opens the seeded Babydoll page, picks a service and the first open time, enters details, requests the booking, and the manage link shows it. |
 | cap | `e2e/desk-cache.spec.ts` | Desk and sign-in responses are never cached; the desk proxy refuses what is outside its allow-list. |
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |

@@ -28,11 +28,22 @@ set -euo pipefail
 # The mail catcher (Mailpit) the journeys read codes from; it does not use TLS.
 : "${SMTP_PORT:=1025}"
 : "${SMTP_TLS:=false}"
+# Single sign-on for the account app, which the sign-up and two-step journey runs
+# beside auth (apps/web/auth/playwright.config.ts uses the same placeholder).
+: "${ACCOUNT_SSO_CLIENT_SECRET:=e2e-account-sso-placeholder-0000000000}"
+: "${ACCOUNT_APP_URL:=http://localhost:3018}"
+# Two-step set-up needs a key to store the authenticator secret. A new random
+# Fernet key per process (never written anywhere), so no key-shaped value lives
+# in the repository. `prepare` and `serve` each make their own; only `serve` uses it.
+if [[ -z "${AUTH_TOTP_ENCRYPTION_KEYS:-}" ]]; then
+  AUTH_TOTP_ENCRYPTION_KEYS="[\"$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')\"]"
+fi
 # The manage link in the seeded profile points at the bookings app under test.
 : "${BOOKINGS_APP_URL:=http://localhost:3015}"
 export PROJECT_NAME ENVIRONMENT SECRET_KEY FIRST_SUPERUSER FIRST_SUPERUSER_PASSWORD \
   POSTGRES_SERVER POSTGRES_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
-  REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST SMTP_PORT SMTP_TLS BOOKINGS_APP_URL
+  REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST SMTP_PORT SMTP_TLS ACCOUNT_SSO_CLIENT_SECRET ACCOUNT_APP_URL \
+  AUTH_TOTP_ENCRYPTION_KEYS BOOKINGS_APP_URL
 
 # `prepare` migrates and creates a superuser with a known placeholder password, so
 # it only ever runs against a database on this machine.

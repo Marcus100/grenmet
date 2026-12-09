@@ -211,7 +211,7 @@ jobs:
           exit 1
 
       - name: Setup Node.js with pnpm
-        # The build outputs of five apps would crowd the other jobs' entries out
+        # The build outputs of six apps would crowd the other jobs' entries out
         # of the Actions cache, so Turborepo's task cache is not kept here.
         uses: ./.github/actions/setup-node
         with:
@@ -220,6 +220,7 @@ jobs:
       - name: Build the web apps under test
         run: >-
           pnpm exec turbo run build --concurrency=2
+          --filter=@barrelsgd/web-account
           --filter=@barrelsgd/web-auth
           --filter=@barrelsgd/web-bookings
           --filter=@barrelsgd/web-cap

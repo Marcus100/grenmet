@@ -7,6 +7,14 @@ const ORIGIN = "http://localhost:3000";
 // is what the "Browser journeys" workflow does; the default stays `pnpm dev`.
 const production = process.env.E2E_WEB_SERVER === "start";
 
+// The account app runs for real beside auth (the sign-up and two-step journey
+// turns two-step on there). It shares the single sign-on secret with the API,
+// which scripts/verification/e2e-api.sh seeds with the same placeholder.
+const ACCOUNT_ORIGIN = "http://localhost:3018";
+const ACCOUNT_SSO_SECRET =
+  process.env.ACCOUNT_SSO_CLIENT_SECRET ??
+  "e2e-account-sso-placeholder-0000000000";
+
 export default defineConfig({
   testDir: "./e2e",
   // One seeded account per worker (tests/kit): never more workers than accounts.
@@ -25,21 +33,35 @@ export default defineConfig({
     storageState: { cookies: [], origins: [declinedConsent(ORIGIN)] },
     trace: process.env.CI ? "retain-on-failure" : "off",
   },
-  webServer: {
-    command: production ? "pnpm start" : "pnpm dev",
-    url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-    // The signed-in home is the account app (ADR-0057). Point it at a stub host the
-    // tests intercept, so sign-in can prove where it sends the person.
-    env: {
-      ACCOUNT_APP_URL: "http://account.e2e.test",
-      // The redirect only happens while account sign-in is configured (#2307).
-      ACCOUNT_SSO_ENABLED: "true",
-      // A plain allowed return host for the returnTo journey (no app handoff).
-      AUTH_ALLOWED_RETURN_HOSTS: "return.e2e.test",
+  webServer: [
+    {
+      command: production ? "pnpm start" : "pnpm dev",
+      url: "http://localhost:3000",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      // The signed-in home is the account app (ADR-0057). Point it at a stub host the
+      // tests intercept, so sign-in can prove where it sends the person.
+      env: {
+        ACCOUNT_APP_URL: "http://account.e2e.test",
+        // The redirect only happens while account sign-in is configured (#2307).
+        ACCOUNT_SSO_ENABLED: "true",
+        // A plain allowed return host for the returnTo journey (no app handoff).
+        AUTH_ALLOWED_RETURN_HOSTS: "return.e2e.test",
+      },
     },
-  },
+    {
+      command: production
+        ? "pnpm --dir ../account start"
+        : "pnpm --dir ../account dev",
+      url: `${ACCOUNT_ORIGIN}/api/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        AUTH_APP_URL: ORIGIN,
+        ACCOUNT_SSO_CLIENT_SECRET: ACCOUNT_SSO_SECRET,
+      },
+    },
+  ],
   projects: [
     // Signs each worker's account in through the API once (tests/kit).
     { name: "setup", testMatch: /.*\.setup\.ts/u },
