@@ -6,6 +6,7 @@ import {
 } from "@playwright/test";
 import { newRunId, processEnv, storageStatePath } from "../../../../tests/kit";
 import { CAP_ACCOUNT_INDEX, ORIGIN } from "./cap-accounts";
+import { isJourneyStack } from "./journey-stack";
 
 // A forecaster writes a warning, validates it, requests review, approves and
 // publishes it in the CAP desk (gaa-admin /cap), and the warning appears in the
@@ -55,17 +56,22 @@ async function withdraw(
       headers: { origin: ORIGIN },
     }
   );
-  expect(response.ok()).toBe(true);
+  expect(response.status(), "withdrawing the journey's warning").toBe(200);
 }
 
 test("a warning is approved and published in the desk and reaches the public feed", {
   tag: "@journey-cap-publish",
 }, async ({ browser, request }) => {
+  test.skip(
+    !(await isJourneyStack(API_URL)),
+    "Runs only against the browser-journeys API (scripts/verification/e2e-api.sh)."
+  );
   const context = await browser.newContext({
     storageState: storageStatePath(CAP_ACCOUNT_INDEX),
   });
   const headline = `${HEADLINE_PREFIX} ${newRunId(processEnv)}`;
   let alertId: string | undefined;
+  let published = false;
 
   try {
     // Start clean: withdraw any warning of an earlier attempt of this journey.
@@ -128,6 +134,7 @@ test("a warning is approved and published in the desk and reaches the public fee
       await desk.getByRole("button", { name: step.button }).click();
       await expect(desk.getByText(`CAP state: ${step.state}.`)).toBeVisible();
     }
+    published = true;
     // The public feed: exactly this warning, in the list, the RSS feed and the
     // CAP XML document, found by its own identifier.
     const { identifier } = draft;
@@ -157,9 +164,14 @@ test("a warning is approved and published in the desk and reaches the public fee
     expect(document).toContain(`<identifier>${identifier}</identifier>`);
     expect(document).toContain(headline);
   } finally {
-    if (alertId) {
-      await withdraw(context, alertId);
+    // Only a published warning can be withdrawn; a failure before that must
+    // show its own error, and the context closes either way.
+    try {
+      if (alertId && published) {
+        await withdraw(context, alertId);
+      }
+    } finally {
+      await context.close();
     }
-    await context.close();
   }
 });
