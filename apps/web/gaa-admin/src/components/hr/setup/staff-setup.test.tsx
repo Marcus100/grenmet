@@ -206,7 +206,8 @@ it("approves a pending registration through Add staff with department and role",
       HttpResponse.json([
         {
           ...user,
-          registration_pending: true,
+          // After the POST the reloaded list shows the approval as done.
+          registration_pending: added.length === 0,
           mailbox_ready: false,
           grade_id: "GMS_SENIOR_TECH",
         },
@@ -254,8 +255,10 @@ it("approves a pending registration through Add staff with department and role",
     grade_id: "GMS_SENIOR_TECH",
     role_ids: ["00000000-0000-4000-8000-0000000000a2"],
   });
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "Done. Account found, approved, roles granted: reader."
+  await waitFor(() =>
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Done. Account found, approved, roles granted: reader."
+    )
   );
 });
 

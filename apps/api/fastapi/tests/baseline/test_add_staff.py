@@ -294,7 +294,7 @@ async def test_org_admin_cannot_claim_an_account_that_did_not_ask(
     )
 
     assert response.status_code == 409
-    assert "request staff access" in response.text
+    assert "platform administrator" in response.text
     assert (
         await db_async.scalar(
             select(func.count())
@@ -439,3 +439,152 @@ async def test_refuses_an_account_employed_in_another_organisation(
     ).all()
     assert [r.department_id for r in records] == ["dept_add_staff_other"]
     assert await _emails(db_async, person.email) == 0
+
+
+async def _staff_role_assignment(
+    db: AsyncSession, user: User, name: str
+) -> list[UserRoleAssignment]:
+    return list(
+        await db.scalars(
+            select(UserRoleAssignment)
+            .join(Role, Role.id == UserRoleAssignment.role_id)
+            .where(UserRoleAssignment.user_id == user.id, Role.name == name)
+        )
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_grade_change_in_the_same_department_notifies_once(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    db_async.add(
+        Grade(
+            id="GRADE_ADD_STAFF_2",
+            department_id=DEPT,
+            code="AS2",
+            label="Senior",
+            rank=2,
+        )
+    )
+    await db_async.commit()
+    admin = await _admin(db_async, *ALL_KEYS)
+    await async_client.post(
+        URL, json=_body("grade@example.com"), headers=_headers(admin)
+    )
+
+    moved = await async_client.post(
+        URL,
+        json=_body("grade@example.com", grade_id="GRADE_ADD_STAFF_2"),
+        headers=_headers(admin),
+    )
+
+    assert moved.status_code == 200, moved.text
+    assert moved.json()["email_sent"] is True
+    assert await _emails(db_async, "grade@example.com") == 2
+
+
+@pytest.mark.asyncio
+async def test_a_rerun_keeps_the_existing_supervisor(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    admin = await _admin(db_async, *ALL_KEYS)
+    boss = await async_client.post(
+        URL, json=_body("boss@example.com"), headers=_headers(admin)
+    )
+    staff = await async_client.post(
+        URL, json=_body("report@example.com"), headers=_headers(admin)
+    )
+    record = await db_async.scalar(
+        select(EmploymentRecord).where(
+            EmploymentRecord.user_id == staff.json()["user_id"]
+        )
+    )
+    assert record is not None
+    record.supervisor_id = boss.json()["user_id"]
+    db_async.add(record)
+    await db_async.commit()
+
+    again = await async_client.post(
+        URL, json=_body("report@example.com"), headers=_headers(admin)
+    )
+
+    assert again.status_code == 200, again.text
+    await db_async.refresh(record)
+    assert str(record.supervisor_id) == boss.json()["user_id"]
+
+
+@pytest.mark.asyncio
+async def test_an_existing_account_that_is_not_pending_gets_staff_access(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    person = await make_user(db_async)
+    assert person.registration_pending is False
+
+    response = await async_client.post(
+        URL, json=_body(person.email), headers=_headers(superuser)
+    )
+
+    assert response.status_code == 200, response.text
+    held = await _staff_role_assignment(db_async, person, "staff")
+    assert len(held) == 1 and held[0].scope == RoleAssignmentScope.SELF
+    again = await async_client.post(
+        URL, json=_body(person.email), headers=_headers(superuser)
+    )
+    assert again.json()["email_sent"] is False
+    assert len(await _staff_role_assignment(db_async, person, "staff")) == 1
+
+
+@pytest.mark.asyncio
+async def test_an_administrator_role_is_granted_organisation_wide(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    person = await make_user(db_async)
+    role, _ = await make_role_with_permission(
+        db_async, "hr.employment.manage", role_name="hr-admin-test"
+    )
+
+    response = await async_client.post(
+        URL,
+        json=_body(person.email, role_ids=[str(role.id)]),
+        headers=_headers(superuser),
+    )
+
+    assert response.status_code == 200, response.text
+    held = await _staff_role_assignment(db_async, person, "hr-admin-test")
+    assert [item.scope for item in held] == [RoleAssignmentScope.ALL]
+
+
+@pytest.mark.asyncio
+async def test_a_role_whose_assignment_has_ended_is_granted_again(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    person = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, "roster.view")
+    first = await async_client.post(
+        URL,
+        json=_body(person.email, role_ids=[str(role.id)]),
+        headers=_headers(superuser),
+    )
+    assert first.json()["roles_granted"] == [role.name]
+    for item in await _staff_role_assignment(db_async, person, role.name):
+        item.effective_to = utc_now() - timedelta(minutes=1)
+        db_async.add(item)
+    await db_async.commit()
+
+    again = await async_client.post(
+        URL,
+        json=_body(person.email, role_ids=[str(role.id)]),
+        headers=_headers(superuser),
+    )
+
+    assert again.status_code == 200, again.text
+    assert again.json()["roles_granted"] == [role.name]
+    assert again.json()["roles_already_held"] == []

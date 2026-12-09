@@ -37,7 +37,7 @@ export function AddStaffDialog() {
         <UserPlus data-icon="inline-start" />
         Add staff
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add staff</DialogTitle>
           <DialogDescription>

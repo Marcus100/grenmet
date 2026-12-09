@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import SetupAudit
 from src.audit.service import set_actor
 from src.auth import account_notices, app_service, assignments
-from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
+from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES, ordinary_role
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.organisation_scope import (
     DEPARTMENT_NOT_FOUND,
@@ -27,8 +27,9 @@ from src.auth.schemas import UserRoleAssignmentCreate
 from src.baseline import service
 from src.baseline.schemas import StaffAddInput, StaffAddResult, StaffInput
 from src.exceptions import AppException, NotFoundError
-from src.staff.models import Department
+from src.staff.models import Department, EmploymentRecord, EmploymentStatus
 from src.staff.service import employment_for
+from src.utils.datetime import utc_now
 
 #: The permission of each old step. Reused, never added to: employment write
 #: (Users, "Assign to department"), role grant (Users, roles) and staff approval.
@@ -86,11 +87,76 @@ async def _find_or_create(
         # Placing an account that has no organisation stays superuser-only: the
         # staff-access request names no organisation, so it cannot vouch for this one.
         raise AppException(
-            "This person already has a Barrels account. Ask them to request "
-            "staff access, then approve them here.",
+            "This person already has a Barrels account that is not placed in an "
+            "organisation. Ask a platform administrator to place it.",
             409,
         )
     return user, False
+
+
+def _scope_for(role: Role) -> RoleAssignmentScope:
+    """Where a role works: managers in their department, ordinary staff roles on the
+    person's own records, and every other role organisation-wide (a self-scope grant
+    of an administrator role would carry no authority)."""
+    if role.name in DEPARTMENT_AUTHORITY_ROLES:
+        return RoleAssignmentScope.DEPARTMENT
+    if ordinary_role(role):
+        return RoleAssignmentScope.SELF
+    return RoleAssignmentScope.ALL
+
+
+async def _holds_live(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    role_name: str,
+    organisation_id: str,
+    *,
+    scope: RoleAssignmentScope = RoleAssignmentScope.SELF,
+    department_id: str | None = None,
+) -> bool:
+    """Does the person hold this role in this scope right now? An assignment that
+    has ended (or not yet begun) does not count: a department move ends them."""
+    now = utc_now()
+    return (
+        await session.scalar(
+            select(UserRoleAssignment.id)
+            .join(Role, Role.id == UserRoleAssignment.role_id)
+            .where(
+                UserRoleAssignment.user_id == user_id,
+                Role.name == role_name,
+                UserRoleAssignment.organisation_id == organisation_id,
+                UserRoleAssignment.scope == scope,
+                UserRoleAssignment.department_id == department_id
+                if department_id is not None
+                else UserRoleAssignment.department_id.is_(None),
+                UserRoleAssignment.effective_from <= now,
+                UserRoleAssignment.effective_to.is_(None)
+                | (UserRoleAssignment.effective_to > now),
+            )
+            .limit(1)
+        )
+    ) is not None
+
+
+async def _kept_supervisor(
+    session: AsyncSession, before: EmploymentRecord | None, department_id: str
+) -> uuid.UUID | None:
+    """The existing supervisor, kept when the person stays in the department and the
+    supervisor is still an active employee there; Add staff never clears it."""
+    if (
+        before is None
+        or before.supervisor_id is None
+        or before.department_id != department_id
+    ):
+        return None
+    supervisor = await employment_for(session, before.supervisor_id)
+    if (
+        supervisor is None
+        or supervisor.department_id != department_id
+        or supervisor.status != EmploymentStatus.ACTIVE
+    ):
+        return None
+    return before.supervisor_id
 
 
 async def add_staff(
@@ -136,12 +202,21 @@ async def _add(
 ) -> StaffAddResult:
     user, created = await _find_or_create(session, actor, body)
     before = await employment_for(session, user.id)
-    changed = created or before is None or before.department_id != body.department_id
+    changed = (
+        created
+        or before is None
+        or before.department_id != body.department_id
+        or before.grade_id != body.grade_id
+    )
     await service.save_staff(
         session,
         actor,
         user.id,
-        StaffInput(department_id=body.department_id, grade_id=body.grade_id),
+        StaffInput(
+            department_id=body.department_id,
+            grade_id=body.grade_id,
+            supervisor_id=await _kept_supervisor(session, before, body.department_id),
+        ),
         commit=False,
         claim_unassigned=True,
     )
@@ -151,26 +226,27 @@ async def _add(
         approved = changed = True
     employment = await employment_for(session, user.id)
     assert employment is not None  # save_staff just wrote it
+    if not approved and not await _holds_live(
+        session, user.id, STAFF_ROLE, employment.organisation_id
+    ):
+        # An existing account that is not pending still needs ordinary staff access.
+        await service.ensure_staff_access(
+            session, actor, user.id, employment.organisation_id
+        )
+        changed = True
     granted: list[str] = []
     held: list[str] = []
     for role in roles:
         department_scoped = role.name in DEPARTMENT_AUTHORITY_ROLES
-        scope = (
-            RoleAssignmentScope.DEPARTMENT
-            if department_scoped
-            else RoleAssignmentScope.SELF
-        )
-        existing = await session.scalar(
-            select(UserRoleAssignment.id).where(
-                UserRoleAssignment.user_id == user.id,
-                UserRoleAssignment.role_id == role.id,
-                UserRoleAssignment.organisation_id == employment.organisation_id,
-                UserRoleAssignment.scope == scope,
-                UserRoleAssignment.department_id
-                == (body.department_id if department_scoped else None),
-            )
-        )
-        if existing is not None:
+        scope = _scope_for(role)
+        if await _holds_live(
+            session,
+            user.id,
+            role.name,
+            employment.organisation_id,
+            scope=scope,
+            department_id=body.department_id if department_scoped else None,
+        ):
             held.append(role.name)
             continue
         await assignments.create_user_role_assignment(

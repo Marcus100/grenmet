@@ -628,6 +628,60 @@ def identity_ready_for_approval(user: User) -> bool:
     return user.is_active
 
 
+async def ensure_staff_access(
+    session: AsyncSession, actor: User, user_id: uuid.UUID, organisation_id: str
+) -> None:
+    """Give the ordinary staff role (link and SELF assignment) in the organisation.
+
+    Shared by approval and by Add staff for an account that is not pending."""
+    from src.auth.models import RoleAssignmentScope, UserRoleLink
+
+    role = (
+        (await session.execute(select(Role).where(Role.name == "staff")))
+        .scalars()
+        .first()
+    )
+    if role is None:
+        raise AppException(
+            "Configure the staff role before approving registrations", 409
+        )
+    if await session.get(UserRoleLink, (user_id, role.id)) is None:
+        session.add(UserRoleLink(user_id=user_id, role_id=role.id))
+    assignment = (
+        (
+            await session.execute(
+                select(UserRoleAssignment).where(
+                    UserRoleAssignment.user_id == user_id,
+                    UserRoleAssignment.role_id == role.id,
+                    UserRoleAssignment.organisation_id == organisation_id,
+                    UserRoleAssignment.scope == RoleAssignmentScope.SELF,
+                )
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if assignment is None:
+        assignment = UserRoleAssignment(
+            user_id=user_id,
+            role_id=role.id,
+            scope=RoleAssignmentScope.SELF,
+            organisation_id=organisation_id,
+        )
+        session.add(assignment)
+        grant_action = "CREATE"
+    else:
+        grant_action = "UPDATE"
+    # Explicit approval is independent of expired/revoked departmental grants.
+    assignment.authority_assignment_id = None
+    assignment.effective_from = utc_now()
+    assignment.effective_to = None
+    from src.audit import service as audit_service
+
+    audit_service.set_actor(session, actor.id)
+    await auth_service.audit_assignment(session, assignment, grant_action)
+
+
 async def approve_registration(
     session: AsyncSession,
     actor: User,
@@ -635,8 +689,6 @@ async def approve_registration(
     *,
     commit: bool = True,
 ) -> None:
-    from src.auth.models import RoleAssignmentScope, UserRoleLink
-
     user = (
         (
             await session.execute(
@@ -677,50 +729,7 @@ async def approve_registration(
         raise AppException(
             "Save an active department and grade in staff setup before approval", 409
         )
-    role = (
-        (await session.execute(select(Role).where(Role.name == "staff")))
-        .scalars()
-        .first()
-    )
-    if role is None:
-        raise AppException(
-            "Configure the staff role before approving registrations", 409
-        )
-    if await session.get(UserRoleLink, (user_id, role.id)) is None:
-        session.add(UserRoleLink(user_id=user_id, role_id=role.id))
-    assignment = (
-        (
-            await session.execute(
-                select(UserRoleAssignment).where(
-                    UserRoleAssignment.user_id == user_id,
-                    UserRoleAssignment.role_id == role.id,
-                    UserRoleAssignment.organisation_id == employment.organisation_id,
-                    UserRoleAssignment.scope == RoleAssignmentScope.SELF,
-                )
-            )
-        )
-        .scalars()
-        .first()
-    )
-    if assignment is None:
-        assignment = UserRoleAssignment(
-            user_id=user_id,
-            role_id=role.id,
-            scope=RoleAssignmentScope.SELF,
-            organisation_id=employment.organisation_id,
-        )
-        session.add(assignment)
-        grant_action = "CREATE"
-    else:
-        grant_action = "UPDATE"
-    # Explicit approval is independent of expired/revoked departmental grants.
-    assignment.authority_assignment_id = None
-    assignment.effective_from = utc_now()
-    assignment.effective_to = None
-    from src.audit import service as audit_service
-
-    audit_service.set_actor(session, actor.id)
-    await auth_service.audit_assignment(session, assignment, grant_action)
+    await ensure_staff_access(session, actor, user_id, employment.organisation_id)
     user.registration_pending = False
     session.add(user)
     session.add(

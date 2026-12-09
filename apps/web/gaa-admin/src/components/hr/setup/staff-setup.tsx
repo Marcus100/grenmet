@@ -31,10 +31,12 @@ function StaffEditor({
   staff,
   grades,
   colleagues,
+  onAdded,
   onSaved,
   organisationId,
 }: {
   staff: StaffSetup;
+  onAdded: (message: string) => void;
   organisationId?: string;
   grades: GradeSetup[];
   colleagues: StaffSetup[];
@@ -89,7 +91,10 @@ function StaffEditor({
             defaultGradeId={staff.grade_id}
             email={staff.email}
             grades={grades}
-            onDone={onSaved}
+            onDone={(result) => {
+              onAdded(result.message);
+              onSaved();
+            }}
             organisationId={organisationId}
             submitLabel="Approve staff access"
           />
@@ -542,6 +547,8 @@ export function StaffSetupManager({
   const [policies, setPolicies] = useState<PolicyPublic[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  // Kept here: the list reloads after Add staff and its form unmounts.
+  const [added, setAdded] = useState("");
   const load = useCallback(async () => {
     const generation = ++requestGeneration.current;
     setLoading(true);
@@ -583,6 +590,7 @@ export function StaffSetupManager({
   if (error) return <p role="alert">{error}</p>;
   return (
     <div className="space-y-6">
+      {added && <p role="status">Done. {added}</p>}
       <p>
         Complete verified staff details here.{" "}
         <Link className="underline" href="/users">
@@ -636,6 +644,7 @@ export function StaffSetupManager({
             colleagues={colleagues}
             grades={grades}
             key={JSON.stringify(person)}
+            onAdded={setAdded}
             onSaved={load}
             organisationId={organisationId}
             staff={person}
