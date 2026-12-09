@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted 10 Dec 2026 (owner decision; refs #2697). Nothing here is built yet;
+Accepted 10 Dec 2026 (owner decision; refs #2697), except the open items listed below. Nothing here is built yet;
 the slices are listed at the end. Amends [ADR-0073](0073-web-front-ends-on-cloudflare.md)
 (see its amendment of 10 Dec 2026).
 
@@ -51,9 +51,10 @@ changes where that data is processed, so it needs a processing notice first.
    `target = droplet | worker | pages`. Changing the target is the cutover;
    reverting that PR is the rollback.
 3. **Ownership split.**
-   - OpenTofu owns DNS, Workers custom domains, Pages projects and domains,
-     Access apps and policies, R2 buckets with CORS and lifecycle rules, zone
-     rulesets, zone TLS settings and the certificate pack.
+   - OpenTofu owns DNS, Workers custom domains, Access apps and policies, R2 buckets
+     with CORS and lifecycle rules, zone rulesets and zone TLS settings. It
+     also owns Pages projects and domains and the certificate pack (first
+     pass; open, see Open items).
    - `wrangler.jsonc` keeps Worker code, bindings and plain variables.
    - Worker secret values are never in the repo or the state. Only their names
      are recorded, checked against `wrangler secret list`.
@@ -63,10 +64,10 @@ changes where that data is processed, so it needs a processing notice first.
 5. **Workflows** (owner-merge files):
    - `cloudflare-plan.yml` runs on same-repo PRs with a read-only token: format,
      validate, the provider allowlist check and `plan -lock=false`.
-   - `cloudflare-apply.yml` applies the staging root when the `staging` branch
-     moves. The zone and production roots apply on a published `v*` release,
-     after ref validation, in the production environment with its reviewer. A
-     plan job runs first and the apply uses the encrypted plan. One
+   - `cloudflare-apply.yml` applies the zone and production roots on a published `v*` release,
+     after ref validation, in the production environment with its reviewer
+     (decided). The staging root applying when the `staging` branch moves is
+     proposed (open, see Open items). A plan job runs first and the apply uses the encrypted plan. One
      concurrency group per root; GitHub-hosted runners only.
    - `cloudflare-drift.yml` runs a weekly read-only plan. A non-empty plan
      opens or updates one drift issue.
@@ -90,9 +91,24 @@ changes where that data is processed, so it needs a processing notice first.
 - Release applies for zone and production wait for the production reviewer, so
   an urgent change goes through break-glass and is imported afterwards.
 - The state bucket and tokens are new things to protect and rotate.
-- Staging edge certificate and zone isolation, Pages build ownership and the
-  staging apply trigger stay open; the first pass keeps repo-built Pages
-  projects with code-managed settings.
+- Three questions stay open; see Open items.
+
+## Open items
+
+Not yet decided by the owner. Until decided, the first pass applies.
+
+1. **Staging edge certificate and zone isolation.** Options: keep staging in
+   the production zone with Advanced Certificate Manager (first pass), or give
+   staging its own zone, which drops that add-on and saves about $10 a month
+   at list price. Recommendation: keep for now, revisit after phase 4 of
+   ADR-0073.
+2. **Pages project build ownership.** Options: repo-built projects with
+   OpenTofu managing settings and domains only (first pass), or OpenTofu
+   owning the build configuration too. Recommendation: repo-built, code
+   manages settings.
+3. **Staging apply trigger.** Options: apply the staging root when the
+   `staging` branch moves, or only on manual dispatch. Recommendation: apply
+   when `staging` moves, in the `cloudflare-staging` environment.
 
 ## Rollback
 
