@@ -50,6 +50,7 @@ jobs:
       coverage: ${{ steps.select.outputs.coverage }}
       webtests: ${{ steps.select.outputs.webtests }}
       storage: ${{ steps.select.outputs.storage }}
+      webchecks: ${{ steps.select.outputs.webchecks }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -87,8 +88,8 @@ jobs:
   type-check:
     name: Type Check
     needs: [image-selection]
-    # Skipped (reported as passed) only on a verified promotion PR (#1239).
-    if: ${{ !cancelled() && needs.image-selection.outputs.verified != 'true' }}
+    # Skipped (reported as passed) on a verified promotion PR (#1239) or a docs-only PR into dev (#3140).
+    if: ${{ !cancelled() && needs.image-selection.outputs.verified != 'true' && needs.image-selection.outputs.webchecks != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -122,8 +123,8 @@ jobs:
   peer-check:
     name: Peer Dependencies
     needs: [image-selection]
-    # Skipped (reported as passed) only on a verified promotion PR (#1239).
-    if: ${{ !cancelled() && needs.image-selection.outputs.verified != 'true' }}
+    # Skipped (reported as passed) on a verified promotion PR (#1239) or a docs-only PR into dev (#3140).
+    if: ${{ !cancelled() && needs.image-selection.outputs.verified != 'true' && needs.image-selection.outputs.webchecks != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -367,7 +368,7 @@ jobs:
           const results = JSON.parse(process.env.RESULTS);
           const selection = results['image-selection'];
           for (const [name, job] of Object.entries(results)) {
-            const key = { 'container-smoke': 'web', 'weather-images': 'weather', 'web-coverage': 'coverage', tests: 'webtests', 'gaa-admin-tests': 'webtests', 'storage-integration': 'storage' }[name];
+            const key = { 'container-smoke': 'web', 'weather-images': 'weather', 'web-coverage': 'coverage', tests: 'webtests', 'gaa-admin-tests': 'webtests', 'storage-integration': 'storage', 'type-check': 'webchecks', 'peer-check': 'webchecks' }[name];
             const unselected = ['[]', 'false'];
             const omitted = key && selection.result === 'success' && unselected.includes(selection.outputs[key]);
             // A verified promotion PR reuses dev's passing results (#1239).

@@ -23,3 +23,27 @@ async def purge_scan_log(ctx: dict[str, Any]) -> int:
         ctx.get("redis"), "purge_scan_log", str(ctx.get("job_id", "")), True
     )
     return deleted
+
+
+@monitored(
+    schedule="* * * * *", checkin_margin=2, max_runtime=15, min_interval_seconds=60
+)
+async def build_scan_exports(ctx: dict[str, Any]) -> int:
+    """Build one queued scans export (#3061), then fail lost builds and delete the
+    files of expired exports. One export a run: a build may take ``EXPORT_MAX_SECONDS``
+    (600 s) and the job has 900 s. Returns 1 when an export was built."""
+    from src.ticketing import scan_exports
+
+    try:
+        built = await scan_exports.build_next()
+        await scan_exports.fail_stale()
+        await scan_exports.expire_files()
+    except Exception:
+        await operational_metrics.record_job(
+            ctx.get("redis"), "build_scan_exports", str(ctx.get("job_id", "")), False
+        )
+        raise
+    await operational_metrics.record_job(
+        ctx.get("redis"), "build_scan_exports", str(ctx.get("job_id", "")), True
+    )
+    return int(built)

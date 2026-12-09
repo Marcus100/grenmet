@@ -128,8 +128,8 @@ booking, unless Turnstile is turned on at the same time.
 **Verify (read-only).**
 
 ```bash
-gh secret list --env production -R Marcus100/grenmet
-gh secret list --env staging -R Marcus100/grenmet
+gh secret list --env production -R barrels-grenada/grenmet
+gh secret list --env staging -R barrels-grenada/grenmet
 ```
 
 These show names and update dates, never values. An empty value passes
@@ -143,7 +143,7 @@ with `cryptography` installed, in a directory only the owner can read:
 ```bash
 umask 077
 python3 -c 'import json; from cryptography.fernet import Fernet; print(json.dumps([Fernet.generate_key().decode()]))' | tr -d '\n' > ~/org-secret-keys-production.json
-gh secret set ORG_SECRET_ENCRYPTION_KEYS --env production -R Marcus100/grenmet < ~/org-secret-keys-production.json
+gh secret set ORG_SECRET_ENCRYPTION_KEYS --env production -R barrels-grenada/grenmet < ~/org-secret-keys-production.json
 # Copy the file into the password manager now, then delete the local copy:
 shred -u ~/org-secret-keys-production.json
 ```
@@ -321,8 +321,8 @@ Agent can do the dry-run with the owner's go.
 **Verify.**
 
 ```bash
-gh secret list --env production -R Marcus100/grenmet | grep EMAIL_HASH_PEPPER
-gh secret list --env staging -R Marcus100/grenmet | grep EMAIL_HASH_PEPPER
+gh secret list --env production -R barrels-grenada/grenmet | grep EMAIL_HASH_PEPPER
+gh secret list --env staging -R barrels-grenada/grenmet | grep EMAIL_HASH_PEPPER
 ```
 
 Then, on staging with the seed applied, create one test booking with a test

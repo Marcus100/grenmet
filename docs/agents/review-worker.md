@@ -97,7 +97,7 @@ an unreviewed PR checkout or automatically pull arbitrary new runner code.
 
 For advisory scheduling, the status App and its key are optional and are not
 read. If you separately use legacy merge mode, create a GitHub App for
-`Marcus100/grenmet` with only **Commit statuses: Read and write**, install it
+`barrels-grenada/grenmet` with only **Commit statuses: Read and write**, install it
 only on this repository, and generate its private key. Save the key outside the
 repository at
 `~/.config/grenmet-factory/review-status-app.pem` and restrict it to the owner:

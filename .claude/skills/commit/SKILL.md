@@ -52,7 +52,7 @@ Claude Code fills these in; in Codex, run the commands.
       `--ready` flag, so `gh pr ready` is the only way back, and it exits 0 on a
       PR that is already ready. A cloud sandbox cannot un-draft (`gh pr` is
       blocked and REST cannot clear the flag), so read
-      `gh api repos/Marcus100/grenmet/pulls/<num> --jq .draft` there instead and
+      `gh api repos/barrels-grenada/grenmet/pulls/<num> --jq .draft` there instead and
       treat `true` as merge-blocked under step 6.
    2. Wait for CI: `gh pr checks <num> --watch --fail-fast` until it exits 0 on
       the PR head.
@@ -99,7 +99,7 @@ Claude Code fills these in; in Codex, run the commands.
       `risk:high` cross-family FAIL is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner).
       Only on exit 0, or with that one informational FAIL, merge it yourself,
       alone in its command:
-      `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`.
+      `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`.
    6. Send the owner a phone alert: the PR number, title and link. Send one just
       as loudly when the PR is **not** merged — owner-merge, a draft you could
       not clear, a refused or failed merge command, a red check you cannot fix:
@@ -114,7 +114,7 @@ Claude Code fills these in; in Codex, run the commands.
    In a cloud session `gh pr` is blocked: use the `gh api` forms in
    `docs/agents/tool-usage.md` → GitHub from a cloud session (create the PR,
    list the check runs, comment, and merge with
-   `gh api -X PUT repos/Marcus100/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`).
+   `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`).
    Full rule: `docs/agents/workflow.md` → Merging into dev.
 
 5. Use PRs for `dev → staging → main` promotion, reusing an existing promotion PR.
