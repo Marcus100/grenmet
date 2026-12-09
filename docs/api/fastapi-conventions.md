@@ -281,7 +281,8 @@ async def test_create_leave_request(
 - Anything the default seed creates (`init_db_async`, for example the public sites `barrels` and `signal`) exists only after the `db_async` fixture runs. A test that posts to the API without `db_async` sees an empty database; add `@pytest.mark.usefixtures("db_async")`.
 - Running from the agent dev container? There's no docker CLI and Compose service
   names such as `db` and `grenmet-postgres` are not resolvable there. Run
-  `uv sync --frozen --package fast-back` once, then override every database/Redis
+  `uv sync --frozen --package fast-back --package gms-ingest` once (the NHC
+  tests import `gms_ingest`), then override every database/Redis
   host used by the test process:
 
   ```bash
