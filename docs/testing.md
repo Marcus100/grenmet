@@ -118,7 +118,8 @@ list may only shrink: a new hit fails, and so does a fixed hit still listed (run
 Line and branch floors live in `scripts/guardrails/coverage-baseline.json`:
 the API and each web app listed there. Read the current floors in that file;
 measured values and their
-source are in [quality-score](quality-score.md).
+source are in [quality-score](quality-score.md), which does not list every app
+here (it has no admin row and marks events as not measured).
 
 Where each floor is enforced:
 

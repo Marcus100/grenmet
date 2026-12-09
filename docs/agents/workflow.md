@@ -308,8 +308,8 @@ owner-merge whatever any review says; an agent does not write a
   attended WSL session:
 
   ```bash
-  node scripts/agents/codex-pr-review.mjs <num>            # the PR head
-  node scripts/agents/codex-pr-review.mjs <num> --merged   # a merged PR's merge commit
+  node scripts/agents/codex-pr-review.mjs <num> --model gpt-6-luna            # the PR head
+  node scripts/agents/codex-pr-review.mjs <num> --model gpt-6-luna --merged   # a merged PR's merge commit
   ```
 
   It refuses to run without the `codex` CLI. The PR is untrusted code, so it
@@ -357,8 +357,7 @@ owner-merge whatever any review says; an agent does not write a
   before quoting any of it in the PR comment.
   **Model and effort.** Codex reviews use `gpt-6-luna` at high reasoning
   effort (owner, 9 Dec 2026), only for `risk:high` and agent-rules PRs, one PR
-  at a time: the script defaults to it with `model_reasoning_effort=high`, takes
-  `--model` or `CODEX_REVIEW_MODEL` to override, and names both in its output
+  at a time: pass `--model gpt-6-luna` (or set `CODEX_REVIEW_MODEL`), because the script's own default is still `gpt-6-sol`; it runs with `model_reasoning_effort=high` and names both in its output
   header. High effort is required: on 30 Nov a medium-effort review covered a
   4,600-line diff with 11 commands. `pnpm agents:codex-review` is a
   different tool: it reviews the current branch in an isolated sandbox and

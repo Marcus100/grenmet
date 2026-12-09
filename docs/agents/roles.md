@@ -76,7 +76,7 @@ Raise the tier, never lower it, by passing `model` or `effort` when the orchestr
 
 Record the model each run used in its run record ([run-records.md](run-records.md)) and the effort. Then the routing is judged by cost per merged PR and first-pass review rate rather than preference.
 
-**Measured rotation.** Every `risk:high` PR gets a Fable security review. One PR in five also gets a Fable second review after Sonnet and Opus pass. Run records capture what each review caught; review the data after 20 samples or 2 weeks.
+**Measured rotation.** Every `risk:high` PR gets a Fable security review. One PR in five also gets a Fable second review after Sonnet and Opus pass. Review records do not yet carry findings (only `pr`, `accepted`, `review_minutes`), so write what each review caught, and which model, in that review's PR comment; compare from those comments after 20 samples or 2 weeks.
 
 ### Hand-back format
 
