@@ -46,6 +46,7 @@
     "docs:check-links": "node scripts/docs/check-links.mjs",
     "docs:check-style": "node scripts/docs/check-markdown.mjs",
     "guardrails": "node scripts/guardrails/check-blast-radius.mjs",
+    "guardrails:fast": "node scripts/guardrails/fast.mjs",
     "guardrails:tier": "node scripts/guardrails/risk-tier.mjs --base origin/dev",
     "guardrails:staged": "node scripts/guardrails/check-blast-radius.mjs --staged",
     "guardrails:boundaries": "node scripts/guardrails/check-boundaries.mjs",

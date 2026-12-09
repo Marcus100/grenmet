@@ -79,6 +79,8 @@ COPY packages/gms/ packages/gms/
 COPY packages/theme/ packages/theme/
 COPY packages/tsconfig/ packages/tsconfig/
 COPY packages/ui/ packages/ui/
+# The e2e specs type-check against the shared Playwright kit (not shipped).
+COPY tests/kit/ tests/kit/
 COPY apps/web/gaa-admin/ apps/web/gaa-admin/
 
 FROM source AS builder
