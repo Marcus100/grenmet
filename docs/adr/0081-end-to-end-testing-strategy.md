@@ -41,6 +41,26 @@ point).
 - **Production:** probes (`scripts/monitoring/probe.py`) and live contract
   checks (#2927) are built; the signed-in parts wait on test accounts.
 
+## Evidence
+
+- The 8-of-20 staging failure rate and the main-branch checkout are in
+  `.github/workflows/staging-smoke.yml` and its run history; the failures were
+  the two-step code (#2899) and selector drift (#2113).
+- Production's reliance on `staging-verified-tree-<tree>` is in
+  `scripts/ci/promote-images.mjs` and `docs/operations/release-runbook.md`.
+- The 982-operation count comes from `openapi.json`; no test counts calls (#3062).
+
+## Options considered
+
+- **Gate on a required check on main pull requests.** Rejected: the check would
+  wait on a staging run, and a flaky night would stall the daily cut.
+- **Gate in the release skill only.** Rejected: an agent following the skill is
+  not enforcement; the pipeline must refuse.
+- **Gate on the image tag (chosen).** Smallest change; see "Where the gate sits".
+- **Many more browser tests.** Rejected: slow and flaky (Google testing blog);
+  10 to 20 journeys plus cheaper layers instead.
+- **Test back doors on staging.** Rejected (non-goal): seeded accounts instead.
+
 ## Decision
 
 1. **Endpoint ledger.** #3062 (already being built): a ratchet until every
@@ -126,6 +146,14 @@ change on staging cannot read `STAGING_BASIC_AUTH`. We accept this because
 staging holds only commits that already passed dev review and CI, the journeys
 job cannot write packages, and the secret reaches only a staging site. Both
 workflow changes are owner-merge (`.github/`).
+
+### Tags that already exist
+
+The new tagging job writes a different tag, `staging-journeys-verified-tree-<tree>`,
+and `promote-images.mjs` requires it from the day #3064 lands. Existing
+`staging-verified-tree-*` tags are then ignored: trees already released stay
+released, and any tree not yet promoted must pass the journeys first. The old
+tag is no longer written once the move is made.
 
 ### The owner's manual escape
 
