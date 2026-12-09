@@ -4,7 +4,7 @@ The caller runs the public-host check (``src.cap.validation.ensure_public_host``
 ``src.webhooks_out.ssrf.check_url``) and passes the address it returned. The
 connection goes to that address, so the name is not resolved again between the check
 and the connection. The Host header and the TLS server name keep the original host,
-so certificates still match. ``src.utils.pinned_post`` is the POST counterpart.
+so certificates still match. ``src.webhooks_out.pinned_post`` is the POST counterpart.
 
 The request URL is rebuilt from parsed components that are re-encoded here. No
 user-supplied string is sent as a whole URL. Only https is fetched, except plain http
