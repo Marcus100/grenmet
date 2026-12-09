@@ -134,6 +134,41 @@
     }
   }
 
+  /* Heading links: a plain #id link after each h3, shown on hover and focus.
+     Always shown where there is no hover (touch). */
+  .heading-link {
+    flex: none;
+    padding: 0 calc(var(--spacing) * 1.5);
+    font-weight: var(--font-weight-medium);
+    color: var(--typography-links);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    opacity: 0;
+    transition: opacity var(--default-transition-duration)
+      var(--default-transition-timing-function);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--typography-link-hover);
+      opacity: 1;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--typography-link-hover);
+      outline-offset: 2px;
+    }
+  }
+
+  h3:hover .heading-link {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .heading-link {
+      opacity: 0.6;
+    }
+  }
+
   /* Inline text */
   strong {
     font-weight: var(--font-weight-semibold);

@@ -2,6 +2,8 @@
 //
 // Node, not jsdom: this walks the app directory on disk to prove every
 // navigation link has a route behind it.
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   FOOTER_GROUP,
@@ -21,6 +23,30 @@ function builtLinks(sections: readonly NavSection[]) {
       .filter((link) => !link.planned)
       .map((link) => link.href),
   ]);
+}
+
+const FULL_NOTICE = /<PlaceholderNotice(?![^>]*\bcompact\b)/u;
+
+/** URL paths of pages that render a full-page (not compact) PlaceholderNotice. */
+function placeholderOnlyRoutes(dir: string, segments: string[] = []): string[] {
+  const found: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const isGroup = entry.name.startsWith("(") && entry.name.endsWith(")");
+    if (entry.isDirectory()) {
+      found.push(
+        ...placeholderOnlyRoutes(
+          path.join(dir, entry.name),
+          isGroup ? segments : [...segments, entry.name]
+        )
+      );
+    } else if (entry.name === "page.tsx") {
+      const source = readFileSync(path.join(dir, entry.name), "utf8");
+      if (FULL_NOTICE.test(source)) {
+        found.push(`/${segments.join("/")}`);
+      }
+    }
+  }
+  return found;
 }
 
 describe("NAV_SECTIONS", () => {
@@ -186,6 +212,36 @@ describe("NAV_SECTIONS", () => {
     expect(
       sectionLinks(climate as NavSection).map((link) => link.href)
     ).not.toContain("/climate/archive");
+  });
+
+  // Owner decision 9 Dec 2026: unbuilt links stay, labelled "Coming", and none
+  // dead-ends. Every link is either a real route or a planned placeholder, and
+  // every planned link is labelled Coming.
+  it("never dead-ends: each link is a real route or a Coming placeholder", () => {
+    for (const section of NAV_SECTIONS) {
+      for (const link of sectionLinks(section)) {
+        const real = routes.some((route) => serves(route, link.href));
+        expect(real || isComing(link)).toBe(true);
+        if (link.planned) {
+          expect(real).toBe(false);
+          expect(isComing(link)).toBe(true);
+        }
+      }
+    }
+  });
+
+  // A page whose whole body is the not-yet-available notice (not a compact
+  // notice inside an otherwise live page) must carry the Coming label.
+  it("labels every placeholder-only page Coming", () => {
+    const placeholderOnly = placeholderOnlyRoutes(APP_DIR);
+    const unlabelled = NAV_SECTIONS.flatMap((section) =>
+      sectionLinks(section).filter(
+        (link) =>
+          !isComing(link) &&
+          placeholderOnly.some((route) => route === link.href)
+      )
+    ).map((link) => link.href);
+    expect(unlabelled).toEqual([]);
   });
 
   it("marks placeholder-only pages Coming without changing their route", () => {

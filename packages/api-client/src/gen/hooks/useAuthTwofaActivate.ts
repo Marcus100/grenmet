@@ -50,7 +50,7 @@ export function authTwofaActivateMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Confirms a TOTP code and enables two-factor authentication for the current account. The first authenticator of a privileged account also needs email_code, the code emailed when setup began.
+ * @description Confirms a TOTP code and enables two-factor authentication for the current account. The first authenticator of a privileged account also needs email_code, the code emailed when setup began. The reply carries eight recovery codes, shown once and stored only as hashes; a sign-in under ten minutes old is marked two-step verified.
  * @summary Activate 2FA
  * {@link /api/v1/auth/users/me/security/2fa/activate}
  */
