@@ -143,7 +143,11 @@ in `public/icons/` are placeholders until final Barrels Events Scanner artwork i
   are refused. Every live yes ("admitted" or "already admitted") also marks
   the ticket on the saved list, so a copy scanned moments later with no
   signal is refused. A fresh list never un-marks a ticket this phone saw
-  admitted after the server made that list. Typed numbers are
+  admitted after the server made that list. These checks see only the
+  saved list and this phone's own admissions: two phones offline at once can
+  both admit the same ticket, and an organiser close made after the last
+  download is not seen. The gate does not refuse these at scan time; the
+  server reports them as conflicts when the queue is sent. Typed numbers are
   never checked offline. With no saved list, or for an event the server
   refuses (409 `offline_not_available`), the plain no-signal answer stands.
 - **Sending:** queued admissions go to the server oldest first, up to 100 at
