@@ -3,6 +3,14 @@ export { createDataFactory, type DataFactory, newRunId } from "./data";
 export { processEnv } from "./env";
 export { expect, test } from "./fixtures";
 export {
+  createMailbox,
+  extractCode,
+  type Mailbox,
+  type MailSummary,
+  type MailWait,
+  mailboxUrl,
+} from "./mailbox";
+export {
   type ApiSession,
   signInViaApi,
   storageStatePath,

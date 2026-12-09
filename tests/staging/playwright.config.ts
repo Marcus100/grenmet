@@ -40,6 +40,11 @@ const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
  */
 export default defineConfig<StagingOptions>({
   testDir: ".",
+  // With STAGING_SHA set (the Staging Smoke workflow), stop untested when staging
+  // serves another commit, and fail as "staging changed" if a deploy lands
+  // mid-run (#3063, ADR-0081).
+  globalSetup: "./global-setup.mjs",
+  globalTeardown: "./global-teardown.mjs",
   timeout: 60_000,
   expect: { timeout: 15_000 },
   // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests"): CI retries
@@ -54,6 +59,8 @@ export default defineConfig<StagingOptions>({
     ? /(?<=^|\s)@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}(?=\s|$)/u
     : undefined,
   workers: 2,
+  // The commit under test; read by global-setup.mjs and global-teardown.mjs.
+  metadata: { stagingSha: process.env.STAGING_SHA },
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
     : "list",

@@ -2,14 +2,14 @@
 
 **Status:** Active checklist, partly done (checked 8 Dec 2026 by names only). Steps 1, 4 and 8 are done, step 5 is mostly done (`MONITORING_SECRET_EXPIRY_DATES` is not set), and #644 and #645 are closed. #646, #647 and #648 are still open  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-05 (backups are not checked on staging, [#648](https://github.com/Marcus100/grenmet/issues/648); provider settings table last re-checked 2026-11-14)
+**Last updated:** 2026-12-05 (backups are not checked on staging, [#648](https://github.com/barrels-grenada/grenmet/issues/648); provider settings table last re-checked 2026-11-14)
 
 Planned launch was about 10 November 2026 (that date has passed; the launch plan itself is in the [launch checklist](launch-checklist.md)). The five daily monitoring issues
-([#644](https://github.com/Marcus100/grenmet/issues/644) sentry,
-[#645](https://github.com/Marcus100/grenmet/issues/645) eregister-sends,
-[#646](https://github.com/Marcus100/grenmet/issues/646) worker-jobs,
-[#647](https://github.com/Marcus100/grenmet/issues/647) secrets,
-[#648](https://github.com/Marcus100/grenmet/issues/648) backups) all say the same
+([#644](https://github.com/barrels-grenada/grenmet/issues/644) sentry,
+[#645](https://github.com/barrels-grenada/grenmet/issues/645) eregister-sends,
+[#646](https://github.com/barrels-grenada/grenmet/issues/646) worker-jobs,
+[#647](https://github.com/barrels-grenada/grenmet/issues/647) secrets,
+[#648](https://github.com/barrels-grenada/grenmet/issues/648) backups) all say the same
 thing: no fresh, complete aggregate observation exists, so configure a read-only
 collector. This page lists exactly what only the owner can supply.
 
@@ -121,18 +121,18 @@ workflow first runs.
 The same from a terminal (repeat with `production-monitoring`):
 
 ```bash
-gh api -X PUT repos/Marcus100/grenmet/environments/staging-monitoring \
+gh api -X PUT repos/barrels-grenada/grenmet/environments/staging-monitoring \
   -F 'deployment_branch_policy[protected_branches]=false' \
   -F 'deployment_branch_policy[custom_branch_policies]=true'
-gh api -X POST repos/Marcus100/grenmet/environments/staging-monitoring/deployment-branch-policies \
+gh api -X POST repos/barrels-grenada/grenmet/environments/staging-monitoring/deployment-branch-policies \
   -f name=main
 ```
 
 - [ ] Verify each environment allows `main` and nothing else:
 
 ```bash
-gh api repos/Marcus100/grenmet/environments/staging-monitoring/deployment-branch-policies --jq '[.branch_policies[].name]'     # ["main"]
-gh api repos/Marcus100/grenmet/environments/production-monitoring/deployment-branch-policies --jq '[.branch_policies[].name]'  # ["main"]
+gh api repos/barrels-grenada/grenmet/environments/staging-monitoring/deployment-branch-policies --jq '[.branch_policies[].name]'     # ["main"]
+gh api repos/barrels-grenada/grenmet/environments/production-monitoring/deployment-branch-policies --jq '[.branch_policies[].name]'  # ["main"]
 ```
 
 - [ ] Confirm workflows from fork pull requests need approval before they run
@@ -271,7 +271,7 @@ unless the table says otherwise. Use `gh variable set <name> --env <environment>
   cuts the list off before `SENTRY_*` and `TELEMETRY_*` and reads as absent.
 
   ```bash
-  gh api 'repos/Marcus100/grenmet/environments/<env>/variables?per_page=100' \
+  gh api 'repos/barrels-grenada/grenmet/environments/<env>/variables?per_page=100' \
     --jq '.total_count, [.variables[] | "\(.name)=\(.value)"]'
   ```
 - [ ] Wait one full UTC day. The worker-jobs check reads the previous, fully

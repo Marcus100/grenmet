@@ -1,4 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
+import { declinedConsent } from "../../../tests/kit";
+import { ORIGIN } from "./e2e/hr-accounts";
 
 // Smoke tests for the staff admin app. Start it first (pnpm dev:web:gaa-admin) or
 // let Playwright start it; an already running server on :3001 is reused.
@@ -28,7 +30,9 @@ export default defineConfig({
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
   use: {
-    baseURL: "http://localhost:3001",
+    baseURL: ORIGIN,
+    // The privacy prompt (#2703) has its own tests: start with the choice made.
+    storageState: { cookies: [], origins: [declinedConsent(ORIGIN)] },
     trace: process.env.CI ? "on-first-retry" : "off",
   },
   webServer: {
@@ -39,5 +43,22 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // The signed-in journeys use two accounts, so one worker runs them in turn.
+  workers: 1,
+  projects: [
+    // Signs the HR journey accounts in through the API once (tests/kit).
+    { name: "setup", testMatch: /.*\.setup\.ts/u },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: [/.*\.setup\.ts/u, /.*\.signed-in\.spec\.ts/u],
+    },
+    // Journeys that start signed in, from the setup project's storage state.
+    {
+      name: "signed-in",
+      use: { ...devices["Desktop Chrome"] },
+      dependencies: ["setup"],
+      testMatch: /.*\.signed-in\.spec\.ts/u,
+    },
+  ],
 });

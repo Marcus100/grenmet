@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { command } from "./audit-process.mjs";
 import { publishObservations } from "./audit-report.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 // Keep the cause visible in publication.log without leaking credentials.
 export function cleanError(error) {
@@ -28,7 +29,7 @@ export async function publishReport(path, publish) {
   const report = JSON.parse(readFileSync(path, "utf8"));
   return await publishObservations({
     ...report,
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     dryRun: !publish,
     // The droplet runner workflow publishes the same keys as this identity, so
     // either path can update the other's issues instead of opening duplicates.

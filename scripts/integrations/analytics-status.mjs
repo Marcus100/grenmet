@@ -5,7 +5,7 @@ export function analyticsStatus(catalogue = readCatalogue()) {
   const failures = validateCatalogue(catalogue);
   if (failures.length) throw new Error(failures.join("; "));
   return catalogue.services
-    .filter((service) => service.repository === "Marcus100/grenmet")
+    .filter((service) => service.repository === "barrels-grenada/grenmet")
     .flatMap((service) =>
       ["staging", "production"].map((environment) => {
         const entry = service.environments[environment];
