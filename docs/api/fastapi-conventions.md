@@ -54,6 +54,15 @@ async def create_leave_request_endpoint(...) -> Any:
     return await service.create_leave_request(...)
 ```
 
+## SQL first, Pydantic second
+
+Use SQLAlchemy statements to perform filtering, joins, aggregation, pagination,
+and database-side JSON shaping. Fetch only the columns needed by the use case;
+do not load a graph of ORM objects and then rebuild the same result in Python.
+Use Pydantic after the database has produced the result, at the HTTP input and
+output seam. This keeps query semantics in PostgreSQL and leaves Pydantic to
+validate and serialize API contracts.
+
 ## Dependencies
 
 Define `Annotated` type aliases in `dependencies.py`. Never inline `Depends` in route signatures.
@@ -104,10 +113,7 @@ Never catch bare `Exception` around route bodies. Catch the specific class; let 
     summary="Create leave request",
     description="Creates a leave request for the current user.",
     tags=["hr-leave"],
-    responses={
-        status.HTTP_403_FORBIDDEN: {"description": "Insufficient permission"},
-        status.HTTP_404_NOT_FOUND: {"description": "Leave request not found"},
-    },
+    responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def create_leave_request_endpoint(
     *, session: SessionDep, current_user: CurrentUser, payload: LeaveRequestCreate
@@ -214,7 +220,7 @@ database.
 | Route returning a DB model without `response_model` | Set a `Public` `response_model`, or internal DB fields leak |
 | Catching `Exception` around route logic | Catch the specific class; let global handlers run |
 | Adding domain config to global `Settings` | Create a domain `BaseSettings` subclass |
-| Mocking `AsyncSession` in tests | Use `db_async` fixture (real DB) + `dependency_overrides` for auth |
+| Mocking `AsyncSession` in tests | Use `db_async` fixture (real DB) + real JWT fixtures; `dependency_overrides` only for external services or forced errors |
 | Streaming a body or file with a session open | `release_before_streaming` first (`src/streaming.py`) |
 
 ## OpenAPI contract conventions

@@ -132,7 +132,7 @@ columns.
   admission, two concurrent imports).
 - `test_retention.py`: the 90-day purge rule and the job's registration.
 
-Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/ticketing`.
+Run from `apps/api/fastapi`: `../../../scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/ticketing`.
 
 ## Offline scanning (ADR-0060 amendment)
 
@@ -184,18 +184,18 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   `GET /events/{id}/summary` accept either key, through
   `organisations.dependencies.require_org_any_permission` (one dependency, so membership,
   entitlement and the 404 or 403 rules run once), then
-  `privileged_mfa.require_mfa_session(..., app_key="printix")` on every call
-  (`printix/dependencies.py: require_printix_organiser`). MFA runs after membership, so a
+  `privileged_mfa.require_mfa_session(..., app_key="ticketing")` on every call
+  (`ticketing/dependencies.py: require_ticketing_organiser`). MFA runs after membership, so a
   non-member with an authenticator gets the same 404 as any other. Since ADR-0061, a
   token whose person has no authenticator is refused by `user_for_app` first (403, body
   `code` `authenticator_required`), before membership, so that refusal depends only on the
   caller's own authenticator state.
 - **Self route (zone `me`):** `GET /ticketing/me/organisations` (`me_router.py`) lists the
   organisations where the caller is an active member, the organisation is active and
-  entitled to `printix`, and the effective keys (`grants.effective_keys`, the same helper the
-  org routes use) include a Printix key. Each item carries `can_manage_events` and
-  `can_manage_gates` so the screen can hide what the person cannot do. Needs a `printix`
-  app session that passed the authenticator (`require_printix_app_user`). No organisation
+  entitled to `ticketing`, and the effective keys (`grants.effective_keys`, the same helper the
+  org routes use) include a Ticketing key. Each item carries `can_manage_events` and
+  `can_manage_gates` so the screen can hide what the person cannot do. Needs a `ticketing`
+  app session that passed the authenticator (`require_ticketing_app_user`). No organisation
   header; a non-member gets an empty list.
 - **Shared service:** `service.list_events` and `service.event_summary` take
   `organisation_id`; `get_event` filters in SQL when it is given. The admin routes pass
@@ -217,7 +217,7 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   adds `ticketing.team.manage` to every Printix bundle. No staff bundle carries it; Barrels adds
   staff, not this key.
 - **Ineligible target organisation.** Setting or creating an event's organisation needs an
-  active organisation entitled to `printix`; otherwise `PrintixOrganisationIneligible` (422).
+  active organisation entitled to `ticketing`; otherwise `TicketingOrganisationIneligible` (422).
   An unknown id is 422 "Organisation not found". An unknown event is 404, checked first.
 - **Deleting an organisation.** The event foreign key has no `ON DELETE` rule, so an
   organisation that owns events cannot be deleted until its events are moved or cleared
@@ -226,7 +226,7 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   import, list tickets, void and restore need `ticketing.events.manage`. Gate QR codes (a
   pairing is the QR code; the secret is shown once) need `ticketing.gates.manage`, so a gate
   lead can make and cancel them but not write events. Every route goes through
-  `require_printix_organiser`, which runs the authenticator step and then a per-user limit
+  `require_ticketing_organiser`, which runs the authenticator step and then a per-user limit
   (`ORGANISER_READS_PER_MINUTE` 120, `ORGANISER_WRITES_PER_MINUTE` 30, a Redis bucket per
   user id; the limit is counted after the key and authenticator checks). The organisation
   is always the caller's; the service functions take `organisation_id` and filter in SQL
@@ -260,7 +260,7 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   gets access in this order, and each step is a separate action by a Barrels superuser or
   the organiser:
   1. create the Printix organisation (`org.organisation`, kind `client`);
-  2. turn on its `printix` entitlement;
+  2. turn on its `ticketing` entitlement;
   3. invite the person with a role bundle (`ticketing-organiser` or `ticketing-gate-lead`);
   4. grant the `ticketing-member` role (`app.ticketing.access`) to the person's account. This
      is a separate step: the organisation invitation does not grant app access;
@@ -278,7 +278,7 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   Ticketing code (#2873); `access_watch.register()` (manifest `registrations`) installs the
   watcher through `organisations.product_hooks.watch_access`. When a change ended a
   person's last Printix access (owner/admin or live bundle in an entitled organisation), the
-  role goes and their `printix` sessions end: `members.apply_removal` (also the Barrels admin
+  role goes and their `ticketing` sessions end: `members.apply_removal` (also the Barrels admin
   removal), `members.apply_role_change` on demotion, `grants.revoke_grant_detailed` (org-zone
   revoke and its cascade) and `service.set_app_enabled(printix, off)`. Each calls
   `product_hooks.before_access_change` after the roster lock (the watcher reads `holders_of(org)`)
