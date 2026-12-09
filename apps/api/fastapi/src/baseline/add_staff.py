@@ -63,19 +63,6 @@ async def _roles(session: AsyncSession, role_ids: list[uuid.UUID]) -> list[Role]
     return [found[role_id] for role_id in unique]
 
 
-async def roles_ended_by_transfer(
-    session: AsyncSession, body: StaffAddInput
-) -> list[uuid.UUID]:
-    """Roles an existing account's department transfer would end (#3307); empty for a new account or no move. Read-only, so the route can check console step-up before the write."""
-    email = str(body.email).strip().lower()
-    user_id = await session.scalar(
-        select(User.id).where(func.lower(User.email) == email)
-    )
-    if user_id is None:
-        return []
-    return await service.roles_ended_by_transfer(session, user_id, body.department_id)
-
-
 async def _find_or_create(
     session: AsyncSession, actor: User, body: StaffAddInput
 ) -> tuple[User, bool]:
@@ -178,7 +165,11 @@ async def _kept_supervisor(
 
 
 async def add_staff(
-    session: AsyncSession, actor: User, body: StaffAddInput
+    session: AsyncSession,
+    actor: User,
+    body: StaffAddInput,
+    *,
+    console_guard: service.ConsoleGuard | None = None,
 ) -> StaffAddResult:
     department = await session.get(Department, body.department_id)
     # A missing department and one in another organisation answer the same.
@@ -198,7 +189,7 @@ async def add_staff(
         if role.name != STAFF_ROLE  # approval grants the ordinary staff role
     ]
     try:
-        result = await _add(session, actor, body, department.name, roles)
+        result = await _add(session, actor, body, department.name, roles, console_guard)
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
@@ -217,6 +208,7 @@ async def _add(
     body: StaffAddInput,
     department_name: str,
     roles: list[Role],
+    console_guard: service.ConsoleGuard | None,
 ) -> StaffAddResult:
     user, created = await _find_or_create(session, actor, body)
     before = await employment_for(session, user.id)
@@ -237,6 +229,7 @@ async def _add(
         ),
         commit=False,
         claim_unassigned=True,
+        console_guard=console_guard,
     )
     approved = False
     if user.registration_pending:

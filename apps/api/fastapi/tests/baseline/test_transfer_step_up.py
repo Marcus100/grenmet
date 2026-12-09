@@ -1,7 +1,8 @@
-"""A department transfer ends live roles, so ending a console role needs step-up (#3307)."""
+"""Routes that end a console role need console step-up (#3307, #3344)."""
 
 import uuid
 from datetime import timedelta
+from typing import Any
 
 import pytest
 from httpx import AsyncClient
@@ -10,8 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import step_up
 from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import create_access_token
+from src.baseline import service as baseline_service
 from src.exceptions import AppException
 from src.hr.models import Grade
+from src.staff.models import StaffCredential
 from src.staff.service import employment_for
 from tests.factories import (
     assign_role,
@@ -118,7 +121,7 @@ async def test_setup_transfer_ending_a_console_role_needs_step_up(
     async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
 ) -> None:
     caller, person, _ = await _person(db_async, "console-tsu")
-    pid, email = person.id, person.email
+    pid = person.id
 
     response = await async_client.put(
         SETUP.format(pid), json=_move(), headers=_headers(caller)
@@ -135,7 +138,7 @@ async def test_transfer_ending_only_ordinary_roles_needs_no_step_up(
     async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
 ) -> None:
     caller, person, _ = await _person(db_async, "tsu-ordinary")
-    pid, email = person.id, person.email
+    pid = person.id
 
     response = await async_client.put(
         SETUP.format(pid), json=_move(), headers=_headers(caller)
@@ -152,7 +155,7 @@ async def test_a_save_without_a_move_needs_no_step_up_even_with_a_console_role(
     async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
 ) -> None:
     caller, person, _ = await _person(db_async, "console-tsu")
-    pid, email = person.id, person.email
+    pid = person.id
 
     response = await async_client.put(
         SETUP.format(pid),
@@ -163,3 +166,212 @@ async def test_a_save_without_a_move_needs_no_step_up_even_with_a_console_role(
     assert response.status_code == 200, response.text
     assert real_gate == []
     assert await _live_assignments(db_async, pid) == 1
+
+
+EMPLOYMENT = "/api/v1/hr/employment/{}"
+OFFBOARD = "/api/v1/hr/setup/staff/{}/offboard"
+
+
+@pytest.fixture
+def passing_gate(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """A gate that records and lets the request through (step-up passed)."""
+    calls: list[str] = []
+
+    async def accept(*_args: object, **_kwargs: object) -> None:
+        calls.append("step-up")
+
+    monkeypatch.setattr(step_up, "require_step_up_on_console", accept)
+    return calls
+
+
+@pytest.mark.asyncio
+async def test_console_role_transfer_succeeds_once_step_up_passes(
+    async_client: AsyncClient, db_async: AsyncSession, passing_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+
+    response = await async_client.put(
+        SETUP.format(pid), json=_move(), headers=_headers(caller)
+    )
+
+    assert response.status_code == 200, response.text
+    assert passing_gate == ["step-up"]
+    assert not await _still_in_old_department(db_async, pid)
+    assert await _live_assignments(db_async, pid) == 0
+
+
+@pytest.mark.asyncio
+async def test_employment_transfer_ending_a_console_role_needs_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"department_id": TO_DEPT}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    assert await _still_in_old_department(db_async, pid)
+    assert await _live_assignments(db_async, pid) == 1
+
+
+@pytest.mark.asyncio
+async def test_employment_status_change_ending_a_console_role_needs_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"status": "INACTIVE"}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    assert await _live_assignments(db_async, pid) == 1
+
+
+@pytest.mark.asyncio
+async def test_employment_transfer_succeeds_once_step_up_passes(
+    async_client: AsyncClient, db_async: AsyncSession, passing_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"department_id": TO_DEPT}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 200, response.text
+    assert passing_gate == ["step-up"]
+    assert await _live_assignments(db_async, pid) == 0
+
+
+@pytest.mark.asyncio
+async def test_employment_change_ending_only_ordinary_roles_needs_no_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "tsu-ordinary")
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(person.id),
+        json={"employment": {"status": "INACTIVE"}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 200, response.text
+    assert real_gate == []
+
+
+async def _credential(db: AsyncSession, person_id: uuid.UUID) -> None:
+    db.add(
+        StaffCredential(
+            user_id=person_id,
+            department_id=FROM_DEPT,
+            grade_id=FROM_GRADE,
+            number="TSU-1",
+        )
+    )
+    await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_offboarding_someone_with_a_console_role_needs_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+    await _credential(db_async, pid)
+
+    response = await async_client.post(OFFBOARD.format(pid), headers=_headers(caller))
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    db_async.expire_all()
+    reloaded = await db_async.get(User, pid)
+    assert reloaded is not None and reloaded.is_active
+    assert await _live_assignments(db_async, pid) == 1
+
+
+@pytest.mark.asyncio
+async def test_offboarding_succeeds_once_step_up_passes(
+    async_client: AsyncClient, db_async: AsyncSession, passing_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+    await _credential(db_async, pid)
+
+    response = await async_client.post(OFFBOARD.format(pid), headers=_headers(caller))
+
+    assert response.status_code == 200, response.text
+    assert passing_gate == ["step-up"]
+    db_async.expire_all()
+    reloaded = await db_async.get(User, pid)
+    assert reloaded is not None and not reloaded.is_active
+
+
+@pytest.mark.asyncio
+async def test_offboarding_someone_with_ordinary_roles_needs_no_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "tsu-ordinary")
+    await _credential(db_async, person.id)
+
+    response = await async_client.post(
+        OFFBOARD.format(person.id), headers=_headers(caller)
+    )
+
+    assert response.status_code == 200, response.text
+    assert real_gate == []
+
+
+@pytest.mark.asyncio
+async def test_a_console_role_granted_before_the_row_lock_is_still_caught(
+    async_client: AsyncClient,
+    db_async: AsyncSession,
+    real_gate: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The ended roles are read under the user row lock, not before it: a console
+    role that lands after the request started (here, between the lock and the
+    organisation check) is seen by the step-up check."""
+    caller, person, _ = await _person(db_async, "tsu-ordinary")
+    pid = person.id
+    console, _ = await make_role_with_permission(
+        db_async, "profile.read", role_name="console-late"
+    )
+    original = baseline_service.require_setup_organisation
+
+    async def grant_then_check(session: AsyncSession, *args: Any) -> None:
+        session.add(
+            UserRoleAssignment(
+                organisation_id="gaa",
+                user_id=pid,
+                role_id=console.id,
+                scope=RoleAssignmentScope.DEPARTMENT,
+                department_id=FROM_DEPT,
+            )
+        )
+        await session.flush()
+        await original(session, *args)
+
+    monkeypatch.setattr(
+        baseline_service, "require_setup_organisation", grant_then_check
+    )
+
+    response = await async_client.put(
+        SETUP.format(pid), json=_move(), headers=_headers(caller)
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    assert await _still_in_old_department(db_async, pid)

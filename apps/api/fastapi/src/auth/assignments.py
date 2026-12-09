@@ -420,11 +420,15 @@ def _ending_conditions(
 
 
 async def role_ids_ended_by_employment_end(
-    session: AsyncSession, *, user_id: uuid.UUID, organisation_id: str
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    organisation_id: str,
+    organisation_wide: bool = True,
 ) -> list[uuid.UUID]:
-    """Role ids of the live assignments `end_assignments_for_employment(organisation_wide=True)` would end (#3307), so a caller can check step-up before the write."""
+    """Role ids of the live assignments `end_assignments_for_employment` would end with the same ``organisation_wide`` (#3307, #3344), so a caller can check step-up before the write. Defaults to the widest set."""
     conditions = _ending_conditions(
-        user_id, organisation_id, utc_now(), organisation_wide=True
+        user_id, organisation_id, utc_now(), organisation_wide=organisation_wide
     )
     return list(
         (

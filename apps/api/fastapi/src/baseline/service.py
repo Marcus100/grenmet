@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Awaitable, Callable, Sequence
 
 from sqlalchemy import delete, false, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -294,6 +295,29 @@ async def roles_ended_by_transfer(
     )
 
 
+# Called with the role ids a change is about to end, after the row lock and before
+# any write; raises (403) when one is a console role and step-up is missing (#3344).
+ConsoleGuard = Callable[[Sequence[uuid.UUID]], Awaitable[None]]
+
+
+async def role_ids_ended_by_offboarding(
+    session: AsyncSession, user_id: uuid.UUID
+) -> list[uuid.UUID]:
+    """Every role an offboarding removes: all assignments of every organisation, and the legacy ``user_role`` links (#3344)."""
+    from src.orm import Base
+
+    link = Base.metadata.tables["user_role"]
+    assigned = await session.scalars(
+        select(UserRoleAssignment.role_id)
+        .where(UserRoleAssignment.user_id == user_id)
+        .distinct()
+    )
+    linked = await session.scalars(
+        select(link.c.role_id).where(link.c.user_id == user_id)
+    )
+    return list({*assigned.all(), *linked.all()})
+
+
 async def save_staff(
     session: AsyncSession,
     actor: User,
@@ -302,13 +326,17 @@ async def save_staff(
     *,
     commit: bool = True,
     claim_unassigned: bool = False,
+    console_guard: ConsoleGuard | None = None,
 ) -> None:
     """Save the department, grade and credential.
 
     ``commit=False`` flushes only, so Add staff can commit once. ``claim_unassigned``
     lets an organisation's HR administrator place an account that has no
     organisation yet (the Add staff action, which also needs the other permissions);
-    superuser accounts are never claimable."""
+    superuser accounts are never claimable.
+
+    ``console_guard`` is called with the roles a department transfer would end,
+    read under the user row lock and before any write (#3344)."""
     user = (
         (
             await session.execute(
@@ -345,6 +373,10 @@ async def save_staff(
         raise AppException(
             "Offboarded credentials cannot be reactivated through onboarding", 409
         )
+    if console_guard is not None:
+        ended = await roles_ended_by_transfer(session, user_id, body.department_id)
+        if ended:
+            await console_guard(ended)
     if not credential:
         credential = StaffCredential(
             user_id=user_id, department_id=body.department_id, grade_id=body.grade_id
@@ -510,11 +542,19 @@ STAFF_OFFBOARD_CONFLICT = "Offboarding conflicts with the current account state.
 
 
 async def offboard(
-    session: AsyncSession, actor: User, user_id: uuid.UUID, *, token: str
+    session: AsyncSession,
+    actor: User,
+    user_id: uuid.UUID,
+    *,
+    token: str,
+    console_guard: ConsoleGuard | None = None,
 ) -> None:
     if actor.id == user_id:
         raise AppException("Another administrator must offboard you", 400)
-    user = await session.get(User, user_id)
+    # Row lock: the roles read below are the ones this offboarding removes (#3344).
+    user = (
+        await session.scalars(select(User).where(User.id == user_id).with_for_update())
+    ).first()
     credential = await session.get(StaffCredential, user_id)
     if not user or not credential:
         raise AppException("Staff credential not found", 404)
@@ -535,6 +575,10 @@ async def offboard(
         await superuser_invitation.guard_last_superuser(session, target=user)
     except LastSuperuserError as exc:
         raise AppException(STAFF_OFFBOARD_CONFLICT, 409) from exc
+    if console_guard is not None:
+        ended = await role_ids_ended_by_offboarding(session, user_id)
+        if ended:
+            await console_guard(ended)
     user.is_active = False
     # Offboarding: the invitations this account sent stop working (ADR-0059).
     await superuser_invitation.close_for_inviter(session, user_id)
