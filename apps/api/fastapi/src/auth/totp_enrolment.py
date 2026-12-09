@@ -29,6 +29,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import account_notices
 from src.auth.exceptions import AccountLockedError
 from src.auth.lockout import factor_lockout
 from src.auth.models import Session as AuthSession
@@ -271,6 +272,7 @@ async def activate_totp(
     if await factor_lockout.is_locked(str(user.id)):
         raise AccountLockedError()
     await session.refresh(user, with_for_update=True)
+    was_enabled = user.totp_enabled
     # A privileged first authenticator needs the mailbox proven in this visit: either the
     # request's session was opened by an emailed code less than 10 minutes ago (rule 2),
     # or the emailed code is checked here (issue #625).
@@ -321,6 +323,12 @@ async def activate_totp(
         privileged = True
     else:
         privileged = False
+        # A privileged account gets the authenticator-added alert below instead, and an
+        # account that already had two-step on is not told it was turned on again.
+        if not was_enabled:
+            account_notices.notify(
+                session, email=user.email, change=account_notices.Change.TWO_STEP_ON
+            )
     await session.commit()
     await session.refresh(user)
     if privileged:
@@ -495,5 +503,8 @@ async def disable_totp(*, session: AsyncSession, user: User) -> None:
         .values(mfa_verified_at=None)
     )
     session.add(user)
+    account_notices.notify(
+        session, email=user.email, change=account_notices.Change.TWO_STEP_OFF
+    )
     await session.commit()
     await session.refresh(user)

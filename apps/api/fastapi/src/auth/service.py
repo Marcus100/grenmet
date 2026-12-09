@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as SQLAlchemySession
 
-from src.auth import breached_passwords, placeholders, usernames
+from src.auth import account_notices, breached_passwords, placeholders, usernames
 from src.auth.account_deletion import AccountDeletion
 from src.auth.account_security import record_factor_failure, verify_factor
 from src.auth.assignments import (
@@ -227,6 +227,7 @@ async def update_user(
         from src.auth import superuser_invitation
 
         await superuser_invitation.guard_last_superuser(session, target=db_user)
+    previous_email = db_user.email
     extra_data = {}
     if "password" in user_data:
         password = user_data["password"]
@@ -260,6 +261,14 @@ async def update_user(
             )
         )
     session.add(db_user)
+    if "password" in user_data:
+        # An administrator set the password: the holder is told, at the address they
+        # had before this save (a changed address is not yet theirs to trust).
+        account_notices.notify(
+            session,
+            email=previous_email,
+            change=account_notices.Change.PASSWORD_CHANGED,
+        )
     await session.commit()
     await session.refresh(db_user)
     return db_user
@@ -366,6 +375,9 @@ async def set_password(*, session: AsyncSession, user: User, new_password: str) 
 
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user.id))
     await session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    account_notices.notify(
+        session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
+    )
     await session.commit()
     logger.info("Password changed", extra={"user_id": str(user.id)})
 

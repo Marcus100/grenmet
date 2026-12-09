@@ -70,6 +70,7 @@ def test_unsafe_urls_are_dropped_not_rendered() -> None:
         "data:text/html,<b>x</b>",
         "/relative/path",
         "https://",
+        "https://[",
         "https://ok.example/x y",
         "https://ok.example/\r\nBcc: a@b.c",
         "",
