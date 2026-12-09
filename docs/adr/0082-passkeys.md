@@ -122,13 +122,17 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
 - Sign-count rule: when either the stored or the new count is above zero and
   the new one is not higher, refuse the sign-in, **disable the credential**, write an audit row and send
   the notice (a possible copy); the person can remove it and make a new one.
+  Disabling the credential also clears every stamp it gave, the same way
+  removal does (`mfa_credential_id` and `step_up_credential_id` match).
   The check and the update happen in one transaction that locks the credential
   row (`SELECT ... FOR UPDATE`), so two assertions for one credential are
   decided one after the other, never together. One exception separates a late
   arrival from a clone: if the refused assertion's count is lower than the
   stored one and the stored count was written less than 30 seconds ago (two
   sign-ins in flight at once), only that sign-in is refused; the credential
-  stays enabled and an audit row is written. Any other non-increasing count
+  stays enabled, an audit row is written and the notice is sent. The exception
+  is allowed once per stored write: the next refusal against the same stored
+  count disables the credential. Any other non-increasing count
   disables the credential as above.
   The backup-eligible flag must be the same at sign-in as at make; a change is
   refused and audited like a clone. Many synced passkeys always report zero; that
@@ -241,12 +245,16 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   out. The first passkey on a privileged account follows the first-authenticator
   rules of ADR-0059 (`totp_enrolment`, #952): an emailed code (a Google-only or
   password-only session is not enough), the person's other sessions ended, and
-  an alert to the owner. Enrolling the first passkey also issues the recovery
-  codes, exactly as enrolling TOTP does today, so a passkey-only privileged
-  account is never left without them. The recovery-code paths in
-  `account_security.py` must therefore stop requiring TOTP: generation is tied
-  to "has a second factor" (a passkey or TOTP), and redemption works for a
-  passkey-only account (slice #3095). The administrator reset in
+  an alert to the account holder's own email, as `totp_enrolment.py` sends
+  (`schedule_authenticator_added_alert`). Enrolling the first passkey also
+  issues the recovery codes, exactly as enrolling TOTP does today, so a
+  passkey-only privileged account is never left without them. The
+  recovery-code paths in `account_security.py` must therefore stop requiring
+  TOTP: generation is tied to "has a second factor", and redemption works for
+  a passkey-only account (slice #3095). A passkey counts as a second factor
+  for this rule only for privileged staff who are not superusers. Superusers
+  (TOTP required) and ordinary accounts, for whom a passkey is the first
+  factor, do not count it, so their recovery codes still come from TOTP. The administrator reset in
   `docs/operations/privileged-mfa.md` is not built yet; until it is, recovery
   codes are the only recovery path, which is why the first passkey must issue
   them. A staff member whose only second factor was a lost passkey recovers with
@@ -303,13 +311,21 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   show. Staging first, then production for staff accounts, then everyone,
   each step on the owner's say-so. The anonymous sign-in routes cannot know the
   account before the assertion is verified, and the subjectless `require_flag`
-  gate only supports everyone and environment audiences. So the staff pilot has
-  two parts: the routes open when the flag is on for the environment, and after
-  the assertion verifies the API evaluates the flag for the resolved user
-  (subject-based, staff audience). A user outside the audience gets the same
-  generic sign-in failure as a bad assertion, with no session and no hint that
-  passkeys exist. Registration, which has a session, uses the subject check
-  directly. Success measure for the flag: share of
+  gate evaluates with no user, so it opens only for the `everyone` audience (or
+  an environment). `FeatureFlagAudience` has no staff audience: it has only
+  everyone, `organisation_ids`, `user_ids` (up to 500), percentage and
+  environments. The pilot therefore uses two flags:
+  - `passkeys` (environment audience) opens the routes and screens in an
+    environment. Setting it to `everyone` in production before the pilot ends
+    needs the owner's approval, because it ends the pilot's limit.
+  - `passkeys_pilot` is checked with the resolved user after the assertion
+    verifies, and on registration with the session user. "Staff" means the
+    audience `organisation_ids` set to the Barrels organisation id, so every
+    member of the Barrels organisation is in, and `user_ids` can add named
+    people. A user outside it gets the same generic sign-in failure as a bad
+    assertion, with no session and no hint that passkeys exist. When the pilot
+    ends the owner sets `passkeys_pilot` to `everyone`.
+  Success measure for the flag: share of
   passkey sign-ins that succeed first try, and the number of support cases.
 - Slices ship in the order below; no slice turns the flag on.
 
