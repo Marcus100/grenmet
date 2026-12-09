@@ -685,20 +685,54 @@ Known gaps, accepted for the interim:
 **Cutover (owner steps)** are listed in the pull request for #2658: create the Pages
 project, set the variables above, point DNS, then disable the `web-signal` service.
 
-## MBIA (not yet static)
+## MBIA static export (Cloudflare Pages)
 
-`apps/web/mbia` (mbia.barrels.gd) stays on DigitalOcean. It cannot be a static export yet:
+`apps/web/mbia` (mbia.barrels.gd) is a static export (`output: "export"`), like Signal above
+(ADR-0073 phase 1, #2658). The Pages project is not created yet and the `web-mbia`
+container keeps serving the same `out/` until the cutover. Full cutover steps and rollback:
+[`operations/pages-cutover.md`](operations/pages-cutover.md).
 
-- **Live flight board.** `/` and `/flights` render server-side from FastAPI
-  `GET /api/v1/flights/board` with a 30-minute `revalidate`; a static build would freeze
-  the board at build time. It needs a browser-side fetch with the labelled sample board as
-  the fallback.
-- **Contact form.** `src/app/api/contact/route.ts` proxies to FastAPI with the visitor's
-  address (`TRUSTED_WEB_SECRET`); the browser would call the API directly with Turnstile.
-- **Sign-in and run-time settings.** `src/app/auth/*`, `account-slot` and `/runtime-env.js`
-  must go (the owner dropped sign-in for MBIA on 30 Nov 2026), and `src/lib/env.ts` must
-  read build-time `NEXT_PUBLIC_*` values.
-- `sitemap`, `robots` and `llms.txt` use `force-dynamic` and need `force-static`.
+| Setting | Value |
+| --- | --- |
+| Pages project | `barrels-mbia` |
+| Root directory | repository root |
+| Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-mbia...' && pnpm --filter '@barrelsgd/web-mbia^...' run --if-present build && pnpm --filter @barrelsgd/web-mbia build` |
+| Build output directory | `apps/web/mbia/out` |
+| `NODE_VERSION` | `24` |
+| Production branch | `main` (mbia.barrels.gd) |
+| Preview branch | `dev` (and other branches as previews) |
+| Watch paths | `apps/web/mbia/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
+| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://mbia.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_RELEASE`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret, source-map upload only) |
+
+The API address is chosen at build time (`apps/web/mbia/scripts/static-export.mjs`), the
+same rule as Docs and Signal: `CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`,
+every other build against `https://api.staging.barrels.gd`; `NEXT_PUBLIC_API_URL` overrides
+both. The browser calls the API directly for the flight board and the contact form;
+`mbia.barrels.gd` and `mbia.staging.barrels.gd` are already on the API's CORS lists,
+`*.pages.dev` previews are not.
+
+What changed from the container build, all accepted for Pages:
+
+- **Sign-in removed** (owner decision, 30 Nov 2026): no `/auth/*`, no account button.
+  `MBIA_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
+- **Flight board is fetched in the browser.** `/` and `/flights` are prerendered with the
+  labelled sample board; `useFlightData` then fetches `GET /api/v1/flights/board` and swaps in
+  live rows when the API says they are available. Visitors with scripts off, or while the API
+  is down, see the labelled sample board (never presented as live).
+- **Contact form posts from the browser** to `POST /api/v1/contact/public/mbia/messages`
+  (`src/lib/contact-api.ts`); Turnstile and the per-site rate limit are checked by the API,
+  which now sees the visitor's own address. `/api/contact`, `TRUSTED_WEB_SECRET` and
+  `VISITOR_IP_PROXY_HOPS` are no longer used by this site. The form needs scripts on (it
+  already did).
+- **Run-time settings** work as for Signal: the container writes `/runtime-env.js` from its
+  environment; the Pages build writes a static copy from its build variables.
+- `sitemap`, `robots` and `llms.txt` are prerendered (`force-static`) from
+  `NEXT_PUBLIC_SITE_URL`, so a Pages preview lists its own build-time address.
+- Headers live in `apps/web/mbia/public/_headers` (Traefik's security headers and the shared
+  report-only CSP, `app: "mbia"`, which now lists the API origins in `connect-src`).
+  `pnpm build` runs `scripts/pages-headers.mjs` and `scripts/verify-static-export.mjs`, which
+  fails the build if a page or header is missing, a sign-in, API or runtime-config route was
+  produced, or a source map would ship.
 
 ## Shop Keeper and Salesbus (Cloudflare Pages)
 

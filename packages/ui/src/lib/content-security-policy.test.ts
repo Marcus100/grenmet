@@ -194,7 +194,24 @@ const GA_IMG =
 const SENTRY_CONNECT = "https://o1.ingest.sentry.io";
 const SENTRY_REPORTING = [`report-uri ${REPORT}`, "report-to csp-endpoint"];
 
-describe("mbia policy (GA4 plus the contact form's Turnstile)", () => {
+const MBIA_API = "https://api.barrels.gd https://api.staging.barrels.gd";
+
+describe("mbia policy (GA4, the contact form's Turnstile and the API origins)", () => {
+  const connect = `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE} ${MBIA_API}`;
+  const base = (connectSrc: string) => [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com ${GA_SCRIPT} ${TURNSTILE}`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${GA_IMG}`,
+    "font-src 'self'",
+    connectSrc,
+    `frame-src ${TURNSTILE}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'self'",
+    "worker-src 'self'",
+  ];
+
   it("serialises the exact policy with reporting", () => {
     expect(
       buildContentSecurityPolicy({
@@ -203,38 +220,13 @@ describe("mbia policy (GA4 plus the contact form's Turnstile)", () => {
         environment: "production",
       })
     ).toBe(
-      [
-        "default-src 'self'",
-        `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com ${GA_SCRIPT} ${TURNSTILE}`,
-        "style-src 'self' 'unsafe-inline'",
-        `img-src 'self' data: blob: ${GA_IMG}`,
-        "font-src 'self'",
-        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE} ${SENTRY_CONNECT}`,
-        `frame-src ${TURNSTILE}`,
-        "object-src 'none'",
-        "base-uri 'self'",
-        "frame-ancestors 'self'",
-        "worker-src 'self'",
-        ...SENTRY_REPORTING,
-      ].join("; ")
+      [...base(`${connect} ${SENTRY_CONNECT}`), ...SENTRY_REPORTING].join("; ")
     );
   });
 
   it("serialises the exact policy without reporting", () => {
     expect(buildContentSecurityPolicy({ app: "mbia" })).toBe(
-      [
-        "default-src 'self'",
-        `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com ${GA_SCRIPT} ${TURNSTILE}`,
-        "style-src 'self' 'unsafe-inline'",
-        `img-src 'self' data: blob: ${GA_IMG}`,
-        "font-src 'self'",
-        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE}`,
-        `frame-src ${TURNSTILE}`,
-        "object-src 'none'",
-        "base-uri 'self'",
-        "frame-ancestors 'self'",
-        "worker-src 'self'",
-      ].join("; ")
+      base(connect).join("; ")
     );
   });
 });
@@ -1134,7 +1126,10 @@ const HOSTS_BY_APP: Record<CspApp, AppHosts> = {
     frame: [],
   },
   hr: NO_HOSTS,
-  mbia: GA_AND_TURNSTILE,
+  mbia: {
+    ...GA_AND_TURNSTILE,
+    connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...API_HOSTS],
+  },
   elections: {
     script: [GA_SCRIPT],
     connect: GA_CONNECT_HOSTS,

@@ -141,10 +141,11 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     frame: [],
   },
   // GA4 in production (service-catalogue `mbia`); no PostHog project. The
-  // contact form's Turnstile widget is the only third party besides GA.
+  // static site calls the API from the browser (flight board, contact form);
+  // the contact form's Turnstile widget is the only third party besides GA.
   mbia: {
     script: [...GA_SCRIPT, TURNSTILE],
-    connect: [...GA_CONNECT, TURNSTILE],
+    connect: [...GA_CONNECT, TURNSTILE, ...API_ORIGINS],
     img: GA_IMG,
     frame: [TURNSTILE],
   },

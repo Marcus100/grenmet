@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 // Every web app deployed from a Docker image serves its own /runtime-env.js
-// (issue #1019). Elections (Vercel), docs and signal (static exports for Cloudflare Pages, 30 Nov 2026 and ADR-0073)
-// have no route handler: docs keeps build-time settings, signal gets /runtime-env.js
+// (issue #1019). Elections (Vercel), docs, signal and mbia (static exports for Cloudflare Pages, 30 Nov 2026 and ADR-0073)
+// have no route handler: docs keeps build-time settings, signal and mbia get /runtime-env.js
 // as a static file (scripts/runtime-env.mjs). They are intentionally not wired: they are not
 // built into a shared runtime-config image and keep build-time settings.
 const APPS = [
@@ -18,9 +18,8 @@ const APPS = [
   "gaa-admin",
   "gms",
   "gmsdash",
-  "mbia",
 ];
-const EXCEPTIONS = ["elections", "docs", "signal"];
+const EXCEPTIONS = ["elections", "docs", "signal", "mbia"];
 // Apps whose proxy guards (almost) every path must let the script through.
 const GUARDING_PROXIES = [
   "account",
