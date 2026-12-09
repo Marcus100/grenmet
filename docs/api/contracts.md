@@ -235,7 +235,8 @@ site key), never a secret. Superusers manage sites through
   of soon ids are kept in step with `packages/ui/src/lib/app-status.ts` by `scripts/guardrails/app-waitlist-parity.test.mjs`.
 
 - `POST /api/v1/subscriptions` (`subscriptionsSubscribe`, **deprecated**; use the site route): double opt-in sign-up
-  for a list key (`signal`, `barrels`, `gms-alerts`, `gms-newsletter`); the reply is identical for every address state.
+  for a list key (`signal`, `barrels`, `gms-alerts`, `gms-newsletter`); the reply is identical for every address state. Notify-me keys (`app-open-*`) are refused
+  with the same 422 as an unknown list; use the app notify route (#3215).
   `GET /subscriptions/confirm` takes a signed `token` and 303-redirects to the list's site.
 - Unsubscribe (additive, ADR-0052): `GET /subscriptions/unsubscribe?token=` (`subscriptionsUnsubscribe`)
   **no longer changes anything**; it 303-redirects to `GET /subscriptions/unsubscribe/confirm?token=`
