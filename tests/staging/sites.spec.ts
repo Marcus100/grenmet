@@ -89,15 +89,15 @@ for (const site of SITES) {
         }
         await check(page, site, stagingDomain, site.home);
         await check(page, site, stagingDomain, site.inner);
-        // Errors raised just after load: poll a short window, then settle.
+        // Errors raised just after load: wait out a short window, stopping early
+        // on the first error so the assertion below prints the messages.
         const settledAt = Date.now() + 3000;
         await expect
-          .poll(
-            () =>
-              errors.length > 0 || Date.now() >= settledAt ? errors.length : -1,
-            { timeout: 10_000, intervals: [250] }
-          )
-          .toBe(0);
+          .poll(() => errors.length > 0 || Date.now() >= settledAt, {
+            timeout: 10_000,
+            intervals: [250],
+          })
+          .toBe(true);
         expect(errors).toEqual([]);
       } finally {
         await fresh?.close();
