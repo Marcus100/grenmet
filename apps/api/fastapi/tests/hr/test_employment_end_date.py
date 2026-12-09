@@ -50,7 +50,6 @@ async def test_end_date_before_start_date_is_rejected_and_changes_nothing(
             current_user=superuser,
             target_user_id=user.id,
             employment_update=EmploymentUpdate(end_date=date(2026, 1, 9)),
-            approval_update=None,
         )
 
     assert raised.value.status_code == 400
@@ -70,7 +69,6 @@ async def test_end_date_on_start_date_is_allowed_and_returned(
         current_user=superuser,
         target_user_id=user.id,
         employment_update=EmploymentUpdate(end_date=date(2026, 1, 10)),
-        approval_update=None,
     )
 
     await db_async.refresh(record)
@@ -88,7 +86,6 @@ async def test_end_date_can_be_set_without_a_start_date(db_async: AsyncSession) 
         current_user=superuser,
         target_user_id=user.id,
         employment_update=EmploymentUpdate(end_date=date(2027, 3, 1)),
-        approval_update=None,
     )
 
     await db_async.refresh(record)
@@ -107,7 +104,6 @@ async def test_end_date_can_be_cleared(db_async: AsyncSession) -> None:
         current_user=superuser,
         target_user_id=user.id,
         employment_update=EmploymentUpdate.model_validate({"end_date": None}),
-        approval_update=None,
     )
 
     await db_async.refresh(record)
@@ -158,7 +154,6 @@ async def test_reinstating_with_a_passed_end_date_is_refused(
             current_user=superuser,
             target_user_id=user.id,
             employment_update=EmploymentUpdate(status=EmploymentStatus.ACTIVE),
-            approval_update=None,
         )
 
     assert raised.value.status_code == 400
@@ -180,7 +175,6 @@ async def test_reinstating_with_the_end_date_cleared_in_the_same_edit(
         employment_update=EmploymentUpdate(
             status=EmploymentStatus.ACTIVE, end_date=None
         ),
-        approval_update=None,
     )
 
     await db_async.refresh(record)
@@ -200,7 +194,6 @@ async def test_reinstating_with_a_future_end_date_is_allowed(
         current_user=superuser,
         target_user_id=user.id,
         employment_update=EmploymentUpdate(status=EmploymentStatus.ACTIVE),
-        approval_update=None,
     )
 
     await db_async.refresh(record)
@@ -263,7 +256,6 @@ async def _set_end(db: AsyncSession, actor, user, end: date | None):
         current_user=actor,
         target_user_id=user.id,
         employment_update=EmploymentUpdate.model_validate({"end_date": end}),
-        approval_update=None,
     )
 
 
@@ -369,7 +361,6 @@ async def test_reinstating_on_the_last_day_is_allowed_and_before_it_is_refused(
             current_user=superuser,
             target_user_id=user.id,
             employment_update=EmploymentUpdate(status=EmploymentStatus.ACTIVE),
-            approval_update=None,
         )
     await service.update_employment_for_user(
         session=db_async,
@@ -378,7 +369,6 @@ async def test_reinstating_on_the_last_day_is_allowed_and_before_it_is_refused(
         employment_update=EmploymentUpdate(
             status=EmploymentStatus.ACTIVE, end_date=date(2026, 10, 30)
         ),
-        approval_update=None,
     )
     await db_async.refresh(record)
     assert record.status == EmploymentStatus.ACTIVE

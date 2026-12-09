@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 import pytest
 
-from src.utils import schema_release
+from src.operations import schema_release
 
 HEADS = frozenset({"ours"})
 KNOWN = frozenset({"ours", "older", "expand1"})
@@ -115,7 +115,7 @@ async def _run_prestart(tmp_path: Path, *, ahead: bool) -> str:
         bin_dir,
         "python",
         f'echo "python $*" >> "{log}"\n'
-        f'if [ "$*" = "-m src.utils.schema_release ahead" ]; then exit {ahead_code}; fi\n'
+        f'if [ "$*" = "-m src.operations.schema_release ahead" ]; then exit {ahead_code}; fi\n'
         "exit 0\n",
     )
     _stub(bin_dir, "alembic", f'echo "alembic $*" >> "{log}"\nexit 0\n')
@@ -141,7 +141,7 @@ async def test_prestart_skips_the_migration_and_the_record_when_ahead(
     tmp_path: Path,
 ) -> None:
     calls = await _run_prestart(tmp_path, ahead=True)
-    assert "python -m src.utils.schema_release ahead" in calls
+    assert "python -m src.operations.schema_release ahead" in calls
     assert "alembic upgrade head" not in calls
     assert "schema_release record" not in calls
 
@@ -150,7 +150,7 @@ async def test_prestart_migrates_and_records_when_not_ahead(tmp_path: Path) -> N
     calls = await _run_prestart(tmp_path, ahead=False)
     lines = calls.splitlines()
     assert "alembic upgrade head" in lines
-    assert "python -m src.utils.schema_release record" in lines
+    assert "python -m src.operations.schema_release record" in lines
     assert lines.index("alembic upgrade head") < lines.index(
-        "python -m src.utils.schema_release record"
+        "python -m src.operations.schema_release record"
     )
