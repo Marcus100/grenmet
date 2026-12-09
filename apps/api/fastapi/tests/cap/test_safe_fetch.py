@@ -242,8 +242,12 @@ async def test_a_slow_host_lookup_counts_against_the_deadline(
     monkeypatch.setattr(cap_service, "ensure_public_host", slow_lookup)
     monkeypatch.setattr(cap_service, "FETCH_DEADLINE_SECONDS", 0.1)
 
+    started = asyncio.get_running_loop().time()
     async with httpx.AsyncClient(transport=RecordingTransport()) as client:
         with pytest.raises(CapImportError, match="deadline"):
             await cap_service._fetch_document(
                 "https://feeds.example.com/cap.xml", http_client=client
             )
+    # Well under the stubbed 5 s lookup: without the timeout around the lookup
+    # the call would sleep the full 5 s before failing.
+    assert asyncio.get_running_loop().time() - started < 2
