@@ -228,7 +228,7 @@ function acceptsUnset(expression) {
   );
 }
 
-function resolveImport(modulePath, appDirectory, specifier) {
+export function resolveImport(modulePath, appDirectory, specifier) {
   let base;
   if (specifier.startsWith("@/")) {
     base = join(appDirectory, "src", specifier.slice(2));
