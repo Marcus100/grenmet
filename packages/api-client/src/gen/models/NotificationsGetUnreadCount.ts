@@ -16,6 +16,12 @@ export type NotificationsGetUnreadCountStatus200 = UnreadCountPublic;
 export type NotificationsGetUnreadCountStatus401 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type NotificationsGetUnreadCountStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -31,6 +37,7 @@ export type NotificationsGetUnreadCountOptions = {
 export type NotificationsGetUnreadCountResponses = {
   "200": NotificationsGetUnreadCountStatus200;
   "401": NotificationsGetUnreadCountStatus401;
+  "403": NotificationsGetUnreadCountStatus403;
   "422": NotificationsGetUnreadCountStatus422;
 };
 

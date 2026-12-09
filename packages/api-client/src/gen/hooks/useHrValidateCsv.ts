@@ -15,6 +15,7 @@ import type {
   HrValidateCsvOptions,
   HrValidateCsvStatus200,
   HrValidateCsvStatus400,
+  HrValidateCsvStatus401,
   HrValidateCsvStatus403,
   HrValidateCsvStatus422,
 } from "../models/HrValidateCsv.js";
@@ -31,7 +32,10 @@ export function hrValidateCsvMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrValidateCsvStatus200,
     ResponseErrorConfig<
-      HrValidateCsvStatus400 | HrValidateCsvStatus403 | HrValidateCsvStatus422
+      | HrValidateCsvStatus400
+      | HrValidateCsvStatus401
+      | HrValidateCsvStatus403
+      | HrValidateCsvStatus422
     >,
     HrValidateCsvOptions,
     TContext
@@ -53,7 +57,10 @@ export function useHrValidateCsv<TContext>(
     mutation?: UseMutationOptions<
       HrValidateCsvStatus200,
       ResponseErrorConfig<
-        HrValidateCsvStatus400 | HrValidateCsvStatus403 | HrValidateCsvStatus422
+        | HrValidateCsvStatus400
+        | HrValidateCsvStatus401
+        | HrValidateCsvStatus403
+        | HrValidateCsvStatus422
       >,
       HrValidateCsvOptions,
       TContext
@@ -72,7 +79,10 @@ export function useHrValidateCsv<TContext>(
   ) as UseMutationOptions<
     HrValidateCsvStatus200,
     ResponseErrorConfig<
-      HrValidateCsvStatus400 | HrValidateCsvStatus403 | HrValidateCsvStatus422
+      | HrValidateCsvStatus400
+      | HrValidateCsvStatus401
+      | HrValidateCsvStatus403
+      | HrValidateCsvStatus422
     >,
     HrValidateCsvOptions,
     TContext
@@ -81,7 +91,10 @@ export function useHrValidateCsv<TContext>(
   return useMutation<
     HrValidateCsvStatus200,
     ResponseErrorConfig<
-      HrValidateCsvStatus400 | HrValidateCsvStatus403 | HrValidateCsvStatus422
+      | HrValidateCsvStatus400
+      | HrValidateCsvStatus401
+      | HrValidateCsvStatus403
+      | HrValidateCsvStatus422
     >,
     HrValidateCsvOptions,
     TContext
@@ -95,7 +108,10 @@ export function useHrValidateCsv<TContext>(
   ) as UseMutationResult<
     HrValidateCsvStatus200,
     ResponseErrorConfig<
-      HrValidateCsvStatus400 | HrValidateCsvStatus403 | HrValidateCsvStatus422
+      | HrValidateCsvStatus400
+      | HrValidateCsvStatus401
+      | HrValidateCsvStatus403
+      | HrValidateCsvStatus422
     >,
     HrValidateCsvOptions,
     TContext

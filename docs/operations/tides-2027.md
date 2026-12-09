@@ -1,6 +1,6 @@
 # Predicted tides for 2027: owner run and load
 
-**Status:** Ready for the owner run  
+**Status:** Production loaded on 1 Dec 2026 (#1200). Staging is not loaded yet  
 **Owner:** Barrels platform  
 **Last updated:** 2026-11-15
 

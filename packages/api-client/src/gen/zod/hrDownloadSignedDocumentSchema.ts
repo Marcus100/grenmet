@@ -18,6 +18,10 @@ export const hrDownloadSignedDocumentStatus200Schema = z.union([
   hrDownloadSignedDocumentStatus200SchemaPdf,
 ]);
 
+export const hrDownloadSignedDocumentStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrDownloadSignedDocumentStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -35,6 +39,7 @@ export const hrDownloadSignedDocumentResponseSchema =
   hrDownloadSignedDocumentStatus200Schema;
 
 export const hrDownloadSignedDocumentErrorSchema = z.union([
+  hrDownloadSignedDocumentStatus401Schema,
   hrDownloadSignedDocumentStatus403Schema,
   hrDownloadSignedDocumentStatus404Schema,
   hrDownloadSignedDocumentStatus422Schema,

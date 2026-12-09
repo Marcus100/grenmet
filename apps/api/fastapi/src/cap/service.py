@@ -273,7 +273,7 @@ async def _fetch_document(
     """GET a CAP document through the SSRF guard, reading at most MAX_IMPORT_BYTES.
 
     The host is checked on every fetch, whether or not a client was injected, and the
-    connection goes to the address that check returned (see ``src.utils.pinned_fetch``).
+    connection goes to the address that check returned (see ``src.webhooks_out.pinned_fetch``).
     """
     # One deadline covers the host lookup and the whole exchange.
     loop = asyncio.get_running_loop()

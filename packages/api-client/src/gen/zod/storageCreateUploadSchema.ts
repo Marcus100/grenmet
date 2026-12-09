@@ -18,6 +18,10 @@ export const storageCreateUploadStatus201Schema = uploadTicketSchema.describe(
   "A short-lived presigned PUT. Send the file bytes with exactly these headers."
 );
 
+export const storageCreateUploadStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const storageCreateUploadStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -43,6 +47,7 @@ export const storageCreateUploadResponseSchema =
   storageCreateUploadStatus201Schema;
 
 export const storageCreateUploadErrorSchema = z.union([
+  storageCreateUploadStatus400Schema,
   storageCreateUploadStatus401Schema,
   storageCreateUploadStatus403Schema,
   storageCreateUploadStatus404Schema,

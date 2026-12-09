@@ -1,6 +1,6 @@
 """Fetch a CAP document or feed from an address we have already checked.
 
-The pinned GET itself is the kernel's ``src.utils.pinned_fetch``: it connects to the
+The pinned GET itself is the kernel's ``src.webhooks_out.pinned_fetch``: it connects to the
 address the public-host check returned, keeps the Host header and TLS server name,
 re-encodes the URL, follows no redirect and caps the body. This wrapper turns its
 refusals into ``CapImportError`` with the CAP import wording callers and the CAP desk
@@ -10,8 +10,8 @@ already show.
 import httpx
 
 from src.cap.exceptions import CapImportError
-from src.utils.pinned_fetch import TIMEOUT_SECONDS, Fetched, PinnedFetchError
-from src.utils.pinned_fetch import fetch_pinned as _fetch_pinned
+from src.webhooks_out.pinned_fetch import TIMEOUT_SECONDS, Fetched, PinnedFetchError
+from src.webhooks_out.pinned_fetch import fetch_pinned as _fetch_pinned
 
 __all__ = ["TIMEOUT_SECONDS", "Fetched", "fetch_pinned"]
 
@@ -41,7 +41,7 @@ async def fetch_pinned(
 ) -> Fetched:
     """GET ``url`` by connecting to ``address``. Raises ``CapImportError`` on refusal.
 
-    Same arguments as ``src.utils.pinned_fetch.fetch_pinned``.
+    Same arguments as ``src.webhooks_out.pinned_fetch.fetch_pinned``.
     """
     try:
         return await _fetch_pinned(

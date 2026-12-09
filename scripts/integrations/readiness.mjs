@@ -2,8 +2,9 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { analyticsStatus } from "./analytics-status.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
-const REPOSITORY = "Marcus100/grenmet";
+const REPOSITORY = GRENMET_REPO;
 const ENVIRONMENTS = new Set(["staging", "production"]);
 const CORE_SECRETS = [
   "POSTGRES_USER",

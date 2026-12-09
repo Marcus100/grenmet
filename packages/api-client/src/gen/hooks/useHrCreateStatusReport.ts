@@ -15,6 +15,7 @@ import type {
   HrCreateStatusReportOptions,
   HrCreateStatusReportStatus201,
   HrCreateStatusReportStatus400,
+  HrCreateStatusReportStatus401,
   HrCreateStatusReportStatus403,
   HrCreateStatusReportStatus422,
 } from "../models/HrCreateStatusReport.js";
@@ -32,6 +33,7 @@ export function hrCreateStatusReportMutationOptions<TContext = unknown>(
     HrCreateStatusReportStatus201,
     ResponseErrorConfig<
       | HrCreateStatusReportStatus400
+      | HrCreateStatusReportStatus401
       | HrCreateStatusReportStatus403
       | HrCreateStatusReportStatus422
     >,
@@ -60,6 +62,7 @@ export function useHrCreateStatusReport<TContext>(
       HrCreateStatusReportStatus201,
       ResponseErrorConfig<
         | HrCreateStatusReportStatus400
+        | HrCreateStatusReportStatus401
         | HrCreateStatusReportStatus403
         | HrCreateStatusReportStatus422
       >,
@@ -82,6 +85,7 @@ export function useHrCreateStatusReport<TContext>(
     HrCreateStatusReportStatus201,
     ResponseErrorConfig<
       | HrCreateStatusReportStatus400
+      | HrCreateStatusReportStatus401
       | HrCreateStatusReportStatus403
       | HrCreateStatusReportStatus422
     >,
@@ -93,6 +97,7 @@ export function useHrCreateStatusReport<TContext>(
     HrCreateStatusReportStatus201,
     ResponseErrorConfig<
       | HrCreateStatusReportStatus400
+      | HrCreateStatusReportStatus401
       | HrCreateStatusReportStatus403
       | HrCreateStatusReportStatus422
     >,
@@ -109,6 +114,7 @@ export function useHrCreateStatusReport<TContext>(
     HrCreateStatusReportStatus201,
     ResponseErrorConfig<
       | HrCreateStatusReportStatus400
+      | HrCreateStatusReportStatus401
       | HrCreateStatusReportStatus403
       | HrCreateStatusReportStatus422
     >,

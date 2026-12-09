@@ -15,15 +15,22 @@ import type {
 } from "../types";
 import { authApiFetch, authApiFormFetch } from "./auth-api-fetch";
 
+/**
+ * `background`: a poll nobody is looking at (the notification bell). The session is
+ * still checked, but the request does not count as activity, so polling cannot keep
+ * it alive past its idle timeout.
+ */
 export function exchangeSessionForAccessToken(
   config: AuthConfig,
-  sessionToken: string
+  sessionToken: string,
+  options: { background?: boolean } = {}
 ): Promise<SessionAccessTokenResponse> {
   return authApiFetch<SessionAccessTokenResponse>(
     config,
     "/auth/sessions/access-token",
     sessionAccessTokenResponseSchema,
     {
+      background: options.background,
       body: { session_token: sessionToken },
       method: "POST",
     }

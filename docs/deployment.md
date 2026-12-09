@@ -37,11 +37,11 @@ Images are built once, when a change lands on `dev`, and promoted by digest
   `scripts/ci/promote-images.mjs` finds that dev commit, checks the required
   status checks passed on it (`infra/github/rulesets.json`), retags the exact
   `tree-<tree>` digests as `staging-sha-<commit>` and deploys them. Nothing is
-  rebuilt or re-tested. After a successful deploy (smoke tests included) the
-  digests are tagged `staging-verified-tree-<tree>`.
+  rebuilt or re-tested. After `staging-smoke.yml` passes both its smoke and its journeys on that commit (the end-to-end testing decision (#3077)), its final job tags the
+  digests `staging-journeys-verified-tree-<tree>`; a red or aborted run leaves the tree unverified and production refuses it.
 - Merging to `main` does not build deployment images or deploy production.
 - Publishing a release runs `pipeline-prod.yml`: it promotes only the
-  `staging-verified-tree-<tree>` digests for the release commit's tree, so
+  `staging-journeys-verified-tree-<tree>` digests for the release commit's tree, so
   production runs exactly what staging ran, and fails if staging never deployed
   that tree. `latest` and the release tag move after the production deploy.
 - `core.sh` refuses any image whose digest is not in the promotion's list
@@ -75,8 +75,8 @@ Both environments use `infra/docker/docker-compose.deploy.yml`, layered with
 GitHub environment secrets. The workflow deletes that file during cleanup;
 containers still receive their configured runtime secrets.
 
-FastAPI publishes as `ghcr.io/marcus100/grenmet:<tag>`. Web apps use
-`ghcr.io/marcus100/barrelsgd-<app>:<tag>`; see the
+FastAPI publishes as `ghcr.io/barrels-grenada/grenmet:<tag>`. Web apps use
+`ghcr.io/barrels-grenada/barrelsgd-<app>:<tag>`; see the
 [image inventory](web/deployment.md#docker-images).
 
 ---
@@ -298,7 +298,7 @@ curl -o actions-runner-linux-x64-2.x.x.tar.gz -L https://github.com/actions/runn
 tar xzf ./actions-runner-linux-x64-2.x.x.tar.gz
 
 # Configure — when prompted for labels, enter the environment name exactly
-./config.sh --url https://github.com/Marcus100/grenmet --token YOUR_TOKEN_FROM_GITHUB
+./config.sh --url https://github.com/barrels-grenada/grenmet --token YOUR_TOKEN_FROM_GITHUB
 # When asked: "Enter any additional labels (comma separated)"
 # → type:  staging        (for the staging server)
 # → type:  production     (for the production server)
@@ -660,7 +660,7 @@ Settings the four projects share (`<app>` is `shopkeeper` or `salesbus`):
 
 | Setting | Value |
 | --- | --- |
-| Repository | `Marcus100/grenmet` |
+| Repository | `barrels-grenada/grenmet` |
 | Framework preset | None |
 | Root directory | repository root (leave empty) |
 | Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/pwa-<app>...' && pnpm --filter '@barrelsgd/pwa-<app>^...' run --if-present build && pnpm --filter @barrelsgd/pwa-<app> build` |
@@ -711,7 +711,7 @@ Staging first. Use `shopkeeper` for `<app>`, then repeat with `salesbus`.
    commit) and the staging API has been deployed from it. A project created earlier builds
    without the header step and its app cannot reach the API.
 2. Cloudflare dashboard → **Workers & Pages** → create a **Pages** project from Git
-   (import `Marcus100/grenmet`). Project name `barrels-<app>-staging`, production branch
+   (import `barrels-grenada/grenmet`). Project name `barrels-<app>-staging`, production branch
    `staging`, and the settings and two variables above. **Save and Deploy**.
 3. In the project's build settings: set the preview branches to **None** (Branch control)
    and add the build watch paths.

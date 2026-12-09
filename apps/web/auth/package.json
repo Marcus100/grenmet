@@ -24,6 +24,7 @@
     "@barrelsgd/email-templates": "workspace:*",
     "@barrelsgd/ui": "workspace:*",
     "@sentry/nextjs": "catalog:",
+    "@simplewebauthn/browser": "catalog:",
     "@t3-oss/env-nextjs": "catalog:",
     "lucide-react": "catalog:",
     "next": "catalog:",

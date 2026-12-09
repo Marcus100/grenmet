@@ -18,6 +18,10 @@ export const janitorialGetShiftBoardQueryToSchema = z.iso.date();
 export const janitorialGetShiftBoardStatus200Schema =
   janitorialShiftBoardSchema;
 
+export const janitorialGetShiftBoardStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialGetShiftBoardStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -38,6 +42,7 @@ export const janitorialGetShiftBoardResponseSchema =
   janitorialGetShiftBoardStatus200Schema;
 
 export const janitorialGetShiftBoardErrorSchema = z.union([
+  janitorialGetShiftBoardStatus401Schema,
   janitorialGetShiftBoardStatus403Schema,
   janitorialGetShiftBoardStatus404Schema,
   janitorialGetShiftBoardStatus422Schema,

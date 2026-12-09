@@ -3,6 +3,8 @@ name: resolving-merge-conflicts
 description: "Use when you need to resolve an in-progress git merge/rebase conflict."
 ---
 
+0. **In this repo, merging `origin/dev` into a task branch:** run `node scripts/agents/merge-dev.mjs` first. It resolves generated-only conflicts (`openapi.json`, `packages/api-client/src/gen/`, `docs/api/routes.md`, `docs/env-reference.md`) by regenerating, and lists any hand-written conflicts left for steps 1-5. Never hand-merge generated files.
+
 1. **See the current state** of the merge/rebase. Check git history, and the conflicting files.
 
 2. **Find the primary sources** for each conflict. Understand deeply why each change was made, and what the original intent was. Read the commit messages, check the PRs, check original issues/tickets.

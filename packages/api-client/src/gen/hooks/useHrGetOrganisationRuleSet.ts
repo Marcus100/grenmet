@@ -15,6 +15,7 @@ import { hrGetOrganisationRuleSet } from "../clients/hrGetOrganisationRuleSet.js
 import type {
   HrGetOrganisationRuleSetOptions,
   HrGetOrganisationRuleSetStatus200,
+  HrGetOrganisationRuleSetStatus401,
   HrGetOrganisationRuleSetStatus403,
   HrGetOrganisationRuleSetStatus422,
 } from "../models/HrGetOrganisationRuleSet.js";
@@ -43,7 +44,9 @@ export function hrGetOrganisationRuleSetQueryOptions(
   return queryOptions<
     HrGetOrganisationRuleSetStatus200,
     ResponseErrorConfig<
-      HrGetOrganisationRuleSetStatus403 | HrGetOrganisationRuleSetStatus422
+      | HrGetOrganisationRuleSetStatus401
+      | HrGetOrganisationRuleSetStatus403
+      | HrGetOrganisationRuleSetStatus422
     >,
     HrGetOrganisationRuleSetStatus200,
     typeof queryKey
@@ -82,7 +85,9 @@ export function useHrGetOrganisationRuleSet<
       QueryObserverOptions<
         HrGetOrganisationRuleSetStatus200,
         ResponseErrorConfig<
-          HrGetOrganisationRuleSetStatus403 | HrGetOrganisationRuleSetStatus422
+          | HrGetOrganisationRuleSetStatus401
+          | HrGetOrganisationRuleSetStatus403
+          | HrGetOrganisationRuleSetStatus422
         >,
         TData,
         TQueryData,
@@ -111,7 +116,9 @@ export function useHrGetOrganisationRuleSet<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrGetOrganisationRuleSetStatus403 | HrGetOrganisationRuleSetStatus422
+      | HrGetOrganisationRuleSetStatus401
+      | HrGetOrganisationRuleSetStatus403
+      | HrGetOrganisationRuleSetStatus422
     >
   > & { queryKey: TQueryKey };
 

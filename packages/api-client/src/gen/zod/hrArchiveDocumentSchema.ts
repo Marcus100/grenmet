@@ -12,6 +12,10 @@ export const hrArchiveDocumentPathDocumentIdSchema = z.uuid();
 
 export const hrArchiveDocumentStatus200Schema = employeeDocumentPublicSchema;
 
+export const hrArchiveDocumentStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrArchiveDocumentStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +32,7 @@ export const hrArchiveDocumentStatus422Schema =
 export const hrArchiveDocumentResponseSchema = hrArchiveDocumentStatus200Schema;
 
 export const hrArchiveDocumentErrorSchema = z.union([
+  hrArchiveDocumentStatus401Schema,
   hrArchiveDocumentStatus403Schema,
   hrArchiveDocumentStatus404Schema,
   hrArchiveDocumentStatus422Schema,

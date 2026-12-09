@@ -16,6 +16,12 @@ export type NotificationsMarkAllNotificationsReadStatus200 = UnreadCountPublic;
 export type NotificationsMarkAllNotificationsReadStatus401 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type NotificationsMarkAllNotificationsReadStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -32,6 +38,7 @@ export type NotificationsMarkAllNotificationsReadOptions = {
 export type NotificationsMarkAllNotificationsReadResponses = {
   "200": NotificationsMarkAllNotificationsReadStatus200;
   "401": NotificationsMarkAllNotificationsReadStatus401;
+  "403": NotificationsMarkAllNotificationsReadStatus403;
   "422": NotificationsMarkAllNotificationsReadStatus422;
 };
 

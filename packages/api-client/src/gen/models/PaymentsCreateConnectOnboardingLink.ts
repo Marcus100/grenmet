@@ -22,6 +22,12 @@ export type PaymentsCreateConnectOnboardingLinkStatus200 =
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type PaymentsCreateConnectOnboardingLinkStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type PaymentsCreateConnectOnboardingLinkStatus401 = ApiError;
 
 /**
@@ -54,6 +60,7 @@ export type PaymentsCreateConnectOnboardingLinkOptions = {
 
 export type PaymentsCreateConnectOnboardingLinkResponses = {
   "200": PaymentsCreateConnectOnboardingLinkStatus200;
+  "400": PaymentsCreateConnectOnboardingLinkStatus400;
   "401": PaymentsCreateConnectOnboardingLinkStatus401;
   "403": PaymentsCreateConnectOnboardingLinkStatus403;
   "422": PaymentsCreateConnectOnboardingLinkStatus422;

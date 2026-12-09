@@ -10,6 +10,10 @@ import { janitorialBuildingSchema } from "./janitorialBuildingSchema.js";
 
 export const janitorialCreateBuildingStatus201Schema = janitorialBuildingSchema;
 
+export const janitorialCreateBuildingStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialCreateBuildingStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const janitorialCreateBuildingResponseSchema =
   janitorialCreateBuildingStatus201Schema;
 
 export const janitorialCreateBuildingErrorSchema = z.union([
+  janitorialCreateBuildingStatus401Schema,
   janitorialCreateBuildingStatus403Schema,
   janitorialCreateBuildingStatus404Schema,
   janitorialCreateBuildingStatus409Schema,

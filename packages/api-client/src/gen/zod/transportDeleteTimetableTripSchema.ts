@@ -13,6 +13,9 @@ export const transportDeleteTimetableTripPathTripIdSchema = z.int();
 
 export const transportDeleteTimetableTripStatus204Schema = z.unknown();
 
+export const transportDeleteTimetableTripStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const transportDeleteTimetableTripStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -34,6 +37,7 @@ export const transportDeleteTimetableTripResponseSchema =
   transportDeleteTimetableTripStatus204Schema;
 
 export const transportDeleteTimetableTripErrorSchema = z.union([
+  transportDeleteTimetableTripStatus401Schema,
   transportDeleteTimetableTripStatus403Schema,
   transportDeleteTimetableTripStatus404Schema,
   transportDeleteTimetableTripStatus409Schema,

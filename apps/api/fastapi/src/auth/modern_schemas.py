@@ -64,6 +64,8 @@ class AccountSecurityPublic(BaseModel):
     password_changed_at: UtcDateTime | None = None
     # False for an email-code account: the page then asks for no password.
     has_password: bool
+    # True when this session may add a first password with no emailed code (#3078).
+    password_proof_fresh: bool = False
     sessions: list[SecuritySessionPublic]
 
 

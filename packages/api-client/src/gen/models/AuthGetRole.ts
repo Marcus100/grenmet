@@ -22,6 +22,18 @@ export type AuthGetRoleStatus200 = RolePublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthGetRoleStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthGetRoleStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthGetRoleStatus404 = ApiError;
 
 /**
@@ -39,6 +51,8 @@ export type AuthGetRoleOptions = {
 
 export type AuthGetRoleResponses = {
   "200": AuthGetRoleStatus200;
+  "401": AuthGetRoleStatus401;
+  "403": AuthGetRoleStatus403;
   "404": AuthGetRoleStatus404;
   "422": AuthGetRoleStatus422;
 };

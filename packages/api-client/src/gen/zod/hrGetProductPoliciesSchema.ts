@@ -12,6 +12,10 @@ export const hrGetProductPoliciesStatus200Schema = z.array(
   productAccessPublicSchema
 );
 
+export const hrGetProductPoliciesStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetProductPoliciesStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -33,6 +37,7 @@ export const hrGetProductPoliciesResponseSchema =
   hrGetProductPoliciesStatus200Schema;
 
 export const hrGetProductPoliciesErrorSchema = z.union([
+  hrGetProductPoliciesStatus401Schema,
   hrGetProductPoliciesStatus403Schema,
   hrGetProductPoliciesStatus404Schema,
   hrGetProductPoliciesStatus409Schema,

@@ -23,6 +23,12 @@ export type HrUpdateStaffBalanceStatus200 = Message;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrUpdateStaffBalanceStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrUpdateStaffBalanceStatus403 = ApiError;
 
 /**
@@ -54,6 +60,7 @@ export type HrUpdateStaffBalanceOptions = {
 
 export type HrUpdateStaffBalanceResponses = {
   "200": HrUpdateStaffBalanceStatus200;
+  "401": HrUpdateStaffBalanceStatus401;
   "403": HrUpdateStaffBalanceStatus403;
   "404": HrUpdateStaffBalanceStatus404;
   "409": HrUpdateStaffBalanceStatus409;

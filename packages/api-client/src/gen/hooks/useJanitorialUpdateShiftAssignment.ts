@@ -14,6 +14,7 @@ import { janitorialUpdateShiftAssignment } from "../clients/janitorialUpdateShif
 import type {
   JanitorialUpdateShiftAssignmentOptions,
   JanitorialUpdateShiftAssignmentStatus200,
+  JanitorialUpdateShiftAssignmentStatus401,
   JanitorialUpdateShiftAssignmentStatus403,
   JanitorialUpdateShiftAssignmentStatus404,
   JanitorialUpdateShiftAssignmentStatus409,
@@ -35,6 +36,7 @@ export function janitorialUpdateShiftAssignmentMutationOptions<
   return mutationOptions<
     JanitorialUpdateShiftAssignmentStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateShiftAssignmentStatus401
       | JanitorialUpdateShiftAssignmentStatus403
       | JanitorialUpdateShiftAssignmentStatus404
       | JanitorialUpdateShiftAssignmentStatus409
@@ -66,6 +68,7 @@ export function useJanitorialUpdateShiftAssignment<TContext>(
     mutation?: UseMutationOptions<
       JanitorialUpdateShiftAssignmentStatus200,
       ResponseErrorConfig<
+        | JanitorialUpdateShiftAssignmentStatus401
         | JanitorialUpdateShiftAssignmentStatus403
         | JanitorialUpdateShiftAssignmentStatus404
         | JanitorialUpdateShiftAssignmentStatus409
@@ -90,6 +93,7 @@ export function useJanitorialUpdateShiftAssignment<TContext>(
   ) as UseMutationOptions<
     JanitorialUpdateShiftAssignmentStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateShiftAssignmentStatus401
       | JanitorialUpdateShiftAssignmentStatus403
       | JanitorialUpdateShiftAssignmentStatus404
       | JanitorialUpdateShiftAssignmentStatus409
@@ -103,6 +107,7 @@ export function useJanitorialUpdateShiftAssignment<TContext>(
   return useMutation<
     JanitorialUpdateShiftAssignmentStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateShiftAssignmentStatus401
       | JanitorialUpdateShiftAssignmentStatus403
       | JanitorialUpdateShiftAssignmentStatus404
       | JanitorialUpdateShiftAssignmentStatus409
@@ -121,6 +126,7 @@ export function useJanitorialUpdateShiftAssignment<TContext>(
   ) as UseMutationResult<
     JanitorialUpdateShiftAssignmentStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateShiftAssignmentStatus401
       | JanitorialUpdateShiftAssignmentStatus403
       | JanitorialUpdateShiftAssignmentStatus404
       | JanitorialUpdateShiftAssignmentStatus409

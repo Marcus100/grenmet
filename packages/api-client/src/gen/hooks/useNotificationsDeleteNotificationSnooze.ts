@@ -14,6 +14,7 @@ import { notificationsDeleteNotificationSnooze } from "../clients/notificationsD
 import type {
   NotificationsDeleteNotificationSnoozeOptions,
   NotificationsDeleteNotificationSnoozeStatus204,
+  NotificationsDeleteNotificationSnoozeStatus401,
   NotificationsDeleteNotificationSnoozeStatus403,
   NotificationsDeleteNotificationSnoozeStatus404,
   NotificationsDeleteNotificationSnoozeStatus422,
@@ -33,6 +34,7 @@ export function notificationsDeleteNotificationSnoozeMutationOptions<
   return mutationOptions<
     NotificationsDeleteNotificationSnoozeStatus204,
     ResponseErrorConfig<
+      | NotificationsDeleteNotificationSnoozeStatus401
       | NotificationsDeleteNotificationSnoozeStatus403
       | NotificationsDeleteNotificationSnoozeStatus404
       | NotificationsDeleteNotificationSnoozeStatus422
@@ -62,6 +64,7 @@ export function useNotificationsDeleteNotificationSnooze<TContext>(
     mutation?: UseMutationOptions<
       NotificationsDeleteNotificationSnoozeStatus204,
       ResponseErrorConfig<
+        | NotificationsDeleteNotificationSnoozeStatus401
         | NotificationsDeleteNotificationSnoozeStatus403
         | NotificationsDeleteNotificationSnoozeStatus404
         | NotificationsDeleteNotificationSnoozeStatus422
@@ -85,6 +88,7 @@ export function useNotificationsDeleteNotificationSnooze<TContext>(
   ) as UseMutationOptions<
     NotificationsDeleteNotificationSnoozeStatus204,
     ResponseErrorConfig<
+      | NotificationsDeleteNotificationSnoozeStatus401
       | NotificationsDeleteNotificationSnoozeStatus403
       | NotificationsDeleteNotificationSnoozeStatus404
       | NotificationsDeleteNotificationSnoozeStatus422
@@ -96,6 +100,7 @@ export function useNotificationsDeleteNotificationSnooze<TContext>(
   return useMutation<
     NotificationsDeleteNotificationSnoozeStatus204,
     ResponseErrorConfig<
+      | NotificationsDeleteNotificationSnoozeStatus401
       | NotificationsDeleteNotificationSnoozeStatus403
       | NotificationsDeleteNotificationSnoozeStatus404
       | NotificationsDeleteNotificationSnoozeStatus422
@@ -112,6 +117,7 @@ export function useNotificationsDeleteNotificationSnooze<TContext>(
   ) as UseMutationResult<
     NotificationsDeleteNotificationSnoozeStatus204,
     ResponseErrorConfig<
+      | NotificationsDeleteNotificationSnoozeStatus401
       | NotificationsDeleteNotificationSnoozeStatus403
       | NotificationsDeleteNotificationSnoozeStatus404
       | NotificationsDeleteNotificationSnoozeStatus422

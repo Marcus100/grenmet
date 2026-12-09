@@ -15,6 +15,10 @@ export const janitorialGetCatalogueQuerySiteSchema = z
 
 export const janitorialGetCatalogueStatus200Schema = janitorialCatalogueSchema;
 
+export const janitorialGetCatalogueStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialGetCatalogueStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -36,6 +40,7 @@ export const janitorialGetCatalogueResponseSchema =
   janitorialGetCatalogueStatus200Schema;
 
 export const janitorialGetCatalogueErrorSchema = z.union([
+  janitorialGetCatalogueStatus401Schema,
   janitorialGetCatalogueStatus403Schema,
   janitorialGetCatalogueStatus404Schema,
   janitorialGetCatalogueStatus422Schema,

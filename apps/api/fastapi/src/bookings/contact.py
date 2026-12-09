@@ -6,9 +6,9 @@ entry, or raises ``ValueError`` with a message the studio can act on (FastAPI
 turns it into a 422).
 """
 
+from src.contacts.social import normalise_instagram, normalise_whatsapp
 from src.utils.phone import blank_to_none as _blank_to_none
 from src.utils.phone import normalise_phone
-from src.utils.social import normalise_instagram, normalise_whatsapp
 
 __all__ = [
     "normalise_email",
