@@ -780,6 +780,24 @@ reduced `SessionUserPublic` projection (`id`, `email`, `full_name`, `is_active`,
 `is_superuser`), not the full `UserPublic` profile. `token_type` is the literal
 `"bearer"`; both shapes are generated into the shared client.
 
+### Authentication audit events (#2916)
+
+Each event is one `audit_entry` under the account (`entity_type` `account`, `record_type`
+`account_security`, readable through the audit routes), written by
+`src/auth/audit_events.py`. `changes` carries `security` (the action), `method`
+(`password`, `email_code`, `authenticator`, `logout`, `account`), `outcome` (`ok` or
+`failed`), `app` when an app's sign-in, and `request_id`. Actions (at most 20 characters):
+`password_sign_in`, `sign_in_failed`, `sign_in_locked`, `factor_failed`, `factor_locked`,
+`password_changed`, `password_reset`, `session_revoked`, `sessions_revoked_all`, plus the
+earlier `code_sign_in`, `totp_enabled`, `totp_disabled`, `recovery_code_used`,
+`recovery_replaced`, `step_up` and `step_up_failed`.
+
+- No password, code, token, hash, address or IP is written. A failed sign-in of an address
+  with no account writes nothing.
+- The write runs in a savepoint: a failure is logged (action and user id only) and the
+  sign-in carries on. Failure paths that end in an error commit their own row.
+- No retention job purges `audit_entry` today.
+
 ## Error Shape
 
 The current API uses FastAPI-style JSON errors, not RFC 7807 Problem Details.
