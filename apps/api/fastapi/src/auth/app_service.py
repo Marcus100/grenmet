@@ -49,6 +49,11 @@ from src.auth.apps import (
     require_method,
     session_cap,
 )
+from src.auth.audit_events import (
+    PASSWORD_SIGN_IN,
+    record_auth_event,
+    record_failed_sign_in,
+)
 from src.auth.config import auth_settings
 from src.auth.devices import remember_device, schedule_new_sign_in_alert
 from src.auth.email_verification import is_admin_activated
@@ -164,6 +169,37 @@ async def _verify_code(
         await session.delete(challenge)
         await session.flush()
     return challenge
+
+
+async def _has_live_challenge(session: AsyncSession, purpose: str, target: str) -> bool:
+    challenge = await session.scalar(
+        select(AuthChallenge).where(
+            AuthChallenge.token_hash == _challenge_key(purpose, target),
+            AuthChallenge.purpose == purpose,
+            AuthChallenge.expires_at > utc_now(),
+        )
+    )
+    return challenge is not None
+
+
+async def _verify_sign_in_code(
+    session: AsyncSession, app: AppDefinition, email: str, code: str
+) -> AuthChallenge:
+    """``_verify_code`` for an emailed sign-in code; a refused code is audited (#2916)."""
+    purpose = f"code:{app.key}"
+    # Only a refusal against a code that was really sent is audited: a guess at an
+    # address nobody asked a code for writes nothing, so it cannot flood the trail.
+    live = await _has_live_challenge(session, purpose, email)
+    try:
+        return await _verify_code(
+            session, purpose=purpose, target=email, code=code, consume=False
+        )
+    except AppException:
+        if live:
+            await record_failed_sign_in(
+                session, email, method="email_code", app=app.key
+            )
+        raise
 
 
 async def _unique_username(session: AsyncSession, email: str) -> str:
@@ -582,9 +618,7 @@ async def email_code_verify(
 ) -> SessionLoginResponse:
     require_method(app, "email_code")
     email = str(body.email).lower()
-    challenge = await _verify_code(
-        session, purpose=f"code:{app.key}", target=email, code=body.code, consume=False
-    )
+    challenge = await _verify_sign_in_code(session, app, email, body.code)
     user = await service.get_user_by_email(session=session, email=email)
     if user is None:
         if not app.self_signup:
@@ -643,12 +677,18 @@ async def password_login(
         session=session, email=email, password=body.password
     )
     if user is None or user.password_setup_pending:
-        await record_sign_in_failure(email, address)
+        locked = await record_sign_in_failure(email, address)
+        await record_failed_sign_in(
+            session, email, method="password", locked=locked, app=app.key
+        )
         raise AppException("Incorrect email or password", 400)
     await _require_totp(session, user, body.totp_code)
     _require_app_authenticator(app, user)
     await reset_sign_in(email, address)
     await ensure_member(session, user, app)
+    await record_auth_event(
+        session, user, PASSWORD_SIGN_IN, method="password", app=app.key
+    )
     return await _session_response(
         request,
         session,
@@ -1091,13 +1131,7 @@ async def account_email_code_verify(
     """Verify the code and open an account session; first use creates the account."""
     account = _account()
     email = str(body.email).lower()
-    challenge = await _verify_code(
-        session,
-        purpose=f"code:{account.key}",
-        target=email,
-        code=body.code,
-        consume=False,
-    )
+    challenge = await _verify_sign_in_code(session, account, email, body.code)
     user = await service.get_user_by_email(session=session, email=email)
     if user is None:
         if not account.self_signup:
