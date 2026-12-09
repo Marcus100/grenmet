@@ -35,6 +35,7 @@ jobs:
           sparse-checkout: |
             scripts/ci/check-environment-settings.mjs
             scripts/ci/environment-settings.json
+            scripts/lib/repo.mjs
       - name: Compare live names with scripts/ci/environment-settings.json
         env:
           GH_TOKEN: ${{ secrets.ENVIRONMENT_SETTINGS_TOKEN }}

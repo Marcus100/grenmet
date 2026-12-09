@@ -13,10 +13,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const SNAPSHOT_PATH = "infra/github/rulesets.json";
-const DEFAULT_REPO = "Marcus100/grenmet";
+const DEFAULT_REPO = GRENMET_REPO;
 const API = "https://api.github.com";
 // Per-ruleset identity and timestamps change without any rule changing.
 const VOLATILE_FIELDS = new Set([

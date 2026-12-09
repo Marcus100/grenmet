@@ -9,6 +9,11 @@ import test from "node:test";
 import { accountForWorker, accountPool } from "../../tests/kit/accounts.ts";
 import { createDataFactory, newRunId } from "../../tests/kit/data.ts";
 import {
+  createMailbox,
+  extractCode,
+  parseMessages,
+} from "../../tests/kit/mailbox.ts";
+import {
   declinedConsent,
   sessionStorageState,
 } from "../../tests/kit/storage-state.ts";
@@ -24,6 +29,10 @@ const NO_ACCOUNT = /Worker 2 has no account/u;
 const VALID_EMAIL = /^[a-z0-9-]+@example\.com$/u;
 const SLUG = /^hair-beauty-run-7-\d+$/u;
 const NOT_A_DATE = /not a date/u;
+const NO_JANE_MAIL = /No email to jane@example.com/u;
+const SEARCH_URL = /\/api\/v1\/search\?query=to%3A%22nobody%40example\.com%22/u;
+const NOT_LOCAL_MAIL = /local and CI test stack only/u;
+const NO_MAIL = /No email to nobody@example.com/u;
 const CI_RUN_ID = /^123-[0-9a-f]{6}$/u;
 
 // Built at run time so no key-shaped literal sits in the file.
@@ -187,4 +196,110 @@ test("claimTotp gives up after a bounded number of waits", async () => {
   };
   await claimTotp(RFC_SECRET, options);
   await assert.rejects(claimTotp(RFC_SECRET, options), NO_FREE_STEP);
+});
+
+// A clock that jumps 30 seconds on every read, so a wait times out at once.
+function jumpingClock() {
+  let tick = 0;
+  return () => {
+    tick += 30_000;
+    return tick;
+  };
+}
+
+const mailJson = (messages) => async () => ({
+  ok: true,
+  status: 200,
+  json: async () => ({ messages }),
+});
+
+test("the mailbox reads a code from the subject, the newest message and the body", async () => {
+  assert.equal(extractCode("123456 is your Barrels code"), "123456");
+  assert.equal(extractCode("order 1234567 and 12345"), undefined);
+  const messages = [
+    {
+      ID: "old",
+      Subject: "111111 is your Barrels code",
+      To: [{ Address: "Jane@Example.com" }],
+      Created: "2026-12-09T10:00:00Z",
+    },
+    {
+      ID: "new",
+      Subject: "222222 is your Barrels code",
+      To: [{ Address: "jane@example.com" }],
+      Created: "2026-12-09T10:05:00Z",
+    },
+    {
+      ID: "other",
+      Subject: "333333 is your Barrels code",
+      To: [{ Address: "someone@example.com" }],
+      Created: "2026-12-09T10:06:00Z",
+    },
+    { ID: 7, Subject: "bad", To: [], Created: "2026-12-09T10:06:00Z" },
+  ];
+  assert.equal(parseMessages({ messages }).length, 3);
+  assert.deepEqual(parseMessages(null), []);
+  const mailbox = createMailbox("http://127.0.0.1:8025/", {
+    request: mailJson(messages),
+  });
+  assert.equal(await mailbox.waitForCode({ to: "jane@example.com" }), "222222");
+  // `since` skips what arrived before the request that matters.
+  await assert.rejects(
+    createMailbox("http://127.0.0.1:8025", {
+      request: mailJson(messages),
+      now: jumpingClock(),
+      sleep: () => Promise.resolve(),
+    }).waitForCode({
+      to: "jane@example.com",
+      since: Date.parse("2026-12-09T10:10:00Z"),
+    }),
+    NO_JANE_MAIL
+  );
+});
+
+test("the mailbox falls back to the body, waits for mail and refuses a remote catcher", async () => {
+  const requests = [];
+  const answers = [
+    { messages: [] },
+    {
+      messages: [
+        {
+          ID: "m1",
+          Subject: "Your sign-in",
+          To: [{ Address: "nobody@example.com" }],
+          Created: "2026-12-09T10:00:00Z",
+        },
+      ],
+    },
+    { Text: "Your code is 482913. It expires soon." },
+  ];
+  const mailbox = createMailbox("http://localhost:8025", {
+    request: (url) => {
+      requests.push(url);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(answers.shift()),
+      });
+    },
+    sleep: () => Promise.resolve(),
+  });
+  assert.equal(
+    await mailbox.waitForCode({ to: "nobody@example.com" }),
+    "482913"
+  );
+  assert.equal(requests.length, 3);
+  assert.match(requests[0], SEARCH_URL);
+  await assert.rejects(
+    createMailbox("http://localhost:8025", {
+      request: mailJson([]),
+      now: jumpingClock(),
+      sleep: () => Promise.resolve(),
+    }).waitForMail({ to: "nobody@example.com" }),
+    NO_MAIL
+  );
+  assert.throws(
+    () => createMailbox("https://mail.example.com"),
+    NOT_LOCAL_MAIL
+  );
 });

@@ -168,6 +168,16 @@ The seed is the repository's own: the API prestart script (first superuser
 `python -m src.bookings.seed`. Reports and traces of a failed run are kept as the
 `browser-journeys-report` artifact for seven days. The check is not required.
 
+**Mail catcher (#3066).** The job also runs Mailpit (the image pinned in
+`infra/docker/docker-compose.yml`, from the GHCR mirror, SMTP on 1025, API and web page on
+8025) as a service container. `scripts/verification/e2e-api.sh` points the API's SMTP
+fallback at it (`SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025`, no TLS), refuses any other SMTP
+host, unsets `RESEND_API_KEY` for the API and refuses to start when `apps/api/fastapi/.env.local` sets it (an empty value there is ignored, so a real key would win over SMTP), so every email the journeys cause lands in
+the catcher and none leaves the runner. Staging and production compose files have no
+catcher. Locally: `docker compose -f infra/docker/docker-compose.yml --profile tools up -d mailcatcher`
+(ports 1025 and 1080 there; set `MAILPIT_URL=http://127.0.0.1:1080` for the kit, or run
+`docker run -p 1025:1025 -p 8025:8025 axllent/mailpit` for the defaults).
+
 To run one journey locally, give the API its own database so the seed does not
 touch the one you develop against, then let Playwright start the app:
 
@@ -180,6 +190,12 @@ scripts/verification/e2e-api.sh serve               # API on :8000, leave runnin
 # in another terminal
 pnpm --filter @barrelsgd/web-bookings run test:e2e  # starts `pnpm dev` itself
 ```
+
+The HR request journey (`apps/web/gaa-admin/e2e/hr-request.signed-in.spec.ts`)
+runs in the gaa-admin suite, because the leave form and approvals inbox are
+gaa-admin screens. `prepare` seeds its two accounts (`scripts/seed_e2e_hr.py`); the
+suite's setup project signs them in through the API. It needs a placeholder
+`RESEND_API_KEY` for the app's env module, as CI sets.
 
 The CAP publish journey (`apps/web/gaa-admin/e2e/cap-publish.signed-in.spec.ts`)
 also runs in the gaa-admin suite (the CAP desk there). It signs the seeded first
@@ -217,8 +233,12 @@ authenticator codes (the end-to-end testing strategy (#1259)). Its pieces:
   slugs that carry a run id, so reruns never collide.
 
 The kit's pure helpers are unit-tested by `scripts/guardrails/e2e-kit.test.mjs`
-(`pnpm test:guardrails`). Not in the kit yet: a mailbox fixture (it waits for the
-CI mail catcher, #3066).
+(`pnpm test:guardrails`). - **Emailed codes.** The `mailbox` fixture (`createMailbox`) reads the mail catcher's
+  HTTP API (`MAILPIT_URL`, default `http://127.0.0.1:8025`): `waitForCode({ to })`
+  waits for a message to that address and returns its 6-digit code (subject first,
+  then body). Use a `data.email()` address and pass `since` when an address gets a
+  second code. It refuses a non-local address: staging and production send through
+  Resend and have no catcher.
 
 ## Pinned lint and client-generator versions
 
