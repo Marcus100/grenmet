@@ -1,4 +1,3 @@
-import { createHmac } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import {
   type Browser,
@@ -9,7 +8,7 @@ import {
   type Page,
   webkit,
 } from "@playwright/test";
-import { expect, host, test } from "./staging";
+import { expect, freshTotp, host, test } from "./staging";
 
 /**
  * Staging rehearsal of the Printix printed-ticket flow (#2802, part of #2538).
@@ -38,8 +37,6 @@ const TICKET_COUNT = 50;
 const EMAIL_CODE_TIMEOUT_MS = 10 * 60_000;
 const EMAIL_CODE_POLL_MS = 2000;
 const SAME_TICKET_WAIT_MS = 7000;
-const TOTP_STEP_SECONDS = 30;
-const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const SIX_DIGITS = /\d{6}/u;
 const CODE_FIELD = /^Code from the email$/u;
 const TOTP_FIELD = /^Code from your authenticator app$/u;
@@ -55,43 +52,6 @@ test.use({ trace: "off", screenshot: "off" });
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/** RFC 6238: SHA-1, 30 second steps, 6 digits. The secret is base32. */
-function totpCode(base32Secret: string, nowMs = Date.now()): string {
-  const clean = base32Secret.replace(/[\s=-]/gu, "").toUpperCase();
-  let bits = "";
-  for (const char of clean) {
-    const value = BASE32.indexOf(char);
-    if (value < 0) {
-      throw new Error("The authenticator file is not a base32 secret.");
-    }
-    bits += value.toString(2).padStart(5, "0");
-  }
-  const bytes: number[] = [];
-  for (let index = 0; index + 8 <= bits.length; index += 8) {
-    bytes.push(Number.parseInt(bits.slice(index, index + 8), 2));
-  }
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(
-    BigInt(Math.floor(nowMs / 1000 / TOTP_STEP_SECONDS))
-  );
-  const digest = createHmac("sha1", Buffer.from(bytes))
-    .update(counter)
-    .digest();
-  const offset = (digest.at(-1) ?? 0) % 16;
-  const binary = digest.readUInt32BE(offset) % 2 ** 31;
-  return String(binary % 1_000_000).padStart(6, "0");
-}
-
-/** A fresh code: if the current one ends within 3 seconds, wait for the next. */
-async function freshTotp(secret: string): Promise<string> {
-  const left =
-    TOTP_STEP_SECONDS - (Math.floor(Date.now() / 1000) % TOTP_STEP_SECONDS);
-  if (left <= 3) {
-    await sleep((left + 1) * 1000);
-  }
-  return totpCode(secret);
 }
 
 /** Polls the file for 6 digits, deletes it after reading, and returns the digits. */
