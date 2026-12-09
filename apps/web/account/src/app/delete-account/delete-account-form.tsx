@@ -34,6 +34,9 @@ export function DeleteAccountForm() {
     DELETE_IDLE
   );
   const [typed, setTyped] = useState("");
+  // Held in state and sent by a hidden field: a form reset after the action
+  // returns would otherwise untick the box before the automatic resubmit.
+  const [erase, setErase] = useState(false);
   // The refusal this person already confirmed: a later one asks again.
   const [confirmedFor, setConfirmedFor] = useState<unknown>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -63,11 +66,13 @@ export function DeleteAccountForm() {
             {state.message}
           </div>
         ) : null}
+        <input name={ERASE_FIELD} type="hidden" value={erase ? "on" : ""} />
         <div className="flex items-start gap-3">
           <input
+            checked={erase}
             className="accent-primary mt-1 size-5 shrink-0"
             id={eraseId}
-            name={ERASE_FIELD}
+            onChange={(event) => setErase(event.target.checked)}
             type="checkbox"
           />
           <label className="text-foreground text-sm" htmlFor={eraseId}>

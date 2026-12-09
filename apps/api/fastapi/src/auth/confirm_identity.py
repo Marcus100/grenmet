@@ -98,6 +98,8 @@ async def confirm(
 
     Returns when the stamp runs out. Raises 400 for a missing or wrong proof and
     429 while the account is locked."""
+    # Lock the account row first, in the same order as ``password_add``.
+    await session.refresh(user, with_for_update=True)
     session_id = session_id_from_token(token)
     login_session = await session.get(LoginSession, session_id) if session_id else None
     if (

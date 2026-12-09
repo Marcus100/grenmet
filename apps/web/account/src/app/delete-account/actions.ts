@@ -68,13 +68,12 @@ function errorBody(data: unknown): { code: string | null; detail: string } {
 }
 
 /**
- * What "Confirm it's you" must ask this account for. If the lookup fails the
- * person is asked for a password: the confirmation itself still says what is
- * missing.
+ * What "Confirm it's you" must ask this account for, or null when the lookup
+ * fails: the person is then asked to try again, never guessed at.
  */
 async function proofNeeds(
   accessToken: string
-): Promise<{ hasPassword: boolean; twoStep: boolean }> {
+): Promise<{ hasPassword: boolean; twoStep: boolean } | null> {
   try {
     const security = await authGetAccountSecurity({
       client: deleteClient(accessToken),
@@ -85,7 +84,7 @@ async function proofNeeds(
     };
   } catch (caught) {
     reportError(caught, "account-delete-proof");
-    return { hasPassword: true, twoStep: false };
+    return null;
   }
 }
 
@@ -96,10 +95,12 @@ async function refusal(
   const { code, detail } = errorBody(caught.data);
   if (caught.status === 401) return error(SIGN_IN_AGAIN);
   if (caught.status === 403 && code === RECENT_SIGN_IN_REQUIRED_CODE) {
+    const needs = await proofNeeds(accessToken);
+    if (!needs) return error(CONFIRM_FAILED);
     return {
       status: "reauth",
       message: detail || REAUTH_FALLBACK,
-      ...(await proofNeeds(accessToken)),
+      ...needs,
     };
   }
   // Written for the person: still employed (contact HR first), a superuser, or
@@ -188,6 +189,12 @@ export async function sendConfirmCodeAction(): Promise<ConfirmResult> {
   }
 }
 
+/** The password is sent exactly as typed: trimming would break one with edge spaces. */
+function rawField(formData: FormData, name: string): string | undefined {
+  const value = formData.get(name);
+  return typeof value === "string" && value ? value : undefined;
+}
+
 function field(formData: FormData, name: string): string | undefined {
   const value = formData.get(name);
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
@@ -206,7 +213,7 @@ export async function confirmItsYouAction(
   try {
     await authConfirmIdentityMe({
       body: {
-        password: field(formData, "password"),
+        password: rawField(formData, "password"),
         email_code: field(formData, "email_code"),
         code: field(formData, "code"),
       },

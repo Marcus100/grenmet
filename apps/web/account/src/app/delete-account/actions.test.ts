@@ -165,7 +165,7 @@ describe("deleteMyAccountAction", () => {
     expect(mocks.report).not.toHaveBeenCalled();
   });
 
-  it("still asks to confirm when the account details cannot be read", async () => {
+  it("asks to try again, and guesses nothing, when the account details cannot be read", async () => {
     mocks.security.mockReturnValue({
       unwrap: () => Promise.reject(new Error("down")),
     });
@@ -175,11 +175,14 @@ describe("deleteMyAccountAction", () => {
       )
     );
     const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
-    expect(state).toMatchObject({
-      status: "reauth",
-      hasPassword: true,
-      twoStep: false,
+    expect(state).toEqual({
+      status: "error",
+      message: "We could not check that. Try again in a moment.",
     });
+    expect(mocks.report).toHaveBeenCalledWith(
+      expect.any(Error),
+      "account-delete-proof"
+    );
   });
 
   it("shows the API's reason for another 403 (still employed) and keeps the session", async () => {
@@ -223,16 +226,16 @@ describe("confirming it's you", () => {
     return data;
   }
 
-  it("sends only the proofs that were typed", async () => {
+  it("sends the password exactly as typed, with no trimming", async () => {
     mocks.confirm.mockReturnValue({ unwrap: () => Promise.resolve({}) });
     const result = await confirmItsYouAction(
-      proof({ password: " my-password-01 ", code: "", email_code: "" })
+      proof({ password: " my-password-01 ", code: " ", email_code: "" })
     );
     expect(result).toEqual({ ok: true });
     expect(mocks.confirm).toHaveBeenCalledWith(
       expect.objectContaining({
         body: {
-          password: "my-password-01",
+          password: " my-password-01 ",
           email_code: undefined,
           code: undefined,
         },

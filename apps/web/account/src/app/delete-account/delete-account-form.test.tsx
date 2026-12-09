@@ -73,7 +73,7 @@ describe("DeleteAccountForm", () => {
     type("DELETE");
     fireEvent.click(button());
     await waitFor(() => expect(deleteMyAccountAction).toHaveBeenCalled());
-    expect(sentForm().get("erase_business_contacts")).toBeNull();
+    expect(sentForm().get("erase_business_contacts")).not.toBe("on");
   });
 
   it("shows a refusal and keeps the form", async () => {
@@ -165,5 +165,56 @@ describe("DeleteAccountForm", () => {
     ).toBeInTheDocument();
     // A refused proof does not retry the deletion.
     expect(deleteMyAccountAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the erase box ticked through the confirmation", async () => {
+    deleteMyAccountAction
+      .mockResolvedValueOnce({
+        status: "reauth",
+        message: "Confirm it's you.",
+        hasPassword: true,
+        twoStep: false,
+      })
+      .mockResolvedValue({ status: "idle" });
+    confirmItsYouAction.mockResolvedValue({ ok: true });
+    render(<DeleteAccountForm />);
+    fireEvent.click(screen.getByLabelText(ERASE_LABEL));
+    type("DELETE");
+    fireEvent.click(button());
+    await screen.findByRole("heading", { name: "Confirm it's you" });
+    fireEvent.change(screen.getByLabelText("Account password"), {
+      target: { value: "my-password-01" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    await waitFor(() => expect(deleteMyAccountAction).toHaveBeenCalledTimes(2));
+    const [, second] = deleteMyAccountAction.mock.calls[1] as [
+      unknown,
+      FormData,
+    ];
+    expect(second.get("erase_business_contacts")).toBe("on");
+  });
+
+  it("says so and lets the person retry when the confirmation call fails", async () => {
+    deleteMyAccountAction.mockResolvedValue({
+      status: "reauth",
+      message: "Confirm it's you.",
+      hasPassword: true,
+      twoStep: false,
+    });
+    confirmItsYouAction.mockRejectedValueOnce(new Error("network down"));
+    render(<DeleteAccountForm />);
+    type("DELETE");
+    fireEvent.click(button());
+    await screen.findByRole("heading", { name: "Confirm it's you" });
+    fireEvent.change(screen.getByLabelText("Account password"), {
+      target: { value: "my-password-01" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We could not check that. Try again."
+    );
+    expect(
+      screen.getByRole("button", { name: "Confirm it's you" })
+    ).toBeEnabled();
   });
 });

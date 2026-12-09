@@ -37,6 +37,8 @@ export function ConfirmItsYou({
       const result = await task();
       if (result.ok) onOk();
       else setError(result.message);
+    } catch {
+      setError("We could not check that. Try again.");
     } finally {
       setBusy(false);
     }

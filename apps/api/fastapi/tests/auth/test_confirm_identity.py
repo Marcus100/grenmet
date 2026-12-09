@@ -123,7 +123,10 @@ async def test_confirming_keeps_every_session_signed_in(async_client, db_async):
     this_session, headers = await _old_session(db_async, user)
     other_session, other_headers = await _old_session(db_async, user)
 
-    await async_client.post(CONFIRM, json={"password": PASSWORD}, headers=headers)
+    confirmed = await async_client.post(
+        CONFIRM, json={"password": PASSWORD}, headers=headers
+    )
+    assert confirmed.status_code == 200
 
     await db_async.refresh(this_session)
     await db_async.refresh(other_session)
