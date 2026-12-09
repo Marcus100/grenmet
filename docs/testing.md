@@ -94,7 +94,7 @@ by adding tests that merely repeat the implementation.
 
 ## Writing browser tests
 
-Rules for Playwright specs in `apps/**/e2e` and `tests/staging` (ADR-0081). The
+Rules for Playwright specs in `apps/**/e2e` and `tests/staging` (the end-to-end testing strategy (#1259)). The
 mechanical ones are enforced by `node scripts/testing/check-browser-tests.mjs`,
 which `pnpm test:guardrails` runs.
 

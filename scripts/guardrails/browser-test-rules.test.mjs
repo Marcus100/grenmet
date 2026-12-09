@@ -1,5 +1,5 @@
 // Tests for the browser-test guard (scripts/testing/check-browser-tests.mjs,
-// ADR-0081 step 8) and the repository check that runs it in `test:guardrails`.
+// #1259 step 8) and the repository check that runs it in `test:guardrails`.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";

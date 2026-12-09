@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Guard for browser tests (ADR-0081 step 8, #3076). It scans the Playwright
+// Guard for browser tests (#1259 step 8, #3076). It scans the Playwright
 // files in `apps/**/e2e` and `tests/staging` for what can be checked by reading
 // the code:
 //
