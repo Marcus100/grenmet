@@ -12,6 +12,13 @@ failed attempt: a refused change raises before it. The text carries no secret an
 detail beyond what happened. The "secure your account" button points at the Security
 page of the account site (``ACCOUNT_APP_URL``); when that URL is not usable the notice
 goes without a link. Nothing is logged with the address.
+
+Callers: ``service.set_password`` (signed-in change and reset link), ``update_user``
+(administrator, to the address held before the save), the password setup and
+activation links ("set" wording when ``password_setup_pending`` was true),
+``activate_totp`` (privileged accounts get the authenticator-added alert instead),
+``disable_totp`` and recovery-code replacement. No bell item: the notifications event
+registry needs a per-event setting. Tests: ``tests/auth/test_account_change_notices.py``.
 """
 
 from enum import Enum
