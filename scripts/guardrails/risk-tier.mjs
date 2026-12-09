@@ -194,7 +194,28 @@ export function printable(text) {
   return hasControlCharacter(text) ? JSON.stringify(text) : text;
 }
 
+/**
+ * CI mode: compares two data files (base and head) and never runs git, so a
+ * job can read the head's file as data with the base's trusted script.
+ */
+function compareTierFiles(baseFile, headFile) {
+  if (!(baseFile && headFile))
+    throw new Error(
+      "Usage: risk-tier.mjs --compare-tiers <base.json> <head.json>"
+    );
+  const violations = tierListViolations(
+    parseModuleTiers(readFileSync(baseFile, "utf8")),
+    parseModuleTiers(readFileSync(headFile, "utf8"))
+  );
+  return {
+    reasons: violations.map((v) => `owner-merge only, ${v}`),
+    tier: violations.length > 0 ? "high" : "standard",
+    violations,
+  };
+}
+
 function classify(args) {
+  if (args[0] === "--compare-tiers") return compareTierFiles(args[1], args[2]);
   if (args[0] === "--pr-files") {
     const expected = args[2] === "--expected" ? Number(args[3]) : 0;
     if (!(args[1] && Number.isInteger(expected) && expected >= 0))

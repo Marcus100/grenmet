@@ -136,6 +136,47 @@ jobs:
           strict-peer-dependencies: "true"
 
   # Job 4: Repository blast-radius rules across the complete change range
+  # The module tier list may only grow at the highest tier (risk-tier.mjs,
+  # apps/api/fastapi/module-tiers.json). This MUST stay a separate job: it
+  # runs the BASE commit's risk-tier.mjs and reads the PR head's list only as
+  # data, never running PR code. Inside the guardrails job the PR's own tests
+  # run first and could overwrite the script before it checks. Never add an
+  # install, a workspace script or a checkout of the PR head here. It runs on
+  # every event (no path skip) because Build Web Apps requires it.
+  tier-list:
+    name: Module tier list
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the base commit's guardrail script (never the PR head)
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/guardrails/risk-tier.mjs
+            apps/api/fastapi/module-tiers.json
+          sparse-checkout-cone-mode: false
+
+      - name: Compare the PR's tier list with the base's
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ ! -f apps/api/fastapi/module-tiers.json ]; then
+            echo "The base has no module tier list yet: the change introducing it."
+            exit 0
+          fi
+          head="$RUNNER_TEMP/head-module-tiers.json"
+          # Only data from the PR head; a deleted file fails the request.
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$HEAD_REPO/contents/apps/api/fastapi/module-tiers.json?ref=$HEAD_SHA" > "$head"
+          node scripts/guardrails/risk-tier.mjs --compare-tiers apps/api/fastapi/module-tiers.json "$head"
+
   guardrails:
     name: Repository Guardrails
     needs: [image-selection]
@@ -178,21 +219,6 @@ jobs:
               exit 1
             }
           pnpm guardrails --base "$base" --head "${{ github.event.pull_request.head.sha }}"
-
-      # The module tier list (apps/api/fastapi/module-tiers.json) may only grow
-      # at the highest tier; a loosening change fails here, so only the owner
-      # merges it. Exit 1 names the module.
-      - name: Check module tier list
-        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")" || {
-              echo "Unable to determine the pull request merge base." >&2
-              exit 1
-            }
-          node scripts/guardrails/risk-tier.mjs --base "$base" --head "$HEAD_SHA"
 
       # Owner rule: no co-author trailers. Only the commits a PR into dev adds;
       # promotion PRs carry history that already landed.
@@ -370,7 +396,7 @@ jobs:
   # Runtime Dockerfiles already compile each application; do not rebuild with pnpm.
   build:
     name: Build Web Apps
-    needs: [image-selection, biome, type-check, peer-check, guardrails, drift, tests, gaa-admin-tests, web-coverage, container-smoke, storage-integration, weather-images]
+    needs: [image-selection, biome, type-check, peer-check, guardrails, tier-list, drift, tests, gaa-admin-tests, web-coverage, container-smoke, storage-integration, weather-images]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

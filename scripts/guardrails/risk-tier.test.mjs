@@ -410,3 +410,59 @@ test("--base exits 1 and names the module when the list loosens, 0 when it grows
     rmSync(dir, { force: true, recursive: true });
   }
 });
+
+test("--compare-tiers compares two data files without git", () => {
+  const dir = mkdtempSync(join(tmpdir(), "risk-tier-compare-"));
+  const file = (name, tiers) => {
+    const path = join(dir, name);
+    writeFileSync(path, JSON.stringify(tiers));
+    return path;
+  };
+  const run = (...files) =>
+    spawnSync("node", [SCRIPT, "--compare-tiers", ...files], {
+      encoding: "utf8",
+    });
+  try {
+    const base = file("base.json", { almanac: "standard", cap: "high" });
+    assert.equal(
+      run(
+        base,
+        file("ok.json", { almanac: "standard", cap: "high", fresh: "high" })
+      ).status,
+      0
+    );
+    const bad = run(
+      base,
+      file("bad.json", { almanac: "standard", cap: "standard" })
+    );
+    assert.equal(bad.status, 1);
+    assert.match(bad.stdout, CAP_LOWERED);
+    assert.equal(run(base).status, 2);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test("the module tier list check runs in its own job that never runs PR code", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/ci-web.yml", import.meta.url),
+    "utf8"
+  );
+  const job = workflow.split("\n  tier-list:")[1]?.split("\n  guardrails:")[0];
+  assert.ok(job, "ci-web.yml has no tier-list job");
+  assert.ok(job.includes("pull_request.base.sha"));
+  assert.ok(job.includes("--compare-tiers"));
+  for (const forbidden of [
+    "pnpm",
+    "npm ",
+    "ref: ${{ github.event.pull_request.head",
+  ])
+    assert.ok(!job.includes(forbidden), `tier-list job has ${forbidden}`);
+  assert.ok(workflow.split("\n  build:")[1].includes("tier-list"));
+  assert.ok(
+    !workflow
+      .split("\n  guardrails:")[1]
+      .split("\n  drift:")[0]
+      .includes("risk-tier.mjs")
+  );
+});
