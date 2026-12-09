@@ -273,6 +273,7 @@ async def email_confirm(
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data.get("email"):
         raise AppException("Account is not available for verification", 400)
+    first_password = user.password_setup_pending
     user.hashed_password = await get_password_hash_async(body.new_password)
     user.password_changed_at = utc_now()
     user.email_verified_at = utc_now()
@@ -283,7 +284,9 @@ async def email_confirm(
 
     await session.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
     account_notices.notify(
-        session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
+        session,
+        email=user.email,
+        change=account_notices.password_change(was_pending=first_password),
     )
     await session.commit()
     return Message(message="Email verified. You can now sign in.")

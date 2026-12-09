@@ -28,6 +28,7 @@ SECURE_LABEL = "Secure your account"
 
 class Change(str, Enum):
     PASSWORD_CHANGED = "password_changed"
+    PASSWORD_SET = "password_set"
     TWO_STEP_ON = "two_step_on"
     TWO_STEP_OFF = "two_step_off"
     RECOVERY_CODES = "recovery_codes"
@@ -35,12 +36,14 @@ class Change(str, Enum):
 
 SUBJECTS = {
     Change.PASSWORD_CHANGED: "Your password was changed",
+    Change.PASSWORD_SET: "A password was set on your account",
     Change.TWO_STEP_ON: "Two-step verification was turned on",
     Change.TWO_STEP_OFF: "Two-step verification was turned off",
     Change.RECOVERY_CODES: "Your recovery codes were replaced",
 }
 WHAT_HAPPENED = {
     Change.PASSWORD_CHANGED: "The password on your Barrels account was changed.",
+    Change.PASSWORD_SET: "A password was set on your Barrels account.",
     Change.TWO_STEP_ON: "Two-step verification was turned on for your Barrels account.",
     Change.TWO_STEP_OFF: (
         "Two-step verification was turned off for your Barrels account."
@@ -78,6 +81,11 @@ def card(change: Change) -> layout.EmailCard:
             ),
         ),
     )
+
+
+def password_change(*, was_pending: bool) -> Change:
+    """First-time set (no password before) or a change of an existing one."""
+    return Change.PASSWORD_SET if was_pending else Change.PASSWORD_CHANGED
 
 
 def notify(session: AsyncSession, *, email: str, change: Change) -> None:

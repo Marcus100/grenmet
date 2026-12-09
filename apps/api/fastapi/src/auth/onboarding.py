@@ -325,6 +325,7 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
             "This activation is no longer valid. Ask your administrator for a new link.",
             400,
         )
+    first_password = user.password_setup_pending
     user.hashed_password = await get_password_hash_async(body.new_password)
     user.password_changed_at = utc_now()
     user.password_setup_pending = False
@@ -335,7 +336,9 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
     await record(session, user.id, user.id, "activated")
     session.add(user)
     account_notices.notify(
-        session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
+        session,
+        email=user.email,
+        change=account_notices.password_change(was_pending=first_password),
     )
     await session.commit()
 
