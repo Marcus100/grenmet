@@ -71,8 +71,9 @@ WHAT_HAPPENED = {
     Change.PASSKEY_REMOVED: "A passkey was removed from your Barrels account.",
     Change.PASSKEY_REFUSED: (
         "A sign-in with one of your passkeys was refused because it looked like a "
-        "copy of the passkey was used. The passkey may have been turned off. You can "
-        "remove it and add a new one on the Security page."
+        "copy of the passkey was used. The passkey may have been turned off. Sign in "
+        "another way, such as an emailed code, and contact the Barrels team if you "
+        "need help with your passkeys."
     ),
 }
 IF_YOU_DID = "If you made this change, there is nothing to do."

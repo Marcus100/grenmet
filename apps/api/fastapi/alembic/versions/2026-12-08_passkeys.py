@@ -21,6 +21,12 @@ from alembic import op
 
 revision = "passkeys20261208"
 down_revision = "totplaststep20261207"
+_SESSION_INDEXES = (
+    ("session_sign_in_credential_id_idx", "sign_in_credential_id"),
+    ("session_mfa_credential_id_idx", "mfa_credential_id"),
+    ("session_step_up_credential_id_idx", "step_up_credential_id"),
+)
+
 branch_labels = None
 depends_on = None
 
@@ -62,28 +68,25 @@ def upgrade() -> None:
     op.add_column(
         "session", sa.Column("sign_in_credential_id", sa.Uuid(), nullable=True)
     )
-    op.create_index(
-        "session_sign_in_credential_id_idx",
-        "session",
-        ["sign_in_credential_id"],
-        unique=False,
-    )
-    op.create_index(
-        "session_mfa_credential_id_idx", "session", ["mfa_credential_id"], unique=False
-    )
-    op.create_index(
-        "session_step_up_credential_id_idx",
-        "session",
-        ["step_up_credential_id"],
-        unique=False,
-    )
+    # Built after the column additions commit, and concurrently, so reads and writes of
+    # the session table never wait on an index build. CREATE INDEX CONCURRENTLY cannot
+    # run inside a transaction block.
+    with op.get_context().autocommit_block():
+        for index, column in _SESSION_INDEXES:
+            op.create_index(
+                index,
+                "session",
+                [column],
+                unique=False,
+                postgresql_concurrently=True,
+                if_not_exists=True,
+            )
 
 
 def downgrade() -> None:
-    op.drop_index("session_sign_in_credential_id_idx", table_name="session")
+    for index, _column in _SESSION_INDEXES:
+        op.drop_index(index, table_name="session", if_exists=True)
     op.drop_column("session", "sign_in_credential_id")
-    op.drop_index("session_step_up_credential_id_idx", table_name="session")
-    op.drop_index("session_mfa_credential_id_idx", table_name="session")
     op.drop_column("session", "step_up_credential_id")
     op.drop_column("session", "mfa_credential_id")
     op.drop_column("session", "mfa_method")

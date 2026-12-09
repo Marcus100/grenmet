@@ -65,6 +65,7 @@ async def sign_in_options(
         429: _RATE_LIMITED,
     },
 )
+@limiter.limit("30/minute")
 async def sign_in_verify(
     *, request: Request, session: SessionDep, body: PasskeySignInVerify
 ) -> SessionLoginResponse:
@@ -111,13 +112,16 @@ async def register_options(
         429: _RATE_LIMITED,
     },
 )
+@limiter.limit("30/minute")
 async def register_verify(
     *,
+    request: Request,
     session: SessionDep,
     current_user: OwnAccountAnyUser,
     token: TokenDep,
     body: PasskeyRegisterVerify,
 ) -> PasskeyRegistered:
+    _ = request
     return await service.registration_verify(session, current_user, token, body)
 
 

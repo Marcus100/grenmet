@@ -1021,3 +1021,46 @@ async def test_two_removals_cannot_take_a_privileged_accounts_last_two_passkeys(
     )
     assert sorted(response.status_code for response in results) == [200, 409]
     assert len((await async_client.get(BASE, headers=person.headers)).json()) == 1
+
+
+async def test_a_superuser_with_a_passkey_stamp_cannot_change_passkeys(
+    async_client, db_async: AsyncSession
+) -> None:
+    person = await staff_person(db_async, mailbox=True)
+    assert (await add_passkey(async_client, person, authenticator())).status_code == 201
+    person.user.is_superuser = True
+    person.row.mfa_verified_at = utc_now()
+    person.row.mfa_method = "passkey"
+    db_async.add_all([person.user, person.row])
+    await db_async.commit()
+    refused = await async_client.post(
+        f"{BASE}/register/options", headers=person.headers
+    )
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "two_step_session_required"
+
+
+async def test_a_nickname_with_a_null_character_is_a_validation_error(
+    async_client, db_async: AsyncSession
+) -> None:
+    person = await pilot_person(db_async)
+    made = await add_passkey(async_client, person, authenticator())
+    renamed = await async_client.patch(
+        f"{BASE}/{made.json()['passkey']['id']}",
+        headers=person.headers,
+        json={"nickname": "bad\u0000name"},
+    )
+    assert renamed.status_code == 422
+    options = (
+        await async_client.post(f"{BASE}/register/options", headers=person.headers)
+    ).json()
+    refused = await async_client.post(
+        f"{BASE}/register/verify",
+        headers=person.headers,
+        json={
+            "ceremony_token": options["ceremony_token"],
+            "credential": authenticator().create(options["options"]),
+            "nickname": "bad\u0000name",
+        },
+    )
+    assert refused.status_code == 422

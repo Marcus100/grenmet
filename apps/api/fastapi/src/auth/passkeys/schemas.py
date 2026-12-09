@@ -3,11 +3,18 @@
 import uuid
 from typing import Any
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from src.models import BaseModel, UtcDateTime
 
 NICKNAME_MAX_LENGTH = 60
+
+
+def _no_nul(value: str | None) -> str | None:
+    """PostgreSQL text cannot hold U+0000; refuse it as a validation error."""
+    if value is not None and "\x00" in value:
+        raise ValueError("The name cannot contain a null character")
+    return value
 
 
 class PasskeyOptionsPublic(BaseModel):
@@ -29,6 +36,8 @@ class PasskeyRegisterVerify(BaseModel):
     )
     nickname: str | None = Field(default=None, max_length=NICKNAME_MAX_LENGTH)
 
+    _nickname_text = field_validator("nickname")(_no_nul)
+
 
 class PasskeySignInVerify(BaseModel):
     ceremony_token: str = Field(min_length=32, max_length=256)
@@ -45,6 +54,8 @@ class PasskeySignInVerify(BaseModel):
 
 class PasskeyRename(BaseModel):
     nickname: str = Field(min_length=1, max_length=NICKNAME_MAX_LENGTH)
+
+    _nickname_text = field_validator("nickname")(_no_nul)
 
 
 class PasskeyPublic(BaseModel):

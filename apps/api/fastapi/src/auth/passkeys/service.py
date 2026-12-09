@@ -265,7 +265,11 @@ async def revoke_sessions(
 
 
 async def delete_for_user(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """Delete every passkey of an account (``revoke_access_material``)."""
+    """Delete every passkey of an account (``revoke_access_material``).
+
+    Takes the account lock first (a no-op when the caller holds it), the order every
+    passkey path uses, then the credential rows."""
+    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
     await session.execute(
         delete(PasskeyCredential).where(PasskeyCredential.user_id == user_id)
     )
@@ -311,6 +315,12 @@ async def _require_fresh_proof(
     ):
         raise _coded(
             "Sign in with your second step before changing your passkeys.",
+            TWO_STEP_SESSION_REQUIRED_CODE,
+        )
+    if login_session.mfa_method == "passkey" and user.is_superuser:
+        # A superuser's passkey stamp does not count, as in ``require_mfa_session``.
+        raise _coded(
+            "Sign in with your authenticator before changing your passkeys.",
             TWO_STEP_SESSION_REQUIRED_CODE,
         )
     return login_session
@@ -477,7 +487,10 @@ async def registration_verify(
     token: str,
     body: PasskeyRegisterVerify,
 ) -> PasskeyRegistered:
-    # The challenge is spent first: whatever happens next, it cannot be used again.
+    # The account is locked first, so two tabs enrolling a first passkey run one after the
+    # other (one set of recovery codes, one user handle), and in the common lock order.
+    await session.refresh(user, with_for_update=True)
+    # The challenge is spent next: whatever happens after, it cannot be used again.
     challenge = await _spend(session, body.ceremony_token, REGISTRATION_PURPOSE)
     if challenge is None:
         raise await _fail(session, user)
@@ -631,7 +644,10 @@ async def authentication_options(session: AsyncSession) -> PasskeyOptionsPublic:
 async def _disable(
     session: AsyncSession, row: PasskeyCredential, user: User, *, reason: str
 ) -> None:
-    """Disable a copied credential, take back the stamps it gave, audit and notify."""
+    """Disable a copied credential, end the sessions it opened, take back the stamps it
+    gave, audit and notify. The caller holds the account lock (sign-in takes it before
+    the credential), so a session rotation, which locks the account too, either ends
+    before this runs or starts after it commits and finds its source revoked."""
     row.disabled_at = utc_now()
     session.add(row)
     await revoke_sessions(session, [row.id])
@@ -687,17 +703,32 @@ async def authentication_verify(
         raw_id = base64url_to_bytes(str(body.credential["rawId"]))
     except Exception as exc:
         raise await _fail(session, reason=exc)
-    # Locked until the transaction ends: two assertions for one credential are decided
-    # one after the other, never together.
+    # Lock order everywhere: the account row, then the credential row (account deletion,
+    # removal, registration and this sign-in), so none can wait on the other in a cycle.
+    # The credential is read once to find its account, then locked and read again: two
+    # assertions for one credential are decided one after the other, never together.
+    found = await session.scalar(
+        select(PasskeyCredential.user_id).where(
+            PasskeyCredential.credential_id == raw_id
+        )
+    )
+    if found is None:
+        raise await _fail(session)
+    user = await session.scalar(
+        select(User)
+        .where(User.id == found)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if user is None or not user.is_active:
+        raise await _fail(session)
     row = await session.scalar(
         select(PasskeyCredential)
         .where(PasskeyCredential.credential_id == raw_id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
-    if row is None:
-        raise await _fail(session)
-    user = await session.get(User, row.user_id)
-    if user is None or not user.is_active:
+    if row is None or row.user_id != user.id:
         raise await _fail(session)
     if await _account_locked(user):
         await session.commit()  # the spent challenge stays spent
@@ -839,12 +870,13 @@ async def remove(
     """Remove a passkey: fresh proof first, then the sessions it opened end, the stamps
     it gave are taken back, one audit row and one notice. A privileged account cannot remove its last second
     factor."""
+    # The account row is locked and reloaded first, then the credential row (the order
+    # of sign-in and account deletion), before the others are counted: two removals run
+    # one after the other and cannot both see a passkey that the other is deleting, and
+    # a change to ``totp_enabled`` in between is seen.
+    await session.refresh(user, with_for_update=True)
     row = await _owned(session, user, passkey_id, lock=True)
     await _require_fresh_proof(session, user, token)
-    # The account row is locked (after the credential row, the order sign-in takes) before
-    # the others are counted, so two removals run one after the other and cannot both see
-    # a passkey that the other is deleting.
-    await session.execute(select(User.id).where(User.id == user.id).with_for_update())
     if (
         not user.totp_enabled
         and not user.is_superuser

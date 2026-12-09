@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-329 variables.
+332 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -235,6 +235,9 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `OUTBOX_ALERT_THRESHOLD` | api: worker | no | no | `0` |
 | `OUTBOX_DEAD_WINDOW_HOURS` | api: worker | no | no | `24` |
 | `OUTBOX_STALE_MINUTES` | api: worker | no | no | `30` |
+| `PASSKEY_ORIGIN` | api: auth | no | no | `""` |
+| `PASSKEY_RP_ID` | api: auth | no | no | `""` |
+| `PASSKEY_RP_NAME` | api: auth | no | no | `"Barrels"` |
 | `PAYLOAD_SECRET` | web: cms | yes | always (web: cms); deploy (render-env.py) | hidden (secret) |
 | `PAYMENTS_CONNECT_PLATFORM_FEE_CAP_BPS` | api: payments/connect | no | no | `0` |
 | `PAYMENTS_CONNECT_REFUND_APPLICATION_FEE` | api: payments/connect | no | no | `false` |
