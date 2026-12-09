@@ -56,6 +56,8 @@ dependencies = [
     "botocore>=1.43.36",
     # The storage layer behind slowapi (pinned above); src/rate_limit.py uses it.
     "limits>=5.8.0,<6.0.0",
+    # Passkeys (ADR-0082): server side of WebAuthn registration and sign-in.
+    "webauthn>=3.0.1,<4.0.0",
 ]
 
 [dependency-groups]

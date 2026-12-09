@@ -137,6 +137,40 @@ Where each floor is enforced:
   merge in a final job with `vitest --mergeReports --coverage`; do not check a
   floor per shard.
 
+## Endpoint ledger
+
+Every operation in the API's OpenAPI document should be called by at least one test
+(#3062). While `API_COVERAGE_LEDGER_DIR` names a directory, `tests/endpoint_ledger.py`
+records the method and full route template of each request a test sends to
+`src.main:app`, through any client. A request counts when a route handled it, whatever
+the status (a 403 test still exercises the route); a path that matched no route does
+not. The two whole-app sweeps (`tests/test_routes_require_auth.py` and the fuzz suite)
+call every route with dummy input, so they are not recorded. Each pytest process writes
+`ledger-<pid>.json`, so xdist workers and CI shards combine by sharing a directory.
+
+```bash
+cd apps/api/fastapi
+API_COVERAGE_LEDGER_DIR=/tmp/ledger scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/hr -q
+uv run --frozen --package fast-back python -m tests.endpoint_ledger report /tmp/ledger --module hr
+uv run --frozen --package fast-back python -m tests.endpoint_ledger check /tmp/ledger   # CI form
+```
+
+`report` prints covered and uncovered counts per module (and the operations of one
+module with `--module`). A partial run lists everything it did not run as uncovered, so
+read the one module you ran. `check` runs on the combined files of a full run and fails
+when an operation is neither called nor on the allowlist (a new route needs a test), or
+is on the allowlist but now called (a stale entry).
+
+The allowlist, `tests/endpoint_ledger_allowlist.txt`, holds today's uncovered
+operations, one `METHOD /path` per line. It may only shrink: to shrink it, write a
+test that calls the operation and delete its line. Never add a line to make `check`
+pass. To regenerate it from a full run (only when reviewing a justified change):
+`python -m tests.endpoint_ledger write-allowlist /tmp/ledger`. The unit tests in
+`tests/test_endpoint_ledger.py` cover the recorder, the comparison and that the list
+names only existing operations. Running `check` after the sharded test jobs needs a
+workflow step (merge the shard artifacts into one directory, then `check`); until it
+lands, run it locally on a full run.
+
 ## CI test sharding
 
 CI splits the two slowest suites into parallel jobs on free runners; sharding
