@@ -14,9 +14,9 @@ and the organisation rewards admin. Sign-in stays on `auth.barrels.gd`
   `/auth/logout` ends this app's session only. Registry key `account`
   (`apps/api/fastapi/src/auth/apps.py`). Production sign-in was reported live in a
   2 Dec 2026 audit (not re-verified; no record of it is kept in the repository).
-  Whether `ACCOUNT_SSO_CLIENT_SECRET` is set on each host is unconfirmed: agents
-  cannot read it, so ask the owner. The callback returns 503 while the secret is
-  empty. The account app asks no "Join" question: its default role is granted on
+  `ACCOUNT_SSO_CLIENT_SECRET` exists in the staging and production GitHub
+  environments (checked by name, 8 Dec 2026; agents cannot read the value). The
+  callback returns 503 while the secret is empty. The account app asks no "Join" question: its default role is granted on
   first sign-in (#1335).
 - The session is a host-only `ACCOUNT_SESSION_COOKIE_NAME` cookie
   (`account_session`). `src/lib/session.ts` exchanges it for an app-scoped
