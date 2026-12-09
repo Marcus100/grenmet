@@ -387,6 +387,9 @@ def _setup_requests(colleague: User) -> list[tuple[str, str, dict | None]]:
         ("GET", f"{base}/grades?organisation_id={OWN_ORG}", None),
         ("GET", f"{base}/staff?organisation_id={OWN_ORG}", None),
         ("GET", f"{base}/catalogue?department_id={OWN_DEPT}", None),
+        ("POST", f"{base}/catalogue", {"department_id": OWN_DEPT}),
+        ("GET", f"{base}/departments?organisation_id={OWN_ORG}", None),
+        ("GET", f"{base}/policies?organisation_id={OWN_ORG}", None),
         (
             "POST",
             f"{base}/staff/{colleague.id}/balance",

@@ -111,6 +111,19 @@ async def can_manage_roster_drafts(
     return True
 
 
+async def require_draft_visible(
+    session: AsyncSession, actor: User, period: RosterPeriod
+) -> None:
+    """Refuse a draft period (its revisions, assignments, rule check) to a viewer
+    whose ``roster.manage`` does not cover the department (#3278)."""
+    if period.status == RosterPeriodStatus.DRAFT and not await can_manage_roster_drafts(
+        session, actor, period.department_id
+    ):
+        raise HRPermissionDeniedError(
+            "Draft roster periods need roster management in this department"
+        )
+
+
 async def require_global_roster_manage(session: AsyncSession, actor: User) -> None:
     """Shared catalogues require live global or preserved legacy authority."""
     require_permission(current_user=actor, permission_key="roster.manage")
@@ -403,6 +416,7 @@ async def list_roster_revisions(
     require_permission(current_user=current_user, permission_key="roster.view")
     period = await get_roster_period_or_404(session=session, period_id=period_id)
     await require_roster_read_scope(session, current_user, period.department_id)
+    await require_draft_visible(session, current_user, period)
     result = await session.execute(
         select(RosterRevision)
         .where(RosterRevision.roster_period_id == period_id)
@@ -874,12 +888,7 @@ async def read_roster_period_details(
     require_permission(current_user=current_user, permission_key="roster.view")
     period = await get_roster_period_or_404(session=session, period_id=period_id)
     await require_roster_read_scope(session, current_user, period.department_id)
-    if period.status == RosterPeriodStatus.DRAFT and not await can_manage_roster_drafts(
-        session, current_user, period.department_id
-    ):
-        raise HRPermissionDeniedError(
-            "Draft roster periods need roster management in this department"
-        )
+    await require_draft_visible(session, current_user, period)
     result = await session.execute(
         select(RosterAssignment)
         .where(RosterAssignment.roster_period_id == period_id)

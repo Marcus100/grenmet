@@ -12,8 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import RoleAssignmentScope, User
 from src.auth.organisation_scope import permitted_departments
 from src.exceptions import AppException
+from src.hr.roster.rule_service import check_period_rules
 from src.hr.roster.service import (
     list_roster_periods,
+    list_roster_revisions,
     read_roster_calendar,
     read_roster_period_details,
 )
@@ -210,3 +212,9 @@ async def test_draft_periods_are_listed_and_read_only_for_a_roster_manager(
     )
     assert period.id == draft.id
     assert assignments
+
+    for read in (list_roster_revisions, check_period_rules):
+        with pytest.raises(AppException) as refused_read:
+            await read(session=db_async, current_user=colleague, period_id=draft.id)
+        assert refused_read.value.status_code == 403
+        assert await read(session=db_async, current_user=manager, period_id=draft.id)
