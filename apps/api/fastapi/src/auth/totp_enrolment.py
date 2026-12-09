@@ -25,7 +25,7 @@ import logging
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,6 +37,7 @@ from src.auth.models import (
     User,
 )
 from src.auth.modern_models import AuthChallenge
+from src.auth.second_factor import METHOD_TOTP, passkey_counts
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -366,6 +367,8 @@ async def activate_totp_with_codes(
             # ADR-0059 rule 4: the mailbox was proven in this visit and the authenticator
             # code was just verified, so the request's session completes two-step sign-in.
             proving.mfa_verified_at = utc_now()
+            proving.mfa_method = METHOD_TOTP
+            proving.mfa_credential_id = None
             session.add(proving)
         privileged = True
     else:
@@ -373,6 +376,8 @@ async def activate_totp_with_codes(
         fresh = await _fresh_session(session, user, keep_session_id)
         if fresh is not None:
             fresh.mfa_verified_at = utc_now()
+            fresh.mfa_method = METHOD_TOTP
+            fresh.mfa_credential_id = None
             session.add(fresh)
         # A privileged account gets the authenticator-added alert below instead.
         account_notices.notify(
@@ -543,13 +548,18 @@ async def disable_totp(*, session: AsyncSession, user: User) -> None:
     await record_security(session, user, "totp_disabled")
     user.totp_secret = None
     user.totp_enabled = False
-    user.mfa_recovery_hashes = []
-    from sqlalchemy import update
-
+    # Staff whose passkey is now their second step keep their recovery codes, so a
+    # passkey-only privileged account is never left without them (ADR-0082 decision 7).
+    if not await passkey_counts(session, user):
+        user.mfa_recovery_hashes = []
     await session.execute(
         update(AuthSession)
         .where(AuthSession.user_id == user.id)
-        .values(mfa_verified_at=None)
+        # A passkey stamp stands on the passkey, not on the authenticator app: it stays.
+        .where(
+            or_(AuthSession.mfa_method.is_(None), AuthSession.mfa_method != "passkey")
+        )
+        .values(mfa_verified_at=None, mfa_method=None)
     )
     session.add(user)
     account_notices.notify(

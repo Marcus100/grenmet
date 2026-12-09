@@ -102,6 +102,14 @@ async def require_step_up(
     login_session = await _login_session(session, token)
     if login_session is None or not is_fresh(login_session.step_up_verified_at):
         raise StepUpRequiredError()
+    # A stamp from a passkey (ADR-0082 decision 6) never stands for a superuser, who
+    # steps up with the authenticator app.
+    if login_session.step_up_credential_id is not None and user.is_superuser:
+        raise StepUpRequiredError()
+    # Whoever has no authenticator app steps up with a passkey. A "confirm it's you"
+    # stamp (a password or an emailed code, ``confirm_identity``) is not that proof.
+    if not has_authenticator(user) and login_session.step_up_credential_id is None:
+        raise StepUpRequiredError()
     return login_session
 
 
@@ -211,6 +219,7 @@ async def verify_step_up(
         raise AppException("Invalid or expired authenticator code", 400)
     await factor_lockout.reset(str(user.id))
     login_session.step_up_verified_at = _now()
+    login_session.step_up_credential_id = None
     session.add(login_session)
     await record_security(session, user, AUDIT_STEP_UP)
     await session.commit()

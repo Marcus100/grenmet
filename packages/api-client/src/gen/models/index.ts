@@ -652,6 +652,18 @@ export type {
   AuthCreateRoleAssignmentStatus422,
 } from "./AuthCreateRoleAssignment.js";
 export type {
+  AuthCreateStepUpRequestBody,
+  AuthCreateStepUpRequestOptions,
+  AuthCreateStepUpRequestResponse,
+  AuthCreateStepUpRequestResponses,
+  AuthCreateStepUpRequestStatus201,
+  AuthCreateStepUpRequestStatus401,
+  AuthCreateStepUpRequestStatus403,
+  AuthCreateStepUpRequestStatus404,
+  AuthCreateStepUpRequestStatus422,
+  AuthCreateStepUpRequestStatus429,
+} from "./AuthCreateStepUpRequest.js";
+export type {
   AuthCreateSuperuserInvitationBody,
   AuthCreateSuperuserInvitationOptions,
   AuthCreateSuperuserInvitationResponse,
@@ -719,6 +731,19 @@ export type {
   AuthDeleteUserMeStatus403,
   AuthDeleteUserMeStatus422,
 } from "./AuthDeleteUserMe.js";
+export type {
+  AuthDescribeStepUpBody,
+  AuthDescribeStepUpOptions,
+  AuthDescribeStepUpResponse,
+  AuthDescribeStepUpResponses,
+  AuthDescribeStepUpStatus200,
+  AuthDescribeStepUpStatus400,
+  AuthDescribeStepUpStatus401,
+  AuthDescribeStepUpStatus403,
+  AuthDescribeStepUpStatus404,
+  AuthDescribeStepUpStatus422,
+  AuthDescribeStepUpStatus429,
+} from "./AuthDescribeStepUp.js";
 export type {
   AuthEmailConfirmBody,
   AuthEmailConfirmOptions,
@@ -1106,6 +1131,19 @@ export type {
   AuthRecoverPasswordHtmlContentStatus422,
 } from "./AuthRecoverPasswordHtmlContent.js";
 export type {
+  AuthRedeemStepUpBody,
+  AuthRedeemStepUpOptions,
+  AuthRedeemStepUpResponse,
+  AuthRedeemStepUpResponses,
+  AuthRedeemStepUpStatus200,
+  AuthRedeemStepUpStatus400,
+  AuthRedeemStepUpStatus401,
+  AuthRedeemStepUpStatus403,
+  AuthRedeemStepUpStatus404,
+  AuthRedeemStepUpStatus422,
+  AuthRedeemStepUpStatus429,
+} from "./AuthRedeemStepUp.js";
+export type {
   AuthRefreshSessionBody,
   AuthRefreshSessionOptions,
   AuthRefreshSessionResponse,
@@ -1258,6 +1296,46 @@ export type {
   AuthRevokeSuperuserInvitationStatus422,
 } from "./AuthRevokeSuperuserInvitation.js";
 export type {
+  AuthSecondStepOptionsOptions,
+  AuthSecondStepOptionsResponse,
+  AuthSecondStepOptionsResponses,
+  AuthSecondStepOptionsStatus200,
+  AuthSecondStepOptionsStatus401,
+  AuthSecondStepOptionsStatus403,
+  AuthSecondStepOptionsStatus404,
+  AuthSecondStepOptionsStatus409,
+  AuthSecondStepOptionsStatus422,
+  AuthSecondStepOptionsStatus429,
+} from "./AuthSecondStepOptions.js";
+export type {
+  AuthSecondStepRecoveryBody,
+  AuthSecondStepRecoveryOptions,
+  AuthSecondStepRecoveryResponse,
+  AuthSecondStepRecoveryResponses,
+  AuthSecondStepRecoveryStatus200,
+  AuthSecondStepRecoveryStatus400,
+  AuthSecondStepRecoveryStatus401,
+  AuthSecondStepRecoveryStatus403,
+  AuthSecondStepRecoveryStatus404,
+  AuthSecondStepRecoveryStatus409,
+  AuthSecondStepRecoveryStatus422,
+  AuthSecondStepRecoveryStatus429,
+} from "./AuthSecondStepRecovery.js";
+export type {
+  AuthSecondStepVerifyBody,
+  AuthSecondStepVerifyOptions,
+  AuthSecondStepVerifyResponse,
+  AuthSecondStepVerifyResponses,
+  AuthSecondStepVerifyStatus200,
+  AuthSecondStepVerifyStatus400,
+  AuthSecondStepVerifyStatus401,
+  AuthSecondStepVerifyStatus403,
+  AuthSecondStepVerifyStatus404,
+  AuthSecondStepVerifyStatus409,
+  AuthSecondStepVerifyStatus422,
+  AuthSecondStepVerifyStatus429,
+} from "./AuthSecondStepVerify.js";
+export type {
   AuthSendAddPasswordCodeOptions,
   AuthSendAddPasswordCodeResponse,
   AuthSendAddPasswordCodeResponses,
@@ -1311,6 +1389,19 @@ export type {
   AuthSignInVerifyStatus429,
 } from "./AuthSignInVerify.js";
 export type {
+  AuthStepUpOptionsBody,
+  AuthStepUpOptionsOptions,
+  AuthStepUpOptionsResponse,
+  AuthStepUpOptionsResponses,
+  AuthStepUpOptionsStatus200,
+  AuthStepUpOptionsStatus400,
+  AuthStepUpOptionsStatus401,
+  AuthStepUpOptionsStatus403,
+  AuthStepUpOptionsStatus404,
+  AuthStepUpOptionsStatus422,
+  AuthStepUpOptionsStatus429,
+} from "./AuthStepUpOptions.js";
+export type {
   AuthStepUpSessionBody,
   AuthStepUpSessionOptions,
   AuthStepUpSessionResponse,
@@ -1322,6 +1413,19 @@ export type {
   AuthStepUpSessionStatus422,
   AuthStepUpSessionStatus429,
 } from "./AuthStepUpSession.js";
+export type {
+  AuthStepUpVerifyBody,
+  AuthStepUpVerifyOptions,
+  AuthStepUpVerifyResponse,
+  AuthStepUpVerifyResponses,
+  AuthStepUpVerifyStatus200,
+  AuthStepUpVerifyStatus400,
+  AuthStepUpVerifyStatus401,
+  AuthStepUpVerifyStatus403,
+  AuthStepUpVerifyStatus404,
+  AuthStepUpVerifyStatus422,
+  AuthStepUpVerifyStatus429,
+} from "./AuthStepUpVerify.js";
 export type {
   AuthSuperuserInvitationCodeBody,
   AuthSuperuserInvitationCodeOptions,
@@ -10377,6 +10481,7 @@ export type { ParkingPermitIssue } from "./ParkingPermitIssue.js";
 export type { ParkingPermitListPublic } from "./ParkingPermitListPublic.js";
 export type { ParkingPermitPublic } from "./ParkingPermitPublic.js";
 export type { ParkingPermitSubmit } from "./ParkingPermitSubmit.js";
+export type { PasskeyCeremonyVerify } from "./PasskeyCeremonyVerify.js";
 export type { PasskeyOptionsPublic } from "./PasskeyOptionsPublic.js";
 export type { PasskeyPublic } from "./PasskeyPublic.js";
 export type { PasskeyRegistered } from "./PasskeyRegistered.js";
@@ -11646,6 +11751,7 @@ export type { SalesbusVisitPublic } from "./SalesbusVisitPublic.js";
 export type { SaleVoidCreate } from "./SaleVoidCreate.js";
 export type { ScopeKind } from "./ScopeKind.js";
 export { scopeKind } from "./ScopeKind.js";
+export type { SecondStepRecovery } from "./SecondStepRecovery.js";
 export type { SectionCreate } from "./SectionCreate.js";
 export type { SectionUpdate } from "./SectionUpdate.js";
 export type { SectionView } from "./SectionView.js";
@@ -11743,8 +11849,14 @@ export type { StatusReportSubmit } from "./StatusReportSubmit.js";
 export type { StatusStaffingEntry } from "./StatusStaffingEntry.js";
 export type { StatusStaffingPublic } from "./StatusStaffingPublic.js";
 export type { StatutoryTablesPublic } from "./StatutoryTablesPublic.js";
+export type { StepUpCeremonyVerify } from "./StepUpCeremonyVerify.js";
+export type { StepUpCompleted } from "./StepUpCompleted.js";
 export type { StepUpPublic } from "./StepUpPublic.js";
 export type { StepUpRequest } from "./StepUpRequest.js";
+export type { StepUpRequestCreate } from "./StepUpRequestCreate.js";
+export type { StepUpRequestCreated } from "./StepUpRequestCreated.js";
+export type { StepUpRequestInfo } from "./StepUpRequestInfo.js";
+export type { StepUpRequestRef } from "./StepUpRequestRef.js";
 export type { StockLevelListPublic } from "./StockLevelListPublic.js";
 export type { StockLevelPublic } from "./StockLevelPublic.js";
 export type { StockMovementCreate } from "./StockMovementCreate.js";
@@ -13053,6 +13165,7 @@ export type { TwoFactorCodeRequest } from "./TwoFactorCodeRequest.js";
 export type { TwoFactorDisableRequest } from "./TwoFactorDisableRequest.js";
 export type { TwoFactorSetupResponse } from "./TwoFactorSetupResponse.js";
 export type { TwoFactorStatusPublic } from "./TwoFactorStatusPublic.js";
+export type { TwoStepPassed } from "./TwoStepPassed.js";
 export type { UnitSpec } from "./UnitSpec.js";
 export type { UnreachableRecipientPublic } from "./UnreachableRecipientPublic.js";
 export type { UnreadCountPublic } from "./UnreadCountPublic.js";
