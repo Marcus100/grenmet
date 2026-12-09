@@ -1,6 +1,6 @@
 """Refuse to start on a schema a newer release migrated past this image (#2073).
 
-``scripts/prestart.sh`` runs ``python -m src.utils.rollback_preflight`` before any
+``scripts/prestart.sh`` runs ``python -m src.operations.rollback_preflight`` before any
 migration. For every Alembic history prestart would migrate, it reads the
 database's current revisions. A revision this image does not ship means a newer
 release already migrated that database, so ``alembic upgrade head`` would fail
@@ -26,7 +26,7 @@ from sqlalchemy.engine import make_url
 
 from src import db_timeouts
 from src.config import settings
-from src.utils import schema_release
+from src.operations import schema_release
 
 logger = logging.getLogger(__name__)
 

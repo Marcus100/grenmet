@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import User
-from src.auth.permissions import ORGANISATION_BOUND_KEYS
+from src.auth.permissions import ALL_PERMISSION_KEYS, ORGANISATION_BOUND_KEYS
 from src.exceptions import AppException
 from src.organisations import api_key_scopes, product_hooks, role_bundles
 from src.organisations.exceptions import (
@@ -137,6 +137,9 @@ async def effective_keys(
             )
             continue
         keys |= bundle
+    # Fail closed (ADR-0080, S1): only keys of the active catalogue resolve, so a key
+    # left in a bundle by a module that is switched off in DOMAINS grants nothing.
+    keys &= ALL_PERMISSION_KEYS
     if not keys:
         return frozenset()
     entitled = await entitled_products(session, membership.organisation_id)

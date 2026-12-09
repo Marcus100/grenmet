@@ -17,11 +17,13 @@ DOMAIN = Domain(
             "contacts.read",
             "API key: read Barrels Contacts data",
             binding="organisation",
+            entitlement="contacts",
         ),
         PermissionDef(
             "contacts.write",
             "API key: change Barrels Contacts data",
             binding="organisation",
+            entitlement="contacts",
         ),
     ),
 )
