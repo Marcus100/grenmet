@@ -52,11 +52,11 @@ depends_on = None
 def upgrade() -> None:
     inspector = sa.inspect(op.get_bind())
     if not inspector.has_table("passkey_credential"):
-        _create_credential_table()
+        _create_credential_table()  # migration-safety: no destructive ops
     elif "passkey_credential_user_id_idx" not in {
         index["name"] for index in inspector.get_indexes("passkey_credential")
     }:
-        _create_credential_index()
+        _create_credential_index()  # migration-safety: no destructive ops
     existing = {column["name"] for column in inspector.get_columns("session")}
     for name, column_type in _SESSION_COLUMNS:
         if name not in existing:
