@@ -125,7 +125,17 @@ class AuthConfig(BaseSettings):
     # Override ACCESS_TOKEN_EXPIRE_MINUTES for non-interactive/service clients if needed.
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     SESSION_ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    SESSION_EXPIRE_DAYS: int = 30
+    # Session lifetimes (#2915, NIST SP 800-63B-4 AAL2, ASVS 7.3). Counted from the
+    # original sign-in and carried through every refresh, so refreshing never extends
+    # them. ``src/auth/session_policy.py`` is the one place that applies them.
+    # Ordinary sessions (account and self-service apps): absolute days, idle days.
+    SESSION_EXPIRE_DAYS: int = Field(default=30, ge=1, le=90)
+    SESSION_IDLE_DAYS: int = Field(default=14, ge=1, le=90)
+    # Privileged sessions (staff-scope apps, admin, CMS and apps whose members are
+    # privileged): absolute hours, idle minutes. Owner decision, 9 Dec 2026: 12 h and
+    # 30 min for privileged, 30 d and 14 d for ordinary sessions.
+    SESSION_PRIVILEGED_ABSOLUTE_HOURS: int = Field(default=12, ge=1, le=24)
+    SESSION_PRIVILEGED_IDLE_MINUTES: int = Field(default=30, ge=1, le=240)
     # A rotated secret replayed within this many seconds is a retry (two tabs, a lost
     # response) and gets a plain 401. After it, the replay ends the session chain (#2193).
     SESSION_REUSE_GRACE_SECONDS: int = 30

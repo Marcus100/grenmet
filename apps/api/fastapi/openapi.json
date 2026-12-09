@@ -163,7 +163,7 @@
           "login"
         ],
         "summary": "Exchange a session secret for a short-lived access token",
-        "description": "Validate a persisted session and mint a fresh access token for server-side API calls.",
+        "description": "Validate a persisted session and mint a fresh access token for server-side API calls. A session past its absolute lifetime or idle timeout is refused with 401.",
         "operationId": "authExchangeSessionForAccessToken",
         "requestBody": {
           "content": {
@@ -292,7 +292,7 @@
           "login"
         ],
         "summary": "Rotate a persisted session",
-        "description": "Rotate a valid session secret and mint a fresh short-lived access token.",
+        "description": "Rotate a valid session secret and mint a fresh short-lived access token. A session past its absolute lifetime or idle timeout is revoked and refused with 401.",
         "operationId": "authRefreshSession",
         "requestBody": {
           "content": {
