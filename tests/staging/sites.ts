@@ -79,7 +79,7 @@ export const SITES: Site[] = [
   {
     name: "Signal",
     host: { kind: "staging", app: "signal" },
-    home: { path: "/", heading: /the latest from signal/iu },
+    home: { path: "/", heading: /daily signal|the latest from signal/iu },
     inner: { path: "/about", heading: /from grenada\. for curious minds/iu },
   },
 ];
