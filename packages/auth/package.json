@@ -11,7 +11,8 @@
     "check:fix": "biome check --write .",
     "check:ci": "biome ci .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:mutation": "stryker run"
   },
   "exports": {
     ".": {
@@ -29,6 +30,8 @@
   },
   "devDependencies": {
     "@barrelsgd/tsconfig": "workspace:*",
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/vitest-runner": "catalog:",
     "@types/react": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
