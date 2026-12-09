@@ -100,6 +100,7 @@ logs off for them). Additive
 and off until the owner deploys it. Runbook:
 `docs/operations/bookings-on-workers.md`.
 
+### Rollback
 
 Each moved app keeps its compose service for one release, disabled by a
 Compose profile (for example `profiles: ["legacy-web"]`). Rollback is: point
