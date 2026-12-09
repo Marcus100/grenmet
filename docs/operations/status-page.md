@@ -120,7 +120,10 @@ Cloudflare Redirect Rule allowlist (#3054).
 
 A component turns red on the page by itself when its monitor fails, and green
 when the monitor recovers (Better Stack's behaviour for monitors linked to a
-status page; check it on the first real incident). A person adds the words. The
+status page; check it on the first real incident). With automatic reports on
+(owner step 4), a monitor failure also opens a report on the page and emails
+subscribers (if subscriptions are ever paid for), not only turns the component
+red. A person adds the words, or edits the automatic report. The
 roles and severity levels are in the [incident runbook](incident-runbook.md).
 
 **Who posts:** whoever is handling the incident (today, the owner). An agent
@@ -163,9 +166,13 @@ person affected.
 - Maintenance: "`<Service>` will be unavailable on `<date>` from `<start>` to
   `<end>` (Grenada time) while we `<upgrade / move>` it."
 
-**Closing:** resolve the incident only after the monitor has been green for 20
-minutes (our rule, the same quiet period the probe runner uses before it closes
-an incident). Within 5 working days, link the incident review (see "After the
+**Closing:** automatic recovery closes automatic reports: Better Stack resolves
+a report about 3 minutes after its monitor recovers (a 180 second recovery
+period), before the 20-minute rule below. The 20-minute rule applies only to
+incidents a person wrote: resolve one only after the monitor has been green for
+20 minutes (our rule, the same quiet period the probe runner uses before it
+closes an incident). To hold an automatic report open that long, edit its
+update, then post Resolved by hand. Within 5 working days, link the incident review (see "After the
 incident" in the [incident runbook](incident-runbook.md#after-the-incident)).
 
 ## Live settings
