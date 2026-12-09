@@ -6,6 +6,7 @@ import {
   beginMfa,
   disableMfa,
   replaceRecoveryCodes,
+  sendTwoStepCode,
 } from "./actions";
 import { TwoStepSettings } from "./two-step-settings";
 
@@ -14,6 +15,7 @@ vi.mock("./actions", () => ({
   beginMfa: vi.fn(),
   disableMfa: vi.fn(),
   replaceRecoveryCodes: vi.fn(),
+  sendTwoStepCode: vi.fn(),
 }));
 vi.mock("./qr-code", () => ({
   QrCode: ({ value }: { value: string }) => <p>QR for {value}</p>,
@@ -120,7 +122,11 @@ describe("TwoStepSettings", () => {
       screen.getByRole("button", { name: "Turn off two-step verification" })
     );
     await waitFor(() =>
-      expect(disableMfa).toHaveBeenCalledWith("secret-password", "123456")
+      expect(disableMfa).toHaveBeenCalledWith(
+        "secret-password",
+        "123456",
+        undefined
+      )
     );
     expect(
       await screen.findByRole("button", { name: "Set up" })
@@ -202,5 +208,56 @@ describe("recovery codes for an email-code account (ADR-0059 rule 3)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Re-generate" }));
     expect(screen.queryByText("CODE-ONE")).not.toBeInTheDocument();
+  });
+});
+
+describe("turning two-step off for an email-code account (#3080)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("emails a code instead of asking for a password", async () => {
+    vi.mocked(sendTwoStepCode).mockResolvedValue(undefined);
+    vi.mocked(disableMfa).mockResolvedValue({ enabled: false });
+    render(
+      <TwoStepSettings enabled hasPassword={false} recoveryCodesRemaining={8} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    expect(screen.queryByLabelText("Account password")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Code we emailed you")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    await waitFor(() => expect(sendTwoStepCode).toHaveBeenCalledTimes(1));
+    typeInto("Code we emailed you", "246810");
+    typeInto("Authenticator code", "123456");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Turn off two-step verification" })
+    );
+    await waitFor(() =>
+      expect(disableMfa).toHaveBeenCalledWith(undefined, "123456", "246810")
+    );
+    expect(
+      await screen.findByRole("button", { name: "Set up" })
+    ).toBeInTheDocument();
+  });
+
+  it("says so when the code could not be sent", async () => {
+    vi.mocked(sendTwoStepCode).mockRejectedValue(new Error("limit"));
+    render(
+      <TwoStepSettings enabled hasPassword={false} recoveryCodesRemaining={8} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "We could not send a code"
+    );
+    expect(disableMfa).not.toHaveBeenCalled();
+  });
+
+  it("keeps asking for the password when the account has one", () => {
+    render(<TwoStepSettings enabled hasPassword recoveryCodesRemaining={8} />);
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    expect(screen.getByLabelText("Account password")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Email me a code" })
+    ).toBeNull();
   });
 });

@@ -1150,6 +1150,16 @@ export {
   authTwofaDisableStatus429Schema,
 } from "./authTwofaDisableSchema.js";
 export {
+  authTwofaSendCodeErrorSchema,
+  authTwofaSendCodeResponseSchema,
+  authTwofaSendCodeStatus200Schema,
+  authTwofaSendCodeStatus400Schema,
+  authTwofaSendCodeStatus401Schema,
+  authTwofaSendCodeStatus403Schema,
+  authTwofaSendCodeStatus422Schema,
+  authTwofaSendCodeStatus429Schema,
+} from "./authTwofaSendCodeSchema.js";
+export {
   authTwofaSetupErrorSchema,
   authTwofaSetupResponseSchema,
   authTwofaSetupStatus200Schema,

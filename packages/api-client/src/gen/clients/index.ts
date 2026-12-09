@@ -98,6 +98,7 @@ export { authStepUpSession } from "./authStepUpSession.js";
 export { authSuperuserInvitationCode } from "./authSuperuserInvitationCode.js";
 export { authTwofaActivate } from "./authTwofaActivate.js";
 export { authTwofaDisable } from "./authTwofaDisable.js";
+export { authTwofaSendCode } from "./authTwofaSendCode.js";
 export { authTwofaSetup } from "./authTwofaSetup.js";
 export { authTwofaStatus } from "./authTwofaStatus.js";
 export { authUpdateMyProfile } from "./authUpdateMyProfile.js";

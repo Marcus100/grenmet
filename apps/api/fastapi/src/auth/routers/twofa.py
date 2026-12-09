@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Request, status
 
-from src.auth import service, totp
+from src.auth import security_proof, service, totp
 from src.auth.privileged_mfa import session_id_from_token
 from src.auth.schemas import (
     TwoFactorCodeRequest,
@@ -17,7 +17,7 @@ from src.dependencies import (
     TokenDep,
 )
 from src.exceptions import AppException
-from src.models import ApiError
+from src.models import ApiError, Message
 from src.openapi_responses import AUTHENTICATED, RateLimitedBody
 from src.rate_limit import account_address, limiter
 
@@ -125,11 +125,13 @@ async def twofa_activate(
     "/disable",
     response_model=TwoFactorStatusPublic,
     summary="Disable 2FA",
-    description="Disable 2FA after confirming the account password.",
+    description="Disable 2FA after confirming the account password and an authenticator "
+    "or recovery code. An account with no password (it signs in with email codes) sends "
+    "email_code, the code emailed by POST /auth/users/me/security/2fa/code, instead.",
     responses={
         status.HTTP_400_BAD_REQUEST: {
             "model": ApiError,
-            "description": "Incorrect password",
+            "description": "Incorrect password, emailed code or authenticator code",
         },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
@@ -152,7 +154,39 @@ async def twofa_disable(
         user=current_user,
         password=payload.password,
         code=payload.code,
+        email_code=payload.email_code,
     )
     current_user.mfa_recovery_hashes = []
     await service.disable_totp(session=session, user=current_user)
     return TwoFactorStatusPublic(enabled=False)
+
+
+@router.post(
+    "/code",
+    response_model=Message,
+    summary="Send a code to turn off 2FA",
+    description="For an account with no password: email a six-digit code to the "
+    "account address. Send it back as email_code with POST "
+    "/auth/users/me/security/2fa/disable.",
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "The account has a password; enter it instead",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "A code was sent recently or too many were requested",
+        },
+    },
+)
+@limiter.limit(SETUP_LIMIT, key_func=account_address)
+async def twofa_send_code(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: RateLimitedOwnAccountAnyUser,
+) -> Message:
+    _ = request  # the rate limiter reads it
+    await security_proof.start_code(session=session, user=current_user)
+    return Message(message=security_proof.CODE_SENT_MESSAGE)

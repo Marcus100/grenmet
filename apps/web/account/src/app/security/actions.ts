@@ -6,6 +6,7 @@ import {
   authRevokeSecuritySession,
   authTwofaActivate,
   authTwofaDisable,
+  authTwofaSendCode,
   authTwofaSetup,
   authUpdatePasswordMe,
   createClient,
@@ -131,9 +132,24 @@ export async function replaceRecoveryCodes(
   }).unwrap();
 }
 
-export async function disableMfa(password: string, code: string) {
+/**
+ * Turn two-step off. `password` is undefined for an email-code account, which
+ * sends `emailCode` instead (from `sendTwoStepCode`).
+ */
+export async function disableMfa(
+  password: string | undefined,
+  code: string,
+  emailCode?: string
+) {
   return authTwofaDisable({
-    body: { password, code },
+    body: { password, code, email_code: emailCode },
+    client: securityClient(await accessTokenFromCookie()),
+  }).unwrap();
+}
+
+/** Email a 6-digit code to an account that has no password (#3080). */
+export async function sendTwoStepCode() {
+  await authTwofaSendCode({
     client: securityClient(await accessTokenFromCookie()),
   }).unwrap();
 }

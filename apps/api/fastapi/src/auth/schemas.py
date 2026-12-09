@@ -395,7 +395,10 @@ class TwoFactorCodeRequest(BaseModel):
 
 class TwoFactorDisableRequest(BaseModel):
     code: str = Field(min_length=6, max_length=64)
-    password: str = Field(min_length=8, max_length=128)
+    # An account with a password sends it. An account that signs in with email codes
+    # has none and sends email_code instead (#3080).
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+    email_code: str | None = Field(default=None, max_length=16)
 
 
 class TwoFactorStatusPublic(BaseModel):
