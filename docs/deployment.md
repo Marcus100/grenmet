@@ -868,7 +868,7 @@ the end of this section after a host change.
 | Barrels HR (`apps/web/hr`), scaffolded | 3016 | https://hr.barrels.gd (not deployed) | https://hr.staging.barrels.gd (not deployed) | Barrels | DigitalOcean, planned | 302 to barrels.gd (Cloudflare rule) on production and staging; the old 403 is [resolved](#hrbarrelsgd-403-resolved) |
 | Shopkeeping, reserved | 3008 | https://shop.barrels.gd (planned) | https://shop.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
 | Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
-| Status page | — | https://status.barrels.gd (live 8 Dec 2026) | none (staging is throwaway) | Barrels | Better Stack hosted (DNS-only CNAME; [status page runbook](operations/status-page.md)) | Better Stack's page; staging falls to the unknown-host router |
+| Status page | — | https://status.barrels.gd (live 8 Dec 2026) | none (staging is throwaway) | Barrels | Better Stack hosted (DNS-only CNAME; [status page runbook](operations/status-page.md)) | Better Stack's page; staging fails until it leaves the Redirect Rule allowlist (#3054) |
 | Reserved mail name, no app | — | https://mail.barrels.gd (reserved) | https://mail.staging.barrels.gd (reserved) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd (not live) | https://shopkeeper.staging.barrels.gd (not live) | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`), ready, projects not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 302 to barrels.gd (Cloudflare rule) on production and staging, re-checked 5 Dec 2026 |
 | Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd (not live) | https://salesbus.staging.barrels.gd (not live) | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`), ready, projects not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 302 to barrels.gd (Cloudflare rule) on production and staging, re-checked 5 Dec 2026 |
@@ -876,9 +876,13 @@ the end of this section after a host change.
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
 | Any other `*.barrels.gd` or `*.staging.barrels.gd` name, including the retired ones | — | None | None | — | Cloudflare Redirect Rule in the `barrels.gd` zone, ahead of the DigitalOcean wildcard | 302 to barrels.gd (Cloudflare rule); only `/.well-known/` paths reach the origin |
 
-Planned hosts with no app yet: `shop`, `bus`, `status` and `mail` have
-Traefik's `unused-planned` router and their own certificates and send a
-temporary redirect to `https://barrels.gd/` from the origin (issue #1657).
+Planned hosts with no app yet: `shop`, `bus` and `mail` have Traefik's
+`unused-planned` router and their own certificates and send a temporary
+redirect to `https://barrels.gd/` from the origin (issue #1657). `status` left
+that router on 8 Dec 2026: `status.barrels.gd` is a DNS-only CNAME to Better
+Stack, and `status.staging.barrels.gd` has no router or certificate on the
+origin, so it fails (certificate error or 404) until it leaves the Redirect
+Rule allowlist below (#3054).
 `hr`, `shopkeeper`, `salesbus`, `janitor`, `developers`, the retired names and
 any other name under the wildcard never reach the origin: since 30 Nov 2026 a Cloudflare
 Redirect Rule answers them with a 302 to `https://barrels.gd/` at the edge
@@ -895,7 +899,7 @@ Re-check every host with:
 ```bash
 for h in barrels.gd www.barrels.gd babydollbeautybar.com www.babydollbeautybar.com \
   auth account admin api bookings events signal elections commit scan gms weather cap gmsdash cms docs mbia \
-  babydoll adminer hr shop bus status mail shopkeeper salesbus janitor developers; do
+  babydoll adminer hr shop bus mail shopkeeper salesbus janitor developers; do
   case $h in *.*) hosts=$h ;; *) hosts="$h.barrels.gd $h.staging.barrels.gd" ;; esac
   for host in $hosts; do
     printf '%s %s\n' "$host" "$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "https://$host/")"
@@ -947,7 +951,10 @@ Like the `www` rule above, it is not in the repository; this is its record.
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `status`, `mail`. `admin.barrels.gd` is listed and stays
-  behind Cloudflare Access, which answers before the app.
+  behind Cloudflare Access, which answers before the app. `status` in both
+  lists is left over from before the hosted page (8 Dec 2026): the production
+  record is DNS-only, so the rule never sees it, and the staging name should
+  leave the allowlist so the edge redirects it again (#3054).
 - **To add at launch (issue #2697), not in the rule yet (5 Dec 2026):**
   `shopkeeper.staging.barrels.gd` and `salesbus.staging.barrels.gd` first, then
   `shopkeeper.barrels.gd` and `salesbus.barrels.gd`, each when its Pages project

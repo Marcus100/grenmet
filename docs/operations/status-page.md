@@ -8,7 +8,8 @@
 The businesses we serve (Babydoll, GMS, GAA) cannot see whether a Barrels
 service is down, so they write to us instead. A public page at
 `status.barrels.gd` shows each service in plain words, with 90 days of history
-and incident posts, and lets people subscribe by email. It is item 2 of the
+and incident posts. Email subscriptions are billable on Better Stack's free
+plan, so they are off (see Cost). It is item 2 of the
 production-ready checklist in #2872: every app needs a component here, fed by
 a real check.
 
@@ -92,14 +93,14 @@ Signed in to Better Stack as the owner:
    the origin-secret rule already allow `status.barrels.gd` (checked 7 Dec
    2026, recorded on #2198), so nothing else in Cloudflare changes.
 6. **Check:** open `https://status.barrels.gd` in a private window. It shows
-   every component as operational, with a valid certificate and a working
-   subscribe form.
+   every component as operational, with a valid certificate.
 7. **Record:** write the status page ID in this page under "Live settings", and
    tell the agent. The agent then does the follow-ups below.
 
 Staging gets no status page (staging is throwaway). Since `status` left the
-Traefik `unused-planned` router, `status.staging.barrels.gd` is handled like any
-unknown host.
+Traefik `unused-planned` router, `status.staging.barrels.gd` has no router or
+certificate on the origin; it gets the edge redirect again once it leaves the
+Cloudflare Redirect Rule allowlist (#3054).
 
 ## After it is live (agent, one pull request; done 8 Dec 2026, #2198)
 
