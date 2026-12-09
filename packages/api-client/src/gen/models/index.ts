@@ -1204,6 +1204,17 @@ export type {
   AuthTwofaDisableStatus429,
 } from "./AuthTwofaDisable.js";
 export type {
+  AuthTwofaSendCodeOptions,
+  AuthTwofaSendCodeResponse,
+  AuthTwofaSendCodeResponses,
+  AuthTwofaSendCodeStatus200,
+  AuthTwofaSendCodeStatus400,
+  AuthTwofaSendCodeStatus401,
+  AuthTwofaSendCodeStatus403,
+  AuthTwofaSendCodeStatus422,
+  AuthTwofaSendCodeStatus429,
+} from "./AuthTwofaSendCode.js";
+export type {
   AuthTwofaSetupOptions,
   AuthTwofaSetupResponse,
   AuthTwofaSetupResponses,
