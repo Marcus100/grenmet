@@ -150,10 +150,11 @@ async def require_live_token_session(session: AsyncSession, token: str) -> None:
         or str(login_session.user_id) != subject
     ):
         raise _unauthorized(ERROR_SESSION_ENDED)
-    from src.auth.sessions import is_session_active
+    # Past its lifetime or idle timeout (#2915): revoke it (committed before the 401)
+    # and say which, with a stable code.
+    from src.auth.sessions import end_session_past_lifetime
 
-    if not is_session_active(login_session):
-        raise _unauthorized(ERROR_SESSION_ENDED)
+    await end_session_past_lifetime(session=session, db_session=login_session)
 
 
 def _token_app(token: str) -> str | None:

@@ -14,6 +14,7 @@ import { janitorialCreateContractor } from "../clients/janitorialCreateContracto
 import type {
   JanitorialCreateContractorOptions,
   JanitorialCreateContractorStatus201,
+  JanitorialCreateContractorStatus401,
   JanitorialCreateContractorStatus403,
   JanitorialCreateContractorStatus404,
   JanitorialCreateContractorStatus409,
@@ -33,6 +34,7 @@ export function janitorialCreateContractorMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialCreateContractorStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateContractorStatus401
       | JanitorialCreateContractorStatus403
       | JanitorialCreateContractorStatus404
       | JanitorialCreateContractorStatus409
@@ -63,6 +65,7 @@ export function useJanitorialCreateContractor<TContext>(
     mutation?: UseMutationOptions<
       JanitorialCreateContractorStatus201,
       ResponseErrorConfig<
+        | JanitorialCreateContractorStatus401
         | JanitorialCreateContractorStatus403
         | JanitorialCreateContractorStatus404
         | JanitorialCreateContractorStatus409
@@ -87,6 +90,7 @@ export function useJanitorialCreateContractor<TContext>(
   ) as UseMutationOptions<
     JanitorialCreateContractorStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateContractorStatus401
       | JanitorialCreateContractorStatus403
       | JanitorialCreateContractorStatus404
       | JanitorialCreateContractorStatus409
@@ -100,6 +104,7 @@ export function useJanitorialCreateContractor<TContext>(
   return useMutation<
     JanitorialCreateContractorStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateContractorStatus401
       | JanitorialCreateContractorStatus403
       | JanitorialCreateContractorStatus404
       | JanitorialCreateContractorStatus409
@@ -118,6 +123,7 @@ export function useJanitorialCreateContractor<TContext>(
   ) as UseMutationResult<
     JanitorialCreateContractorStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateContractorStatus401
       | JanitorialCreateContractorStatus403
       | JanitorialCreateContractorStatus404
       | JanitorialCreateContractorStatus409

@@ -13,6 +13,12 @@ export type HrGetInboxStatus200 = WorkflowInboxList;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetInboxStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetInboxStatus403 = ApiError;
 
 /**
@@ -30,6 +36,7 @@ export type HrGetInboxOptions = {
 
 export type HrGetInboxResponses = {
   "200": HrGetInboxStatus200;
+  "401": HrGetInboxStatus401;
   "403": HrGetInboxStatus403;
   "422": HrGetInboxStatus422;
 };

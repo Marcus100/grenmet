@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrGetProductPolicies } from "../clients/hrGetProductPolicies.js";
 import type {
   HrGetProductPoliciesStatus200,
+  HrGetProductPoliciesStatus401,
   HrGetProductPoliciesStatus403,
   HrGetProductPoliciesStatus404,
   HrGetProductPoliciesStatus409,
@@ -36,6 +37,7 @@ export function hrGetProductPoliciesQueryOptions(
   return queryOptions<
     HrGetProductPoliciesStatus200,
     ResponseErrorConfig<
+      | HrGetProductPoliciesStatus401
       | HrGetProductPoliciesStatus403
       | HrGetProductPoliciesStatus404
       | HrGetProductPoliciesStatus409
@@ -70,6 +72,7 @@ export function useHrGetProductPolicies<
       QueryObserverOptions<
         HrGetProductPoliciesStatus200,
         ResponseErrorConfig<
+          | HrGetProductPoliciesStatus401
           | HrGetProductPoliciesStatus403
           | HrGetProductPoliciesStatus404
           | HrGetProductPoliciesStatus409
@@ -99,6 +102,7 @@ export function useHrGetProductPolicies<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetProductPoliciesStatus401
       | HrGetProductPoliciesStatus403
       | HrGetProductPoliciesStatus404
       | HrGetProductPoliciesStatus409

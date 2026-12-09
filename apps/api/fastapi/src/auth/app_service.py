@@ -47,7 +47,11 @@ from src.auth.apps import (
     is_registered,
     registered_apps,
     require_method,
-    session_cap,
+)
+from src.auth.audit_events import (
+    PASSWORD_SIGN_IN,
+    record_auth_event,
+    record_failed_sign_in,
 )
 from src.auth.config import auth_settings
 from src.auth.devices import remember_device, schedule_new_sign_in_alert
@@ -74,6 +78,7 @@ from src.auth.modern_schemas import (
     GoogleStartPublic,
 )
 from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPublic
+from src.auth.session_policy import SessionLifetimeError, absolute_end
 from src.auth.sessions import revoke_user_app_sessions
 from src.auth.utils import get_password_hash_async
 from src.email import run_send, send_email
@@ -164,6 +169,37 @@ async def _verify_code(
         await session.delete(challenge)
         await session.flush()
     return challenge
+
+
+async def _has_live_challenge(session: AsyncSession, purpose: str, target: str) -> bool:
+    challenge = await session.scalar(
+        select(AuthChallenge).where(
+            AuthChallenge.token_hash == _challenge_key(purpose, target),
+            AuthChallenge.purpose == purpose,
+            AuthChallenge.expires_at > utc_now(),
+        )
+    )
+    return challenge is not None
+
+
+async def _verify_sign_in_code(
+    session: AsyncSession, app: AppDefinition, email: str, code: str
+) -> AuthChallenge:
+    """``_verify_code`` for an emailed sign-in code; a refused code is audited (#2916)."""
+    purpose = f"code:{app.key}"
+    # Only a refusal against a code that was really sent is audited: a guess at an
+    # address nobody asked a code for writes nothing, so it cannot flood the trail.
+    live = await _has_live_challenge(session, purpose, email)
+    try:
+        return await _verify_code(
+            session, purpose=purpose, target=email, code=code, consume=False
+        )
+    except AppException:
+        if live:
+            await record_failed_sign_in(
+                session, email, method="email_code", app=app.key
+            )
+        raise
 
 
 async def _unique_username(session: AsyncSession, email: str) -> str:
@@ -582,9 +618,7 @@ async def email_code_verify(
 ) -> SessionLoginResponse:
     require_method(app, "email_code")
     email = str(body.email).lower()
-    challenge = await _verify_code(
-        session, purpose=f"code:{app.key}", target=email, code=body.code, consume=False
-    )
+    challenge = await _verify_sign_in_code(session, app, email, body.code)
     user = await service.get_user_by_email(session=session, email=email)
     if user is None:
         if not app.self_signup:
@@ -643,12 +677,18 @@ async def password_login(
         session=session, email=email, password=body.password
     )
     if user is None or user.password_setup_pending:
-        await record_sign_in_failure(email, address)
+        locked = await record_sign_in_failure(email, address)
+        await record_failed_sign_in(
+            session, email, method="password", locked=locked, app=app.key
+        )
         raise AppException("Incorrect email or password", 400)
     await _require_totp(session, user, body.totp_code)
     _require_app_authenticator(app, user)
     await reset_sign_in(email, address)
     await ensure_member(session, user, app)
+    await record_auth_event(
+        session, user, PASSWORD_SIGN_IN, method="password", app=app.key
+    )
     return await _session_response(
         request,
         session,
@@ -948,6 +988,7 @@ async def handoff_start(
     """
     _require_sso(app)
     account, user = await _account_session_user(session, body.session_token)
+    join_on_redeem = False
     if app.scope == "staff":
         if not await app.admits(session=session, user=user):
             raise AppException(f"{app.label} is for Barrels staff only.", 403)
@@ -959,21 +1000,25 @@ async def handoff_start(
     ):
         if not app.self_signup:
             raise AppException("Ask the team to give you access to this app.", 403)
-        if not body.join and app.join_prompt:
-            raise AppException(f"Join {app.label} to continue.", 409)
-        if not app.join_prompt and not _may_self_grant(user):
+        if not _may_self_grant(user):
             raise AppException("This account can't sign in to this app.", 403)
-        await ensure_member(
-            session,
-            user,
-            app,
-            auto_grant=not app.join_prompt,
-            source=CONNECTION_STORE if body.join else None,
-        )
-        if not await service.is_eligible_for_app(
-            session=session, user=user, app_key=app.key
-        ):
-            raise AppException("This account can't sign in to this app.", 403)
+        if body.join or not app.join_prompt:
+            await ensure_member(
+                session,
+                user,
+                app,
+                auto_grant=not app.join_prompt,
+                source=CONNECTION_STORE if body.join else None,
+            )
+            if not await service.is_eligible_for_app(
+                session=session, user=user, app_key=app.key
+            ):
+                raise AppException("This account can't sign in to this app.", 403)
+        else:
+            # Straight in (#3081): no "Join <app>?" page. The role is granted when
+            # the app redeems this code with the state only it holds, never on a
+            # link someone else wrote.
+            join_on_redeem = True
     if app.scope == "staff" or app.key == "cms":
         from src.auth.privileged_mfa import require_privileged_mfa
 
@@ -988,6 +1033,7 @@ async def handoff_start(
             "app": app.key,
             "state": modern_service.digest(body.state),
             "source_session_id": str(account.id),
+            **({"join": True} if join_on_redeem else {}),
         },
         minutes=HANDOFF_TTL_MINUTES,
     )
@@ -1030,6 +1076,8 @@ async def handoff_redeem(
     except ValueError:
         raise AppException(HANDOFF_EXPIRED, 400) from None
     source = await session.get(LoginSession, source_id)
+    if source is not None and source.user_id == user.id:
+        await service.sync_privilege(session=session, db_session=source, user=user)
     if (
         source is None
         or source.user_id != user.id
@@ -1037,14 +1085,26 @@ async def handoff_redeem(
         or not service.is_session_active(source)
     ):
         raise AppException(HANDOFF_EXPIRED, 400)
+    if data.get("join") is True:
+        # The grant deferred by handoff_start, now that the app has proved it
+        # started this sign-in (the state matched). Audited as role_auto_grant.
+        if not _may_self_grant(user):
+            raise AppException(HANDOFF_EXPIRED, 400)
+        await ensure_member(session, user, app, auto_grant=True)
+        if not await service.is_eligible_for_app(
+            session=session, user=user, app_key=app.key
+        ):
+            raise AppException(HANDOFF_EXPIRED, 400)
     # The app session counts from the account session's original sign-in, so a
     # handoff never restarts the cap (ADR-0061).
     original_sign_in = source.signed_in_at or source.created_at
     if app.authenticator_required_of(user) and source.mfa_verified_at is None:
         raise authenticator_required_error(app, verify_again=True)
-    cap = session_cap(app.key)
-    if cap is not None and utc_now() >= original_sign_in + cap:
-        raise AppException("Sign in again", 401)
+    # The app's absolute lifetime counts from the account sign-in (#2915). Past it the
+    # account session is ended too, so the person signs in again rather than looping.
+    if utc_now() >= absolute_end(app.key, original_sign_in, source.privileged):
+        await service.revoke_session(session=session, db_session=source)
+        raise SessionLifetimeError("expired")
     return await _session_response(
         request,
         session,
@@ -1091,13 +1151,7 @@ async def account_email_code_verify(
     """Verify the code and open an account session; first use creates the account."""
     account = _account()
     email = str(body.email).lower()
-    challenge = await _verify_code(
-        session,
-        purpose=f"code:{account.key}",
-        target=email,
-        code=body.code,
-        consume=False,
-    )
+    challenge = await _verify_sign_in_code(session, account, email, body.code)
     user = await service.get_user_by_email(session=session, email=email)
     if user is None:
         if not account.self_signup:

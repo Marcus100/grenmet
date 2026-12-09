@@ -21,6 +21,12 @@ export type EventsGetPersonStatus200 = ProfilePublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsGetPersonStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsGetPersonStatus404 = ApiError;
 
 /**
@@ -38,6 +44,7 @@ export type EventsGetPersonOptions = {
 
 export type EventsGetPersonResponses = {
   "200": EventsGetPersonStatus200;
+  "401": EventsGetPersonStatus401;
   "404": EventsGetPersonStatus404;
   "422": EventsGetPersonStatus422;
 };

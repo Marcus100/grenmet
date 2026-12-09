@@ -465,3 +465,501 @@ async def test_supervisors_only_see_and_manage_zones_in_their_buildings(
         )
     assert [zone["name"] for zone in board["zones"]] == ["Terminal"]
     assert out_of_scope.status_code == 403
+
+
+# --- Tier 2 (#2909): permissions per route, building scope, validation, revisions ---
+
+AREA_BODY = {
+    "sectionId": None,
+    "name": "Check-in Hall",
+    "spaceType": "concourse",
+    "cleanlinessLevel": 2,
+    "quantity": 1,
+    "active": True,
+    "expectedRevision": 1,
+}
+TASK_BODY = {
+    "activity": "Clean Mirrors",
+    "frequency": {"count": 1, "periodValue": 15, "periodUnit": "minute"},
+}
+EDITOR = ("janitorial.view", "janitorial.catalogue.manage")
+
+
+async def test_signed_out_callers_are_refused_everywhere() -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        for path in ("access", "catalogue", "staff", "grants", "shifts"):
+            assert (await client.get(f"{BASE}/{path}")).status_code == 401, path
+
+
+@pytest.mark.parametrize(
+    "path", ["catalogue", "staff", "shifts?site=GND&from=2026-10-05&to=2026-10-06"]
+)
+async def test_reading_needs_janitorial_view(
+    api: Callable[..., httpx.AsyncClient], path: str
+) -> None:
+    async with api("janitorial.catalogue.manage", "janitorial.staff.manage") as client:
+        assert (await client.get(f"{BASE}/{path}")).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("POST", "buildings", {"siteId": 1, "name": "Hangar"}),
+        ("POST", "sections", {"buildingId": 1, "name": "Arrivals"}),
+        ("POST", "areas", {"buildingId": 1, "name": "Gate"}),
+        ("POST", "areas/10/tasks", TASK_BODY),
+        ("PATCH", "areas/10", AREA_BODY),
+        ("POST", "contractors", {"name": "CleanCo"}),
+        ("POST", "staff", {"email": "x@gaa.example.com", "contractorId": str(uuid4())}),
+        (
+            "POST",
+            "shift-patterns",
+            {"siteId": 1, "name": "Day", "startsAt": "06:00", "endsAt": "14:00"},
+        ),
+        ("POST", "zones", {"siteId": 1, "name": "Z", "areaIds": [10]}),
+        (
+            "POST",
+            "shift-assignments",
+            {
+                "workDate": "2026-10-05",
+                "shiftPatternId": 1,
+                "staffId": str(uuid4()),
+                "zoneId": 1,
+            },
+        ),
+        ("POST", "grants", {"email": "x@gaa.example.com", "buildingIds": [1]}),
+        ("GET", "grants", None),
+    ],
+)
+async def test_writes_refuse_a_viewer_who_lacks_the_route_key(
+    api: Callable[..., httpx.AsyncClient],
+    method: str,
+    path: str,
+    body: dict[str, Any] | None,
+) -> None:
+    async with api("janitorial.view") as client:
+        response = await client.request(method, f"{BASE}/{path}", json=body)
+    assert response.status_code == 403, response.text
+
+
+async def test_each_manage_key_opens_only_its_own_area(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    pattern = {"siteId": 1, "name": "Day", "startsAt": "06:00", "endsAt": "14:00"}
+    # Staff and shifts managers are not catalogue managers, and vice versa.
+    async with api("janitorial.view", "janitorial.staff.manage") as client:
+        assert (
+            await client.post(f"{BASE}/shift-patterns", json=pattern)
+        ).status_code == 403
+        assert (
+            await client.post(f"{BASE}/contractors", json={"name": "A"})
+        ).status_code == 201
+    async with api("janitorial.view", "janitorial.shifts.manage") as client:
+        assert (
+            await client.post(f"{BASE}/contractors", json={"name": "B"})
+        ).status_code == 403
+        assert (
+            await client.post(f"{BASE}/shift-patterns", json=pattern)
+        ).status_code == 201
+    async with api(*EDITOR) as client:
+        assert (
+            await client.post(f"{BASE}/contractors", json={"name": "C"})
+        ).status_code == 403
+        assert (
+            await client.post(f"{BASE}/shift-patterns", json=pattern)
+        ).status_code == 403
+
+
+async def test_a_grant_covers_only_its_building_for_every_catalogue_write(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    editor = accounts.add("ed@gaa.example.com", "Eve", "Editor")
+    async with api(*MANAGER) as client:
+        await client.post(
+            f"{BASE}/grants", json={"email": "ed@gaa.example.com", "buildingIds": [1]}
+        )
+    async with api(*EDITOR, user_id=editor.id) as client:
+        own_section = await client.post(
+            f"{BASE}/sections", json={"buildingId": 1, "name": "Arrivals"}
+        )
+        own_area = await client.post(
+            f"{BASE}/areas", json={"buildingId": 1, "name": "Gate lounge"}
+        )
+        own_task = await client.post(f"{BASE}/areas/10/tasks", json=TASK_BODY)
+        other_section = await client.post(
+            f"{BASE}/sections", json={"buildingId": 2, "name": "Hidden"}
+        )
+        other_area = await client.post(
+            f"{BASE}/areas", json={"buildingId": 2, "name": "Hidden"}
+        )
+        other_task = await client.post(f"{BASE}/areas/20/tasks", json=TASK_BODY)
+        move_into_other = await client.patch(
+            f"{BASE}/buildings/2",
+            json={
+                "name": "Renamed",
+                "kind": "auxiliary",
+                "active": True,
+                "expectedRevision": 1,
+            },
+        )
+        task_update = await client.patch(
+            f"{BASE}/tasks/100",
+            json={**TASK_BODY, "active": False, "expectedRevision": 1},
+        )
+    assert own_section.status_code == 201
+    assert own_area.status_code == 201
+    assert own_task.status_code == 201
+    assert other_section.status_code == 403
+    assert other_area.status_code == 403
+    assert other_task.status_code == 403
+    assert move_into_other.status_code == 403
+    assert task_update.status_code == 200
+    # The refused writes changed nothing.
+    async with api(*MANAGER) as client:
+        catalogue = (
+            await client.get(f"{BASE}/catalogue", params={"site": "GND"})
+        ).json()
+    tower = next(b for b in catalogue["buildings"] if b["id"] == 2)
+    assert tower["name"] == "Tower"
+    assert [a["name"] for a in tower["areas"]] == ["Whole building"]
+
+
+async def test_revoking_a_grant_removes_access_immediately(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    editor = accounts.add("ed@gaa.example.com", "Eve", "Editor")
+    async with api(*MANAGER) as client:
+        grants = await client.post(
+            f"{BASE}/grants", json={"email": "ed@gaa.example.com", "buildingIds": [1]}
+        )
+    async with api(*EDITOR, user_id=editor.id) as client:
+        before = await client.post(
+            f"{BASE}/sections", json={"buildingId": 1, "name": "One"}
+        )
+    async with api(*MANAGER) as client:
+        await client.post(f"{BASE}/grants/{grants.json()[0]['id']}/revoke")
+    async with api(*EDITOR, user_id=editor.id) as client:
+        after = await client.post(
+            f"{BASE}/sections", json={"buildingId": 1, "name": "Two"}
+        )
+        catalogue = (await client.get(f"{BASE}/catalogue")).json()
+        access = (await client.get(f"{BASE}/access")).json()
+    assert before.status_code == 201
+    assert after.status_code == 403
+    assert catalogue["buildings"] == []
+    assert access["buildingIds"] == []
+
+
+async def test_only_scope_managers_hand_out_or_revoke_grants(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    accounts.add("sup@gaa.example.com", "Sam", "Supervisor")
+    async with api(*MANAGER) as client:
+        created = await client.post(
+            f"{BASE}/grants", json={"email": "sup@gaa.example.com", "buildingIds": [1]}
+        )
+        unknown_email = await client.post(
+            f"{BASE}/grants",
+            json={"email": "ghost@gaa.example.com", "buildingIds": [1]},
+        )
+        no_buildings = await client.post(
+            f"{BASE}/grants", json={"email": "sup@gaa.example.com", "buildingIds": []}
+        )
+        missing_building = await client.post(
+            f"{BASE}/grants",
+            json={"email": "sup@gaa.example.com", "buildingIds": [999]},
+        )
+    grant_id = created.json()[0]["id"]
+    async with api(
+        "janitorial.view",
+        "janitorial.catalogue.manage",
+        "janitorial.staff.manage",
+        "janitorial.shifts.manage",
+    ) as client:
+        revoke = await client.post(f"{BASE}/grants/{grant_id}/revoke")
+    assert revoke.status_code == 403
+    assert unknown_email.status_code == 404
+    assert no_buildings.status_code == 422
+    assert missing_building.status_code == 404
+    async with api(*MANAGER) as client:
+        listing = (await client.get(f"{BASE}/grants")).json()
+        revoked_twice = [
+            await client.post(f"{BASE}/grants/{grant_id}/revoke") for _ in range(2)
+        ]
+    assert [g["buildingId"] for g in listing] == [1]
+    assert revoked_twice[0].status_code == 204
+    assert revoked_twice[1].status_code == 404
+
+
+async def test_stale_revisions_are_refused_for_every_editable_record(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    accounts.add("maria@cleanco.example.com", "Maria", "Joseph")
+    async with api(*MANAGER) as client:
+        contractor = (
+            await client.post(f"{BASE}/contractors", json={"name": "CleanCo"})
+        ).json()
+        staff = (
+            await client.post(
+                f"{BASE}/staff",
+                json={
+                    "email": "maria@cleanco.example.com",
+                    "contractorId": contractor["id"],
+                },
+            )
+        ).json()
+        contractor_body = {"name": "CleanCo 2", "active": True, "expectedRevision": 1}
+        first = await client.patch(
+            f"{BASE}/contractors/{contractor['id']}", json=contractor_body
+        )
+        stale_contractor = await client.patch(
+            f"{BASE}/contractors/{contractor['id']}", json=contractor_body
+        )
+        staff_body = {
+            "contractorId": contractor["id"],
+            "role": "contractor_supervisor",
+            "badgeNo": "B-1",
+            "active": True,
+            "expectedRevision": 1,
+        }
+        promoted = await client.patch(f"{BASE}/staff/{staff['id']}", json=staff_body)
+        stale_staff = await client.patch(f"{BASE}/staff/{staff['id']}", json=staff_body)
+        task_body = {**TASK_BODY, "active": True, "expectedRevision": 1}
+        task_first = await client.patch(
+            f"{BASE}/tasks/100", json={**task_body, "mode": "walk"}
+        )
+        stale_task = await client.patch(
+            f"{BASE}/tasks/100", json={**task_body, "mode": "wipe"}
+        )
+        building_body = {
+            "name": "Terminal 2",
+            "kind": "terminal",
+            "active": True,
+            "expectedRevision": 1,
+        }
+        building_first = await client.patch(f"{BASE}/buildings/1", json=building_body)
+        stale_building = await client.patch(f"{BASE}/buildings/1", json=building_body)
+    assert (first.status_code, first.json()["revision"]) == (200, 2)
+    assert stale_contractor.status_code == 409
+    assert promoted.status_code == 200
+    assert promoted.json()["role"] == "contractor_supervisor"
+    assert stale_staff.status_code == 409
+    assert task_first.status_code == 200
+    assert stale_task.status_code == 409
+    assert building_first.status_code == 200
+    assert stale_building.status_code == 409
+
+
+async def test_staff_rules_badges_contractors_and_deactivation(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    accounts.add("a@cleanco.example.com", "Ann", "A")
+    accounts.add("b@cleanco.example.com", "Bob", "B")
+    async with api(*MANAGER) as client:
+        contractor = (
+            await client.post(f"{BASE}/contractors", json={"name": "CleanCo"})
+        ).json()
+        duplicate = await client.post(f"{BASE}/contractors", json={"name": "CleanCo"})
+        no_contractor = await client.post(
+            f"{BASE}/staff",
+            json={"email": "a@cleanco.example.com", "contractorId": str(uuid4())},
+        )
+        ann = await client.post(
+            f"{BASE}/staff",
+            json={
+                "email": "a@cleanco.example.com",
+                "contractorId": contractor["id"],
+                "badgeNo": "C-1",
+            },
+        )
+        same_badge = await client.post(
+            f"{BASE}/staff",
+            json={
+                "email": "b@cleanco.example.com",
+                "contractorId": contractor["id"],
+                "badgeNo": "C-1",
+            },
+        )
+        bad_role = await client.post(
+            f"{BASE}/staff",
+            json={
+                "email": "b@cleanco.example.com",
+                "contractorId": contractor["id"],
+                "role": "boss",
+            },
+        )
+        retired = await client.patch(
+            f"{BASE}/staff/{ann.json()['id']}",
+            json={
+                "contractorId": contractor["id"],
+                "role": "cleaner",
+                "badgeNo": "C-1",
+                "active": False,
+                "expectedRevision": 1,
+            },
+        )
+        unknown = await client.patch(
+            f"{BASE}/staff/{uuid4()}",
+            json={
+                "contractorId": contractor["id"],
+                "role": "cleaner",
+                "badgeNo": None,
+                "active": True,
+                "expectedRevision": 1,
+            },
+        )
+        listing = (await client.get(f"{BASE}/staff")).json()
+    assert duplicate.status_code == 409
+    assert no_contractor.status_code == 404
+    assert ann.status_code == 201
+    assert same_badge.status_code == 409
+    assert bad_role.status_code == 422
+    assert retired.json()["active"] is False
+    assert unknown.status_code == 404
+    # Deactivated, never deleted.
+    assert [s["active"] for s in listing["staff"]] == [False]
+
+
+async def test_shift_input_is_validated_and_scoped(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    accounts.add("maria@cleanco.example.com", "Maria", "Joseph")
+    async with api(*MANAGER) as client:
+        contractor = (
+            await client.post(f"{BASE}/contractors", json={"name": "CleanCo"})
+        ).json()
+        staff = (
+            await client.post(
+                f"{BASE}/staff",
+                json={
+                    "email": "maria@cleanco.example.com",
+                    "contractorId": contractor["id"],
+                },
+            )
+        ).json()
+        bad_clock = await client.post(
+            f"{BASE}/shift-patterns",
+            json={"siteId": 1, "name": "Bad", "startsAt": "25:00", "endsAt": "06:00"},
+        )
+        unknown_site = await client.post(
+            f"{BASE}/shift-patterns",
+            json={"siteId": 999, "name": "Day", "startsAt": "06:00", "endsAt": "14:00"},
+        )
+        day = (
+            await client.post(
+                f"{BASE}/shift-patterns",
+                json={
+                    "siteId": 1,
+                    "name": "Day",
+                    "startsAt": "06:00",
+                    "endsAt": "14:00",
+                },
+            )
+        ).json()
+        zone = (
+            await client.post(
+                f"{BASE}/zones", json={"siteId": 1, "name": "T", "areaIds": [10]}
+            )
+        ).json()
+        missing_staff = await client.post(
+            f"{BASE}/shift-assignments",
+            json={
+                "workDate": "2026-10-05",
+                "shiftPatternId": day["id"],
+                "staffId": str(uuid4()),
+                "zoneId": zone["id"],
+            },
+        )
+        missing_zone = await client.post(
+            f"{BASE}/shift-assignments",
+            json={
+                "workDate": "2026-10-05",
+                "shiftPatternId": day["id"],
+                "staffId": staff["id"],
+                "zoneId": 9999,
+            },
+        )
+        bad_date = await client.post(
+            f"{BASE}/shift-assignments",
+            json={
+                "workDate": "not-a-date",
+                "shiftPatternId": day["id"],
+                "staffId": staff["id"],
+                "zoneId": zone["id"],
+            },
+        )
+        backwards = await client.get(
+            f"{BASE}/shifts",
+            params={"site": "GND", "from": "2026-10-09", "to": "2026-10-05"},
+        )
+        unknown_board = await client.get(
+            f"{BASE}/shifts",
+            params={"site": "NOPE", "from": "2026-10-05", "to": "2026-10-06"},
+        )
+    assert bad_clock.status_code == 422
+    assert unknown_site.status_code == 404
+    assert missing_staff.status_code == 404
+    assert missing_zone.status_code == 404
+    assert bad_date.status_code == 422
+    assert backwards.status_code == 422
+    assert unknown_board.status_code == 422
+
+
+async def test_a_supervisor_cannot_assign_into_a_zone_outside_their_buildings(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    supervisor = accounts.add("sup@gaa.example.com", "Sam", "Supervisor")
+    accounts.add("maria@cleanco.example.com", "Maria", "Joseph")
+    async with api(*MANAGER) as client:
+        contractor = (
+            await client.post(f"{BASE}/contractors", json={"name": "CleanCo"})
+        ).json()
+        staff = (
+            await client.post(
+                f"{BASE}/staff",
+                json={
+                    "email": "maria@cleanco.example.com",
+                    "contractorId": contractor["id"],
+                },
+            )
+        ).json()
+        day = (
+            await client.post(
+                f"{BASE}/shift-patterns",
+                json={
+                    "siteId": 1,
+                    "name": "Day",
+                    "startsAt": "06:00",
+                    "endsAt": "14:00",
+                },
+            )
+        ).json()
+        tower_zone = (
+            await client.post(
+                f"{BASE}/zones", json={"siteId": 1, "name": "Tower", "areaIds": [20]}
+            )
+        ).json()
+        await client.post(
+            f"{BASE}/grants", json={"email": "sup@gaa.example.com", "buildingIds": [1]}
+        )
+    async with api(*SUPERVISOR, user_id=supervisor.id) as client:
+        refused = await client.post(
+            f"{BASE}/shift-assignments",
+            json={
+                "workDate": "2026-10-05",
+                "shiftPatternId": day["id"],
+                "staffId": staff["id"],
+                "zoneId": tower_zone["id"],
+            },
+        )
+    assert refused.status_code == 403
+    async with api(*MANAGER) as client:
+        board = (
+            await client.get(
+                f"{BASE}/shifts",
+                params={"site": "GND", "from": "2026-10-05", "to": "2026-10-05"},
+            )
+        ).json()
+    assert board["assignments"] == []

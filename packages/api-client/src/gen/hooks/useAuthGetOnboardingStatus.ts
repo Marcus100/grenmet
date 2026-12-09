@@ -15,6 +15,7 @@ import { authGetOnboardingStatus } from "../clients/authGetOnboardingStatus.js";
 import type {
   AuthGetOnboardingStatusOptions,
   AuthGetOnboardingStatusStatus200,
+  AuthGetOnboardingStatusStatus401,
   AuthGetOnboardingStatusStatus403,
   AuthGetOnboardingStatusStatus404,
   AuthGetOnboardingStatusStatus422,
@@ -39,6 +40,7 @@ export function authGetOnboardingStatusQueryOptions(
   return queryOptions<
     AuthGetOnboardingStatusStatus200,
     ResponseErrorConfig<
+      | AuthGetOnboardingStatusStatus401
       | AuthGetOnboardingStatusStatus403
       | AuthGetOnboardingStatusStatus404
       | AuthGetOnboardingStatusStatus422
@@ -80,6 +82,7 @@ export function useAuthGetOnboardingStatus<
       QueryObserverOptions<
         AuthGetOnboardingStatusStatus200,
         ResponseErrorConfig<
+          | AuthGetOnboardingStatusStatus401
           | AuthGetOnboardingStatusStatus403
           | AuthGetOnboardingStatusStatus404
           | AuthGetOnboardingStatusStatus422
@@ -111,6 +114,7 @@ export function useAuthGetOnboardingStatus<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | AuthGetOnboardingStatusStatus401
       | AuthGetOnboardingStatusStatus403
       | AuthGetOnboardingStatusStatus404
       | AuthGetOnboardingStatusStatus422

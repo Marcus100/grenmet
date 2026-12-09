@@ -20,6 +20,12 @@ export type HrCreateShiftSwapStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrCreateShiftSwapStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrCreateShiftSwapStatus403 = ApiError;
 
 /**
@@ -40,6 +46,7 @@ export type HrCreateShiftSwapOptions = {
 export type HrCreateShiftSwapResponses = {
   "201": HrCreateShiftSwapStatus201;
   "400": HrCreateShiftSwapStatus400;
+  "401": HrCreateShiftSwapStatus401;
   "403": HrCreateShiftSwapStatus403;
   "422": HrCreateShiftSwapStatus422;
 };

@@ -15,6 +15,7 @@ import { organisationsListIssuedGrants } from "../clients/organisationsListIssue
 import type {
   OrganisationsListIssuedGrantsOptions,
   OrganisationsListIssuedGrantsStatus200,
+  OrganisationsListIssuedGrantsStatus400,
   OrganisationsListIssuedGrantsStatus401,
   OrganisationsListIssuedGrantsStatus403,
   OrganisationsListIssuedGrantsStatus404,
@@ -45,6 +46,7 @@ export function organisationsListIssuedGrantsQueryOptions(
   return queryOptions<
     OrganisationsListIssuedGrantsStatus200,
     ResponseErrorConfig<
+      | OrganisationsListIssuedGrantsStatus400
       | OrganisationsListIssuedGrantsStatus401
       | OrganisationsListIssuedGrantsStatus403
       | OrganisationsListIssuedGrantsStatus404
@@ -92,6 +94,7 @@ export function useOrganisationsListIssuedGrants<
       QueryObserverOptions<
         OrganisationsListIssuedGrantsStatus200,
         ResponseErrorConfig<
+          | OrganisationsListIssuedGrantsStatus400
           | OrganisationsListIssuedGrantsStatus401
           | OrganisationsListIssuedGrantsStatus403
           | OrganisationsListIssuedGrantsStatus404
@@ -127,6 +130,7 @@ export function useOrganisationsListIssuedGrants<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | OrganisationsListIssuedGrantsStatus400
       | OrganisationsListIssuedGrantsStatus401
       | OrganisationsListIssuedGrantsStatus403
       | OrganisationsListIssuedGrantsStatus404

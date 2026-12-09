@@ -14,6 +14,12 @@ export type HrCreateOrganisationStatus201 = OrganisationPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrCreateOrganisationStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrCreateOrganisationStatus403 = ApiError;
 
 /**
@@ -39,6 +45,7 @@ export type HrCreateOrganisationOptions = {
 
 export type HrCreateOrganisationResponses = {
   "201": HrCreateOrganisationStatus201;
+  "401": HrCreateOrganisationStatus401;
   "403": HrCreateOrganisationStatus403;
   "409": HrCreateOrganisationStatus409;
   "422": HrCreateOrganisationStatus422;

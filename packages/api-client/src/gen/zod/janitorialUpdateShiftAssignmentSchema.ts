@@ -13,6 +13,9 @@ export const janitorialUpdateShiftAssignmentPathAssignmentIdSchema = z.uuid();
 export const janitorialUpdateShiftAssignmentStatus200Schema =
   janitorialShiftAssignmentSchema;
 
+export const janitorialUpdateShiftAssignmentStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const janitorialUpdateShiftAssignmentStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -32,6 +35,7 @@ export const janitorialUpdateShiftAssignmentResponseSchema =
   janitorialUpdateShiftAssignmentStatus200Schema;
 
 export const janitorialUpdateShiftAssignmentErrorSchema = z.union([
+  janitorialUpdateShiftAssignmentStatus401Schema,
   janitorialUpdateShiftAssignmentStatus403Schema,
   janitorialUpdateShiftAssignmentStatus404Schema,
   janitorialUpdateShiftAssignmentStatus409Schema,

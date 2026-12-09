@@ -15,6 +15,7 @@ import type {
   HrSubmitTimesheetOptions,
   HrSubmitTimesheetStatus200,
   HrSubmitTimesheetStatus400,
+  HrSubmitTimesheetStatus401,
   HrSubmitTimesheetStatus403,
   HrSubmitTimesheetStatus404,
   HrSubmitTimesheetStatus409,
@@ -34,6 +35,7 @@ export function hrSubmitTimesheetMutationOptions<TContext = unknown>(
     HrSubmitTimesheetStatus200,
     ResponseErrorConfig<
       | HrSubmitTimesheetStatus400
+      | HrSubmitTimesheetStatus401
       | HrSubmitTimesheetStatus403
       | HrSubmitTimesheetStatus404
       | HrSubmitTimesheetStatus409
@@ -65,6 +67,7 @@ export function useHrSubmitTimesheet<TContext>(
       HrSubmitTimesheetStatus200,
       ResponseErrorConfig<
         | HrSubmitTimesheetStatus400
+        | HrSubmitTimesheetStatus401
         | HrSubmitTimesheetStatus403
         | HrSubmitTimesheetStatus404
         | HrSubmitTimesheetStatus409
@@ -89,6 +92,7 @@ export function useHrSubmitTimesheet<TContext>(
     HrSubmitTimesheetStatus200,
     ResponseErrorConfig<
       | HrSubmitTimesheetStatus400
+      | HrSubmitTimesheetStatus401
       | HrSubmitTimesheetStatus403
       | HrSubmitTimesheetStatus404
       | HrSubmitTimesheetStatus409
@@ -102,6 +106,7 @@ export function useHrSubmitTimesheet<TContext>(
     HrSubmitTimesheetStatus200,
     ResponseErrorConfig<
       | HrSubmitTimesheetStatus400
+      | HrSubmitTimesheetStatus401
       | HrSubmitTimesheetStatus403
       | HrSubmitTimesheetStatus404
       | HrSubmitTimesheetStatus409
@@ -120,6 +125,7 @@ export function useHrSubmitTimesheet<TContext>(
     HrSubmitTimesheetStatus200,
     ResponseErrorConfig<
       | HrSubmitTimesheetStatus400
+      | HrSubmitTimesheetStatus401
       | HrSubmitTimesheetStatus403
       | HrSubmitTimesheetStatus404
       | HrSubmitTimesheetStatus409

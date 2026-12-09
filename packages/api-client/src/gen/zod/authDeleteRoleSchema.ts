@@ -15,6 +15,14 @@ export const authDeleteRoleStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const authDeleteRoleStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
+export const authDeleteRoleStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authDeleteRoleStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +36,8 @@ export const authDeleteRoleResponseSchema = authDeleteRoleStatus204Schema;
 
 export const authDeleteRoleErrorSchema = z.union([
   authDeleteRoleStatus400Schema,
+  authDeleteRoleStatus401Schema,
+  authDeleteRoleStatus403Schema,
   authDeleteRoleStatus404Schema,
   authDeleteRoleStatus422Schema,
 ]);

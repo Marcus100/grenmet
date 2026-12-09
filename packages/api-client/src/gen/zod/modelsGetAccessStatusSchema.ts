@@ -15,6 +15,10 @@ export const modelsGetAccessStatusHeaderXBarrelsOrganisationSchema = z
 
 export const modelsGetAccessStatusStatus200Schema = accessStatusPublicSchema;
 
+export const modelsGetAccessStatusStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const modelsGetAccessStatusStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -36,6 +40,7 @@ export const modelsGetAccessStatusResponseSchema =
   modelsGetAccessStatusStatus200Schema;
 
 export const modelsGetAccessStatusErrorSchema = z.union([
+  modelsGetAccessStatusStatus400Schema,
   modelsGetAccessStatusStatus401Schema,
   modelsGetAccessStatusStatus403Schema,
   modelsGetAccessStatusStatus404Schema,

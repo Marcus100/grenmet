@@ -14,6 +14,7 @@ import { janitorialCreateStaff } from "../clients/janitorialCreateStaff.js";
 import type {
   JanitorialCreateStaffOptions,
   JanitorialCreateStaffStatus201,
+  JanitorialCreateStaffStatus401,
   JanitorialCreateStaffStatus403,
   JanitorialCreateStaffStatus404,
   JanitorialCreateStaffStatus409,
@@ -33,6 +34,7 @@ export function janitorialCreateStaffMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialCreateStaffStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateStaffStatus401
       | JanitorialCreateStaffStatus403
       | JanitorialCreateStaffStatus404
       | JanitorialCreateStaffStatus409
@@ -63,6 +65,7 @@ export function useJanitorialCreateStaff<TContext>(
     mutation?: UseMutationOptions<
       JanitorialCreateStaffStatus201,
       ResponseErrorConfig<
+        | JanitorialCreateStaffStatus401
         | JanitorialCreateStaffStatus403
         | JanitorialCreateStaffStatus404
         | JanitorialCreateStaffStatus409
@@ -87,6 +90,7 @@ export function useJanitorialCreateStaff<TContext>(
   ) as UseMutationOptions<
     JanitorialCreateStaffStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateStaffStatus401
       | JanitorialCreateStaffStatus403
       | JanitorialCreateStaffStatus404
       | JanitorialCreateStaffStatus409
@@ -100,6 +104,7 @@ export function useJanitorialCreateStaff<TContext>(
   return useMutation<
     JanitorialCreateStaffStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateStaffStatus401
       | JanitorialCreateStaffStatus403
       | JanitorialCreateStaffStatus404
       | JanitorialCreateStaffStatus409
@@ -118,6 +123,7 @@ export function useJanitorialCreateStaff<TContext>(
   ) as UseMutationResult<
     JanitorialCreateStaffStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateStaffStatus401
       | JanitorialCreateStaffStatus403
       | JanitorialCreateStaffStatus404
       | JanitorialCreateStaffStatus409

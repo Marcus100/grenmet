@@ -264,6 +264,12 @@ class Session(Base):
     # The original sign-in, carried through every refresh (ADR-0061). Naive UTC. NULL
     # on rows from before the column; code falls back to created_at for those.
     signed_in_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # The person holds privileged access (``privileged_mfa.is_privileged``), so the
+    # privileged lifetimes apply to this session whatever its app (#2915). Stamped at
+    # creation; ``sessions.sync_privilege`` raises it when a role is gained.
+    privileged: Mapped[bool] = mapped_column(
+        default=False, server_default=text("false")
+    )
     expires_at: Mapped[datetime]
     client_type: Mapped[str] = mapped_column(String(50), default="web")
     app_name: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)

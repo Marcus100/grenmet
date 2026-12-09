@@ -23,6 +23,18 @@ export type AuthUpdateRoleAssignmentStatus200 = UserRoleAssignmentPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthUpdateRoleAssignmentStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthUpdateRoleAssignmentStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthUpdateRoleAssignmentStatus404 = ApiError;
 
 /**
@@ -42,6 +54,8 @@ export type AuthUpdateRoleAssignmentOptions = {
 
 export type AuthUpdateRoleAssignmentResponses = {
   "200": AuthUpdateRoleAssignmentStatus200;
+  "401": AuthUpdateRoleAssignmentStatus401;
+  "403": AuthUpdateRoleAssignmentStatus403;
   "404": AuthUpdateRoleAssignmentStatus404;
   "422": AuthUpdateRoleAssignmentStatus422;
 };

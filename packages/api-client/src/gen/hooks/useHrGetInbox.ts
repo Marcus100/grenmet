@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrGetInbox } from "../clients/hrGetInbox.js";
 import type {
   HrGetInboxStatus200,
+  HrGetInboxStatus401,
   HrGetInboxStatus403,
   HrGetInboxStatus422,
 } from "../models/HrGetInbox.js";
@@ -31,7 +32,9 @@ export function hrGetInboxQueryOptions(
   const queryKey = hrGetInboxQueryKey();
   return queryOptions<
     HrGetInboxStatus200,
-    ResponseErrorConfig<HrGetInboxStatus403 | HrGetInboxStatus422>,
+    ResponseErrorConfig<
+      HrGetInboxStatus401 | HrGetInboxStatus403 | HrGetInboxStatus422
+    >,
     HrGetInboxStatus200,
     typeof queryKey
   >({
@@ -60,7 +63,9 @@ export function useHrGetInbox<
     query?: Partial<
       QueryObserverOptions<
         HrGetInboxStatus200,
-        ResponseErrorConfig<HrGetInboxStatus403 | HrGetInboxStatus422>,
+        ResponseErrorConfig<
+          HrGetInboxStatus401 | HrGetInboxStatus403 | HrGetInboxStatus422
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -84,7 +89,9 @@ export function useHrGetInbox<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<HrGetInboxStatus403 | HrGetInboxStatus422>
+    ResponseErrorConfig<
+      HrGetInboxStatus401 | HrGetInboxStatus403 | HrGetInboxStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

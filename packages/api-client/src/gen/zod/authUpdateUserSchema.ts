@@ -13,6 +13,10 @@ export const authUpdateUserPathUserIdSchema = z.uuid();
 
 export const authUpdateUserStatus200Schema = userPublicSchema;
 
+export const authUpdateUserStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authUpdateUserStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -33,6 +37,7 @@ export const authUpdateUserStatus422Schema =
 export const authUpdateUserResponseSchema = authUpdateUserStatus200Schema;
 
 export const authUpdateUserErrorSchema = z.union([
+  authUpdateUserStatus401Schema,
   authUpdateUserStatus403Schema,
   authUpdateUserStatus404Schema,
   authUpdateUserStatus409Schema,

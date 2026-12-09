@@ -14,6 +14,8 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrGetHrProfileMe } from "../clients/hrGetHrProfileMe.js";
 import type {
   HrGetHrProfileMeStatus200,
+  HrGetHrProfileMeStatus401,
+  HrGetHrProfileMeStatus403,
   HrGetHrProfileMeStatus404,
   HrGetHrProfileMeStatus422,
 } from "../models/HrGetHrProfileMe.js";
@@ -31,7 +33,12 @@ export function hrGetHrProfileMeQueryOptions(
   const queryKey = hrGetHrProfileMeQueryKey();
   return queryOptions<
     HrGetHrProfileMeStatus200,
-    ResponseErrorConfig<HrGetHrProfileMeStatus404 | HrGetHrProfileMeStatus422>,
+    ResponseErrorConfig<
+      | HrGetHrProfileMeStatus401
+      | HrGetHrProfileMeStatus403
+      | HrGetHrProfileMeStatus404
+      | HrGetHrProfileMeStatus422
+    >,
     HrGetHrProfileMeStatus200,
     typeof queryKey
   >({
@@ -61,7 +68,10 @@ export function useHrGetHrProfileMe<
       QueryObserverOptions<
         HrGetHrProfileMeStatus200,
         ResponseErrorConfig<
-          HrGetHrProfileMeStatus404 | HrGetHrProfileMeStatus422
+          | HrGetHrProfileMeStatus401
+          | HrGetHrProfileMeStatus403
+          | HrGetHrProfileMeStatus404
+          | HrGetHrProfileMeStatus422
         >,
         TData,
         TQueryData,
@@ -86,7 +96,12 @@ export function useHrGetHrProfileMe<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<HrGetHrProfileMeStatus404 | HrGetHrProfileMeStatus422>
+    ResponseErrorConfig<
+      | HrGetHrProfileMeStatus401
+      | HrGetHrProfileMeStatus403
+      | HrGetHrProfileMeStatus404
+      | HrGetHrProfileMeStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

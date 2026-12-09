@@ -13,6 +13,10 @@ export const hrUpdateSetupGradePathGradeIdSchema = z.string();
 
 export const hrUpdateSetupGradeStatus200Schema = gradeSetupSchema;
 
+export const hrUpdateSetupGradeStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrUpdateSetupGradeStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const hrUpdateSetupGradeResponseSchema =
   hrUpdateSetupGradeStatus200Schema;
 
 export const hrUpdateSetupGradeErrorSchema = z.union([
+  hrUpdateSetupGradeStatus401Schema,
   hrUpdateSetupGradeStatus403Schema,
   hrUpdateSetupGradeStatus404Schema,
   hrUpdateSetupGradeStatus409Schema,

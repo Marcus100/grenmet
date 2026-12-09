@@ -53,7 +53,7 @@ upstream UI libraries unless our composition or custom behavior introduces risk.
 | Docker build | Check actual runtime imports, entrypoints, assets, migration dependencies and image vulnerabilities |
 | Staging | Deployed readiness and representative authenticated workflows using owned synthetic data; verify PDF generation, storage and cross-app authentication |
 | Browser journeys (pull requests) | The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs each app's `apps/web/<app>/e2e` Playwright suite against the API started from source and production builds of auth, bookings, cap, gaa-admin and gms: password sign-in with the seeded first superuser, a guest booking and its manage link, desk caching, the staff sign-in redirect, the public weather pages and the gate scanner (`apps/pwa/printix/e2e`, built with the API address and served by `vite preview`: pair, type a ticket number, admitted once, then refused as already admitted; the event, ticket and pairing come from `src/ticketing/e2e_seed.py`, run by `e2e-api.sh prepare`). Also `apps/pwa/salesbus/e2e` has a spec that no workflow runs yet (ADR-0081, step 5). Not required yet; a booking with a deposit (emailed code, Stripe) is not covered. Running it locally: `docs/web/development.md`, Browser journeys |
-| Staging journeys | `tests/staging/` (Playwright, `pnpm e2e:staging`), run after each staging deploy by the Staging Smoke workflow (today from the default branch's copy of the tests, not the deployed commit, and not gating the release; ADR-0081 steps 2 and 3 change both): public pages on desktop and phone with no page errors or broken images, the issued-products RSS, sign-in and the staff-portal redirect, a read-only signed-in journey (needs the `STAGING_E2E_EMAIL`/`STAGING_E2E_PASSWORD` secrets, #933, and `STAGING_E2E_TOTP_SECRET` while the test account has two-step verification on, #2899), and axe-core WCAG 2.1 A/AA checks on the homepage, alerts, issued forecasts and sign-in. Automation finds roughly a third of WCAG issues; keep a manual keyboard and screen-reader pass before releases |
+| Staging journeys | `tests/staging/` (Playwright, `pnpm e2e:staging`), run after each staging deploy by the Staging Smoke workflow on the commit staging deployed (not the default branch's copy). The run reads the deployed release from the API ready response (`release`), stops untested when it is not that commit, and fails as "staging changed" if a deploy lands mid-run (#3063, the end-to-end testing decision (#3077)): public pages on desktop and phone with no page errors or broken images, the issued-products RSS, sign-in and the staff-portal redirect, a read-only signed-in journey (needs the `STAGING_E2E_EMAIL`/`STAGING_E2E_PASSWORD` secrets, #933, and `STAGING_E2E_TOTP_SECRET` while the test account has two-step verification on, #2899), axe-core WCAG 2.1 A/AA checks on the homepage, alerts, issued forecasts and sign-in, and (#2904) light and dark axe checks of the public pages of cap, gmsdash, admin, docs, Signal and MBIA, failing on serious and critical findings only. Signed-in staff pages (GMS portal, cap desk, gmsdash data, admin) are not covered yet: they need the throwaway journeys stack, not staging. Automation finds roughly a third of WCAG issues; keep a manual keyboard and screen-reader pass before releases |
 | Production | Safe readiness/public checks, release-linked error monitoring and operational alerts; no general mutation/fuzzing suite against live business records |
 | Scheduled operations | Restore drills, broader security checks and performance testing against designated test targets |
 
@@ -111,7 +111,7 @@ which `pnpm test:guardrails` runs.
 
 Existing violations are listed in `scripts/testing/browser-test-baseline.json`. The
 list may only shrink: a new hit fails, and so does a fixed hit still listed (run
-`node scripts/testing/check-browser-tests.mjs --update` after fixing one). The guard also compares the list with the one on the merge-base with `origin/dev`: a count or entry that rose fails, so `--update` cannot be used to add hits. It reads code, not values: a selector held in a variable (`const card = ".card"; page.locator(card)`) is not seen, so reviewers still look for it. Every app's Playwright config sets `forbidOnly: Boolean(process.env.CI)`, so a stray `.only` also fails the CI run.
+`node scripts/testing/check-browser-tests.mjs --update` after fixing one). The guard also compares the list with the one on the merge-base with `origin/dev`: a count or entry that rose fails, so `--update` cannot be used to add hits. It reads code, not values: a selector held in a variable (`const card = ".card"; page.locator(card)`) is not seen, so reviewers still look for it. Every app's Playwright config sets `forbidOnly: Boolean(process.env.CI)`, so a stray `.only` also fails the CI run. Retries and quarantine: "Flaky tests" below.
 
 ## Coverage floors
 
@@ -352,3 +352,41 @@ A quarantined test still runs and is reported, but its failure no longer fails
 the run. `tests/test_quarantine.py` refuses an entry without an issue number
 and a list longer than 10, so quarantine cannot become a place to park
 failures. A test that fails every time is a bug, not a flaky test: fix it.
+
+### Browser journeys (ADR-0081 step 7)
+
+- **Retries.** In CI every Playwright config retries a failing test twice and
+  records a trace on the first retry (`retries: 2`, `trace: "on-first-retry"`).
+  Locally there are no retries. Every CI config also sets
+  `failOnFlakyTests: true`, so a test that passes only after a retry
+  (**flaky**) fails the run: the retry still gives the trace, but an
+  intermittent failure of a security journey cannot pass unseen. File an issue
+  for it, as above.
+- **Flaky report.** `node scripts/testing/flaky-report.mjs <report.json>`
+  reads a Playwright JSON report (`--reporter=json`) and lists the tests that
+  passed only after a retry, one `file > title [project]` line each (exit 0;
+  `--fail` exits 1 when there are any). File one `flaky` issue per test. A CI
+  step that does this automatically is tracked separately.
+- **Quarantine tag.** Tag the test `{ tag: "@quarantine-issue-<number>-until-<YYYY-MM-DD>" }`
+  (alongside its `@journey-` tag). The date is at most 14 days from the day you
+  add it. A bare `@quarantine` is malformed. Unlike the pytest quarantine above
+  (the test still runs and is reported, only its failure is tolerated), a
+  quarantined browser test does **not run in CI at all** (`grepInvert` in each
+  config), so its signal is lost until it is fixed; run it by hand to fix it.
+- **Expiry.** `check-browser-tests.mjs` reads every source file in the e2e
+  folders, `tests/staging` and `scripts/ci/ui-smoke` (not only specs), and any
+  `@quarantine` text that is not the full dated tag fails; the configs'
+  `grepInvert` is anchored to that same full form. It also fails a tag whose
+  date moved later than on the merge-base with `origin/dev` (no renewing).
+  It fails a malformed tag, one without an
+  issue number, one dated more than 14 days ahead, and any tag whose date has
+  passed. This guard is the backstop that stops a skipped test from being
+  forgotten: fix the test and remove the tag, or delete the test, before the
+  date. The guard cannot be baselined to hide an expired tag (the baseline may
+  only shrink). Dates compare in UTC, so in Grenada (UTC-4) a tag expires at
+  8 pm local time on the evening before its date.
+- **Required check.** The browser journeys become a required pull request
+  check after 2 consecutive green weeks on `dev` (no failed run that was not a
+  real regression, no test flaky in the report). The owner adds the check to the
+  branch ruleset; until then it is advisory. Nothing in the repository flips
+  this by itself.

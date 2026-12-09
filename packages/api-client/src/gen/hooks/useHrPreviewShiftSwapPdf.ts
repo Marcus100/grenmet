@@ -15,6 +15,7 @@ import type {
   HrPreviewShiftSwapPdfOptions,
   HrPreviewShiftSwapPdfStatus200,
   HrPreviewShiftSwapPdfStatus400,
+  HrPreviewShiftSwapPdfStatus401,
   HrPreviewShiftSwapPdfStatus403,
   HrPreviewShiftSwapPdfStatus422,
 } from "../models/HrPreviewShiftSwapPdf.js";
@@ -32,6 +33,7 @@ export function hrPreviewShiftSwapPdfMutationOptions<TContext = unknown>(
     HrPreviewShiftSwapPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewShiftSwapPdfStatus400
+      | HrPreviewShiftSwapPdfStatus401
       | HrPreviewShiftSwapPdfStatus403
       | HrPreviewShiftSwapPdfStatus422
     >,
@@ -60,6 +62,7 @@ export function useHrPreviewShiftSwapPdf<TContext>(
       HrPreviewShiftSwapPdfStatus200,
       ResponseErrorConfig<
         | HrPreviewShiftSwapPdfStatus400
+        | HrPreviewShiftSwapPdfStatus401
         | HrPreviewShiftSwapPdfStatus403
         | HrPreviewShiftSwapPdfStatus422
       >,
@@ -82,6 +85,7 @@ export function useHrPreviewShiftSwapPdf<TContext>(
     HrPreviewShiftSwapPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewShiftSwapPdfStatus400
+      | HrPreviewShiftSwapPdfStatus401
       | HrPreviewShiftSwapPdfStatus403
       | HrPreviewShiftSwapPdfStatus422
     >,
@@ -93,6 +97,7 @@ export function useHrPreviewShiftSwapPdf<TContext>(
     HrPreviewShiftSwapPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewShiftSwapPdfStatus400
+      | HrPreviewShiftSwapPdfStatus401
       | HrPreviewShiftSwapPdfStatus403
       | HrPreviewShiftSwapPdfStatus422
     >,
@@ -109,6 +114,7 @@ export function useHrPreviewShiftSwapPdf<TContext>(
     HrPreviewShiftSwapPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewShiftSwapPdfStatus400
+      | HrPreviewShiftSwapPdfStatus401
       | HrPreviewShiftSwapPdfStatus403
       | HrPreviewShiftSwapPdfStatus422
     >,

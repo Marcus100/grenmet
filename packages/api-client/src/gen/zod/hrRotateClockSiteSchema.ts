@@ -14,6 +14,10 @@ export const hrRotateClockSiteStatus200Schema = clockSiteIssuedSchema.describe(
   "Returned only when a site is created or its token rotated."
 );
 
+export const hrRotateClockSiteStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrRotateClockSiteStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -30,6 +34,7 @@ export const hrRotateClockSiteStatus422Schema =
 export const hrRotateClockSiteResponseSchema = hrRotateClockSiteStatus200Schema;
 
 export const hrRotateClockSiteErrorSchema = z.union([
+  hrRotateClockSiteStatus401Schema,
   hrRotateClockSiteStatus403Schema,
   hrRotateClockSiteStatus404Schema,
   hrRotateClockSiteStatus422Schema,

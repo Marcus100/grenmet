@@ -14,6 +14,7 @@ import { modelsCreateAccessRequest } from "../clients/modelsCreateAccessRequest.
 import type {
   ModelsCreateAccessRequestOptions,
   ModelsCreateAccessRequestStatus201,
+  ModelsCreateAccessRequestStatus400,
   ModelsCreateAccessRequestStatus401,
   ModelsCreateAccessRequestStatus403,
   ModelsCreateAccessRequestStatus404,
@@ -33,6 +34,7 @@ export function modelsCreateAccessRequestMutationOptions<TContext = unknown>(
   return mutationOptions<
     ModelsCreateAccessRequestStatus201,
     ResponseErrorConfig<
+      | ModelsCreateAccessRequestStatus400
       | ModelsCreateAccessRequestStatus401
       | ModelsCreateAccessRequestStatus403
       | ModelsCreateAccessRequestStatus404
@@ -64,6 +66,7 @@ export function useModelsCreateAccessRequest<TContext>(
     mutation?: UseMutationOptions<
       ModelsCreateAccessRequestStatus201,
       ResponseErrorConfig<
+        | ModelsCreateAccessRequestStatus400
         | ModelsCreateAccessRequestStatus401
         | ModelsCreateAccessRequestStatus403
         | ModelsCreateAccessRequestStatus404
@@ -88,6 +91,7 @@ export function useModelsCreateAccessRequest<TContext>(
   ) as UseMutationOptions<
     ModelsCreateAccessRequestStatus201,
     ResponseErrorConfig<
+      | ModelsCreateAccessRequestStatus400
       | ModelsCreateAccessRequestStatus401
       | ModelsCreateAccessRequestStatus403
       | ModelsCreateAccessRequestStatus404
@@ -101,6 +105,7 @@ export function useModelsCreateAccessRequest<TContext>(
   return useMutation<
     ModelsCreateAccessRequestStatus201,
     ResponseErrorConfig<
+      | ModelsCreateAccessRequestStatus400
       | ModelsCreateAccessRequestStatus401
       | ModelsCreateAccessRequestStatus403
       | ModelsCreateAccessRequestStatus404
@@ -119,6 +124,7 @@ export function useModelsCreateAccessRequest<TContext>(
   ) as UseMutationResult<
     ModelsCreateAccessRequestStatus201,
     ResponseErrorConfig<
+      | ModelsCreateAccessRequestStatus400
       | ModelsCreateAccessRequestStatus401
       | ModelsCreateAccessRequestStatus403
       | ModelsCreateAccessRequestStatus404

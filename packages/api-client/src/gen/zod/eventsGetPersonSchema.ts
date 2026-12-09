@@ -14,6 +14,10 @@ export const eventsGetPersonPathHandleSchema = z
 
 export const eventsGetPersonStatus200Schema = profilePublicSchema;
 
+export const eventsGetPersonStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsGetPersonStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -26,6 +30,7 @@ export const eventsGetPersonStatus422Schema =
 export const eventsGetPersonResponseSchema = eventsGetPersonStatus200Schema;
 
 export const eventsGetPersonErrorSchema = z.union([
+  eventsGetPersonStatus401Schema,
   eventsGetPersonStatus404Schema,
   eventsGetPersonStatus422Schema,
 ]);

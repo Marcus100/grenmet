@@ -15,6 +15,7 @@ import { commerceOrgListUnits } from "../clients/commerceOrgListUnits.js";
 import type {
   CommerceOrgListUnitsOptions,
   CommerceOrgListUnitsStatus200,
+  CommerceOrgListUnitsStatus400,
   CommerceOrgListUnitsStatus401,
   CommerceOrgListUnitsStatus403,
   CommerceOrgListUnitsStatus404,
@@ -44,6 +45,7 @@ export function commerceOrgListUnitsQueryOptions(
   return queryOptions<
     CommerceOrgListUnitsStatus200,
     ResponseErrorConfig<
+      | CommerceOrgListUnitsStatus400
       | CommerceOrgListUnitsStatus401
       | CommerceOrgListUnitsStatus403
       | CommerceOrgListUnitsStatus404
@@ -96,6 +98,7 @@ export function useCommerceOrgListUnits<
       QueryObserverOptions<
         CommerceOrgListUnitsStatus200,
         ResponseErrorConfig<
+          | CommerceOrgListUnitsStatus400
           | CommerceOrgListUnitsStatus401
           | CommerceOrgListUnitsStatus403
           | CommerceOrgListUnitsStatus404
@@ -131,6 +134,7 @@ export function useCommerceOrgListUnits<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | CommerceOrgListUnitsStatus400
       | CommerceOrgListUnitsStatus401
       | CommerceOrgListUnitsStatus403
       | CommerceOrgListUnitsStatus404

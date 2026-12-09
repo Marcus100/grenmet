@@ -19,7 +19,9 @@ test("a ticket is admitted once, then refused as already admitted", {
 
   async function typeAndCheck() {
     await page.getByRole("button", { name: "Type a number" }).click();
-    await page.getByLabel("Printed number").fill(TICKET_NUMBER);
+    await page
+      .getByRole("textbox", { name: "Printed number" })
+      .fill(TICKET_NUMBER);
     const answered = page.waitForResponse(
       (response) =>
         ADMISSIONS.test(response.url()) &&

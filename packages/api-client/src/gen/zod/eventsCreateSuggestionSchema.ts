@@ -12,6 +12,10 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const eventsCreateSuggestionStatus201Schema = messageSchema;
 
+export const eventsCreateSuggestionStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsCreateSuggestionStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -26,6 +30,7 @@ export const eventsCreateSuggestionResponseSchema =
   eventsCreateSuggestionStatus201Schema;
 
 export const eventsCreateSuggestionErrorSchema = z.union([
+  eventsCreateSuggestionStatus401Schema,
   eventsCreateSuggestionStatus422Schema,
   eventsCreateSuggestionStatus429Schema,
 ]);

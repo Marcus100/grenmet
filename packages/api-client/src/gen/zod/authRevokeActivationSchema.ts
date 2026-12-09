@@ -11,6 +11,10 @@ export const authRevokeActivationPathUserIdSchema = z.uuid();
 
 export const authRevokeActivationStatus204Schema = z.unknown();
 
+export const authRevokeActivationStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authRevokeActivationStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +32,7 @@ export const authRevokeActivationResponseSchema =
   authRevokeActivationStatus204Schema;
 
 export const authRevokeActivationErrorSchema = z.union([
+  authRevokeActivationStatus401Schema,
   authRevokeActivationStatus403Schema,
   authRevokeActivationStatus404Schema,
   authRevokeActivationStatus422Schema,

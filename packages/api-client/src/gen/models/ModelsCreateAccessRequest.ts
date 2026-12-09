@@ -21,6 +21,12 @@ export type ModelsCreateAccessRequestStatus201 = AccessRequestPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type ModelsCreateAccessRequestStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type ModelsCreateAccessRequestStatus401 = ApiError;
 
 /**
@@ -58,6 +64,7 @@ export type ModelsCreateAccessRequestOptions = {
 
 export type ModelsCreateAccessRequestResponses = {
   "201": ModelsCreateAccessRequestStatus201;
+  "400": ModelsCreateAccessRequestStatus400;
   "401": ModelsCreateAccessRequestStatus401;
   "403": ModelsCreateAccessRequestStatus403;
   "404": ModelsCreateAccessRequestStatus404;

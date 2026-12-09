@@ -16,6 +16,7 @@ import type {
   RewardsListActiveChallengesStatus200,
   RewardsListActiveChallengesStatus401,
   RewardsListActiveChallengesStatus403,
+  RewardsListActiveChallengesStatus404,
   RewardsListActiveChallengesStatus422,
 } from "../models/RewardsListActiveChallenges.js";
 
@@ -37,6 +38,7 @@ export function rewardsListActiveChallengesQueryOptions(
     ResponseErrorConfig<
       | RewardsListActiveChallengesStatus401
       | RewardsListActiveChallengesStatus403
+      | RewardsListActiveChallengesStatus404
       | RewardsListActiveChallengesStatus422
     >,
     RewardsListActiveChallengesStatus200,
@@ -70,6 +72,7 @@ export function useRewardsListActiveChallenges<
         ResponseErrorConfig<
           | RewardsListActiveChallengesStatus401
           | RewardsListActiveChallengesStatus403
+          | RewardsListActiveChallengesStatus404
           | RewardsListActiveChallengesStatus422
         >,
         TData,
@@ -99,6 +102,7 @@ export function useRewardsListActiveChallenges<
     ResponseErrorConfig<
       | RewardsListActiveChallengesStatus401
       | RewardsListActiveChallengesStatus403
+      | RewardsListActiveChallengesStatus404
       | RewardsListActiveChallengesStatus422
     >
   > & { queryKey: TQueryKey };
