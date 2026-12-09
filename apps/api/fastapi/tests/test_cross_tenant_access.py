@@ -67,12 +67,13 @@ from src.organisations.models import (
 from src.orm import Base
 from src.profile_images import service as photo_service
 from src.rate_limit import limiter
-from src.rewards import gamification, social
+from src.rewards import gamification
 from src.rewards import service as rewards_service
 from src.rewards.config import rewards_settings
 from src.rewards.models_gamification import CheckIn, Trail
-from src.rewards.models_social import Challenge, ChallengeMetric, Gift
 from src.rewards.schemas import ProgramCreate
+from src.rewards_social import service as social
+from src.rewards_social.models import Challenge, ChallengeMetric, Gift
 from src.storage import service as storage
 from src.storage.models import OrgUpload, UploadStatus
 from src.utils.datetime import utc_now
