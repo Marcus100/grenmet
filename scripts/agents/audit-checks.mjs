@@ -2,8 +2,9 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { dependencyObservations, trivyObservation } from "./audit-security.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
-export const REPO = "Marcus100/grenmet";
+export const REPO = GRENMET_REPO;
 const CHECK_NAME = /^[a-zA-Z0-9 ()/_.:-]{1,100}$/u;
 // knip loads the Payload CMS config, which validates its env at import time;
 // without placeholders knip exits 2 and the audit records a false failure.
