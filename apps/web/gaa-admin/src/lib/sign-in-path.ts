@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import { getSafeLocalReturnTo } from "@/lib/auth-redirect";
 
 /**
@@ -5,9 +6,11 @@ import { getSafeLocalReturnTo } from "@/lib/auth-redirect";
  * were on. Only a local path is kept (`getSafeLocalReturnTo`), so a forged header
  * cannot make sign-in redirect off site.
  */
-export function signInPath(returnTo: string | null): string {
+export function signInPath(returnTo: string | null): Route {
   const safe = getSafeLocalReturnTo(returnTo);
-  return safe && safe !== "/"
-    ? `/signin?${new URLSearchParams({ returnTo: safe })}`
-    : "/signin";
+  return (
+    safe && safe !== "/"
+      ? `/signin?${new URLSearchParams({ returnTo: safe })}`
+      : "/signin"
+  ) as Route;
 }

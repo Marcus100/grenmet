@@ -22,6 +22,10 @@ vi.mock("@/components/layout/app-shell", () => ({
   ),
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
+}));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(() => {
     throw new Error("redirect");

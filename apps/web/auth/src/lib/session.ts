@@ -1,3 +1,4 @@
+export type { PasswordResetSignInResponse } from "@barrelsgd/api-client";
 export type {
   MessageResponse,
   SessionAccessTokenResponse,
@@ -5,9 +6,12 @@ export type {
   Token,
   UserPublic,
 } from "@barrelsgd/auth";
-
 export { AuthApiError, isAuthApiError } from "@barrelsgd/auth";
 
+import {
+  type PasswordResetSignInResponse,
+  passwordResetSignInResponseSchema,
+} from "@barrelsgd/api-client";
 import type {
   MessageResponse,
   SessionAccessTokenResponse,
@@ -26,6 +30,7 @@ import {
   requestPasswordRecovery as _requestPasswordRecovery,
   resetPassword as _resetPassword,
   writeSessionCookie as _writeSessionCookie,
+  authApiFetch,
 } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "./auth-config";
 
@@ -90,6 +95,30 @@ export function requestPasswordRecovery(
   email: string
 ): Promise<MessageResponse> {
   return _requestPasswordRecovery(getAuthConfig(), email);
+}
+
+/** Reset the password and open a session in one step (#3085). */
+export async function resetPasswordAndSignIn(input: {
+  token: string;
+  newPassword: string;
+  totpCode?: string;
+  appName?: string | null;
+}): Promise<PasswordResetSignInResponse> {
+  return await authApiFetch(
+    getAuthConfig(),
+    "/auth/password/reset/sign-in",
+    passwordResetSignInResponseSchema,
+    {
+      body: {
+        token: input.token,
+        new_password: input.newPassword,
+        totp_code: input.totpCode || null,
+        client_type: "web",
+        app_name: input.appName ?? null,
+      },
+      method: "POST",
+    }
+  );
 }
 
 export function resetPassword(input: {

@@ -333,18 +333,17 @@ test("quotedOrigins finds URLs in all three quote styles", () => {
 
 const buildEnv = (env) =>
   execFileSync("node", [BUILD, TEST_SITE_KEY], {
-    env: { ...process.env, CF_PAGES_BRANCH: "", VERCEL_ENV: "", ...env },
+    env: { ...process.env, CF_PAGES_BRANCH: "", ...env },
   });
 
 test("apiOriginFor: production only for the main branch (#2183)", () => {
   assert.equal(apiOriginFor({ CF_PAGES_BRANCH: "main" }), PRODUCTION_API_ORIGIN);
-  assert.equal(apiOriginFor({ VERCEL_ENV: "production" }), PRODUCTION_API_ORIGIN);
   for (const env of [
     {},
     { CF_PAGES_BRANCH: "dev" },
     { CF_PAGES_BRANCH: "main-fix" },
     { CF_PAGES_BRANCH: "" },
-    { VERCEL_ENV: "preview" },
+    { VERCEL_ENV: "production" }, // Vercel is exited: ignored
   ])
     assert.equal(apiOriginFor(env), STAGING_API_ORIGIN, JSON.stringify(env));
 });
