@@ -86,7 +86,12 @@ export const SITES: Site[] = [
 
 /**
  * Console errors that are known third-party noise. Each entry needs a reason;
- * add none without one. Empty: none has been seen.
+ * add none without one. `pattern` is tested against "<message> <source url>".
  */
-export const CONSOLE_ERROR_ALLOWLIST: { pattern: RegExp; reason: string }[] =
-  [];
+export const CONSOLE_ERROR_ALLOWLIST: { pattern: RegExp; reason: string }[] = [
+  {
+    pattern: /challenges\.cloudflare\.com\/cdn-cgi\/challenge-platform/u,
+    reason:
+      "Cloudflare Turnstile's own iframe logs its internal state through console.error (format strings such as '%c%d font-size:0') in headless Chrome; it is not an app error.",
+  },
+];

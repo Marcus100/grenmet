@@ -18,13 +18,28 @@ function collectConsoleErrors(page: Page): string[] {
     const text = message.text();
     if (
       message.type() === "error" &&
-      !CONSOLE_ERROR_ALLOWLIST.some(({ pattern }) => pattern.test(text))
+      !ANALYTICS.test(message.location().url) &&
+      !CONSOLE_ERROR_ALLOWLIST.some(({ pattern }) =>
+        pattern.test(`${text} ${message.location().url}`)
+      )
     ) {
       errors.push(text.slice(0, 200));
     }
   });
   page.on("pageerror", (error) => errors.push(error.message.slice(0, 200)));
   return errors;
+}
+
+/**
+ * Analytics hosts the sites load (CSP in apps/web/barrels/vercel.json, PostHog
+ * and Google Analytics in packages/ui). The production runs abort these so the
+ * smoke never counts as a visitor; aborted requests are not console errors.
+ */
+const ANALYTICS =
+  /(?:cloudflareinsights\.com|\/cdn-cgi\/rum|posthog\.com|googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net)/iu;
+
+async function blockAnalytics(page: Page): Promise<void> {
+  await page.route(ANALYTICS, (route) => route.abort());
 }
 
 function url(site: Site, stagingDomain: string, path: string): string {
@@ -55,13 +70,29 @@ async function check(
 
 for (const site of SITES) {
   test.describe(`${site.name} smoke`, { tag: "@journey-site-smoke" }, () => {
+    // Production pages never get the staging basic-auth credentials.
+    if (site.host.kind === "pages") {
+      test.use({ httpCredentials: undefined });
+    }
     test("the home page and one inner page load with no console errors", async ({
       page,
       stagingDomain,
     }) => {
       const errors = collectConsoleErrors(page);
+      if (site.host.kind === "pages") {
+        await blockAnalytics(page);
+      }
       await check(page, site, stagingDomain, site.home);
       await check(page, site, stagingDomain, site.inner);
+      // Errors raised just after load: poll a short window, then settle.
+      const settledAt = Date.now() + 3000;
+      await expect
+        .poll(
+          () =>
+            errors.length > 0 || Date.now() >= settledAt ? errors.length : -1,
+          { timeout: 10_000, intervals: [250] }
+        )
+        .toBe(0);
       expect(errors).toEqual([]);
     });
   });
