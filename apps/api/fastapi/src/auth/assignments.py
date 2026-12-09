@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, delete, select
+from sqlalchemy import ColumnElement, delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import app_connections
@@ -13,6 +13,7 @@ from src.auth.models import (
     RoleAssignmentScope,
     User,
     UserRoleAssignment,
+    UserRoleLink,
 )
 from src.auth.policy import ACCOUNT_APP_ROLE, STAFF_ROLE
 from src.auth.roles import get_role
@@ -434,6 +435,37 @@ async def role_ids_ended_by_employment_end(
         (
             await session.scalars(
                 select(UserRoleAssignment.role_id).where(*conditions).distinct()
+            )
+        ).all()
+    )
+
+
+async def legacy_link_role_ids_ended_by_employment_end(
+    session: AsyncSession, *, user_id: uuid.UUID
+) -> list[uuid.UUID]:
+    """Role ids of the plain ``user_role`` links that stop working when this person's employment is no longer live (#3344).
+
+    Mirrors ``access.effective_roles``: a link with no scoped assignment for the same
+    role, other than a department-authority role or the account app's role, is
+    dropped once records exist and none is live. The links stay in the table."""
+    from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
+
+    return list(
+        (
+            await session.scalars(
+                select(UserRoleLink.role_id)
+                .join(Role, Role.id == UserRoleLink.role_id)
+                .where(
+                    UserRoleLink.user_id == user_id,
+                    Role.name.not_in(DEPARTMENT_AUTHORITY_ROLES),
+                    Role.name != ACCOUNT_APP_ROLE,
+                    ~exists(
+                        select(UserRoleAssignment.id).where(
+                            UserRoleAssignment.user_id == user_id,
+                            UserRoleAssignment.role_id == UserRoleLink.role_id,
+                        )
+                    ),
+                )
             )
         ).all()
     )

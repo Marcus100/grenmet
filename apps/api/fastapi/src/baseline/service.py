@@ -1,5 +1,4 @@
 import uuid
-from collections.abc import Awaitable, Callable, Sequence
 
 from sqlalchemy import delete, false, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -14,6 +13,7 @@ from src.auth.models import Role, User, UserImage, UserRoleAssignment
 from src.auth.models import Session as LoginSession
 from src.auth.organisation_scope import department_for
 from src.baseline import employment_status
+from src.baseline.console_guard import TRUSTED, ConsoleCheck, check_console_roles
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import (
     GradeInput,
@@ -295,11 +295,6 @@ async def roles_ended_by_transfer(
     )
 
 
-# Called with the role ids a change is about to end, after the row lock and before
-# any write; raises (403) when one is a console role and step-up is missing (#3344).
-ConsoleGuard = Callable[[Sequence[uuid.UUID]], Awaitable[None]]
-
-
 async def role_ids_ended_by_offboarding(
     session: AsyncSession, user_id: uuid.UUID
 ) -> list[uuid.UUID]:
@@ -326,7 +321,7 @@ async def save_staff(
     *,
     commit: bool = True,
     claim_unassigned: bool = False,
-    console_guard: ConsoleGuard | None = None,
+    console_guard: ConsoleCheck,
 ) -> None:
     """Save the department, grade and credential.
 
@@ -373,10 +368,10 @@ async def save_staff(
         raise AppException(
             "Offboarded credentials cannot be reactivated through onboarding", 409
         )
-    if console_guard is not None:
-        ended = await roles_ended_by_transfer(session, user_id, body.department_id)
-        if ended:
-            await console_guard(ended)
+    await check_console_roles(
+        console_guard,
+        await roles_ended_by_transfer(session, user_id, body.department_id),
+    )
     if not credential:
         credential = StaffCredential(
             user_id=user_id, department_id=body.department_id, grade_id=body.grade_id
@@ -547,11 +542,13 @@ async def offboard(
     user_id: uuid.UUID,
     *,
     token: str,
-    console_guard: ConsoleGuard | None = None,
+    console_guard: ConsoleCheck,
 ) -> None:
     if actor.id == user_id:
         raise AppException("Another administrator must offboard you", 400)
-    # Row lock: the roles read below are the ones this offboarding removes (#3344).
+    # Row lock, user then employment: the same order as save_staff and the HR
+    # employment PATCH, so two of them on one person cannot deadlock. The roles read
+    # below are the ones this offboarding removes (#3344).
     user = (
         await session.scalars(select(User).where(User.id == user_id).with_for_update())
     ).first()
@@ -575,10 +572,9 @@ async def offboard(
         await superuser_invitation.guard_last_superuser(session, target=user)
     except LastSuperuserError as exc:
         raise AppException(STAFF_OFFBOARD_CONFLICT, 409) from exc
-    if console_guard is not None:
-        ended = await role_ids_ended_by_offboarding(session, user_id)
-        if ended:
-            await console_guard(ended)
+    await check_console_roles(
+        console_guard, await role_ids_ended_by_offboarding(session, user_id)
+    )
     user.is_active = False
     # Offboarding: the invitations this account sent stop working (ADR-0059).
     await superuser_invitation.close_for_inviter(session, user_id)
@@ -592,6 +588,9 @@ async def offboard(
             employment=employment,
             status=EmploymentStatus.TERMINATED,
             organisation_wide=True,
+            # Checked above: offboarding removes every role, a wider set than the
+            # employment end alone.
+            console_guard=TRUSTED,
         )
     await session.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
     await session.execute(

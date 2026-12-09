@@ -1,5 +1,4 @@
 import uuid
-from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, cast
 
 from sqlalchemy import delete, select
@@ -14,7 +13,6 @@ from src.auth.assignments import (
     end_assignments_for_employment,
     has_organisation_wide_hr_authority,
     holds_live_organisation_wide_assignment,
-    role_ids_ended_by_employment_end,
 )
 from src.auth.models import (
     Role,
@@ -23,7 +21,11 @@ from src.auth.models import (
     UserImage,
 )
 from src.auth.policy import can_act_on_user, require_permission
-from src.baseline.employment_status import set_employment_status
+from src.baseline.console_guard import TRUSTED, ConsoleCheck, check_console_roles
+from src.baseline.employment_status import (
+    roles_ended_by_employment_change,
+    set_employment_status,
+)
 from src.baseline.staff_validation import validate_service_facts, validate_supervisor
 from src.config import settings
 from src.hr.leave import ledger
@@ -857,11 +859,14 @@ async def update_employment_for_user(
     current_user: User,
     target_user_id: uuid.UUID,
     employment_update: EmploymentUpdate | None,
-    console_guard: Callable[[Sequence[uuid.UUID]], Awaitable[None]] | None = None,
+    console_guard: ConsoleCheck,
 ) -> UserProfilePublic:
+    # Lock order: user row, then employment row (below). save_staff and offboard take
+    # them the same way, so two writers on one person cannot deadlock (#3344).
     stmt = (
         select(User)
         .where(User.id == target_user_id)
+        .with_for_update(of=User)
         .options(
             selectinload(cast(Any, User.roles)).selectinload(
                 cast(Any, Role.permissions)
@@ -994,25 +999,37 @@ async def update_employment_for_user(
             raise HRPermissionDeniedError(
                 hr_constants.ERROR_END_DATE_NEEDS_ORGANISATION_AUTHORITY
             )
-        # A transfer or any status change ends the person's live roles. A console
-        # role among them needs console step-up, checked here under the employment
-        # row lock and before the first write (#3344).
-        if console_guard is not None and (transfer or status_changed):
-            ended = await role_ids_ended_by_employment_end(
-                session,
-                user_id=target_user_id,
-                organisation_id=employment.organisation_id,
-                organisation_wide=organisation_wide
-                or (status_changed and reinstated_employment),
+        # A transfer, a status change or an end date that is today or past stops the
+        # person's roles (the end date gates every assignment at once, and the daily
+        # job then ends them). A console role among them needs console step-up,
+        # checked here under the locks and before the first write (#3344).
+        end_date_stops_roles = (
+            end_date_changed
+            and resulting_end_date is not None
+            and resulting_end_date <= local_today()
+        )
+        employment_stops = end_date_stops_roles or (
+            status_changed and employment_update.status != EmploymentStatus.ACTIVE
+        )
+        if transfer or status_changed or end_date_stops_roles:
+            await check_console_roles(
+                console_guard,
+                await roles_ended_by_employment_change(
+                    session,
+                    user_id=target_user_id,
+                    organisation_id=employment.organisation_id,
+                    organisation_wide=organisation_wide or reinstated_employment,
+                    employment_stops=employment_stops,
+                ),
             )
-            if ended:
-                await console_guard(ended)
         if status_changed and employment_update.status is not None:
             await set_employment_status(
                 session=session,
                 employment=employment,
                 status=employment_update.status,
                 organisation_wide=reinstated_employment or organisation_wide,
+                # Checked above together with transfer and end date.
+                console_guard=TRUSTED,
             )
         _apply_employment_update(employment, employment_update)
         session.add(employment)

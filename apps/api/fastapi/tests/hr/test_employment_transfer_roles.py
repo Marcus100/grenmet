@@ -17,6 +17,7 @@ from src.audit.models import AuditEntry
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.policy import STAFF_ROLE, _active_assignments
 from src.baseline import service as baseline_service
+from src.baseline.console_guard import TRUSTED
 from src.baseline.schemas import StaffInput
 from src.exceptions import AuthorizationError
 from src.hr import service
@@ -87,6 +88,7 @@ async def _transfer(
         current_user=actor,
         target_user_id=user.id,
         employment_update=EmploymentUpdate(department_id=destination.id, **extra),
+        console_guard=TRUSTED,
     )
 
 
@@ -163,6 +165,7 @@ async def test_transfer_to_the_same_department_ends_nothing(
         employment_update=EmploymentUpdate(
             department_id=origin.id, position="Senior Officer"
         ),
+        console_guard=TRUSTED,
     )
 
     live = await _live_ids(db_async, user.id)
@@ -402,6 +405,7 @@ async def test_hr_setup_department_move_ends_roles_and_keeps_staff(
         superuser,
         user.id,
         StaffInput(department_id=destination.id, grade_id=grade.id),
+        console_guard=TRUSTED,
     )
 
     live = await _live_ids(db_async, user.id)
@@ -440,6 +444,7 @@ async def test_hr_setup_save_in_the_same_department_ends_nothing(
         superuser,
         user.id,
         StaffInput(department_id=origin.id, grade_id=grade.id),
+        console_guard=TRUSTED,
     )
 
     live = await _live_ids(db_async, user.id)
@@ -461,6 +466,7 @@ async def test_hr_setup_first_placement_ends_nothing(db_async: AsyncSession) -> 
         superuser,
         user.id,
         StaffInput(department_id=origin.id, grade_id=grade.id),
+        console_guard=TRUSTED,
     )
 
     assert own.id in await _live_ids(db_async, user.id)

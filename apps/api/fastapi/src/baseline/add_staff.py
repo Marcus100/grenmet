@@ -29,6 +29,7 @@ from src.auth.organisation_scope import (
 from src.auth.policy import STAFF_ROLE, require_permission
 from src.auth.schemas import UserRoleAssignmentCreate
 from src.baseline import service
+from src.baseline.console_guard import ConsoleCheck
 from src.baseline.schemas import StaffAddInput, StaffAddResult, StaffInput
 from src.exceptions import AppException, NotFoundError
 from src.staff.models import Department, EmploymentRecord, EmploymentStatus
@@ -169,7 +170,7 @@ async def add_staff(
     actor: User,
     body: StaffAddInput,
     *,
-    console_guard: service.ConsoleGuard | None = None,
+    console_guard: ConsoleCheck,
 ) -> StaffAddResult:
     department = await session.get(Department, body.department_id)
     # A missing department and one in another organisation answer the same.
@@ -208,7 +209,7 @@ async def _add(
     body: StaffAddInput,
     department_name: str,
     roles: list[Role],
-    console_guard: service.ConsoleGuard | None,
+    console_guard: ConsoleCheck,
 ) -> StaffAddResult:
     user, created = await _find_or_create(session, actor, body)
     before = await employment_for(session, user.id)

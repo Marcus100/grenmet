@@ -1,5 +1,6 @@
 """Routes that end a console role need console step-up (#3307, #3344)."""
 
+import inspect
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -9,13 +10,21 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import step_up
-from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment
+from src.auth.models import (
+    RoleAssignmentScope,
+    User,
+    UserRoleAssignment,
+    UserRoleLink,
+)
 from src.auth.utils import create_access_token
+from src.baseline import add_staff, employment_status
 from src.baseline import service as baseline_service
 from src.exceptions import AppException
+from src.hr import service as hr_service
 from src.hr.models import Grade
 from src.staff.models import StaffCredential
 from src.staff.service import employment_for
+from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
     make_department,
@@ -375,3 +384,158 @@ async def test_a_console_role_granted_before_the_row_lock_is_still_caught(
     assert response.status_code == 403, response.text
     assert real_gate == ["step-up"]
     assert await _still_in_old_department(db_async, pid)
+
+
+def _yesterday() -> str:
+    return (local_today() - timedelta(days=1)).isoformat()
+
+
+@pytest.mark.asyncio
+async def test_a_past_end_date_that_stops_a_console_role_needs_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"end_date": _yesterday()}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    db_async.expire_all()
+    record = await employment_for(db_async, pid)
+    assert record is not None and record.end_date is None
+
+
+@pytest.mark.asyncio
+async def test_a_past_end_date_succeeds_once_step_up_passes(
+    async_client: AsyncClient, db_async: AsyncSession, passing_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(person.id),
+        json={"employment": {"end_date": _yesterday()}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 200, response.text
+    assert passing_gate == ["step-up"]
+
+
+@pytest.mark.asyncio
+async def test_a_future_end_date_needs_no_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    future = (local_today() + timedelta(days=30)).isoformat()
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(person.id),
+        json={"employment": {"end_date": future}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 200, response.text
+    assert real_gate == []
+
+
+@pytest.mark.asyncio
+async def test_employment_status_change_succeeds_once_step_up_passes(
+    async_client: AsyncClient, db_async: AsyncSession, passing_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"status": "INACTIVE"}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 200, response.text
+    assert passing_gate == ["step-up"]
+    assert await _live_assignments(db_async, pid) == 0
+
+
+@pytest.mark.asyncio
+async def test_add_staff_transfer_succeeds_once_step_up_passes(
+    async_client: AsyncClient, db_async: AsyncSession, passing_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid, email = person.id, person.email
+    await make_role_with_permission(db_async, "profile.read", role_name="staff")
+
+    response = await async_client.post(
+        ADD, json={"email": email, **_move()}, headers=_headers(caller)
+    )
+
+    assert response.status_code == 200, response.text
+    assert passing_gate == ["step-up"]
+    assert not await _still_in_old_department(db_async, pid)
+    # Only the baseline staff role Add staff re-grants is live; the console role ended.
+    assert await _live_assignments(db_async, pid) == 1
+
+
+async def _console_link_only(db: AsyncSession, person_id: uuid.UUID) -> None:
+    """A plain ``user_role`` console link with no scoped assignment (legacy grant)."""
+    role, _ = await make_role_with_permission(
+        db, "profile.read", role_name="console-legacy"
+    )
+    db.add(UserRoleLink(user_id=person_id, role_id=role.id))
+    await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_a_status_change_that_stops_a_legacy_console_link_needs_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    """Employment that is no longer live also stops plain role links
+    (``access.effective_roles``), so a console link counts as an ended role."""
+    caller, person, _ = await _person(db_async, "tsu-ordinary")
+    await _console_link_only(db_async, person.id)
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(person.id),
+        json={"employment": {"status": "INACTIVE"}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+
+
+@pytest.mark.asyncio
+async def test_a_transfer_keeps_a_legacy_console_link_and_needs_no_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    """Employment stays live in a transfer, so the plain link keeps working."""
+    caller, person, _ = await _person(db_async, "tsu-ordinary")
+    await _console_link_only(db_async, person.id)
+
+    response = await async_client.put(
+        SETUP.format(person.id), json=_move(), headers=_headers(caller)
+    )
+
+    assert response.status_code == 200, response.text
+    assert real_gate == []
+
+
+@pytest.mark.parametrize(
+    "function",
+    [
+        baseline_service.save_staff,
+        baseline_service.offboard,
+        add_staff.add_staff,
+        hr_service.update_employment_for_user,
+        employment_status.set_employment_status,
+    ],
+)
+def test_console_guard_is_a_required_keyword(function: Any) -> None:
+    """A caller that forgets the guard fails, instead of silently skipping the check."""
+    parameter = inspect.signature(function).parameters["console_guard"]
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameter.default is inspect.Parameter.empty

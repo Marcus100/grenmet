@@ -9,6 +9,7 @@ from src.auth.access import require_admin
 from src.auth.models import User
 from src.auth.routers.governance import SETUP_RESPONSES
 from src.baseline import add_staff, catalogue, product_access, service
+from src.baseline.console_guard import ConsoleGuard
 from src.baseline.dependencies import AdminUser, HrSetupUser
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import (
@@ -110,9 +111,7 @@ async def update_staff_setup(
     return Message(message="Staff setup saved")
 
 
-def _console_guard(
-    session: AsyncSession, user: User, token: str
-) -> service.ConsoleGuard:
+def _console_guard(session: AsyncSession, user: User, token: str) -> ConsoleGuard:
     """Step-up check for the roles a change ends, with no GMS portal exception: a
     console role among them needs a fresh step-up (#3307, #3344)."""
 
