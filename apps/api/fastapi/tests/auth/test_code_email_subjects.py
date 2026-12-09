@@ -1,4 +1,4 @@
-"""Every email that carries a code starts its subject with the code (#3087).
+"""Sign-in, enrolment and booking code emails start its subject with the code (#3087).
 
 Phones and Gmail then offer "Copy code" without opening the mail.
 """
@@ -9,8 +9,10 @@ from src.bookings import emails as booking_emails
 CODE = "482913"
 
 
-def test_email_change_subject_starts_with_the_code():
-    assert email_change.code_subject(CODE).startswith(f"{CODE} ")
+def test_email_change_subject_stays_generic():
+    # It can move a passwordless account to a new mailbox: no code in the subject.
+    assert email_change.CODE_SUBJECT == "Your email change code"
+    assert not any(ch.isdigit() for ch in email_change.CODE_SUBJECT)
 
 
 def test_booking_code_subject_starts_with_the_code():
