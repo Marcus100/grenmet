@@ -1258,7 +1258,9 @@ test("a skipped, neutral or cancelled CodeRabbit check is not a review", () => {
 });
 
 test("a CodeRabbit summary ending at the head beats a later 'No files to review' reply", () => {
-  const SUMMARY = `Reviewing files that changed from the base of the PR and between 44a107d74c84b2bd33205511b45347387a541bd3 and ${HEAD}.`;
+  const MARKER =
+    "<!-- This is an auto-generated comment: summarize by coderabbit.ai -->\n";
+  const SUMMARY = `${MARKER}Reviewing files that changed from the base of the PR and between 44a107d74c84b2bd33205511b45347387a541bd3 and ${HEAD}.`;
   const NO_FILES =
     "No files to review.\n\n> Note: CodeRabbit is an incremental review system and does not re-review already reviewed commits. This command is applicable only when automatic reviews are paused.";
   const skipped = {
@@ -1299,6 +1301,24 @@ test("a CodeRabbit summary ending at the head beats a later 'No files to review'
   });
   assert.equal(checkCodeRabbit(older).status, "FAIL");
   assert.match(checkCodeRabbit(older).details[0], ASK_RABBIT);
+  // A chat reply repeating the sentence, without the summary marker, or a
+  // short-prefix range end, does not count.
+  const chat = data({
+    checkRuns: [skipped],
+    issueComments: [
+      fresh(),
+      said(SUMMARY.replace(MARKER, ""), "2026-12-09T18:26:29Z"),
+    ],
+  });
+  assert.equal(checkCodeRabbit(chat).status, "FAIL");
+  const short = data({
+    checkRuns: [skipped],
+    issueComments: [
+      fresh(),
+      said(SUMMARY.replace(HEAD, HEAD.slice(0, 7)), "2026-12-09T18:26:29Z"),
+    ],
+  });
+  assert.equal(checkCodeRabbit(short).status, "FAIL");
   // A member quoting the summary does not count.
   const spoof = data({
     checkRuns: [skipped],

@@ -939,14 +939,21 @@ export function coderabbitState(data) {
 // "Reviewing files that changed from the base of the PR and between <a> and
 // <b>." where <b> is the last head it reviewed. A later manual command it
 // answers with "No files to review" (already reviewed) must not undo that.
+// Only the summary counts: it carries CodeRabbit's generated-comment marker, so
+// a chat reply that merely repeats the sentence does not. The range end must be
+// the full head sha. The range start is not checked: the gate relies on
+// CodeRabbit reviewing incrementally, so an end at the head means it covered it.
+const SUMMARY_MARKER =
+  "<!-- This is an auto-generated comment: summarize by coderabbit.ai -->";
 const SUMMARY_RANGE =
-  /Reviewing files that changed from the base of the PR and between [0-9a-f]{7,40} and ([0-9a-f]{7,40})\b/gu;
+  /Reviewing files that changed from the base of the PR and between [0-9a-f]{7,40} and ([0-9a-f]{40})(?![0-9a-f])/gu;
 
 /** Does CodeRabbit's latest summary name the head as the end of its range? */
 function summaryNamesHead(data) {
   const ends = [];
   for (const comment of data.issueComments) {
     if (comment.user?.login !== CODERABBIT) continue;
+    if (!(comment.body ?? "").includes(SUMMARY_MARKER)) continue;
     for (const match of (comment.body ?? "").matchAll(SUMMARY_RANGE))
       ends.push({
         at: comment.updated_at ?? comment.created_at ?? "",
@@ -956,7 +963,7 @@ function summaryNamesHead(data) {
   if (ends.length === 0) return false;
   ends.sort((a, b) => a.at.localeCompare(b.at));
   const { end } = ends.at(-1);
-  return end.length >= 7 && data.head.startsWith(end);
+  return end === data.head;
 }
 
 const NO_FILES = /No files to review/iu;
