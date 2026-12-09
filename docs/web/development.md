@@ -147,6 +147,7 @@ in production mode (`next start`) and runs its Playwright suite:
 
 | App | Spec | What it proves |
 | --- | --- | --- |
+| auth | `e2e/error-monitoring.spec.ts` | Error monitoring loads after the page is usable, as for bookings. |
 | auth | `e2e/sign-in.spec.ts` | The emailed code is offered first; the seeded first superuser signs in with a password and sees their profile; a wrong password is refused; `returnTo` is followed. |
 | bookings | `e2e/booking.spec.ts` | A guest opens the seeded Babydoll page, picks a service and the first open time, enters details, requests the booking, and the manage link shows it. |
 | bookings | `e2e/book-manage-cancel.spec.ts` | A guest books on a phone (three steps) and on a laptop (one page), opens the manage link and cancels. |

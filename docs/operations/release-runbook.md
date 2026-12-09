@@ -161,8 +161,11 @@ skip.
 - The push to `staging` triggers `pipeline-staging.yml`, which promotes the
   images `dev-images.yml` already built for the same git tree (it dispatches the dev build itself when it
   never ran, and waits up to 45 minutes), after checking the required checks passed on the
-  dev commit, then deploys them. It does not rebuild or re-run CI. A successful
-  deploy marks those digests staging-verified for production.
+  dev commit, then deploys them. It does not rebuild or re-run CI. Marking digests
+  staging-verified for production waits for the staging smoke and journeys to pass on
+  that commit (ADR-0081); a red run keeps the tree unverified without blocking the next cut.
+  The owner can run the tagging job by hand (`workflow_dispatch`, reason required) only
+  when smoke passed and journeys failed.
 - Verify the staging deploy job succeeded: `gh run list --workflow=pipeline-staging.yml --limit 1`
 
 ## 3. Promote staging → main
@@ -392,7 +395,7 @@ that tree: what staging proved is exactly what production runs.
 | Step | Workflow | What happens |
 | --- | --- | --- |
 | Push to `dev` | `dev-images.yml` | `promote-images.mjs plan` picks the images the change touches (`select-images.mjs`) plus any the previous tree lacks. Those are built, smoke-tested and scanned, then tagged `tree-<tree>`. Unchanged images get `tree-<tree>` on the previous digest. |
-| Push to `staging` | `pipeline-staging.yml` | `promote staging` finds the dev commit with the same tree, requires every required status check of the dev ruleset to have passed on it, waits up to 45 minutes for its dev images (dispatching Dev Images when none ran), verifies each image's labels name a passing dev ancestor, retags the digests `staging-sha-<commit>` and `staging`, and deploys. After the deploy and smoke tests, `mark-verified` adds `staging-verified-tree-<tree>`. |
+| Push to `staging` | `pipeline-staging.yml` | `promote staging` finds the dev commit with the same tree, requires every required status check of the dev ruleset to have passed on it, waits up to 45 minutes for its dev images (dispatching Dev Images when none ran), verifies each image's labels name a passing dev ancestor, retags the digests `staging-sha-<commit>` and `staging`, and deploys. After the deploy, and the smoke and journeys passing on that commit (ADR-0081), the tagging job adds `staging-verified-tree-<tree>`. |
 | Publish a release | `pipeline-prod.yml` | `promote production` takes only `staging-verified-tree-<tree>` digests, tags `production-sha-<commit>` and deploys. `latest` and the release tag move after the production deploy. |
 | Deploy | `deploy.yml` / `core.sh` | The `image_digests` input becomes `DEPLOY_IMAGE_DIGESTS`; `core.sh` refuses any ghcr.io image not in the list. |
 
@@ -428,7 +431,7 @@ a settings change reaches browsers within a minute.
 | No dev commit with this tree | Something was pushed to `staging` or `main` that did not come from `dev` | Merge the change into `dev` first. Do not push around it. |
 | Required checks not green on the dev commit | CI failed or is still running on `dev` | Fix on `dev`, then promote again. Do not re-run blindly. |
 | Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
-| Production: no `staging-verified-tree` digests | Staging never deployed that tree | Deploy it to staging first. |
+| Production: no `staging-verified-tree` digests | Staging never deployed that tree, or its smoke or journeys failed on that commit (ADR-0081) | Deploy it to staging first, or fix and wait for a green run. Owner only: tagging job `workflow_dispatch` with a reason, if smoke passed and journeys failed. |
 
 ## Rollback / redeploy
 

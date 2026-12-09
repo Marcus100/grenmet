@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted 9 Dec 2026 (owner decision; parent plan #1259). The owner chose to
+Accepted 8 Dec 2026 (owner decision; parent plan #1259). The owner chose to
 **gate releases**: a production release waits for green staging journeys on the
 exact commit being shipped. Nothing here is built beyond what "Where we are"
 says exists; the slices below build it.
@@ -99,12 +99,50 @@ the smoke and journeys jobs pass on that SHA (a final job in
 - The release skill and `docs/scrum.md` only need wording: a red journey run is
   a hard stop, and re-running journeys on the same SHA is how to unblock.
 
-Trade-off: `staging-smoke.yml` today checks out the default branch so a change
-on staging cannot read `STAGING_BASIC_AUTH`. Running the staging commit's tests
-(decision 2) gives the commit's own code the secret. We accept this because
-staging holds only commits that already passed dev review and CI, the job has
-read-only `contents`, and the secret reaches only a staging site; the workflow
-comment records it. Both workflow changes are owner-merge (`.github/`).
+### How the tagging job gets the digests
+
+`mark-verified` reads `needs.promote.outputs.digests` and `tree`, which exist
+only inside `pipeline-staging.yml`; a job in `staging-smoke.yml` (started by
+`workflow_run`) cannot read them. The tagging job therefore recomputes them
+from the staging SHA: the tree is `git rev-parse <sha>^{tree}`, and the digests
+are read from the registry tags `staging-sha-<commit>` that `promote staging`
+already wrote (a new `promote-images.mjs verified --from-sha <sha>` mode, with
+a test). If a tag is missing the job fails and the tree stays unverified.
+
+### Separate jobs, separate powers
+
+Three jobs, with different trust:
+
+1. **smoke** (default branch checkout, as today);
+2. **journeys** (checks out the staging commit, holds the staging secrets, has
+   `contents: read` only and **no** `packages: write`);
+3. **mark-verified** (checks out the default branch, runs only after 1 and 2
+   pass, is the only job with `packages: write`, and never executes the staging
+   commit's code).
+
+Trade-off: running the staging commit's tests (decision 2) gives that commit's
+code the staging secret, where today the default branch's copy is used so a
+change on staging cannot read `STAGING_BASIC_AUTH`. We accept this because
+staging holds only commits that already passed dev review and CI, the journeys
+job cannot write packages, and the secret reaches only a staging site. Both
+workflow changes are owner-merge (`.github/`).
+
+### The owner's manual escape
+
+The tagging job also has a `workflow_dispatch` trigger, behind an environment
+whose required reviewer is the owner, with a required `reason` input written to
+the run summary. It accepts only a tree whose smoke job passed and whose
+journeys job failed (for example a known-broken test, not a broken product);
+it refuses a tree with no staging deploy or a failed smoke. Every use is
+visible in the run history. This is the only override.
+
+### How a red night shows
+
+`pipeline-prod.yml` refuses and names the missing `staging-verified-tree-<tree>`
+tag, so the release skill and the scrum master see exactly why. A red run does
+not stop the next 09:00 or 17:00 staging cut; it only keeps that tree
+unverified, and a later green tree carries the fix (staging takes whole dev
+trees, so a later verified tree includes the earlier commits).
 
 ## Consequences
 
