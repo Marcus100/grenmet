@@ -325,10 +325,11 @@ async def _no_longer_wanted(session: AsyncSession, row: OutboundEmail) -> bool:
     key = getattr(row, "dedupe_key", None) or ""
     if not key.startswith("app-open:"):
         return False
-    # Local import: the subscriptions domain imports this module.
-    from src.subscriptions import app_open
+    # Local import: the subscriptions domain imports this module. The app_waitlists
+    # module installs the check (``subscriptions.list_hooks``).
+    from src.subscriptions import list_hooks
 
-    return not await app_open.still_wanted(session, key)
+    return not await list_hooks.mail_still_wanted(session, key)
 
 
 async def send_outbound_row(

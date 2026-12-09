@@ -26,13 +26,13 @@ Claude Code fills these in; in Codex, run the commands.
    before a risky merge. Review the final diff and resolve failures before
    committing. Then run
    `node scripts/guardrails/risk-tier.mjs --base origin/dev`: for `standard` or
-   `high` risk, run `/code-review` first (Codex: `/review`; a fresh-context reviewer) unless it
+   `high` risk, run a fresh-context review first (the `team-roles` skill, `code-reviewer` role) unless it
    already ran on this diff, and fix or answer each finding. If a gate fails twice
    on the same error, stop and report it (failure budget in `AGENTS.md`).
    For web UI changes in `gms` or `gaa-admin`, also run `pnpm e2e` (a SKIP
    means no dev server is running; say so in the recap). Tests, builds,
    commits and pushes are heavy commands: on the shared machine they run through
-   `~/.local/bin/heavy`, one at a time (the hooks enforce it;
+   `~/.local/bin/heavy`, within its `HEAVY_SLOTS` limit (the hooks enforce it;
    `docs/agents/tool-usage.md` → Heavy commands).
 
 3. Stage only authorized changes, preserving unrelated staged and unstaged work.

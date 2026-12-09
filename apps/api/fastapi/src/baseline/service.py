@@ -656,8 +656,33 @@ async def ensure_staff_access(
 ) -> None:
     """Give the ordinary staff role (link and SELF assignment) in the organisation.
 
-    Shared by approval and by Add staff for an account that is not pending."""
+    Shared by approval and by Add staff for an account that is not pending. The
+    person must be in live employment: a staff role an administrator deliberately
+    ended is not restored for someone who has left (#3284)."""
     from src.auth.models import RoleAssignmentScope, UserRoleLink
+
+    # Read the row fresh and locked: the object loaded earlier in this request may
+    # predate a termination another administrator has since committed.
+    employment = (
+        (
+            await session.execute(
+                select(EmploymentRecord)
+                .where(EmploymentRecord.user_id == user_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if (
+        employment is None
+        or employment.status != EmploymentStatus.ACTIVE
+        or employment.organisation_id != organisation_id
+    ):
+        raise AppException(
+            "Staff access needs active employment in this organisation", 409
+        )
 
     role = (
         (await session.execute(select(Role).where(Role.name == "staff")))
