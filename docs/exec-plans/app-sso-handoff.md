@@ -45,8 +45,9 @@ app /auth/callback: state == cookie?
   `callback_path`, `callback_url`. Events reads `EVENTS_SSO_CLIENT_SECRET`.
 - `POST /auth/apps/{app}/handoff`: account session + state → one-use 60-second
   code (`AuthChallenge`, purpose `app_handoff`, state stored hashed) and the
-  registered `callback_url`. 409 means join required; `join: true` runs
-  `ensure_member`. App-scoped sessions can never start a handoff.
+  registered `callback_url`. 409 means join required for staff apps
+  only; `join: true` runs `ensure_member`. Self-service apps get the code and
+  the role is granted at redeem (#3081). App-scoped sessions can never start a handoff.
 - `POST /auth/apps/{app}/handoff/redeem`: code + state + the app's
   `client_secret` → `SessionLoginResponse` via `_session_response`. A wrong
   state spends the code; a wrong secret is refused before the code is touched.
