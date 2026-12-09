@@ -89,6 +89,7 @@ export { authRegisterUser } from "./authRegisterUser.js";
 export { authReplaceRecoveryCodes } from "./authReplaceRecoveryCodes.js";
 export { authRequestStaffAccess } from "./authRequestStaffAccess.js";
 export { authResetPassword } from "./authResetPassword.js";
+export { authResetPasswordAndSignIn } from "./authResetPasswordAndSignIn.js";
 export { authRevokeActivation } from "./authRevokeActivation.js";
 export { authRevokeSecuritySession } from "./authRevokeSecuritySession.js";
 export { authRevokeSignInSetup } from "./authRevokeSignInSetup.js";

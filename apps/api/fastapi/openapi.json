@@ -589,6 +589,76 @@
         }
       }
     },
+    "/api/v1/auth/password/reset/sign-in": {
+      "post": {
+        "tags": [
+          "login"
+        ],
+        "summary": "Reset the password and sign in",
+        "description": "Same link and password rules as /auth/password/reset, then opens a session so the person is signed in. Every other session ends. An account with two-step verification must send totp_code: without a right one nothing changes and the link stays usable (400, 'Two-factor authentication code required or invalid'). An account still waiting to set a password gets session null.",
+        "operationId": "authResetPasswordAndSignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetSignInResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Link expired or used, password refused, or authenticator code missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authresetpasswordandsignin"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/password/recovery/preview": {
       "post": {
         "tags": [
@@ -130628,6 +130698,82 @@
           "completed"
         ],
         "title": "PassportTrailPublic"
+      },
+      "PasswordResetSignIn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "New Password",
+            "description": "At most 72 bytes in UTF-8 (bcrypt limit); accented letters and emoji use more than one byte."
+          },
+          "totp_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totp Code"
+          },
+          "client_type": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Client Type",
+            "default": "web"
+          },
+          "app_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "PasswordResetSignIn",
+        "description": "A reset that also signs the person in (#3085)."
+      },
+      "PasswordResetSignInResponse": {
+        "properties": {
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionLoginResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "PasswordResetSignInResponse"
       },
       "PayBasis": {
         "type": "string",

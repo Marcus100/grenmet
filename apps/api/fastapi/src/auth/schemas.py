@@ -426,6 +426,21 @@ class NewPassword(BaseModel):
     )
 
 
+class PasswordResetSignIn(NewPassword):
+    """A reset that also signs the person in (#3085)."""
+
+    totp_code: str | None = Field(default=None, max_length=64)
+    client_type: str = Field(default="web", min_length=1, max_length=50)
+    app_name: str | None = Field(default=None, max_length=100)
+
+
+class PasswordResetSignInResponse(BaseModel):
+    message: str
+    # None for an account that is still waiting to set a password: password sign-in
+    # refuses it, so the person signs in with an emailed code instead.
+    session: SessionLoginResponse | None = None
+
+
 class UserRoleAssignmentBase(BaseModel):
     user_id: uuid.UUID
     role_id: uuid.UUID

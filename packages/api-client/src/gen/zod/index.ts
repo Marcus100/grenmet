@@ -1057,6 +1057,15 @@ export {
   authRequestStaffAccessStatus422Schema,
 } from "./authRequestStaffAccessSchema.js";
 export {
+  authResetPasswordAndSignInBodySchema,
+  authResetPasswordAndSignInErrorSchema,
+  authResetPasswordAndSignInResponseSchema,
+  authResetPasswordAndSignInStatus200Schema,
+  authResetPasswordAndSignInStatus400Schema,
+  authResetPasswordAndSignInStatus422Schema,
+  authResetPasswordAndSignInStatus429Schema,
+} from "./authResetPasswordAndSignInSchema.js";
+export {
   authResetPasswordBodySchema,
   authResetPasswordErrorSchema,
   authResetPasswordResponseSchema,
@@ -10030,6 +10039,8 @@ export { parkingPermitPublicSchema } from "./parkingPermitPublicSchema.js";
 export { parkingPermitSubmitSchema } from "./parkingPermitSubmitSchema.js";
 export { passportStopPublicSchema } from "./passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./passportTrailPublicSchema.js";
+export { passwordResetSignInResponseSchema } from "./passwordResetSignInResponseSchema.js";
+export { passwordResetSignInSchema } from "./passwordResetSignInSchema.js";
 export { payBasisSchema } from "./payBasisSchema.js";
 export { payCalendarCreateSchema } from "./payCalendarCreateSchema.js";
 export { payCalendarPublicSchema } from "./payCalendarPublicSchema.js";
