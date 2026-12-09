@@ -458,6 +458,14 @@ After changing a ruleset, run `node scripts/guardrails/github-rulesets.mjs
 
 ## Blast-radius gate
 
+**Before every push, builders run `pnpm guardrails:fast`** (`node scripts/guardrails/fast.mjs`,
+about 3 s; `--all` runs every check, `--dry-run` lists what the diff selects). It reads the
+diff against the merge base with `origin/dev` plus untracked files, and runs only the checks
+that diff touches, the same ones CI runs: `docs/env-reference.md` freshness, ADR citations and
+index, `docs/api/routes.md` freshness, the portfolio delivery map, the AGENTS.md chain and its
+Codex byte budget, and the blast-radius range check. Each of those cost a full CI round when
+CI found it first (#3131, #3113, #3116, #3112, #3119). A failure here fails in CI the same way.
+
 A change is not done when the named file passes `pnpm fix` and `pnpm type-check`.
 Run `pnpm guardrails:staged` (FastAPI route or schema changes must be paired with
 `openapi.json`; CI runs the same check), then grep for every remaining consumer of
