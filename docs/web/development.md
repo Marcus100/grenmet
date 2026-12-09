@@ -169,7 +169,7 @@ The seed is the repository's own: the API prestart script (first superuser
 `infra/docker/docker-compose.yml`, from the GHCR mirror, SMTP on 1025, API and web page on
 8025) as a service container. `scripts/verification/e2e-api.sh` points the API's SMTP
 fallback at it (`SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025`, no TLS), refuses any other SMTP
-host and unsets `RESEND_API_KEY` for the API, so every email the journeys cause lands in
+host, unsets `RESEND_API_KEY` for the API and refuses to start when `apps/api/fastapi/.env.local` sets it (an empty value there is ignored, so a real key would win over SMTP), so every email the journeys cause lands in
 the catcher and none leaves the runner. Staging and production compose files have no
 catcher. Locally: `docker compose -f infra/docker/docker-compose.yml --profile tools up -d mailcatcher`
 (ports 1025 and 1080 there; set `MAILPIT_URL=http://127.0.0.1:1080` for the kit, or run
