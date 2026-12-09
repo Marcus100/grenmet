@@ -8,7 +8,8 @@
 The businesses we serve (Babydoll, GMS, GAA) cannot see whether a Barrels
 service is down, so they write to us instead. A public page at
 `status.barrels.gd` shows each service in plain words, with 90 days of history
-and incident posts, and lets people subscribe by email. It is item 2 of the
+and incident posts. Email subscriptions are billable on Better Stack's free
+plan, so they are off (see Cost). It is item 2 of the
 production-ready checklist in #2872: every app needs a component here, fed by
 a real check.
 
@@ -18,12 +19,14 @@ so a Barrels outage cannot take the page down with it.
 
 ## Cost
 
-Free. Better Stack's free plan includes one status page, 1,000 email
-subscribers and a custom subdomain such as `status.barrels.gd`, according to
-<https://betterstack.com/pricing>, read 8 December 2026. The owner confirms
-this on the account's billing page in step 1. Do not turn on "send emails from your own domain": it is
-a paid add-on (about USD 250 a month). Subscriber emails come from Better
-Stack's address, which is fine.
+Free for the page itself. Better Stack's pricing page (read 8 December 2026)
+lists one status page and a custom subdomain such as `status.barrels.gd` on the
+free plan. On the account itself, the status page settings (checked 8 December
+2026 while setting it up) mark these as **Billable**, so they stay off unless
+the owner decides to pay: "Let users subscribe to updates via e-mail and
+webhook", removing the "Powered by Better Stack" footer, and custom CSS. Do not
+turn on "send emails from your own domain" either: it is a paid add-on (about
+USD 250 a month).
 
 ## Components
 
@@ -68,8 +71,8 @@ Not shown, on purpose:
 
 Signed in to Better Stack as the owner:
 
-1. **Billing:** confirm the free plan's status page limits (one page, 1,000
-   subscribers, custom subdomain). Then **Uptime → Status pages → Create status page.** Company name `Barrels
+1. **Billing:** confirm the free plan's status page limits (one page,
+   custom subdomain; subscriptions are billable, see Cost). Then **Uptime → Status pages → Create status page.** Company name `Barrels
    Grenada`. Subdomain: any free `*.betteruptime.com` name for now. Public, no
    password.
 2. **Structure:** add the sections and components exactly as in the table
@@ -79,26 +82,30 @@ Signed in to Better Stack as the owner:
    Leave "Show response times" off: our numbers are not a promise.
 3. **Look:** the Barrels logo from `apps/web/barrels/brand/`, a link back to
    `https://barrels.gd`, timezone `America/Grenada`.
-4. **Subscriptions:** allow email subscribers, and turn on **automatic reports**
+4. **Automatic reports:** turn on **automatic status page updates**
    (`automatic_reports` in Better Stack's API, off by default), so that a monitor
-   failure opens a report on the page and emails subscribers without anyone
-   writing it. Leave SMS, Slack and webhooks off.
+   failure opens a report on the page without anyone writing it. Leave
+   subscriptions (email, webhook; billable), SMS and Slack off.
 5. **Custom domain:** set `status.barrels.gd`. Better Stack then shows a DNS
    record (a CNAME). Add it in Cloudflare (zone `barrels.gd`) as **DNS only**
-   (grey cloud), unless Better Stack's page asks for proxied. Its certificate is
-   issued only when the record is not proxied. The unknown-hosts redirect and
-   the origin-secret rule already allow `status.barrels.gd` (checked 7 Dec
-   2026, recorded on #2198), so nothing else in Cloudflare changes.
+   (grey cloud). **Never proxy it** (orange cloud): Better Stack issues its
+   certificate only for a DNS-only record, and a proxied record would pass
+   through the zone's origin-header rule, sending the origin secret to Better
+   Stack. `status` is not in the origin-header host list (`PRIVATE_HOSTS` in
+   `scripts/production/cloudflare_rulesets.py`, removed 9 Dec 2026, #3054).
+   If the Better Stack page is ever removed, delete this CNAME the same day,
+   so nobody else can claim the name on Better Stack.
 6. **Check:** open `https://status.barrels.gd` in a private window. It shows
-   every component as operational, with a valid certificate and a working
-   subscribe form.
+   every component as operational, with a valid certificate.
 7. **Record:** write the status page ID in this page under "Live settings", and
    tell the agent. The agent then does the follow-ups below.
 
-Staging gets no status page (staging is throwaway). `status.staging.barrels.gd`
-keeps redirecting to the homepage.
+Staging gets no status page (staging is throwaway). Since `status` left the
+Traefik `unused-planned` router, `status.staging.barrels.gd` has no router or
+certificate on the origin; it gets the edge redirect again once it leaves the
+Cloudflare Redirect Rule allowlist (#3054).
 
-## After it is live (agent, one pull request)
+## After it is live (agent, one pull request; done 8 Dec 2026, #2198)
 
 - Add a "Status" link to the barrels.gd footer (`apps/web/barrels/partials/site-footer.html`)
   and the Bookings storefront footer (`apps/web/bookings/src/app/[slug]/layout.tsx`).
@@ -113,7 +120,10 @@ keeps redirecting to the homepage.
 
 A component turns red on the page by itself when its monitor fails, and green
 when the monitor recovers (Better Stack's behaviour for monitors linked to a
-status page; check it on the first real incident). A person adds the words. The
+status page; check it on the first real incident). With automatic reports on
+(owner step 4), a monitor failure also opens a report on the page and emails
+subscribers (if subscriptions are ever paid for), not only turns the component
+red. A person adds the words, or edits the automatic report. The
 roles and severity levels are in the [incident runbook](incident-runbook.md).
 
 **Who posts:** whoever is handling the incident (today, the owner). An agent
@@ -131,7 +141,7 @@ may draft the text but never posts it.
 **Client services:** the Weather components are GMS's services, which Barrels
 runs for them (ADR-0033). The incident runbook gives public communication
 about them to the client sponsor. Better Stack's automatic status changes and
-subscriber emails are themselves public communication, so the Weather section
+subscriber emails (if they are ever paid for) are public communication, so the Weather section
 goes on the page only after the GMS contact agrees to that automatic
 behaviour (owner step 2). After that, agree the wording of any written Weather
 post with the GMS contact first. During an active hazard, GMS's own backup channels come first
@@ -156,12 +166,17 @@ person affected.
 - Maintenance: "`<Service>` will be unavailable on `<date>` from `<start>` to
   `<end>` (Grenada time) while we `<upgrade / move>` it."
 
-**Closing:** resolve the incident only after the monitor has been green for 20
-minutes (our rule, the same quiet period the probe runner uses before it closes
-an incident). Within 5 working days, link the incident review (see "After the
+**Closing:** automatic recovery closes automatic reports: Better Stack resolves
+a report about 3 minutes after its monitor recovers (a 180 second recovery
+period), before the 20-minute rule below. The 20-minute rule applies only to
+incidents a person wrote: resolve one only after the monitor has been green for
+20 minutes (our rule, the same quiet period the probe runner uses before it
+closes an incident). To hold an automatic report open that long, edit its
+update, then post Resolved by hand. Within 5 working days, link the incident review (see "After the
 incident" in the [incident runbook](incident-runbook.md#after-the-incident)).
 
 ## Live settings
 
-Not live yet. After step 7: status page ID, custom domain, the date it went
-live.
+- Live since 8 Dec 2026 at `https://status.barrels.gd`.
+- Better Stack status page ID: 282268.
+- DNS: `status` CNAME to `statuspage.betteruptime.com` in the barrels.gd zone, DNS only (not proxied).

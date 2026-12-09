@@ -68,7 +68,6 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3008 | `@barrelsgd/web-shop` (`shop.barrels.gd`) | Reserved; see `docs/exec-plans/barrelsgd-migration-plan.md` |
 | 3017 | `@barrelsgd/web-business` | Reserved |
 | 3020 | `@barrelsgd/web-developers` (`developers.barrels.gd`) | Reserved (platform) |
-| 3021 | `@barrelsgd/web-status` (`status.barrels.gd`) | Reserved (platform) |
 | 3030 | `@barrelsgd/pwa-salesbus` (Salesbus PWA, `apps/pwa/salesbus`) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3031 | `@barrelsgd/web-tickets` | Reserved (product) |
 | 3032 | `@barrelsgd/web-passport` | Reserved (product) |
@@ -146,7 +145,7 @@ entry there or its image build fails.
 | account (Barrels account) | `localhost:3018` | 3018 | `account.staging.barrels.gd` | `account.barrels.gd` | `/api/health` |
 | FastAPI | `localhost:8000` | 8000 | `api.staging.barrels.gd` | `api.barrels.gd` | `/api/v1/utils/health-check/` |
 | Adminer (password) | `localhost:8080` | 8080 | `adminer.staging.barrels.gd` | `adminer.barrels.gd` (reserved; the Adminer service runs under the staging profile only and is never deployed to production) | — |
-| Hosts with no app yet (Traefik's `unused-planned` router: temporary redirect to `https://barrels.gd/`, issue #1657) | — | built in (`noop@internal`) | `shop.staging.barrels.gd`, `bus.staging.barrels.gd`, `mail.staging.barrels.gd`, `status.staging.barrels.gd` | `shop.barrels.gd`, `bus.barrels.gd`, `mail.barrels.gd`, `status.barrels.gd` | — |
+| Hosts with no app yet (Traefik's `unused-planned` router: temporary redirect to `https://barrels.gd/`, issue #1657) | — | built in (`noop@internal`) | `shop.staging.barrels.gd`, `bus.staging.barrels.gd`, `mail.staging.barrels.gd` | `shop.barrels.gd`, `bus.barrels.gd`, `mail.barrels.gd` | — |
 | Traefik dashboard (password) | `localhost:8090` | built in (`api@internal`) | SSH tunnel to port 8080 on the droplet (loopback only) | SSH tunnel to port 8080 on the droplet (loopback only) | — |
 
 Internal only (no hostname): Postgres 5432 (also on the private IP, above),
@@ -213,7 +212,7 @@ the Status says so.
 | `taxi.barrels.gd` | Sector product (Mobility cluster) | 3040 | Reserved; building is gated on validated demand |
 | `homegrown.barrels.gd` | Sector product (Commerce cluster) | 3041 | Reserved; building is gated on validated demand |
 | `developers.barrels.gd` | Developer portal | 3020 | Reserved; redirects to the homepage at the Cloudflare edge (302) |
-| `status.barrels.gd` | Status page | 3021 | Reserved; redirects to the homepage until built (#1657) |
+| `status.barrels.gd` | Status page | — | Live 8 Dec 2026, hosted by Better Stack (DNS-only CNAME, not on the droplet); `docs/operations/status-page.md` |
 | `mail.barrels.gd` | Reserved mail name, no app | — | Reserved; redirects to the homepage (#1657) |
 | `janitor.barrels.gd` | GAA janitor PWA (owner decision 22 Nov 2026, #1656) | 3061 | Planned, not built; redirects to the homepage at the Cloudflare edge (302) until it launches and joins the redirect rule's allowlist (#1657) |
 

@@ -8,6 +8,7 @@ services:
   postgres:
     image: postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f
     container_name: grenmet-postgres
+    mem_limit: 768m  # the deploy db service value (#2970)
     restart: "no"
     ports:
       - "5432:5432"
@@ -16,7 +17,9 @@ services:
       - ../postgres/init-databases.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
       - ../postgres/init-cms.sh:/docker-entrypoint-initdb.d/02-cms.sh:ro
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-app}
+      # The bootstrap database is never an application database; init-databases.sh
+      # creates those, and refuses an app database the entrypoint made first (#2969).
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
       POSTGRES_USER: ${POSTGRES_USER:-app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changethis}
       CMS_DB_NAME: ${CMS_DB_NAME:-gms_cms}
@@ -41,7 +44,7 @@ services:
       TRANSPORT_DB_USER: ${TRANSPORT_DB_USER:-transport}
       TRANSPORT_DB_PASSWORD: ${TRANSPORT_DB_PASSWORD:-changethis}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-app}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-postgres}"]
       interval: 10s
       retries: 5
       start_period: 30s
