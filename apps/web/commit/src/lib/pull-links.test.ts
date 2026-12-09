@@ -28,7 +28,7 @@ describe("remarkPullLinks", () => {
   });
 
   it("links several references in one text", () => {
-    const para = run([text("#1 and #22")]);
+    const para = run([text("#123 and #2245")]);
     expect(para.children?.filter((c) => c.type === "link")).toHaveLength(2);
   });
 
@@ -39,11 +39,19 @@ describe("remarkPullLinks", () => {
       url: "https://example.com",
       children: [text("#55")],
     };
-    const para = run([code, link, text("colour #fff, #12abc, /#12, a#12")]);
+    const para = run([
+      code,
+      link,
+      text(
+        "colour #fff, #12abc, /#123, a#123, #000, #111, #000000, #12, #1234567"
+      ),
+    ]);
     expect(para.children).toEqual([
       code,
       link,
-      text("colour #fff, #12abc, /#12, a#12"),
+      text(
+        "colour #fff, #12abc, /#123, a#123, #000, #111, #000000, #12, #1234567"
+      ),
     ]);
   });
 });

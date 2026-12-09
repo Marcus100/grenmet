@@ -29,7 +29,7 @@ detail, personal data or internal hostnames.
   `live`, `preview` or `coming-soon`; both attributes optional). Each entry is
   one past-tense line ending in its pull request, `#1234`, which links to
   GitHub at build time (`src/lib/pull-links.ts`). A `<Notice action="...">`
-  in `<Breaking>` must say what the reader needs to do. Posts written as
+  in `<Breaking>` must say what the reader needs to do (`#1234` links in the entry text, not in the `action` attribute). A reference is `#` and 3 to 6 digits, not all the same digit (so `#000` stays text). Posts written as
   free `###` prose still render. The repository slug lives only in
   `src/lib/github.ts`.
 - Copy is draft until the owner edits it. Do not invent features; summarise the
