@@ -27,8 +27,9 @@ import {
   receiptPath,
   reviewBlockers,
 } from "./review-receipt.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
-export const REPO = "Marcus100/grenmet";
+export const REPO = GRENMET_REPO;
 export const REVIEW_LABEL = "factory-review";
 export const CONTEXTS = {
   code: "Factory review",
