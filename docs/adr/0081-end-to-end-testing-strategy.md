@@ -197,25 +197,28 @@ cannot choose it:
 - The cleanup above removes the old tags that could be used.
 - A tag ruleset restricts who can create `v*` tags, so a release tag is cut only
   by the owner or the release path.
-- As defence in depth for new commits, the release workflow also refuses a tag
-  whose commit does not contain the #3064 merge (a merge-base check before any
-  image is promoted). A tag on a pre-#3064 commit runs the old workflow and
-  never meets this check.
+- A merge-base check in the release workflow (refusing a tag whose commit does
+  not contain the #3064 merge) adds nothing and is not part of the design: any
+  commit that runs it already contains the switch-off, and a pre-#3064 commit
+  runs the old workflow and never meets it.
 
 Residual risk: until the owner has cleaned up the old tags (shared versions
-stay), and for anyone allowed to create `v*` tags, a release from a pre-#3064
-commit can still promote a tree that has no journeys record. The ruleset narrows
+stay), and for anyone allowed to create `v*` tags, a release from a pre-#3114
+commit (including commits between #3064 and #3114, which still accept the old
+tag) can still promote a tree that has no journeys record. The ruleset narrows
 who can do this; it does not make it impossible. Rollbacks and retries of an
 already-released tree go through the Deploy workflow and are unaffected.
 
-### The owner's manual escape
+### No override
 
-The tagging job also has a `workflow_dispatch` trigger, behind an environment
-whose required reviewer is the owner, with a required `reason` input written to
-the run summary. It accepts only a tree whose smoke job passed and whose
-journeys job failed (for example a known-broken test, not a broken product);
-it refuses a tree with no staging deploy or a failed smoke. Every use is
-visible in the run history. This is the only override.
+There is no override. The owner rejected one on 9 Dec 2026, and #3104 does not
+build the `workflow_dispatch` escape this ADR first proposed. A red staging
+night means fix and re-run. A wrong journey is fixed on dev, and the next
+staging cut carries the fix. An override is revisited only when there is a
+second trusted reviewer (#3122). Reason: agents share the owner's GitHub login,
+so an owner-only approval is not an independent check, and GitHub would create
+an unprotected environment on the first dispatch, so the control would look
+present and not be.
 
 ### How a red night shows
 
