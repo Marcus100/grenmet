@@ -92,6 +92,14 @@ header and Sentry delivery. Findings:
   Worker calls to the API, and edge caching of public pages. Runbook:
   `docs/operations/events-on-workers.md`.
 
+### Phase 3, gmsdash (9 December 2026, #2653)
+
+gmsdash builds for Workers with the same config as Events (`wrangler.jsonc`,
+`open-next.config.ts`, build script, Sentry flush). Checked locally with
+`wrangler dev`: health, `/runtime-env.js` from Worker vars, the CSP header and
+the sign-in redirect. Additive and off: Docker still serves traffic until the
+owner cuts over. Runbook: `docs/operations/gmsdash-on-workers.md`.
+
 ### Rollback
 
 Each moved app keeps its compose service for one release, disabled by a
