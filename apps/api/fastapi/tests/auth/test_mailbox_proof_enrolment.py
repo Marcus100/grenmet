@@ -417,7 +417,8 @@ async def test_an_ordinary_old_sign_in_gets_codes_but_is_not_upgraded(
     user = await make_user(db_async, superuser=False)
     headers, session_id = await sign_in_with_email_code(async_client, user)
     row = await session_row(db_async, session_id)
-    row.created_at = utc_now() - timedelta(minutes=11)
+    # The age of a sign-in is ``signed_in_at`` (ADR-0061); ``created_at`` follows it.
+    row.signed_in_at = row.created_at = utc_now() - timedelta(minutes=11)
     await db_async.commit()
     setup = await begin(async_client, headers)
 
