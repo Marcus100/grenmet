@@ -42,6 +42,7 @@ jobs:
       contents: read
       packages: write
       checks: read
+      actions: read # the newest Staging Smoke run for the tree (ADR-0081)
     outputs:
       digests: ${{ steps.promote.outputs.digests }}
     steps:

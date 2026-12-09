@@ -1,5 +1,10 @@
 name: Staging Smoke
 
+# The title carries the staging commit tested: this is a workflow_run run, so its
+# own head_sha and branch are main's. Production reads the title to find the
+# newest run for a tree (promote-images.mjs assertNewestSmokeGreen, #3129).
+run-name: Staging Smoke ${{ github.event.workflow_run.head_sha }}
+
 # Runs after the Staging Pipeline finishes on staging. Success: scripted smoke
 # test, result in the job summary and as a comment on the promotion PR (or the
 # "Staging smoke" issue). Failure of the pipeline: opens or updates the issue
