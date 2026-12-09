@@ -41,7 +41,7 @@ src/app/
 
 Redis (production requirement): the emailed-code send cap and login lockout count in Redis (`REDIS_URL`). Unset, both fail open and nothing is limited. Confirm production sets it before relying on these limits.
 
-Turnstile on the code start step (#959): `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY`, off when empty (docs/env.md). Not built: passkeys (WebAuthn) after launch (#960, needs owner approval of a Python WebAuthn dependency, for example `py_webauthn`; no passkey UI until shipped).
+Turnstile on the code start step (#959): `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY`, off when empty (docs/env.md). Passkeys (ADR-0082, #3093): `/` and `/code` show "Sign in with a passkey" (and email-box autofill) only on a browser that can do passkeys when the API flag is on; `/passkeys/new` is the one-time "Use Face ID or fingerprint" prompt after a code sign-in (offer marker `passkey_offer`, 90 days, no passkey on the account). Ceremony tokens live in the `__Host-passkey_sign_in` and `__Host-passkey_register` cookies, set and cleared only by `app/passkeys/actions.ts`; the routes are called through `authApiFetch` with the api-client schemas.
 
 ## Key conventions
 
