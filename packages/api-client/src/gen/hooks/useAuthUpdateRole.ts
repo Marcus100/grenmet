@@ -14,6 +14,8 @@ import { authUpdateRole } from "../clients/authUpdateRole.js";
 import type {
   AuthUpdateRoleOptions,
   AuthUpdateRoleStatus200,
+  AuthUpdateRoleStatus401,
+  AuthUpdateRoleStatus403,
   AuthUpdateRoleStatus404,
   AuthUpdateRoleStatus422,
 } from "../models/AuthUpdateRole.js";
@@ -29,7 +31,12 @@ export function authUpdateRoleMutationOptions<TContext = unknown>(
   const mutationKey = authUpdateRoleMutationKey();
   return mutationOptions<
     AuthUpdateRoleStatus200,
-    ResponseErrorConfig<AuthUpdateRoleStatus404 | AuthUpdateRoleStatus422>,
+    ResponseErrorConfig<
+      | AuthUpdateRoleStatus401
+      | AuthUpdateRoleStatus403
+      | AuthUpdateRoleStatus404
+      | AuthUpdateRoleStatus422
+    >,
     AuthUpdateRoleOptions,
     TContext
   >({
@@ -54,7 +61,12 @@ export function useAuthUpdateRole<TContext>(
   options: {
     mutation?: UseMutationOptions<
       AuthUpdateRoleStatus200,
-      ResponseErrorConfig<AuthUpdateRoleStatus404 | AuthUpdateRoleStatus422>,
+      ResponseErrorConfig<
+        | AuthUpdateRoleStatus401
+        | AuthUpdateRoleStatus403
+        | AuthUpdateRoleStatus404
+        | AuthUpdateRoleStatus422
+      >,
       AuthUpdateRoleOptions,
       TContext
     > & { client?: QueryClient };
@@ -72,14 +84,24 @@ export function useAuthUpdateRole<TContext>(
     config
   ) as UseMutationOptions<
     AuthUpdateRoleStatus200,
-    ResponseErrorConfig<AuthUpdateRoleStatus404 | AuthUpdateRoleStatus422>,
+    ResponseErrorConfig<
+      | AuthUpdateRoleStatus401
+      | AuthUpdateRoleStatus403
+      | AuthUpdateRoleStatus404
+      | AuthUpdateRoleStatus422
+    >,
     AuthUpdateRoleOptions,
     TContext
   >;
 
   return useMutation<
     AuthUpdateRoleStatus200,
-    ResponseErrorConfig<AuthUpdateRoleStatus404 | AuthUpdateRoleStatus422>,
+    ResponseErrorConfig<
+      | AuthUpdateRoleStatus401
+      | AuthUpdateRoleStatus403
+      | AuthUpdateRoleStatus404
+      | AuthUpdateRoleStatus422
+    >,
     AuthUpdateRoleOptions,
     TContext
   >(
@@ -91,7 +113,12 @@ export function useAuthUpdateRole<TContext>(
     queryClient
   ) as UseMutationResult<
     AuthUpdateRoleStatus200,
-    ResponseErrorConfig<AuthUpdateRoleStatus404 | AuthUpdateRoleStatus422>,
+    ResponseErrorConfig<
+      | AuthUpdateRoleStatus401
+      | AuthUpdateRoleStatus403
+      | AuthUpdateRoleStatus404
+      | AuthUpdateRoleStatus422
+    >,
     AuthUpdateRoleOptions,
     TContext
   >;

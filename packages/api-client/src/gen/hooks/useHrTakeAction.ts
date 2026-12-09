@@ -15,6 +15,7 @@ import type {
   HrTakeActionOptions,
   HrTakeActionStatus200,
   HrTakeActionStatus400,
+  HrTakeActionStatus401,
   HrTakeActionStatus403,
   HrTakeActionStatus404,
   HrTakeActionStatus409,
@@ -34,6 +35,7 @@ export function hrTakeActionMutationOptions<TContext = unknown>(
     HrTakeActionStatus200,
     ResponseErrorConfig<
       | HrTakeActionStatus400
+      | HrTakeActionStatus401
       | HrTakeActionStatus403
       | HrTakeActionStatus404
       | HrTakeActionStatus409
@@ -65,6 +67,7 @@ export function useHrTakeAction<TContext>(
       HrTakeActionStatus200,
       ResponseErrorConfig<
         | HrTakeActionStatus400
+        | HrTakeActionStatus401
         | HrTakeActionStatus403
         | HrTakeActionStatus404
         | HrTakeActionStatus409
@@ -86,6 +89,7 @@ export function useHrTakeAction<TContext>(
     HrTakeActionStatus200,
     ResponseErrorConfig<
       | HrTakeActionStatus400
+      | HrTakeActionStatus401
       | HrTakeActionStatus403
       | HrTakeActionStatus404
       | HrTakeActionStatus409
@@ -99,6 +103,7 @@ export function useHrTakeAction<TContext>(
     HrTakeActionStatus200,
     ResponseErrorConfig<
       | HrTakeActionStatus400
+      | HrTakeActionStatus401
       | HrTakeActionStatus403
       | HrTakeActionStatus404
       | HrTakeActionStatus409
@@ -117,6 +122,7 @@ export function useHrTakeAction<TContext>(
     HrTakeActionStatus200,
     ResponseErrorConfig<
       | HrTakeActionStatus400
+      | HrTakeActionStatus401
       | HrTakeActionStatus403
       | HrTakeActionStatus404
       | HrTakeActionStatus409

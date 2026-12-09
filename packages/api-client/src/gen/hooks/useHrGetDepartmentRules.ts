@@ -15,6 +15,7 @@ import { hrGetDepartmentRules } from "../clients/hrGetDepartmentRules.js";
 import type {
   HrGetDepartmentRulesOptions,
   HrGetDepartmentRulesStatus200,
+  HrGetDepartmentRulesStatus401,
   HrGetDepartmentRulesStatus403,
   HrGetDepartmentRulesStatus422,
 } from "../models/HrGetDepartmentRules.js";
@@ -43,7 +44,9 @@ export function hrGetDepartmentRulesQueryOptions(
   return queryOptions<
     HrGetDepartmentRulesStatus200,
     ResponseErrorConfig<
-      HrGetDepartmentRulesStatus403 | HrGetDepartmentRulesStatus422
+      | HrGetDepartmentRulesStatus401
+      | HrGetDepartmentRulesStatus403
+      | HrGetDepartmentRulesStatus422
     >,
     HrGetDepartmentRulesStatus200,
     typeof queryKey
@@ -83,7 +86,9 @@ export function useHrGetDepartmentRules<
       QueryObserverOptions<
         HrGetDepartmentRulesStatus200,
         ResponseErrorConfig<
-          HrGetDepartmentRulesStatus403 | HrGetDepartmentRulesStatus422
+          | HrGetDepartmentRulesStatus401
+          | HrGetDepartmentRulesStatus403
+          | HrGetDepartmentRulesStatus422
         >,
         TData,
         TQueryData,
@@ -111,7 +116,9 @@ export function useHrGetDepartmentRules<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrGetDepartmentRulesStatus403 | HrGetDepartmentRulesStatus422
+      | HrGetDepartmentRulesStatus401
+      | HrGetDepartmentRulesStatus403
+      | HrGetDepartmentRulesStatus422
     >
   > & { queryKey: TQueryKey };
 

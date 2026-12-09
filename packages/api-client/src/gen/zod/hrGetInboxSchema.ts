@@ -10,6 +10,10 @@ import { workflowInboxListSchema } from "./workflowInboxListSchema.js";
 
 export const hrGetInboxStatus200Schema = workflowInboxListSchema;
 
+export const hrGetInboxStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetInboxStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -21,6 +25,7 @@ export const hrGetInboxStatus422Schema = validationErrorResponseSchema.describe(
 export const hrGetInboxResponseSchema = hrGetInboxStatus200Schema;
 
 export const hrGetInboxErrorSchema = z.union([
+  hrGetInboxStatus401Schema,
   hrGetInboxStatus403Schema,
   hrGetInboxStatus422Schema,
 ]);

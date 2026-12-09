@@ -10,6 +10,10 @@ import { staffCreateSchema } from "./staffCreateSchema.js";
 
 export const janitorialCreateStaffStatus201Schema = janitorialStaffMemberSchema;
 
+export const janitorialCreateStaffStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialCreateStaffStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const janitorialCreateStaffResponseSchema =
   janitorialCreateStaffStatus201Schema;
 
 export const janitorialCreateStaffErrorSchema = z.union([
+  janitorialCreateStaffStatus401Schema,
   janitorialCreateStaffStatus403Schema,
   janitorialCreateStaffStatus404Schema,
   janitorialCreateStaffStatus409Schema,

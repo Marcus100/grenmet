@@ -12,6 +12,9 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const transportCreateTimetableDraftStatus201Schema =
   timetableVersionDetailSchema;
 
+export const transportCreateTimetableDraftStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const transportCreateTimetableDraftStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -30,6 +33,7 @@ export const transportCreateTimetableDraftResponseSchema =
   transportCreateTimetableDraftStatus201Schema;
 
 export const transportCreateTimetableDraftErrorSchema = z.union([
+  transportCreateTimetableDraftStatus401Schema,
   transportCreateTimetableDraftStatus403Schema,
   transportCreateTimetableDraftStatus409Schema,
   transportCreateTimetableDraftStatus422Schema,

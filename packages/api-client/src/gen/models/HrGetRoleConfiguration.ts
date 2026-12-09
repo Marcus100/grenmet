@@ -13,6 +13,12 @@ export type HrGetRoleConfigurationStatus200 = RoleConfiguration[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetRoleConfigurationStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetRoleConfigurationStatus403 = ApiError;
 
 /**
@@ -42,6 +48,7 @@ export type HrGetRoleConfigurationOptions = {
 
 export type HrGetRoleConfigurationResponses = {
   "200": HrGetRoleConfigurationStatus200;
+  "401": HrGetRoleConfigurationStatus401;
   "403": HrGetRoleConfigurationStatus403;
   "404": HrGetRoleConfigurationStatus404;
   "409": HrGetRoleConfigurationStatus409;

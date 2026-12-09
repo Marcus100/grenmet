@@ -17,6 +17,12 @@ export type JanitorialGetAreaQrStatus200 = AreaQr;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialGetAreaQrStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialGetAreaQrStatus403 = ApiError;
 
 /**
@@ -46,6 +52,7 @@ export type JanitorialGetAreaQrOptions = {
 
 export type JanitorialGetAreaQrResponses = {
   "200": JanitorialGetAreaQrStatus200;
+  "401": JanitorialGetAreaQrStatus401;
   "403": JanitorialGetAreaQrStatus403;
   "404": JanitorialGetAreaQrStatus404;
   "422": JanitorialGetAreaQrStatus422;

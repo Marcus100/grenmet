@@ -20,6 +20,10 @@ export const storageGetFileStatus200Schema = fileAccessSchema.describe(
   "A short-lived presigned GET for a private read."
 );
 
+export const storageGetFileStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const storageGetFileStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -47,6 +51,7 @@ export const storageGetFileStatus503Schema = z.unknown();
 export const storageGetFileResponseSchema = storageGetFileStatus200Schema;
 
 export const storageGetFileErrorSchema = z.union([
+  storageGetFileStatus400Schema,
   storageGetFileStatus401Schema,
   storageGetFileStatus403Schema,
   storageGetFileStatus404Schema,

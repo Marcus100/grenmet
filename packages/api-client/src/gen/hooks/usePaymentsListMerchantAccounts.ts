@@ -15,6 +15,7 @@ import { paymentsListMerchantAccounts } from "../clients/paymentsListMerchantAcc
 import type {
   PaymentsListMerchantAccountsOptions,
   PaymentsListMerchantAccountsStatus200,
+  PaymentsListMerchantAccountsStatus400,
   PaymentsListMerchantAccountsStatus401,
   PaymentsListMerchantAccountsStatus403,
   PaymentsListMerchantAccountsStatus422,
@@ -37,6 +38,7 @@ export function paymentsListMerchantAccountsQueryOptions(
   return queryOptions<
     PaymentsListMerchantAccountsStatus200,
     ResponseErrorConfig<
+      | PaymentsListMerchantAccountsStatus400
       | PaymentsListMerchantAccountsStatus401
       | PaymentsListMerchantAccountsStatus403
       | PaymentsListMerchantAccountsStatus422
@@ -78,6 +80,7 @@ export function usePaymentsListMerchantAccounts<
       QueryObserverOptions<
         PaymentsListMerchantAccountsStatus200,
         ResponseErrorConfig<
+          | PaymentsListMerchantAccountsStatus400
           | PaymentsListMerchantAccountsStatus401
           | PaymentsListMerchantAccountsStatus403
           | PaymentsListMerchantAccountsStatus422
@@ -110,6 +113,7 @@ export function usePaymentsListMerchantAccounts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | PaymentsListMerchantAccountsStatus400
       | PaymentsListMerchantAccountsStatus401
       | PaymentsListMerchantAccountsStatus403
       | PaymentsListMerchantAccountsStatus422

@@ -13,6 +13,12 @@ export type HrGetProductPoliciesStatus200 = ProductAccessPublic[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetProductPoliciesStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetProductPoliciesStatus403 = ApiError;
 
 /**
@@ -42,6 +48,7 @@ export type HrGetProductPoliciesOptions = {
 
 export type HrGetProductPoliciesResponses = {
   "200": HrGetProductPoliciesStatus200;
+  "401": HrGetProductPoliciesStatus401;
   "403": HrGetProductPoliciesStatus403;
   "404": HrGetProductPoliciesStatus404;
   "409": HrGetProductPoliciesStatus409;

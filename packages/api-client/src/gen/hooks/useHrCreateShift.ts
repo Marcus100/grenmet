@@ -15,6 +15,7 @@ import type {
   HrCreateShiftOptions,
   HrCreateShiftStatus201,
   HrCreateShiftStatus400,
+  HrCreateShiftStatus401,
   HrCreateShiftStatus403,
   HrCreateShiftStatus422,
 } from "../models/HrCreateShift.js";
@@ -31,7 +32,10 @@ export function hrCreateShiftMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrCreateShiftStatus201,
     ResponseErrorConfig<
-      HrCreateShiftStatus400 | HrCreateShiftStatus403 | HrCreateShiftStatus422
+      | HrCreateShiftStatus400
+      | HrCreateShiftStatus401
+      | HrCreateShiftStatus403
+      | HrCreateShiftStatus422
     >,
     HrCreateShiftOptions,
     TContext
@@ -53,7 +57,10 @@ export function useHrCreateShift<TContext>(
     mutation?: UseMutationOptions<
       HrCreateShiftStatus201,
       ResponseErrorConfig<
-        HrCreateShiftStatus400 | HrCreateShiftStatus403 | HrCreateShiftStatus422
+        | HrCreateShiftStatus400
+        | HrCreateShiftStatus401
+        | HrCreateShiftStatus403
+        | HrCreateShiftStatus422
       >,
       HrCreateShiftOptions,
       TContext
@@ -72,7 +79,10 @@ export function useHrCreateShift<TContext>(
   ) as UseMutationOptions<
     HrCreateShiftStatus201,
     ResponseErrorConfig<
-      HrCreateShiftStatus400 | HrCreateShiftStatus403 | HrCreateShiftStatus422
+      | HrCreateShiftStatus400
+      | HrCreateShiftStatus401
+      | HrCreateShiftStatus403
+      | HrCreateShiftStatus422
     >,
     HrCreateShiftOptions,
     TContext
@@ -81,7 +91,10 @@ export function useHrCreateShift<TContext>(
   return useMutation<
     HrCreateShiftStatus201,
     ResponseErrorConfig<
-      HrCreateShiftStatus400 | HrCreateShiftStatus403 | HrCreateShiftStatus422
+      | HrCreateShiftStatus400
+      | HrCreateShiftStatus401
+      | HrCreateShiftStatus403
+      | HrCreateShiftStatus422
     >,
     HrCreateShiftOptions,
     TContext
@@ -95,7 +108,10 @@ export function useHrCreateShift<TContext>(
   ) as UseMutationResult<
     HrCreateShiftStatus201,
     ResponseErrorConfig<
-      HrCreateShiftStatus400 | HrCreateShiftStatus403 | HrCreateShiftStatus422
+      | HrCreateShiftStatus400
+      | HrCreateShiftStatus401
+      | HrCreateShiftStatus403
+      | HrCreateShiftStatus422
     >,
     HrCreateShiftOptions,
     TContext

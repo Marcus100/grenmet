@@ -13,6 +13,9 @@ export const transportPublishTimetableDraftPathVersionIdSchema = z.int();
 export const transportPublishTimetableDraftStatus200Schema =
   timetableVersionDetailSchema;
 
+export const transportPublishTimetableDraftStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const transportPublishTimetableDraftStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -32,6 +35,7 @@ export const transportPublishTimetableDraftResponseSchema =
   transportPublishTimetableDraftStatus200Schema;
 
 export const transportPublishTimetableDraftErrorSchema = z.union([
+  transportPublishTimetableDraftStatus401Schema,
   transportPublishTimetableDraftStatus403Schema,
   transportPublishTimetableDraftStatus404Schema,
   transportPublishTimetableDraftStatus409Schema,

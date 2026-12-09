@@ -10,6 +10,10 @@ import { zoneCreateSchema } from "./zoneCreateSchema.js";
 
 export const janitorialCreateZoneStatus201Schema = janitorialZoneSchema;
 
+export const janitorialCreateZoneStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialCreateZoneStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const janitorialCreateZoneResponseSchema =
   janitorialCreateZoneStatus201Schema;
 
 export const janitorialCreateZoneErrorSchema = z.union([
+  janitorialCreateZoneStatus401Schema,
   janitorialCreateZoneStatus403Schema,
   janitorialCreateZoneStatus404Schema,
   janitorialCreateZoneStatus409Schema,

@@ -28,6 +28,12 @@ export type HrCreateCalendarEventStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrCreateCalendarEventStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrCreateCalendarEventStatus403 = ApiError;
 
 /**
@@ -54,6 +60,7 @@ export type HrCreateCalendarEventOptions = {
 export type HrCreateCalendarEventResponses = {
   "201": HrCreateCalendarEventStatus201;
   "400": HrCreateCalendarEventStatus400;
+  "401": HrCreateCalendarEventStatus401;
   "403": HrCreateCalendarEventStatus403;
   "404": HrCreateCalendarEventStatus404;
   "422": HrCreateCalendarEventStatus422;

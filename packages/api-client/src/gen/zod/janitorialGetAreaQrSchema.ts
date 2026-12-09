@@ -12,6 +12,10 @@ export const janitorialGetAreaQrPathAreaIdSchema = z.int();
 
 export const janitorialGetAreaQrStatus200Schema = areaQrSchema;
 
+export const janitorialGetAreaQrStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialGetAreaQrStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -33,6 +37,7 @@ export const janitorialGetAreaQrResponseSchema =
   janitorialGetAreaQrStatus200Schema;
 
 export const janitorialGetAreaQrErrorSchema = z.union([
+  janitorialGetAreaQrStatus401Schema,
   janitorialGetAreaQrStatus403Schema,
   janitorialGetAreaQrStatus404Schema,
   janitorialGetAreaQrStatus422Schema,

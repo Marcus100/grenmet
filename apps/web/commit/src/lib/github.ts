@@ -2,7 +2,7 @@
 // `barrels-grenada/grenmet`, change this constant (GitHub redirects old links).
 // Imported by `content-collections.ts`, so keep it free of `@/` aliases.
 
-export const GITHUB_REPOSITORY = "Marcus100/grenmet";
+export const GITHUB_REPOSITORY = "barrels-grenada/grenmet";
 
 export function pullRequestUrl(number: number | string): string {
   return `https://github.com/${GITHUB_REPOSITORY}/pull/${number}`;

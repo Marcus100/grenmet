@@ -217,7 +217,10 @@ the API image and the local source mount contain the same migration assets.
 | `SECRET_KEY` | JWT signing secret — generate with `openssl rand -base64 32` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Legacy bearer-token lifetime in minutes (default: `60`) |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | Cookie-session access-token lifetime (default: `15`) |
-| `SESSION_EXPIRE_DAYS` | Rotating session lifetime (default: `30`) |
+| `SESSION_EXPIRE_DAYS` | Absolute lifetime of an ordinary session, from original sign-in; refresh never extends it (default: `30`) |
+| `SESSION_IDLE_DAYS` | Idle timeout of an ordinary session (default: `14`) |
+| `SESSION_PRIVILEGED_ABSOLUTE_HOURS` | Absolute lifetime of a staff, admin or CMS session (default: `12`) |
+| `SESSION_PRIVILEGED_IDLE_MINUTES` | Idle timeout of a staff, admin or CMS session (default: `30`) |
 | `SESSION_REUSE_GRACE_SECONDS` | A rotated session secret replayed within this many seconds is treated as a retry (two tabs, a lost response) and gets a plain 401; a later replay ends the whole session chain (default: `30`, #2193) |
 | `BROWSER_SESSION_COOKIE_NAME` | GAA Admin's session cookie, read by the cookie-authenticated routes (default `admin_session`); must match gaa-admin's `ADMIN_SESSION_COOKIE_NAME` |
 | `GAA_ADMIN_APP_URL` / `CMS_APP_URL` | Public URLs of the staff apps for single sign-on callbacks (ADR-0017). Defaults `http://localhost:3001` / `http://localhost:3006` |
@@ -1308,7 +1311,7 @@ settings. `TAG` and `WEB_TAG` are not in them: the workflow computes both
 | `POSTGRES_DB`, `POSTGRES_SERVER`, `POSTGRES_PORT`, `*_DB_NAME`, `*_DB_USER` | Main database name and per-domain database names and users (`WXWATCH`, `WXPRODUCTS`, `EREGISTER`, `JANITORIAL`, `TRANSPORT`, `CMS`). Passwords are GitHub secrets |
 | `FASTAPI_DB_USER` | Dedicated runtime role (`app_runtime`); render refuses an administrator name |
 | `DB_HEALTH_START_PERIOD` | Database health-check grace period (60s staging, 30s production) |
-| `REGISTRY`, `IMAGE_NAME`, `GHCR_OWNER` | Image coordinates (`ghcr.io`, `marcus100/grenmet`) |
+| `REGISTRY`, `IMAGE_NAME`, `GHCR_OWNER` | Image coordinates (`ghcr.io`, `barrels-grenada/grenmet`) |
 | `PROJECT_NAME`, `EMAILS_FROM_EMAIL`, `FRONTEND_HOST`, `REDIS_URL`, `BACKEND_CORS_ORIGINS` | API settings (see the FastAPI table). `BACKEND_CORS_ORIGINS` lists the browser origins allowed to call the API |
 | `PGDATA_VOLUME`, `REDIS_VOLUME`, `CERTS_VOLUME` | Docker volume names; must match what already exists on the host. `CORE_PGDATA_VOLUME` overrides the first |
 | `CMS_DB_USER`, `CMS_DB_NAME` | The CMS role and database |

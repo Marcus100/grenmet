@@ -14,6 +14,7 @@ import { janitorialCompleteVisit } from "../clients/janitorialCompleteVisit.js";
 import type {
   JanitorialCompleteVisitOptions,
   JanitorialCompleteVisitStatus200,
+  JanitorialCompleteVisitStatus401,
   JanitorialCompleteVisitStatus403,
   JanitorialCompleteVisitStatus404,
   JanitorialCompleteVisitStatus422,
@@ -32,6 +33,7 @@ export function janitorialCompleteVisitMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialCompleteVisitStatus200,
     ResponseErrorConfig<
+      | JanitorialCompleteVisitStatus401
       | JanitorialCompleteVisitStatus403
       | JanitorialCompleteVisitStatus404
       | JanitorialCompleteVisitStatus422
@@ -61,6 +63,7 @@ export function useJanitorialCompleteVisit<TContext>(
     mutation?: UseMutationOptions<
       JanitorialCompleteVisitStatus200,
       ResponseErrorConfig<
+        | JanitorialCompleteVisitStatus401
         | JanitorialCompleteVisitStatus403
         | JanitorialCompleteVisitStatus404
         | JanitorialCompleteVisitStatus422
@@ -84,6 +87,7 @@ export function useJanitorialCompleteVisit<TContext>(
   ) as UseMutationOptions<
     JanitorialCompleteVisitStatus200,
     ResponseErrorConfig<
+      | JanitorialCompleteVisitStatus401
       | JanitorialCompleteVisitStatus403
       | JanitorialCompleteVisitStatus404
       | JanitorialCompleteVisitStatus422
@@ -96,6 +100,7 @@ export function useJanitorialCompleteVisit<TContext>(
   return useMutation<
     JanitorialCompleteVisitStatus200,
     ResponseErrorConfig<
+      | JanitorialCompleteVisitStatus401
       | JanitorialCompleteVisitStatus403
       | JanitorialCompleteVisitStatus404
       | JanitorialCompleteVisitStatus422
@@ -113,6 +118,7 @@ export function useJanitorialCompleteVisit<TContext>(
   ) as UseMutationResult<
     JanitorialCompleteVisitStatus200,
     ResponseErrorConfig<
+      | JanitorialCompleteVisitStatus401
       | JanitorialCompleteVisitStatus403
       | JanitorialCompleteVisitStatus404
       | JanitorialCompleteVisitStatus422

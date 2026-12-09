@@ -14,6 +14,7 @@ import { janitorialStartVisit } from "../clients/janitorialStartVisit.js";
 import type {
   JanitorialStartVisitOptions,
   JanitorialStartVisitStatus201,
+  JanitorialStartVisitStatus401,
   JanitorialStartVisitStatus403,
   JanitorialStartVisitStatus409,
   JanitorialStartVisitStatus422,
@@ -32,6 +33,7 @@ export function janitorialStartVisitMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialStartVisitStatus201,
     ResponseErrorConfig<
+      | JanitorialStartVisitStatus401
       | JanitorialStartVisitStatus403
       | JanitorialStartVisitStatus409
       | JanitorialStartVisitStatus422
@@ -61,6 +63,7 @@ export function useJanitorialStartVisit<TContext>(
     mutation?: UseMutationOptions<
       JanitorialStartVisitStatus201,
       ResponseErrorConfig<
+        | JanitorialStartVisitStatus401
         | JanitorialStartVisitStatus403
         | JanitorialStartVisitStatus409
         | JanitorialStartVisitStatus422
@@ -84,6 +87,7 @@ export function useJanitorialStartVisit<TContext>(
   ) as UseMutationOptions<
     JanitorialStartVisitStatus201,
     ResponseErrorConfig<
+      | JanitorialStartVisitStatus401
       | JanitorialStartVisitStatus403
       | JanitorialStartVisitStatus409
       | JanitorialStartVisitStatus422
@@ -96,6 +100,7 @@ export function useJanitorialStartVisit<TContext>(
   return useMutation<
     JanitorialStartVisitStatus201,
     ResponseErrorConfig<
+      | JanitorialStartVisitStatus401
       | JanitorialStartVisitStatus403
       | JanitorialStartVisitStatus409
       | JanitorialStartVisitStatus422
@@ -113,6 +118,7 @@ export function useJanitorialStartVisit<TContext>(
   ) as UseMutationResult<
     JanitorialStartVisitStatus201,
     ResponseErrorConfig<
+      | JanitorialStartVisitStatus401
       | JanitorialStartVisitStatus403
       | JanitorialStartVisitStatus409
       | JanitorialStartVisitStatus422

@@ -15,6 +15,7 @@ import { hrGetTrainingEmployees } from "../clients/hrGetTrainingEmployees.js";
 import type {
   HrGetTrainingEmployeesOptions,
   HrGetTrainingEmployeesStatus200,
+  HrGetTrainingEmployeesStatus401,
   HrGetTrainingEmployeesStatus403,
   HrGetTrainingEmployeesStatus422,
 } from "../models/HrGetTrainingEmployees.js";
@@ -41,7 +42,9 @@ export function hrGetTrainingEmployeesQueryOptions(
   return queryOptions<
     HrGetTrainingEmployeesStatus200,
     ResponseErrorConfig<
-      HrGetTrainingEmployeesStatus403 | HrGetTrainingEmployeesStatus422
+      | HrGetTrainingEmployeesStatus401
+      | HrGetTrainingEmployeesStatus403
+      | HrGetTrainingEmployeesStatus422
     >,
     HrGetTrainingEmployeesStatus200,
     typeof queryKey
@@ -80,7 +83,9 @@ export function useHrGetTrainingEmployees<
       QueryObserverOptions<
         HrGetTrainingEmployeesStatus200,
         ResponseErrorConfig<
-          HrGetTrainingEmployeesStatus403 | HrGetTrainingEmployeesStatus422
+          | HrGetTrainingEmployeesStatus401
+          | HrGetTrainingEmployeesStatus403
+          | HrGetTrainingEmployeesStatus422
         >,
         TData,
         TQueryData,
@@ -110,7 +115,9 @@ export function useHrGetTrainingEmployees<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrGetTrainingEmployeesStatus403 | HrGetTrainingEmployeesStatus422
+      | HrGetTrainingEmployeesStatus401
+      | HrGetTrainingEmployeesStatus403
+      | HrGetTrainingEmployeesStatus422
     >
   > & { queryKey: TQueryKey };
 

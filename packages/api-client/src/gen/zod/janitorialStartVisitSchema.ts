@@ -10,6 +10,10 @@ import { visitStartSchema } from "./visitStartSchema.js";
 
 export const janitorialStartVisitStatus201Schema = cleanerVisitSchema;
 
+export const janitorialStartVisitStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialStartVisitStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -30,6 +34,7 @@ export const janitorialStartVisitResponseSchema =
   janitorialStartVisitStatus201Schema;
 
 export const janitorialStartVisitErrorSchema = z.union([
+  janitorialStartVisitStatus401Schema,
   janitorialStartVisitStatus403Schema,
   janitorialStartVisitStatus409Schema,
   janitorialStartVisitStatus422Schema,

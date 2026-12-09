@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialListMyVisits } from "../clients/janitorialListMyVisits.js";
 import type {
   JanitorialListMyVisitsStatus200,
+  JanitorialListMyVisitsStatus401,
   JanitorialListMyVisitsStatus403,
   JanitorialListMyVisitsStatus422,
   JanitorialListMyVisitsStatus503,
@@ -35,6 +36,7 @@ export function janitorialListMyVisitsQueryOptions(
   return queryOptions<
     JanitorialListMyVisitsStatus200,
     ResponseErrorConfig<
+      | JanitorialListMyVisitsStatus401
       | JanitorialListMyVisitsStatus403
       | JanitorialListMyVisitsStatus422
       | JanitorialListMyVisitsStatus503
@@ -68,6 +70,7 @@ export function useJanitorialListMyVisits<
       QueryObserverOptions<
         JanitorialListMyVisitsStatus200,
         ResponseErrorConfig<
+          | JanitorialListMyVisitsStatus401
           | JanitorialListMyVisitsStatus403
           | JanitorialListMyVisitsStatus422
           | JanitorialListMyVisitsStatus503
@@ -97,6 +100,7 @@ export function useJanitorialListMyVisits<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | JanitorialListMyVisitsStatus401
       | JanitorialListMyVisitsStatus403
       | JanitorialListMyVisitsStatus422
       | JanitorialListMyVisitsStatus503

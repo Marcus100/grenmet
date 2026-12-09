@@ -13,6 +13,12 @@ export type JanitorialStartVisitStatus201 = CleanerVisit;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialStartVisitStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialStartVisitStatus403 = ApiError;
 
 /**
@@ -44,6 +50,7 @@ export type JanitorialStartVisitOptions = {
 
 export type JanitorialStartVisitResponses = {
   "201": JanitorialStartVisitStatus201;
+  "401": JanitorialStartVisitStatus401;
   "403": JanitorialStartVisitStatus403;
   "409": JanitorialStartVisitStatus409;
   "422": JanitorialStartVisitStatus422;

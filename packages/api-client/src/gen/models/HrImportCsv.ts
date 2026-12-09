@@ -21,6 +21,12 @@ export type HrImportCsvStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrImportCsvStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrImportCsvStatus403 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type HrImportCsvOptions = {
 export type HrImportCsvResponses = {
   "200": HrImportCsvStatus200;
   "400": HrImportCsvStatus400;
+  "401": HrImportCsvStatus401;
   "403": HrImportCsvStatus403;
   "409": HrImportCsvStatus409;
   "422": HrImportCsvStatus422;

@@ -98,7 +98,7 @@ in `select-images.mjs` always has; it leaves no shadow record. Roll out in this 
 
 **Force a full run:** add the `ci:full` label to the pull request, then push a
 new commit (a re-run reuses the old label list). Create the label once with
-`gh label create ci:full --repo Marcus100/grenmet`.
+`gh label create ci:full --repo barrels-grenada/grenmet`.
 
 **Extend the map:** edit `classify()` in `scripts/ci/select-checks.mjs` and add a
 row to the table in `scripts/ci/select-checks.test.mjs`. When a test starts
@@ -558,7 +558,7 @@ back: restore from the backup named in the release notes only when data is wrong
 with the owner (see [restore drill](restore-drill.md) and the backup gate above).
 
 How the older release starts on the newer schema: each prestart records its
-migration lineage (`src/utils/schema_release.py`). An older image's prestart sees
+migration lineage (`src/operations/schema_release.py`). An older image's prestart sees
 that a newer, compatible release already migrated the main database and skips its
 own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200.
 Two limits:
@@ -566,7 +566,7 @@ Two limits:
 - **Main database only, for the skip.** The weather products, wxwatch, eRegister,
   janitorial and transport databases migrate unconditionally. In images that
   include the preflight (PR #2120, for #2073), prestart runs it before any
-  migration (`src/utils/rollback_preflight.py`). If one of those databases is at a
+  migration (`src/operations/rollback_preflight.py`). If one of those databases is at a
   revision the older image does not ship, prestart exits before migrating anything
   and logs one message that names the database and its revision ids. The rollback
   is refused up front, so nothing is half-migrated, and the recovery is to roll
@@ -830,10 +830,10 @@ high/critical policy.
 
 ### Phase 1 staging evidence — 7 September 2026
 
-[Staging run 34163246536](https://github.com/Marcus100/grenmet/actions/runs/34163246536)
+[Staging run 34163246536](https://github.com/barrels-grenada/grenmet/actions/runs/34163246536)
 completed successfully for merge commit
 `20702e69f5522f6f07ac096da967423938af1bf5`, promoted by
-[PR #236](https://github.com/Marcus100/grenmet/pull/236).
+[PR #236](https://github.com/barrels-grenada/grenmet/pull/236).
 The run started at 21:28:09 UTC and completed at 21:42:44 UTC.
 Image builds used GitHub-hosted Ubuntu runners and `linux/amd64`; deployment
 used the self-hosted `grenmet-staging-01` runner.
@@ -845,7 +845,7 @@ separate gaa-admin/CMS migration targets. Weather delivery was disabled and its
 publication/deployment jobs were skipped. Duplicate image checks in reusable
 CI were intentionally omitted because publishing jobs performed verification.
 
-The [core deployment log](https://github.com/Marcus100/grenmet/actions/runs/34163246536/job/101870299875)
+The [core deployment log](https://github.com/barrels-grenada/grenmet/actions/runs/34163246536/job/101870299875)
 records successful API migrations, all four admin-domain migration/baseline
 checks, CMS migration completion, and verified FastAPI runtime login/schema
 access. Application startup followed those gates. At 21:42:39.859 UTC it reports
@@ -989,7 +989,7 @@ resource contention from image size and file-count overhead.
 
 #### Follow-up: reduce admin migration dependencies
 
-Staging run [34165847203](https://github.com/Marcus100/grenmet/actions/runs/34165847203)
+Staging run [34165847203](https://github.com/barrels-grenada/grenmet/actions/runs/34165847203)
 passed all 306 API tests, migrations, readiness and external functional checks.
 Elapsed pipeline time was 13m32s versus 14m35s for the preceding run; image
 pull/validation was 3m49s versus 4m26s. This is not a controlled cache comparison.
@@ -1030,7 +1030,7 @@ schema-compatible rollback.
 
 #### Verified admin packaging and next CMS reduction
 
-Staging run [34168206336](https://github.com/Marcus100/grenmet/actions/runs/34168206336)
+Staging run [34168206336](https://github.com/barrels-grenada/grenmet/actions/runs/34168206336)
 passed the admin image's eleven runtime checks, core storage integration,
 actual migrations, readiness and external smoke checks. For linux/amd64, registry
 manifest layer sizes totalled 211,584,675 bytes before and 61,929,795 bytes after.

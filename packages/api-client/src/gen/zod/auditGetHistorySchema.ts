@@ -31,6 +31,10 @@ export const auditGetHistoryQuerySizeSchema = z
 export const auditGetHistoryStatus200Schema =
   paginatedResponseAuditEntryPublicSchema;
 
+export const auditGetHistoryStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const auditGetHistoryStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -47,6 +51,7 @@ export const auditGetHistoryStatus422Schema =
 export const auditGetHistoryResponseSchema = auditGetHistoryStatus200Schema;
 
 export const auditGetHistoryErrorSchema = z.union([
+  auditGetHistoryStatus401Schema,
   auditGetHistoryStatus403Schema,
   auditGetHistoryStatus404Schema,
   auditGetHistoryStatus422Schema,

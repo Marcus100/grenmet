@@ -13,6 +13,14 @@ export const authGetRoleAssignmentPathAssignmentIdSchema = z.uuid();
 export const authGetRoleAssignmentStatus200Schema =
   userRoleAssignmentPublicSchema;
 
+export const authGetRoleAssignmentStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
+export const authGetRoleAssignmentStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authGetRoleAssignmentStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -26,6 +34,8 @@ export const authGetRoleAssignmentResponseSchema =
   authGetRoleAssignmentStatus200Schema;
 
 export const authGetRoleAssignmentErrorSchema = z.union([
+  authGetRoleAssignmentStatus401Schema,
+  authGetRoleAssignmentStatus403Schema,
   authGetRoleAssignmentStatus404Schema,
   authGetRoleAssignmentStatus422Schema,
 ]);

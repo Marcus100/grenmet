@@ -1253,7 +1253,7 @@ _GUARDED_MODULES = {
     "feature_flags",
     "cms",
     "content_distribution",
-    "utils",
+    "operations",  # the /utils routes moved here (#2999)
 }
 #: Body fields that assign a record to an organisation. A write route that takes one
 #: and is a superuser or admin route is a grant unless it says otherwise.

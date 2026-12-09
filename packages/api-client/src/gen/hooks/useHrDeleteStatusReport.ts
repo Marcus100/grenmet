@@ -15,6 +15,7 @@ import type {
   HrDeleteStatusReportOptions,
   HrDeleteStatusReportStatus204,
   HrDeleteStatusReportStatus400,
+  HrDeleteStatusReportStatus401,
   HrDeleteStatusReportStatus403,
   HrDeleteStatusReportStatus404,
   HrDeleteStatusReportStatus422,
@@ -33,6 +34,7 @@ export function hrDeleteStatusReportMutationOptions<TContext = unknown>(
     HrDeleteStatusReportStatus204,
     ResponseErrorConfig<
       | HrDeleteStatusReportStatus400
+      | HrDeleteStatusReportStatus401
       | HrDeleteStatusReportStatus403
       | HrDeleteStatusReportStatus404
       | HrDeleteStatusReportStatus422
@@ -62,6 +64,7 @@ export function useHrDeleteStatusReport<TContext>(
       HrDeleteStatusReportStatus204,
       ResponseErrorConfig<
         | HrDeleteStatusReportStatus400
+        | HrDeleteStatusReportStatus401
         | HrDeleteStatusReportStatus403
         | HrDeleteStatusReportStatus404
         | HrDeleteStatusReportStatus422
@@ -85,6 +88,7 @@ export function useHrDeleteStatusReport<TContext>(
     HrDeleteStatusReportStatus204,
     ResponseErrorConfig<
       | HrDeleteStatusReportStatus400
+      | HrDeleteStatusReportStatus401
       | HrDeleteStatusReportStatus403
       | HrDeleteStatusReportStatus404
       | HrDeleteStatusReportStatus422
@@ -97,6 +101,7 @@ export function useHrDeleteStatusReport<TContext>(
     HrDeleteStatusReportStatus204,
     ResponseErrorConfig<
       | HrDeleteStatusReportStatus400
+      | HrDeleteStatusReportStatus401
       | HrDeleteStatusReportStatus403
       | HrDeleteStatusReportStatus404
       | HrDeleteStatusReportStatus422
@@ -114,6 +119,7 @@ export function useHrDeleteStatusReport<TContext>(
     HrDeleteStatusReportStatus204,
     ResponseErrorConfig<
       | HrDeleteStatusReportStatus400
+      | HrDeleteStatusReportStatus401
       | HrDeleteStatusReportStatus403
       | HrDeleteStatusReportStatus404
       | HrDeleteStatusReportStatus422

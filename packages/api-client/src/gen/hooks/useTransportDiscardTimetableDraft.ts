@@ -14,6 +14,7 @@ import { transportDiscardTimetableDraft } from "../clients/transportDiscardTimet
 import type {
   TransportDiscardTimetableDraftOptions,
   TransportDiscardTimetableDraftStatus200,
+  TransportDiscardTimetableDraftStatus401,
   TransportDiscardTimetableDraftStatus403,
   TransportDiscardTimetableDraftStatus404,
   TransportDiscardTimetableDraftStatus409,
@@ -37,6 +38,7 @@ export function transportDiscardTimetableDraftMutationOptions<
   return mutationOptions<
     TransportDiscardTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportDiscardTimetableDraftStatus401
       | TransportDiscardTimetableDraftStatus403
       | TransportDiscardTimetableDraftStatus404
       | TransportDiscardTimetableDraftStatus409
@@ -67,6 +69,7 @@ export function useTransportDiscardTimetableDraft<TContext>(
     mutation?: UseMutationOptions<
       TransportDiscardTimetableDraftStatus200,
       ResponseErrorConfig<
+        | TransportDiscardTimetableDraftStatus401
         | TransportDiscardTimetableDraftStatus403
         | TransportDiscardTimetableDraftStatus404
         | TransportDiscardTimetableDraftStatus409
@@ -91,6 +94,7 @@ export function useTransportDiscardTimetableDraft<TContext>(
   ) as UseMutationOptions<
     TransportDiscardTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportDiscardTimetableDraftStatus401
       | TransportDiscardTimetableDraftStatus403
       | TransportDiscardTimetableDraftStatus404
       | TransportDiscardTimetableDraftStatus409
@@ -104,6 +108,7 @@ export function useTransportDiscardTimetableDraft<TContext>(
   return useMutation<
     TransportDiscardTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportDiscardTimetableDraftStatus401
       | TransportDiscardTimetableDraftStatus403
       | TransportDiscardTimetableDraftStatus404
       | TransportDiscardTimetableDraftStatus409
@@ -122,6 +127,7 @@ export function useTransportDiscardTimetableDraft<TContext>(
   ) as UseMutationResult<
     TransportDiscardTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportDiscardTimetableDraftStatus401
       | TransportDiscardTimetableDraftStatus403
       | TransportDiscardTimetableDraftStatus404
       | TransportDiscardTimetableDraftStatus409

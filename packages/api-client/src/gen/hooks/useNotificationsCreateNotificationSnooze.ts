@@ -15,6 +15,7 @@ import type {
   NotificationsCreateNotificationSnoozeOptions,
   NotificationsCreateNotificationSnoozeStatus201,
   NotificationsCreateNotificationSnoozeStatus400,
+  NotificationsCreateNotificationSnoozeStatus401,
   NotificationsCreateNotificationSnoozeStatus403,
   NotificationsCreateNotificationSnoozeStatus404,
   NotificationsCreateNotificationSnoozeStatus422,
@@ -35,6 +36,7 @@ export function notificationsCreateNotificationSnoozeMutationOptions<
     NotificationsCreateNotificationSnoozeStatus201,
     ResponseErrorConfig<
       | NotificationsCreateNotificationSnoozeStatus400
+      | NotificationsCreateNotificationSnoozeStatus401
       | NotificationsCreateNotificationSnoozeStatus403
       | NotificationsCreateNotificationSnoozeStatus404
       | NotificationsCreateNotificationSnoozeStatus422
@@ -65,6 +67,7 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
       NotificationsCreateNotificationSnoozeStatus201,
       ResponseErrorConfig<
         | NotificationsCreateNotificationSnoozeStatus400
+        | NotificationsCreateNotificationSnoozeStatus401
         | NotificationsCreateNotificationSnoozeStatus403
         | NotificationsCreateNotificationSnoozeStatus404
         | NotificationsCreateNotificationSnoozeStatus422
@@ -89,6 +92,7 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
     NotificationsCreateNotificationSnoozeStatus201,
     ResponseErrorConfig<
       | NotificationsCreateNotificationSnoozeStatus400
+      | NotificationsCreateNotificationSnoozeStatus401
       | NotificationsCreateNotificationSnoozeStatus403
       | NotificationsCreateNotificationSnoozeStatus404
       | NotificationsCreateNotificationSnoozeStatus422
@@ -101,6 +105,7 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
     NotificationsCreateNotificationSnoozeStatus201,
     ResponseErrorConfig<
       | NotificationsCreateNotificationSnoozeStatus400
+      | NotificationsCreateNotificationSnoozeStatus401
       | NotificationsCreateNotificationSnoozeStatus403
       | NotificationsCreateNotificationSnoozeStatus404
       | NotificationsCreateNotificationSnoozeStatus422
@@ -118,6 +123,7 @@ export function useNotificationsCreateNotificationSnooze<TContext>(
     NotificationsCreateNotificationSnoozeStatus201,
     ResponseErrorConfig<
       | NotificationsCreateNotificationSnoozeStatus400
+      | NotificationsCreateNotificationSnoozeStatus401
       | NotificationsCreateNotificationSnoozeStatus403
       | NotificationsCreateNotificationSnoozeStatus404
       | NotificationsCreateNotificationSnoozeStatus422

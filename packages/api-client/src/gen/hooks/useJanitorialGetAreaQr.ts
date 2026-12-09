@@ -15,6 +15,7 @@ import { janitorialGetAreaQr } from "../clients/janitorialGetAreaQr.js";
 import type {
   JanitorialGetAreaQrOptions,
   JanitorialGetAreaQrStatus200,
+  JanitorialGetAreaQrStatus401,
   JanitorialGetAreaQrStatus403,
   JanitorialGetAreaQrStatus404,
   JanitorialGetAreaQrStatus422,
@@ -40,6 +41,7 @@ export function janitorialGetAreaQrQueryOptions(
   return queryOptions<
     JanitorialGetAreaQrStatus200,
     ResponseErrorConfig<
+      | JanitorialGetAreaQrStatus401
       | JanitorialGetAreaQrStatus403
       | JanitorialGetAreaQrStatus404
       | JanitorialGetAreaQrStatus422
@@ -82,6 +84,7 @@ export function useJanitorialGetAreaQr<
       QueryObserverOptions<
         JanitorialGetAreaQrStatus200,
         ResponseErrorConfig<
+          | JanitorialGetAreaQrStatus401
           | JanitorialGetAreaQrStatus403
           | JanitorialGetAreaQrStatus404
           | JanitorialGetAreaQrStatus422
@@ -113,6 +116,7 @@ export function useJanitorialGetAreaQr<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | JanitorialGetAreaQrStatus401
       | JanitorialGetAreaQrStatus403
       | JanitorialGetAreaQrStatus404
       | JanitorialGetAreaQrStatus422

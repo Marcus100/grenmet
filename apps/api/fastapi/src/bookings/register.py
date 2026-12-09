@@ -77,11 +77,13 @@ DOMAIN = Domain(
             "bookings.read",
             "API key: read Barrels Bookings data",
             binding="organisation",
+            entitlement="bookings",
         ),
         PermissionDef(
             "bookings.write",
             "API key: change Barrels Bookings data",
             binding="organisation",
+            entitlement="bookings",
         ),
         # Organisation-bound keys (ADR-0044): held inside one organisation through
         # its membership, never through a staff role.
@@ -89,26 +91,31 @@ DOMAIN = Domain(
             "bookings.agenda.read",
             "Read the agenda and bookings",
             binding="organisation",
+            entitlement="bookings",
         ),
         PermissionDef(
             "bookings.bookings.manage",
             "Confirm, move, cancel and complete bookings",
             binding="organisation",
+            entitlement="bookings",
         ),
         PermissionDef(
             "bookings.deposits.manage",
             "Record a deposit paid to the business as received, and undo it",
             binding="organisation",
+            entitlement="bookings",
         ),
         PermissionDef(
             "bookings.settings.manage",
             "Change services, staff hours and booking settings",
             binding="organisation",
+            entitlement="bookings",
         ),
         PermissionDef(
             "bookings.team.manage",
             "Give organisation members Bookings roles you hold yourself",
             binding="organisation",
+            entitlement="bookings",
         ),
         PermissionDef("app.bookings.access", "Sign in to Barrels Bookings"),
         PermissionDef(

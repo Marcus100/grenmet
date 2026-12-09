@@ -142,13 +142,15 @@ below.
 
 The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs on every pull
 request into `dev`. It starts the API from source against a Postgres service and
-a local Redis, runs the migrations and seeds, builds five apps once, serves each
+a local Redis, runs the migrations and seeds, builds six apps once (the account app runs beside auth for the two-step journey), serves each
 in production mode (`next start`) and runs its Playwright suite:
 
 | App | Spec | What it proves |
 | --- | --- | --- |
 | auth | `e2e/error-monitoring.spec.ts` | Error monitoring loads after the page is usable, as for bookings. |
 | auth | `e2e/sign-in.spec.ts` | The emailed code is offered first; the seeded first superuser signs in with a password and sees their profile; a wrong password is refused; `returnTo` is followed. |
+| auth | `e2e/mail-catcher.spec.ts` | A sign-in code requested through the page arrives at the mail catcher (#3066). |
+| auth | `e2e/sign-up-two-step.spec.ts` | A new person signs up with the emailed code, turns on two-step verification in the account app (real authenticator code from the kit), then signs in with an emailed code and an authenticator code. Not `@smoke`: the 60-second emailed-code cooldown makes it about 90 seconds (#3068). |
 | bookings | `e2e/booking.spec.ts` | A guest opens the seeded Babydoll page, picks a service and the first open time, enters details, requests the booking, and the manage link shows it. |
 | bookings | `e2e/book-manage-cancel.spec.ts` | A guest books on a phone (three steps) and on a laptop (one page), opens the manage link and cancels. |
 | bookings | `e2e/accessibility.spec.ts`, `e2e/phone-a11y.spec.ts` | The storefront and manage page at 375 px: no sideways scroll, 44 px controls, no axe violations, focus moves with each step. |
@@ -156,6 +158,7 @@ in production mode (`next start`) and runs its Playwright suite:
 | salesbus | `apps/pwa/salesbus/e2e/driver-day.spec.ts` | Written but not run by any workflow yet (ADR-0081, step 5). |
 | cap | `e2e/desk-cache.spec.ts` | Desk and sign-in responses are never cached; the desk proxy refuses what is outside its allow-list. |
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |
+| gaa-admin | `e2e/eregister-wis2.signed-in.spec.ts` | An observer keys and approves a SYNOP in the eRegister; the file that reaches the stand-in wis2box drop has the dataset topic, station 78958, the observation hour and the keyed values; the register's send is `sent`. |
 | gms | `e2e/smoke.spec.ts` | The public pages render; missing pages answer 404 from the server. |
 
 Not covered: a booking that takes a deposit. The emailed booking code exists only
@@ -177,6 +180,9 @@ the catcher and none leaves the runner. Staging and production compose files hav
 catcher. Locally: `docker compose -f infra/docker/docker-compose.yml --profile tools up -d mailcatcher`
 (ports 1025 and 1080 there; set `MAILPIT_URL=http://127.0.0.1:1080` for the kit, or run
 `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit` for the defaults).
+`e2e-api.sh serve` also starts the API's worker (`E2E_WORKER=0` leaves it out): booking emails go
+through the outbox, which only the worker drains (every 30 seconds), so a journey that reads one
+from the catcher waits up to that long (`apps/web/bookings/e2e/booking-confirmation-email.spec.ts`).
 
 To run one journey locally, give the API its own database so the seed does not
 touch the one you develop against, then let Playwright start the app:
@@ -196,6 +202,26 @@ runs in the gaa-admin suite, because the leave form and approvals inbox are
 gaa-admin screens. `prepare` seeds its two accounts (`scripts/seed_e2e_hr.py`); the
 suite's setup project signs them in through the API. It needs a placeholder
 `RESEND_API_KEY` for the app's env module, as CI sets.
+
+The eRegister journey needs two more things from the stack, both set up by
+`e2e-api.sh` itself: the separate register database (`barrels_e2e_eregister` on the same
+local server, created and migrated by `prepare`) and `WIS2BOX_INCOMING_DIR`, a
+drop directory that stands in for wis2box. There is no worker or broker in the
+stack, so the journey runs the worker's transfer once (`e2e-api.sh drain-wis2`,
+`apps/api/fastapi/scripts/e2e_wis2.py`) and reads the file from the drop; nothing
+is published to a real wis2box or MQTT broker. `reset-wis2` empties the register
+and the send log so a retry starts clean. These commands refuse any database that
+is not the journeys' own: the application database must be named `grenmet_e2e`
+(`app` only in CI), never the `app` and `eregister` that `pnpm start` creates, and
+the drop must be a real directory you own. Export the same `POSTGRES_*` values in
+the terminal that runs Playwright as in the one that runs the API. Run it with `--project=signed-in`, and
+set `E2E_API_URL` (and `AUTH_API_URL`) when the API is not on :8000.
+
+The CAP publish journey (`apps/web/gaa-admin/e2e/cap-publish.signed-in.spec.ts`)
+also runs in the gaa-admin suite (the CAP desk there). It signs the seeded first
+superuser in through the API (`cap.setup.ts`); `prepare` seeds the `cap` approval
+policy (`scripts/seed_e2e_cap.py`). It needs the same `--project=signed-in` and
+`E2E_API_URL` settings.
 
 `E2E_WEB_SERVER=start` makes Playwright serve the production build instead, as CI
 does; run `pnpm exec turbo run build --filter=@barrelsgd/web-bookings` first. On a

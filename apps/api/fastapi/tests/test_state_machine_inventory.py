@@ -222,7 +222,7 @@ INVENTORY: dict[str, Decision] = {
     "src/rewards/models_gamification.py:Trail.status": _attribute(
         "set from the trail form with the rest of its fields"
     ),
-    "src/rewards/models_social.py:Challenge.status": _switch(
+    "src/rewards_social/models.py:Challenge.status": _switch(
         "a challenge is active or paused by the organisation, either way round"
     ),
     "src/storage/models.py:OrgUpload.status": _table("src/storage/transitions.py"),
@@ -278,7 +278,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/notifications/outbox_handlers.py": "delivery lifecycle (IN_PLACE)",
     "src/organisations/service.py": "organisation status (SWITCH)",
     "src/rewards/service.py": "programme status (SWITCH)",
-    "src/rewards/social.py": "challenge status (SWITCH)",
+    "src/rewards_social/service.py": "challenge status (SWITCH)",
     "src/transport/timetable/service.py": "trip confirmation (ATTRIBUTE)",
     "src/webhooks_out/service.py": "endpoint status (SWITCH)",
     "src/wxproducts/aviation_rules.py": "a parser's position in a message, not stored",

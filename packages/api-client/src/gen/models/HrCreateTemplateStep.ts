@@ -25,6 +25,12 @@ export type HrCreateTemplateStepStatus201 = WorkflowStepTemplatePublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrCreateTemplateStepStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrCreateTemplateStepStatus403 = ApiError;
 
 /**
@@ -51,6 +57,7 @@ export type HrCreateTemplateStepOptions = {
 export type HrCreateTemplateStepResponses = {
   "200": HrCreateTemplateStepStatus200;
   "201": HrCreateTemplateStepStatus201;
+  "401": HrCreateTemplateStepStatus401;
   "403": HrCreateTemplateStepStatus403;
   "404": HrCreateTemplateStepStatus404;
   "422": HrCreateTemplateStepStatus422;

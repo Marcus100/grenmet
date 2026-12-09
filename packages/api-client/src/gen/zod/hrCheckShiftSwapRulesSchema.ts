@@ -15,6 +15,10 @@ export const hrCheckShiftSwapRulesStatus200Schema =
     "Warn-only rule breaches the exchange would introduce, never blocking it."
   );
 
+export const hrCheckShiftSwapRulesStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrCheckShiftSwapRulesStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -32,6 +36,7 @@ export const hrCheckShiftSwapRulesResponseSchema =
   hrCheckShiftSwapRulesStatus200Schema;
 
 export const hrCheckShiftSwapRulesErrorSchema = z.union([
+  hrCheckShiftSwapRulesStatus401Schema,
   hrCheckShiftSwapRulesStatus403Schema,
   hrCheckShiftSwapRulesStatus404Schema,
   hrCheckShiftSwapRulesStatus422Schema,

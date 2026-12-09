@@ -11,6 +11,10 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const hrValidateGridStatus200Schema = rosterGridPreviewSchema;
 
+export const hrValidateGridStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrValidateGridStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -27,6 +31,7 @@ export const hrValidateGridStatus422Schema =
 export const hrValidateGridResponseSchema = hrValidateGridStatus200Schema;
 
 export const hrValidateGridErrorSchema = z.union([
+  hrValidateGridStatus401Schema,
   hrValidateGridStatus403Schema,
   hrValidateGridStatus404Schema,
   hrValidateGridStatus422Schema,

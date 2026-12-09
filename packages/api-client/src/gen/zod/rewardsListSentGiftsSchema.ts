@@ -20,6 +20,10 @@ export const rewardsListSentGiftsStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const rewardsListSentGiftsStatus404Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const rewardsListSentGiftsStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -31,5 +35,6 @@ export const rewardsListSentGiftsResponseSchema =
 export const rewardsListSentGiftsErrorSchema = z.union([
   rewardsListSentGiftsStatus401Schema,
   rewardsListSentGiftsStatus403Schema,
+  rewardsListSentGiftsStatus404Schema,
   rewardsListSentGiftsStatus422Schema,
 ]);

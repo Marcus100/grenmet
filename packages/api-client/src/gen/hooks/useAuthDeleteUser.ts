@@ -14,6 +14,7 @@ import { authDeleteUser } from "../clients/authDeleteUser.js";
 import type {
   AuthDeleteUserOptions,
   AuthDeleteUserStatus200,
+  AuthDeleteUserStatus401,
   AuthDeleteUserStatus403,
   AuthDeleteUserStatus404,
   AuthDeleteUserStatus409,
@@ -32,6 +33,7 @@ export function authDeleteUserMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthDeleteUserStatus200,
     ResponseErrorConfig<
+      | AuthDeleteUserStatus401
       | AuthDeleteUserStatus403
       | AuthDeleteUserStatus404
       | AuthDeleteUserStatus409
@@ -57,6 +59,7 @@ export function useAuthDeleteUser<TContext>(
     mutation?: UseMutationOptions<
       AuthDeleteUserStatus200,
       ResponseErrorConfig<
+        | AuthDeleteUserStatus401
         | AuthDeleteUserStatus403
         | AuthDeleteUserStatus404
         | AuthDeleteUserStatus409
@@ -80,6 +83,7 @@ export function useAuthDeleteUser<TContext>(
   ) as UseMutationOptions<
     AuthDeleteUserStatus200,
     ResponseErrorConfig<
+      | AuthDeleteUserStatus401
       | AuthDeleteUserStatus403
       | AuthDeleteUserStatus404
       | AuthDeleteUserStatus409
@@ -92,6 +96,7 @@ export function useAuthDeleteUser<TContext>(
   return useMutation<
     AuthDeleteUserStatus200,
     ResponseErrorConfig<
+      | AuthDeleteUserStatus401
       | AuthDeleteUserStatus403
       | AuthDeleteUserStatus404
       | AuthDeleteUserStatus409
@@ -109,6 +114,7 @@ export function useAuthDeleteUser<TContext>(
   ) as UseMutationResult<
     AuthDeleteUserStatus200,
     ResponseErrorConfig<
+      | AuthDeleteUserStatus401
       | AuthDeleteUserStatus403
       | AuthDeleteUserStatus404
       | AuthDeleteUserStatus409

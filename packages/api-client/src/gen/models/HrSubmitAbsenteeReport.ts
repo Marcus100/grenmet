@@ -29,6 +29,12 @@ export type HrSubmitAbsenteeReportStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrSubmitAbsenteeReportStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrSubmitAbsenteeReportStatus403 = ApiError;
 
 /**
@@ -55,6 +61,7 @@ export type HrSubmitAbsenteeReportOptions = {
 export type HrSubmitAbsenteeReportResponses = {
   "200": HrSubmitAbsenteeReportStatus200;
   "400": HrSubmitAbsenteeReportStatus400;
+  "401": HrSubmitAbsenteeReportStatus401;
   "403": HrSubmitAbsenteeReportStatus403;
   "404": HrSubmitAbsenteeReportStatus404;
   "422": HrSubmitAbsenteeReportStatus422;

@@ -19,6 +19,9 @@ export const organisationsListRoleBundlesStatus200Schema = z.array(
   roleBundlePublicSchema
 );
 
+export const organisationsListRoleBundlesStatus400Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const organisationsListRoleBundlesStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -37,6 +40,7 @@ export const organisationsListRoleBundlesResponseSchema =
   organisationsListRoleBundlesStatus200Schema;
 
 export const organisationsListRoleBundlesErrorSchema = z.union([
+  organisationsListRoleBundlesStatus400Schema,
   organisationsListRoleBundlesStatus401Schema,
   organisationsListRoleBundlesStatus403Schema,
   organisationsListRoleBundlesStatus404Schema,

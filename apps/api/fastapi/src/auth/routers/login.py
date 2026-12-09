@@ -71,6 +71,7 @@ from src.auth.schemas import (
     StepUpRequest,
     UserPublic,
 )
+from src.auth.session_policy import is_background_request
 from src.auth.utils import generate_password_reset_token
 from src.dependencies import CurrentUser, SessionDep, TokenDep
 from src.email import (
@@ -338,7 +339,7 @@ async def login_session(
     response_model=SessionAccessTokenResponse,
     status_code=status.HTTP_200_OK,
     summary="Exchange a session secret for a short-lived access token",
-    description="Validate a persisted session and mint a fresh access token for server-side API calls.",
+    description="Validate a persisted session and mint a fresh access token for server-side API calls. A session past its absolute lifetime or idle timeout is refused with 401.",
 )
 async def exchange_session_for_access_token(
     request: Request,
@@ -352,6 +353,7 @@ async def exchange_session_for_access_token(
         session_secret=body.session_token,
         user_agent=user_agent,
         ip_address=ip_address,
+        background=is_background_request(request),
     )
     if not exchange:
         raise AuthenticationError(
@@ -412,7 +414,11 @@ async def step_up_session(
     response_model=SessionLoginResponse,
     status_code=status.HTTP_200_OK,
     summary="Rotate a persisted session",
-    description="Rotate a valid session secret and mint a fresh short-lived access token.",
+    description=(
+        "Rotate a valid session secret and mint a fresh short-lived access token. "
+        "A session past its absolute lifetime or idle timeout is revoked and refused "
+        "with 401."
+    ),
 )
 async def refresh_session(
     request: Request,
@@ -438,6 +444,10 @@ async def refresh_session(
         )
 
     user = await service.get_user_by_id(session=session, user_id=db_session.user_id)
+    # #2915: past its absolute lifetime or idle timeout, the session is revoked and
+    # refused with a stable code the web apps turn into "sign in again".
+    if db_session.revoked_at is None:
+        await service.end_session_past_lifetime(session=session, db_session=db_session)
     # ADR-0061: a session its app now refuses (cap passed, or authenticator gone) is
     # revoked here, so the access-token exchange cannot keep minting from it.
     if await service.end_refused_session(

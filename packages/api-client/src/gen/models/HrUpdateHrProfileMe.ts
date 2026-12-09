@@ -14,6 +14,18 @@ export type HrUpdateHrProfileMeStatus200 = UserProfilePublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrUpdateHrProfileMeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type HrUpdateHrProfileMeStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrUpdateHrProfileMeStatus404 = ApiError;
 
 /**
@@ -33,6 +45,8 @@ export type HrUpdateHrProfileMeOptions = {
 
 export type HrUpdateHrProfileMeResponses = {
   "200": HrUpdateHrProfileMeStatus200;
+  "401": HrUpdateHrProfileMeStatus401;
+  "403": HrUpdateHrProfileMeStatus403;
   "404": HrUpdateHrProfileMeStatus404;
   "422": HrUpdateHrProfileMeStatus422;
 };
