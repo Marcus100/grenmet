@@ -3,9 +3,10 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from src.hr.models import Organisation
+from src.baseline import setup_hooks
 from src.organisations import service as organisations_service
 from src.organisations import sites as organisations_sites
+from src.staff.models import Organisation
 
 GAA_ORGANISATION_ID = "gaa"
 GAA_ORGANISATION_NAME = "Grenada Airports Authority"
@@ -22,9 +23,9 @@ def seed_organisation(session: Session) -> None:
         session, organisation_id=GAA_ORGANISATION_ID, name=GAA_ORGANISATION_NAME
     )
     organisations_sites.ensure_default_public_sites_sync(session)
-    from src.hr.payroll.catalogue import seed_gaa_pay_items
-
-    seed_gaa_pay_items(session)
+    # Product defaults (HR pay items) through setup_hooks: baseline imports no product.
+    for seed in setup_hooks.organisation_seeds():
+        seed.sync(session)
 
 
 async def seed_organisation_async(session: AsyncSession) -> None:
@@ -40,6 +41,5 @@ async def seed_organisation_async(session: AsyncSession) -> None:
         code="GAA",
     )
     await organisations_sites.ensure_default_public_sites(session)
-    from src.hr.payroll.catalogue import seed_gaa_pay_items_async
-
-    await seed_gaa_pay_items_async(session)
+    for seed in setup_hooks.organisation_seeds():
+        await seed.async_(session)

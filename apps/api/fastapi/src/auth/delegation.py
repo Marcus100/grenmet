@@ -34,7 +34,7 @@ async def valid_delegated_assignments(
     }
     if not source_ids:
         return assignments
-    from src.hr.models import EmploymentRecord
+    from src.staff.models import EmploymentRecord
     from src.utils.timezones import local_today
 
     now = utc_now()

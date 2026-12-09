@@ -2150,6 +2150,7 @@ async def request_email_code(
         request,
         payload.turnstile_token,
         await public.booking_turnstile_policy(session, profile),
+        session=session,
     )
     if outcome is TurnstileOutcome.REJECTED:
         raise VerificationFailedError
@@ -2573,6 +2574,7 @@ async def request_waitlist_code(
         request,
         payload.turnstile_token,
         await public.booking_turnstile_policy(session, profile),
+        session=session,
     )
     if outcome is TurnstileOutcome.REJECTED:
         raise VerificationFailedError
@@ -2682,6 +2684,7 @@ async def join_public_waitlist(
         request,
         payload.turnstile_token,
         await public.booking_turnstile_policy(session, profile),
+        session=session,
     )
     if outcome is TurnstileOutcome.REJECTED:
         raise VerificationFailedError

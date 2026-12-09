@@ -19,6 +19,7 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import Connection
 
+from src import db_timeouts
 from src.utils import rollback_preflight as preflight
 from src.utils import schema_release
 
@@ -235,9 +236,11 @@ def _run_main(
     """Run ``main()`` against fake databases keyed by database name."""
     urls: list[str] = []
     engines: list[_FakeEngine] = []
+    connect_args_seen: list[dict[str, Any]] = []
 
-    def create_engine(url: Any) -> _FakeEngine:
+    def create_engine(url: Any, *, connect_args: dict[str, Any]) -> _FakeEngine:
         urls.append(url.render_as_string(hide_password=False))
+        connect_args_seen.append(connect_args)
         engine = _FakeEngine(_FakeConnection(databases[url.database]))
         engines.append(engine)
         return engine
@@ -248,6 +251,9 @@ def _run_main(
         patch.object(preflight, "create_engine", create_engine),
     ):
         code = preflight.main()
+    # Every probe connection is named and bounded as a "script" role connection.
+    expected = db_timeouts.sync_connect_args("script")
+    assert connect_args_seen == [expected] * len(urls)
     return code, urls, engines
 
 

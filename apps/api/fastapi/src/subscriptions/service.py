@@ -23,9 +23,9 @@ from src.email_config import email_settings
 from src.exceptions import AppValidationError
 from src.notifications import service as notification_service
 from src.organisations import sites
+from src.redis_config import redis_config
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
-from src.worker.config import worker_settings
 
 from . import app_waitlist, transitions
 from .config import subscriptions_settings
@@ -555,7 +555,7 @@ async def erase_for_deleted_account(session: AsyncSession, *, email: str) -> int
 # sends a confirmation mail, so the cap is low (#2495).
 APP_NOTICE_EMAIL_LIMIT_PER_HOUR = 3
 APP_NOTICE_EMAIL_LIMIT = LoginLockout(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     max_attempts=APP_NOTICE_EMAIL_LIMIT_PER_HOUR,
     lockout_seconds=3600,
     window_seconds=3600,

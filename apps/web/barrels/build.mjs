@@ -236,7 +236,7 @@ const catalogue = JSON.parse(
 catalogue.services = catalogue.services.filter(
   (service) => service.id === "barrels"
 );
-for (const module of ["analytics-policy", "google-analytics"]) {
+for (const module of ["analytics-policy", "consent", "google-analytics"]) {
   const source = readFileSync(new URL(`${module}.ts`, library), "utf8").replace(
     'import catalogue from "./service-catalogue.json";',
     `const catalogue = ${JSON.stringify(catalogue)};`

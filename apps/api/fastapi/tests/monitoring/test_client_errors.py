@@ -4,6 +4,7 @@ No cookie, no echo of the input, and nothing reaches Sentry except the five tags
 the app sends (app, area, error_class, digest, release).
 """
 
+import json
 import logging
 import os
 import uuid
@@ -18,9 +19,9 @@ import pytest
 from src.monitoring import forward_budget, service
 from src.monitoring.config import monitoring_settings
 from src.rate_limit import limiter
+from src.redis_config import redis_config
 from src.telemetry import scrub_sentry_event
 from src.utils.datetime import utc_now
-from src.worker.config import worker_settings
 
 ENDPOINT = "/api/v1/monitoring/public/client-errors"
 DIGEST = "9f2c4a7b1e0d"
@@ -247,6 +248,30 @@ async def test_rejects_a_timestamp_in_the_future(
 
 
 @pytest.mark.asyncio
+async def test_the_largest_legitimate_report_fits_far_under_the_cap(
+    async_client: httpx.AsyncClient, sentry: list[Any]
+) -> None:
+    # Every field at its maximum length: the edge limit (4096) and this cap (2048)
+    # must both stay well above it (#2231).
+    report = _report(
+        area="a" * 40,
+        error_class="E" * 64,
+        digest="f" * 64,
+        release="r" * 32,
+        count=50,
+    )
+    body = json.dumps(report, separators=(",", ":"))
+    assert len(body) < service.CLIENT_ERROR_MAX_BYTES // 2
+
+    response = await async_client.post(
+        ENDPOINT, content=body, headers={"content-type": "application/json"}
+    )
+
+    assert response.status_code == 204
+    assert len(sentry) == 1
+
+
+@pytest.mark.asyncio
 async def test_refuses_a_body_over_the_size_cap_before_parsing(
     async_client: httpx.AsyncClient, sentry: list[Any]
 ) -> None:
@@ -358,7 +383,7 @@ async def test_unreachable_redis_forwards_nothing(
 ) -> None:
     monkeypatch.setattr(forward_budget, "admit", _REAL_ADMIT)
     monkeypatch.setattr(forward_budget, "_client", None)
-    monkeypatch.setattr(worker_settings, "REDIS_URL", "redis://127.0.0.1:1/0")
+    monkeypatch.setattr(redis_config, "REDIS_URL", "redis://127.0.0.1:1/0")
 
     response = await async_client.post(ENDPOINT, json=_report())
 
@@ -374,7 +399,7 @@ async def test_no_shared_counter_configured_forwards_nothing(
 ) -> None:
     monkeypatch.setattr(forward_budget, "admit", _REAL_ADMIT)
     monkeypatch.setattr(forward_budget, "_client", None)
-    monkeypatch.setattr(worker_settings, "REDIS_URL", None)
+    monkeypatch.setattr(redis_config, "REDIS_URL", None)
 
     response = await async_client.post(ENDPOINT, json=_report())
 
@@ -390,7 +415,7 @@ async def test_the_hourly_count_is_shared_and_stops_at_the_cap(
     if not url:
         pytest.skip("needs a Redis server (REDIS_URL)")
     monkeypatch.setattr(forward_budget, "_client", None)
-    monkeypatch.setattr(worker_settings, "REDIS_URL", url)
+    monkeypatch.setattr(redis_config, "REDIS_URL", url)
     monkeypatch.setattr(monitoring_settings, "CLIENT_ERROR_FORWARD_PER_HOUR", 2)
     # A test-only hour far from now, so no real counter is touched.
     hour = datetime(2090, 1, 1, 0, tzinfo=UTC) + timedelta(

@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { Title } from "./Title.js";
+
 /**
  * @description The signed-in person's own profile fields, for the account app's checklist.
  * @type object
@@ -13,4 +15,6 @@ export type AccountProfilePublic = {
   last_name: string;
   name_is_placeholder: boolean;
   phone?: string | null;
+  title?: Title | null;
+  middle_name?: string | null;
 };

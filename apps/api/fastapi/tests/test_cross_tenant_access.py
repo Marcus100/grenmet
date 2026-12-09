@@ -90,9 +90,9 @@ from tests.factories import (
 from tests.factories import make_user as make_db_user
 from tests.hr import payroll_setup
 from tests.organisations.support import headers_for, make_org
-from tests.printix import org_support as printix_support
-from tests.printix.support import make_event, make_pairing, make_ticket
 from tests.profile_images.test_profile_images import FakeStore, _jpeg
+from tests.ticketing import org_support as ticketing_support
+from tests.ticketing.support import make_event, make_pairing, make_ticket
 
 events_db = events_conftest.events_db
 
@@ -107,7 +107,7 @@ APPS = (
     "rewards",
     "events",
     "webhooks",
-    "printix",
+    "ticketing",
     "opslog",
     "incidents",
     "safety",
@@ -130,7 +130,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "cases": _tables("cases"),
     "incidents": _tables("incidents"),
     "opslog": _tables("opslog"),
-    "printix": _tables("printix"),
+    "ticketing": _tables("printix"),
     "profile-images": (Base.metadata.tables[UserImage.__tablename__],),
 }
 
@@ -871,10 +871,10 @@ async def printix_event(w: World) -> Params:
     for tenant in (w.a, w.b):
         organisation = await w.db.get(PlatformOrganisation, tenant.org_id)
         assert organisation is not None
-        organiser = await printix_support._organiser(
-            w.db, organisation, "printix-organiser"
+        organiser = await ticketing_support._organiser(
+            w.db, organisation, "ticketing-organiser"
         )
-        tenant.app_headers = await printix_support._sign_in(w.db, organiser)
+        tenant.app_headers = await ticketing_support._sign_in(w.db, organiser)
     event = await make_event(w.db, name="Matrix gala")
     event.organisation_id = w.a.org_id
     await w.db.commit()
@@ -1114,7 +1114,7 @@ WE = "/webhooks-out/org/endpoints/{endpoint_id}"
 CP = "/commerce/org/products/{product_id}"
 SR = "/commerce/org/salesbus/runs/{run_id}"
 CS = "/commerce/org/sales/{sale_id}"
-PE = "/printix/org/events/{event_id}"
+PE = "/ticketing/org/events/{event_id}"
 IN = "/incidents/org/incidents/{incident_id}"
 OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
@@ -1392,18 +1392,18 @@ CASES: list[Case] = [
     ),
     Case(
         "POST",
-        "/printix/org/pairings/{pairing_id}/revoke",
+        "/ticketing/org/pairings/{pairing_id}/revoke",
         printix_event,
         auth="app-org",
     ),
     Case(
         "POST",
-        "/printix/org/tickets/{ticket_id}/unvoid",
+        "/ticketing/org/tickets/{ticket_id}/unvoid",
         printix_void_ticket,
         auth="app-org",
     ),
     Case(
-        "POST", "/printix/org/tickets/{ticket_id}/void", printix_event, auth="app-org"
+        "POST", "/ticketing/org/tickets/{ticket_id}/void", printix_event, auth="app-org"
     ),
     # profile_images
     Case("GET", "/profile-images/org/{user_id}", profile_photo, control_status=307),
@@ -1579,7 +1579,8 @@ def _api_paths() -> set[tuple[str, str]]:
         path = context.path_format
         if not isinstance(context.original_route, APIRoute) or path is None:
             continue
-        if not path.startswith(f"{API}/"):
+        if not path.startswith(f"{API}/") or path.startswith(f"{API}/printix/"):
+            # Hidden /printix aliases share their live route's handler (#2851).
             continue
         found.update(
             (method, path.removeprefix(API))

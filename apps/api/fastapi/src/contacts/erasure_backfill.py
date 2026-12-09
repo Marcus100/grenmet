@@ -41,14 +41,22 @@ request, and the log lines above are its record.
 """
 
 import logging
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import ColumnElement, exists, func, literal, or_, select, tuple_, union
+from sqlalchemy import (
+    ColumnElement,
+    exists,
+    false,
+    func,
+    literal,
+    or_,
+    select,
+    tuple_,
+    union,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.bookings.models import Booking, BookingEvent, Customer
-from src.events.models import Order
 from src.notifications.address_log import clear_contact_mail
 from src.notifications.models import OutboundEmail
 from src.notifications.outbox_handlers import EMAIL_SEND
@@ -75,12 +83,9 @@ class BackfillResult:
 
     #: Erased contacts whose copies were cleared.
     contacts: int = 0
-    #: ``bookings.booking`` rows holding a booked name, notes or a cancel reason.
-    booking_rows: int = 0
-    #: ``bookings.booking_event`` rows holding a note.
-    booking_event_rows: int = 0
-    #: ``events.orders`` walk-in rows holding a name or phone.
-    order_rows: int = 0
+    #: Rows that held a copy, per registered ``references.CopyCheck`` (Bookings:
+    #: ``booking_rows``, ``booking_event_rows``; Events: ``order_rows``).
+    copy_rows: dict[str, int] = field(default_factory=dict)
     #: Erased (organisation, address) matches whose mail was purged.
     mail_addresses: int = 0
     #: Queued mail rows deleted plus sent rows redacted.
@@ -90,61 +95,35 @@ class BackfillResult:
     contacts_remaining: int = 0
 
     def as_dict(self) -> dict[str, int]:
-        return asdict(self)
-
-
-def _booking_copy() -> ColumnElement[bool]:
-    return or_(
-        Booking.booked_name.is_not(None),
-        Booking.notes.is_not(None),
-        Booking.cancel_reason.is_not(None),
-    )
-
-
-def _event_copy() -> ColumnElement[bool]:
-    return BookingEvent.note.is_not(None)
-
-
-def _order_copy() -> ColumnElement[bool]:
-    return or_(Order.buyer_name.is_not(None), Order.buyer_phone.is_not(None))
+        """Flat counts for the log: every registered copy check, zero when untouched."""
+        copies = {
+            check.name: self.copy_rows.get(check.name, 0)
+            for check in references.copy_checks()
+        }
+        return {
+            "contacts": self.contacts,
+            **copies,
+            "mail_addresses": self.mail_addresses,
+            "mail_rows": self.mail_rows,
+            "contacts_remaining": self.contacts_remaining,
+        }
 
 
 def _holds_copy() -> ColumnElement[bool]:
     """SQL, on an ``org.contact`` row: a copy of its details is still stored somewhere
-    the erase hooks reach. Keep this in step with the hooks it selects for."""
-    return or_(
-        exists().where(
-            Customer.contact_id == Contact.id,
-            Booking.customer_id == Customer.id,
-            _booking_copy(),
-        ),
-        exists().where(
-            Customer.contact_id == Contact.id,
-            Booking.customer_id == Customer.id,
-            BookingEvent.booking_id == Booking.id,
-            _event_copy(),
-        ),
-        exists().where(Order.contact_id == Contact.id, _order_copy()),
-    )
+    the erase hooks reach (the registered copy checks)."""
+    checks = references.copy_checks()
+    if not checks:
+        return false()
+    return or_(*(check.holds(Contact.id.expression) for check in checks))
 
 
-async def _copy_counts(session: AsyncSession, ids: list[str]) -> tuple[int, int, int]:
-    """Rows per table that hold a copy for these contacts, counted before the hooks run."""
-    bookings = await session.scalar(
-        select(func.count(Booking.id))
-        .join(Customer, Customer.id == Booking.customer_id)
-        .where(Customer.contact_id.in_(ids), _booking_copy())
-    )
-    events = await session.scalar(
-        select(func.count(BookingEvent.id))
-        .join(Booking, Booking.id == BookingEvent.booking_id)
-        .join(Customer, Customer.id == Booking.customer_id)
-        .where(Customer.contact_id.in_(ids), _event_copy())
-    )
-    orders = await session.scalar(
-        select(func.count(Order.id)).where(Order.contact_id.in_(ids), _order_copy())
-    )
-    return int(bookings or 0), int(events or 0), int(orders or 0)
+async def _copy_counts(session: AsyncSession, ids: list[str]) -> dict[str, int]:
+    """Rows per copy check that hold a copy for these contacts, counted before the hooks run."""
+    return {
+        check.name: await check.count(session, ids)
+        for check in references.copy_checks()
+    }
 
 
 async def _clear_contact_batch(
@@ -162,7 +141,7 @@ async def _clear_contact_batch(
     )
     if not ids:
         return False
-    booking_rows, event_rows, order_rows = await _copy_counts(session, ids)
+    counts = await _copy_counts(session, ids)
     for contact_id in ids:
         await references.erase_all(session, contact_id=contact_id)
     leftover = list(
@@ -177,9 +156,8 @@ async def _clear_contact_batch(
         )
     await session.commit()
     result.contacts += len(ids)
-    result.booking_rows += booking_rows
-    result.booking_event_rows += event_rows
-    result.order_rows += order_rows
+    for name, rows in counts.items():
+        result.copy_rows[name] = result.copy_rows.get(name, 0) + rows
     return True
 
 
@@ -257,7 +235,13 @@ async def backfill_erased_copies(
 ) -> BackfillResult:
     """Apply erasure's clearing rules to every erased contact still holding a copy, then
     purge the mail of erased addresses. Commits per batch; a rerun changes nothing it
-    has already done. Raises ``ErasureBackfillError`` if a batch's hooks leave a copy."""
+    has already done. Raises ``ErasureBackfillError`` if a batch's hooks leave a copy,
+    or if no copy check is registered: the product models were not imported (callers
+    import ``src.database`` first), so the job would find nothing and report success."""
+    if not references.copy_checks():
+        raise ErasureBackfillError(
+            "no copy check is registered: import src.database before running the backfill"
+        )
     result = BackfillResult()
     while await _clear_contact_batch(session, batch_size=batch_size, result=result):
         pass

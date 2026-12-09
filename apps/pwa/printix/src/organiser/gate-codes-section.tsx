@@ -1,7 +1,7 @@
 import type {
-  PrintixOrganiserOrganisation,
-  PrintixPairingCreated,
-  PrintixPairingPublic,
+  TicketingOrganiserOrganisation,
+  TicketingPairingCreated,
+  TicketingPairingPublic,
 } from "@barrelsgd/api-client";
 import {
   type FormEvent,
@@ -31,7 +31,7 @@ import {
 
 /** Whether a gate code still admits people: not cancelled, not past its expiry. */
 export function codeState(
-  code: PrintixPairingPublic,
+  code: TicketingPairingPublic,
   now: Date
 ): "active" | "cancelled" | "expired" {
   if (code.revoked_at !== null) {
@@ -44,7 +44,7 @@ export function codeState(
 
 /** The words for a code's state. A closed event ends every code that was not cancelled. */
 export function codeLabel(
-  code: PrintixPairingPublic,
+  code: TicketingPairingPublic,
   now: Date,
   closed: boolean
 ): string {
@@ -64,7 +64,7 @@ export const MAYBE_MADE_SENTENCE =
 
 type ListState =
   | { readonly kind: "loading" }
-  | { readonly kind: "list"; readonly codes: PrintixPairingPublic[] }
+  | { readonly kind: "list"; readonly codes: TicketingPairingPublic[] }
   | { readonly kind: "problem"; readonly problem: Problem };
 
 interface GateCodesSectionProps {
@@ -73,7 +73,7 @@ interface GateCodesSectionProps {
   readonly onAnnounce: (text: string) => void;
   /** Called after a change, so the event's counts are read again. */
   readonly onChanged: () => void;
-  readonly organisation: PrintixOrganiserOrganisation;
+  readonly organisation: TicketingOrganiserOrganisation;
   readonly session: OrganiserSession;
 }
 
@@ -124,7 +124,7 @@ export function GateCodesSection({
   // Stable, so the panel's countdown is not restarted by parent re-renders.
   const hidePanel = useCallback(() => setPanel(null), []);
 
-  function showCode(created: PrintixPairingCreated) {
+  function showCode(created: TicketingPairingCreated) {
     setPanel({
       gate: created.gate,
       expiresLabel: formatMoment(created.expires_at),
@@ -136,7 +136,7 @@ export function GateCodesSection({
     onAnnounce(`Gate code made for ${created.gate}. It is shown once.`);
   }
 
-  async function cancel(code: PrintixPairingPublic) {
+  async function cancel(code: TicketingPairingPublic) {
     setBusy(true);
     setProblem(null);
     const outcome = await cancelGateCode(session, organisation.id, code.id);
@@ -253,7 +253,7 @@ export function GateCodesSection({
 interface GateCodeRowProps {
   readonly busy: boolean;
   readonly closed: boolean;
-  readonly code: PrintixPairingPublic;
+  readonly code: TicketingPairingPublic;
   readonly confirming: boolean;
   readonly now: Date;
   readonly onAsk: () => void;
@@ -355,7 +355,7 @@ function GateCodeForm({
   readonly organisationId: string;
   readonly eventId: string;
   readonly canAllowTyped: boolean;
-  readonly onCreated: (created: PrintixPairingCreated) => void;
+  readonly onCreated: (created: TicketingPairingCreated) => void;
   readonly onCancel: () => void;
 }) {
   const [gate, setGate] = useState("");

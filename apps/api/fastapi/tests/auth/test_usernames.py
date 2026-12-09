@@ -585,7 +585,7 @@ async def test_new_sign_ups_get_a_name_that_follows_the_rules(
         "gmssupport",
         "supportdesk",
         "babydoll.beauty",
-        "printixsupport",
+        "ticketingsupport",
         "mel.gaa",
         "wipay.help",
         "cms",

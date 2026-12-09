@@ -28,7 +28,7 @@ from pathlib import Path
 
 API_SOURCE = Path("apps/api/fastapi/src")
 RENDER_ENV = Path("scripts/production/render-env.py")
-STARTUP_SECRETS = Path("startup_secrets.py")
+STARTUP_SECRETS = Path("auth/startup_secrets.py")
 REQUIRED_MESSAGE = re.compile(r"^([A-Z][A-Z0-9_]+) is required\b")
 ALIAS_KEYWORDS = {"alias", "validation_alias"}
 
@@ -235,7 +235,7 @@ def _startup_required(trees: dict[Path, ast.Module]) -> set[str]:
 
     Three sources: ``REQUIRED_SSO_CLIENT_SECRETS``, each literal
     ``_validate_secret_strength("NAME", ...)`` call, and the ``"NAME is required"``
-    messages of ``src/startup_secrets.py`` (only there: the migration scripts
+    messages of ``src/auth/startup_secrets.py`` (only there: the migration scripts
     raise the same words for a missing database URL, which is not a start check).
     """
     names: set[str] = set()

@@ -6,7 +6,8 @@ wrong, because a deleted photograph cannot be recovered, so:
 
 * A file is taken only when it is a ``booking-*`` upload, older than ``MIN_AGE``
   (both its creation and its completion), and no row in any reference column points
-  at it. ``reference_columns`` lists every such column in the schema. Each is checked
+  at it. ``reference_columns`` collects every such column in the schema from the
+  module manifests (``Domain.upload_references``). Each is checked
   whatever the file's purpose, so a future feature that reuses an upload is covered.
   ``tests/storage/test_upload_sweep.py`` fails when a new upload-id column is added
   without being listed here.
@@ -28,6 +29,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import cache
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
@@ -35,10 +37,7 @@ from sqlalchemy import ColumnElement, and_, delete, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
-from src.bookings.models import BookingProfile, GalleryPhoto
-from src.events.models import Listing, Organiser
-from src.incidents.models import IncidentAttachment
-from src.opslog.models import OpsLogAttachment
+from src.domains import upload_reference_columns
 from src.storage import service as storage
 from src.storage.models import OrgUpload
 from src.utils.datetime import utc_now
@@ -62,25 +61,29 @@ class SweepResult:
     objects_failed: int = 0
 
 
+@cache
 def reference_columns() -> tuple[InstrumentedAttribute[Any], ...]:
-    """Every column that stores an upload id.
+    """Every column that stores an upload id: each module's manifest lists its
+    own (``Domain.upload_references``), so storage imports no product.
 
     **A missing column means permanent deletion.** The sweep deletes any old booking
     upload no listed column points at, so a new column that stores an upload id but
-    is not listed here gets its files deleted from storage within a day, with no way
-    back. Name such columns ``*_file_id`` and add them here. The guard tests in
+    is not in its module's manifest gets its files deleted from storage within a
+    day, with no way back. Name such columns ``*_file_id`` and add them to
+    ``upload_references`` in ``src/<module>/register.py``. The guard tests in
     ``tests/storage/test_upload_sweep.py`` fail on an unlisted ``*file_id`` column and
     on any UUID column with a file-like name (upload, image, photo, logo, cover,
-    attachment, document, ...) that is neither listed nor declared not-an-upload."""
-    return (
-        BookingProfile.logo_file_id,
-        BookingProfile.cover_file_id,
-        GalleryPhoto.file_id,
-        Organiser.logo_file_id,
-        Listing.image_file_id,
-        IncidentAttachment.file_id,
-        OpsLogAttachment.file_id,
-    )
+    attachment, document, ...) that is neither listed nor declared not-an-upload.
+
+    An empty list would make every old booking upload unreferenced, so it raises
+    instead: the sweep then deletes nothing."""
+    columns = upload_reference_columns()
+    if not columns:
+        raise RuntimeError(
+            "no module declares upload_references; refusing to treat every upload "
+            "as unreferenced"
+        )
+    return columns
 
 
 def unreferenced() -> ColumnElement[bool]:

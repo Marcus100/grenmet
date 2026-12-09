@@ -44,6 +44,7 @@ async def test_unenrolled_superuser_is_refused_with_code(async_client, db_async)
     assert f"({CODE})" in detail
 
 
+@pytest.mark.usefixtures("reusable_authenticator_codes")
 async def test_enrolment_stays_reachable_and_then_privileged_route_works(
     async_client, db_async
 ):

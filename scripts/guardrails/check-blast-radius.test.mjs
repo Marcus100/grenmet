@@ -390,6 +390,69 @@ const PDF_SCHEMA = (headers, extra = {}) => ({
   },
 });
 
+test("a route move that only reorders paths needs no client regeneration", (t) => {
+  // #2989: the path moves to another module's router; the parsed document is
+  // unchanged, only its key order differs.
+  const moved = "apps/api/fastapi/src/events/router.py";
+  const openapi = "apps/api/fastapi/openapi.json";
+  const before = spec({
+    "/api/v1/rewards/me": { get: op("getRewards") },
+    "/api/v1/rewards/me/tickets": { get: op("listTickets") },
+  });
+  const after = spec({
+    "/api/v1/rewards/me/tickets": { get: op("listTickets") },
+    "/api/v1/rewards/me": { get: op("getRewards") },
+  });
+  const { base, repository } = createRepository(t, {
+    [openapi]: before,
+    [ROUTE_FILE]: "old\n",
+    "docs/api/contracts.md": "# API contracts\n",
+  });
+  write(repository, ROUTE_FILE, "new\n");
+  write(repository, moved, "new\n");
+  write(repository, openapi, after);
+  git(repository, "add", "-A");
+  const staged = check(repository, ["--staged"]);
+  assert.equal(staged.status, 0, staged.stderr);
+  const head = commit(repository);
+  const committed = check(repository, ["--base", base, "--head", head]);
+  assert.equal(committed.status, 0, committed.stderr);
+});
+
+test("a reorder cannot hide a changed value or a reordered array", (t) => {
+  const openapi = "apps/api/fastapi/openapi.json";
+  const before = spec({
+    "/api/v1/rewards/me": { get: op("getRewards") },
+    "/api/v1/rewards/me/tickets": { get: op("listTickets") },
+  });
+  for (const after of [
+    spec({
+      "/api/v1/rewards/me/tickets": { get: op("listTicketsRenamed") },
+      "/api/v1/rewards/me": { get: op("getRewards") },
+    }),
+    spec({
+      "/api/v1/rewards/me/tickets": {
+        get: op("listTickets", { security: [{ cookie: [] }, { bearer: [] }] }),
+      },
+      "/api/v1/rewards/me": {
+        get: op("getRewards", { security: [{ bearer: [] }, { cookie: [] }] }),
+      },
+    }),
+  ]) {
+    const { repository } = createRepository(t, {
+      [openapi]: before,
+      [ROUTE_FILE]: "old\n",
+      "docs/api/contracts.md": "# API contracts\n",
+    });
+    write(repository, ROUTE_FILE, "new\n");
+    write(repository, openapi, after);
+    git(repository, "add", "-A");
+    const result = check(repository, ["--staged"]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr + result.stdout, /packages\/api-client\/src\/gen\//u);
+  }
+});
+
 test("response header documentation needs no client regeneration", (t) => {
   const router = "apps/api/fastapi/src/hr/router.py";
   const openapi = "apps/api/fastapi/openapi.json";

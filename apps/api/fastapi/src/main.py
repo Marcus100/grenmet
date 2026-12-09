@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Any, cast
 
 import sentry_sdk
-from fastapi import APIRouter, FastAPI
+from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, Response
@@ -16,7 +16,7 @@ from fastapi.routing import APIRoute
 from scalar_fastapi import get_scalar_api_reference
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
@@ -24,81 +24,27 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from src import database as main_database
 from src import idempotency, operational_metrics, rls, turnstile
-from src.almanac.router import router as almanac_router
-from src.audit.router import router as audit_router
 from src.auth import app_service, devices, modern_service
-from src.auth.app_router import account_router as account_apps_router
-from src.auth.app_router import router as app_auth_router
-from src.auth.browser import router as browser_auth_router
 from src.auth.config import auth_settings
 from src.auth.lockout import rate_limit_store_warning
-from src.auth.modern import router as modern_auth_router
-from src.auth.onboarding_router import router as onboarding_router
-from src.auth.routers.admin import router as auth_admin_router
-from src.auth.routers.login import router as login_router
-from src.auth.routers.permissions import router as permissions_router
-from src.auth.routers.role_assignments import router as role_assignments_router
-from src.auth.routers.roles import router as roles_router
-from src.auth.routers.twofa import router as twofa_router
-from src.auth.routers.users import router as users_router
-from src.baseline.governance_router import router as governance_router
-from src.baseline.router import router as staff_setup_router
-from src.billing.invoice_router import router as billing_invoice_router
-from src.billing.router import router as billing_router
-from src.bookings.router import router as bookings_router
-from src.bookings.settings import router as bookings_settings_router
-from src.cap.router import public_router as cap_public_router
-from src.cap.router import router as cap_router
+from src.auth.startup_secrets import check_api_secrets
 from src.config import settings
-from src.contact.router import router as contact_router
-from src.content_distribution.router import router as content_distribution_router
-from src.domain_manifest import Mount, resolve_router
+from src.domain_manifest import resolve_router
 from src.domains import ordered_mounts
-from src.environmental.router import router as environmental_router
 from src.eregister import database as eregister_database
 from src.eregister.iwxxm import preload_schema_in_background
-from src.eregister.router import router as eregister_router
-from src.events.moderation_router import router as events_moderation_router
-from src.events.org_router import router as events_org_router
-from src.events.router import router as events_router
-from src.events.staff_router import router as events_staff_router
 from src.exceptions import (
     AppException,
     app_exception_handler,
     integrity_error_handler,
+    query_timeout_handler,
     request_validation_exception_handler,
 )
-from src.feature_flags.router import router as feature_flags_router
-from src.feedback.router import router as feedback_router
-from src.hr.absentee.router import router as hr_absentee_router
-from src.hr.attendance.clock_router import router as hr_clock_router
-from src.hr.attendance.router import router as hr_attendance_router
-from src.hr.attendance.terminal_router import router as hr_terminal_router
-from src.hr.calendar.router import router as hr_calendar_router
-from src.hr.dailystatus.router import router as hr_dailystatus_router
-from src.hr.dashboard.router import router as hr_dashboard_router
-from src.hr.documents.router import router as hr_documents_router
-from src.hr.exchange.router import router as hr_exchange_router
-from src.hr.leave.router import router as hr_leave_router
-from src.hr.parking.router import router as hr_parking_router
-from src.hr.payroll.router import router as hr_payroll_router
-from src.hr.roster.router import router as hr_roster_router
-from src.hr.routers.profile import router as hr_profile_router
-from src.hr.signatures.router import router as hr_signatures_router
-from src.hr.timesheet.router import router as hr_timesheet_router
-from src.hr.training.router import router as hr_training_router
-from src.hr.workflow.router import router as hr_workflow_router
 from src.janitorial import database as janitorial_database
-from src.janitorial.router import router as janitorial_router
 from src.logging_config import configure_logging
 from src.models import ValidationErrorResponse
-from src.models_guidance.router import router as models_guidance_router
 from src.monitoring.schemas import ClientErrorReport
-from src.notifications.router import router as notifications_router
 from src.organisations.dependencies import ORGANISATION_HEADER
-from src.organisations.router import router as organisations_router
-from src.payments.router import router as payments_router
-from src.push.router import router as push_router
 from src.rate_limit import DefaultRateLimitMiddleware, limiter, report_missing_store
 from src.request_context import (
     REQUEST_ID_HEADER,
@@ -106,24 +52,10 @@ from src.request_context import (
     reset_request_id,
     resolve_request_id,
 )
-from src.rewards.router import router as rewards_router
-from src.startup_secrets import check_api_secrets
-from src.storage.router import router as weather_images_router
-from src.storage.uploads_router import router as uploads_router
-from src.stores.router import router as stores_router
-from src.subscriptions.router import router as subscriptions_router
 from src.telemetry import sentry_options
 from src.transport import database as transport_database
-from src.transport.router import router as transport_router
-from src.utils.router import router as utils_router
-from src.webhooks.router import router as webhooks_router
 from src.wxproducts import database as wxproducts_database
-from src.wxproducts.router import router as wxproducts_router
 from src.wxwatch import database as wxwatch_database
-from src.wxwatch.ingestion import router as wxwatch_ingestion_router
-from src.wxwatch.nhc_router import router as nhc_router
-from src.wxwatch.public_router import router as wxwatch_public_router
-from src.wxwatch.router import router as wxwatch_router
 
 configure_logging()
 # Outside local, refuse to start with a missing or weak secret (#2369).
@@ -144,8 +76,8 @@ def _operation_domain(route: APIRoute) -> str:
     if "/auth/" in path:
         return "auth"
     for domain in (
-        # Before "events": Printix admin paths name an event, and must not read as Barrels Events.
-        "printix",
+        # Before "events": ticketing admin paths name an event, and must not read as Barrels Events.
+        "ticketing",
         "hr",
         "wxwatch",
         "wxproducts",
@@ -204,19 +136,19 @@ OPENAPI_TAGS = [
         "description": "Operations log: named logbooks, categories, time-stamped entries and comments for an organisation (opslog entitlement, organisation-bound keys).",
     },
     {
-        "name": "printix-me",
+        "name": "ticketing-me",
         "description": "Printix self service: the organisations the signed-in organiser may run Printix for (printix app session).",
     },
     {
-        "name": "printix-org",
+        "name": "ticketing-org",
         "description": "Printix organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session).",
     },
     {
-        "name": "printix-admin",
+        "name": "ticketing-admin",
         "description": "Printix ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in).",
     },
     {
-        "name": "printix-scanner",
+        "name": "ticketing-scanner",
         "description": "Printix gate scanner: admit a scanned ticket and read the live count, authenticated by a gate pairing secret.",
     },
     {"name": "audit", "description": "Record change history."},
@@ -583,7 +515,9 @@ def cors_options(origins: list[str]) -> dict[str, Any]:
             ORGANISATION_HEADER,
             idempotency.HEADER_NAME,
         ],
-        "expose_headers": [REQUEST_ID_HEADER],
+        # Response headers a browser caller may read: the request ID, and the
+        # back-off on a 429 so the phone apps wait as long as the API asks.
+        "expose_headers": [REQUEST_ID_HEADER, "Retry-After"],
     }
 
 
@@ -593,91 +527,9 @@ if settings.all_cors_origins:
 app.add_middleware(RequestLoggingMiddleware)
 
 
-def _legacy(key: str, router: APIRouter, *, versioned: bool = True) -> Mount:
-    return Mount(key, router, versioned)
-
-
-# Routers not yet moved to a domain manifest (ADR-0031), by MOUNT_ORDER key.
-_LEGACY_MOUNTS: dict[str, Mount] = {
-    mount.key: mount
-    for mount in (
-        _legacy("auth.login", login_router),
-        _legacy("auth.users", users_router),
-        _legacy("auth.twofa", twofa_router),
-        _legacy("auth.roles", roles_router),
-        _legacy("auth.permissions", permissions_router),
-        _legacy("auth.role_assignments", role_assignments_router),
-        _legacy("auth.admin", auth_admin_router),
-        _legacy("billing.billing", billing_router),
-        _legacy("billing.invoices", billing_invoice_router),
-        _legacy("rewards.rewards", rewards_router),
-        _legacy("payments.payments", payments_router),
-        _legacy("bookings.bookings", bookings_router),
-        _legacy("bookings.settings", bookings_settings_router),
-        _legacy("hr.profile", hr_profile_router),
-        _legacy("hr.workflow", hr_workflow_router),
-        _legacy("hr.roster", hr_roster_router),
-        _legacy("hr.calendar", hr_calendar_router),
-        _legacy("hr.timesheet", hr_timesheet_router),
-        _legacy("hr.clock", hr_clock_router),
-        _legacy("hr.attendance", hr_attendance_router),
-        _legacy("hr.terminal", hr_terminal_router),
-        _legacy("hr.payroll", hr_payroll_router),
-        _legacy("hr.training", hr_training_router),
-        _legacy("hr.signatures", hr_signatures_router),
-        _legacy("hr.leave", hr_leave_router),
-        _legacy("hr.absentee", hr_absentee_router),
-        _legacy("hr.exchange", hr_exchange_router),
-        _legacy("hr.dailystatus", hr_dailystatus_router),
-        _legacy("hr.parking", hr_parking_router),
-        _legacy("hr.documents", hr_documents_router),
-        _legacy("audit.audit", audit_router),
-        _legacy("stores.stores", stores_router),
-        _legacy("notifications.notifications", notifications_router),
-        _legacy("organisations.organisations", organisations_router),
-        _legacy("feature_flags.feature_flags", feature_flags_router),
-        _legacy("cap.cap", cap_router),
-        _legacy("cap.public", cap_public_router, versioned=False),
-        _legacy("utils.utils", utils_router),
-        _legacy("storage.weather_images", weather_images_router),
-        _legacy("storage.uploads", uploads_router),
-        _legacy("webhooks.webhooks", webhooks_router),
-        _legacy("subscriptions.subscriptions", subscriptions_router),
-        _legacy("push.push", push_router),
-        _legacy("contact.contact", contact_router),
-        _legacy("feedback.feedback", feedback_router),
-        _legacy(
-            "content_distribution.content_distribution", content_distribution_router
-        ),
-        _legacy("environmental.environmental", environmental_router),
-        _legacy("almanac.almanac", almanac_router),
-        _legacy("models_guidance.models_guidance", models_guidance_router),
-        _legacy("wxproducts.wxproducts", wxproducts_router),
-        _legacy("eregister.eregister", eregister_router),
-        _legacy("wxwatch.wxwatch", wxwatch_router),
-        _legacy("wxwatch.public", wxwatch_public_router),
-        _legacy("wxwatch.nhc", nhc_router),
-        _legacy("wxwatch.ingestion", wxwatch_ingestion_router),
-        _legacy("auth.browser", browser_auth_router),
-        _legacy("janitorial.janitorial", janitorial_router),
-        _legacy("transport.transport", transport_router),
-        _legacy("events.events", events_router),
-        _legacy("events.moderation", events_moderation_router),
-        _legacy("events.org", events_org_router),
-        _legacy("events.staff", events_staff_router),
-        _legacy("auth.onboarding", onboarding_router),
-        _legacy("auth.modern", modern_auth_router),
-        _legacy("auth.app", app_auth_router),
-        _legacy("auth.account_apps", account_apps_router),
-        _legacy("baseline.staff_setup", staff_setup_router),
-        _legacy("hr.dashboard", hr_dashboard_router),
-        _legacy("baseline.governance", governance_router),
-    )
-}
-
-
 def _mount_routers() -> None:
-    for mount in ordered_mounts(_LEGACY_MOUNTS):
+    """Every module's routers, from its manifest, in ``MOUNT_ORDER`` (ADR-0031)."""
+    for mount in ordered_mounts():
         router = resolve_router(mount.router)
         if mount.versioned:
             app.include_router(router, prefix=settings.API_V1_STR)
@@ -692,6 +544,7 @@ _mount_routers()
 app.add_exception_handler(AppException, app_exception_handler)  # type: ignore[arg-type]
 app.add_exception_handler(RequestValidationError, request_validation_exception_handler)
 app.add_exception_handler(IntegrityError, integrity_error_handler)  # type: ignore[arg-type]
+app.add_exception_handler(DBAPIError, query_timeout_handler)
 
 # Include private router for local development. It mounts after every
 # MOUNT_ORDER router, so a path it shares with one of them loses (ADR-0031).
@@ -808,9 +661,14 @@ def _custom_openapi() -> dict[str, Any]:
     _name_binary_bodies(schema)
     # The phone-app error intake reads its body as a stream, so its schema is
     # registered here as a named component (see monitoring's router).
-    schema.setdefault("components", {}).setdefault("schemas", {})[
-        "ClientErrorReport"
-    ] = ClientErrorReport.model_json_schema(mode="validation")
+    # Its nested models (the ClientErrorApp enum) become named components too, so
+    # no reference points at a local $defs the client generator cannot resolve.
+    components = schema.setdefault("components", {}).setdefault("schemas", {})
+    report = ClientErrorReport.model_json_schema(
+        mode="validation", ref_template="#/components/schemas/{model}"
+    )
+    components.update(report.pop("$defs", {}))
+    components["ClientErrorReport"] = report
     app.openapi_schema = schema
     return schema
 

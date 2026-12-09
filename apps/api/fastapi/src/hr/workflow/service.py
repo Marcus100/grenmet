@@ -270,7 +270,7 @@ async def create_workflow_instance(
     if not workflow_template:
         raise WorkflowTemplateNotFoundError()
     from src.baseline.models import ApprovalPolicy
-    from src.baseline.service import require_ready
+    from src.staff.service import require_ready
 
     # A pay period's requester is its preparer, not the record's subject.
     if instance_in.entity_type != "pay_period":
@@ -664,7 +664,8 @@ async def apply_workflow_action(
                 "Submit through the form so its validation and signature are checked"
             )
         from src.baseline.models import ApprovalPolicy
-        from src.baseline.service import require_leave_ready, require_ready
+        from src.hr.leave.readiness import require_leave_ready
+        from src.staff.service import require_ready
 
         # A pay period's requester is its preparer, not a subject of the record:
         # they need not be set-up staff of the approving department.

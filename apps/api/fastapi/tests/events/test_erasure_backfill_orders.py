@@ -8,7 +8,7 @@ from src.contacts import service as contacts_service
 from src.contacts.models import Contact
 from src.events.models import Order
 from tests.events.support import SessionFactory
-from tests.events.test_buyer_contacts import _contact_id_of, _order, _run_backfill
+from tests.events.test_buyer_contacts import _contact_id_of, _walk_in
 from tests.events.test_paid_orders import _shop
 
 
@@ -16,9 +16,8 @@ async def test_an_erased_walk_in_loses_its_order_copies_and_a_live_one_keeps_the
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
     shop = await _shop(db_async, events_db, linked=True)
-    gone_order = await _order(events_db, shop, name="Gone Walk", phone="473-555-0101")
-    live_order = await _order(events_db, shop, name="Live Walk", phone="473-555-0102")
-    await _run_backfill(events_db)
+    gone_order = await _walk_in(events_db, shop, name="Gone Walk", phone="473-555-0101")
+    live_order = await _walk_in(events_db, shop, name="Live Walk", phone="473-555-0102")
     gone_contact_id = await _contact_id_of(events_db, gone_order)
     live_contact_id = await _contact_id_of(events_db, live_order)
     assert gone_contact_id is not None and live_contact_id is not None
@@ -32,6 +31,10 @@ async def test_an_erased_walk_in_loses_its_order_copies_and_a_live_one_keeps_the
     assert row is not None
     row.buyer_name = "Gone Walk"
     row.buyer_phone = "473-555-0101"
+    live_row = await db_async.get(Order, live_order)
+    assert live_row is not None
+    live_row.buyer_name = "Live Walk"
+    live_row.buyer_phone = "473-555-0102"
     await db_async.commit()
 
     result = await erasure_backfill.backfill_erased_copies(db_async)
@@ -44,4 +47,4 @@ async def test_an_erased_walk_in_loses_its_order_copies_and_a_live_one_keeps_the
     assert live is not None
     assert live.buyer_name == "Live Walk" and live.buyer_phone == "473-555-0102"
     assert result.contacts == 1
-    assert result.order_rows == 1
+    assert result.copy_rows["order_rows"] == 1

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, host, test } from "./staging";
+import { expect, host, signInWithPassword, test } from "./staging";
 
 /**
  * Automated WCAG 2.1 A/AA checks (axe-core) on the pages the public and staff
@@ -43,11 +43,6 @@ const ACCOUNT_PAGES = [
   ["account tickets", "/tickets"],
 ] as const;
 const ACCOUNT_HOST = /account\./u;
-const EMAIL = /email/iu;
-const PASSWORD = /password/iu;
-const SIGN_IN = /^sign in$/iu;
-const MORE_WAYS = /more ways to sign in/iu;
-const WITH_PASSWORD = /sign in with a password/iu;
 
 test.describe("signed-in account pages", () => {
   test.describe.configure({ mode: "serial" });
@@ -65,12 +60,7 @@ test.describe("signed-in account pages", () => {
       if (!account) return;
       await page.emulateMedia({ colorScheme });
       await page.goto(host(stagingDomain, "account"));
-      // The test account signs in by password behind "More ways to sign in".
-      await page.getByText(MORE_WAYS).click();
-      await page.getByRole("link", { name: WITH_PASSWORD }).click();
-      await page.getByLabel(EMAIL).first().fill(account.email);
-      await page.getByLabel(PASSWORD).first().fill(account.password);
-      await page.getByRole("button", { name: SIGN_IN }).click();
+      await signInWithPassword(page, account);
       await expect(page).toHaveURL(ACCOUNT_HOST, { timeout: 30_000 });
 
       for (const [name, path] of ACCOUNT_PAGES) {

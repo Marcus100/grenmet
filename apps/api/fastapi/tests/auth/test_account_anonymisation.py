@@ -12,7 +12,7 @@ from datetime import date
 
 import httpx
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
@@ -33,7 +33,6 @@ from src.auth.utils import (
     verify_password,
     verify_password_async,
 )
-from src.baseline.models import StaffCredential
 from src.contacts.models import Contact
 from src.exceptions import AppException
 from src.hr.models import (
@@ -59,6 +58,7 @@ from src.rewards import service as rewards_service
 from src.rewards.exceptions import RedemptionNotFoundError
 from src.rewards.models import Entry, EntryStatus
 from src.rewards.schemas import ProgramCreate
+from src.staff.models import StaffCredential
 from src.utils.datetime import utc_now
 from tests.factories import (
     make_department,
@@ -923,3 +923,27 @@ async def test_both_deletion_routes_remove_the_username_rename_row(
     assert deleted.status_code == 200, deleted.text
     left = set(await db_async.scalars(select(UsernameRename.user_id)))
     assert left == {other_id}
+
+
+async def test_deleting_an_account_writes_no_audit_row_with_the_old_account_number(
+    db_async: AsyncSession,
+) -> None:
+    """The Account number is cleared by a Core statement, so no audit row holds it."""
+    user = await make_user(db_async)
+    await db_async.execute(
+        update(User).where(User.id == user.id).values(contact_phone="+14735550177")
+    )
+    await db_async.commit()
+    user_id = user.id
+
+    await service.delete_user(session=db_async, user=user)
+
+    anonymous = await db_async.get(User, user_id)
+    assert anonymous is not None
+    assert anonymous.contact_phone is None
+    leaked = await db_async.scalar(
+        text(
+            "SELECT count(*) FROM audit_entry WHERE changes::text LIKE '%14735550177%'"
+        )
+    )
+    assert leaked == 0

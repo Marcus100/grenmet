@@ -17,7 +17,6 @@ from src.audit import service as audit_service
 from src.auth.email_verification import require_verified_or_admin_activated
 from src.auth.models import User
 from src.exceptions import AppException
-from src.hr.models import Organisation as HrOrganisation
 from src.organisations import entitlements, grants
 from src.organisations.exceptions import (
     OrganisationAppNotEntitledError,
@@ -39,12 +38,12 @@ from src.organisations.models import (
     new_membership_id,
     new_organisation_id,
 )
-from src.printix import app_role as printix_app_role
+from src.staff.models import Organisation as HrOrganisation
 from src.utils.datetime import utc_now
 from src.utils.reserved_names import is_reserved
 from src.utils.text import clean_reason
 
-from . import transitions
+from . import product_hooks, transitions
 
 logger = logging.getLogger(__name__)
 
@@ -254,12 +253,16 @@ async def set_app_enabled(
     Bundled rows take the same source."""
     if not entitlements.is_known(app_key):
         raise AppException("Unknown app", 404)
-    switching_printix_off = not enabled and app_key == printix_app_role.APP_KEY
-    printix_holders: set[uuid.UUID] = set()
-    if switching_printix_off:
+    # Switching off an app whose sign-in role follows access (Ticketing) takes that
+    # role from whoever this was the last access of (#1564; product_hooks).
+    switching_watched_off = not enabled and product_hooks.watches(app_key)
+    pending: list[product_hooks.AfterAccessChange] = []
+    if switching_watched_off:
         # Roster lock first, then the rows (grants.lock_roster's documented order).
         await grants.lock_roster(session, organisation_id)
-        printix_holders = await printix_app_role.holders_of(session, organisation_id)
+        pending = await product_hooks.before_access_change(
+            session, organisation_id, app_key=app_key
+        )
     row = await session.get(OrganisationApp, (organisation_id, app_key))
     if row is None:
         row = OrganisationApp(
@@ -279,10 +282,9 @@ async def set_app_enabled(
         if not keeps_source:
             row.source = source.value
     await session.flush()
-    if switching_printix_off:
-        # No organisation keys left from here: drop the sign-in role of anyone whose
-        # last Printix access this was (#1564).
-        await printix_app_role.release_lost(session, organisation_id, printix_holders)
+    # No organisation keys left from here: the app drops the sign-in role of anyone
+    # whose last access this was.
+    await product_hooks.after_access_change(pending)
     if enabled:
         for bundled in entitlements.BUNDLED_WITH.get(app_key, ()):
             await _ensure_enabled(session, organisation_id, bundled, source)
@@ -666,6 +668,42 @@ async def admin_set_verified(
         organisation_id=organisation.id,
     )
     await session.flush()
+    return organisation
+
+
+async def decide_verification(
+    session: AsyncSession,
+    actor: User,
+    organisation_id: str,
+    *,
+    verified: bool,
+    reason: str,
+    rejected: bool = False,
+    refuse_rejected: bool = False,
+) -> PlatformOrganisation:
+    """A verification decision with every product's follow-up (no commit).
+
+    ``admin_set_verified`` writes it; then each ``product_hooks`` verification
+    listener runs in the same transaction (Events: its organiser follows the
+    organisation and its owners are notified)."""
+    organisation = await admin_set_verified(
+        session,
+        actor,
+        organisation_id,
+        verified=verified,
+        reason=reason,
+        rejected=rejected,
+        refuse_rejected=refuse_rejected,
+    )
+    await product_hooks.verification_decided(
+        session,
+        product_hooks.VerificationDecided(
+            actor=actor,
+            organisation=organisation,
+            verified=verified,
+            rejected=rejected,
+        ),
+    )
     return organisation
 
 

@@ -10,7 +10,7 @@ import pytest
 
 @pytest.mark.parametrize(
     "worker_path",
-    ["src.worker.main.WorkerSettings", "src.worker.nhc.NhcWorkerSettings"],
+    ["src.worker.main.WorkerSettings", "src.wxwatch.nhc_worker.NhcWorkerSettings"],
 )
 @pytest.mark.parametrize("startup_failure", [False, True])
 @pytest.mark.parametrize("heartbeat,expected", [("alive", 0), ("", 1)])
@@ -31,7 +31,7 @@ module_path, class_name = sys.argv[4].rsplit(".", 1)
 WorkerSettings = getattr(import_module(module_path), class_name)
 assert "src.cap.service" not in sys.modules
 assert "src.database" not in sys.modules
-assert "src.worker.dispatch" not in sys.modules
+assert "src.cap.publish.dispatch" not in sys.modules
 assert "sqlalchemy" not in sys.modules
 assert "PIL.Image" not in sys.modules
 assert "src.wxwatch.database" not in sys.modules
@@ -63,7 +63,7 @@ if sys.argv[3] == "True":
         raise AssertionError("worker startup must reject missing task dependencies")
 else:
     asyncio.run(WorkerSettings.on_startup({}))
-    for name in ("src.cap.service", "src.database", "src.worker.dispatch"):
+    for name in ("src.cap.service", "src.database", "src.cap.publish.dispatch"):
         assert name in sys.modules
 
 """

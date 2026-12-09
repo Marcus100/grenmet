@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildPlan, routeOfPage } from "./ui-smoke/plan.mjs";
+import { buildPlan, routeOfPage, smokeServers } from "./ui-smoke/plan.mjs";
 import {
   commentBody,
   isBenignConsoleError,
@@ -133,4 +133,18 @@ test("the comment escapes backticks and stays bounded", () => {
   const body = commentBody({ plan, results, runUrl: "u" });
   assert.ok(body.length < 30_000);
   assert.ok(!body.includes("a`b"));
+});
+
+test("every app's smoke also starts auth, so sign-in redirects land (#2946)", () => {
+  const urls = (app) => smokeServers(app).map((s) => s.url);
+  assert.deepEqual(urls("gaa-admin"), [
+    "http://localhost:3000",
+    "http://localhost:3001",
+  ]);
+  assert.deepEqual(urls("auth"), ["http://localhost:3000"]);
+  assert.equal(
+    smokeServers("cap")[1].command,
+    "pnpm --filter @barrelsgd/web-cap start"
+  );
+  assert.throws(() => smokeServers("hr"));
 });

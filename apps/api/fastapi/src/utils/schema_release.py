@@ -20,6 +20,7 @@ from pathlib import Path
 from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, create_engine, text
 
+from src import db_timeouts
 from src.config import settings
 
 logger = logging.getLogger(__name__)
@@ -151,7 +152,10 @@ def record(connection: Connection) -> None:
 
 def main(argv: list[str]) -> int:
     command = argv[1] if len(argv) > 1 else "record"
-    engine = create_engine(str(settings.SQLALCHEMY_DATABASE_URI))
+    engine = create_engine(
+        str(settings.SQLALCHEMY_DATABASE_URI),
+        connect_args=db_timeouts.sync_connect_args("script"),
+    )
     try:
         if command == "ahead":
             with engine.connect() as connection:

@@ -31,7 +31,7 @@ function FeaturedStory({
       {lead ? (
         <StoryImage
           article={article}
-          className="mb-0 [&_figcaption]:px-6 [&_figcaption]:pt-2"
+          className="[&_figcaption]:text-signal-ink mb-0 [&_figcaption]:px-6 [&_figcaption]:pt-2"
           priority
         />
       ) : null}

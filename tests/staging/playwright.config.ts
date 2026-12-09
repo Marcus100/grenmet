@@ -12,7 +12,22 @@ function basicAuth(): { username: string; password: string } | undefined {
 function account(): StagingOptions["account"] {
   const email = process.env.STAGING_E2E_EMAIL;
   const password = process.env.STAGING_E2E_PASSWORD;
-  return email && password ? { email, password } : undefined;
+  // Set when the test account has two-step verification on (#2899).
+  const totpSecret = process.env.STAGING_E2E_TOTP_SECRET || undefined;
+  return email && password ? { email, password, totpSecret } : undefined;
+}
+
+function printixRehearsal(): StagingOptions["printixRehearsal"] {
+  const emailCodeFile = process.env.PRINTIX_EMAIL_CODE_FILE;
+  const totpFile = process.env.PRINTIX_TOTP_FILE;
+  if (process.env.PRINTIX_REHEARSAL !== "1" || !emailCodeFile || !totpFile) {
+    return undefined;
+  }
+  const secondGateBrowser =
+    process.env.PRINTIX_SECOND_GATE_BROWSER === "chromium"
+      ? "chromium"
+      : "webkit";
+  return { emailCodeFile, totpFile, secondGateBrowser };
 }
 
 const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
@@ -36,6 +51,8 @@ export default defineConfig<StagingOptions>({
   use: {
     account: account(),
     stagingDomain,
+    basicAuth: basicAuth(),
+    printixRehearsal: printixRehearsal(),
     // The privacy prompt (#2703) has its own tests. These journeys start with
     // the choice already made for every staging site (the staging cookie of
     // packages/ui/src/lib/consent.ts), so the prompt never sits over a control

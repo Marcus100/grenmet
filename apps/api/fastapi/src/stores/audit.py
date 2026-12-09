@@ -8,9 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import registry
 from src.audit.registry import parse_uuid
 from src.auth.models import User
+from src.auth.organisation_scope import permitted_departments
 from src.auth.policy import has_permission
-from src.hr.models import EmploymentRecord
-from src.hr.organisations import permitted_departments
+from src.staff.models import EmploymentRecord
 
 from .models import (
     Requisition,

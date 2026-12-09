@@ -1,4 +1,4 @@
-import type { PrintixScanResult } from "@barrelsgd/api-client";
+import type { TicketingScanResult } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
 import type { ScanAnswer } from "@/lib/scan-api";
 import {
@@ -11,7 +11,7 @@ import {
 const AT = "2026-12-26T19:42:00Z";
 const CLOCK_TIME = /\d{1,2}[:.]\d{2}/u;
 
-function checked(result: PrintixScanResult): ScanAnswer {
+function checked(result: TicketingScanResult): ScanAnswer {
   return { kind: "checked", result };
 }
 
@@ -89,7 +89,7 @@ describe("verdictFor scan outcomes", () => {
 
   it("never treats an outcome it does not know as a yes", () => {
     const verdict = verdictFor(
-      checked({ outcome: "future_code" } as unknown as PrintixScanResult),
+      checked({ outcome: "future_code" } as unknown as TicketingScanResult),
       "camera"
     );
     expect(verdict.tone).toBe("unchecked");

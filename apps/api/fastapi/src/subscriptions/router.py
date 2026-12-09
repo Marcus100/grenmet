@@ -63,7 +63,10 @@ async def subscribe(
 ) -> SubscribeAccepted:
     site = await sites.resolve_public_site(session, body.list_key)
     await require_turnstile(
-        request, body.turnstile_token, site.turnstile if site else None
+        request,
+        body.turnstile_token,
+        site.turnstile if site else None,
+        session=session,
     )
     await service.subscribe(
         session=session, list_key=body.list_key, email=str(body.email)
@@ -96,7 +99,9 @@ async def subscribe_to_site(
     site = await sites.require_public_site(session, site_key)
     if not site.accepts_subscriptions:
         raise PublicSiteNotFoundError()
-    await require_turnstile(request, body.turnstile_token, site.turnstile)
+    await require_turnstile(
+        request, body.turnstile_token, site.turnstile, session=session
+    )
     await service.subscribe(
         session=session, list_key=site.key, email=str(body.email), list_name=site.name
     )
@@ -126,7 +131,9 @@ async def notify_when_app_opens(
     body: SiteSubscribeRequest,
 ) -> SubscribeAccepted:
     store = await sites.require_public_site(session, app_waitlist.STORE_SITE_KEY)
-    await require_turnstile(request, body.turnstile_token, store.turnstile)
+    await require_turnstile(
+        request, body.turnstile_token, store.turnstile, session=session
+    )
     await service.subscribe_to_app_notice(
         session=session, app_id=app_id, email=str(body.email)
     )

@@ -1,0 +1,91 @@
+# Build half of the per-pull-request Cloudflare Pages previews (#2760, slice 2).
+# It runs the pull request's own code, so it holds no secret and no deployment
+# environment. It only builds the changed static apps and uploads each one's static output as
+# an artifact. The deploy half (pages-preview-deploy.yml) runs from the default
+# branch and treats that artifact as untrusted data.
+
+name: Pages preview build
+
+on:
+  pull_request:
+    branches:
+      - dev
+    paths:
+      - apps/web/barrels/**
+      - apps/web/commit/**
+      - .github/workflows/pages-preview-build.yml
+      - .github/workflows/pages-preview-deploy.yml
+      - scripts/ci/pages-preview/**
+      - scripts/ci/ui-smoke/**
+
+concurrency:
+  group: pages-preview-build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Plan and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p preview/site
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' \
+            | node scripts/ci/pages-preview/plan.mjs plan "$PR_NUMBER" > preview/plan.json
+          cat preview/plan.json
+          echo "apps=$(jq '.apps | length' preview/plan.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js with pnpm
+        if: ${{ steps.plan.outputs.apps != '0' }}
+        uses: ./.github/actions/setup-node
+        with:
+          turbo-cache: "false"
+
+      - name: Build the changed apps
+        if: ${{ steps.plan.outputs.apps != '0' }}
+        run: |
+          set -e
+          for app in $(jq -r '.apps[].app' preview/plan.json); do
+            mapfile -t cmd < <(jq -r --arg a "$app" '.apps[] | select(.app == $a) | .command[]' preview/plan.json)
+            dir=$(jq -r --arg a "$app" '.apps[] | select(.app == $a) | .dir' preview/plan.json)
+            "${cmd[@]}"
+            test -d "$dir"
+            mkdir -p "preview/site/$app"
+            cp -R "$dir/." "preview/site/$app/"
+          done
+
+      # One artifact per app, the static output only (no plan: the deploy half
+      # works out for itself which apps changed).
+      - name: Keep the barrels site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages-preview-barrels
+          path: preview/site/barrels
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Keep the commit site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages-preview-commit
+          path: preview/site/commit
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: ignore

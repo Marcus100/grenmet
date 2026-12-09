@@ -1,11 +1,11 @@
-import type { PrintixEventSummary } from "@barrelsgd/api-client";
+import type { TicketingEventSummary } from "@barrelsgd/api-client";
 import type { Link } from "@/lib/use-live-count";
 
 const number = new Intl.NumberFormat();
 
 interface CountBarProps {
   readonly link: Link;
-  readonly summary: PrintixEventSummary | null;
+  readonly summary: TicketingEventSummary | null;
 }
 
 /** Tickets in against tickets issued, with the gates' own counts behind a disclosure. */
