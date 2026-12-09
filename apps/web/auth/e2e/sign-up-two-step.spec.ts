@@ -4,6 +4,7 @@ import {
   declinedConsent,
   expect,
   type Mailbox,
+  processEnv,
   test,
 } from "../../../../tests/kit";
 
@@ -77,6 +78,10 @@ async function requestCode(
 test("a new person signs up by email code, turns on two-step and signs in with both", {
   tag: "@journey-sign-up-two-step",
 }, async ({ page, context, data, mailbox }) => {
+  expect(
+    processEnv.ACCOUNT_SSO_CLIENT_SECRET,
+    "export ACCOUNT_SSO_CLIENT_SECRET (the same value for the API and this run)"
+  ).toBeTruthy();
   // The 60-second emailed-code cooldown makes the second sign-in slow, so this
   // journey is not tagged @smoke: it runs in the full set only.
   test.setTimeout(240_000);

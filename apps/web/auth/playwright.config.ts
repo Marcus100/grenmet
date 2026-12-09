@@ -8,12 +8,10 @@ const ORIGIN = "http://localhost:3000";
 const production = process.env.E2E_WEB_SERVER === "start";
 
 // The account app runs for real beside auth (the sign-up and two-step journey
-// turns two-step on there). It shares the single sign-on secret with the API,
-// which scripts/verification/e2e-api.sh seeds with the same placeholder.
+// turns two-step on there). It shares a random single sign-on secret with the
+// API through ACCOUNT_SSO_CLIENT_SECRET (see scripts/verification/e2e-api.sh).
 const ACCOUNT_ORIGIN = "http://localhost:3018";
-const ACCOUNT_SSO_SECRET =
-  process.env.ACCOUNT_SSO_CLIENT_SECRET ??
-  "e2e-account-sso-placeholder-0000000000";
+const ACCOUNT_SSO_SECRET = process.env.ACCOUNT_SSO_CLIENT_SECRET;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -58,7 +56,9 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         AUTH_APP_URL: ORIGIN,
-        ACCOUNT_SSO_CLIENT_SECRET: ACCOUNT_SSO_SECRET,
+        ...(ACCOUNT_SSO_SECRET
+          ? { ACCOUNT_SSO_CLIENT_SECRET: ACCOUNT_SSO_SECRET }
+          : {}),
       },
     },
   ],

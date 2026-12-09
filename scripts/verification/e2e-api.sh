@@ -29,8 +29,16 @@ set -euo pipefail
 : "${SMTP_PORT:=1025}"
 : "${SMTP_TLS:=false}"
 # Single sign-on for the account app, which the sign-up and two-step journey runs
-# beside auth (apps/web/auth/playwright.config.ts uses the same placeholder).
-: "${ACCOUNT_SSO_CLIENT_SECRET:=e2e-account-sso-placeholder-0000000000}"
+# beside auth (apps/web/auth/playwright.config.ts reads the same variable).
+# The secret is random per run and shared with Playwright through the environment:
+# the workflow generates it once; locally run
+#   export ACCOUNT_SSO_CLIENT_SECRET=$(openssl rand -hex 32)
+# before both this script and the journeys. If it is unset here a random one is
+# made for this process only, and the account journey will fail to sign in.
+if [[ -z "${ACCOUNT_SSO_CLIENT_SECRET:-}" ]]; then
+  ACCOUNT_SSO_CLIENT_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+  echo "e2e-api.sh: ACCOUNT_SSO_CLIENT_SECRET was not set; made one for this process. Export one before running the account journey." >&2
+fi
 : "${ACCOUNT_APP_URL:=http://localhost:3018}"
 # Two-step set-up needs a key to store the authenticator secret. A new random
 # Fernet key per process (never written anywhere), so no key-shaped value lives
