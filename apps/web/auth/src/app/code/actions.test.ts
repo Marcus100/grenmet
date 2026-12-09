@@ -149,6 +149,22 @@ describe("emailCodeAction", () => {
     });
   });
 
+  it("shows the check, with no error, when the API asks for it on a first request", async () => {
+    authApiFetch.mockRejectedValueOnce(
+      new AuthApiError(400, "Verification failed")
+    );
+    const result = await emailCodeAction(
+      initialEmailCodeState,
+      form({ email: "k@example.com" })
+    );
+    expect(result).toEqual({
+      email: "k@example.com",
+      error: null,
+      needsCheck: true,
+      step: "email",
+    });
+  });
+
   it("asks for the check again when the API refuses the token", async () => {
     authApiFetch.mockRejectedValueOnce(
       new AuthApiError(400, "Verification failed")
@@ -160,7 +176,18 @@ describe("emailCodeAction", () => {
     expect(result).toEqual({
       email: "k@example.com",
       error: "We couldn't confirm this request came from a person. Try again.",
+      needsCheck: true,
       step: "email",
     });
+  });
+
+  it("keeps the check on after a request it passed", async () => {
+    authApiFetch.mockResolvedValueOnce({ message: "sent" });
+    const result = await emailCodeAction(
+      { ...initialEmailCodeState, needsCheck: true },
+      form({ email: "k@example.com", turnstile_token: "tok-2" })
+    );
+    expect(result.needsCheck).toBe(true);
+    expect(result.step).toBe("code");
   });
 });

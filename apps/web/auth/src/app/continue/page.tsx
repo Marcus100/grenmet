@@ -70,8 +70,8 @@ export default async function ContinuePage({ searchParams }: PageProps) {
       return (
         <AuthShell>
           <AuthHeading title="Set up two-step verification">
-            Privileged staff tools require an authenticator. Set it up, save
-            recovery codes, then sign in again with your code.
+            Barrels staff tools need an authenticator. Set it up, save recovery
+            codes, then sign in again with your code.
           </AuthHeading>
           <a className="text-sm underline" href={accountPageHref("/security")}>
             Open account security
@@ -82,8 +82,8 @@ export default async function ContinuePage({ searchParams }: PageProps) {
       return (
         <AuthShell>
           <AuthHeading title="Confirm your two-step sign-in">
-            This session was created without an authenticator challenge. Sign in
-            again using your authenticator or a saved recovery code.
+            You signed in without your authenticator code. Sign in again using
+            your authenticator or a saved recovery code.
           </AuthHeading>
           <a className="text-sm underline" href={signInPath(request, true)}>
             Sign in again

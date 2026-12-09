@@ -92,7 +92,10 @@ Claude Code fills these in; in Codex, run the commands.
       running, so wait, do not fix. When it asks for `@coderabbitai review`,
       post that comment and wait about a minute. Exit 3: owner-merge for an enforcement file, stop as
       in step 4; for an agent-rules file only, the gate still exits 3 until it is
-      updated, so check CI and the security line yourself and merge. Exit 2: bad arguments. A
+      updated, so check every gate line yourself and merge only when all of them pass: CI green on
+      the head, the `Security review` line for this exact head, and each other line the gate prints
+      (the risk label, the review records, every CodeRabbit Major or Critical answered, the commit
+      trailers). A FAIL or WAIT on any of them blocks the merge. Exit 2: bad arguments. A
       `risk:high` cross-family FAIL is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner).
       Only on exit 0, or with that one informational FAIL, merge it yourself,
       alone in its command:

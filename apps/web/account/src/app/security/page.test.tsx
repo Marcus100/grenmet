@@ -122,7 +122,7 @@ describe("security page", () => {
       "href",
       "/security/password"
     );
-    expect(screen.getByRole("link", { name: "Sessions" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Your devices" })).toHaveAttribute(
       "href",
       "/security/sessions"
     );

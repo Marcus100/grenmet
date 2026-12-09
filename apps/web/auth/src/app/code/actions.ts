@@ -42,10 +42,15 @@ async function sendCode(
     );
   } catch (error) {
     if (isAuthApiError(error) && error.detail === VERIFICATION_FAILED) {
+      // The API asks for the check only on a risk signal. With no token sent,
+      // this is the first ask: show the widget, no error. With a token, it was
+      // refused: say so, and keep the widget.
       return {
         email,
-        error:
-          "We couldn't confirm this request came from a person. Try again.",
+        error: turnstileToken
+          ? "We couldn't confirm this request came from a person. Try again."
+          : null,
+        needsCheck: true,
         step: previous.step,
       };
     }
@@ -59,6 +64,7 @@ async function sendCode(
   return {
     email,
     error: null,
+    ...(previous.needsCheck ? { needsCheck: true } : {}),
     resendAfterSeconds: EMAIL_CODE_RESEND_SECONDS,
     step: "code",
   };

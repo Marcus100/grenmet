@@ -304,6 +304,21 @@ async def test_google_unverified_email_is_refused_and_creates_nothing(
 
 
 @pytest.mark.asyncio
+async def test_google_nonce_mismatch_is_refused_and_creates_nothing(
+    async_client, db_async, monkeypatch
+):
+    email = "wrong-nonce-google@example.org"
+    response = await _google_complete(
+        async_client,
+        db_async,
+        monkeypatch,
+        {"sub": "wrong-nonce-sub", "email": email, "nonce": "another-nonce"},
+    )
+    assert response.status_code == 400
+    assert await _users_with_email(db_async, email) == []
+
+
+@pytest.mark.asyncio
 async def test_google_inactive_account_is_refused_with_the_pinned_detail(
     async_client, db_async, monkeypatch
 ):
