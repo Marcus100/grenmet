@@ -444,6 +444,10 @@ async def refresh_session(
         )
 
     user = await service.get_user_by_id(session=session, user_id=db_session.user_id)
+    # #2915: past its absolute lifetime or idle timeout, the session is revoked and
+    # refused with a stable code the web apps turn into "sign in again".
+    if db_session.revoked_at is None:
+        await service.end_session_past_lifetime(session=session, db_session=db_session)
     # ADR-0061: a session its app now refuses (cap passed, or authenticator gone) is
     # revoked here, so the access-token exchange cannot keep minting from it.
     if await service.end_refused_session(
@@ -452,10 +456,6 @@ async def refresh_session(
         raise AuthenticationError(
             ERROR_INVALID_SESSION, headers={"WWW-Authenticate": "Bearer"}
         )
-    # #2915: past its absolute lifetime or idle timeout, the session is revoked and
-    # refused with a stable code the web apps turn into "sign in again".
-    if db_session.revoked_at is None:
-        await service.end_session_past_lifetime(session=session, db_session=db_session)
     if not service.is_session_active(db_session):
         raise AuthenticationError(
             ERROR_INVALID_SESSION, headers={"WWW-Authenticate": "Bearer"}

@@ -101,6 +101,7 @@ async def create_session(
     step_up_verified_at: datetime | None = None,
     email_code_verified_at: datetime | None = None,
     signed_in_at: datetime | None = None,
+    privileged_floor: bool = False,
     commit: bool = True,
 ) -> tuple[AuthSession, str]:
     """Create and persist a new opaque session for a user.
@@ -112,6 +113,11 @@ async def create_session(
     ``signed_in_at`` is the original sign-in: left out for a new sign-in (now), and
     passed through by ``rotate_session``. An app with a session cap (ADR-0061) gets
     ``min(normal expiry, signed_in_at + cap)``, so a capped session never outlives it.
+
+    ``privileged_floor`` carries the privilege stamp of the session being replaced
+    (rotation; a handoff takes it from ``mfa_source_session``): the successor is
+    privileged when the person is now or the old session was, so removing a role
+    cannot lengthen a session that already runs on the privileged lifetimes.
 
     ``commit=False`` only flushes, so ``rotate_session`` can link the old row and
     commit both in one transaction (#2193). The caller then owns the commit.
@@ -137,6 +143,7 @@ async def create_session(
             ):
                 raise AppException("Sign in again", 401)
             mfa_verified_at = source.mfa_verified_at
+            privileged_floor = privileged_floor or source.privileged
     if mfa_verified_at is None:
         # A step-up stands on the factor check; without one it cannot be carried.
         step_up_verified_at = None
@@ -144,7 +151,7 @@ async def create_session(
         require_approved_account(user)
     now = utc_now()
     session_secret = create_session_token()
-    privileged = await person_is_privileged(session, user)
+    privileged = privileged_floor or await person_is_privileged(session, user)
     user.last_login_at = now
     session.add(user)
     original_sign_in = signed_in_at or now
@@ -484,6 +491,9 @@ async def exchange_session_for_access_token(
             app_key="cms" if db_session.app_name == "cms" else None,
         )
     if not background:
+        # The checks above awaited the database: look once more so the deadline cannot
+        # pass in between and the write below revive an ended session.
+        await end_session_past_lifetime(session=session, db_session=db_session)
         db_session = await touch_session(
             session=session,
             db_session=db_session,
@@ -518,13 +528,15 @@ async def rotate_session(
     # Lock the old row as well. A concurrent refresh of the same secret waits here,
     # then sees it revoked and gets the 401, so the chain cannot fork (#2193).
     await session.refresh(db_session, with_for_update=True)
-    if await end_refused_session(session=session, db_session=db_session, user=user):
-        raise AppException("Sign in again", 401)
     await sync_privilege(
         session=session, db_session=db_session, user=user, commit=False
     )
+    # Lifetime first, so an expired session answers with its stable code even when its
+    # app's older cap has passed too.
     if db_session.revoked_at is None:
         await end_session_past_lifetime(session=session, db_session=db_session)
+    if await end_refused_session(session=session, db_session=db_session, user=user):
+        raise AppException("Sign in again", 401)
     if not is_session_active(db_session):
         raise AppException("Sign in again", 401)
     original_sign_in = db_session.signed_in_at or db_session.created_at
@@ -536,6 +548,7 @@ async def rotate_session(
         # The timestamp is unchanged, so the step-up window still counts from the code.
         step_up_verified_at=db_session.step_up_verified_at,
         signed_in_at=original_sign_in,
+        privileged_floor=db_session.privileged,
         app_name=db_session.app_name,
         user_agent=user_agent or db_session.user_agent,
         ip_address=ip_address or db_session.ip_address,

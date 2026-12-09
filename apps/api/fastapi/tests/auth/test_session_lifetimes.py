@@ -296,13 +296,16 @@ async def test_a_privileged_account_sessions_token_is_refused_after_twelve_hours
         await require_live_token_session(db_async, token)
     assert idle.value.extra == {"code": "session_idle"}
 
-    row.last_used_at = clock["at"]
-    await db_async.commit()
+    # The refusal revoked it; a second session shows the absolute end.
+    other_user, other, _ = await open_session(db_async, app_name=None, superuser=True)
+    other_token, _ = sessions.issue_access_token_for_user(
+        user=other_user, db_session=other
+    )
     advance(clock, hours=12)
-    row.last_used_at = clock["at"]
+    other.last_used_at = clock["at"]
     await db_async.commit()
     with pytest.raises(AuthenticationError) as expired:
-        await require_live_token_session(db_async, token)
+        await require_live_token_session(db_async, other_token)
     assert expired.value.extra == {"code": "session_expired"}
 
 
@@ -423,3 +426,83 @@ async def test_sync_privilege_in_a_rotation_does_not_release_the_row_locks(db_as
     await sessions.sync_privilege(session=db_async, db_session=row, user=user)
     await db_async.refresh(row)
     assert row.privileged is True
+
+
+# --- Review follow-ups (#2915) ---------------------------------------------------
+
+
+async def test_a_rotation_keeps_the_privilege_stamp_after_the_role_is_removed(
+    db_async, clock
+):
+    user, row, _ = await open_session(db_async, app_name=None, superuser=True)
+    assert row.privileged is True
+    advance(clock, minutes=10)
+    user.is_superuser = False
+    db_async.add(user)
+    await db_async.commit()
+    advance(clock, minutes=10)
+
+    successor, _ = await sessions.rotate_session(
+        session=db_async, db_session=row, user=user
+    )
+
+    assert successor.privileged is True
+    assert successor.expires_at <= row.signed_in_at + timedelta(hours=12)
+
+
+async def test_a_fresh_sign_in_after_the_role_is_removed_is_ordinary(db_async):
+    user = await make_user(db_async, superuser=False)
+    _, row, _ = await open_session(db_async, app_name=None, user=user)
+    assert row.privileged is False
+
+
+@pytest.mark.parametrize("path", [REFRESH, EXCHANGE])
+async def test_a_capped_app_session_past_its_cap_answers_with_the_expiry_code(
+    async_client, db_async, clock, path
+):
+    _, _, secret = await open_session(db_async, app_name="ticketing")
+    advance(clock, hours=13)
+
+    refused = await async_client.post(path, json={"session_token": secret})
+
+    assert refused.status_code == 401
+    assert refused.json()["code"] == "session_expired"
+
+
+async def test_a_bearer_token_past_its_deadline_revokes_the_session(db_async, clock):
+    user, row, secret = await open_session(db_async, app_name=STAFF_APP)
+    token, _ = sessions.issue_access_token_for_user(user=user, db_session=row)
+    advance(clock, minutes=31)
+
+    with pytest.raises(AuthenticationError) as idle:
+        await require_live_token_session(db_async, token)
+
+    assert idle.value.extra == {"code": "session_idle"}
+    assert (await stored(db_async, secret)).revoked_at is not None
+
+
+async def test_an_exchange_cannot_revive_a_session_that_went_idle_midway(
+    db_async, clock, monkeypatch
+):
+    """The deadline passes while the exchange is still checking the person's
+    authenticator: the activity write must not move the idle clock past it."""
+    from src.auth import privileged_mfa
+
+    _, _, secret = await open_session(db_async, app_name=STAFF_APP)
+    advance(clock, minutes=29)
+    real = privileged_mfa.require_privileged_mfa
+
+    async def slow(*args, **kwargs):
+        advance(clock, minutes=2)
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(privileged_mfa, "require_privileged_mfa", slow)
+
+    with pytest.raises(AuthenticationError) as ended:
+        await sessions.exchange_session_for_access_token(
+            session=db_async, session_secret=secret
+        )
+
+    assert ended.value.extra == {"code": "session_idle"}
+    row = await stored(db_async, secret)
+    assert row.revoked_at is not None

@@ -168,13 +168,14 @@ shortens the absolute lifetime.
   privileged permission) in any app, the auth.barrels.gd account session included, and
   staff-scope apps, apps with `privileged_members` and CMS for everyone. Stamped on
   `session.privileged` at creation and raised by `sessions.sync_privilege` at the next
-  exchange, refresh, cookie request or handoff after a role is gained. An idle-expired
+  exchange, refresh, cookie request or handoff after a role is gained. A refresh or
+  handoff keeps the stamp of the session it replaces, so losing a role never lengthens it. An idle-expired
   privileged account session can no longer start a handoff or mint a token.
 - Absolute: counted from `signed_in_at`, carried through refresh and handoff, so
   refreshing never extends it. Applied to rows issued earlier too (computed live).
 - Idle: `last_used_at`, written by the server on each access-token exchange, refresh and
   (at most once a minute) cookie request. A client cannot move it.
-- Polling: a request sent with `X-Background-Request: 1` (the gaa-admin proxy sets it for the
+- Polling: on the exchange and cookie routes (refresh always counts as activity), a request sent with `X-Background-Request: 1` (the gaa-admin proxy sets it for the
   notification bell's unread count, from a server-side list) is checked but does not move
   the idle clock. The header can only shorten a session, so it cannot be abused.
 - Bounds: absolute hours 1 to 24, idle minutes 1 to 240, days 1 to 90.

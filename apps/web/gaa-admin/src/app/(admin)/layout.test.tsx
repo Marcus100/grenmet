@@ -2,15 +2,18 @@
 
 import { AuthApiError } from "@barrelsgd/auth";
 import { render, screen } from "@testing-library/react";
+import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminLayout from "./layout";
 
 const exchange = vi.hoisted(() => vi.fn());
+const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
+const readCookie = vi.hoisted(() => vi.fn());
 const staffCheck = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server-session", () => ({
   isAuthApiError: (error: unknown) => error instanceof AuthApiError,
   authApiFetch: staffCheck,
-  readSessionCookie: vi.fn().mockResolvedValue("admin-session"),
+  readSessionCookie: readCookie,
   exchangeSessionForAccessToken: exchange,
 }));
 vi.mock("@/lib/auth-config", () => ({
@@ -24,7 +27,7 @@ vi.mock("@/components/layout/app-shell", () => ({
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers(),
+  headers: async () => requestHeaders.current,
 }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(() => {
@@ -34,6 +37,8 @@ vi.mock("next/navigation", () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  requestHeaders.current = new Headers();
+  readCookie.mockResolvedValue("admin-session");
   staffCheck.mockResolvedValue({});
 });
 
@@ -94,4 +99,25 @@ it("checks staff admission for a legacy account-session cookie", async () => {
   expect(
     screen.getByRole("link", { name: "Sign in again" })
   ).toBeInTheDocument();
+});
+
+describe("signed-out visitors", () => {
+  it("go to plain sign-in when no return page is known", async () => {
+    readCookie.mockResolvedValue(undefined);
+    await expect(AdminLayout({ children: <p>x</p> })).rejects.toThrow(
+      "redirect"
+    );
+    expect(redirect).toHaveBeenCalledWith("/signin");
+  });
+
+  it("go back to the page they were on after signing in", async () => {
+    readCookie.mockResolvedValue(undefined);
+    requestHeaders.current = new Headers({ "x-return-to": "/hr/leave?week=3" });
+    await expect(AdminLayout({ children: <p>x</p> })).rejects.toThrow(
+      "redirect"
+    );
+    expect(redirect).toHaveBeenCalledWith(
+      "/signin?returnTo=%2Fhr%2Fleave%3Fweek%3D3"
+    );
+  });
 });

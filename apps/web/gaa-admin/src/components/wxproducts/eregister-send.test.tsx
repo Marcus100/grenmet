@@ -1,5 +1,12 @@
 import type { ObservationSend } from "@barrelsgd/api-client";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -259,5 +266,34 @@ describe("send actions", () => {
       expect(screen.getByRole("alert").textContent).toContain("Fix the errors")
     );
     expect(mocks.email).not.toHaveBeenCalled();
+  });
+});
+
+describe("send history polling", () => {
+  it("marks its own timer polls as background and nothing else", async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.list.mockResolvedValue({
+        data: { sends: [send({ status: "queued" })] },
+        error: undefined,
+      });
+      const { result } = renderHook(() =>
+        useObservationSends(() => Promise.resolve(OBSERVATION))
+      );
+      await act(async () => {
+        await result.current.track(OBSERVATION);
+      });
+      expect(mocks.list.mock.calls[0]?.[0].headers).toBeUndefined();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+      expect(mocks.list.mock.calls[1]?.[0].headers).toEqual({
+        "x-background-request": "1",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

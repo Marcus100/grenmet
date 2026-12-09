@@ -98,8 +98,11 @@ export function useObservationSends(
   const [pending, setPending] = useState<SendTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async (id: string) => {
+  // `background` marks the timer's own poll, which nobody asked for, so it does not
+  // count as activity for the session's idle timeout (#2915).
+  const refresh = useCallback(async (id: string, background = false) => {
     const result = await eregisterListObservationSends({
+      headers: background ? { "x-background-request": "1" } : undefined,
       path: { observation_id: id },
       throwOnError: false,
     });
@@ -121,7 +124,7 @@ export function useObservationSends(
   useEffect(() => {
     if (!(observationId && hasQueued)) return;
     const timer = setInterval(() => {
-      refresh(observationId).catch(() => undefined);
+      refresh(observationId, true).catch(() => undefined);
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [observationId, hasQueued, refresh]);
