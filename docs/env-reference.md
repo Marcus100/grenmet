@@ -283,7 +283,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SENTRY_CRONS_ENABLED` | api: worker | no | no | `false` |
 | `SENTRY_DSN` | api: settings | no | no | unset |
 | `SENTRY_LOGS_ENABLED` | api: telemetry | no | no | `"true"` |
-| `SENTRY_RELEASE` | api: telemetry | no | no | unset |
+| `SENTRY_RELEASE` | api: telemetry, utils/router | no | no | api telemetry: unset; api utils/router: `""` |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `15` |
 | `SESSION_EXPIRE_DAYS` | api: auth | no | no | `30` |
 | `SESSION_REUSE_GRACE_SECONDS` | api: auth | no | no | `30` |
