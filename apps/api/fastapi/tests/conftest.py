@@ -44,6 +44,7 @@ from tests.database_target import (
 
 configure_database(os.environ)
 
+from tests.endpoint_ledger import register_if_requested as register_endpoint_ledger
 from tests.network_guard import block_network, build_allowed_hosts
 from tests.quarantine import load_quarantine, quarantine_key
 from tests.sharding import load_durations, parse_shard, shard_of
@@ -591,6 +592,7 @@ class _ShardSelector:
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    register_endpoint_ledger(config)
     shard = config.getoption("--shard")
     if shard:
         index, total = parse_shard(shard)
