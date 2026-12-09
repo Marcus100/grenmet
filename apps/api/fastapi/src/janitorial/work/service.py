@@ -10,7 +10,6 @@ another site is refused. Times are written by the database clock.
 import logging
 from datetime import date, datetime, time, timedelta
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,12 +30,13 @@ from src.janitorial.models import (
     Zone,
     ZoneArea,
 )
+from src.utils.timezones import GRENADA
 
 from . import qr, schemas
 
 logger = logging.getLogger(__name__)
 
-SITE_ZONE = ZoneInfo("America/Grenada")
+SITE_ZONE = GRENADA
 MAX_RANGE_DAYS = 31
 GRACE_BEFORE = timedelta(minutes=15)
 GRACE_AFTER = timedelta(minutes=30)
