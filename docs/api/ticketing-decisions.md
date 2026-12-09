@@ -8,10 +8,9 @@
 > rule below is still in force. The short invariants an agent needs before
 > editing stay in that file; the detail and dated decisions live here.
 
-**Owner:** a Barrels–Printix collaboration and Barrels Grenada's main ticket app
-(owner, 16 Nov 2026). Barrels Grenada builds and runs the software; Printix keeps its
-own name, with Barrels shown. Never add GAA or GMS to anything a gate or promoter
-sees. Organiser access for Printix staff (org zone, two role bundles) is the
+**Owner:** Barrels Grenada, the Barrels Events Scanner (ADR-0076; the Printix brand was
+retired 7 Dec 2026). Barrels Grenada builds and runs the software. Never add GAA or GMS to
+anything a gate or promoter sees. Organiser access for scanner staff (org zone, two role bundles) is the
 amendment of ADR-0060, built. Decision record: `docs/adr/0060-printix-ticket-registry-and-pairing-auth.md`.
 
 - **Tables** live in the `printix` schema of the main database: `event`, `ticket`,
@@ -133,7 +132,7 @@ columns.
   admission, two concurrent imports).
 - `test_retention.py`: the 90-day purge rule and the job's registration.
 
-Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/printix`.
+Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/ticketing`.
 
 ## Offline scanning (ADR-0060 amendment)
 

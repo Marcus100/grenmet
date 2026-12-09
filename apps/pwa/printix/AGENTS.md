@@ -30,6 +30,7 @@ that screen.
   Sentry or analytics event. It is sent only as `Authorization: Bearer`.
 - **Unpairing does not revoke on the server;** a pairing link works on any phone
   that opens it until it expires or is revoked. Treat it like a password.
+- **Offline cache:** the service worker precaches built files only; API calls are never cached.
 - **API:** generated client from `@barrelsgd/api-client` only; a response must
   pass the generated Zod schema or the answer is a failure, never a yes.
   `src/lib/scan-gate.ts` submits one ticket in view once. Server errors are

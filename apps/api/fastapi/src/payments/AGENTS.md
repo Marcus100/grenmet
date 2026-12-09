@@ -2,7 +2,7 @@
 
 **Owner:** Barrels platform (PF4; ADR-0027; plan: `docs/exec-plans/barrels-foundations-plan.md`). Not a GAA/GMS module. Consumers (Events paid tiers, Bookings deposits, invoice payment) are wired by their own domains; this domain imports none of them.
 
-**Full specifications (money flows, WiPay gates, Stripe webhooks and refund reconciliation, routes, settings, Connect, reconciliation job, service split plan, migration rollback): `docs/api/payments-decisions.md`.** Read the matching section before changing that behaviour.
+**Full specifications (money flows, WiPay gates, Stripe webhooks and refund reconciliation, routes, settings, Connect, reconciliation job, known gaps, return-address hosts, service split plan, migration rollback): `docs/api/payments-decisions.md`.** Read the matching section before changing that behaviour.
 
 ## Hard rule: no live card rail
 Stripe runs in **test mode only**. `providers/stripe.py` refuses (503) any `PAYMENTS_STRIPE_SECRET_KEY` not starting `sk_test_`, refuses callbacks while `PAYMENTS_STRIPE_WEBHOOK_SECRET` is unset or not `whsec_...`, and is disabled while the key is unset (`tests/payments/test_providers.py`). Going live needs the ADR-0027 gate (owner decision, accountant and legal sign-off, reconciliation exercise); never weaken the guard without it. The live webhook endpoint must also subscribe to `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed` (owner dashboard step before any live key).
@@ -22,6 +22,7 @@ Stripe runs in **test mode only**. `providers/stripe.py` refuses (503) any `PAYM
 - **Connect** (NZ businesses, flag `payments-stripe-connect`, test mode): direct charge on the business's account, NZD only, platform fee capped; routes need `payments.connect.manage` / `payments.connect.fees`; fee changes are audited.
 - Payments tables are not auto-audited (the ledger is the record); only explicit entries are written. Webhook events `payment.succeeded` / `payment.refunded` carry ids and amounts only, never the refund reason.
 - Reconciliation job `reconcile_provider_refunds` (04:40 UTC) writes nothing for a payment with a refund row lacking a provider id; see the doc before touching it.
+- Return URLs: a host that is loopback, unspecified, private, link-local or a localhost name is refused outside local (`_is_local_host`); non-ASCII domains in punycode.
 - `service.py` is deliberately not split on its own: the next task that changes one of the groups in the doc moves that group first, with no behaviour change. WiPay migrations refuse to downgrade while WiPay data exists.
 
 ## Tests

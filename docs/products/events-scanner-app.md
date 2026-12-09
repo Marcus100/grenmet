@@ -29,7 +29,7 @@ The Printix brand was retired on 7 Dec 2026 (ADR-0076): this is the Barrels
 Events Scanner, security-printed event tickets and the gate scanner, owned and run
 by Barrels Grenada with Barrels branding (the code rename continues, #2851). Never add GAA or GMS marks or `--gm-*` tokens. Barrels
 Events keeps selling online tickets; this app does all gate scanning. The icons
-in `public/icons/` are placeholders until Printix supplies artwork.
+in `public/icons/` are placeholders until final Barrels Events Scanner artwork is supplied.
 
 ## What exists
 
@@ -176,7 +176,7 @@ in `public/icons/` are placeholders until Printix supplies artwork.
 
 ## Organiser (ADR-0060 amendment: sign-in and screens)
 
-Printix's own staff (organisers and gate leads) use the same app at
+The scanner's own staff (organisers and gate leads) use the same app at
 `/organiser`. The gate scanner stays at `/`. `src/app-root.tsx` (`ScannerRoot`)
 picks the app by address (`src/organiser/routing.ts`), so only one mounts per
 page load. The two share the API client, and each sets it up before a call:
@@ -185,8 +185,8 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
 
 - **Routes** (`docs/api/ticketing-decisions.md`, "Organiser access"):
   `POST /auth/apps/printix/email-code/start` and `/verify` (sign-in, `sign-in.ts`),
-  `POST /auth/sessions/refresh` and `/logout`, `GET /printix/me/organisations`,
-  `GET /printix/org/events` and `GET /printix/org/events/{id}/summary` with
+  `POST /auth/sessions/refresh` and `/logout`, `GET /ticketing/me/organisations`,
+  `GET /ticketing/org/events` and `GET /ticketing/org/events/{id}/summary` with
   `X-Barrels-Organisation` sent per call (`organiser-api.ts`). The write calls
   are in `write-api.ts` (see "Setup screens and gate codes").
 - **Sign-in** (ADR-0061): an email step, then one step with the emailed code and
