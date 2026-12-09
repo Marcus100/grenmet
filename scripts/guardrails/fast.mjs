@@ -1,23 +1,32 @@
 #!/usr/bin/env node
 // Cheap guardrails a builder runs before every push (#3144).
 //
-//   node scripts/guardrails/fast.mjs [--base <ref>] [--all] [--dry-run]
+//   node scripts/guardrails/fast.mjs [--base <ref>] [--all] [--dry-run] [--worktree]
 //
 // Five generated-doc and budget checks used to fail only in CI, and each cost
 // a full CI round: docs/env-reference.md out of date (#3131), an ADR citation
 // with no record (#3113), a missing portfolio map row (#3116) and the Codex
-// instruction budget (#3112, #3119). This runs the same checks CI runs, only
-// the ones the branch diff touches, in a few seconds.
+// instruction budget (#3112, #3119). This runs the existing checks CI also
+// runs (not all of CI's guardrails), only the ones the branch diff touches,
+// in a few seconds.
 //
 // It reuses the existing checks (their scripts and guardrail tests) and keeps
 // no rules of its own: this file only maps changed paths to the check that
-// reads them. The diff is the working tree against the merge base with
-// origin/dev, plus untracked files. When the diff cannot be computed every
-// check runs.
+// reads them. The diff is the branch against the merge base with origin/dev.
+// When the diff cannot be computed every check runs.
+//
+// The checks read the working tree, but CI reads the committed branch. So the
+// command REFUSES to run (exit 2) while the tree has uncommitted or untracked
+// changes: commit or stash first, or an uncommitted fix would pass here and
+// still fail in CI. `--worktree` opts in to checking the working tree anyway
+// (to try an edit before committing); its pass is not a CI pass.
 
 import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { envModules, resolveImport } from "../docs/env-reference.mjs";
 
 export const REPO_ROOT = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -29,7 +38,41 @@ const TAIL_LINES = 40;
 const NEWLINE = /\r?\n/u;
 
 const ENV_SOURCE =
-  /^(apps\/api\/fastapi\/src\/.+\.py|apps\/(web|pwa)\/[^/]+\/(src\/lib\/|src\/)?env\.ts|docs\/env(-reference)?\.md|scripts\/docs\/env[^/]*)$/u;
+  /^(apps\/api\/fastapi\/src\/.+\.py|scripts\/production\/render-env\.py|docs\/env(-reference)?\.md|scripts\/docs\/env[^/]*)$/u;
+const APP_DIRECTORY = /^(apps\/(?:web|pwa)\/[^/]+)\//u;
+const IMPORT_SPECIFIER = /\bfrom\s*["']([^"']+)["']/gu;
+
+/**
+ * Every file the env-reference generator can read on the web side: each app's
+ * env module and, transitively, the local modules it imports (resolved by the
+ * generator's own `resolveImport`). Derived from the tree, not a hand list.
+ */
+export function envInputs(root = REPO_ROOT) {
+  const inputs = new Set();
+  for (const group of ["apps/web", "apps/pwa"]) {
+    const base = join(root, group);
+    if (!existsSync(base)) continue;
+    for (const app of readdirSync(base)) {
+      const appDirectory = `${group}/${app}`;
+      const queue = envModules(root, appDirectory);
+      while (queue.length) {
+        const path = queue.pop();
+        if (inputs.has(path)) continue;
+        inputs.add(path);
+        const source = readFileSync(join(root, path), "utf8");
+        for (const [, specifier] of source.matchAll(IMPORT_SPECIFIER)) {
+          const target = resolveImport(
+            join(root, path),
+            join(root, appDirectory),
+            specifier
+          );
+          if (target) queue.push(target.slice(root.length + 1));
+        }
+      }
+    }
+  }
+  return inputs;
+}
 const ADR_SOURCE = /(^docs\/|\.md$)/u;
 const ROUTES_SOURCE =
   /^(apps\/api\/fastapi\/openapi\.json|docs\/api\/routes\.md|scripts\/api\/)/u;
@@ -48,7 +91,12 @@ export const CHECKS = [
   {
     id: "env-reference",
     why: "docs/env-reference.md",
-    triggers: ({ paths }) => paths.some((path) => ENV_SOURCE.test(path)),
+    triggers: ({ paths, root = REPO_ROOT }) => {
+      if (paths.some((path) => ENV_SOURCE.test(path))) return true;
+      if (!paths.some((path) => APP_DIRECTORY.test(path))) return false;
+      const inputs = envInputs(root);
+      return paths.some((path) => inputs.has(path));
+    },
     command: ["node", ["scripts/docs/env-reference.mjs", "--check"]],
   },
   {
@@ -74,7 +122,10 @@ export const CHECKS = [
   {
     id: "agent-config",
     why: "AGENTS.md chain and the Codex byte budget",
-    triggers: ({ paths }) =>
+    // A deleted or renamed path can break a Where-to-Look row, so any
+    // deletion or rename runs it too.
+    triggers: ({ paths, deleted = [] }) =>
+      deleted.length > 0 ||
       paths.some((path) => AGENT_CONFIG_SOURCE.test(path)),
     command: [
       "node",
@@ -122,14 +173,18 @@ export function branchDiff(base = DEFAULT_BASE, cwd = REPO_ROOT) {
     cwd
   );
   const head = git(["rev-parse", "HEAD"], cwd);
+  const uncommitted = git(["diff", "--name-only", "-z", "HEAD"], cwd);
+  const dirty = [...splitZ(uncommitted.stdout), ...splitZ(untracked.stdout)];
   if (status.status !== 0 || untracked.status !== 0) return null;
   const paths = new Set();
   const structural = new Set();
+  const deleted = new Set();
   const tokens = splitZ(status.stdout);
   for (let index = 0; index < tokens.length - 1; index += 2) {
     const [code, path] = [tokens[index], tokens[index + 1]];
     paths.add(path);
     if (code !== "M") structural.add(path);
+    if (code === "D") deleted.add(path);
   }
   for (const path of splitZ(untracked.stdout)) {
     paths.add(path);
@@ -139,6 +194,9 @@ export function branchDiff(base = DEFAULT_BASE, cwd = REPO_ROOT) {
     mergeBase: sha,
     paths: [...paths],
     structural: [...structural],
+    deleted: [...deleted],
+    dirty: dirty.length > 0,
+    root: cwd,
     committed: head.stdout.trim() !== sha,
   };
 }
@@ -175,17 +233,24 @@ export function runCheck(check, change, cwd = REPO_ROOT) {
   };
 }
 
+export class DirtyTreeError extends Error {}
+
 /** Runs the selected checks; returns every result. Prints a one-line verdict each. */
 export function runFast({
   base = DEFAULT_BASE,
   all = false,
   dryRun = false,
+  worktree = false,
   cwd = REPO_ROOT,
   log = console.log,
 } = {}) {
   const change = branchDiff(base, cwd);
   if (change === null)
     log(`guardrails:fast: cannot diff against ${base}; running every check.`);
+  if (change?.dirty && !worktree)
+    throw new DirtyTreeError(
+      "guardrails:fast: uncommitted or untracked changes. The checks read the working tree but CI reads the committed branch, so commit or stash first (or pass --worktree to check the working tree anyway)."
+    );
   const selected = selectFast(change, { all });
   const skipped = CHECKS.filter((check) => !selected.includes(check));
   const results = [];
@@ -217,23 +282,31 @@ export function runFast({
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const baseIndex = args.indexOf("--base");
-  const known = new Set(["--all", "--dry-run", "--base"]);
+  const known = new Set(["--all", "--dry-run", "--base", "--worktree"]);
   const unknown = args.filter(
     (arg, index) =>
       !(known.has(arg) || (baseIndex !== -1 && index === baseIndex + 1))
   );
   if (unknown.length || (baseIndex !== -1 && !args[baseIndex + 1])) {
     console.error(
-      "Usage: node scripts/guardrails/fast.mjs [--base <ref>] [--all] [--dry-run]"
+      "Usage: node scripts/guardrails/fast.mjs [--base <ref>] [--all] [--dry-run] [--worktree]"
     );
     process.exit(2);
   }
   const started = Date.now();
-  const results = runFast({
-    base: baseIndex === -1 ? DEFAULT_BASE : args[baseIndex + 1],
-    all: args.includes("--all"),
-    dryRun: args.includes("--dry-run"),
-  });
+  let results;
+  try {
+    results = runFast({
+      base: baseIndex === -1 ? DEFAULT_BASE : args[baseIndex + 1],
+      all: args.includes("--all"),
+      dryRun: args.includes("--dry-run"),
+      worktree: args.includes("--worktree"),
+    });
+  } catch (error) {
+    if (!(error instanceof DirtyTreeError)) throw error;
+    console.error(error.message);
+    process.exit(2);
+  }
   const failed = results.filter((result) => !result.ok);
   console.log(
     failed.length
