@@ -14,7 +14,7 @@
     "check:fix": "biome check --write .",
     "check:ci": "biome ci .",
     "type-check": "rm -f next-env.d.ts && rm -rf .next/dev/types && next typegen && tsc --noEmit",
-    "test": "vitest run && node --test scripts/pages-headers.test.mjs",
+    "test": "vitest run && node --test scripts/pages-headers.test.mjs ../barrels/csp-report.test.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {
