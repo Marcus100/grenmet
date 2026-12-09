@@ -8,6 +8,7 @@ import {
   findBlockedPattern,
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
+import { REQUIRED_WORKFLOWS } from "../lib/base-change.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import {
@@ -24,6 +25,12 @@ import {
   summariseComments,
 } from "./land.mjs";
 
+const CONTEXT = /"context":\s*"([^"]+)"/gu;
+const WORKFLOW_FILES = {
+  "API Client Generation": "ci-api-client.yml",
+  CI: "ci-api.yml",
+  "CI — Web Apps": "ci-web.yml",
+};
 const SCRIPT = fileURLToPath(new URL("./land.mjs", import.meta.url));
 const HOOK = fileURLToPath(
   new URL("../../.claude/hooks/block-dangerous-git.mjs", import.meta.url)
@@ -600,17 +607,25 @@ test("read-only: the gate runs only with --gate, and a failure is not exit 0", (
   );
 });
 
-const CI_RUN = (at) => ({
+const ciRun = (name, at, extra = {}) => ({
   created_at: at,
   head_sha: HEAD,
-  name: "CI",
+  name,
+  pull_requests: [{ number: 7 }],
   run_started_at: at,
+  ...extra,
 });
-const NO_CI_RUN = /no readable CI run exists for the head/u;
-const BLOCKED_TIMELINE = /^BLOCKED: the base-change check failed/mu;
+const ALL_NAMES = ["CI", "CI — Web Apps", "API Client Generation"];
+const allRuns = (at, extra) => ALL_NAMES.map((name) => ciRun(name, at, extra));
 const BASE_CHANGED = (at) => ({ created_at: at, event: "base_ref_changed" });
 const BLOCKED_RETARGETED =
-  /^BLOCKED: base changed after CI; push a commit or re-run CI against dev$/mu;
+  /^BLOCKED: base changed after CI; push a commit, or close and reopen the PR/mu;
+const MISSING_API_CLIENT = /for: API Client Generation/u;
+const NEVER_RERUN = /re-run/u;
+const BLOCKED_TIMELINE = /^BLOCKED: the base-change check failed/mu;
+const CHANGED = "2026-12-09T10:00:00Z";
+const BEFORE = "2026-12-09T09:00:00Z";
+const AFTER = "2026-12-09T11:00:00Z";
 
 test("retarget guard: no base change leaves the verdict alone", () => {
   const result = land(["7", "--merge"], { timeline: [{ event: "labeled" }] });
@@ -618,31 +633,56 @@ test("retarget guard: no base change leaves the verdict alone", () => {
   assert.match(result.text, MERGED);
 });
 
-test("retarget guard: a base change before the CI run is fine", () => {
+test("retarget guard: runs created after the retarget, all workflows, pass", () => {
   const result = land(["7", "--merge"], {
-    runs: [CI_RUN("2026-12-09T10:00:00Z")],
-    timeline: [BASE_CHANGED("2026-12-09T09:00:00Z")],
+    runs: allRuns(AFTER),
+    timeline: [BASE_CHANGED(CHANGED)],
   });
   assert.equal(result.exitCode, EXIT.READY);
   assert.equal(result.merges.length, 1);
 });
 
-test("retarget guard: a base change after the latest CI run blocks", () => {
+test("retarget guard: runs created before the retarget block", () => {
   const result = land(["7", "--merge"], {
-    runs: [CI_RUN("2026-12-09T08:00:00Z"), CI_RUN("2026-12-09T09:00:00Z")],
-    timeline: [BASE_CHANGED("2026-12-09T10:00:00Z")],
+    runs: allRuns(BEFORE),
+    timeline: [BASE_CHANGED(CHANGED)],
   });
   assert.equal(result.exitCode, EXIT.BLOCKED);
   assert.match(result.text, BLOCKED_RETARGETED);
+  assert.doesNotMatch(result.text, NEVER_RERUN);
   assert.deepEqual(result.merges, []);
 });
 
-test("retarget guard: a base change with no CI run for the head blocks", () => {
-  const result = land(["7"], {
-    timeline: [BASE_CHANGED("2026-12-09T10:00:00Z")],
+test("retarget guard: a re-run after the retarget does not count", () => {
+  const result = land(["7", "--merge"], {
+    runs: allRuns(BEFORE, { run_started_at: AFTER }),
+    timeline: [BASE_CHANGED(CHANGED)],
   });
   assert.equal(result.exitCode, EXIT.BLOCKED);
-  assert.match(result.text, NO_CI_RUN);
+  assert.deepEqual(result.merges, []);
+});
+
+test("retarget guard: one required workflow missing blocks", () => {
+  const result = land(["7", "--merge"], {
+    runs: allRuns(AFTER).slice(0, 2),
+    timeline: [BASE_CHANGED(CHANGED)],
+  });
+  assert.equal(result.exitCode, EXIT.BLOCKED);
+  assert.match(result.text, MISSING_API_CLIENT);
+  assert.deepEqual(result.merges, []);
+});
+
+test("retarget guard: runs of another PR on the same sha are ignored", () => {
+  const other = land(["7"], {
+    runs: allRuns(AFTER, { pull_requests: [{ number: 8 }] }),
+    timeline: [BASE_CHANGED(CHANGED)],
+  });
+  assert.equal(other.exitCode, EXIT.BLOCKED);
+  const none = land(["7"], {
+    runs: allRuns(AFTER, { pull_requests: [] }),
+    timeline: [BASE_CHANGED(CHANGED)],
+  });
+  assert.equal(none.exitCode, EXIT.BLOCKED);
 });
 
 test("retarget guard: a timeline read error blocks, never merges", () => {
@@ -650,6 +690,36 @@ test("retarget guard: a timeline read error blocks, never merges", () => {
   assert.equal(result.exitCode, EXIT.BLOCKED);
   assert.match(result.text, BLOCKED_TIMELINE);
   assert.deepEqual(result.merges, []);
+});
+
+test("retarget guard: the workflow list matches the required contexts", () => {
+  const rulesets = readFileSync(
+    fileURLToPath(new URL("../../infra/github/rulesets.json", import.meta.url)),
+    "utf8"
+  );
+  const contexts = [
+    ...new Set([...rulesets.matchAll(CONTEXT)].map((match) => match[1])),
+  ];
+  const owner = {
+    "API Client Generation": ["api-client"],
+    CI: ["CI Success"],
+    "CI — Web Apps": [
+      "Biome Check",
+      "Build Web Apps",
+      "Peer Dependencies",
+      "Type Check",
+    ],
+  };
+  assert.deepEqual(Object.keys(owner).sort(), [...REQUIRED_WORKFLOWS].sort());
+  assert.deepEqual(contexts.sort(), Object.values(owner).flat().sort());
+  for (const name of REQUIRED_WORKFLOWS)
+    assert.ok(
+      readFileSync(
+        fileURLToPath(new URL("../../.github/workflows", import.meta.url)) +
+          `/${WORKFLOW_FILES[name]}`,
+        "utf8"
+      ).includes(`name: ${name}\n`)
+    );
 });
 
 test("--merge re-reads head and base just before merging and stops on a change", () => {
