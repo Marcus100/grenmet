@@ -38,9 +38,10 @@ interface EmailCodeFormProps {
  * "Not you?" remounts the step, so it starts from an empty form,
  * and focus moves to the email field.
  *
- * With a Turnstile site key configured, every code request (the first and each
- * "Send a new code") carries a fresh single-use token, and its button waits for
- * the check (issue #959). Without one there is no widget and no token.
+ * Turnstile shows only when the API asks for it (a risk signal it decides, or no
+ * Redis there; #3086): the first request goes without it, and when the API asks,
+ * the widget appears and each following request carries a fresh single-use
+ * token. Without a site key there is no widget and no token.
  */
 export function EmailCodeForm(props: EmailCodeFormProps) {
   const [attempt, setAttempt] = useState(0);
@@ -80,7 +81,7 @@ function EmailCodeStep({
   // quick tap on Continue would otherwise send two requests.
   const inFlight = useRef(false);
   const [notice, setNotice] = useState("");
-  const check = useTurnstileCheck();
+  const check = useTurnstileCheck(state.needsCheck === true);
 
   useEffect(() => {
     if (focusEmail) emailRef.current?.focus();
@@ -91,10 +92,13 @@ function EmailCodeStep({
   useEffect(() => {
     if (pending || !resendRequested.current) return;
     resendRequested.current = false;
-    if (state.error || state.step === "email") return;
+    // No resend time means the API asked for the check instead of sending.
+    if (state.error || state.step === "email" || !state.resendAfterSeconds) {
+      return;
+    }
     setNotice("New code sent. Check your email.");
     codeRef.current?.querySelector("input")?.focus();
-  }, [pending, state.error, state.step]);
+  }, [pending, state.error, state.step, state.resendAfterSeconds]);
 
   useEffect(() => {
     if (!pending) inFlight.current = false;
@@ -204,7 +208,15 @@ function EmailCodeStep({
         </div>
       )}
 
-      <Turnstile {...check.widget} />
+      {check.active ? (
+        <>
+          <p className="text-muted-foreground text-sm" role="status">
+            One more step: confirm you are a person, then ask for the code
+            again.
+          </p>
+          <Turnstile {...check.widget} />
+        </>
+      ) : null}
 
       <button
         className={primaryButtonClass}
@@ -253,21 +265,24 @@ function EmailCodeStep({
 }
 
 /**
- * The Turnstile check for code requests (issue #959). Without a site key it is
- * inert: no widget, never waiting, no token. A token is single-use, so each
- * request that carries one asks the widget for the next.
+ * The Turnstile check for code requests (#959, #3086). It is inert (no widget,
+ * never waiting, no token) until the API has asked for it and a site key is
+ * configured. A token is single-use, so each request that carries one asks the
+ * widget for the next.
  */
-function useTurnstileCheck() {
+function useTurnstileCheck(asked: boolean) {
   const siteKey = env.NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY;
+  const active = Boolean(siteKey) && asked;
   const [token, setToken] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
   return {
     attachToken(data: FormData) {
-      if (!(siteKey && token)) return;
+      if (!(active && token)) return;
       data.set("turnstile_token", token);
       setResetKey((count) => count + 1);
     },
-    waiting: Boolean(siteKey) && !token,
+    active,
+    waiting: active && !token,
     widget: { onToken: setToken, resetKey, siteKey },
   };
 }
