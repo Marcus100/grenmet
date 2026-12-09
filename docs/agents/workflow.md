@@ -57,7 +57,12 @@ agent instructions. Nothing here relaxes a root rule.
   handoff). Never push `dev`. Dev servers stay on the host in the main checkout.
 - Never hand-merge `openapi.json` or `packages/api-client/src/gen/`: take either
   side and regenerate (openapi command in `AGENTS.md` → `pnpm generate:api-client`
-  → `pnpm check:drift`).
+  → `pnpm check:drift`). `node scripts/agents/merge-dev.mjs` does it: it merges
+  `origin/dev` (no rebase), and when only generated files conflict (`openapi.json`,
+  `packages/api-client/src/gen/`, `docs/api/routes.md`, `docs/env-reference.md`)
+  takes dev's side, runs the generators and commits the merge. A conflict in any
+  hand-written file leaves the merge in progress and exits 1 with the file list;
+  two Alembic heads are printed with the file to re-parent (never auto-edited).
 - **The migration chain moves under you.** When your branch adds an Alembic
   revision, read `alembic heads` immediately before pushing rather than trusting
   the revision you were told, and expect to re-point `down_revision` and bump the
