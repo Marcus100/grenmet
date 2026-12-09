@@ -38,7 +38,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: packages/auth/.stryker-tmp/incremental.json
-          key: stryker-auth-}
+          key: stryker-auth-${{ github.run_id }}
           restore-keys: stryker-auth-
       - name: Run Stryker
         run: pnpm --filter @barrelsgd/auth exec stryker run
@@ -61,9 +61,9 @@ jobs:
           const valid = caught + (counts.Survived ?? 0) + (counts.NoCoverage ?? 0);
           const score = valid ? ((100 * caught) / valid).toFixed(1) + "%" : "n/a";
           console.log("## Stryker: packages/auth");
-          console.log(`Mutation score: **** ( of  valid mutants caught)\n`);
+          console.log(`Mutation score: **${score}** (${caught} of ${valid} valid mutants caught)\n`);
           console.log("| Status | Mutants |\n| --- | --- |");
-          for (const [status, n] of Object.entries(counts).sort()) console.log(`|  |  |`);
+          for (const [status, n] of Object.entries(counts).sort()) console.log(`| ${status} | ${n} |`);
           JS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
