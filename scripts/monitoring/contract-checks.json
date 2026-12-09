@@ -376,6 +376,10 @@
         "reason": "file download (redirects to the stored photo)"
       },
       {
+        "path": "/api/v1/auth/passkeys",
+        "reason": "lists the caller's own passkeys; answers 404 while the passkeys flag is off, so the sweep cannot judge it"
+      },
+      {
         "path": "/api/v1/payments/org/connect",
         "reason": "reads Stripe and stores the answer (rate limited per member)"
       }

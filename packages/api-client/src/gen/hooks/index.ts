@@ -399,6 +399,11 @@ export {
   useAuthListAccountApps,
 } from "./useAuthListAccountApps.js";
 export {
+  authListPasskeysQueryKey,
+  authListPasskeysQueryOptions,
+  useAuthListPasskeys,
+} from "./useAuthListPasskeys.js";
+export {
   authListSuperuserInvitationsQueryKey,
   authListSuperuserInvitationsQueryOptions,
   useAuthListSuperuserInvitations,
@@ -444,10 +449,30 @@ export {
   useAuthRefreshSession,
 } from "./useAuthRefreshSession.js";
 export {
+  authRegisterOptionsMutationKey,
+  authRegisterOptionsMutationOptions,
+  useAuthRegisterOptions,
+} from "./useAuthRegisterOptions.js";
+export {
   authRegisterUserMutationKey,
   authRegisterUserMutationOptions,
   useAuthRegisterUser,
 } from "./useAuthRegisterUser.js";
+export {
+  authRegisterVerifyMutationKey,
+  authRegisterVerifyMutationOptions,
+  useAuthRegisterVerify,
+} from "./useAuthRegisterVerify.js";
+export {
+  authRemovePasskeyMutationKey,
+  authRemovePasskeyMutationOptions,
+  useAuthRemovePasskey,
+} from "./useAuthRemovePasskey.js";
+export {
+  authRenamePasskeyMutationKey,
+  authRenamePasskeyMutationOptions,
+  useAuthRenamePasskey,
+} from "./useAuthRenamePasskey.js";
 export {
   authReplaceRecoveryCodesMutationKey,
   authReplaceRecoveryCodesMutationOptions,
@@ -503,6 +528,16 @@ export {
   authSendEmailChangeCodeMutationOptions,
   useAuthSendEmailChangeCode,
 } from "./useAuthSendEmailChangeCode.js";
+export {
+  authSignInOptionsMutationKey,
+  authSignInOptionsMutationOptions,
+  useAuthSignInOptions,
+} from "./useAuthSignInOptions.js";
+export {
+  authSignInVerifyMutationKey,
+  authSignInVerifyMutationOptions,
+  useAuthSignInVerify,
+} from "./useAuthSignInVerify.js";
 export {
   authStepUpSessionMutationKey,
   authStepUpSessionMutationOptions,

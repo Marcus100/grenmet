@@ -199,6 +199,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "events.staff",
     "auth.onboarding",
     "auth.modern",
+    "auth.passkeys",
     "auth.app",
     "auth.account_apps",
     "baseline.staff_setup",

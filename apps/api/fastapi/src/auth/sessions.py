@@ -102,6 +102,10 @@ async def create_session(
     step_up_verified_at: datetime | None = None,
     email_code_verified_at: datetime | None = None,
     signed_in_at: datetime | None = None,
+    mfa_method: str | None = None,
+    mfa_credential_id: uuid.UUID | None = None,
+    step_up_credential_id: uuid.UUID | None = None,
+    sign_in_credential_id: uuid.UUID | None = None,
     privileged_floor: bool = False,
     commit: bool = True,
 ) -> tuple[AuthSession, str]:
@@ -129,7 +133,11 @@ async def create_session(
         # A completed factor check cannot outlive concurrent disable/re-enrolment.
         await session.flush()
         await session.refresh(user, with_for_update=True)
-        if not user.totp_enabled or user.totp_secret != verified_secret:
+        # A passkey stamp (ADR-0082 decision 6) stands on the passkey, not on the
+        # authenticator app, so it survives an account that has no app.
+        if mfa_method != "passkey" and (
+            not user.totp_enabled or user.totp_secret != verified_secret
+        ):
             mfa_verified_at = None
         if mfa_source_session is not None:
             source = await session.scalar(
@@ -144,10 +152,16 @@ async def create_session(
             ):
                 raise AppException("Sign in again", 401)
             mfa_verified_at = source.mfa_verified_at
+            mfa_method = source.mfa_method
+            mfa_credential_id = source.mfa_credential_id
+            sign_in_credential_id = source.sign_in_credential_id
             privileged_floor = privileged_floor or source.privileged
     if mfa_verified_at is None:
         # A step-up stands on the factor check; without one it cannot be carried.
         step_up_verified_at = None
+        mfa_method = mfa_credential_id = None
+    if step_up_verified_at is None:
+        step_up_credential_id = None
     if enforce_approval:
         require_approved_account(user)
     now = utc_now()
@@ -180,6 +194,11 @@ async def create_session(
             last_used_at=now,
         ).model_dump()
     )
+    # How the stamps were given, so a removed passkey takes back exactly its own.
+    db_session.mfa_method = mfa_method
+    db_session.mfa_credential_id = mfa_credential_id
+    db_session.step_up_credential_id = step_up_credential_id
+    db_session.sign_in_credential_id = sign_in_credential_id
     session.add(db_session)
     if not commit:
         await session.flush()
@@ -561,6 +580,10 @@ async def rotate_session(
         mfa_verified_at=db_session.mfa_verified_at,
         # The timestamp is unchanged, so the step-up window still counts from the code.
         step_up_verified_at=db_session.step_up_verified_at,
+        mfa_method=db_session.mfa_method,
+        mfa_credential_id=db_session.mfa_credential_id,
+        step_up_credential_id=db_session.step_up_credential_id,
+        sign_in_credential_id=db_session.sign_in_credential_id,
         signed_in_at=original_sign_in,
         privileged_floor=db_session.privileged,
         app_name=db_session.app_name,
