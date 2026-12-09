@@ -369,12 +369,30 @@ async def save_staff(
     # A department move re-assigns everything: the person's live roles in the
     # organisation end (the baseline SELF-scope staff role stays) and an
     # administrator re-grants at the destination. Same rule as the HR route
-    # (#797); only a superuser reaches here, so organisation-wide roles end too (#1055).
+    # (#797). Organisation-wide roles end too (#1055), so a caller who is not a
+    # superuser needs organisation-wide `hr.employment.manage` to move someone who
+    # holds one, exactly as the HR employment route requires (#794, #3278).
     moved_department = (
         employment.department_id is not None
         and employment.department_id != body.department_id
     )
     if moved_department:
+        if (
+            not actor.is_superuser
+            and not await auth_assignments.has_organisation_wide_hr_authority(
+                session, actor, employment.organisation_id
+            )
+            and await auth_assignments.holds_live_organisation_wide_assignment(
+                session,
+                user_id=user_id,
+                organisation_id=employment.organisation_id,
+            )
+        ):
+            raise AppException(
+                "Moving someone who holds organisation-wide roles needs "
+                "organisation-wide HR employment authority",
+                403,
+            )
         await auth_assignments.end_assignments_for_employment(
             session=session,
             user_id=user_id,

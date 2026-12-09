@@ -13,7 +13,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.models import Role, RoleAssignmentScope, User
+from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.permissions import (
     DEFAULT_ROLES,
     ORGANISATION_BOUND_KEYS,
@@ -24,6 +24,7 @@ from src.baseline.models import ApprovalPolicy
 from src.hr.models import Grade, Organisation
 from src.setup_steps import SetupStep
 from src.staff.models import StaffCredential
+from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,
     make_department,
@@ -448,3 +449,67 @@ async def test_organisation_wide_setup_holder_is_not_refused(
         f"/api/v1/hr/setup/staff/{colleague.id}/offboard", headers=_headers(admin)
     )
     assert offboard.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_expired_setup_grant_is_refused_everywhere(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    admin = await _setup_admin(db_async)
+    colleague = await _own_colleague(db_async)
+    for grant in await db_async.scalars(
+        select(UserRoleAssignment).where(UserRoleAssignment.user_id == admin.id)
+    ):
+        grant.effective_to = utc_now() - timedelta(minutes=1)
+    await db_async.commit()
+
+    for method, path, body in _setup_requests(colleague):
+        response = await async_client.request(
+            method, path, headers=_headers(admin), json=body
+        )
+        assert response.status_code in (403, 404), (method, path)
+
+    await db_async.refresh(colleague)
+    assert colleague.is_active is True
+
+
+@pytest.mark.asyncio
+async def test_setup_move_of_an_organisation_wide_role_holder_needs_hr_authority(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    await make_department(db_async, "dept_setup_dest", organisation_id=OWN_ORG)
+    db_async.add(
+        Grade(
+            id="GRADE_SETUP_DEST",
+            department_id="dept_setup_dest",
+            code="D",
+            label="D",
+            rank=1,
+        )
+    )
+    await db_async.commit()
+    admin = await _setup_admin(db_async)  # hr.setup.manage only, no employment key
+    colleague = await _own_colleague(db_async)
+    role, _ = await make_role_with_permission(db_async, "roster.view")
+    wide = await assign_role(
+        db_async, user=colleague, role=role, scope=RoleAssignmentScope.ALL
+    )
+    move = {"department_id": "dept_setup_dest", "grade_id": "GRADE_SETUP_DEST"}
+
+    refused = await async_client.put(
+        f"/api/v1/hr/setup/staff/{colleague.id}", headers=_headers(admin), json=move
+    )
+    assert refused.status_code == 403
+    await db_async.refresh(wide)
+    assert wide.effective_to is None
+
+    hr_role, _ = await make_role_with_permission(db_async, "hr.employment.manage")
+    await assign_role(db_async, user=admin, role=hr_role, scope=RoleAssignmentScope.ALL)
+    allowed = await async_client.put(
+        f"/api/v1/hr/setup/staff/{colleague.id}", headers=_headers(admin), json=move
+    )
+    assert allowed.status_code != 403, allowed.text
+    await db_async.refresh(wide)
+    assert wide.effective_to is not None
