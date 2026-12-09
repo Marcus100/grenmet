@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrGetProductAccess } from "../clients/hrGetProductAccess.js";
 import type {
   HrGetProductAccessStatus200,
+  HrGetProductAccessStatus401,
   HrGetProductAccessStatus403,
   HrGetProductAccessStatus404,
   HrGetProductAccessStatus409,
@@ -34,6 +35,7 @@ export function hrGetProductAccessQueryOptions(
   return queryOptions<
     HrGetProductAccessStatus200,
     ResponseErrorConfig<
+      | HrGetProductAccessStatus401
       | HrGetProductAccessStatus403
       | HrGetProductAccessStatus404
       | HrGetProductAccessStatus409
@@ -68,6 +70,7 @@ export function useHrGetProductAccess<
       QueryObserverOptions<
         HrGetProductAccessStatus200,
         ResponseErrorConfig<
+          | HrGetProductAccessStatus401
           | HrGetProductAccessStatus403
           | HrGetProductAccessStatus404
           | HrGetProductAccessStatus409
@@ -97,6 +100,7 @@ export function useHrGetProductAccess<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetProductAccessStatus401
       | HrGetProductAccessStatus403
       | HrGetProductAccessStatus404
       | HrGetProductAccessStatus409

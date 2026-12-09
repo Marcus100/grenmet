@@ -28,6 +28,12 @@ export type AuthIssueSignInSetupStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthIssueSignInSetupStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthIssueSignInSetupStatus403 = ApiError;
 
 /**
@@ -66,6 +72,7 @@ export type AuthIssueSignInSetupOptions = {
 export type AuthIssueSignInSetupResponses = {
   "201": AuthIssueSignInSetupStatus201;
   "400": AuthIssueSignInSetupStatus400;
+  "401": AuthIssueSignInSetupStatus401;
   "403": AuthIssueSignInSetupStatus403;
   "404": AuthIssueSignInSetupStatus404;
   "409": AuthIssueSignInSetupStatus409;

@@ -17,6 +17,10 @@ export const hrIssueParkingDecalStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const hrIssueParkingDecalStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrIssueParkingDecalStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -35,6 +39,7 @@ export const hrIssueParkingDecalResponseSchema =
 
 export const hrIssueParkingDecalErrorSchema = z.union([
   hrIssueParkingDecalStatus400Schema,
+  hrIssueParkingDecalStatus401Schema,
   hrIssueParkingDecalStatus403Schema,
   hrIssueParkingDecalStatus404Schema,
   hrIssueParkingDecalStatus422Schema,

@@ -26,6 +26,12 @@ export type HrRotateClockSiteStatus200 = ClockSiteIssued;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrRotateClockSiteStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrRotateClockSiteStatus403 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type HrRotateClockSiteOptions = {
 
 export type HrRotateClockSiteResponses = {
   "200": HrRotateClockSiteStatus200;
+  "401": HrRotateClockSiteStatus401;
   "403": HrRotateClockSiteStatus403;
   "404": HrRotateClockSiteStatus404;
   "422": HrRotateClockSiteStatus422;

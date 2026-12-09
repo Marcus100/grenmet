@@ -1,5 +1,6 @@
 import { userPublicSchema } from "@barrelsgd/api-client";
 import { SessionUserProvider } from "@barrelsgd/auth";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { getAuthConfig } from "@/lib/auth-config";
@@ -12,6 +13,7 @@ import {
   readSessionCookie,
   type SessionUserPublic,
 } from "@/lib/server-session";
+import { signInPath } from "@/lib/sign-in-path";
 
 /** Protects admin routes even when proxy does not run in development. */
 export default async function AdminLayout({
@@ -20,9 +22,10 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const sessionToken = await readSessionCookie();
+  const signIn = signInPath((await headers()).get("x-return-to"));
 
   if (!sessionToken) {
-    redirect("/signin");
+    redirect(signIn);
   }
 
   let user: SessionUserPublic | undefined;
@@ -55,7 +58,7 @@ export default async function AdminLayout({
       mfaDetail = error.detail;
     } else {
       reportError(error, "session");
-      redirect("/signin");
+      redirect(signIn);
     }
   }
 
@@ -79,7 +82,7 @@ export default async function AdminLayout({
     );
   }
   if (!user) {
-    redirect("/signin");
+    redirect(signIn);
   }
 
   return (

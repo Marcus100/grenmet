@@ -26,6 +26,12 @@ export type BillingCreateOrgPortalSessionStatus201 = BillingPortalSessionPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type BillingCreateOrgPortalSessionStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type BillingCreateOrgPortalSessionStatus401 = ApiError;
 
 /**
@@ -65,6 +71,7 @@ export type BillingCreateOrgPortalSessionOptions = {
 
 export type BillingCreateOrgPortalSessionResponses = {
   "201": BillingCreateOrgPortalSessionStatus201;
+  "400": BillingCreateOrgPortalSessionStatus400;
   "401": BillingCreateOrgPortalSessionStatus401;
   "403": BillingCreateOrgPortalSessionStatus403;
   "404": BillingCreateOrgPortalSessionStatus404;

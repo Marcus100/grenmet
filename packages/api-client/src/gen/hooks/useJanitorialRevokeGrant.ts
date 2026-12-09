@@ -14,6 +14,7 @@ import { janitorialRevokeGrant } from "../clients/janitorialRevokeGrant.js";
 import type {
   JanitorialRevokeGrantOptions,
   JanitorialRevokeGrantStatus204,
+  JanitorialRevokeGrantStatus401,
   JanitorialRevokeGrantStatus403,
   JanitorialRevokeGrantStatus404,
   JanitorialRevokeGrantStatus409,
@@ -33,6 +34,7 @@ export function janitorialRevokeGrantMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialRevokeGrantStatus204,
     ResponseErrorConfig<
+      | JanitorialRevokeGrantStatus401
       | JanitorialRevokeGrantStatus403
       | JanitorialRevokeGrantStatus404
       | JanitorialRevokeGrantStatus409
@@ -63,6 +65,7 @@ export function useJanitorialRevokeGrant<TContext>(
     mutation?: UseMutationOptions<
       JanitorialRevokeGrantStatus204,
       ResponseErrorConfig<
+        | JanitorialRevokeGrantStatus401
         | JanitorialRevokeGrantStatus403
         | JanitorialRevokeGrantStatus404
         | JanitorialRevokeGrantStatus409
@@ -87,6 +90,7 @@ export function useJanitorialRevokeGrant<TContext>(
   ) as UseMutationOptions<
     JanitorialRevokeGrantStatus204,
     ResponseErrorConfig<
+      | JanitorialRevokeGrantStatus401
       | JanitorialRevokeGrantStatus403
       | JanitorialRevokeGrantStatus404
       | JanitorialRevokeGrantStatus409
@@ -100,6 +104,7 @@ export function useJanitorialRevokeGrant<TContext>(
   return useMutation<
     JanitorialRevokeGrantStatus204,
     ResponseErrorConfig<
+      | JanitorialRevokeGrantStatus401
       | JanitorialRevokeGrantStatus403
       | JanitorialRevokeGrantStatus404
       | JanitorialRevokeGrantStatus409
@@ -118,6 +123,7 @@ export function useJanitorialRevokeGrant<TContext>(
   ) as UseMutationResult<
     JanitorialRevokeGrantStatus204,
     ResponseErrorConfig<
+      | JanitorialRevokeGrantStatus401
       | JanitorialRevokeGrantStatus403
       | JanitorialRevokeGrantStatus404
       | JanitorialRevokeGrantStatus409

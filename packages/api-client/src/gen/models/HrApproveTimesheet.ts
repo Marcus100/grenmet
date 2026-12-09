@@ -30,6 +30,12 @@ export type HrApproveTimesheetStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrApproveTimesheetStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrApproveTimesheetStatus403 = ApiError;
 
 /**
@@ -68,6 +74,7 @@ export type HrApproveTimesheetOptions = {
 export type HrApproveTimesheetResponses = {
   "200": HrApproveTimesheetStatus200;
   "400": HrApproveTimesheetStatus400;
+  "401": HrApproveTimesheetStatus401;
   "403": HrApproveTimesheetStatus403;
   "404": HrApproveTimesheetStatus404;
   "409": HrApproveTimesheetStatus409;

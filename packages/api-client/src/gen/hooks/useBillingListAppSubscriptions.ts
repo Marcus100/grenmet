@@ -15,6 +15,7 @@ import { billingListAppSubscriptions } from "../clients/billingListAppSubscripti
 import type {
   BillingListAppSubscriptionsOptions,
   BillingListAppSubscriptionsStatus200,
+  BillingListAppSubscriptionsStatus400,
   BillingListAppSubscriptionsStatus401,
   BillingListAppSubscriptionsStatus403,
   BillingListAppSubscriptionsStatus404,
@@ -38,6 +39,7 @@ export function billingListAppSubscriptionsQueryOptions(
   return queryOptions<
     BillingListAppSubscriptionsStatus200,
     ResponseErrorConfig<
+      | BillingListAppSubscriptionsStatus400
       | BillingListAppSubscriptionsStatus401
       | BillingListAppSubscriptionsStatus403
       | BillingListAppSubscriptionsStatus404
@@ -80,6 +82,7 @@ export function useBillingListAppSubscriptions<
       QueryObserverOptions<
         BillingListAppSubscriptionsStatus200,
         ResponseErrorConfig<
+          | BillingListAppSubscriptionsStatus400
           | BillingListAppSubscriptionsStatus401
           | BillingListAppSubscriptionsStatus403
           | BillingListAppSubscriptionsStatus404
@@ -113,6 +116,7 @@ export function useBillingListAppSubscriptions<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | BillingListAppSubscriptionsStatus400
       | BillingListAppSubscriptionsStatus401
       | BillingListAppSubscriptionsStatus403
       | BillingListAppSubscriptionsStatus404

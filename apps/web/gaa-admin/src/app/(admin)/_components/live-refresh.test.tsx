@@ -65,3 +65,44 @@ describe("LiveRefresh", () => {
     expect(screen.getByText("Updated 12s ago")).toBeInTheDocument();
   });
 });
+
+describe("LiveRefresh and the session idle timeout", () => {
+  it("flags a timer refresh as background, and a manual one as activity", async () => {
+    const cookies = new Map<string, string>();
+    vi.stubGlobal("cookieStore", {
+      delete: (name: string) => Promise.resolve(void cookies.delete(name)),
+      set: ({ name, value }: { name: string; value: string }) =>
+        Promise.resolve(void cookies.set(name, value)),
+    });
+    const seen: boolean[] = [];
+    refresh.mockImplementation(() => seen.push(cookies.has("bg_refresh")));
+    render(<LiveRefresh intervalMs={1000} />);
+
+    await act(() => vi.advanceTimersByTimeAsync(1100));
+    expect(seen.at(-1)).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Refresh now" }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(seen.at(-1)).toBe(false);
+
+    refresh.mockReset();
+    vi.unstubAllGlobals();
+  });
+
+  it("stops refreshing after ten minutes without input", async () => {
+    render(<LiveRefresh intervalMs={60_000} />);
+
+    await act(() => vi.advanceTimersByTimeAsync(9 * 60_000));
+    const before = refresh.mock.calls.length;
+    expect(before).toBeGreaterThan(0);
+
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
+    expect(refresh.mock.calls.length).toBe(before + 1);
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(refresh.mock.calls.length).toBe(before + 1);
+
+    fireEvent.keyDown(window, { key: "a" });
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(refresh.mock.calls.length).toBe(before + 2);
+  });
+});

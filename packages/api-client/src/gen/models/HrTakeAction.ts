@@ -30,6 +30,12 @@ export type HrTakeActionStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrTakeActionStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrTakeActionStatus403 = ApiError;
 
 /**
@@ -64,6 +70,7 @@ export type HrTakeActionOptions = {
 export type HrTakeActionResponses = {
   "200": HrTakeActionStatus200;
   "400": HrTakeActionStatus400;
+  "401": HrTakeActionStatus401;
   "403": HrTakeActionStatus403;
   "404": HrTakeActionStatus404;
   "409": HrTakeActionStatus409;

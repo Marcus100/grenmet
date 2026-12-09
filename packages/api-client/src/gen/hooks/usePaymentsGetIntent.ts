@@ -15,6 +15,7 @@ import { paymentsGetIntent } from "../clients/paymentsGetIntent.js";
 import type {
   PaymentsGetIntentOptions,
   PaymentsGetIntentStatus200,
+  PaymentsGetIntentStatus400,
   PaymentsGetIntentStatus401,
   PaymentsGetIntentStatus403,
   PaymentsGetIntentStatus404,
@@ -38,6 +39,7 @@ export function paymentsGetIntentQueryOptions(
   return queryOptions<
     PaymentsGetIntentStatus200,
     ResponseErrorConfig<
+      | PaymentsGetIntentStatus400
       | PaymentsGetIntentStatus401
       | PaymentsGetIntentStatus403
       | PaymentsGetIntentStatus404
@@ -85,6 +87,7 @@ export function usePaymentsGetIntent<
       QueryObserverOptions<
         PaymentsGetIntentStatus200,
         ResponseErrorConfig<
+          | PaymentsGetIntentStatus400
           | PaymentsGetIntentStatus401
           | PaymentsGetIntentStatus403
           | PaymentsGetIntentStatus404
@@ -119,6 +122,7 @@ export function usePaymentsGetIntent<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | PaymentsGetIntentStatus400
       | PaymentsGetIntentStatus401
       | PaymentsGetIntentStatus403
       | PaymentsGetIntentStatus404

@@ -14,6 +14,7 @@ import { billingCreateOrgPortalSession } from "../clients/billingCreateOrgPortal
 import type {
   BillingCreateOrgPortalSessionOptions,
   BillingCreateOrgPortalSessionStatus201,
+  BillingCreateOrgPortalSessionStatus400,
   BillingCreateOrgPortalSessionStatus401,
   BillingCreateOrgPortalSessionStatus403,
   BillingCreateOrgPortalSessionStatus404,
@@ -37,6 +38,7 @@ export function billingCreateOrgPortalSessionMutationOptions<
   return mutationOptions<
     BillingCreateOrgPortalSessionStatus201,
     ResponseErrorConfig<
+      | BillingCreateOrgPortalSessionStatus400
       | BillingCreateOrgPortalSessionStatus401
       | BillingCreateOrgPortalSessionStatus403
       | BillingCreateOrgPortalSessionStatus404
@@ -69,6 +71,7 @@ export function useBillingCreateOrgPortalSession<TContext>(
     mutation?: UseMutationOptions<
       BillingCreateOrgPortalSessionStatus201,
       ResponseErrorConfig<
+        | BillingCreateOrgPortalSessionStatus400
         | BillingCreateOrgPortalSessionStatus401
         | BillingCreateOrgPortalSessionStatus403
         | BillingCreateOrgPortalSessionStatus404
@@ -95,6 +98,7 @@ export function useBillingCreateOrgPortalSession<TContext>(
   ) as UseMutationOptions<
     BillingCreateOrgPortalSessionStatus201,
     ResponseErrorConfig<
+      | BillingCreateOrgPortalSessionStatus400
       | BillingCreateOrgPortalSessionStatus401
       | BillingCreateOrgPortalSessionStatus403
       | BillingCreateOrgPortalSessionStatus404
@@ -110,6 +114,7 @@ export function useBillingCreateOrgPortalSession<TContext>(
   return useMutation<
     BillingCreateOrgPortalSessionStatus201,
     ResponseErrorConfig<
+      | BillingCreateOrgPortalSessionStatus400
       | BillingCreateOrgPortalSessionStatus401
       | BillingCreateOrgPortalSessionStatus403
       | BillingCreateOrgPortalSessionStatus404
@@ -130,6 +135,7 @@ export function useBillingCreateOrgPortalSession<TContext>(
   ) as UseMutationResult<
     BillingCreateOrgPortalSessionStatus201,
     ResponseErrorConfig<
+      | BillingCreateOrgPortalSessionStatus400
       | BillingCreateOrgPortalSessionStatus401
       | BillingCreateOrgPortalSessionStatus403
       | BillingCreateOrgPortalSessionStatus404

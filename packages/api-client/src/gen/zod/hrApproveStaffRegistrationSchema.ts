@@ -12,6 +12,9 @@ export const hrApproveStaffRegistrationPathUserIdSchema = z.uuid();
 
 export const hrApproveStaffRegistrationStatus200Schema = messageSchema;
 
+export const hrApproveStaffRegistrationStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const hrApproveStaffRegistrationStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -30,6 +33,7 @@ export const hrApproveStaffRegistrationResponseSchema =
   hrApproveStaffRegistrationStatus200Schema;
 
 export const hrApproveStaffRegistrationErrorSchema = z.union([
+  hrApproveStaffRegistrationStatus401Schema,
   hrApproveStaffRegistrationStatus403Schema,
   hrApproveStaffRegistrationStatus404Schema,
   hrApproveStaffRegistrationStatus409Schema,

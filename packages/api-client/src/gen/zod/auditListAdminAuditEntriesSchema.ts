@@ -48,6 +48,9 @@ export const auditListAdminAuditEntriesStatus200Schema =
     "One keyset page, newest first. ``next_cursor`` is opaque; null on the last page."
   );
 
+export const auditListAdminAuditEntriesStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const auditListAdminAuditEntriesStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -60,6 +63,7 @@ export const auditListAdminAuditEntriesResponseSchema =
   auditListAdminAuditEntriesStatus200Schema;
 
 export const auditListAdminAuditEntriesErrorSchema = z.union([
+  auditListAdminAuditEntriesStatus401Schema,
   auditListAdminAuditEntriesStatus403Schema,
   auditListAdminAuditEntriesStatus422Schema,
 ]);

@@ -13,6 +13,12 @@ export type TransportListTimetableVersionsStatus200 = TimetableVersionSummary[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type TransportListTimetableVersionsStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type TransportListTimetableVersionsStatus403 = ApiError;
 
 /**
@@ -36,6 +42,7 @@ export type TransportListTimetableVersionsOptions = {
 
 export type TransportListTimetableVersionsResponses = {
   "200": TransportListTimetableVersionsStatus200;
+  "401": TransportListTimetableVersionsStatus401;
   "403": TransportListTimetableVersionsStatus403;
   "422": TransportListTimetableVersionsStatus422;
   "503": TransportListTimetableVersionsStatus503;

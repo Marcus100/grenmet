@@ -15,6 +15,7 @@ import type {
   HrClosePeriodOptions,
   HrClosePeriodStatus200,
   HrClosePeriodStatus400,
+  HrClosePeriodStatus401,
   HrClosePeriodStatus403,
   HrClosePeriodStatus404,
   HrClosePeriodStatus422,
@@ -33,6 +34,7 @@ export function hrClosePeriodMutationOptions<TContext = unknown>(
     HrClosePeriodStatus200,
     ResponseErrorConfig<
       | HrClosePeriodStatus400
+      | HrClosePeriodStatus401
       | HrClosePeriodStatus403
       | HrClosePeriodStatus404
       | HrClosePeriodStatus422
@@ -58,6 +60,7 @@ export function useHrClosePeriod<TContext>(
       HrClosePeriodStatus200,
       ResponseErrorConfig<
         | HrClosePeriodStatus400
+        | HrClosePeriodStatus401
         | HrClosePeriodStatus403
         | HrClosePeriodStatus404
         | HrClosePeriodStatus422
@@ -80,6 +83,7 @@ export function useHrClosePeriod<TContext>(
     HrClosePeriodStatus200,
     ResponseErrorConfig<
       | HrClosePeriodStatus400
+      | HrClosePeriodStatus401
       | HrClosePeriodStatus403
       | HrClosePeriodStatus404
       | HrClosePeriodStatus422
@@ -92,6 +96,7 @@ export function useHrClosePeriod<TContext>(
     HrClosePeriodStatus200,
     ResponseErrorConfig<
       | HrClosePeriodStatus400
+      | HrClosePeriodStatus401
       | HrClosePeriodStatus403
       | HrClosePeriodStatus404
       | HrClosePeriodStatus422
@@ -109,6 +114,7 @@ export function useHrClosePeriod<TContext>(
     HrClosePeriodStatus200,
     ResponseErrorConfig<
       | HrClosePeriodStatus400
+      | HrClosePeriodStatus401
       | HrClosePeriodStatus403
       | HrClosePeriodStatus404
       | HrClosePeriodStatus422

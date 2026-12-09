@@ -14,6 +14,7 @@ import { janitorialCreateGrants } from "../clients/janitorialCreateGrants.js";
 import type {
   JanitorialCreateGrantsOptions,
   JanitorialCreateGrantsStatus201,
+  JanitorialCreateGrantsStatus401,
   JanitorialCreateGrantsStatus403,
   JanitorialCreateGrantsStatus404,
   JanitorialCreateGrantsStatus409,
@@ -33,6 +34,7 @@ export function janitorialCreateGrantsMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialCreateGrantsStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateGrantsStatus401
       | JanitorialCreateGrantsStatus403
       | JanitorialCreateGrantsStatus404
       | JanitorialCreateGrantsStatus409
@@ -63,6 +65,7 @@ export function useJanitorialCreateGrants<TContext>(
     mutation?: UseMutationOptions<
       JanitorialCreateGrantsStatus201,
       ResponseErrorConfig<
+        | JanitorialCreateGrantsStatus401
         | JanitorialCreateGrantsStatus403
         | JanitorialCreateGrantsStatus404
         | JanitorialCreateGrantsStatus409
@@ -87,6 +90,7 @@ export function useJanitorialCreateGrants<TContext>(
   ) as UseMutationOptions<
     JanitorialCreateGrantsStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateGrantsStatus401
       | JanitorialCreateGrantsStatus403
       | JanitorialCreateGrantsStatus404
       | JanitorialCreateGrantsStatus409
@@ -100,6 +104,7 @@ export function useJanitorialCreateGrants<TContext>(
   return useMutation<
     JanitorialCreateGrantsStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateGrantsStatus401
       | JanitorialCreateGrantsStatus403
       | JanitorialCreateGrantsStatus404
       | JanitorialCreateGrantsStatus409
@@ -118,6 +123,7 @@ export function useJanitorialCreateGrants<TContext>(
   ) as UseMutationResult<
     JanitorialCreateGrantsStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateGrantsStatus401
       | JanitorialCreateGrantsStatus403
       | JanitorialCreateGrantsStatus404
       | JanitorialCreateGrantsStatus409

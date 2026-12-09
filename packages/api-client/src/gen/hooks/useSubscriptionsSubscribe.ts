@@ -47,7 +47,7 @@ export function subscriptionsSubscribeMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Deprecated: use `POST /subscriptions/public/{site_key}`. Starts a double opt-in subscription and emails a confirmation link. The reply is identical whether or not the address is already known or suppressed.
+ * @description Deprecated: use `POST /subscriptions/public/{site_key}`. Starts a double opt-in subscription and emails a confirmation link. The reply is identical whether or not the address is already known or suppressed. Notify-me lists (`app-open-*`) are refused as an unknown list: use `POST /subscriptions/public/apps/{app_id}/notify`.
  * @summary Subscribe to a mailing list
  * @deprecated
  * {@link /api/v1/subscriptions}

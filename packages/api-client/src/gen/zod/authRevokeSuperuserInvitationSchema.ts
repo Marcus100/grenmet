@@ -13,6 +13,9 @@ export const authRevokeSuperuserInvitationPathInvitationIdSchema = z.uuid();
 export const authRevokeSuperuserInvitationStatus200Schema =
   superuserInvitationPublicSchema;
 
+export const authRevokeSuperuserInvitationStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const authRevokeSuperuserInvitationStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -31,6 +34,7 @@ export const authRevokeSuperuserInvitationResponseSchema =
   authRevokeSuperuserInvitationStatus200Schema;
 
 export const authRevokeSuperuserInvitationErrorSchema = z.union([
+  authRevokeSuperuserInvitationStatus401Schema,
   authRevokeSuperuserInvitationStatus403Schema,
   authRevokeSuperuserInvitationStatus404Schema,
   authRevokeSuperuserInvitationStatus409Schema,
