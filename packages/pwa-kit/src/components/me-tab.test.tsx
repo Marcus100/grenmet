@@ -32,6 +32,7 @@ function makeOutbox(
     },
   };
   const outbox = createPunchOutbox({
+    ownerId: "user-a",
     store,
     send,
     newKey: () => "punch-key-1",

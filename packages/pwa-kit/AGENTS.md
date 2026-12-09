@@ -35,7 +35,7 @@ Traveler, mostly for GAA and later for other companies.
   - `me-tab.tsx`, with `lib/punch-outbox.ts` and `lib/punch-location.ts`: the
     shared Me tab (ADR-0079 decision 2, #2890). The host passes loaders that call
     `@barrelsgd/api-client`; a section with no loader says "Not available yet";
-    contractor workers get no payslip section. Punches go through an offline outbox
+    contractor workers get no payslip section. The outbox is per person (`ownerId`); the host makes one per sign-in and MUST call `outbox.clear()` and `clearAllPunchOutboxes()` on sign-out. Queued punches expire (12 h pending, 24 h refused). Punches go through an offline outbox
     (idempotency key, device time, accuracy; replayed on `online`, sent once).
 - `src/styles/base.css`: the colour names below, body defaults and the
   `.pwa-screen` fade for a screen that replaces another.

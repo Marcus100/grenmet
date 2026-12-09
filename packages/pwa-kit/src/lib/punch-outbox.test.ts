@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import {
+  clearAllPunchOutboxes,
   createPunchOutbox,
   localStorageOutboxStore,
   type OutboxStore,
+  PENDING_PUNCH_MAX_AGE_MS,
   type QueuedPunch,
+  REJECTED_PUNCH_MAX_AGE_MS,
   type SendResult,
 } from "./punch-outbox";
 
@@ -26,6 +29,7 @@ function setup(send: (p: QueuedPunch) => Promise<SendResult>, online = false) {
   let n = 0;
   const store = memoryStore();
   const outbox = createPunchOutbox({
+    ownerId: "user-a",
     store,
     send: vi.fn(send),
     now: () => new Date("2026-12-10T08:00:00.000Z"),
@@ -45,6 +49,7 @@ describe("punch outbox", () => {
         token: "site-token-01",
         deviceTime: "2026-12-10T08:00:00.000Z",
         accuracyMeters: 12,
+        ownerId: "user-a",
         status: "pending",
       },
     ]);
@@ -59,6 +64,7 @@ describe("punch outbox", () => {
     const state = { online: false };
     const store = memoryStore();
     const outbox = createPunchOutbox({
+      ownerId: "user-a",
       store,
       send,
       newKey: () => "punch-key-1",
@@ -167,7 +173,8 @@ describe("punch outbox", () => {
       setItem: (k: string, v: string) => void backing.set(k, v),
     };
     const first = createPunchOutbox({
-      store: localStorageOutboxStore("t", storage),
+      ownerId: "user-a",
+      store: localStorageOutboxStore("user-a", storage),
       send: async () => ({ outcome: "sent" }),
       isOnline: () => false,
     });
@@ -175,7 +182,8 @@ describe("punch outbox", () => {
 
     const send = vi.fn(async (): Promise<SendResult> => ({ outcome: "sent" }));
     const second = createPunchOutbox({
-      store: localStorageOutboxStore("t", storage),
+      ownerId: "user-a",
+      store: localStorageOutboxStore("user-a", storage),
       send,
       isOnline: () => true,
     });
@@ -185,10 +193,125 @@ describe("punch outbox", () => {
   });
 
   it("ignores damaged stored data", () => {
-    const store = localStorageOutboxStore("t", {
+    const store = localStorageOutboxStore("user-a", {
       getItem: () => '[{"key":1},"x"]',
       setItem: () => undefined,
     });
     expect(store.load()).toEqual([]);
+  });
+
+  it("never sends one person's punch under another person", async () => {
+    const backing = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => backing.get(k) ?? null,
+      setItem: (k: string, v: string) => void backing.set(k, v),
+    };
+    const a = createPunchOutbox({
+      ownerId: "user-a",
+      store: localStorageOutboxStore("user-a", storage),
+      send: () => Promise.resolve({ outcome: "sent" }),
+      isOnline: () => false,
+    });
+    await a.enqueue({ token: "site-token-01", accuracyMeters: 3 });
+
+    const send = vi.fn(
+      (): Promise<SendResult> => Promise.resolve({ outcome: "sent" })
+    );
+    // B signs in and, by a bug or a shared key, reads A's stored list.
+    const b = createPunchOutbox({
+      ownerId: "user-b",
+      store: localStorageOutboxStore("user-a", storage),
+      send,
+      isOnline: () => true,
+    });
+    await b.flush();
+    expect(send).not.toHaveBeenCalled();
+    expect(b.list()).toEqual([]);
+  });
+
+  it("clear removes this person's queue, and clearAllPunchOutboxes removes every queue", async () => {
+    const backing = new Map<string, string>([["other", "keep"]]);
+    const storage = {
+      getItem: (k: string) => backing.get(k) ?? null,
+      setItem: (k: string, v: string) => void backing.set(k, v),
+      removeItem: (k: string) => void backing.delete(k),
+      key: (i: number) => [...backing.keys()][i] ?? null,
+      get length() {
+        return backing.size;
+      },
+    };
+    const mk = (id: string) =>
+      createPunchOutbox({
+        ownerId: id,
+        store: localStorageOutboxStore(id, storage),
+        send: () => Promise.resolve({ outcome: "sent" }),
+        isOnline: () => false,
+      });
+    const a = mk("user-a");
+    await a.enqueue({ token: "site-token-01", accuracyMeters: 3 });
+    await mk("user-b").enqueue({ token: "site-token-01", accuracyMeters: 3 });
+    a.clear();
+    expect(a.list()).toEqual([]);
+    expect(mk("user-a").list()).toEqual([]);
+    expect(mk("user-b").list()).toHaveLength(1);
+    clearAllPunchOutboxes(storage);
+    expect(mk("user-b").list()).toEqual([]);
+    expect(backing.get("other")).toBe("keep");
+  });
+
+  it("drops pending punches after 12 hours and refused ones after 24", async () => {
+    const clock = { t: new Date("2026-12-10T08:00:00.000Z") };
+    const store = memoryStore();
+    const mk = () =>
+      createPunchOutbox({
+        ownerId: "user-a",
+        store,
+        send: () => Promise.resolve({ outcome: "rejected", code: "no_shift" }),
+        now: () => clock.t,
+        isOnline: () => false,
+      });
+    const outbox = mk();
+    await outbox.enqueue({ token: "site-token-01", accuracyMeters: 1 });
+    clock.t = new Date(clock.t.getTime() + PENDING_PUNCH_MAX_AGE_MS - 1);
+    expect(mk().list()).toHaveLength(1);
+    clock.t = new Date(clock.t.getTime() + 2);
+    expect(mk().list()).toEqual([]);
+
+    // A refused punch lasts 24 hours.
+    clock.t = new Date("2026-12-10T08:00:00.000Z");
+    store.saved = [
+      {
+        key: "k",
+        ownerId: "user-a",
+        token: "site-token-01",
+        deviceTime: clock.t.toISOString(),
+        accuracyMeters: null,
+        status: "rejected",
+      },
+    ];
+    clock.t = new Date(clock.t.getTime() + PENDING_PUNCH_MAX_AGE_MS + 1);
+    expect(mk().list()).toHaveLength(1);
+    clock.t = new Date(clock.t.getTime() + REJECTED_PUNCH_MAX_AGE_MS);
+    expect(mk().list()).toEqual([]);
+  });
+
+  it("two instances on one store do not overwrite each other's punches", async () => {
+    const store = memoryStore();
+    const mk = () =>
+      createPunchOutbox({
+        ownerId: "user-a",
+        store,
+        send: () => Promise.resolve({ outcome: "sent" }),
+        newKey: (() => {
+          let n = 0;
+          return () => `k-${Math.random()}-${++n}`;
+        })(),
+        isOnline: () => false,
+      });
+    const tabOne = mk();
+    const tabTwo = mk();
+    await tabOne.enqueue({ token: "site-token-01", accuracyMeters: 1 });
+    await tabTwo.enqueue({ token: "site-token-01", accuracyMeters: 2 });
+    expect(store.saved).toHaveLength(2);
   });
 });

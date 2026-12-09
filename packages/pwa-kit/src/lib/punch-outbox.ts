@@ -19,6 +19,8 @@ export interface QueuedPunch {
   deviceTime: string;
   /** Idempotency key: the same key always means the same punch. */
   key: string;
+  /** The signed-in person who made the punch. Only they may send it. */
+  ownerId: string;
   /** A short code from the server for a rejected punch. Never personal. */
   rejectCode?: string;
   /** "pending" waits for a connection; "rejected" was refused for good. */
@@ -54,11 +56,15 @@ export interface PunchOutboxOptions {
   isOnline?: () => boolean;
   newKey?: () => string;
   now?: () => Date;
+  /** The signed-in person. Make a new outbox for each sign-in. */
+  ownerId: string;
   send: (punch: QueuedPunch) => Promise<SendResult>;
   store: OutboxStore;
 }
 
 export interface PunchOutbox {
+  /** Drops this person's queue. Hosts call it on sign-out. */
+  clear: () => void;
   /** Removes a rejected punch the person has read. */
   dismiss: (key: string) => void;
   /** Writes the punch, then tries to send it when online. */
@@ -73,10 +79,14 @@ export interface PunchOutbox {
   subscribe: (listener: () => void) => () => void;
 }
 
+const STORAGE_PREFIX = "pwa-kit.punches.";
+
+/** One key per person, so a shared phone never mixes two people's punches. */
 export function localStorageOutboxStore(
-  storageKey: string,
+  ownerId: string,
   storage: Pick<Storage, "getItem" | "setItem"> | null = safeLocalStorage()
 ): OutboxStore {
+  const storageKey = `${STORAGE_PREFIX}${ownerId}`;
   return {
     load() {
       if (!storage) {
@@ -100,6 +110,32 @@ export function localStorageOutboxStore(
   };
 }
 
+/** Removes every person's stored punches. Hosts call it on sign-out. */
+export function clearAllPunchOutboxes(
+  storage: Pick<
+    Storage,
+    "key" | "length" | "removeItem"
+  > | null = safeLocalStorage()
+): void {
+  if (!storage) {
+    return;
+  }
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const k = storage.key(i);
+      if (k?.startsWith(STORAGE_PREFIX)) {
+        keys.push(k);
+      }
+    }
+    for (const k of keys) {
+      storage.removeItem(k);
+    }
+  } catch {
+    // Nothing more can be done on a phone that refuses storage.
+  }
+}
+
 function safeLocalStorage(): Storage | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
@@ -116,22 +152,51 @@ function isQueuedPunch(value: unknown): value is QueuedPunch {
   return (
     typeof v.key === "string" &&
     typeof v.token === "string" &&
+    typeof v.ownerId === "string" &&
     typeof v.deviceTime === "string" &&
     (v.accuracyMeters === null || typeof v.accuracyMeters === "number") &&
     (v.status === "pending" || v.status === "rejected")
   );
 }
 
+/** Pending punches older than this are dropped: the clock point's token should not linger. */
+export const PENDING_PUNCH_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+/** Refused punches are dropped after this. */
+export const REJECTED_PUNCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   const now = options.now ?? (() => new Date());
   const newKey = options.newKey ?? (() => crypto.randomUUID());
   const isOnline = options.isOnline ?? (() => navigator.onLine);
   const listeners = new Set<() => void>();
-  let punches = options.store.load();
+  const { ownerId } = options;
   let running: Promise<void> | null = null;
 
-  function commit(next: QueuedPunch[]): void {
-    punches = next;
+  function expired(p: QueuedPunch): boolean {
+    const age = now().getTime() - Date.parse(p.deviceTime);
+    if (Number.isNaN(age)) {
+      return true;
+    }
+    return (
+      age >
+      (p.status === "pending"
+        ? PENDING_PUNCH_MAX_AGE_MS
+        : REJECTED_PUNCH_MAX_AGE_MS)
+    );
+  }
+
+  // Reads the store afresh (another tab may have written), keeps this
+  // person's unexpired punches only.
+  function fresh(): QueuedPunch[] {
+    return options.store
+      .load()
+      .filter((p) => p.ownerId === ownerId && !expired(p));
+  }
+
+  let punches = fresh();
+
+  function commit(change: (current: QueuedPunch[]) => QueuedPunch[]): void {
+    punches = change(fresh());
     options.store.save(punches);
     for (const listener of listeners) {
       listener();
@@ -139,7 +204,7 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   }
 
   async function run(): Promise<void> {
-    for (const queued of punches.filter((p) => p.status === "pending")) {
+    for (const queued of fresh().filter((p) => p.status === "pending")) {
       if (!isOnline()) {
         return;
       }
@@ -153,15 +218,15 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
         return;
       }
       if (result.outcome === "rejected") {
-        commit(
-          punches.map((p) =>
+        commit((cur) =>
+          cur.map((p) =>
             p.key === queued.key
               ? { ...p, status: "rejected", rejectCode: result.code }
               : p
           )
         );
       } else {
-        commit(punches.filter((p) => p.key !== queued.key));
+        commit((cur) => cur.filter((p) => p.key !== queued.key));
       }
     }
   }
@@ -179,12 +244,13 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
     async enqueue(input) {
       const punch: QueuedPunch = {
         key: newKey(),
+        ownerId,
         token: input.token,
         deviceTime: now().toISOString(),
         accuracyMeters: input.accuracyMeters,
         status: "pending",
       };
-      commit([...punches, punch]);
+      commit((cur) => [...cur, punch]);
       if (isOnline()) {
         await flush();
       }
@@ -193,9 +259,12 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
     flush,
     list: () => punches,
     dismiss(key) {
-      commit(
-        punches.filter((p) => !(p.key === key && p.status === "rejected"))
+      commit((cur) =>
+        cur.filter((p) => !(p.key === key && p.status === "rejected"))
       );
+    },
+    clear() {
+      commit(() => []);
     },
     subscribe(listener) {
       listeners.add(listener);
