@@ -6031,6 +6031,18 @@ export type {
   HrActionShiftSwapStatus422,
 } from "./HrActionShiftSwap.js";
 export type {
+  HrAddStaffMemberBody,
+  HrAddStaffMemberOptions,
+  HrAddStaffMemberResponse,
+  HrAddStaffMemberResponses,
+  HrAddStaffMemberStatus200,
+  HrAddStaffMemberStatus401,
+  HrAddStaffMemberStatus403,
+  HrAddStaffMemberStatus404,
+  HrAddStaffMemberStatus409,
+  HrAddStaffMemberStatus422,
+} from "./HrAddStaffMember.js";
+export type {
   HrAddTerminalUserBody,
   HrAddTerminalUserOptions,
   HrAddTerminalUserResponse,
@@ -11697,6 +11709,8 @@ export type { SignInSetupIssue } from "./SignInSetupIssue.js";
 export type { SiteSubscribeRequest } from "./SiteSubscribeRequest.js";
 export type { SocialInsuranceSchemeCreate } from "./SocialInsuranceSchemeCreate.js";
 export type { SocialInsuranceSchemePublic } from "./SocialInsuranceSchemePublic.js";
+export type { StaffAddInput } from "./StaffAddInput.js";
+export type { StaffAddResult } from "./StaffAddResult.js";
 export type { StaffCard } from "./StaffCard.js";
 export type { StaffCreate } from "./StaffCreate.js";
 export type { StaffEventRow } from "./StaffEventRow.js";
