@@ -53,7 +53,7 @@ to the API and web workflows, and `e2e.yml`, `codeql.yml` and
 
 | Changed path | Runs (besides the always-on checks) |
 | --- | --- |
-| docs (allowlist): `*.md`/`*.mdx` under `docs/`, `*.md` under `.claude/`, `.agents/`, `.codex/`, `.devcontainer/`, `.vscode/`, root `*.md` and `LICENSE*`. Every other file in those folders, and any other `*.md`/`*.mdx` (apps, packages, scripts, infra), selects everything | nothing extra |
+| docs (allowlist): `*.md`/`*.mdx` under `docs/`, `*.md` under `.claude/`, `.agents/`, `.codex/`, `.devcontainer/`, `.vscode/`, root `*.md` and `LICENSE*`. Every other file in those folders, and any other `*.md`/`*.mdx` (apps, packages, scripts, infra, so `apps/web/*/AGENTS.md`), selects everything | nothing extra; `Type Check` and `Peer Dependencies` are skipped too (#3140) |
 | `apps/web/commit/content/**` | web tests (the app's tests read the posts) |
 | `apps/web/**`, `apps/pwa/**`, `packages/**` | web tests, browser journeys, CodeQL JavaScript; core storage integration when `apps/web/cms/**` or `packages/**` |
 | `apps/api/**` | API suite (3 shards, fuzz, coverage floor, API documentation, Ruff/mypy, Trivy), core storage integration, API breaking changes, CodeQL Python; `src/**` and `openapi.json` also web tests and browser journeys |
@@ -65,15 +65,16 @@ to the API and web workflows, and `e2e.yml`, `codeql.yml` and
 | any other path (including other `scripts/**`), an empty or unreadable change list, more than 2000 files | everything |
 
 Always on, whatever changed: Secret Scan, Gitleaks, Repository Guardrails,
-Repository Drift, Rulesets match snapshot, Labeler, Peer Dependencies, Biome
-Check, Type Check, api-client, Select image checks. Image builds keep their own
+Repository Drift, Rulesets match snapshot, Labeler, Biome Check, api-client,
+Select image checks, plus Peer Dependencies and Type Check except on a docs-only
+pull request into `dev` (`webchecks=false` from `select-images.mjs`). Image builds keep their own
 per-app selection.
 
 The gates stay strict. `CI Success` and `Build Web Apps` pass a skipped job only
 when the selection output said it was not needed; a failed, cancelled or
 otherwise skipped job fails them, and so does a failed selection job. If the
 changed files cannot be listed, selection falls back to every check. The
-required check names did not change, and the six required checks are never
+required check names did not change, and the required checks are never
 skipped on a push to `dev`, which promotion relies on.
 
 **Rollout switch** (repository variable `CI_PATH_SELECTION`, Settings, Secrets
