@@ -32,6 +32,12 @@ export type HrGetAttendanceWeekPdfStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetAttendanceWeekPdfStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetAttendanceWeekPdfStatus403 = ApiError;
 
 /**
@@ -62,6 +68,7 @@ export type HrGetAttendanceWeekPdfOptions = {
 export type HrGetAttendanceWeekPdfResponses = {
   "200": HrGetAttendanceWeekPdfStatus200;
   "400": HrGetAttendanceWeekPdfStatus400;
+  "401": HrGetAttendanceWeekPdfStatus401;
   "403": HrGetAttendanceWeekPdfStatus403;
   "404": HrGetAttendanceWeekPdfStatus404;
   "409": HrGetAttendanceWeekPdfStatus409;

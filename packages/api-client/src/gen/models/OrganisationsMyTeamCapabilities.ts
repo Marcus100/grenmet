@@ -24,6 +24,12 @@ export type OrganisationsMyTeamCapabilitiesStatus200 = TeamCapabilitiesPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type OrganisationsMyTeamCapabilitiesStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type OrganisationsMyTeamCapabilitiesStatus401 = ApiError;
 
 /**
@@ -53,6 +59,7 @@ export type OrganisationsMyTeamCapabilitiesOptions = {
 
 export type OrganisationsMyTeamCapabilitiesResponses = {
   "200": OrganisationsMyTeamCapabilitiesStatus200;
+  "400": OrganisationsMyTeamCapabilitiesStatus400;
   "401": OrganisationsMyTeamCapabilitiesStatus401;
   "403": OrganisationsMyTeamCapabilitiesStatus403;
   "404": OrganisationsMyTeamCapabilitiesStatus404;

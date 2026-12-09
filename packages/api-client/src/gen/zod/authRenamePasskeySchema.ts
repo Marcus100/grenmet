@@ -17,6 +17,10 @@ export const authRenamePasskeyStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const authRenamePasskeyStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authRenamePasskeyStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -30,6 +34,7 @@ export const authRenamePasskeyResponseSchema = authRenamePasskeyStatus200Schema;
 
 export const authRenamePasskeyErrorSchema = z.union([
   authRenamePasskeyStatus401Schema,
+  authRenamePasskeyStatus403Schema,
   authRenamePasskeyStatus404Schema,
   authRenamePasskeyStatus422Schema,
 ]);

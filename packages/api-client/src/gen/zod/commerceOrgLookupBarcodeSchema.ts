@@ -24,6 +24,10 @@ export const commerceOrgLookupBarcodeHeaderXBarrelsOrganisationSchema = z
 export const commerceOrgLookupBarcodeStatus200Schema =
   barcodeLookupPublicSchema;
 
+export const commerceOrgLookupBarcodeStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const commerceOrgLookupBarcodeStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -45,6 +49,7 @@ export const commerceOrgLookupBarcodeResponseSchema =
   commerceOrgLookupBarcodeStatus200Schema;
 
 export const commerceOrgLookupBarcodeErrorSchema = z.union([
+  commerceOrgLookupBarcodeStatus400Schema,
   commerceOrgLookupBarcodeStatus401Schema,
   commerceOrgLookupBarcodeStatus403Schema,
   commerceOrgLookupBarcodeStatus404Schema,

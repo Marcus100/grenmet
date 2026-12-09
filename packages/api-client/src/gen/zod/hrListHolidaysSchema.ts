@@ -14,6 +14,10 @@ export const hrListHolidaysQueryYearSchema = z
 
 export const hrListHolidaysStatus200Schema = publicHolidaysPublicSchema;
 
+export const hrListHolidaysStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrListHolidaysStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -26,6 +30,7 @@ export const hrListHolidaysStatus422Schema =
 export const hrListHolidaysResponseSchema = hrListHolidaysStatus200Schema;
 
 export const hrListHolidaysErrorSchema = z.union([
+  hrListHolidaysStatus401Schema,
   hrListHolidaysStatus403Schema,
   hrListHolidaysStatus422Schema,
 ]);

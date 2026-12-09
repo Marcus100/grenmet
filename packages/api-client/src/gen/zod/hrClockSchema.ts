@@ -15,6 +15,10 @@ export const hrClockStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const hrClockStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrClockStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -35,6 +39,7 @@ export const hrClockResponseSchema = hrClockStatus200Schema;
 
 export const hrClockErrorSchema = z.union([
   hrClockStatus400Schema,
+  hrClockStatus401Schema,
   hrClockStatus403Schema,
   hrClockStatus404Schema,
   hrClockStatus409Schema,

@@ -30,6 +30,10 @@ export const hrGetStatusReportsQuerySizeSchema = z
 
 export const hrGetStatusReportsStatus200Schema = statusReportListPublicSchema;
 
+export const hrGetStatusReportsStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetStatusReportsStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -43,6 +47,7 @@ export const hrGetStatusReportsResponseSchema =
   hrGetStatusReportsStatus200Schema;
 
 export const hrGetStatusReportsErrorSchema = z.union([
+  hrGetStatusReportsStatus401Schema,
   hrGetStatusReportsStatus403Schema,
   hrGetStatusReportsStatus422Schema,
 ]);

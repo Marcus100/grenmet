@@ -15,6 +15,7 @@ import type {
   HrUpdateLeaveRequestOptions,
   HrUpdateLeaveRequestStatus200,
   HrUpdateLeaveRequestStatus400,
+  HrUpdateLeaveRequestStatus401,
   HrUpdateLeaveRequestStatus403,
   HrUpdateLeaveRequestStatus404,
   HrUpdateLeaveRequestStatus422,
@@ -33,6 +34,7 @@ export function hrUpdateLeaveRequestMutationOptions<TContext = unknown>(
     HrUpdateLeaveRequestStatus200,
     ResponseErrorConfig<
       | HrUpdateLeaveRequestStatus400
+      | HrUpdateLeaveRequestStatus401
       | HrUpdateLeaveRequestStatus403
       | HrUpdateLeaveRequestStatus404
       | HrUpdateLeaveRequestStatus422
@@ -63,6 +65,7 @@ export function useHrUpdateLeaveRequest<TContext>(
       HrUpdateLeaveRequestStatus200,
       ResponseErrorConfig<
         | HrUpdateLeaveRequestStatus400
+        | HrUpdateLeaveRequestStatus401
         | HrUpdateLeaveRequestStatus403
         | HrUpdateLeaveRequestStatus404
         | HrUpdateLeaveRequestStatus422
@@ -86,6 +89,7 @@ export function useHrUpdateLeaveRequest<TContext>(
     HrUpdateLeaveRequestStatus200,
     ResponseErrorConfig<
       | HrUpdateLeaveRequestStatus400
+      | HrUpdateLeaveRequestStatus401
       | HrUpdateLeaveRequestStatus403
       | HrUpdateLeaveRequestStatus404
       | HrUpdateLeaveRequestStatus422
@@ -98,6 +102,7 @@ export function useHrUpdateLeaveRequest<TContext>(
     HrUpdateLeaveRequestStatus200,
     ResponseErrorConfig<
       | HrUpdateLeaveRequestStatus400
+      | HrUpdateLeaveRequestStatus401
       | HrUpdateLeaveRequestStatus403
       | HrUpdateLeaveRequestStatus404
       | HrUpdateLeaveRequestStatus422
@@ -115,6 +120,7 @@ export function useHrUpdateLeaveRequest<TContext>(
     HrUpdateLeaveRequestStatus200,
     ResponseErrorConfig<
       | HrUpdateLeaveRequestStatus400
+      | HrUpdateLeaveRequestStatus401
       | HrUpdateLeaveRequestStatus403
       | HrUpdateLeaveRequestStatus404
       | HrUpdateLeaveRequestStatus422

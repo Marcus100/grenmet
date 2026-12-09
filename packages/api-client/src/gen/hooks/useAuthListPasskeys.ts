@@ -15,6 +15,7 @@ import { authListPasskeys } from "../clients/authListPasskeys.js";
 import type {
   AuthListPasskeysStatus200,
   AuthListPasskeysStatus401,
+  AuthListPasskeysStatus403,
   AuthListPasskeysStatus404,
   AuthListPasskeysStatus422,
 } from "../models/AuthListPasskeys.js";
@@ -34,6 +35,7 @@ export function authListPasskeysQueryOptions(
     AuthListPasskeysStatus200,
     ResponseErrorConfig<
       | AuthListPasskeysStatus401
+      | AuthListPasskeysStatus403
       | AuthListPasskeysStatus404
       | AuthListPasskeysStatus422
     >,
@@ -67,6 +69,7 @@ export function useAuthListPasskeys<
         AuthListPasskeysStatus200,
         ResponseErrorConfig<
           | AuthListPasskeysStatus401
+          | AuthListPasskeysStatus403
           | AuthListPasskeysStatus404
           | AuthListPasskeysStatus422
         >,
@@ -95,6 +98,7 @@ export function useAuthListPasskeys<
     TData,
     ResponseErrorConfig<
       | AuthListPasskeysStatus401
+      | AuthListPasskeysStatus403
       | AuthListPasskeysStatus404
       | AuthListPasskeysStatus422
     >

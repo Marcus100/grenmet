@@ -34,6 +34,12 @@ export type StorageGetFileStatus200 = FileAccess;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type StorageGetFileStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type StorageGetFileStatus401 = ApiError;
 
 /**
@@ -67,6 +73,7 @@ export type StorageGetFileOptions = {
 
 export type StorageGetFileResponses = {
   "200": StorageGetFileStatus200;
+  "400": StorageGetFileStatus400;
   "401": StorageGetFileStatus401;
   "403": StorageGetFileStatus403;
   "404": StorageGetFileStatus404;

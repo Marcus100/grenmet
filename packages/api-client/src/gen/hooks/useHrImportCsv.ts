@@ -15,6 +15,7 @@ import type {
   HrImportCsvOptions,
   HrImportCsvStatus200,
   HrImportCsvStatus400,
+  HrImportCsvStatus401,
   HrImportCsvStatus403,
   HrImportCsvStatus409,
   HrImportCsvStatus422,
@@ -33,6 +34,7 @@ export function hrImportCsvMutationOptions<TContext = unknown>(
     HrImportCsvStatus200,
     ResponseErrorConfig<
       | HrImportCsvStatus400
+      | HrImportCsvStatus401
       | HrImportCsvStatus403
       | HrImportCsvStatus409
       | HrImportCsvStatus422
@@ -58,6 +60,7 @@ export function useHrImportCsv<TContext>(
       HrImportCsvStatus200,
       ResponseErrorConfig<
         | HrImportCsvStatus400
+        | HrImportCsvStatus401
         | HrImportCsvStatus403
         | HrImportCsvStatus409
         | HrImportCsvStatus422
@@ -78,6 +81,7 @@ export function useHrImportCsv<TContext>(
     HrImportCsvStatus200,
     ResponseErrorConfig<
       | HrImportCsvStatus400
+      | HrImportCsvStatus401
       | HrImportCsvStatus403
       | HrImportCsvStatus409
       | HrImportCsvStatus422
@@ -90,6 +94,7 @@ export function useHrImportCsv<TContext>(
     HrImportCsvStatus200,
     ResponseErrorConfig<
       | HrImportCsvStatus400
+      | HrImportCsvStatus401
       | HrImportCsvStatus403
       | HrImportCsvStatus409
       | HrImportCsvStatus422
@@ -107,6 +112,7 @@ export function useHrImportCsv<TContext>(
     HrImportCsvStatus200,
     ResponseErrorConfig<
       | HrImportCsvStatus400
+      | HrImportCsvStatus401
       | HrImportCsvStatus403
       | HrImportCsvStatus409
       | HrImportCsvStatus422

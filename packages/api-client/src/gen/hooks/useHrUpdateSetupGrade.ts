@@ -14,6 +14,7 @@ import { hrUpdateSetupGrade } from "../clients/hrUpdateSetupGrade.js";
 import type {
   HrUpdateSetupGradeOptions,
   HrUpdateSetupGradeStatus200,
+  HrUpdateSetupGradeStatus401,
   HrUpdateSetupGradeStatus403,
   HrUpdateSetupGradeStatus404,
   HrUpdateSetupGradeStatus409,
@@ -32,6 +33,7 @@ export function hrUpdateSetupGradeMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrUpdateSetupGradeStatus200,
     ResponseErrorConfig<
+      | HrUpdateSetupGradeStatus401
       | HrUpdateSetupGradeStatus403
       | HrUpdateSetupGradeStatus404
       | HrUpdateSetupGradeStatus409
@@ -62,6 +64,7 @@ export function useHrUpdateSetupGrade<TContext>(
     mutation?: UseMutationOptions<
       HrUpdateSetupGradeStatus200,
       ResponseErrorConfig<
+        | HrUpdateSetupGradeStatus401
         | HrUpdateSetupGradeStatus403
         | HrUpdateSetupGradeStatus404
         | HrUpdateSetupGradeStatus409
@@ -85,6 +88,7 @@ export function useHrUpdateSetupGrade<TContext>(
   ) as UseMutationOptions<
     HrUpdateSetupGradeStatus200,
     ResponseErrorConfig<
+      | HrUpdateSetupGradeStatus401
       | HrUpdateSetupGradeStatus403
       | HrUpdateSetupGradeStatus404
       | HrUpdateSetupGradeStatus409
@@ -97,6 +101,7 @@ export function useHrUpdateSetupGrade<TContext>(
   return useMutation<
     HrUpdateSetupGradeStatus200,
     ResponseErrorConfig<
+      | HrUpdateSetupGradeStatus401
       | HrUpdateSetupGradeStatus403
       | HrUpdateSetupGradeStatus404
       | HrUpdateSetupGradeStatus409
@@ -114,6 +119,7 @@ export function useHrUpdateSetupGrade<TContext>(
   ) as UseMutationResult<
     HrUpdateSetupGradeStatus200,
     ResponseErrorConfig<
+      | HrUpdateSetupGradeStatus401
       | HrUpdateSetupGradeStatus403
       | HrUpdateSetupGradeStatus404
       | HrUpdateSetupGradeStatus409

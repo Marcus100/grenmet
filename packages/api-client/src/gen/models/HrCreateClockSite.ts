@@ -18,6 +18,12 @@ export type HrCreateClockSiteStatus201 = ClockSiteIssued;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrCreateClockSiteStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrCreateClockSiteStatus403 = ApiError;
 
 /**
@@ -43,6 +49,7 @@ export type HrCreateClockSiteOptions = {
 
 export type HrCreateClockSiteResponses = {
   "201": HrCreateClockSiteStatus201;
+  "401": HrCreateClockSiteStatus401;
   "403": HrCreateClockSiteStatus403;
   "404": HrCreateClockSiteStatus404;
   "422": HrCreateClockSiteStatus422;

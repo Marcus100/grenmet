@@ -15,6 +15,7 @@ import type {
   HrPreviewStatusReportPdfOptions,
   HrPreviewStatusReportPdfStatus200,
   HrPreviewStatusReportPdfStatus400,
+  HrPreviewStatusReportPdfStatus401,
   HrPreviewStatusReportPdfStatus403,
   HrPreviewStatusReportPdfStatus404,
   HrPreviewStatusReportPdfStatus422,
@@ -33,6 +34,7 @@ export function hrPreviewStatusReportPdfMutationOptions<TContext = unknown>(
     HrPreviewStatusReportPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewStatusReportPdfStatus400
+      | HrPreviewStatusReportPdfStatus401
       | HrPreviewStatusReportPdfStatus403
       | HrPreviewStatusReportPdfStatus404
       | HrPreviewStatusReportPdfStatus422
@@ -62,6 +64,7 @@ export function useHrPreviewStatusReportPdf<TContext>(
       HrPreviewStatusReportPdfStatus200,
       ResponseErrorConfig<
         | HrPreviewStatusReportPdfStatus400
+        | HrPreviewStatusReportPdfStatus401
         | HrPreviewStatusReportPdfStatus403
         | HrPreviewStatusReportPdfStatus404
         | HrPreviewStatusReportPdfStatus422
@@ -85,6 +88,7 @@ export function useHrPreviewStatusReportPdf<TContext>(
     HrPreviewStatusReportPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewStatusReportPdfStatus400
+      | HrPreviewStatusReportPdfStatus401
       | HrPreviewStatusReportPdfStatus403
       | HrPreviewStatusReportPdfStatus404
       | HrPreviewStatusReportPdfStatus422
@@ -97,6 +101,7 @@ export function useHrPreviewStatusReportPdf<TContext>(
     HrPreviewStatusReportPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewStatusReportPdfStatus400
+      | HrPreviewStatusReportPdfStatus401
       | HrPreviewStatusReportPdfStatus403
       | HrPreviewStatusReportPdfStatus404
       | HrPreviewStatusReportPdfStatus422
@@ -114,6 +119,7 @@ export function useHrPreviewStatusReportPdf<TContext>(
     HrPreviewStatusReportPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewStatusReportPdfStatus400
+      | HrPreviewStatusReportPdfStatus401
       | HrPreviewStatusReportPdfStatus403
       | HrPreviewStatusReportPdfStatus404
       | HrPreviewStatusReportPdfStatus422

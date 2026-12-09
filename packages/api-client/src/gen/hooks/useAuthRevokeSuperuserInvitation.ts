@@ -14,6 +14,7 @@ import { authRevokeSuperuserInvitation } from "../clients/authRevokeSuperuserInv
 import type {
   AuthRevokeSuperuserInvitationOptions,
   AuthRevokeSuperuserInvitationStatus200,
+  AuthRevokeSuperuserInvitationStatus401,
   AuthRevokeSuperuserInvitationStatus403,
   AuthRevokeSuperuserInvitationStatus404,
   AuthRevokeSuperuserInvitationStatus409,
@@ -36,6 +37,7 @@ export function authRevokeSuperuserInvitationMutationOptions<
   return mutationOptions<
     AuthRevokeSuperuserInvitationStatus200,
     ResponseErrorConfig<
+      | AuthRevokeSuperuserInvitationStatus401
       | AuthRevokeSuperuserInvitationStatus403
       | AuthRevokeSuperuserInvitationStatus404
       | AuthRevokeSuperuserInvitationStatus409
@@ -65,6 +67,7 @@ export function useAuthRevokeSuperuserInvitation<TContext>(
     mutation?: UseMutationOptions<
       AuthRevokeSuperuserInvitationStatus200,
       ResponseErrorConfig<
+        | AuthRevokeSuperuserInvitationStatus401
         | AuthRevokeSuperuserInvitationStatus403
         | AuthRevokeSuperuserInvitationStatus404
         | AuthRevokeSuperuserInvitationStatus409
@@ -88,6 +91,7 @@ export function useAuthRevokeSuperuserInvitation<TContext>(
   ) as UseMutationOptions<
     AuthRevokeSuperuserInvitationStatus200,
     ResponseErrorConfig<
+      | AuthRevokeSuperuserInvitationStatus401
       | AuthRevokeSuperuserInvitationStatus403
       | AuthRevokeSuperuserInvitationStatus404
       | AuthRevokeSuperuserInvitationStatus409
@@ -100,6 +104,7 @@ export function useAuthRevokeSuperuserInvitation<TContext>(
   return useMutation<
     AuthRevokeSuperuserInvitationStatus200,
     ResponseErrorConfig<
+      | AuthRevokeSuperuserInvitationStatus401
       | AuthRevokeSuperuserInvitationStatus403
       | AuthRevokeSuperuserInvitationStatus404
       | AuthRevokeSuperuserInvitationStatus409
@@ -117,6 +122,7 @@ export function useAuthRevokeSuperuserInvitation<TContext>(
   ) as UseMutationResult<
     AuthRevokeSuperuserInvitationStatus200,
     ResponseErrorConfig<
+      | AuthRevokeSuperuserInvitationStatus401
       | AuthRevokeSuperuserInvitationStatus403
       | AuthRevokeSuperuserInvitationStatus404
       | AuthRevokeSuperuserInvitationStatus409

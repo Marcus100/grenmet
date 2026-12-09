@@ -23,6 +23,12 @@ export type HrRejectClockPunchStatus200 = ClockPunchPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrRejectClockPunchStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrRejectClockPunchStatus403 = ApiError;
 
 /**
@@ -54,6 +60,7 @@ export type HrRejectClockPunchOptions = {
 
 export type HrRejectClockPunchResponses = {
   "200": HrRejectClockPunchStatus200;
+  "401": HrRejectClockPunchStatus401;
   "403": HrRejectClockPunchStatus403;
   "404": HrRejectClockPunchStatus404;
   "409": HrRejectClockPunchStatus409;

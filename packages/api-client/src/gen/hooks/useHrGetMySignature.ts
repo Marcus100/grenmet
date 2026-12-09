@@ -16,6 +16,7 @@ import type {
   HrGetMySignatureStatus200,
   HrGetMySignatureStatus400,
   HrGetMySignatureStatus401,
+  HrGetMySignatureStatus403,
   HrGetMySignatureStatus422,
 } from "../models/HrGetMySignature.js";
 
@@ -35,6 +36,7 @@ export function hrGetMySignatureQueryOptions(
     ResponseErrorConfig<
       | HrGetMySignatureStatus400
       | HrGetMySignatureStatus401
+      | HrGetMySignatureStatus403
       | HrGetMySignatureStatus422
     >,
     HrGetMySignatureStatus200,
@@ -68,6 +70,7 @@ export function useHrGetMySignature<
         ResponseErrorConfig<
           | HrGetMySignatureStatus400
           | HrGetMySignatureStatus401
+          | HrGetMySignatureStatus403
           | HrGetMySignatureStatus422
         >,
         TData,
@@ -96,6 +99,7 @@ export function useHrGetMySignature<
     ResponseErrorConfig<
       | HrGetMySignatureStatus400
       | HrGetMySignatureStatus401
+      | HrGetMySignatureStatus403
       | HrGetMySignatureStatus422
     >
   > & { queryKey: TQueryKey };

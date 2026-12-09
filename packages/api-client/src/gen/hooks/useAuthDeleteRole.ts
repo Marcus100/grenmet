@@ -15,6 +15,8 @@ import type {
   AuthDeleteRoleOptions,
   AuthDeleteRoleStatus204,
   AuthDeleteRoleStatus400,
+  AuthDeleteRoleStatus401,
+  AuthDeleteRoleStatus403,
   AuthDeleteRoleStatus404,
   AuthDeleteRoleStatus422,
 } from "../models/AuthDeleteRole.js";
@@ -32,6 +34,8 @@ export function authDeleteRoleMutationOptions<TContext = unknown>(
     AuthDeleteRoleStatus204,
     ResponseErrorConfig<
       | AuthDeleteRoleStatus400
+      | AuthDeleteRoleStatus401
+      | AuthDeleteRoleStatus403
       | AuthDeleteRoleStatus404
       | AuthDeleteRoleStatus422
     >,
@@ -56,6 +60,8 @@ export function useAuthDeleteRole<TContext>(
       AuthDeleteRoleStatus204,
       ResponseErrorConfig<
         | AuthDeleteRoleStatus400
+        | AuthDeleteRoleStatus401
+        | AuthDeleteRoleStatus403
         | AuthDeleteRoleStatus404
         | AuthDeleteRoleStatus422
       >,
@@ -78,6 +84,8 @@ export function useAuthDeleteRole<TContext>(
     AuthDeleteRoleStatus204,
     ResponseErrorConfig<
       | AuthDeleteRoleStatus400
+      | AuthDeleteRoleStatus401
+      | AuthDeleteRoleStatus403
       | AuthDeleteRoleStatus404
       | AuthDeleteRoleStatus422
     >,
@@ -89,6 +97,8 @@ export function useAuthDeleteRole<TContext>(
     AuthDeleteRoleStatus204,
     ResponseErrorConfig<
       | AuthDeleteRoleStatus400
+      | AuthDeleteRoleStatus401
+      | AuthDeleteRoleStatus403
       | AuthDeleteRoleStatus404
       | AuthDeleteRoleStatus422
     >,
@@ -105,6 +115,8 @@ export function useAuthDeleteRole<TContext>(
     AuthDeleteRoleStatus204,
     ResponseErrorConfig<
       | AuthDeleteRoleStatus400
+      | AuthDeleteRoleStatus401
+      | AuthDeleteRoleStatus403
       | AuthDeleteRoleStatus404
       | AuthDeleteRoleStatus422
     >,

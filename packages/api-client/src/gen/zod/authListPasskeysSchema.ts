@@ -14,6 +14,10 @@ export const authListPasskeysStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const authListPasskeysStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authListPasskeysStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -27,6 +31,7 @@ export const authListPasskeysResponseSchema = authListPasskeysStatus200Schema;
 
 export const authListPasskeysErrorSchema = z.union([
   authListPasskeysStatus401Schema,
+  authListPasskeysStatus403Schema,
   authListPasskeysStatus404Schema,
   authListPasskeysStatus422Schema,
 ]);

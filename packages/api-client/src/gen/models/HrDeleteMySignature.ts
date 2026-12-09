@@ -21,6 +21,12 @@ export type HrDeleteMySignatureStatus400 = ApiError;
 export type HrDeleteMySignatureStatus401 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type HrDeleteMySignatureStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -37,6 +43,7 @@ export type HrDeleteMySignatureResponses = {
   "204": HrDeleteMySignatureStatus204;
   "400": HrDeleteMySignatureStatus400;
   "401": HrDeleteMySignatureStatus401;
+  "403": HrDeleteMySignatureStatus403;
   "422": HrDeleteMySignatureStatus422;
 };
 

@@ -14,6 +14,7 @@ import { transportUpdateStop } from "../clients/transportUpdateStop.js";
 import type {
   TransportUpdateStopOptions,
   TransportUpdateStopStatus200,
+  TransportUpdateStopStatus401,
   TransportUpdateStopStatus403,
   TransportUpdateStopStatus404,
   TransportUpdateStopStatus409,
@@ -33,6 +34,7 @@ export function transportUpdateStopMutationOptions<TContext = unknown>(
   return mutationOptions<
     TransportUpdateStopStatus200,
     ResponseErrorConfig<
+      | TransportUpdateStopStatus401
       | TransportUpdateStopStatus403
       | TransportUpdateStopStatus404
       | TransportUpdateStopStatus409
@@ -64,6 +66,7 @@ export function useTransportUpdateStop<TContext>(
     mutation?: UseMutationOptions<
       TransportUpdateStopStatus200,
       ResponseErrorConfig<
+        | TransportUpdateStopStatus401
         | TransportUpdateStopStatus403
         | TransportUpdateStopStatus404
         | TransportUpdateStopStatus409
@@ -88,6 +91,7 @@ export function useTransportUpdateStop<TContext>(
   ) as UseMutationOptions<
     TransportUpdateStopStatus200,
     ResponseErrorConfig<
+      | TransportUpdateStopStatus401
       | TransportUpdateStopStatus403
       | TransportUpdateStopStatus404
       | TransportUpdateStopStatus409
@@ -101,6 +105,7 @@ export function useTransportUpdateStop<TContext>(
   return useMutation<
     TransportUpdateStopStatus200,
     ResponseErrorConfig<
+      | TransportUpdateStopStatus401
       | TransportUpdateStopStatus403
       | TransportUpdateStopStatus404
       | TransportUpdateStopStatus409
@@ -119,6 +124,7 @@ export function useTransportUpdateStop<TContext>(
   ) as UseMutationResult<
     TransportUpdateStopStatus200,
     ResponseErrorConfig<
+      | TransportUpdateStopStatus401
       | TransportUpdateStopStatus403
       | TransportUpdateStopStatus404
       | TransportUpdateStopStatus409

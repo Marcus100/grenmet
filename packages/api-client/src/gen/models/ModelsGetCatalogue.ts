@@ -20,6 +20,12 @@ export type ModelsGetCatalogueStatus200 = GuidanceCatalogue;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type ModelsGetCatalogueStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type ModelsGetCatalogueStatus401 = ApiError;
 
 /**
@@ -43,6 +49,7 @@ export type ModelsGetCatalogueOptions = {
 
 export type ModelsGetCatalogueResponses = {
   "200": ModelsGetCatalogueStatus200;
+  "400": ModelsGetCatalogueStatus400;
   "401": ModelsGetCatalogueStatus401;
   "403": ModelsGetCatalogueStatus403;
   "422": ModelsGetCatalogueStatus422;

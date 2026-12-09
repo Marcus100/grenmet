@@ -15,6 +15,7 @@ import type {
   HrUpdateHrEmploymentOptions,
   HrUpdateHrEmploymentStatus200,
   HrUpdateHrEmploymentStatus400,
+  HrUpdateHrEmploymentStatus401,
   HrUpdateHrEmploymentStatus403,
   HrUpdateHrEmploymentStatus404,
   HrUpdateHrEmploymentStatus422,
@@ -33,6 +34,7 @@ export function hrUpdateHrEmploymentMutationOptions<TContext = unknown>(
     HrUpdateHrEmploymentStatus200,
     ResponseErrorConfig<
       | HrUpdateHrEmploymentStatus400
+      | HrUpdateHrEmploymentStatus401
       | HrUpdateHrEmploymentStatus403
       | HrUpdateHrEmploymentStatus404
       | HrUpdateHrEmploymentStatus422
@@ -63,6 +65,7 @@ export function useHrUpdateHrEmployment<TContext>(
       HrUpdateHrEmploymentStatus200,
       ResponseErrorConfig<
         | HrUpdateHrEmploymentStatus400
+        | HrUpdateHrEmploymentStatus401
         | HrUpdateHrEmploymentStatus403
         | HrUpdateHrEmploymentStatus404
         | HrUpdateHrEmploymentStatus422
@@ -86,6 +89,7 @@ export function useHrUpdateHrEmployment<TContext>(
     HrUpdateHrEmploymentStatus200,
     ResponseErrorConfig<
       | HrUpdateHrEmploymentStatus400
+      | HrUpdateHrEmploymentStatus401
       | HrUpdateHrEmploymentStatus403
       | HrUpdateHrEmploymentStatus404
       | HrUpdateHrEmploymentStatus422
@@ -98,6 +102,7 @@ export function useHrUpdateHrEmployment<TContext>(
     HrUpdateHrEmploymentStatus200,
     ResponseErrorConfig<
       | HrUpdateHrEmploymentStatus400
+      | HrUpdateHrEmploymentStatus401
       | HrUpdateHrEmploymentStatus403
       | HrUpdateHrEmploymentStatus404
       | HrUpdateHrEmploymentStatus422
@@ -115,6 +120,7 @@ export function useHrUpdateHrEmployment<TContext>(
     HrUpdateHrEmploymentStatus200,
     ResponseErrorConfig<
       | HrUpdateHrEmploymentStatus400
+      | HrUpdateHrEmploymentStatus401
       | HrUpdateHrEmploymentStatus403
       | HrUpdateHrEmploymentStatus404
       | HrUpdateHrEmploymentStatus422

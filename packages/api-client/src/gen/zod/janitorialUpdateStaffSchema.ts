@@ -12,6 +12,10 @@ export const janitorialUpdateStaffPathStaffIdSchema = z.uuid();
 
 export const janitorialUpdateStaffStatus200Schema = janitorialStaffMemberSchema;
 
+export const janitorialUpdateStaffStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialUpdateStaffStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -36,6 +40,7 @@ export const janitorialUpdateStaffResponseSchema =
   janitorialUpdateStaffStatus200Schema;
 
 export const janitorialUpdateStaffErrorSchema = z.union([
+  janitorialUpdateStaffStatus401Schema,
   janitorialUpdateStaffStatus403Schema,
   janitorialUpdateStaffStatus404Schema,
   janitorialUpdateStaffStatus409Schema,

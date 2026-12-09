@@ -17,6 +17,12 @@ export type HrGetSetupPoliciesStatus200 = PolicyPublic[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetSetupPoliciesStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetSetupPoliciesStatus403 = ApiError;
 
 /**
@@ -46,6 +52,7 @@ export type HrGetSetupPoliciesOptions = {
 
 export type HrGetSetupPoliciesResponses = {
   "200": HrGetSetupPoliciesStatus200;
+  "401": HrGetSetupPoliciesStatus401;
   "403": HrGetSetupPoliciesStatus403;
   "404": HrGetSetupPoliciesStatus404;
   "409": HrGetSetupPoliciesStatus409;

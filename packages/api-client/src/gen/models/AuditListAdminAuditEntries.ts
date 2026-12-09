@@ -34,6 +34,12 @@ export type AuditListAdminAuditEntriesStatus200 = AuditEntryAdminPage;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuditListAdminAuditEntriesStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuditListAdminAuditEntriesStatus403 = ApiError;
 
 /**
@@ -51,6 +57,7 @@ export type AuditListAdminAuditEntriesOptions = {
 
 export type AuditListAdminAuditEntriesResponses = {
   "200": AuditListAdminAuditEntriesStatus200;
+  "401": AuditListAdminAuditEntriesStatus401;
   "403": AuditListAdminAuditEntriesStatus403;
   "422": AuditListAdminAuditEntriesStatus422;
 };

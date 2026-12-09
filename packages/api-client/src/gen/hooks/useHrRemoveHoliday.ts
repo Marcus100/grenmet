@@ -14,6 +14,7 @@ import { hrRemoveHoliday } from "../clients/hrRemoveHoliday.js";
 import type {
   HrRemoveHolidayOptions,
   HrRemoveHolidayStatus204,
+  HrRemoveHolidayStatus401,
   HrRemoveHolidayStatus403,
   HrRemoveHolidayStatus404,
   HrRemoveHolidayStatus422,
@@ -31,6 +32,7 @@ export function hrRemoveHolidayMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrRemoveHolidayStatus204,
     ResponseErrorConfig<
+      | HrRemoveHolidayStatus401
       | HrRemoveHolidayStatus403
       | HrRemoveHolidayStatus404
       | HrRemoveHolidayStatus422
@@ -55,6 +57,7 @@ export function useHrRemoveHoliday<TContext>(
     mutation?: UseMutationOptions<
       HrRemoveHolidayStatus204,
       ResponseErrorConfig<
+        | HrRemoveHolidayStatus401
         | HrRemoveHolidayStatus403
         | HrRemoveHolidayStatus404
         | HrRemoveHolidayStatus422
@@ -77,6 +80,7 @@ export function useHrRemoveHoliday<TContext>(
   ) as UseMutationOptions<
     HrRemoveHolidayStatus204,
     ResponseErrorConfig<
+      | HrRemoveHolidayStatus401
       | HrRemoveHolidayStatus403
       | HrRemoveHolidayStatus404
       | HrRemoveHolidayStatus422
@@ -88,6 +92,7 @@ export function useHrRemoveHoliday<TContext>(
   return useMutation<
     HrRemoveHolidayStatus204,
     ResponseErrorConfig<
+      | HrRemoveHolidayStatus401
       | HrRemoveHolidayStatus403
       | HrRemoveHolidayStatus404
       | HrRemoveHolidayStatus422
@@ -104,6 +109,7 @@ export function useHrRemoveHoliday<TContext>(
   ) as UseMutationResult<
     HrRemoveHolidayStatus204,
     ResponseErrorConfig<
+      | HrRemoveHolidayStatus401
       | HrRemoveHolidayStatus403
       | HrRemoveHolidayStatus404
       | HrRemoveHolidayStatus422

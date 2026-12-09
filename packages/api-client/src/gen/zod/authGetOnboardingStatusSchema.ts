@@ -12,6 +12,10 @@ export const authGetOnboardingStatusPathUserIdSchema = z.uuid();
 
 export const authGetOnboardingStatusStatus200Schema = onboardingStatusSchema;
 
+export const authGetOnboardingStatusStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authGetOnboardingStatusStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -29,6 +33,7 @@ export const authGetOnboardingStatusResponseSchema =
   authGetOnboardingStatusStatus200Schema;
 
 export const authGetOnboardingStatusErrorSchema = z.union([
+  authGetOnboardingStatusStatus401Schema,
   authGetOnboardingStatusStatus403Schema,
   authGetOnboardingStatusStatus404Schema,
   authGetOnboardingStatusStatus422Schema,

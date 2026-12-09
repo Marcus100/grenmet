@@ -14,6 +14,7 @@ import { hrApproveClockPunch } from "../clients/hrApproveClockPunch.js";
 import type {
   HrApproveClockPunchOptions,
   HrApproveClockPunchStatus200,
+  HrApproveClockPunchStatus401,
   HrApproveClockPunchStatus403,
   HrApproveClockPunchStatus404,
   HrApproveClockPunchStatus409,
@@ -32,6 +33,7 @@ export function hrApproveClockPunchMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrApproveClockPunchStatus200,
     ResponseErrorConfig<
+      | HrApproveClockPunchStatus401
       | HrApproveClockPunchStatus403
       | HrApproveClockPunchStatus404
       | HrApproveClockPunchStatus409
@@ -62,6 +64,7 @@ export function useHrApproveClockPunch<TContext>(
     mutation?: UseMutationOptions<
       HrApproveClockPunchStatus200,
       ResponseErrorConfig<
+        | HrApproveClockPunchStatus401
         | HrApproveClockPunchStatus403
         | HrApproveClockPunchStatus404
         | HrApproveClockPunchStatus409
@@ -85,6 +88,7 @@ export function useHrApproveClockPunch<TContext>(
   ) as UseMutationOptions<
     HrApproveClockPunchStatus200,
     ResponseErrorConfig<
+      | HrApproveClockPunchStatus401
       | HrApproveClockPunchStatus403
       | HrApproveClockPunchStatus404
       | HrApproveClockPunchStatus409
@@ -97,6 +101,7 @@ export function useHrApproveClockPunch<TContext>(
   return useMutation<
     HrApproveClockPunchStatus200,
     ResponseErrorConfig<
+      | HrApproveClockPunchStatus401
       | HrApproveClockPunchStatus403
       | HrApproveClockPunchStatus404
       | HrApproveClockPunchStatus409
@@ -114,6 +119,7 @@ export function useHrApproveClockPunch<TContext>(
   ) as UseMutationResult<
     HrApproveClockPunchStatus200,
     ResponseErrorConfig<
+      | HrApproveClockPunchStatus401
       | HrApproveClockPunchStatus403
       | HrApproveClockPunchStatus404
       | HrApproveClockPunchStatus409

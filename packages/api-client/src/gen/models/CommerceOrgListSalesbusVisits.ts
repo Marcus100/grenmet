@@ -29,6 +29,12 @@ export type CommerceOrgListSalesbusVisitsStatus200 = SalesbusVisitPublic[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type CommerceOrgListSalesbusVisitsStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type CommerceOrgListSalesbusVisitsStatus401 = ApiError;
 
 /**
@@ -58,6 +64,7 @@ export type CommerceOrgListSalesbusVisitsOptions = {
 
 export type CommerceOrgListSalesbusVisitsResponses = {
   "200": CommerceOrgListSalesbusVisitsStatus200;
+  "400": CommerceOrgListSalesbusVisitsStatus400;
   "401": CommerceOrgListSalesbusVisitsStatus401;
   "403": CommerceOrgListSalesbusVisitsStatus403;
   "404": CommerceOrgListSalesbusVisitsStatus404;

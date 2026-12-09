@@ -13,6 +13,10 @@ export const hrPutRuleProfilePathUserIdSchema = z.uuid();
 
 export const hrPutRuleProfileStatus200Schema = rosterRuleProfilePublicSchema;
 
+export const hrPutRuleProfileStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrPutRuleProfileStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -29,6 +33,7 @@ export const hrPutRuleProfileStatus422Schema =
 export const hrPutRuleProfileResponseSchema = hrPutRuleProfileStatus200Schema;
 
 export const hrPutRuleProfileErrorSchema = z.union([
+  hrPutRuleProfileStatus401Schema,
   hrPutRuleProfileStatus403Schema,
   hrPutRuleProfileStatus404Schema,
   hrPutRuleProfileStatus422Schema,

@@ -23,6 +23,12 @@ export type JanitorialUpdateShiftAssignmentStatus200 =
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialUpdateShiftAssignmentStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialUpdateShiftAssignmentStatus403 = ApiError;
 
 /**
@@ -60,6 +66,7 @@ export type JanitorialUpdateShiftAssignmentOptions = {
 
 export type JanitorialUpdateShiftAssignmentResponses = {
   "200": JanitorialUpdateShiftAssignmentStatus200;
+  "401": JanitorialUpdateShiftAssignmentStatus401;
   "403": JanitorialUpdateShiftAssignmentStatus403;
   "404": JanitorialUpdateShiftAssignmentStatus404;
   "409": JanitorialUpdateShiftAssignmentStatus409;
