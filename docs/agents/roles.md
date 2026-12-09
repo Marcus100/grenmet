@@ -52,28 +52,31 @@ skill (`.claude/skills/team-roles`, which Codex reads as `.agents/skills`):
 | Role | Does | Edits files | Model | Effort |
 | --- | --- | --- | --- | --- |
 | `planner` | Product manager and analyst: spec, acceptance criteria, thin slices, open questions | No | opus | medium |
-| `architect` | Design options, trade-offs, blast radius, ADR advice | No | opus | high |
+| `architect` | Design options, trade-offs, blast radius, ADR advice | No | fable | high |
 | `api-engineer` | FastAPI routes, services, migrations, OpenAPI and client sync, with tests | Yes | sonnet | medium |
 | `web-engineer` | Next.js pages and components against the design lane spec and generated client | Yes | haiku | medium |
 | `qa-engineer` | Failing tests first, edge cases, regression and contract tests | Test files only | haiku | medium |
 | `code-reviewer` | Fresh-context review of a diff: correctness, contract, tests, rules | No | sonnet | medium |
-| `security-reviewer` | Auth, permissions, data exposure, supply chain, migrations | No | opus | high |
+| `security-reviewer` | Auth, permissions, data exposure, supply chain, migrations | No | opus | medium |
 | `builder` | One task end to end in its own worktree, from failing test to an open PR, under the shared-machine hard rules | Yes | sonnet | medium |
 
 An orchestrating session hands each builder `.claude/agents/builder.md` as its brief, so the hard rules live in the repository, not in a scratch file.
 
 ### Choosing the model
 
-The role sets the model and effort in its brief's frontmatter, so nobody switches by hand; `scripts/guardrails/agent-roles.test.mjs` checks that this table and the briefs agree and that no brief uses `inherit` (a builder on `inherit` ran on the orchestrator's most expensive model, 5 Dec 2026). The rule (owner, 24 Oct 2026, kept 6 Dec 2026): Haiku for web work, Sonnet for Python, database and general building, Opus for design and security review. Code review stays on Sonnet; the cross-family second opinion is Codex. Sources and the full reasoning: #2752.
+The role sets the model and effort in its brief's frontmatter, so nobody switches by hand; `scripts/guardrails/agent-roles.test.mjs` checks that this table and the briefs agree and that no brief uses `inherit` (a builder on `inherit` ran on the orchestrator's most expensive model, 5 Dec 2026). The rule (owner, 24 Oct 2026, kept 6 Dec 2026): Haiku for web work, Sonnet for Python, database and general building, Fable for design (`architect`), Opus for security review. Code review stays on Sonnet. Claude does all building, Python included; Codex is a second-opinion reviewer only (owner, 9 Dec 2026), used cross-family on `risk:high` and agent-rules PRs, one PR at a time, on `gpt-6-luna` at high effort. Sources and the full reasoning: #2752.
 
 Raise the tier, never lower it, by passing `model` or `effort` when the orchestrator starts the agent:
 
-- `risk:high` work (auth, money, migrations, security headers): pass both `model: opus` and `effort: high` to the building role; one without the other is not enough.
-- The failure budget in `AGENTS.md` still counts every attempt on the same error, whatever the tier: at most two. When the first attempt fails, the second may run one tier up (Haiku → Sonnet → Opus, `medium` → `high`). After the second failure, stop and report to the owner; escalating never buys extra attempts.
+- `risk:high` work (auth, money, migrations, security headers): pass both `model: opus` and `effort: high` to the building role; one without the other is not enough. Its security review is spawned with `model: fable` and `effort: high`.
+- The failure budget in `AGENTS.md` still counts every attempt on the same error, whatever the tier: at most two. When the first attempt fails, the second may run one tier up (Haiku → Sonnet → Opus, `medium` → `high`). After the second failure, stop and report to the owner; a Fable diagnosis is allowed once the budget has tripped, and escalating never buys extra attempts.
 - Mechanical work with a `size:S` label (renames, doc fixes, dependency bumps, log reading) may run on Haiku at `low`, never when the issue is also `risk:high`.
-- The orchestrating session is the owner's choice: Opus or Fable for planning and deciding, Sonnet for directing routine work.
+- The orchestrating session runs on Opus at medium effort; Fable is in rotation for the hardest calls.
+- Repository searches use the Explore agent with `model: haiku`, passed explicitly, never a general-purpose agent.
 
-Record the model each run used in its run record ([run-records.md](run-records.md)); the effort joins it when run records gain that field (#2767). Then the routing is judged by cost per merged PR and first-pass review rate rather than preference.
+Record the model each run used in its run record ([run-records.md](run-records.md))and the effort. Then the routing is judged by cost per merged PR and first-pass review rate rather than preference.
+
+**Measured rotation.** Every `risk:high` PR gets a Fable security review. One PR in five also gets a Fable second review after Sonnet and Opus pass. Run records capture what each review caught; review the data after 20 samples or 2 weeks.
 
 ### Hand-back format
 

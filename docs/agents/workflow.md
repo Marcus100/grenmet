@@ -354,14 +354,12 @@ owner-merge whatever any review says; an agent does not write a
   author, not a merge gate**: the merge rules above still decide. The output
   can quote what the PR contains, secrets included: scan it for secrets
   before quoting any of it in the PR comment.
-  **Model and effort.** Codex reviews use `gpt-6-sol` at high reasoning
-  effort (owner, 1 Dec 2026; `gpt-6-astra` hit the plan's usage limit): the
-  script defaults to it with `model_reasoning_effort=high`, takes `--model` or
-  `CODEX_REVIEW_MODEL` to override, and names both in its output header. High
-  effort is required: on 30 Nov a medium-effort review covered a 4,600-line
-  diff with 11 commands. If the plan's usage limit is hit, rerun with
-  `--model gpt-6-luna` (or `CODEX_REVIEW_MODEL=gpt-6-luna`), still at high
-  effort, and say so in the review comment. `pnpm agents:codex-review` is a
+  **Model and effort.** Codex reviews use `gpt-6-luna` at high reasoning
+  effort (owner, 9 Dec 2026), only for `risk:high` and agent-rules PRs, one PR
+  at a time: the script defaults to it with `model_reasoning_effort=high`, takes
+  `--model` or `CODEX_REVIEW_MODEL` to override, and names both in its output
+  header. High effort is required: on 30 Nov a medium-effort review covered a
+  4,600-line diff with 11 commands. `pnpm agents:codex-review` is a
   different tool: it reviews the current branch in an isolated sandbox and
   keeps a local receipt ([roles.md](roles.md)).
 - **Codex author, Claude reviewer.** A fresh-context Claude session or

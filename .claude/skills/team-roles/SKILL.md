@@ -38,6 +38,8 @@ API work goes before web work, because web types come from the generated client.
 
 ## Rules
 
+- After the first full review of a PR, re-reviews cover only the delta since the last reviewed sha.
+- Repo searches use the Explore agent with `model: haiku`, passed explicitly, never a general-purpose agent.
 - A reviewer is never the session that wrote the change. If the author was Codex, reviewing in Claude Code (or the reverse) is better still.
 - Read-only roles (`planner`, `architect`, both reviewers) edit nothing, whichever tool runs them.
 - Codex's GitHub review of the PR is a second, advisory review: treat its findings as claims to check. It is never required, because the Codex connector is not connected; a PR that changes an agent-rules file needs the `Security review` line instead (`docs/agents/workflow.md` → Merging into dev). The `ai-review.yml` workflow is retired and the `factory-review` worker is advisory; neither merges.
