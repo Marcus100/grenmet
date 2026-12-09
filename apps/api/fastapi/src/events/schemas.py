@@ -13,10 +13,10 @@ from pydantic import (
     model_validator,
 )
 
+from src.contacts import social
 from src.email_colour import normalise_hex
 from src.models import BaseModel, UtcDateTime
 from src.payments.models import IntentStatus, ProviderKey
-from src.utils import social
 from src.utils.phone import blank_to_none, normalise_phone
 
 from .refund_policy import CUTOFF_HOURS_MAX

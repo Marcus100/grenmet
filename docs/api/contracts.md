@@ -2317,6 +2317,8 @@ and explicit null scope returns 400. Employment derives organisation from its
 department; transfers and supervisors across organisations are rejected.
 
 
+`approval_authority` (the `can_approve_*` flags) on `UserProfilePublic` and on the body of `PATCH /api/v1/hr/employment/{user_id}` is **deprecated** (#3244): no approval reads it, permission keys and named approvers decide. Responses still carry the stored values; the PATCH accepts the field and ignores it. It is removed, with its column, one release later.
+
 ### CAP hazard profiles
 
 Authenticated `/api/v1/cap/hazard-profiles` provides version history (GET),

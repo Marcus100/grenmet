@@ -16,6 +16,7 @@ from src.auth.apps import (
     is_registered,
     session_cap,
 )
+from src.auth.audit_events import SESSION_REVOKED, record_auth_event
 from src.auth.config import auth_settings
 from src.auth.eligibility import (
     is_eligible_for_app,
@@ -298,6 +299,19 @@ async def end_session_past_lifetime(
         return
     if db_session.revoked_at is None:
         await revoke_session(session=session, db_session=db_session)
+        user = await get_user_by_id(session=session, user_id=db_session.user_id)
+        if user is not None:
+            # The same row and savepoint as a logout (#2916); the reason stands in
+            # for the method, and no row is written for a session already revoked.
+            await record_auth_event(
+                session,
+                user,
+                SESSION_REVOKED,
+                method=f"session_{reason}",
+                app=db_session.app_name,
+                session_id=db_session.id,
+                commit=True,
+            )
     raise SessionLifetimeError(reason)
 
 
