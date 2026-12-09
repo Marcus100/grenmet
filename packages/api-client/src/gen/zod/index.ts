@@ -1122,6 +1122,15 @@ export {
   authRequestStaffAccessStatus422Schema,
 } from "./authRequestStaffAccessSchema.js";
 export {
+  authResetPasswordAndSignInBodySchema,
+  authResetPasswordAndSignInErrorSchema,
+  authResetPasswordAndSignInResponseSchema,
+  authResetPasswordAndSignInStatus200Schema,
+  authResetPasswordAndSignInStatus400Schema,
+  authResetPasswordAndSignInStatus422Schema,
+  authResetPasswordAndSignInStatus429Schema,
+} from "./authResetPasswordAndSignInSchema.js";
+export {
   authResetPasswordBodySchema,
   authResetPasswordErrorSchema,
   authResetPasswordResponseSchema,
@@ -1240,6 +1249,16 @@ export {
   authTwofaDisableStatus422Schema,
   authTwofaDisableStatus429Schema,
 } from "./authTwofaDisableSchema.js";
+export {
+  authTwofaSendCodeErrorSchema,
+  authTwofaSendCodeResponseSchema,
+  authTwofaSendCodeStatus200Schema,
+  authTwofaSendCodeStatus400Schema,
+  authTwofaSendCodeStatus401Schema,
+  authTwofaSendCodeStatus403Schema,
+  authTwofaSendCodeStatus422Schema,
+  authTwofaSendCodeStatus429Schema,
+} from "./authTwofaSendCodeSchema.js";
 export {
   authTwofaSetupErrorSchema,
   authTwofaSetupResponseSchema,
@@ -10127,6 +10146,8 @@ export { passkeyRenameSchema } from "./passkeyRenameSchema.js";
 export { passkeySignInVerifySchema } from "./passkeySignInVerifySchema.js";
 export { passportStopPublicSchema } from "./passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./passportTrailPublicSchema.js";
+export { passwordResetSignInResponseSchema } from "./passwordResetSignInResponseSchema.js";
+export { passwordResetSignInSchema } from "./passwordResetSignInSchema.js";
 export { payBasisSchema } from "./payBasisSchema.js";
 export { payCalendarCreateSchema } from "./payCalendarCreateSchema.js";
 export { payCalendarPublicSchema } from "./payCalendarPublicSchema.js";

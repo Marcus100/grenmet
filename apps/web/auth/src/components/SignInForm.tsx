@@ -16,12 +16,13 @@ import {
 import { OrDivider } from "@/components/or-divider";
 import { PasswordField } from "@/components/password-field";
 import { GoogleSignInLink } from "@/components/sign-in-options";
+import { signInPath } from "@/lib/sign-in-links";
 
 interface SignInFormProps {
   appName: string | null;
   /**
-   * Where "Email me a code instead" goes. Null hides the link: a reauthentication
-   * step must be met with the password.
+   * Where "Email me a code instead" goes. Null hides the link. A reauthentication
+   * step passes a link that keeps `reauth` (#3080).
    */
   codeHref: Route | null;
   returnTo: string | null;
@@ -97,7 +98,7 @@ export function SignInForm({ appName, codeHref, returnTo }: SignInFormProps) {
             labelAside={
               <Link
                 className={`${textLinkClass} text-body-sm`}
-                href="/forgot-password"
+                href={signInPath("/forgot-password", { returnTo })}
               >
                 Forgot password?
               </Link>

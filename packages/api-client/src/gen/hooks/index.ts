@@ -484,6 +484,11 @@ export {
   useAuthResetPassword,
 } from "./useAuthResetPassword.js";
 export {
+  authResetPasswordAndSignInMutationKey,
+  authResetPasswordAndSignInMutationOptions,
+  useAuthResetPasswordAndSignIn,
+} from "./useAuthResetPasswordAndSignIn.js";
+export {
   authRevokeActivationMutationKey,
   authRevokeActivationMutationOptions,
   useAuthRevokeActivation,
@@ -543,6 +548,11 @@ export {
   authTwofaDisableMutationOptions,
   useAuthTwofaDisable,
 } from "./useAuthTwofaDisable.js";
+export {
+  authTwofaSendCodeMutationKey,
+  authTwofaSendCodeMutationOptions,
+  useAuthTwofaSendCode,
+} from "./useAuthTwofaSendCode.js";
 export {
   authTwofaSetupMutationKey,
   authTwofaSetupMutationOptions,
