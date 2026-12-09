@@ -1,21 +1,33 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   HIGH_API_DOMAINS,
+  MODULE_TIERS_PATH,
   prFiles,
   printable,
   prRiskTier,
   riskTier,
   STANDARD_API_DOMAINS,
+  tierListViolations,
 } from "./risk-tier.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./risk-tier.mjs", import.meta.url));
 const PR_FILES_USAGE = /--pr-files <json>/u;
+const RISK_HIGH = /risk-tier: high/u;
+const CAP_LOWERED = /cap was lowered/u;
+const FRESH_BELOW = /fresh was added at standard/u;
 const INCOMPLETE = /only 1 of 3001/u;
 
 const tier = (...files) => riskTier(files).tier;
@@ -311,4 +323,90 @@ test("warning, publishing and machine-secret domains are high risk", () => {
     riskTier(["apps/api/fastapi/src/almanac/service.py"]).tier,
     "high"
   );
+});
+
+test("the tier list is sorted and a module missing from it defaults to high", () => {
+  const names = [...HIGH_API_DOMAINS, ...STANDARD_API_DOMAINS];
+  assert.equal(
+    riskTier(["apps/api/fastapi/src/brand_new/router.py"]).tier,
+    "high"
+  );
+  assert.equal(tier("apps/api/fastapi/src/almanac/service.py"), "standard");
+  assert.equal(tier(MODULE_TIERS_PATH), "high");
+  assert.ok(names.length > 20);
+  const listed = Object.keys(
+    JSON.parse(
+      readFileSync(
+        new URL(`../../${MODULE_TIERS_PATH}`, import.meta.url),
+        "utf8"
+      )
+    )
+  );
+  assert.deepEqual(
+    listed,
+    [...listed].sort(),
+    "module-tiers.json is not sorted"
+  );
+});
+
+test("tier list changes: adding at high passes; lowering, removing and adding below high fail", () => {
+  const base = { almanac: "standard", cap: "high" };
+  assert.deepEqual(tierListViolations(base, { ...base, fresh: "high" }), []);
+  assert.deepEqual(tierListViolations(base, { ...base, cap: "high" }), []);
+  assert.deepEqual(tierListViolations(base, { ...base, almanac: "high" }), []);
+  assert.equal(
+    tierListViolations(base, { ...base, cap: "standard" }).length,
+    1
+  );
+  assert.equal(tierListViolations(base, { almanac: "standard" }).length, 1);
+  assert.equal(
+    tierListViolations(base, { ...base, fresh: "standard" }).length,
+    1
+  );
+});
+
+test("--base exits 1 and names the module when the list loosens, 0 when it grows at high", () => {
+  const dir = mkdtempSync(join(tmpdir(), "risk-tier-list-"));
+  const git = (...args) =>
+    spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+  const write = (tiers) => {
+    mkdirSync(join(dir, "apps/api/fastapi"), { recursive: true });
+    writeFileSync(join(dir, MODULE_TIERS_PATH), JSON.stringify(tiers));
+  };
+  const commit = (message) => {
+    git("add", "-A");
+    git(
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.test",
+      "commit",
+      "-qm",
+      message
+    );
+  };
+  const run = () =>
+    spawnSync("node", [SCRIPT, "--base", "base"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+  try {
+    git("init", "-q");
+    write({ almanac: "standard", cap: "high" });
+    commit("base");
+    git("tag", "base");
+    write({ almanac: "standard", cap: "high", fresh: "high" });
+    commit("add at high");
+    const added = run();
+    assert.equal(added.status, 0, added.stderr);
+    assert.match(added.stdout, RISK_HIGH);
+    write({ almanac: "standard", cap: "standard", fresh: "standard" });
+    commit("lower");
+    const lowered = run();
+    assert.equal(lowered.status, 1);
+    assert.match(lowered.stdout, CAP_LOWERED);
+    assert.match(lowered.stdout, FRESH_BELOW);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
 });
