@@ -701,6 +701,7 @@ async def test_a_send_refused_by_design_is_not_reported_as_failed(
                 attempts=0,
                 last_error="refused",
                 detail={"refused": True, "policy": policy},
+                refused_by_policy=policy,
             )
         )
     await sources.commit()
