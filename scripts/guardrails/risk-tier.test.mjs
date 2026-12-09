@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -14,6 +15,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   HIGH_API_DOMAINS,
+  loadModuleTiers,
   MODULE_TIERS_PATH,
   prFiles,
   printable,
@@ -516,4 +518,49 @@ test("the module tier list check runs in its own job that never runs PR code", (
       .split("\n  drift:")[0]
       .includes("risk-tier.mjs")
   );
+});
+
+test("a missing module tier list reads as empty, so every API module is high", () => {
+  const missing = () => {
+    throw Object.assign(new Error("gone"), { code: "ENOENT" });
+  };
+  assert.deepEqual(loadModuleTiers(missing), {});
+  assert.throws(
+    () =>
+      loadModuleTiers(() => {
+        throw Object.assign(new Error("denied"), { code: "EACCES" });
+      }),
+    /denied/u
+  );
+});
+
+test("risk-tier.mjs still labels risk:high when run without the module tier list", () => {
+  const dir = mkdtempSync(join(tmpdir(), "risk-tier-sparse-"));
+  try {
+    mkdirSync(join(dir, "scripts/guardrails"), { recursive: true });
+    for (const name of ["risk-tier.mjs"])
+      copyFileSync(
+        fileURLToPath(new URL(name, import.meta.url)),
+        join(dir, "scripts/guardrails", name)
+      );
+    const list = join(dir, "files.json");
+    writeFileSync(
+      list,
+      JSON.stringify([[{ filename: "apps/api/fastapi/src/almanac/service.py" }]])
+    );
+    const run = spawnSync(
+      process.execPath,
+      [
+        join(dir, "scripts/guardrails/risk-tier.mjs"),
+        "--pr-files",
+        list,
+        "--expected",
+        "1",
+      ],
+      { cwd: dir, encoding: "utf8" }
+    );
+    assert.match(run.stdout, RISK_HIGH, run.stderr);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
 });
