@@ -47,12 +47,14 @@ Today staff apps (gaa-admin, cms) still share one legacy cookie on
    person to is that choice, so auth then joins a self-service app without the
    screen. A `/continue` request alone never joins (its `state` is checked only
    by the app, so anyone can write that link); staff apps keep the screen.
-   The join is bound to a 120-second, session-bound cookie that only the
-   emailed-code sign-in sets (`apps/web/auth/src/lib/join-intent.ts`). Residual
-   risk, accepted: a crafted link can lead a signed-out person who completes
-   their own code sign-in to be joined to the self-service app named on the
-   screen (default role only; the app's callback still rejects the foreign
-   `state`).
+   Amended 9 Dec 2026 (#3081, "straight in"): the 120-second join-intent
+   cookie and `join-intent.ts` are gone, and so is the "Join <app>?" screen for
+   self-service apps. The handoff start issues the code and marks it; the role
+   is granted when the app redeems the code, after the `state`, source-session
+   and self-grant checks, so only the app that started the sign-in can cause
+   the grant (default role only, audited `role_auto_grant`). A `/continue` link
+   someone else wrote joins nobody. Staff apps keep the screen, and an explicit
+   `join: true` still grants at once.
 8. **Public accounts and staff requests (step 4).** Anyone can sign up and sign
    in at auth.barrels.gd; staff approval moves from sign-in to staff routes and
    staff-app handoffs. Accounts ask for staff access from their account page,
