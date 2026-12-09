@@ -14,8 +14,8 @@ name: Deploy account to Cloudflare Workers
 # Needs, in each of the `staging` and `production` GitHub environments (never
 # repository secrets, and not the Pages-preview token): secret
 # CLOUDFLARE_API_TOKEN (Workers and R2 edit) and variable CLOUDFLARE_ACCOUNT_ID,
-# plus the optional public values below. The Worker's own secret
-# (ACCOUNT_SSO_CLIENT_SECRET) is set once with
+# plus the optional public values below. The Worker's own secrets
+# (ACCOUNT_SSO_CLIENT_SECRET, TRUSTED_WEB_SECRET) are set once with
 # `wrangler secret put`, never here.
 
 on:

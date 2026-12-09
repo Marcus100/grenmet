@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { needsFreshSignIn, ownOrigin } from "./passkeys";
 
 describe("needsFreshSignIn", () => {
@@ -44,5 +44,21 @@ describe("ownOrigin", () => {
       "http://localhost:3018"
     );
     expect(ownOrigin(new Headers())).toBeNull();
+  });
+});
+
+describe("ownOrigin on Cloudflare Workers", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("ignores forwarded headers, which the visitor controls", () => {
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    const headers = new Headers({
+      host: "account.barrels.gd",
+      "x-forwarded-host": "evil.example.net",
+      "x-forwarded-proto": "http",
+    });
+    expect(ownOrigin(headers)).toBe("https://account.barrels.gd");
   });
 });

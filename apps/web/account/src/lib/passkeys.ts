@@ -1,4 +1,5 @@
 import type { PasskeyPublic } from "@barrelsgd/api-client";
+import { isCloudflareWorker } from "@/lib/runtime";
 
 /** The API's stable codes (403 body `code`) that only a fresh sign-in fixes. */
 const FRESH_SIGN_IN_CODES: ReadonlySet<string> = new Set([
@@ -39,9 +40,13 @@ export function passkeyDate(iso: string): string {
 export function ownOrigin(headers: {
   readonly get: (name: string) => string | null;
 }): string | null {
-  const host = headers.get("x-forwarded-host") ?? headers.get("host");
+  // On Workers the forwarded headers come straight from the visitor: use the
+  // Host Cloudflare routed, and https.
+  const trusted = !isCloudflareWorker();
+  const host =
+    (trusted ? headers.get("x-forwarded-host") : null) ?? headers.get("host");
   if (!host) return null;
-  const forwarded = headers.get("x-forwarded-proto");
+  const forwarded = trusted ? headers.get("x-forwarded-proto") : null;
   let proto = host.startsWith("localhost") ? "http" : "https";
   if (forwarded === "http" || forwarded === "https") proto = forwarded;
   return `${proto}://${host}`;

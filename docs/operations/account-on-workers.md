@@ -13,12 +13,13 @@ app is signed-in only and holds personal data (profile, security, deletion).
 ## Differences
 
 - Workers `account-web` (production) and `account-web-staging`; R2 buckets `account-web-opennext-cache` and `account-web-staging-opennext-cache`.
-- One Worker secret: `ACCOUNT_SSO_CLIENT_SECRET` (same value as the API; unset keeps sign-in off, as on Docker).
+- Two Worker secrets: `ACCOUNT_SSO_CLIENT_SECRET` (same value as the API; unset keeps sign-in off, as on Docker) and `TRUSTED_WEB_SECRET` (same value as the API; see the visitor address below).
 - **Observability is off** for both Workers (`"observability": { "enabled": false }`). An invitation token travels in `/signin?returnTo=`, and account paths and queries can carry emails and tokens. Do not turn it on, do not add Logpush, and do not run `wrangler tail` against production.
 - Session cookie `account_session` is host-only and set by the server exactly as on Docker; the sign-in hand-off (`/auth/start`, `/auth/callback`) and the "Confirm it's you" step-up call the API through `AUTH_API_URL`, now the public API host. The `/api/*` browser proxy (`src/app/api/[...path]`) swaps the session for a bearer token as before.
 - API calls go to the public hosts (`api`, `auth`, `bookings`, `events`, `gms` in each environment).
+- **Origin from the host:** on Workers `getRequestOrigin` (`packages/auth`) and `ownOrigin` (`src/lib/passkeys.ts`) ignore `x-forwarded-host` and `x-forwarded-proto`, which the visitor controls, and use the Host Cloudflare routed with https.
 - Headers: the CSP is set per request with a nonce by `src/proxy.ts` (Node middleware; OpenNext marks this experimental, as for Events), and the no-referrer rule for sign-in comes from `next.config.ts`. Compare `curl -sI` with the Docker host on staging before cutover.
-- **No visitor address.** Account never forwarded the visitor address to the API (no `TRUSTED_WEB_SECRET`), so there was nothing to port. The difference: calls from a Worker reach the API from Cloudflare addresses instead of the visitor's. The API's per-address limits then see shared addresses for the unauthenticated parts of sign-in. Check on staging; if it matters, forward `X-Visitor-IP` as bookings does (follow-up).
+- **Visitor address and the sign-in hand-off.** A Worker reaches the API from Cloudflare addresses shared with other sites. Without the visitor's address, one person spamming `/auth/callback` would use up the API's limit on redeeming a sign-in code (60 a minute per address, `/auth/apps/account/handoff/redeem`) for everyone and lock account sign-in out. So on Workers `@barrelsgd/auth` sends `X-Visitor-IP` (from `CF-Connecting-IP`, read on Workers only) with `X-Visitor-Secret` (`TRUSTED_WEB_SECRET`, a Worker secret, the same value as the API), and the API keys that one route's limit on the visitor when the secret matches (`handoff_redeem_address`). Other `/auth` routes keep ignoring the header, and the limit itself (60 a minute) is unchanged. Without the secret the Worker sends nothing and the old behaviour applies, so set it before cutover. On Docker the secret is not passed, so nothing changes there.
 - Workflow: `.github/workflows/deploy-account-workers.yml` (staging when the `staging` branch moves, production on a published `v*` release behind the `production` reviewer, manual run from `staging` or a tag).
 
 ## Owner steps
@@ -29,11 +30,13 @@ app is signed-in only and holds personal data (profile, security, deletion).
    pnpm --dir apps/web/account exec wrangler r2 bucket create account-web-opennext-cache
    pnpm --dir apps/web/account exec wrangler r2 bucket create account-web-staging-opennext-cache
    ```
-3. Secret per Worker (paste when asked):
+3. Secrets per Worker (paste when asked):
    ```bash
    cd apps/web/account
    pnpm exec wrangler secret put ACCOUNT_SSO_CLIENT_SECRET --env staging
+   pnpm exec wrangler secret put TRUSTED_WEB_SECRET --env staging
    pnpm exec wrangler secret put ACCOUNT_SSO_CLIENT_SECRET   # production
+   pnpm exec wrangler secret put TRUSTED_WEB_SECRET          # production
    ```
 4. Run the workflow for staging, create a Cloudflare Access application for `account.staging.barrels.gd` (replaces Traefik's staging gate), then attach the Custom Domain to `account-web-staging`. Check `/api/health`, sign-in through auth and back, the profile, security page with "Confirm it's you", a passkey add (the origin comes from the host headers), a profile photo upload (6 MB limit in the proxy), and the deletion flow on a throwaway account.
 5. Production: Custom Domain `account.barrels.gd` on `account-web` after staging passes, at a quiet hour. Keep Docker `web-account` for one release.
@@ -44,4 +47,4 @@ Remove the Custom Domain from the Worker and re-create the DNS record for `accou
 
 ## Not verified
 
-A real deploy, R2 cache population, sign-in, step-up, passkeys, photo upload and deletion on workerd (all need a member session and the API), the nonce CSP through OpenNext middleware on a signed-in page, the origin gate for Worker calls to the API (see the Events runbook), and rate limits seen by the API.
+A real deploy, R2 cache population, sign-in, step-up, passkeys, photo upload and deletion on workerd (all need a member session and the API), the nonce CSP through OpenNext middleware on a signed-in page, the origin gate for Worker calls to the API (see the Events runbook), and that two networks get separate sign-in hand-off buckets at the API with the secret set.
