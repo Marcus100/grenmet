@@ -437,3 +437,72 @@ def test_a_ready_export_can_only_expire_and_a_failed_one_is_final() -> None:
     failed = TicketingScanExport(status="failed")
     with pytest.raises(Exception, match="cannot move"):
         transitions.move_export(failed, constants.TicketingScanExportStatus.READY)
+
+
+async def test_a_run_while_a_build_is_running_does_nothing(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, world: dict[str, Any]
+) -> None:
+    from .org_support import _event
+
+    headers = await _headers(db_async, world["org_a"])
+    second_event = await _event(db_async, "Second", world["org_a"])
+    running = (await _request(async_client, world["ev_a"], headers)).json()
+    waiting = (await _request(async_client, second_event, headers)).json()
+    row = await db_async.get(TicketingScanExport, uuid.UUID(running["id"]))
+    assert row is not None
+    transitions.move_export(row, constants.TicketingScanExportStatus.BUILDING)
+    await db_async.commit()
+
+    assert await build_scan_exports({}) == 0
+    still = (await _read(async_client, second_event, waiting["id"], headers)).json()
+    assert still["status"] == "queued"
+
+    # A build that is stuck no longer blocks the queue.
+    later = utc_now() + constants.SCAN_EXPORT_STALE_AFTER + timedelta(minutes=1)
+    claim = await scan_exports._claim_next(now=later)
+    assert claim is not None
+    assert str(claim.export_id) == waiting["id"]
+
+
+async def test_one_organisation_may_have_three_exports_waiting(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, world: dict[str, Any]
+) -> None:
+    from .org_support import _event
+
+    first = await _headers(db_async, world["org_a"])
+    second = await _headers(db_async, world["org_a"])
+    events = [world["ev_a"]] + [
+        await _event(db_async, f"Extra {n}", world["org_a"]) for n in range(3)
+    ]
+
+    codes = [
+        (await _request(async_client, events[0], first)).status_code,
+        (await _request(async_client, events[1], first)).status_code,
+        (await _request(async_client, events[2], second)).status_code,
+        (await _request(async_client, events[3], second)).status_code,
+    ]
+
+    assert codes == [202, 202, 202, 429]
+
+
+async def test_a_file_left_by_a_dead_build_is_swept(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: dict[str, Any],
+    store: FakeStore,
+) -> None:
+    headers = await _headers(db_async, world["org_a"])
+    queued = (await _request(async_client, world["ev_a"], headers)).json()
+    claim = await scan_exports._claim_next()
+    assert claim is not None
+    # The job uploads, then dies before the row reaches ready.
+    key = scan_exports.object_key(world["org_a"].id, uuid.UUID(queued["id"]))
+    store.objects[key] = b"half a story"
+    later = utc_now() + constants.SCAN_EXPORT_STALE_AFTER + timedelta(minutes=1)
+
+    assert await scan_exports.fail_stale(now=later) == 1
+    await scan_exports.expire_files(now=later)
+
+    assert key not in store.objects
+    body = (await _read(async_client, world["ev_a"], queued["id"], headers)).json()
+    assert body["status"] == "failed"

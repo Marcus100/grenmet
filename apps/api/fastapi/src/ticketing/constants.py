@@ -88,6 +88,8 @@ SCAN_EXPORT_FILE_TTL = timedelta(hours=1)
 SCAN_EXPORT_LINK_SECONDS = 300
 #: Exports one organiser may have waiting or being built at the same time.
 SCAN_EXPORTS_ACTIVE_PER_ORGANISER = 2
+#: And per organisation, whoever asks.
+SCAN_EXPORTS_ACTIVE_PER_ORGANISATION = 3
 #: A build that has not finished after this long was lost with its worker.
 SCAN_EXPORT_STALE_AFTER = timedelta(minutes=20)
 #: Finished, failed and expired rows are deleted after this long.

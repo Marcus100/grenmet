@@ -124,7 +124,10 @@ class StorageService:
         ``content_type`` overrides the stored type; both are part of the signature."""
         params: dict[str, Any] = {"Bucket": self.bucket, "Key": key}
         if filename:
-            params["ResponseContentDisposition"] = f'attachment; filename="{filename}"'
+            safe = "".join(
+                ch for ch in filename if ch.isprintable() and ch not in '"\\;'
+            )
+            params["ResponseContentDisposition"] = f'attachment; filename="{safe}"'
         if content_type:
             params["ResponseContentType"] = content_type
         return cast(

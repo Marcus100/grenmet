@@ -106,6 +106,17 @@ async def request_export(
     )
     if waiting >= constants.SCAN_EXPORTS_ACTIVE_PER_ORGANISER:
         raise _too_many()
+    in_organisation = int(
+        await session.scalar(
+            select(func.count(TicketingScanExport.id)).where(
+                TicketingScanExport.organisation_id == organisation_id,
+                TicketingScanExport.status.in_(_ACTIVE),
+            )
+        )
+        or 0
+    )
+    if in_organisation >= constants.SCAN_EXPORTS_ACTIVE_PER_ORGANISATION:
+        raise _too_many()
     await analytics.prepare_export(session, event.id)
     now = utc_now()
     export = TicketingScanExport(
@@ -198,10 +209,31 @@ class _Claim:
     organisation_id: str
 
 
-async def _claim_next() -> _Claim | None:
-    """Move the oldest queued export to ``building`` and commit, so the next claim
-    skips it and the row shows the work has begun."""
+#: Held for the length of a claim so two workers cannot both find no build running.
+_CLAIM_LOCK = 3061_0001
+
+
+async def _claim_next(*, now: datetime | None = None) -> _Claim | None:
+    """Move the oldest queued export to ``building`` and commit, unless a build is
+    already running (a row ``building`` that is not yet stuck): the cron fires every
+    30 s, a build may take 10 minutes, and builds must not pile up in the worker's
+    job slots. A transaction-level advisory lock makes the check and the claim one
+    step across workers. The object key is written with the claim, so a file that
+    reaches storage is always findable by the sweep."""
+    moment = now or utc_now()
     async with async_session_factory() as session:
+        await session.execute(select(func.pg_advisory_xact_lock(_CLAIM_LOCK)))
+        running = await session.scalar(
+            select(TicketingScanExport.id)
+            .where(
+                TicketingScanExport.status == Status.BUILDING.value,
+                TicketingScanExport.updated_at
+                >= moment - constants.SCAN_EXPORT_STALE_AFTER,
+            )
+            .limit(1)
+        )
+        if running is not None:
+            return None
         export = await session.scalar(
             select(TicketingScanExport)
             .where(TicketingScanExport.status == Status.QUEUED.value)
@@ -212,6 +244,7 @@ async def _claim_next() -> _Claim | None:
         if export is None:
             return None
         transitions.move_export(export, Status.BUILDING)
+        export.object_key = object_key(export.organisation_id, export.id)
         claim = _Claim(export.id, export.event_id, export.organisation_id)
         await session.commit()
         return claim
@@ -364,6 +397,30 @@ async def expire_files(
                 continue
             transitions.move_export(export, Status.EXPIRED)
             expired += 1
+        # Failed rows may still own a file (the job died after the upload, or the
+        # upload half-finished). Delete it, then forget the key.
+        orphans = (
+            await session.scalars(
+                select(TicketingScanExport)
+                .where(
+                    TicketingScanExport.status == Status.FAILED.value,
+                    TicketingScanExport.object_key.is_not(None),
+                )
+                .limit(_SWEEP_BATCH)
+                .with_for_update(skip_locked=True)
+            )
+        ).all()
+        for export in orphans:
+            try:
+                await run_in_threadpool(remove, str(export.object_key))
+            except Exception as error:
+                logger.error(
+                    "Scans export file could not be deleted: export=%s error=%s",
+                    export.id,
+                    type(error).__name__,
+                )
+                continue
+            export.object_key = None
         await session.execute(
             delete(TicketingScanExport).where(
                 TicketingScanExport.status.in_(

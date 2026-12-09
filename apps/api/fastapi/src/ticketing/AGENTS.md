@@ -295,14 +295,14 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   `printix.scan_export` (migration `scanexport20261209`, model `TicketingScanExport`, no scan data) and
   `GET /org/events/{id}/scans/exports/{export_id}` polls it. Same key and `exports` bucket as the stream.
   `scan_exports.py`: the worker job `build_scan_exports` (`jobs.py`, seconds 20 and 50, 900 s timeout, one
-  export a run) claims the oldest `queued` row (`FOR UPDATE SKIP LOCKED`), runs `stream_scans_csv`, and stores the
+  export a run, and none while another build is running: an advisory lock covers the check and the claim) claims the oldest `queued` row (`FOR UPDATE SKIP LOCKED`), runs `stream_scans_csv`, and stores the
   file only when it ends with `# end,<rows> rows` (else `failed`/`incomplete`) under
   `ticketing/scan-exports/<organisation id>/<export id>.csv`. Status `ready` returns a presigned link of at most
   300 s (`SCAN_EXPORT_LINK_SECONDS`), made fresh on every poll; the file lives `SCAN_EXPORT_FILE_TTL` (1 h), after
   which the poll says `expired` with no link even before the same job deletes the object. The job also fails
-  builds stuck over 20 minutes (`interrupted`) and deletes rows a week after they finish. Every export is looked up
+  builds stuck over 20 minutes (`interrupted`), deletes the file of a failed row (the key is written at the claim) and deletes rows a week after they finish. Every export is looked up
   by event and organisation in SQL (another organisation's is 404). Same event waiting: the same export; at most
-  2 waiting per organiser (429); over 200,000 scans 413; storage not configured 503. Status moves only through
+  2 waiting per organiser and 3 per organisation (429); over 200,000 scans 413; storage not configured 503. Status moves only through
   `transitions.move_export`. Logs carry export ids and exception class names, never a message. Tests:
   `tests/ticketing/test_scan_exports.py`. The organiser screen still uses the stream; wiring it to the job is
   a follow-up.
