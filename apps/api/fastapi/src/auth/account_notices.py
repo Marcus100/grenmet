@@ -1,0 +1,93 @@
+"""Tell the account holder when their sign-in security changes (#2918, ASVS audit).
+
+One notice for each of: the password was changed or set, two-step verification was
+switched on or off, the recovery codes were replaced. Whoever made the change (the
+holder, a reset link or an administrator), the holder learns of it, so a stolen
+session or a hijacked reset cannot change the sign-in quietly.
+
+``notify`` only queues the email in the caller's transaction (the notifications
+outbox, transactional so a marketing opt-out or suppression never holds it back); the
+worker sends it. Call it just before the commit that saves the change, and never on a
+failed attempt: a refused change raises before it. The text carries no secret and no
+detail beyond what happened. The "secure your account" button points at the Security
+page of the account site (``ACCOUNT_APP_URL``); when that URL is not usable the notice
+goes without a link. Nothing is logged with the address.
+"""
+
+from enum import Enum
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src import email_layout as layout
+from src.auth.config import auth_settings
+from src.notifications import service as notification_service
+
+SECURITY_PATH = "/security"
+SECURE_LABEL = "Secure your account"
+
+
+class Change(str, Enum):
+    PASSWORD_CHANGED = "password_changed"
+    TWO_STEP_ON = "two_step_on"
+    TWO_STEP_OFF = "two_step_off"
+    RECOVERY_CODES = "recovery_codes"
+
+
+SUBJECTS = {
+    Change.PASSWORD_CHANGED: "Your password was changed",
+    Change.TWO_STEP_ON: "Two-step verification was turned on",
+    Change.TWO_STEP_OFF: "Two-step verification was turned off",
+    Change.RECOVERY_CODES: "Your recovery codes were replaced",
+}
+WHAT_HAPPENED = {
+    Change.PASSWORD_CHANGED: "The password on your Barrels account was changed.",
+    Change.TWO_STEP_ON: "Two-step verification was turned on for your Barrels account.",
+    Change.TWO_STEP_OFF: (
+        "Two-step verification was turned off for your Barrels account."
+    ),
+    Change.RECOVERY_CODES: (
+        "The recovery codes for your Barrels account were replaced. "
+        "Your old codes no longer work."
+    ),
+}
+IF_YOU_DID = "If you made this change, there is nothing to do."
+IF_NOT_YOU = (
+    "If this was not you, secure your account now: change your password and sign out "
+    "your other sessions on the Security page of your Barrels account."
+)
+
+
+def security_url() -> str | None:
+    """The account site's Security page, or None when the setting is not a usable URL."""
+    base = layout.safe_url((auth_settings.ACCOUNT_APP_URL or "").strip().rstrip("/"))
+    return f"{base}{SECURITY_PATH}" if base else None
+
+
+def card(change: Change) -> layout.EmailCard:
+    subject = SUBJECTS[change]
+    url = security_url()
+    return layout.with_subject(
+        subject,
+        layout.EmailCard(
+            title=subject,
+            paragraphs=(WHAT_HAPPENED[change], IF_YOU_DID, IF_NOT_YOU),
+            primary=layout.Action(SECURE_LABEL, url) if url else None,
+            footer=(
+                "You are getting this email because the sign-in security of your "
+                "account changed."
+            ),
+        ),
+    )
+
+
+def notify(session: AsyncSession, *, email: str, change: Change) -> None:
+    """Queue the notice to ``email`` in the caller's transaction (it does not commit)."""
+    built = card(change)
+    notification_service.enqueue_email(
+        session=session,
+        to_email=email,
+        subject=built.subject,
+        transactional=True,
+        template=layout.CARD_TEMPLATE,
+        props=layout.to_props(built),
+    )

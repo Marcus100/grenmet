@@ -29,6 +29,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import account_notices
 from src.auth.exceptions import AccountLockedError
 from src.auth.lockout import factor_lockout
 from src.auth.models import Session as AuthSession
@@ -321,6 +322,10 @@ async def activate_totp(
         privileged = True
     else:
         privileged = False
+        # A privileged account gets the authenticator-added alert below instead.
+        account_notices.notify(
+            session, email=user.email, change=account_notices.Change.TWO_STEP_ON
+        )
     await session.commit()
     await session.refresh(user)
     if privileged:
@@ -495,5 +500,8 @@ async def disable_totp(*, session: AsyncSession, user: User) -> None:
         .values(mfa_verified_at=None)
     )
     session.add(user)
+    account_notices.notify(
+        session, email=user.email, change=account_notices.Change.TWO_STEP_OFF
+    )
     await session.commit()
     await session.refresh(user)

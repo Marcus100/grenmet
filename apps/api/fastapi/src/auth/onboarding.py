@@ -17,6 +17,7 @@ from starlette.requests import Request
 from src.audit import registry
 from src.audit import service as audit
 from src.auth import (
+    account_notices,
     breached_passwords,
     email_verification,
     modern_service,
@@ -333,6 +334,9 @@ async def confirm_activation(session: AsyncSession, body: ActivationConfirm) -> 
     await session.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
     await record(session, user.id, user.id, "activated")
     session.add(user)
+    account_notices.notify(
+        session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
+    )
     await session.commit()
 
 

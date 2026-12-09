@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from src.auth import breached_passwords, service
+from src.auth import account_notices, breached_passwords, service
 from src.auth.account_security import (
     has_usable_password,
     record_factor_failure,
@@ -282,6 +282,9 @@ async def email_confirm(
     from src.auth.models import Session as LoginSession
 
     await session.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+    account_notices.notify(
+        session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
+    )
     await session.commit()
     return Message(message="Email verified. You can now sign in.")
 

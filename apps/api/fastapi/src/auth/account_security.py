@@ -9,7 +9,7 @@ import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import totp
+from src.auth import account_notices, totp
 from src.auth.config import auth_settings
 from src.auth.lockout import (
     SIGNED_IN,
@@ -173,6 +173,9 @@ async def new_recovery_codes(
     user.mfa_recovery_hashes = [recovery_hash(item) for item in codes]
     await record_security(session, user, "recovery_replaced")
     session.add(user)
+    account_notices.notify(
+        session, email=user.email, change=account_notices.Change.RECOVERY_CODES
+    )
     await session.commit()
     return codes
 
