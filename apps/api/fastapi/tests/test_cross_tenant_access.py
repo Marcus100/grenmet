@@ -219,7 +219,7 @@ ALLOWED: dict[tuple[str, str], str] = {
         "GET",
         "/rewards/me/leaderboards/{scope_kind}/{scope_id}",
     ): "a board scope (an organisation or trail) is open to anyone; it lists only "
-    "people who opted in, under aliases (tests/rewards/test_social.py)",
+    "people who opted in, under aliases (tests/rewards_social/test_social.py)",
     (
         "PUT",
         "/rewards/me/leaderboard-opt-ins/{scope_kind}/{scope_id}",
