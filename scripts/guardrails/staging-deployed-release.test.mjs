@@ -24,6 +24,8 @@ const CHECKOUT_REF = /ref: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/u;
 const PASSES_SHA =
   /STAGING_SHA: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/u;
 const PACKAGES_WRITE = /packages: write/u;
+const READ_ONLY = /permissions:\n {6}contents: read\n {4}steps:/u;
+const ANY_WRITE = /: write/u;
 
 function fakeFetch(...releases) {
   const queue = [...releases];
@@ -140,4 +142,6 @@ test("the journeys job checks out the deployed commit and passes it on", () => {
   assert.match(job, CHECKOUT_REF);
   assert.match(job, PASSES_SHA);
   assert.doesNotMatch(job, PACKAGES_WRITE);
+  assert.match(job, READ_ONLY);
+  assert.doesNotMatch(job, ANY_WRITE);
 });
