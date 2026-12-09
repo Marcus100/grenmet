@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import ForeignKey, Index, String, UniqueConstraint, text
+from sqlalchemy import Float, ForeignKey, Index, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.orm import Base
@@ -107,6 +107,13 @@ class ClockPunch(Base):
             unique=True,
             postgresql_where=text("status <> 'REJECTED'"),
         ),
+        Index(
+            "uq_hr_clock_punch_user_idempotency_key",
+            "user_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+        ),
         {"schema": "hr"},
     )
 
@@ -126,6 +133,12 @@ class ClockPunch(Base):
     reviewed_at: Mapped[datetime | None]
     review_note: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    # Phone replay protection (#3309). The key is scoped to the user and cleared
+    # after a bounded window. ``device_time`` is the phone's own clock, kept as
+    # evidence only: ``punched_at`` is always the server's receipt time.
+    idempotency_key: Mapped[str | None] = mapped_column(String(100))
+    device_time: Mapped[datetime | None]
+    location_accuracy_m: Mapped[float | None] = mapped_column(Float)
 
 
 class TerminalPunchOutcome(str, Enum):

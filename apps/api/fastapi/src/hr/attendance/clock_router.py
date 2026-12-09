@@ -43,7 +43,10 @@ SITE_ERRORS: dict[int | str, dict[str, Any]] = {
         "departure when a shift is already open). The token proves presence at a "
         "department clock point. A phone punch is not attendance, hours or "
         "timesheet input until a supervisor approves it (ADR-0040). Late, "
-        "early-departure and overtime minutes are informational only."
+        "early-departure and overtime minutes are informational only. An optional "
+        "idempotency key makes a retried punch answer with the original result and "
+        "duplicate=true instead of a second punch; the key is scoped to the caller. "
+        "Device time and location accuracy are stored as evidence only."
     ),
     operation_id="hrClock",
     responses={
@@ -62,10 +65,26 @@ SITE_ERRORS: dict[int | str, dict[str, Any]] = {
 async def clock(
     *, session: SessionDep, current_user: CurrentUser, payload: ClockRequest
 ) -> Any:
-    action, punch, site, late, early, overtime, arrived_at = await clock_service.clock(
-        session=session, current_user=current_user, token=payload.token
+    replayed = None
+    if payload.idempotency_key is not None:
+        replayed = await clock_service.replay(
+            session=session,
+            user_id=current_user.id,
+            idempotency_key=payload.idempotency_key,
+        )
+    action, punch, site, late, early, overtime, arrived_at = (
+        replayed
+        or await clock_service.clock(
+            session=session,
+            current_user=current_user,
+            token=payload.token,
+            idempotency_key=payload.idempotency_key,
+            device_time=payload.device_time,
+            location_accuracy_m=payload.location_accuracy_m,
+        )
     )
     return ClockResult(
+        duplicate=replayed is not None,
         action="DEPARTED" if action == "DEPARTED" else "ARRIVED",
         site_name=site.name,
         attendance=await public_record(

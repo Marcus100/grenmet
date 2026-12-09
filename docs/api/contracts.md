@@ -1913,6 +1913,13 @@ separate as-of column yet.
 | `POST /api/v1/hr/attendance/clock-sites/{site_id}/rotate` | `roster.manage` in the department scope | Replace the token; the old one stops working |
 | `PUT /api/v1/hr/attendance/clock-sites/{site_id}/active` | `roster.manage` in the department scope | Activate or deactivate a clock point |
 
+`POST .../clock` takes an optional `idempotency_key` (8 to 100 characters), `device_time`
+and `location_accuracy_m` (#3309). A repeat of the same key by the same user answers the
+original result with `duplicate: true` and records nothing; another user's identical key
+is independent, and a key is forgotten after 48 hours. `device_time` and the accuracy are
+stored as evidence only: the punch time is always the server's receipt time. A request
+with no key behaves as before.
+
 A clock point proves presence with a static token on an NFC tag or QR poster; only
 its SHA-256 hash is stored. A phone punch is **pending** until a supervisor approves
 it (ADR-0040): the scan stores a `hr.clock_punch` row and writes no attendance, so

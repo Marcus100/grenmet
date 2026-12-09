@@ -11,7 +11,7 @@ import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +43,11 @@ from .service import scheduled_bounds
 EARLY_WINDOW = timedelta(hours=2)
 LATE_WINDOW = timedelta(hours=1)
 DOUBLE_SCAN = timedelta(seconds=60)
+#: How long an idempotency key is remembered. Older keys are cleared on the
+#: user's next keyed punch, so the unique index only guards recent replays.
+IDEMPOTENCY_WINDOW = timedelta(hours=48)
+
+ClockOutcome = tuple[str, ClockPunch, ClockSite, int, int, int, datetime | None]
 
 
 def hash_token(token: str) -> str:
@@ -257,13 +262,63 @@ async def _open_arrival(
     return None if closing else (record.roster_assignment_id, record.arrived_at)
 
 
+async def replay(
+    *,
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    idempotency_key: str,
+    now: datetime | None = None,
+) -> ClockOutcome | None:
+    """The original result for this user's earlier punch with this key, if any.
+
+    Clears this user's keys older than the window first, so a key is remembered
+    only for a bounded time. Another user's identical key is never matched.
+    """
+    now = now or utc_now()
+    await session.execute(
+        update(ClockPunch)
+        .where(
+            ClockPunch.user_id == user_id,
+            ClockPunch.idempotency_key.is_not(None),
+            ClockPunch.created_at < now - IDEMPOTENCY_WINDOW,
+        )
+        .values(idempotency_key=None)
+    )
+    punch = await session.scalar(
+        select(ClockPunch).where(
+            ClockPunch.user_id == user_id,
+            ClockPunch.idempotency_key == idempotency_key,
+        )
+    )
+    await session.commit()
+    if punch is None:
+        return None
+    site = await session.get(ClockSite, punch.clock_site_id)
+    if site is None:
+        return None
+    arrived_at = None
+    if punch.kind == ClockPunchKind.DEPART.value:
+        arrived_at = await session.scalar(
+            select(ClockPunch.punched_at).where(
+                ClockPunch.roster_assignment_id == punch.roster_assignment_id,
+                ClockPunch.kind == ClockPunchKind.ARRIVE.value,
+                ClockPunch.status != ClockPunchStatus.REJECTED.value,
+            )
+        )
+    action = "DEPARTED" if punch.kind == ClockPunchKind.DEPART.value else "ARRIVED"
+    return action, punch, site, 0, 0, 0, arrived_at
+
+
 async def clock(
     *,
     session: AsyncSession,
     current_user: User,
     token: str,
     now: datetime | None = None,
-) -> tuple[str, ClockPunch, ClockSite, int, int, int, datetime | None]:
+    idempotency_key: str | None = None,
+    device_time: datetime | None = None,
+    location_accuracy_m: float | None = None,
+) -> ClockOutcome:
     """Record a pending arrival, or a pending departure when a shift is open.
 
     Returns (action, punch, site, late, early_departure, overtime, arrived_at).
@@ -336,6 +391,11 @@ async def clock(
         kind=kind.value,
         punched_at=now,
         status=ClockPunchStatus.PENDING.value,
+        idempotency_key=idempotency_key,
+        device_time=device_time.astimezone(UTC).replace(tzinfo=None)
+        if device_time
+        else None,
+        location_accuracy_m=location_accuracy_m,
     )
     audit_service.set_actor(session, current_user.id)
     assignment_id_value = assignment.id
@@ -345,6 +405,14 @@ async def clock(
     except IntegrityError:
         # A concurrent scan won the race for this shift: return its punch.
         await session.rollback()
+        if idempotency_key is not None:
+            again = await replay(
+                session=session,
+                user_id=current_user.id,
+                idempotency_key=idempotency_key,
+            )
+            if again is not None:
+                return again
         existing = await session.scalar(
             select(ClockPunch).where(
                 ClockPunch.roster_assignment_id == assignment_id_value,
