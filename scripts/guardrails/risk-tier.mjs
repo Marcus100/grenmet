@@ -40,6 +40,8 @@ export const HIGH_API_DOMAINS = [
   "janitorial",
   "monitoring",
   "notifications",
+  // Health, readiness and the release checks split out of utils (#2999).
+  "operations",
   "opslog",
   "organisations",
   "payments",
