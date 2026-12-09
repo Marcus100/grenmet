@@ -8,8 +8,14 @@
 CI fuzzes every endpoint against a test database, the staging smoke
 checks a fixed page list and production has uptime monitors, but none of them
 checks the live API's signed-in replies against the contract. These checks do.
-They are read-only: the only writes are the sign-in that opens a session and the
-sign-out that closes it.
+Every check is a GET, but they are not side-effect free: the sign-in opens a
+session and the sign-out closes it, and the Events app sign-in has lasting
+effects. The first sign-in to Events grants the contract account the
+`events-member` role and an app connection (the scheduled subset does this on
+production too). On staging, `GET /events/me/profile` and `/events/me/network`
+create that account's public Events profile on first use. The checker does not
+set it private (the route is a `PATCH`, a write); it is a staging test account,
+so leave it.
 
 | Part | Where | When | Scope |
 | --- | --- | --- | --- |
@@ -50,7 +56,7 @@ contract gains one that is neither approved nor in `sweep.skip`. Exports and
 downloads (`/api/v1/cap/statistics/export.csv`, the profile photo) and routes
 that call out and store the answer (`/api/v1/payments/org/connect`) are skipped.
 The `admin` role only calls its own short allowlist, `sweep.roleScope.admin`.
-Events member routes (`sweep.appSession`) take an Events app session, and Events refuses an account token with `401` on purpose (ADR-0016). Signed-in roles call them anyway and must get `401`: any other status fails the run, so it is the live signal that Events stopped refusing account tokens. Anonymous is judged as for any route. The scheduled subset's `events` journey (`/api/v1/events/me/tickets`) expects the same `401`. Signing the checker in to the Events app would let it check the replies themselves; that is not built yet.
+Events routes take an Events app session, and Events refuses an account token with `401` on purpose (ADR-0016). `sweep.appSessions.events` lists them: the `member` role also signs in to the app (`POST /api/v1/auth/apps/events/login`, same account, no extra secret) and calls them with that token; roles not listed do not call them. Each path names the statuses it must answer: `200` for member routes and `403` for the organiser and moderator routes, because the contract member is neither (a `200` there means the member gained privileges). One route (`accountTokenRefused`, `/events/me/tickets`) is also called with the account token and must answer `401`, so the ADR-0016 refusal stays monitored. The scheduled subset's `events` journey uses the same session (`appSession` on the check). If #3106's `sweep.appSession` list and `expectStatusSignedIn` are on dev, remove them: this replaces them.
 
 Contract paths are data from the commit under test, so only plain API paths
 are ever called: a path must start with `/api/` and may hold only letters,
