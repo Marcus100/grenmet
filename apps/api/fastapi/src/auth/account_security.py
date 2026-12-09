@@ -10,6 +10,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import account_notices, totp
+from src.auth.audit_events import (
+    FACTOR_FAILED,
+    FAILED,
+    SESSION_REVOKED,
+    record_auth_event,
+)
 from src.auth.config import auth_settings
 from src.auth.lockout import (
     SIGNED_IN,
@@ -40,14 +46,28 @@ async def record_security(session: AsyncSession, user: User, action: str) -> Non
     )
 
 
-async def record_factor_failure(session: AsyncSession, user: User) -> None:
+async def record_factor_failure(
+    session: AsyncSession, user: User, *, audit_each: bool = True
+) -> None:
     """Count a wrong authenticator or recovery code on the per-account factor key.
 
     The count never touches the password sign-in key. Only the failure that sets
-    the lock an ``account_security`` audit entry ``factor_locked`` is written (#1544).
+    the lock an ``account_security`` audit entry ``factor_locked`` is written (#1544);
+    every wrong code also writes ``factor_failed`` (#2916).
     """
-    if await factor_lockout.record_failure(str(user.id)):
+    # Every wrong code is audited (#2916), unless the caller writes its own row.
+    if audit_each:
+        await record_auth_event(
+            session,
+            user,
+            FACTOR_FAILED,
+            method="authenticator",
+            outcome=FAILED,
+        )
+    locked = await factor_lockout.record_failure(str(user.id))
+    if locked:
         await record_security(session, user, "factor_locked")
+    if locked or audit_each:
         await session.commit()
 
 
@@ -198,4 +218,7 @@ async def revoke_owned_session(
         raise AppException("Session not found", 404)
     target.revoked_at = utc_now()
     session.add(target)
+    await record_auth_event(
+        session, user, SESSION_REVOKED, method="account", session_id=target.id
+    )
     await session.commit()
