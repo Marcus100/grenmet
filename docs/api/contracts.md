@@ -706,6 +706,13 @@ again." on every bearer route, without waiting for `exp`. Since v1.16.0 (#2187)
 and every bearer verifier refuses another type. Tokens minted before v1.16.0 (no
 `typ`, no `sid`) keep working until they expire, at most 60 minutes, while
 `ACCEPT_UNTYPED_ACCESS_TOKENS` is on (switch-off: #2189).
+Session lifetimes (#2915): privileged sessions (superusers, holders of a privileged
+permission, staff-scope apps) last 12 hours from sign-in with a 30-minute idle timeout;
+other sessions last 30 days with a 14-day idle timeout. Refresh never extends the
+absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
+the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
+`session_idle`, and the session is revoked. A request with `X-Background-Request: 1` is
+checked but does not move the idle clock. Details: `docs/api/app-session-safeguards.md`.
 Single sign-on is available only for apps with a configured client secret
 (`EVENTS_SSO_CLIENT_SECRET`, `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`).
 Only the account session from auth.barrels.gd (a session belonging to no registered
