@@ -1,0 +1,250 @@
+"""Problem reports: from a cleaner on shift, or public through an area's QR label.
+
+A cleaner's report is tied to their own staff record (from the session) and an
+area on their current shift window, the same rule as a visit. A public report
+needs only the signed label token; it stores no reporter, and every refusal of a
+bad token is the same answer so labels cannot be used to probe for areas. A
+supervisor sees the problems of the buildings they hold grants for and resolves
+them. Times are written by the database clock.
+"""
+
+import logging
+from uuid import UUID
+
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import User
+from src.exceptions import AppValidationError, NotFoundError
+from src.janitorial import access, history
+from src.janitorial.exceptions import JanitorialConflict, TooManyReports
+from src.janitorial.models import Area, Building, Problem, ProofPhoto
+
+from . import qr, schemas, service
+
+logger = logging.getLogger(__name__)
+
+#: Public reports one area takes per hour. The label is printed in a public place,
+#: so this bounds what anyone holding a photo of it can do, on top of the
+#: per-address rate limit and Turnstile on the route.
+PUBLIC_PER_AREA_PER_HOUR = 10
+MAX_LIST = 200
+
+
+def _photo(photo: ProofPhoto) -> schemas.ProofPhoto:
+    return schemas.ProofPhoto(
+        id=photo.id,
+        fileId=photo.file_id,
+        organisationId=photo.organisation_id,
+        createdAt=photo.created_at,
+    )
+
+
+async def _photos(
+    session: AsyncSession, problem_ids: list[UUID]
+) -> dict[UUID, list[schemas.ProofPhoto]]:
+    found: dict[UUID, list[schemas.ProofPhoto]] = {}
+    if problem_ids:
+        rows = await session.scalars(
+            select(ProofPhoto)
+            .where(ProofPhoto.problem_id.in_(problem_ids))
+            .order_by(ProofPhoto.created_at)
+        )
+        for photo in rows:
+            if photo.problem_id is not None:
+                found.setdefault(photo.problem_id, []).append(_photo(photo))
+    return found
+
+
+def _cleaner_view(
+    problem: Problem, area: Area, photos: list[schemas.ProofPhoto]
+) -> schemas.CleanerProblem:
+    return schemas.CleanerProblem(
+        id=problem.id,
+        areaId=area.id,
+        areaCode=area.code,
+        areaName=area.name,
+        category=problem.category,  # type: ignore[arg-type]
+        description=problem.description,
+        status=problem.status,  # type: ignore[arg-type]
+        reportedAt=problem.created_at,
+        resolvedAt=problem.resolved_at,
+        photos=photos,
+    )
+
+
+def _supervisor_view(
+    problem: Problem, area: Area, photos: list[schemas.ProofPhoto]
+) -> schemas.SupervisorProblem:
+    return schemas.SupervisorProblem(
+        **_cleaner_view(problem, area, photos).model_dump(),
+        buildingId=area.building_id,
+        source=problem.source,  # type: ignore[arg-type]
+        reporterStaffId=problem.reported_by_staff_id,
+        resolutionNote=problem.resolution_note,
+    )
+
+
+async def report_as_cleaner(
+    session: AsyncSession, user: User, payload: schemas.ProblemCreate
+) -> schemas.CleanerProblem:
+    staff = await service.cleaner(session, user)
+    area = await session.scalar(
+        select(Area)
+        .join(Building, Building.id == Area.building_id)
+        .where(
+            Area.id == payload.areaId, Area.active.is_(True), Building.active.is_(True)
+        )
+    )
+    if area is None:
+        # Same answer as an area off the shift: no probing for areas.
+        raise NotFoundError("Area not found")
+    assignment = await service.current_assignment(session, user, staff, area.id)
+    problem = Problem(
+        area_id=area.id,
+        category=payload.category,
+        description=payload.description.strip(),
+        source="cleaner",
+        reported_by_staff_id=staff.id,
+        shift_assignment_id=assignment.id,
+    )
+    session.add(problem)
+    await history.flush(session, "This problem was already reported")
+    history.record(
+        session,
+        entity="problem",
+        entity_id=problem.id,
+        revision=1,
+        action="reported",
+        actor_id=user.id,
+        changes={"areaId": [None, area.id], "category": [None, payload.category]},
+    )
+    await history.commit(session, "This problem was already reported")
+    await session.refresh(problem)
+    return _cleaner_view(problem, area, [])
+
+
+async def report_public(
+    session: AsyncSession, payload: schemas.PublicProblemCreate
+) -> None:
+    """Record a report from a public label scan; every bad token looks alike."""
+    code = qr.verify_area(payload.qrToken)
+    area = None
+    if code is not None:
+        area = await session.scalar(
+            select(Area)
+            .join(Building, Building.id == Area.building_id)
+            .where(Area.code == code, Area.active.is_(True), Building.active.is_(True))
+        )
+    if area is None:
+        logger.warning("Refused a public report with an unusable area label")
+        raise AppValidationError(service.BAD_CODE)
+    recent = await session.scalar(
+        select(func.count())
+        .select_from(Problem)
+        .where(
+            Problem.area_id == area.id,
+            Problem.source == "public",
+            Problem.created_at > func.now() - text("interval '1 hour'"),
+        )
+    )
+    if (recent or 0) >= PUBLIC_PER_AREA_PER_HOUR:
+        raise TooManyReports()
+    problem = Problem(
+        area_id=area.id,
+        category=payload.category,
+        description=payload.description.strip(),
+        source="public",
+    )
+    session.add(problem)
+    await session.flush()
+    await session.commit()
+
+
+async def my_problems(
+    session: AsyncSession, user: User
+) -> list[schemas.CleanerProblem]:
+    """The cleaner's own reports, newest first (the latest 50)."""
+    staff = await service.cleaner(session, user)
+    rows = (
+        await session.execute(
+            select(Problem, Area)
+            .join(Area, Area.id == Problem.area_id)
+            .where(Problem.reported_by_staff_id == staff.id)
+            .order_by(Problem.created_at.desc())
+            .limit(50)
+        )
+    ).all()
+    photos = await _photos(session, [problem.id for problem, _ in rows])
+    return [_cleaner_view(p, a, photos.get(p.id, [])) for p, a in rows]
+
+
+async def list_problems(
+    session: AsyncSession,
+    user: User,
+    status: schemas.ProblemStatus | None,
+    building_id: int | None,
+    limit: int,
+    offset: int,
+) -> list[schemas.SupervisorProblem]:
+    """Supervisor list, filtered and paged in SQL, limited to granted buildings."""
+    access.require_shifts(user)
+    scope = await access.building_scope(session, user)
+    statement = (
+        select(Problem, Area)
+        .join(Area, Area.id == Problem.area_id)
+        .order_by(Problem.created_at.desc(), Problem.id)
+        .limit(min(limit, MAX_LIST))
+        .offset(offset)
+    )
+    if scope is not None:
+        statement = statement.where(Area.building_id.in_(scope))
+    if status is not None:
+        statement = statement.where(Problem.status == status)
+    if building_id is not None:
+        statement = statement.where(Area.building_id == building_id)
+    rows = (await session.execute(statement)).all()
+    photos = await _photos(session, [problem.id for problem, _ in rows])
+    return [_supervisor_view(p, a, photos.get(p.id, [])) for p, a in rows]
+
+
+async def resolve(
+    session: AsyncSession,
+    user: User,
+    problem_id: UUID,
+    payload: schemas.ProblemResolve,
+) -> schemas.SupervisorProblem:
+    access.require_shifts(user)
+    found = (
+        await session.execute(
+            select(Problem, Area)
+            .join(Area, Area.id == Problem.area_id)
+            .where(Problem.id == problem_id)
+            .with_for_update(of=Problem)
+        )
+    ).first()
+    if found is None:
+        raise NotFoundError("Problem not found")
+    problem, area = found
+    # Out of scope looks like missing: a supervisor learns nothing about other sites.
+    scope = await access.building_scope(session, user)
+    if scope is not None and area.building_id not in scope:
+        raise NotFoundError("Problem not found")
+    if problem.status == "resolved":
+        raise JanitorialConflict("This problem is already resolved")
+    problem.status = "resolved"
+    problem.resolved_at = func.now()
+    problem.resolved_by = user.id
+    problem.resolution_note = (payload.note or "").strip() or None
+    history.record(
+        session,
+        entity="problem",
+        entity_id=problem.id,
+        revision=2,
+        action="resolved",
+        actor_id=user.id,
+    )
+    await history.commit(session, "This problem is already resolved")
+    await session.refresh(problem)
+    photos = await _photos(session, [problem.id])
+    return _supervisor_view(problem, area, photos.get(problem.id, []))

@@ -14,9 +14,10 @@ from src.janitorial.responses import (
     UNAVAILABLE,
 )
 
-from . import schemas, service
+from . import problems_router, schemas, service
 
 router = APIRouter(tags=["janitorial"])
+router.include_router(problems_router.router)
 
 
 @router.get(

@@ -3777,6 +3777,11 @@ export type { CheckInCreate } from "./CheckInCreate.js";
 export type { CheckInPublic } from "./CheckInPublic.js";
 export type { CheckoutSessionPublic } from "./CheckoutSessionPublic.js";
 export type { CleanerArea } from "./CleanerArea.js";
+export type { CleanerProblem } from "./CleanerProblem.js";
+export type { CleanerProblemPropertiesCategoryEnum } from "./CleanerProblemPropertiesCategoryEnum.js";
+export { cleanerProblemPropertiesCategoryEnum } from "./CleanerProblemPropertiesCategoryEnum.js";
+export type { CleanerProblemPropertiesStatusEnum } from "./CleanerProblemPropertiesStatusEnum.js";
+export { cleanerProblemPropertiesStatusEnum } from "./CleanerProblemPropertiesStatusEnum.js";
 export type { CleanerShift } from "./CleanerShift.js";
 export type { CleanerVisit } from "./CleanerVisit.js";
 export type { ClientErrorApp } from "./ClientErrorApp.js";
@@ -8508,6 +8513,32 @@ export type { ItemPublic } from "./ItemPublic.js";
 export type { ItemUpdate } from "./ItemUpdate.js";
 export type { JanitorialAccess } from "./JanitorialAccess.js";
 export type { JanitorialArea } from "./JanitorialArea.js";
+export type {
+  JanitorialAttachProblemPhotoBody,
+  JanitorialAttachProblemPhotoOptions,
+  JanitorialAttachProblemPhotoPath,
+  JanitorialAttachProblemPhotoResponse,
+  JanitorialAttachProblemPhotoResponses,
+  JanitorialAttachProblemPhotoStatus201,
+  JanitorialAttachProblemPhotoStatus403,
+  JanitorialAttachProblemPhotoStatus404,
+  JanitorialAttachProblemPhotoStatus409,
+  JanitorialAttachProblemPhotoStatus422,
+  JanitorialAttachProblemPhotoStatus503,
+} from "./JanitorialAttachProblemPhoto.js";
+export type {
+  JanitorialAttachVisitPhotoBody,
+  JanitorialAttachVisitPhotoOptions,
+  JanitorialAttachVisitPhotoPath,
+  JanitorialAttachVisitPhotoResponse,
+  JanitorialAttachVisitPhotoResponses,
+  JanitorialAttachVisitPhotoStatus201,
+  JanitorialAttachVisitPhotoStatus403,
+  JanitorialAttachVisitPhotoStatus404,
+  JanitorialAttachVisitPhotoStatus409,
+  JanitorialAttachVisitPhotoStatus422,
+  JanitorialAttachVisitPhotoStatus503,
+} from "./JanitorialAttachVisitPhoto.js";
 export type { JanitorialBuilding } from "./JanitorialBuilding.js";
 export type { JanitorialBundle } from "./JanitorialBundle.js";
 export type { JanitorialBundleItem } from "./JanitorialBundleItem.js";
@@ -8700,6 +8731,15 @@ export type {
   JanitorialListGrantsStatus503,
 } from "./JanitorialListGrants.js";
 export type {
+  JanitorialListMyProblemsOptions,
+  JanitorialListMyProblemsResponse,
+  JanitorialListMyProblemsResponses,
+  JanitorialListMyProblemsStatus200,
+  JanitorialListMyProblemsStatus403,
+  JanitorialListMyProblemsStatus422,
+  JanitorialListMyProblemsStatus503,
+} from "./JanitorialListMyProblems.js";
+export type {
   JanitorialListMyShiftsOptions,
   JanitorialListMyShiftsQuery,
   JanitorialListMyShiftsResponse,
@@ -8719,6 +8759,16 @@ export type {
   JanitorialListMyVisitsStatus503,
 } from "./JanitorialListMyVisits.js";
 export type {
+  JanitorialListProblemsOptions,
+  JanitorialListProblemsQuery,
+  JanitorialListProblemsResponse,
+  JanitorialListProblemsResponses,
+  JanitorialListProblemsStatus200,
+  JanitorialListProblemsStatus403,
+  JanitorialListProblemsStatus422,
+  JanitorialListProblemsStatus503,
+} from "./JanitorialListProblems.js";
+export type {
   JanitorialListStaffOptions,
   JanitorialListStaffResponse,
   JanitorialListStaffResponses,
@@ -8727,6 +8777,50 @@ export type {
   JanitorialListStaffStatus422,
   JanitorialListStaffStatus503,
 } from "./JanitorialListStaff.js";
+export type {
+  JanitorialPhotoUploadSetupOptions,
+  JanitorialPhotoUploadSetupResponse,
+  JanitorialPhotoUploadSetupResponses,
+  JanitorialPhotoUploadSetupStatus200,
+  JanitorialPhotoUploadSetupStatus403,
+  JanitorialPhotoUploadSetupStatus422,
+  JanitorialPhotoUploadSetupStatus503,
+} from "./JanitorialPhotoUploadSetup.js";
+export type {
+  JanitorialReportProblemBody,
+  JanitorialReportProblemOptions,
+  JanitorialReportProblemResponse,
+  JanitorialReportProblemResponses,
+  JanitorialReportProblemStatus201,
+  JanitorialReportProblemStatus403,
+  JanitorialReportProblemStatus404,
+  JanitorialReportProblemStatus422,
+  JanitorialReportProblemStatus503,
+} from "./JanitorialReportProblem.js";
+export type {
+  JanitorialReportPublicProblemBody,
+  JanitorialReportPublicProblemOptions,
+  JanitorialReportPublicProblemResponse,
+  JanitorialReportPublicProblemResponses,
+  JanitorialReportPublicProblemStatus202,
+  JanitorialReportPublicProblemStatus400,
+  JanitorialReportPublicProblemStatus422,
+  JanitorialReportPublicProblemStatus429,
+  JanitorialReportPublicProblemStatus503,
+} from "./JanitorialReportPublicProblem.js";
+export type {
+  JanitorialResolveProblemBody,
+  JanitorialResolveProblemOptions,
+  JanitorialResolveProblemPath,
+  JanitorialResolveProblemResponse,
+  JanitorialResolveProblemResponses,
+  JanitorialResolveProblemStatus200,
+  JanitorialResolveProblemStatus403,
+  JanitorialResolveProblemStatus404,
+  JanitorialResolveProblemStatus409,
+  JanitorialResolveProblemStatus422,
+  JanitorialResolveProblemStatus503,
+} from "./JanitorialResolveProblem.js";
 export type {
   JanitorialRevokeGrantOptions,
   JanitorialRevokeGrantPath,
@@ -10386,6 +10480,8 @@ export type { PersonChip } from "./PersonChip.js";
 export type { PersonnelStatus } from "./PersonnelStatus.js";
 export { personnelStatus } from "./PersonnelStatus.js";
 export type { PersonSuggestion } from "./PersonSuggestion.js";
+export type { PhotoAttach } from "./PhotoAttach.js";
+export type { PhotoUploadSetup } from "./PhotoUploadSetup.js";
 export type { PlansPublic } from "./PlansPublic.js";
 export type { PlatformMemberAdd } from "./PlatformMemberAdd.js";
 export type { PlatformMemberRemove } from "./PlatformMemberRemove.js";
@@ -10406,6 +10502,8 @@ export type { PrincipalPhase } from "./PrincipalPhase.js";
 export type { PrincipalPhasePropertiesPhaseEnum } from "./PrincipalPhasePropertiesPhaseEnum.js";
 export { principalPhasePropertiesPhaseEnum } from "./PrincipalPhasePropertiesPhaseEnum.js";
 export type { ProbeReport } from "./ProbeReport.js";
+export type { ProblemCreate } from "./ProblemCreate.js";
+export type { ProblemResolve } from "./ProblemResolve.js";
 export type { ProductAccessCurrent } from "./ProductAccessCurrent.js";
 export type { ProductAccessInput } from "./ProductAccessInput.js";
 export type { ProductAccessPublic } from "./ProductAccessPublic.js";
@@ -10515,6 +10613,7 @@ export type { ProgramPublic } from "./ProgramPublic.js";
 export type { ProgramStatus } from "./ProgramStatus.js";
 export { programStatus } from "./ProgramStatus.js";
 export type { ProgramUpdate } from "./ProgramUpdate.js";
+export type { ProofPhoto } from "./ProofPhoto.js";
 export type { Provenance } from "./Provenance.js";
 export type { ProviderKey } from "./ProviderKey.js";
 export { providerKey } from "./ProviderKey.js";
@@ -10532,6 +10631,8 @@ export type { PublicObservationPropertiesPressureTrendAnyOfEnum } from "./Public
 export { publicObservationPropertiesPressureTrendAnyOfEnum } from "./PublicObservationPropertiesPressureTrendAnyOfEnum.js";
 export type { PublicObservationPropertiesStatusEnum } from "./PublicObservationPropertiesStatusEnum.js";
 export { publicObservationPropertiesStatusEnum } from "./PublicObservationPropertiesStatusEnum.js";
+export type { PublicProblemAccepted } from "./PublicProblemAccepted.js";
+export type { PublicProblemCreate } from "./PublicProblemCreate.js";
 export type { PublicProductDetail } from "./PublicProductDetail.js";
 export type { PublicPublishedProduct } from "./PublicPublishedProduct.js";
 export type { PublicSatelliteImage } from "./PublicSatelliteImage.js";
@@ -11853,6 +11954,9 @@ export type { SuperuserInvitationAccept } from "./SuperuserInvitationAccept.js";
 export type { SuperuserInvitationCodeVerify } from "./SuperuserInvitationCodeVerify.js";
 export type { SuperuserInvitationCreate } from "./SuperuserInvitationCreate.js";
 export type { SuperuserInvitationPublic } from "./SuperuserInvitationPublic.js";
+export type { SupervisorProblem } from "./SupervisorProblem.js";
+export type { SupervisorProblemPropertiesSourceEnum } from "./SupervisorProblemPropertiesSourceEnum.js";
+export { supervisorProblemPropertiesSourceEnum } from "./SupervisorProblemPropertiesSourceEnum.js";
 export type { SwapType } from "./SwapType.js";
 export { swapType } from "./SwapType.js";
 export type { SynopDecoded } from "./SynopDecoded.js";

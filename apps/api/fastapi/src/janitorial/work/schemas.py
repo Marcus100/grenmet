@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import Field
@@ -33,6 +33,15 @@ class VisitStart(BaseModel):
     qrToken: Annotated[str, Field(max_length=100)]
 
 
+class ProofPhoto(BaseModel):
+    id: UUID
+    # The storage upload; read it with GET /storage/files/{fileId} under the
+    # owning organisation (a short-lived signed link, never a public URL).
+    fileId: UUID
+    organisationId: str
+    createdAt: UtcDateTime
+
+
 class CleanerVisit(BaseModel):
     id: UUID
     areaId: int
@@ -49,3 +58,69 @@ class AreaQr(BaseModel):
     # Signed value for the label; the path is what the QR code opens.
     token: str
     path: str
+
+
+ProblemCategory = Literal[
+    "spill",
+    "broken_fixture",
+    "supplies_empty",
+    "odour",
+    "pests",
+    "safety_hazard",
+    "other",
+]
+ProblemStatus = Literal["open", "resolved"]
+Description = Annotated[str, Field(min_length=1, max_length=1000)]
+
+
+class ProblemCreate(BaseModel):
+    areaId: int
+    category: ProblemCategory
+    description: Description
+
+
+class PublicProblemCreate(BaseModel):
+    # The signed value on the area's QR label identifies the area; no name,
+    # phone or email is asked for.
+    qrToken: Annotated[str, Field(max_length=100)]
+    category: ProblemCategory
+    description: Description
+    turnstileToken: Annotated[str | None, Field(max_length=2048)] = None
+
+
+class PublicProblemAccepted(BaseModel):
+    received: bool
+
+
+class ProblemResolve(BaseModel):
+    note: Annotated[str | None, Field(max_length=500)] = None
+
+
+class PhotoAttach(BaseModel):
+    fileId: UUID
+
+
+class PhotoUploadSetup(BaseModel):
+    ready: bool
+    # Send as X-Organisation when uploading with purpose janitorial-photo.
+    organisationId: str | None
+
+
+class CleanerProblem(BaseModel):
+    id: UUID
+    areaId: int
+    areaCode: str
+    areaName: str
+    category: ProblemCategory
+    description: str
+    status: ProblemStatus
+    reportedAt: UtcDateTime
+    resolvedAt: UtcDateTime | None
+    photos: list[ProofPhoto]
+
+
+class SupervisorProblem(CleanerProblem):
+    buildingId: int
+    source: Literal["cleaner", "public"]
+    reporterStaffId: UUID | None
+    resolutionNote: str | None

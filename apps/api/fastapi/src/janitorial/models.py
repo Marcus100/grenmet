@@ -112,6 +112,9 @@ class Contractor(JanitorialModel):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(Text, unique=True)
     active: Mapped[bool] = mapped_column(default=True)
+    #: Main-database organisation that owns this contractor's uploads; empty until
+    #: known, and a cleaner without one cannot attach a photo (fail closed).
+    organisation_id: Mapped[str | None] = mapped_column(Text)
     revision: Mapped[int] = mapped_column(default=1)
     created_by: Mapped[UUID]
     created_at: Mapped[datetime] = _now()
@@ -209,3 +212,36 @@ class Visit(JanitorialModel):
     )
     started_at: Mapped[datetime] = _now()
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Problem(JanitorialModel):
+    """A problem at an area, from a cleaner or through the area's public QR label."""
+
+    __tablename__ = "problems"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    area_id: Mapped[int] = mapped_column(ForeignKey("areas.id"))
+    category: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="open")
+    source: Mapped[str] = mapped_column(Text)
+    reported_by_staff_id: Mapped[UUID | None] = mapped_column(ForeignKey("staff.id"))
+    shift_assignment_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("shift_assignments.id")
+    )
+    created_at: Mapped[datetime] = _now()
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[UUID | None]
+    resolution_note: Mapped[str | None] = mapped_column(Text)
+
+
+class ProofPhoto(JanitorialModel):
+    """A storage upload attached to one visit or one problem (the id only)."""
+
+    __tablename__ = "proof_photos"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    visit_id: Mapped[UUID | None] = mapped_column(ForeignKey("visits.id"))
+    problem_id: Mapped[UUID | None] = mapped_column(ForeignKey("problems.id"))
+    file_id: Mapped[UUID] = mapped_column(unique=True)
+    organisation_id: Mapped[str] = mapped_column(Text)
+    added_by_staff_id: Mapped[UUID] = mapped_column(ForeignKey("staff.id"))
+    created_at: Mapped[datetime] = _now()

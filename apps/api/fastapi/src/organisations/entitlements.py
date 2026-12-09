@@ -20,6 +20,7 @@ PRODUCTS: dict[str, str] = {
     "opslog": "Barrels Operations Log",
     "incidents": "Barrels Incidents",
     "safety": "Barrels Safety",
+    "janitorial": "Barrels Janitor",
 }
 
 

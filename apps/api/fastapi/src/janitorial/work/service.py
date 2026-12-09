@@ -10,7 +10,6 @@ another site is refused. Times are written by the database clock.
 import logging
 from datetime import date, datetime, time, timedelta
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,12 +30,13 @@ from src.janitorial.models import (
     Zone,
     ZoneArea,
 )
+from src.utils.timezones import GRENADA
 
 from . import qr, schemas
 
 logger = logging.getLogger(__name__)
 
-SITE_ZONE = ZoneInfo("America/Grenada")
+SITE_ZONE = GRENADA
 MAX_RANGE_DAYS = 31
 GRACE_BEFORE = timedelta(minutes=15)
 GRACE_AFTER = timedelta(minutes=30)
@@ -72,7 +72,7 @@ def _clock(value: time) -> str:
     return value.strftime("%H:%M")
 
 
-async def _cleaner(session: AsyncSession, user: User) -> Staff:
+async def cleaner(session: AsyncSession, user: User) -> Staff:
     """The caller's own active staff record; nothing else identifies a cleaner."""
     require_permission(current_user=user, permission_key="janitorial.work")
     staff = await session.scalar(
@@ -92,7 +92,7 @@ async def _cleaner(session: AsyncSession, user: User) -> Staff:
 async def my_shifts(
     session: AsyncSession, user: User, start: date | None, end: date | None
 ) -> list[schemas.CleanerShift]:
-    staff = await _cleaner(session, user)
+    staff = await cleaner(session, user)
     start = start or _today()
     end = end or start + timedelta(days=6)
     if end < start or (end - start) > timedelta(days=MAX_RANGE_DAYS):
@@ -157,21 +157,14 @@ def _visit(visit: Visit, area: Area) -> schemas.CleanerVisit:
     )
 
 
-async def start_visit(
-    session: AsyncSession, user: User, payload: schemas.VisitStart
-) -> schemas.CleanerVisit:
-    staff = await _cleaner(session, user)
-    code = qr.verify_area(payload.qrToken)
-    if code is None:
-        logger.warning("Refused an unsigned or altered area QR code")
-        raise AppValidationError(BAD_CODE)
-    area = await session.scalar(
-        select(Area)
-        .join(Building, Building.id == Area.building_id)
-        .where(Area.code == code, Area.active.is_(True), Building.active.is_(True))
-    )
-    if area is None:
-        raise AppValidationError(BAD_CODE)
+async def current_assignment(
+    session: AsyncSession, user: User, staff: Staff, area_id: int
+) -> ShiftAssignment:
+    """The caller's scheduled shift that is on now and covers this area, else 403.
+
+    Shared by visits and problem reports: an area off the cleaner's current shift
+    window (another zone, another site, outside the grace) is refused.
+    """
     now = _now()
     today = now.date()
     candidates = (
@@ -185,20 +178,39 @@ async def start_visit(
                 ShiftAssignment.status == "scheduled",
                 ShiftAssignment.work_date.in_([today, today - timedelta(days=1)]),
                 Zone.active.is_(True),
-                ZoneArea.area_id == area.id,
+                ZoneArea.area_id == area_id,
             )
             .order_by(ShiftAssignment.work_date.desc())
         )
     ).all()
-    assignment = next(
+    assignment: ShiftAssignment | None = next(
         (a for a, pattern in candidates if _shift_is_on(a, pattern, now)), None
     )
     if assignment is None:
         logger.warning(
-            "Refused a visit outside the cleaner's shifts",
+            "Refused work outside the cleaner's shifts",
             extra={"user_id": str(user.id)},
         )
         raise AuthorizationError(NOT_ON_SHIFT)
+    return assignment
+
+
+async def start_visit(
+    session: AsyncSession, user: User, payload: schemas.VisitStart
+) -> schemas.CleanerVisit:
+    staff = await cleaner(session, user)
+    code = qr.verify_area(payload.qrToken)
+    if code is None:
+        logger.warning("Refused an unsigned or altered area QR code")
+        raise AppValidationError(BAD_CODE)
+    area = await session.scalar(
+        select(Area)
+        .join(Building, Building.id == Area.building_id)
+        .where(Area.code == code, Area.active.is_(True), Building.active.is_(True))
+    )
+    if area is None:
+        raise AppValidationError(BAD_CODE)
+    assignment = await current_assignment(session, user, staff, area.id)
     open_visit = await session.scalar(
         select(Visit.id).where(
             Visit.staff_id == staff.id,
@@ -228,7 +240,7 @@ async def start_visit(
 async def complete_visit(
     session: AsyncSession, user: User, visit_id: UUID
 ) -> schemas.CleanerVisit:
-    staff = await _cleaner(session, user)
+    staff = await cleaner(session, user)
     found = (
         await session.execute(
             select(Visit, Area)
@@ -257,7 +269,7 @@ async def complete_visit(
 
 async def my_visits(session: AsyncSession, user: User) -> list[schemas.CleanerVisit]:
     """The cleaner's visits since local midnight, newest first."""
-    staff = await _cleaner(session, user)
+    staff = await cleaner(session, user)
     midnight = datetime.combine(_today(), datetime.min.time(), tzinfo=SITE_ZONE)
     rows = await session.execute(
         select(Visit, Area)

@@ -62969,6 +62969,734 @@
         }
       }
     },
+    "/api/v1/janitorial/me/problems": {
+      "get": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "List my problem reports",
+        "description": "Returns the signed-in cleaner's own latest 50 problem reports, newest first.",
+        "operationId": "janitorialListMyProblems",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CleanerProblem"
+                  },
+                  "type": "array",
+                  "title": "Response Janitoriallistmyproblems"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Report a problem at an area",
+        "description": "Reports a problem as the signed-in cleaner. The area must be in a zone on a shift that is on now (as for a visit), else 403. The supervisors of the area's building see it in the problem list.",
+        "operationId": "janitorialReportProblem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanerProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/janitorial/me/photo-upload": {
+      "get": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Check that I can upload photo proof",
+        "description": "Returns whether the cleaner's contractor has an organisation to own uploads and its id, to send as X-Organisation when uploading with purpose janitorial-photo. When not ready, attaching a photo is refused (409).",
+        "operationId": "janitorialPhotoUploadSetup",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoUploadSetup"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/janitorial/me/visits/{visit_id}/photos": {
+      "post": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Attach photo proof to my visit",
+        "description": "Attaches a finished storage upload (purpose janitorial-photo, owned by the contractor's organisation) to the cleaner's own visit. At most 5 per visit. Another cleaner's visit is a 404; a contractor with no organisation recorded is a 409.",
+        "operationId": "janitorialAttachVisitPhoto",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoAttach"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofPhoto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/me/problems/{problem_id}/photos": {
+      "post": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Attach a photo to my problem report",
+        "description": "Attaches a finished storage upload (purpose janitorial-photo, owned by the contractor's organisation) to a problem the cleaner reported. At most 5 per report. Another cleaner's report is a 404; a contractor with no organisation recorded is a 409.",
+        "operationId": "janitorialAttachProblemPhoto",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "problem_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Problem Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoAttach"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofPhoto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/public/problems": {
+      "post": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Report a problem through an area's QR label",
+        "description": "Public, anonymous: anyone who scans an area's printed QR label may report a problem. The signed label value identifies the area; no name or contact is asked for. Turnstile is checked, each address may send 5 a minute and 30 an hour, and one area takes at most 10 public reports an hour (429). A label that is not genuine, or for an area no longer in use, always answers the same 422.",
+        "operationId": "janitorialReportPublicProblem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicProblemCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProblemAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many reports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Janitorialreportpublicproblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/problems": {
+      "get": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "List problem reports for my buildings",
+        "description": "Returns problem reports for the buildings the caller holds grants for (every building for janitorial.scope.manage), newest first, from cleaners and from the public QR labels. Needs janitorial.shifts.manage.",
+        "operationId": "janitorialListProblems",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CleanerProblemPropertiesStatusEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "buildingId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Buildingid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupervisorProblem"
+                  },
+                  "title": "Response Janitoriallistproblems"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/problems/{problem_id}/resolve": {
+      "post": {
+        "tags": [
+          "janitorial",
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Resolve a problem report",
+        "description": "Marks an open problem resolved at the server time, with an optional note of up to 500 characters. Needs janitorial.shifts.manage and the area's building in scope (out of scope is a 404). A problem already resolved is a 409.",
+        "operationId": "janitorialResolveProblem",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "problem_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Problem Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemResolve"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupervisorProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/janitorial/me/shift-assignments": {
       "get": {
         "tags": [
@@ -110633,6 +111361,75 @@
         ],
         "title": "CleanerArea"
       },
+      "CleanerProblem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "areaId": {
+            "type": "integer",
+            "title": "Areaid"
+          },
+          "areaCode": {
+            "type": "string",
+            "title": "Areacode"
+          },
+          "areaName": {
+            "type": "string",
+            "title": "Areaname"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CleanerProblemPropertiesCategoryEnum"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CleanerProblemPropertiesStatusEnum"
+          },
+          "reportedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reportedat"
+          },
+          "resolvedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolvedat"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/ProofPhoto"
+            },
+            "type": "array",
+            "title": "Photos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "areaId",
+          "areaCode",
+          "areaName",
+          "category",
+          "description",
+          "status",
+          "reportedAt",
+          "resolvedAt",
+          "photos"
+        ],
+        "title": "CleanerProblem"
+      },
       "CleanerShift": {
         "properties": {
           "id": {
@@ -134519,6 +135316,45 @@
         ],
         "title": "PersonnelStatus"
       },
+      "PhotoAttach": {
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Fileid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fileId"
+        ],
+        "title": "PhotoAttach"
+      },
+      "PhotoUploadSetup": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "organisationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisationid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "organisationId"
+        ],
+        "title": "PhotoUploadSetup"
+      },
       "PlansPublic": {
         "properties": {
           "going": {
@@ -135137,6 +135973,48 @@
         ],
         "title": "ProbeReport",
         "description": "The uptime probe answer: a verdict and failing check names, nothing personal.\n\nFailing names look like ``feed:cap_feeds``, ``job:enqueue_booking_reminders``,\n``telemetry``, ``email_outbox.stale_pending`` or\n``email_outbox.dead_last_window``."
+      },
+      "ProblemCreate": {
+        "properties": {
+          "areaId": {
+            "type": "integer",
+            "title": "Areaid"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CleanerProblemPropertiesCategoryEnum"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "areaId",
+          "category",
+          "description"
+        ],
+        "title": "ProblemCreate"
+      },
+      "ProblemResolve": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "ProblemResolve"
       },
       "ProductAccessCurrent": {
         "properties": {
@@ -136359,6 +137237,37 @@
         "type": "object",
         "title": "ProgramUpdate"
       },
+      "ProofPhoto": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "fileId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Fileid"
+          },
+          "organisationId": {
+            "type": "string",
+            "title": "Organisationid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "fileId",
+          "organisationId",
+          "createdAt"
+        ],
+        "title": "ProofPhoto"
+      },
       "Provenance": {
         "properties": {
           "source": {
@@ -137233,6 +138142,56 @@
         ],
         "title": "PublicObservation",
         "description": "Decoded, public subset of one MBIA SYNOP; no staff or QC fields."
+      },
+      "PublicProblemAccepted": {
+        "properties": {
+          "received": {
+            "type": "boolean",
+            "title": "Received"
+          }
+        },
+        "type": "object",
+        "required": [
+          "received"
+        ],
+        "title": "PublicProblemAccepted"
+      },
+      "PublicProblemCreate": {
+        "properties": {
+          "qrToken": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Qrtoken"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CleanerProblemPropertiesCategoryEnum"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Description"
+          },
+          "turnstileToken": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstiletoken"
+          }
+        },
+        "type": "object",
+        "required": [
+          "qrToken",
+          "category",
+          "description"
+        ],
+        "title": "PublicProblemCreate"
       },
       "PublicProductDetail": {
         "properties": {
@@ -149477,6 +150436,109 @@
         ],
         "title": "SuperuserInvitationPublic"
       },
+      "SupervisorProblem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "areaId": {
+            "type": "integer",
+            "title": "Areaid"
+          },
+          "areaCode": {
+            "type": "string",
+            "title": "Areacode"
+          },
+          "areaName": {
+            "type": "string",
+            "title": "Areaname"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CleanerProblemPropertiesCategoryEnum"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CleanerProblemPropertiesStatusEnum"
+          },
+          "reportedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reportedat"
+          },
+          "resolvedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolvedat"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/ProofPhoto"
+            },
+            "type": "array",
+            "title": "Photos"
+          },
+          "buildingId": {
+            "type": "integer",
+            "title": "Buildingid"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SupervisorProblemPropertiesSourceEnum"
+          },
+          "reporterStaffId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporterstaffid"
+          },
+          "resolutionNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolutionnote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "areaId",
+          "areaCode",
+          "areaName",
+          "category",
+          "description",
+          "status",
+          "reportedAt",
+          "resolvedAt",
+          "photos",
+          "buildingId",
+          "source",
+          "reporterStaffId",
+          "resolutionNote"
+        ],
+        "title": "SupervisorProblem"
+      },
       "SwapType": {
         "type": "string",
         "enum": [
@@ -160526,6 +161588,25 @@
           "changes_requested"
         ]
       },
+      "CleanerProblemPropertiesCategoryEnum": {
+        "type": "string",
+        "enum": [
+          "spill",
+          "broken_fixture",
+          "supplies_empty",
+          "odour",
+          "pests",
+          "safety_hazard",
+          "other"
+        ]
+      },
+      "CleanerProblemPropertiesStatusEnum": {
+        "type": "string",
+        "enum": [
+          "open",
+          "resolved"
+        ]
+      },
       "ClockResultPropertiesActionEnum": {
         "type": "string",
         "enum": [
@@ -161247,6 +162328,13 @@
         "enum": [
           "approved",
           "rejected"
+        ]
+      },
+      "SupervisorProblemPropertiesSourceEnum": {
+        "type": "string",
+        "enum": [
+          "cleaner",
+          "public"
         ]
       },
       "ThreadDetailPropertiesKindEnum": {

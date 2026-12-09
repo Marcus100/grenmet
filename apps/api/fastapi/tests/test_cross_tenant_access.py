@@ -204,6 +204,19 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "janitorial is a separate database with no organisations; the visit is "
     "matched to the caller's own staff record in the query, and another cleaner's "
     "visit answers 404 (tests/janitorial/test_cleaner_api.py)",
+    (
+        "POST",
+        "/janitorial/me/visits/{visit_id}/photos",
+    ): "janitorial is a separate database with no organisations; the visit is "
+    "matched to the caller's own staff record in the query (another cleaner's visit "
+    "answers 404) and the photo's organisation is the contractor's, never the "
+    "client's (tests/janitorial/test_problems_api.py)",
+    (
+        "POST",
+        "/janitorial/me/problems/{problem_id}/photos",
+    ): "same as the visit photo: the report is matched to the caller's own staff "
+    "record in the query and another cleaner's report answers 404 "
+    "(tests/janitorial/test_problems_api.py)",
     ("GET", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("POST", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("GET", "/cases/org/{programme}/contributing-factors"): PROGRAMME + "factors",

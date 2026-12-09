@@ -3314,6 +3314,16 @@ export {
   useIncidentsUpdateParty,
 } from "./useIncidentsUpdateParty.js";
 export {
+  janitorialAttachProblemPhotoMutationKey,
+  janitorialAttachProblemPhotoMutationOptions,
+  useJanitorialAttachProblemPhoto,
+} from "./useJanitorialAttachProblemPhoto.js";
+export {
+  janitorialAttachVisitPhotoMutationKey,
+  janitorialAttachVisitPhotoMutationOptions,
+  useJanitorialAttachVisitPhoto,
+} from "./useJanitorialAttachVisitPhoto.js";
+export {
   janitorialCompleteVisitMutationKey,
   janitorialCompleteVisitMutationOptions,
   useJanitorialCompleteVisit,
@@ -3394,6 +3404,11 @@ export {
   useJanitorialListGrants,
 } from "./useJanitorialListGrants.js";
 export {
+  janitorialListMyProblemsQueryKey,
+  janitorialListMyProblemsQueryOptions,
+  useJanitorialListMyProblems,
+} from "./useJanitorialListMyProblems.js";
+export {
   janitorialListMyShiftsQueryKey,
   janitorialListMyShiftsQueryOptions,
   useJanitorialListMyShifts,
@@ -3404,10 +3419,35 @@ export {
   useJanitorialListMyVisits,
 } from "./useJanitorialListMyVisits.js";
 export {
+  janitorialListProblemsQueryKey,
+  janitorialListProblemsQueryOptions,
+  useJanitorialListProblems,
+} from "./useJanitorialListProblems.js";
+export {
   janitorialListStaffQueryKey,
   janitorialListStaffQueryOptions,
   useJanitorialListStaff,
 } from "./useJanitorialListStaff.js";
+export {
+  janitorialPhotoUploadSetupQueryKey,
+  janitorialPhotoUploadSetupQueryOptions,
+  useJanitorialPhotoUploadSetup,
+} from "./useJanitorialPhotoUploadSetup.js";
+export {
+  janitorialReportProblemMutationKey,
+  janitorialReportProblemMutationOptions,
+  useJanitorialReportProblem,
+} from "./useJanitorialReportProblem.js";
+export {
+  janitorialReportPublicProblemMutationKey,
+  janitorialReportPublicProblemMutationOptions,
+  useJanitorialReportPublicProblem,
+} from "./useJanitorialReportPublicProblem.js";
+export {
+  janitorialResolveProblemMutationKey,
+  janitorialResolveProblemMutationOptions,
+  useJanitorialResolveProblem,
+} from "./useJanitorialResolveProblem.js";
 export {
   janitorialRevokeGrantMutationKey,
   janitorialRevokeGrantMutationOptions,
