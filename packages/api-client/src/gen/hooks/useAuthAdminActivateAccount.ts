@@ -14,6 +14,7 @@ import { authAdminActivateAccount } from "../clients/authAdminActivateAccount.js
 import type {
   AuthAdminActivateAccountOptions,
   AuthAdminActivateAccountStatus200,
+  AuthAdminActivateAccountStatus401,
   AuthAdminActivateAccountStatus403,
   AuthAdminActivateAccountStatus404,
   AuthAdminActivateAccountStatus409,
@@ -32,6 +33,7 @@ export function authAdminActivateAccountMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthAdminActivateAccountStatus200,
     ResponseErrorConfig<
+      | AuthAdminActivateAccountStatus401
       | AuthAdminActivateAccountStatus403
       | AuthAdminActivateAccountStatus404
       | AuthAdminActivateAccountStatus409
@@ -62,6 +64,7 @@ export function useAuthAdminActivateAccount<TContext>(
     mutation?: UseMutationOptions<
       AuthAdminActivateAccountStatus200,
       ResponseErrorConfig<
+        | AuthAdminActivateAccountStatus401
         | AuthAdminActivateAccountStatus403
         | AuthAdminActivateAccountStatus404
         | AuthAdminActivateAccountStatus409
@@ -85,6 +88,7 @@ export function useAuthAdminActivateAccount<TContext>(
   ) as UseMutationOptions<
     AuthAdminActivateAccountStatus200,
     ResponseErrorConfig<
+      | AuthAdminActivateAccountStatus401
       | AuthAdminActivateAccountStatus403
       | AuthAdminActivateAccountStatus404
       | AuthAdminActivateAccountStatus409
@@ -97,6 +101,7 @@ export function useAuthAdminActivateAccount<TContext>(
   return useMutation<
     AuthAdminActivateAccountStatus200,
     ResponseErrorConfig<
+      | AuthAdminActivateAccountStatus401
       | AuthAdminActivateAccountStatus403
       | AuthAdminActivateAccountStatus404
       | AuthAdminActivateAccountStatus409
@@ -114,6 +119,7 @@ export function useAuthAdminActivateAccount<TContext>(
   ) as UseMutationResult<
     AuthAdminActivateAccountStatus200,
     ResponseErrorConfig<
+      | AuthAdminActivateAccountStatus401
       | AuthAdminActivateAccountStatus403
       | AuthAdminActivateAccountStatus404
       | AuthAdminActivateAccountStatus409

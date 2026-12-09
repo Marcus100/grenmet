@@ -12,6 +12,10 @@ export const janitorialUpdateTaskPathTaskIdSchema = z.int();
 
 export const janitorialUpdateTaskStatus200Schema = janitorialTaskSchema;
 
+export const janitorialUpdateTaskStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialUpdateTaskStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -36,6 +40,7 @@ export const janitorialUpdateTaskResponseSchema =
   janitorialUpdateTaskStatus200Schema;
 
 export const janitorialUpdateTaskErrorSchema = z.union([
+  janitorialUpdateTaskStatus401Schema,
   janitorialUpdateTaskStatus403Schema,
   janitorialUpdateTaskStatus404Schema,
   janitorialUpdateTaskStatus409Schema,

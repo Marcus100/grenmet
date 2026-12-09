@@ -15,6 +15,7 @@ import { hrDownloadSignedDocument } from "../clients/hrDownloadSignedDocument.js
 import type {
   HrDownloadSignedDocumentOptions,
   HrDownloadSignedDocumentStatus200,
+  HrDownloadSignedDocumentStatus401,
   HrDownloadSignedDocumentStatus403,
   HrDownloadSignedDocumentStatus404,
   HrDownloadSignedDocumentStatus422,
@@ -41,6 +42,7 @@ export function hrDownloadSignedDocumentQueryOptions(
   return queryOptions<
     HrDownloadSignedDocumentStatus200,
     ResponseErrorConfig<
+      | HrDownloadSignedDocumentStatus401
       | HrDownloadSignedDocumentStatus403
       | HrDownloadSignedDocumentStatus404
       | HrDownloadSignedDocumentStatus422
@@ -82,6 +84,7 @@ export function useHrDownloadSignedDocument<
       QueryObserverOptions<
         HrDownloadSignedDocumentStatus200,
         ResponseErrorConfig<
+          | HrDownloadSignedDocumentStatus401
           | HrDownloadSignedDocumentStatus403
           | HrDownloadSignedDocumentStatus404
           | HrDownloadSignedDocumentStatus422
@@ -113,6 +116,7 @@ export function useHrDownloadSignedDocument<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrDownloadSignedDocumentStatus401
       | HrDownloadSignedDocumentStatus403
       | HrDownloadSignedDocumentStatus404
       | HrDownloadSignedDocumentStatus422

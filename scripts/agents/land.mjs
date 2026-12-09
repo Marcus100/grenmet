@@ -41,6 +41,8 @@ import {
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
+import { baseChangeProblem } from "../lib/base-change.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import {
   checkRiskTier,
@@ -49,7 +51,6 @@ import {
   runGate,
   stripComments,
 } from "./review-gate.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 export const DEFAULT_REPO = GRENMET_REPO;
 export const EXIT = {
@@ -237,6 +238,7 @@ function readPull(gh, target, wait) {
 export function loadPull(number, repo, gh = defaultGh, wait = pause) {
   const target = [String(number), "--repo", repo];
   const pull = readPull(gh, target, wait);
+  const baseGuard = baseChangeProblem(number, repo, pull.headRefOid, gh);
   const comments = ghJson(
     gh,
     [
@@ -248,6 +250,7 @@ export function loadPull(number, repo, gh = defaultGh, wait = pause) {
     "reading the inline review comments"
   ).flat();
   return {
+    baseGuard,
     checks: loadChecks(gh, number, repo),
     comments,
     // The hook's own reader: the complete list, with the old name of a
@@ -554,7 +557,7 @@ const VERDICT_EXIT = {
 
 /** One PR's data to the report and its verdict. Pure: no GitHub calls. */
 export function evaluate(
-  { pull, checks: rawChecks, comments, files },
+  { pull, checks: rawChecks, comments, files, baseGuard },
   { repo = DEFAULT_REPO, find = findBlockedPattern } = {}
 ) {
   const head = pull.headRefOid;
@@ -586,7 +589,12 @@ export function evaluate(
   ].filter(Boolean);
   const waiting = waits(pull, checks);
   const [kind, reason] = decide({
-    hard: stateProblems(pull),
+    hard: [
+      ...stateProblems(pull),
+      ...(baseGuard === ""
+        ? []
+        : [baseGuard ?? "the base-change check did not run"]),
+    ],
     lastChecks: () =>
       MERGEABLE_STATES.has(pull.mergeStateStatus)
         ? askHook(pull, files, repo, find)

@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrGetStaffCard } from "../clients/hrGetStaffCard.js";
 import type {
   HrGetStaffCardStatus200,
+  HrGetStaffCardStatus401,
   HrGetStaffCardStatus403,
   HrGetStaffCardStatus404,
   HrGetStaffCardStatus409,
@@ -34,6 +35,7 @@ export function hrGetStaffCardQueryOptions(
   return queryOptions<
     HrGetStaffCardStatus200,
     ResponseErrorConfig<
+      | HrGetStaffCardStatus401
       | HrGetStaffCardStatus403
       | HrGetStaffCardStatus404
       | HrGetStaffCardStatus409
@@ -68,6 +70,7 @@ export function useHrGetStaffCard<
       QueryObserverOptions<
         HrGetStaffCardStatus200,
         ResponseErrorConfig<
+          | HrGetStaffCardStatus401
           | HrGetStaffCardStatus403
           | HrGetStaffCardStatus404
           | HrGetStaffCardStatus409
@@ -97,6 +100,7 @@ export function useHrGetStaffCard<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetStaffCardStatus401
       | HrGetStaffCardStatus403
       | HrGetStaffCardStatus404
       | HrGetStaffCardStatus409

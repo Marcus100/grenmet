@@ -17,6 +17,10 @@ export const hrUpdateShiftSwapStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const hrUpdateShiftSwapStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrUpdateShiftSwapStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const hrUpdateShiftSwapResponseSchema = hrUpdateShiftSwapStatus200Schema;
 
 export const hrUpdateShiftSwapErrorSchema = z.union([
   hrUpdateShiftSwapStatus400Schema,
+  hrUpdateShiftSwapStatus401Schema,
   hrUpdateShiftSwapStatus403Schema,
   hrUpdateShiftSwapStatus404Schema,
   hrUpdateShiftSwapStatus422Schema,

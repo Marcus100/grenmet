@@ -17,6 +17,12 @@ export type JanitorialUpdateZoneStatus200 = JanitorialZone;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialUpdateZoneStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialUpdateZoneStatus403 = ApiError;
 
 /**
@@ -54,6 +60,7 @@ export type JanitorialUpdateZoneOptions = {
 
 export type JanitorialUpdateZoneResponses = {
   "200": JanitorialUpdateZoneStatus200;
+  "401": JanitorialUpdateZoneStatus401;
   "403": JanitorialUpdateZoneStatus403;
   "404": JanitorialUpdateZoneStatus404;
   "409": JanitorialUpdateZoneStatus409;

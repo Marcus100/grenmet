@@ -3,9 +3,22 @@
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Pause, Play, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import {
+  BACKGROUND_REFRESH_COOKIE,
+  BACKGROUND_REFRESH_MAX_AGE_SECONDS,
+} from "@/lib/background-request";
 
 const DEFAULT_INTERVAL_MS = 60_000;
+/** Timer refreshes stop after this long without input, so an unattended page ends. */
+export const IDLE_STOP_MS = 10 * 60_000;
+const INPUT_EVENTS = [
+  "keydown",
+  "pointerdown",
+  "scroll",
+  "touchstart",
+] as const;
 const TICK_MS = 1000;
 
 function ago(elapsedMs: number): string {
@@ -24,6 +37,47 @@ function ago(elapsedMs: number): string {
  * fetches on an interval. Refreshes are skipped while the tab is hidden (a
  * background tab does not need fresh imagery) and while paused.
  */
+interface CookieStoreLike {
+  delete: (name: string) => Promise<void>;
+  set: (options: {
+    expires: number;
+    name: string;
+    path: string;
+    sameSite: "lax";
+    value: string;
+  }) => Promise<void>;
+}
+
+/**
+ * Flags (or unflags) the next requests as background through the Cookie Store API.
+ * Where a browser lacks it nothing is flagged, and the ten-minute stop above is what
+ * keeps an unattended page from holding the session open.
+ */
+function cookieStoreOrNull(): CookieStoreLike | null {
+  return (globalThis as { cookieStore?: CookieStoreLike }).cookieStore ?? null;
+}
+
+async function markBackground(
+  store: CookieStoreLike,
+  on: boolean
+): Promise<void> {
+  try {
+    if (on) {
+      await store.set({
+        expires: Date.now() + BACKGROUND_REFRESH_MAX_AGE_SECONDS * 1000,
+        name: BACKGROUND_REFRESH_COOKIE,
+        path: "/",
+        sameSite: "lax",
+        value: "1",
+      });
+    } else {
+      await store.delete(BACKGROUND_REFRESH_COOKIE);
+    }
+  } catch {
+    // A refused cookie only means this refresh counts as activity.
+  }
+}
+
 export function LiveRefresh({
   intervalMs = DEFAULT_INTERVAL_MS,
 }: {
@@ -36,11 +90,41 @@ export function LiveRefresh({
   const [refreshedAt, setRefreshedAt] = useState<number | null>(null);
   const [now, setNow] = useState<number | null>(null);
 
-  const refresh = useCallback(() => {
-    router.refresh();
-    setRefreshedAt(Date.now());
-    setNow(Date.now());
-  }, [router]);
+  const lastInput = useRef(Date.now());
+
+  const refresh = useCallback(
+    (fromTimer = false) => {
+      // A timer refresh is not the person using the page: flag it so the server
+      // does not count it as activity for the session's idle timeout.
+      const store = cookieStoreOrNull();
+      const run = () => {
+        router.refresh();
+        if (store && fromTimer) {
+          setTimeout(() => markBackground(store, false), 5000);
+        }
+      };
+      if (store) {
+        markBackground(store, fromTimer).then(run, run);
+      } else {
+        run();
+      }
+      setRefreshedAt(Date.now());
+      setNow(Date.now());
+    },
+    [router]
+  );
+
+  useEffect(() => {
+    const touch = () => {
+      lastInput.current = Date.now();
+    };
+    for (const name of INPUT_EVENTS) {
+      window.addEventListener(name, touch, { passive: true });
+    }
+    return () => {
+      for (const name of INPUT_EVENTS) window.removeEventListener(name, touch);
+    };
+  }, []);
 
   useEffect(() => {
     setRefreshedAt(Date.now());
@@ -52,10 +136,10 @@ export function LiveRefresh({
       return;
     }
     const id = setInterval(() => {
-      if (document.hidden) {
+      if (document.hidden || Date.now() - lastInput.current > IDLE_STOP_MS) {
         return;
       }
-      refresh();
+      refresh(true);
     }, intervalMs);
     return () => clearInterval(id);
   }, [intervalMs, paused, refresh]);
@@ -88,7 +172,7 @@ export function LiveRefresh({
       </Button>
       <Button
         aria-label="Refresh now"
-        onClick={refresh}
+        onClick={() => refresh()}
         size="icon-sm"
         variant="ghost"
       >

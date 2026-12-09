@@ -15,6 +15,7 @@ import type {
   HrCreateTrainingRecordOptions,
   HrCreateTrainingRecordStatus201,
   HrCreateTrainingRecordStatus400,
+  HrCreateTrainingRecordStatus401,
   HrCreateTrainingRecordStatus403,
   HrCreateTrainingRecordStatus422,
 } from "../models/HrCreateTrainingRecord.js";
@@ -32,6 +33,7 @@ export function hrCreateTrainingRecordMutationOptions<TContext = unknown>(
     HrCreateTrainingRecordStatus201,
     ResponseErrorConfig<
       | HrCreateTrainingRecordStatus400
+      | HrCreateTrainingRecordStatus401
       | HrCreateTrainingRecordStatus403
       | HrCreateTrainingRecordStatus422
     >,
@@ -60,6 +62,7 @@ export function useHrCreateTrainingRecord<TContext>(
       HrCreateTrainingRecordStatus201,
       ResponseErrorConfig<
         | HrCreateTrainingRecordStatus400
+        | HrCreateTrainingRecordStatus401
         | HrCreateTrainingRecordStatus403
         | HrCreateTrainingRecordStatus422
       >,
@@ -82,6 +85,7 @@ export function useHrCreateTrainingRecord<TContext>(
     HrCreateTrainingRecordStatus201,
     ResponseErrorConfig<
       | HrCreateTrainingRecordStatus400
+      | HrCreateTrainingRecordStatus401
       | HrCreateTrainingRecordStatus403
       | HrCreateTrainingRecordStatus422
     >,
@@ -93,6 +97,7 @@ export function useHrCreateTrainingRecord<TContext>(
     HrCreateTrainingRecordStatus201,
     ResponseErrorConfig<
       | HrCreateTrainingRecordStatus400
+      | HrCreateTrainingRecordStatus401
       | HrCreateTrainingRecordStatus403
       | HrCreateTrainingRecordStatus422
     >,
@@ -109,6 +114,7 @@ export function useHrCreateTrainingRecord<TContext>(
     HrCreateTrainingRecordStatus201,
     ResponseErrorConfig<
       | HrCreateTrainingRecordStatus400
+      | HrCreateTrainingRecordStatus401
       | HrCreateTrainingRecordStatus403
       | HrCreateTrainingRecordStatus422
     >,

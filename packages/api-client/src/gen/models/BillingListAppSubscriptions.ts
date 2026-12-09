@@ -20,6 +20,12 @@ export type BillingListAppSubscriptionsStatus200 = AppSubscriptionListPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type BillingListAppSubscriptionsStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type BillingListAppSubscriptionsStatus401 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type BillingListAppSubscriptionsOptions = {
 
 export type BillingListAppSubscriptionsResponses = {
   "200": BillingListAppSubscriptionsStatus200;
+  "400": BillingListAppSubscriptionsStatus400;
   "401": BillingListAppSubscriptionsStatus401;
   "403": BillingListAppSubscriptionsStatus403;
   "404": BillingListAppSubscriptionsStatus404;

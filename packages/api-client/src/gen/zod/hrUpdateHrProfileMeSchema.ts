@@ -11,6 +11,14 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const hrUpdateHrProfileMeStatus200Schema = userProfilePublicSchema;
 
+export const hrUpdateHrProfileMeStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
+export const hrUpdateHrProfileMeStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrUpdateHrProfileMeStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -24,6 +32,8 @@ export const hrUpdateHrProfileMeResponseSchema =
   hrUpdateHrProfileMeStatus200Schema;
 
 export const hrUpdateHrProfileMeErrorSchema = z.union([
+  hrUpdateHrProfileMeStatus401Schema,
+  hrUpdateHrProfileMeStatus403Schema,
   hrUpdateHrProfileMeStatus404Schema,
   hrUpdateHrProfileMeStatus422Schema,
 ]);

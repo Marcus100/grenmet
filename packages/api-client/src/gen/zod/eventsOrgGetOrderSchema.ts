@@ -19,6 +19,10 @@ export const eventsOrgGetOrderHeaderXBarrelsOrganisationSchema = z
 
 export const eventsOrgGetOrderStatus200Schema = orgOrderDetailSchema;
 
+export const eventsOrgGetOrderStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsOrgGetOrderStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -39,6 +43,7 @@ export const eventsOrgGetOrderStatus422Schema =
 export const eventsOrgGetOrderResponseSchema = eventsOrgGetOrderStatus200Schema;
 
 export const eventsOrgGetOrderErrorSchema = z.union([
+  eventsOrgGetOrderStatus400Schema,
   eventsOrgGetOrderStatus401Schema,
   eventsOrgGetOrderStatus403Schema,
   eventsOrgGetOrderStatus404Schema,

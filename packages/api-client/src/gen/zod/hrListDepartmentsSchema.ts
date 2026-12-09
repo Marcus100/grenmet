@@ -14,6 +14,10 @@ export const hrListDepartmentsQueryOrganisationIdSchema = z
 
 export const hrListDepartmentsStatus200Schema = departmentsPublicSchema;
 
+export const hrListDepartmentsStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrListDepartmentsStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -26,6 +30,7 @@ export const hrListDepartmentsStatus422Schema =
 export const hrListDepartmentsResponseSchema = hrListDepartmentsStatus200Schema;
 
 export const hrListDepartmentsErrorSchema = z.union([
+  hrListDepartmentsStatus401Schema,
   hrListDepartmentsStatus403Schema,
   hrListDepartmentsStatus422Schema,
 ]);

@@ -17,6 +17,12 @@ export type HrListDepartmentMembersStatus200 = DepartmentMembersPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrListDepartmentMembersStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrListDepartmentMembersStatus403 = ApiError;
 
 /**
@@ -40,6 +46,7 @@ export type HrListDepartmentMembersOptions = {
 
 export type HrListDepartmentMembersResponses = {
   "200": HrListDepartmentMembersStatus200;
+  "401": HrListDepartmentMembersStatus401;
   "403": HrListDepartmentMembersStatus403;
   "404": HrListDepartmentMembersStatus404;
   "422": HrListDepartmentMembersStatus422;

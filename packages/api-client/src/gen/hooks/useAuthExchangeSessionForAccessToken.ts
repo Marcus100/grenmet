@@ -46,7 +46,7 @@ export function authExchangeSessionForAccessTokenMutationOptions<
 }
 
 /**
- * @description Validate a persisted session and mint a fresh access token for server-side API calls.
+ * @description Validate a persisted session and mint a fresh access token for server-side API calls. A session past its absolute lifetime or idle timeout is refused with 401.
  * @summary Exchange a session secret for a short-lived access token
  * {@link /api/v1/auth/sessions/access-token}
  */

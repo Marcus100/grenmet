@@ -16,6 +16,7 @@ import type {
   HrGetStaffSetupOptions,
   HrGetStaffSetupStatus200,
   HrGetStaffSetupStatus400,
+  HrGetStaffSetupStatus401,
   HrGetStaffSetupStatus403,
   HrGetStaffSetupStatus404,
   HrGetStaffSetupStatus409,
@@ -40,6 +41,7 @@ export function hrGetStaffSetupQueryOptions(
     HrGetStaffSetupStatus200,
     ResponseErrorConfig<
       | HrGetStaffSetupStatus400
+      | HrGetStaffSetupStatus401
       | HrGetStaffSetupStatus403
       | HrGetStaffSetupStatus404
       | HrGetStaffSetupStatus409
@@ -83,6 +85,7 @@ export function useHrGetStaffSetup<
         HrGetStaffSetupStatus200,
         ResponseErrorConfig<
           | HrGetStaffSetupStatus400
+          | HrGetStaffSetupStatus401
           | HrGetStaffSetupStatus403
           | HrGetStaffSetupStatus404
           | HrGetStaffSetupStatus409
@@ -117,6 +120,7 @@ export function useHrGetStaffSetup<
     TData,
     ResponseErrorConfig<
       | HrGetStaffSetupStatus400
+      | HrGetStaffSetupStatus401
       | HrGetStaffSetupStatus403
       | HrGetStaffSetupStatus404
       | HrGetStaffSetupStatus409

@@ -13,6 +13,9 @@ export const janitorialUpdateContractorPathContractorIdSchema = z.uuid();
 export const janitorialUpdateContractorStatus200Schema =
   janitorialContractorSchema;
 
+export const janitorialUpdateContractorStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const janitorialUpdateContractorStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -32,6 +35,7 @@ export const janitorialUpdateContractorResponseSchema =
   janitorialUpdateContractorStatus200Schema;
 
 export const janitorialUpdateContractorErrorSchema = z.union([
+  janitorialUpdateContractorStatus401Schema,
   janitorialUpdateContractorStatus403Schema,
   janitorialUpdateContractorStatus404Schema,
   janitorialUpdateContractorStatus409Schema,

@@ -22,6 +22,18 @@ export type AuthRevokeSecuritySessionStatus200 = Message;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthRevokeSecuritySessionStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthRevokeSecuritySessionStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthRevokeSecuritySessionStatus404 = ApiError;
 
 /**
@@ -39,6 +51,8 @@ export type AuthRevokeSecuritySessionOptions = {
 
 export type AuthRevokeSecuritySessionResponses = {
   "200": AuthRevokeSecuritySessionStatus200;
+  "401": AuthRevokeSecuritySessionStatus401;
+  "403": AuthRevokeSecuritySessionStatus403;
   "404": AuthRevokeSecuritySessionStatus404;
   "422": AuthRevokeSecuritySessionStatus422;
 };

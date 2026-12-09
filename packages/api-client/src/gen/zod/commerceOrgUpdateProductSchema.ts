@@ -20,6 +20,10 @@ export const commerceOrgUpdateProductHeaderXBarrelsOrganisationSchema = z
 
 export const commerceOrgUpdateProductStatus200Schema = productPublicSchema;
 
+export const commerceOrgUpdateProductStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const commerceOrgUpdateProductStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -41,6 +45,7 @@ export const commerceOrgUpdateProductResponseSchema =
   commerceOrgUpdateProductStatus200Schema;
 
 export const commerceOrgUpdateProductErrorSchema = z.union([
+  commerceOrgUpdateProductStatus400Schema,
   commerceOrgUpdateProductStatus401Schema,
   commerceOrgUpdateProductStatus403Schema,
   commerceOrgUpdateProductStatus404Schema,

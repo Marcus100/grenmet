@@ -15,6 +15,7 @@ import { hrGetSetupPolicies } from "../clients/hrGetSetupPolicies.js";
 import type {
   HrGetSetupPoliciesOptions,
   HrGetSetupPoliciesStatus200,
+  HrGetSetupPoliciesStatus401,
   HrGetSetupPoliciesStatus403,
   HrGetSetupPoliciesStatus404,
   HrGetSetupPoliciesStatus409,
@@ -38,6 +39,7 @@ export function hrGetSetupPoliciesQueryOptions(
   return queryOptions<
     HrGetSetupPoliciesStatus200,
     ResponseErrorConfig<
+      | HrGetSetupPoliciesStatus401
       | HrGetSetupPoliciesStatus403
       | HrGetSetupPoliciesStatus404
       | HrGetSetupPoliciesStatus409
@@ -80,6 +82,7 @@ export function useHrGetSetupPolicies<
       QueryObserverOptions<
         HrGetSetupPoliciesStatus200,
         ResponseErrorConfig<
+          | HrGetSetupPoliciesStatus401
           | HrGetSetupPoliciesStatus403
           | HrGetSetupPoliciesStatus404
           | HrGetSetupPoliciesStatus409
@@ -113,6 +116,7 @@ export function useHrGetSetupPolicies<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetSetupPoliciesStatus401
       | HrGetSetupPoliciesStatus403
       | HrGetSetupPoliciesStatus404
       | HrGetSetupPoliciesStatus409

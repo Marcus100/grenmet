@@ -44,6 +44,7 @@ from src.janitorial import database as janitorial_database
 from src.logging_config import configure_logging
 from src.models import ValidationErrorResponse
 from src.monitoring.schemas import ClientErrorReport
+from src.openapi_responses import declare_shared_errors
 from src.organisations.dependencies import ORGANISATION_HEADER
 from src.rate_limit import DefaultRateLimitMiddleware, limiter, report_missing_store
 from src.request_context import (
@@ -659,6 +660,7 @@ def _custom_openapi() -> dict[str, Any]:
     )
     _lift_inline_enums(schema)
     _name_binary_bodies(schema)
+    declare_shared_errors(schema)
     # The phone-app error intake reads its body as a stream, so its schema is
     # registered here as a named component (see monitoring's router).
     # Its nested models (the ClientErrorApp enum) become named components too, so

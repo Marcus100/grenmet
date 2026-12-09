@@ -35,6 +35,12 @@ export type ModelsGetMeteogramStatus200 = MeteogramPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type ModelsGetMeteogramStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type ModelsGetMeteogramStatus401 = ApiError;
 
 /**
@@ -64,6 +70,7 @@ export type ModelsGetMeteogramOptions = {
 
 export type ModelsGetMeteogramResponses = {
   "200": ModelsGetMeteogramStatus200;
+  "400": ModelsGetMeteogramStatus400;
   "401": ModelsGetMeteogramStatus401;
   "403": ModelsGetMeteogramStatus403;
   "404": ModelsGetMeteogramStatus404;

@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialListGrants } from "../clients/janitorialListGrants.js";
 import type {
   JanitorialListGrantsStatus200,
+  JanitorialListGrantsStatus401,
   JanitorialListGrantsStatus403,
   JanitorialListGrantsStatus422,
   JanitorialListGrantsStatus503,
@@ -35,6 +36,7 @@ export function janitorialListGrantsQueryOptions(
   return queryOptions<
     JanitorialListGrantsStatus200,
     ResponseErrorConfig<
+      | JanitorialListGrantsStatus401
       | JanitorialListGrantsStatus403
       | JanitorialListGrantsStatus422
       | JanitorialListGrantsStatus503
@@ -68,6 +70,7 @@ export function useJanitorialListGrants<
       QueryObserverOptions<
         JanitorialListGrantsStatus200,
         ResponseErrorConfig<
+          | JanitorialListGrantsStatus401
           | JanitorialListGrantsStatus403
           | JanitorialListGrantsStatus422
           | JanitorialListGrantsStatus503
@@ -96,6 +99,7 @@ export function useJanitorialListGrants<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | JanitorialListGrantsStatus401
       | JanitorialListGrantsStatus403
       | JanitorialListGrantsStatus422
       | JanitorialListGrantsStatus503

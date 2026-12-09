@@ -13,6 +13,12 @@ export type JanitorialListStaffStatus200 = JanitorialStaffList;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialListStaffStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialListStaffStatus403 = ApiError;
 
 /**
@@ -36,6 +42,7 @@ export type JanitorialListStaffOptions = {
 
 export type JanitorialListStaffResponses = {
   "200": JanitorialListStaffStatus200;
+  "401": JanitorialListStaffStatus401;
   "403": JanitorialListStaffStatus403;
   "422": JanitorialListStaffStatus422;
   "503": JanitorialListStaffStatus503;

@@ -21,6 +21,10 @@ export const commerceOrgGetSaleStatus200Schema = salePublicSchema.describe(
   "A receipt. A void carries negative amounts and names the sale it reverses."
 );
 
+export const commerceOrgGetSaleStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const commerceOrgGetSaleStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -42,6 +46,7 @@ export const commerceOrgGetSaleResponseSchema =
   commerceOrgGetSaleStatus200Schema;
 
 export const commerceOrgGetSaleErrorSchema = z.union([
+  commerceOrgGetSaleStatus400Schema,
   commerceOrgGetSaleStatus401Schema,
   commerceOrgGetSaleStatus403Schema,
   commerceOrgGetSaleStatus404Schema,

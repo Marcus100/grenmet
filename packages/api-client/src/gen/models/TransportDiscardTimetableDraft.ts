@@ -17,6 +17,12 @@ export type TransportDiscardTimetableDraftStatus200 = TimetableVersionSummary;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type TransportDiscardTimetableDraftStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type TransportDiscardTimetableDraftStatus403 = ApiError;
 
 /**
@@ -52,6 +58,7 @@ export type TransportDiscardTimetableDraftOptions = {
 
 export type TransportDiscardTimetableDraftResponses = {
   "200": TransportDiscardTimetableDraftStatus200;
+  "401": TransportDiscardTimetableDraftStatus401;
   "403": TransportDiscardTimetableDraftStatus403;
   "404": TransportDiscardTimetableDraftStatus404;
   "409": TransportDiscardTimetableDraftStatus409;

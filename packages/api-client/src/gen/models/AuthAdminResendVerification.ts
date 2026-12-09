@@ -23,6 +23,12 @@ export type AuthAdminResendVerificationStatus200 = VerificationResend;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthAdminResendVerificationStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthAdminResendVerificationStatus403 = ApiError;
 
 /**
@@ -58,6 +64,7 @@ export type AuthAdminResendVerificationOptions = {
 
 export type AuthAdminResendVerificationResponses = {
   "200": AuthAdminResendVerificationStatus200;
+  "401": AuthAdminResendVerificationStatus401;
   "403": AuthAdminResendVerificationStatus403;
   "404": AuthAdminResendVerificationStatus404;
   "409": AuthAdminResendVerificationStatus409;
