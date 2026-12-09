@@ -12,8 +12,12 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 
 ## Parallel agents and worktrees
 
-- One task, one worktree and branch (Claude: `claude --worktree <topic>`;
-  Codex: its worktree mode), created from `origin/dev`. The main checkout
+- One task, one worktree and branch, created from `origin/dev`:
+  `git worktree add -b <branch> ~/worktrees/grenmet/<task> origin/dev`
+  (Codex: its worktree mode). `claude --worktree <topic>` branches from the
+  current HEAD (`worktree.baseRef` is `head`), so use it only from a checkout
+  whose HEAD is the freshly fetched `origin/dev`, never from another task's
+  worktree. The main checkout
   (`~/grenmet`) tracks `dev` and runs the local stack; build in a worktree.
   Dev servers stay on the host in the main checkout.
 - A new worktree needs `pnpm install --frozen-lockfile`; API work also needs
