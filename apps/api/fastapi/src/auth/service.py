@@ -78,6 +78,7 @@ from src.auth.sessions import (
 )
 from src.auth.totp_enrolment import (
     activate_totp,
+    activate_totp_with_codes,
     begin_totp_setup,
     disable_totp,
     enrolment_needs_email_code,
@@ -103,6 +104,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "activate_totp",
+    "activate_totp_with_codes",
     "audit_assignment",
     "begin_totp_setup",
     "enrolment_needs_email_code",

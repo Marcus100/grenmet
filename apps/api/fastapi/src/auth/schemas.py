@@ -409,6 +409,13 @@ class TwoFactorDisableRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+class TwoFactorActivatedPublic(BaseModel):
+    """Two-step is on. ``recovery_codes`` are shown once; only hashes are stored."""
+
+    enabled: bool
+    recovery_codes: list[str]
+
+
 class TwoFactorStatusPublic(BaseModel):
     enabled: bool
 

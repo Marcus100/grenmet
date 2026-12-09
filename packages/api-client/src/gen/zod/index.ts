@@ -12615,6 +12615,7 @@ export { tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema } from "./tropi
 export { tropicalSystemReadSchema } from "./tropicalSystemReadSchema.js";
 export { tropicalSystemUpdateSchema } from "./tropicalSystemUpdateSchema.js";
 export { turnstileModeSchema } from "./turnstileModeSchema.js";
+export { twoFactorActivatedPublicSchema } from "./twoFactorActivatedPublicSchema.js";
 export { twoFactorCodeRequestSchema } from "./twoFactorCodeRequestSchema.js";
 export { twoFactorDisableRequestSchema } from "./twoFactorDisableRequestSchema.js";
 export { twoFactorSetupResponseSchema } from "./twoFactorSetupResponseSchema.js";

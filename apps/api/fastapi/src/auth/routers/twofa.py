@@ -5,6 +5,7 @@ from fastapi import APIRouter, Request, status
 from src.auth import service, totp
 from src.auth.privileged_mfa import session_id_from_token
 from src.auth.schemas import (
+    TwoFactorActivatedPublic,
     TwoFactorCodeRequest,
     TwoFactorDisableRequest,
     TwoFactorSetupResponse,
@@ -84,7 +85,7 @@ async def twofa_setup(
 
 @router.post(
     "/activate",
-    response_model=TwoFactorStatusPublic,
+    response_model=TwoFactorActivatedPublic,
     summary="Activate 2FA",
     responses={
         status.HTTP_400_BAD_REQUEST: {
@@ -97,7 +98,8 @@ async def twofa_setup(
         },
     },
     description="Confirms a TOTP code and enables two-factor authentication for the current account. "
-    "The first authenticator of a privileged account also needs email_code, the code emailed when setup began.",
+    "The first authenticator of a privileged account also needs email_code, the code emailed when setup began. "
+    "The reply carries eight recovery codes, shown once and stored only as hashes; a sign-in under ten minutes old is marked two-step verified.",
 )
 @limiter.limit(ACTIVATE_LIMIT, key_func=account_address)
 async def twofa_activate(
@@ -107,18 +109,18 @@ async def twofa_activate(
     current_user: RateLimitedOwnAccountAnyUser,
     token: TokenDep,
     payload: TwoFactorCodeRequest,
-) -> TwoFactorStatusPublic:
+) -> TwoFactorActivatedPublic:
     _ = request  # the rate limiter reads it
-    ok = await service.activate_totp(
+    codes = await service.activate_totp_with_codes(
         session=session,
         user=current_user,
         code=payload.code,
         keep_session_id=session_id_from_token(token),
         email_code=payload.email_code,
     )
-    if not ok:
+    if codes is None:
         raise AppException("Invalid or expired 2FA code", status.HTTP_400_BAD_REQUEST)
-    return TwoFactorStatusPublic(enabled=True)
+    return TwoFactorActivatedPublic(enabled=True, recovery_codes=codes)
 
 
 @router.post(
