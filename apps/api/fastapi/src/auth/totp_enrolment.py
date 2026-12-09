@@ -277,7 +277,8 @@ async def _fresh_session(
     if login_session is None or login_session.user_id != user.id:
         return None
     now = utc_now()
-    if now - login_session.created_at > EMAIL_PROOF_WINDOW:
+    signed_in = login_session.signed_in_at or login_session.created_at
+    if now - signed_in > EMAIL_PROOF_WINDOW:
         return None
     if login_session.revoked_at is not None or login_session.expires_at <= now:
         return None
@@ -314,7 +315,10 @@ async def activate_totp_with_codes(
     if await factor_lockout.is_locked(str(user.id)):
         raise AccountLockedError()
     await session.refresh(user, with_for_update=True)
-    was_enabled = user.totp_enabled
+    if user.totp_enabled:
+        # Activation also mints recovery codes, so it must not run on an account whose
+        # two-step is on: replacing them needs the password (ADR-0059 rule 3).
+        raise AppException("Two-factor authentication is already enabled", 409)
     # A privileged first authenticator needs the mailbox proven in this visit: either the
     # request's session was opened by an emailed code less than 10 minutes ago (rule 2),
     # or the emailed code is checked here (issue #625).
@@ -370,12 +374,10 @@ async def activate_totp_with_codes(
         if fresh is not None:
             fresh.mfa_verified_at = utc_now()
             session.add(fresh)
-        # A privileged account gets the authenticator-added alert below instead, and an
-        # account that already had two-step on is not told it was turned on again.
-        if not was_enabled:
-            account_notices.notify(
-                session, email=user.email, change=account_notices.Change.TWO_STEP_ON
-            )
+        # A privileged account gets the authenticator-added alert below instead.
+        account_notices.notify(
+            session, email=user.email, change=account_notices.Change.TWO_STEP_ON
+        )
     await session.commit()
     await session.refresh(user)
     if privileged:
