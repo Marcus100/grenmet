@@ -2,7 +2,6 @@
 
 **Status:** Active reference
 **Owner:** Barrels Grenada engineering
-**Last updated:** 2026-10-25
 
 The scheduled worker runs in advisory mode: it reviews every open, non-draft,
 same-repository PR into `dev`, `staging`, or `main`, regardless of label, CI
