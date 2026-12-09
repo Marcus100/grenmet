@@ -14,16 +14,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.organisations.config import organisations_settings
 from src.organisations.models import MembershipRole
-from src.rewards import gamification, qr, seed, service, sources
+from src.rewards import service, sources
 from src.rewards.exceptions import (
-    InvalidCheckInCodeError,
     RewardsConflictError,
     RewardsValidationError,
 )
 from src.rewards.models import Entry, Program, ProgramStatus
-from src.rewards.models_gamification import AchievementAward, CheckIn
 from src.rewards.schemas import ProgramCreate
-from src.rewards.schemas_gamification import (
+from src.rewards_gamification import qr, seed
+from src.rewards_gamification import service as gamification
+from src.rewards_gamification.exceptions import InvalidCheckInCodeError
+from src.rewards_gamification.models import AchievementAward, CheckIn
+from src.rewards_gamification.schemas import (
     RewardsAchievementCreate,
     RewardsTrailCreate,
     RewardsTrailStopCreate,

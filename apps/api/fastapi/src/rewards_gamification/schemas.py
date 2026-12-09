@@ -9,8 +9,7 @@ from pydantic import Field, field_validator, model_validator
 
 from src.models import BaseModel, UtcDateTime
 
-from .models import EntryKind, EntryStatus
-from .models_gamification import AchievementRule, TrailKind, TrailStatus
+from .models import AchievementRule, TrailKind, TrailStatus
 
 Name = Annotated[str, Field(min_length=1, max_length=120)]
 Text = Annotated[str, Field(max_length=500)]
@@ -174,25 +173,3 @@ class StreakPublic(BaseModel):
     longest_days: int
     last_check_in: date | None
     checked_in_today: bool
-
-
-class RewardsOrgEntryPublic(BaseModel):
-    """A ledger entry as the funding organisation sees it: no account identity."""
-
-    id: uuid.UUID
-    program_id: uuid.UUID
-    program_name: str
-    kind: EntryKind
-    amount: int
-    status: EntryStatus
-    source_type: str | None
-    reason: str | None
-    created_at: UtcDateTime
-    settled_at: UtcDateTime | None
-
-
-class RewardsOrgEntryListPublic(BaseModel):
-    data: list[RewardsOrgEntryPublic]
-    count: int
-    page: int
-    size: int

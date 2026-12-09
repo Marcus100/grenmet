@@ -16,9 +16,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.orm import Base
+from src.rewards.models import _values
 from src.utils.datetime import utc_now
-
-from .models import _values
 
 
 class TrailKind(str, Enum):

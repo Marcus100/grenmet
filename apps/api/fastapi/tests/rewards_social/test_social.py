@@ -22,12 +22,13 @@ from src.feature_flags.models import FeatureFlag
 from src.main import app
 from src.organisations.config import organisations_settings
 from src.organisations.models import MembershipRole
-from src.rewards import gamification, service, sources
+from src.rewards import service, sources
 from src.rewards.config import rewards_settings
 from src.rewards.exceptions import RewardsConflictError
 from src.rewards.models import Entry, ProgramStatus
-from src.rewards.models_gamification import CheckIn, Venue
 from src.rewards.schemas import ProgramCreate
+from src.rewards_gamification import service as gamification
+from src.rewards_gamification.models import CheckIn, Venue
 from src.rewards_social import service as social
 from src.rewards_social.models import (
     ChallengeMetric,
