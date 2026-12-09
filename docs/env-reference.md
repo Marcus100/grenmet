@@ -29,7 +29,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `60` |
-| `ACCOUNT_APP_URL` | api: auth; web: auth, bookings | no | no | api auth, web bookings: `"http://localhost:3018"`; web auth: unset |
+| `ACCOUNT_APP_URL` | api: auth; web: account, auth, bookings | no | no | api auth, web account, web bookings: `"http://localhost:3018"`; web auth: unset |
 | `ACCOUNT_SESSION_COOKIE_NAME` | web: account | no | no | `"account_session"` |
 | `ACCOUNT_SSO_CLIENT_SECRET` | api: auth; web: account | yes | no | hidden (secret) |
 | `ACCOUNT_SSO_ENABLED` | web: auth | no | no | unset |
