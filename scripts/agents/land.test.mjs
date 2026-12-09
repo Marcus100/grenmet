@@ -163,9 +163,10 @@ function fakeGh({
   timeline = [],
   runs,
   timelineFails = false,
+  queue,
 } = {}) {
   const calls = [];
-  const state = { merged: false, views: 0 };
+  const state = { enqueued: false, merged: false, polls: 0, views: 0 };
   const entries = (files ?? []).map((file) =>
     typeof file === "string" ? { filename: file, status: "modified" } : file
   );
@@ -183,6 +184,11 @@ function fakeGh({
     const [group, action] = args;
     if (group === "pr" && action === "view") {
       state.views++;
+      if (state.enqueued && args.includes("state,mergedAt")) {
+        state.polls++;
+        if (state.polls > queue.polls && !queue.forever)
+          return ok({ ...pr, mergedAt: MERGED_AT, state: "MERGED" });
+      }
       if (state.merged)
         return ok({ ...pr, mergedAt: MERGED_AT, state: "MERGED" });
       return ok(state.views >= 2 && secondView ? { ...pr, ...secondView } : pr);
@@ -198,8 +204,19 @@ function fakeGh({
     if (group === "pr" && action === "merge") {
       if (mergeFails)
         return { status: 1, stderr: "head changed\n", stdout: "" };
-      state.merged = !mergeIgnored;
+      if (queue) state.enqueued = true;
+      else state.merged = !mergeIgnored;
       return ok("");
+    }
+    if (group === "api" && action === "graphql") {
+      const queued = state.enqueued && !queue.dropped;
+      return ok({
+        data: {
+          repository: {
+            pullRequest: { autoMergeRequest: null, isInMergeQueue: queued },
+          },
+        },
+      });
     }
     if (group === "api" && action.includes("/timeline"))
       return timelineFails
@@ -490,6 +507,31 @@ test("--merge reports a failed or unconfirmed merge with its own exit code", () 
   const ignored = land(["7", "--merge"], { mergeIgnored: true });
   assert.equal(ignored.exitCode, EXIT.MERGE_UNCONFIRMED);
   assert.match(ignored.text, NOT_MERGED);
+});
+
+test("--merge in a merge queue waits for the queue and prints MERGED", () => {
+  const { exitCode, text, waits } = land(["7", "--merge"], {
+    queue: { polls: 3 },
+  });
+  assert.equal(exitCode, EXIT.READY);
+  assert.match(text, MERGED);
+  assert.equal(waits.length, 3);
+});
+
+test("--merge reports QUEUED (exit 4) while the queue still holds the PR", () => {
+  const { exitCode, text } = land(["7", "--merge"], {
+    queue: { forever: true, polls: 0 },
+  });
+  assert.equal(exitCode, EXIT.WAIT);
+  assert.match(text, /^QUEUED: the PR is still in the merge queue/mu);
+});
+
+test("--merge reports a PR the queue dropped as not merged", () => {
+  const { exitCode, text } = land(["7", "--merge"], {
+    queue: { dropped: true, polls: 99 },
+  });
+  assert.equal(exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(text, /^NOT MERGED: the PR state is OPEN/mu);
 });
 
 test("--merge runs the review gate for the head and refuses when it fails", () => {

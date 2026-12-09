@@ -23,6 +23,7 @@
 //   gates   not a draft, base dev, review record and `Security review:` line
 //           name the head (land.mjs verdict, then its review gate)
 //   merge   `gh pr merge <n> --merge --match-head-commit <sha>` via land.mjs
+//           (enqueues the PR when dev has a merge queue; waits for the queue)
 //   record  after the merge, post or update one PR run record comment (head,
 //           rounds, wall time, browser check, tokens and model per role from
 //           --tokens-file; absent means "not recorded", never zero). See
@@ -944,13 +945,16 @@ export function run(
   if (options.dryRun) {
     say(
       "merge",
-      `would run: gh pr merge ${options.number} --repo ${options.repo} --merge --match-head-commit ${head}`
+      `would run: gh pr merge ${options.number} --repo ${options.repo} --merge --match-head-commit ${head} (joins the merge queue when dev has one)`
     );
     say("dev", "would wait for the dev run of the merge commit");
     say("clean", `would clean ${options.worktree} if the dev run is clean`);
     return finish(code, "would-merge");
   }
   say("merge", clean(lines.at(-1) ?? "", LINE_LIMIT));
+  // Still in the merge queue: nothing merged yet, so no record or dev wait.
+  if (code === EXIT.WAIT && lines.at(-1)?.startsWith("QUEUED"))
+    return finish(code, "queued");
   if (code !== EXIT.READY) return finish(code, "not-merged");
 
   // 5: the run record on the PR, then the dev run of the merge commit.

@@ -16,7 +16,9 @@
 // docs/agents/workflow.md states in words (GATE_EXCEPTIONS below), each named
 // in the output. It then reads base and head once more, runs
 // `gh pr merge <pr> --repo <repo> --merge --match-head-commit <full head sha>`,
-// re-reads the PR and prints `MERGED <time>`. It never merges a PR that
+// re-reads the PR and prints `MERGED <time>`. Where dev has a merge queue that
+// command enqueues the PR; land then waits (up to 45 min) for the queue to
+// merge it and prints `QUEUED ...` (exit 4) if it is still queued. It never merges a PR that
 // touches an owner-merge path, never arms auto-merge and never merges into
 // anything but dev. Every GitHub call goes through `gh`.
 //
@@ -67,6 +69,13 @@ const BASE = "dev";
 const PULL_FIELDS =
   "number,title,state,isDraft,baseRefName,headRefOid,mergeStateStatus,labels,body,changedFiles,mergedAt";
 const CHECK_FIELDS = "name,state,bucket,workflow";
+// With a merge queue on dev the merge command enqueues; wait this long for the
+// queue to merge the PR (group build time dominates), then report QUEUED.
+const QUEUE_WAIT_MINUTES = 45;
+const QUEUE_POLL_SECONDS = 30;
+// Right after the command GitHub can lag before it shows the queue entry.
+const QUEUE_GRACE_POLLS = 2;
+const QUEUE_GRACE_SECONDS = 3;
 const GH_TIMEOUT_MS = 60_000;
 const GH_MAX_BUFFER = 64 * 1024 * 1024;
 // GitHub works out a PR's merge state on first request and answers UNKNOWN
@@ -862,7 +871,7 @@ function gateFor(report, gate) {
  * and head are read again immediately before the merge command; any change
  * since the report stops it.
  */
-export function merge(report, gh = defaultGh) {
+export function merge(report, gh = defaultGh, wait = pause) {
   const target = [String(report.number), "--repo", report.repo];
   let now;
   try {
@@ -893,29 +902,86 @@ export function merge(report, gh = defaultGh) {
       exitCode: EXIT.MERGE_UNCONFIRMED,
       line: `MERGE FAILED: ${firstLine(result.stderr) || "gh pr merge exited non-zero"}`,
     };
-  let after;
+  return confirmMerged(report, gh, wait);
+}
+
+/** True when GitHub says the PR waits in the merge queue (or has auto-merge armed by it). */
+function inMergeQueue(gh, report) {
+  const [owner, name] = report.repo.split("/");
+  const result = gh([
+    "api",
+    "graphql",
+    "-f",
+    "query=query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){isInMergeQueue autoMergeRequest{enabledAt}}}}",
+    "-F",
+    `o=${owner}`,
+    "-F",
+    `n=${name}`,
+    "-F",
+    `p=${report.number}`,
+  ]);
+  if (result.status !== 0) return false;
   try {
-    after = ghJson(
-      gh,
-      ["pr", "view", ...target, "--json", "state,mergedAt"],
-      "gh pr view"
-    );
-  } catch (error) {
-    return {
-      exitCode: EXIT.MERGE_UNCONFIRMED,
-      line: `NOT CONFIRMED: ${clean(error.message)}; check the PR by hand`,
-    };
+    const pull = JSON.parse(result.stdout)?.data?.repository?.pullRequest;
+    return Boolean(pull?.isInMergeQueue || pull?.autoMergeRequest);
+  } catch {
+    return false;
   }
-  return after.state === "MERGED"
-    ? { exitCode: EXIT.READY, line: `MERGED ${clean(after.mergedAt)}` }
-    : {
+}
+
+/**
+ * Confirms the merge from GitHub. Where dev has a merge queue the command only
+ * enqueues the PR: the PR stays OPEN while the queue tests it together with
+ * the PRs ahead of it, so wait (bounded) for MERGED, and report QUEUED when
+ * the wait ends with the PR still queued.
+ */
+function confirmMerged(report, gh, wait) {
+  const target = [String(report.number), "--repo", report.repo];
+  const maxPolls = Math.ceil((QUEUE_WAIT_MINUTES * 60) / QUEUE_POLL_SECONDS);
+  let sawQueue = false;
+  let missing = 0;
+  for (let poll = 0; poll <= maxPolls; poll++) {
+    let after;
+    try {
+      after = ghJson(
+        gh,
+        ["pr", "view", ...target, "--json", "state,mergedAt"],
+        "gh pr view"
+      );
+    } catch (error) {
+      return {
+        exitCode: EXIT.MERGE_UNCONFIRMED,
+        line: `NOT CONFIRMED: ${clean(error.message)}; check the PR by hand`,
+      };
+    }
+    if (after.state === "MERGED")
+      return { exitCode: EXIT.READY, line: `MERGED ${clean(after.mergedAt)}` };
+    if (after.state !== "OPEN")
+      return {
         exitCode: EXIT.MERGE_UNCONFIRMED,
         line: `NOT MERGED: the PR state is ${clean(after.state)} after the merge command`,
       };
+    if (inMergeQueue(gh, report)) {
+      sawQueue = true;
+      missing = 0;
+    } else if (++missing > QUEUE_GRACE_POLLS)
+      return {
+        exitCode: EXIT.MERGE_UNCONFIRMED,
+        line: sawQueue
+          ? "NOT MERGED: the PR left the merge queue without merging (the queued checks failed or it was removed); read the queue run, fix, run land again"
+          : "NOT MERGED: the PR state is OPEN after the merge command",
+      };
+    if (poll < maxPolls)
+      wait((sawQueue ? QUEUE_POLL_SECONDS : QUEUE_GRACE_SECONDS) * 1000);
+  }
+  return {
+    exitCode: EXIT.WAIT,
+    line: `QUEUED: the PR is still in the merge queue after ${QUEUE_WAIT_MINUTES} min; the queue merges it when its checks pass, check again with land.mjs ${report.number}`,
+  };
 }
 
 /** What --merge does: only a READY PR whose review gate passed is merged. */
-function mergeOutcome(report, gateResult, gh) {
+function mergeOutcome(report, gateResult, gh, wait) {
   if (report.verdictKind !== "READY")
     return {
       exitCode: report.exitCode,
@@ -926,7 +992,7 @@ function mergeOutcome(report, gateResult, gh) {
       exitCode: gateResult.exitCode,
       line: "REFUSED: the review gate did not pass and no documented exception covers it; fix what it names, or the merge needs a person; nothing was changed",
     };
-  return merge(report, gh);
+  return merge(report, gh, wait);
 }
 
 export function run(
@@ -950,7 +1016,7 @@ export function run(
     options.gate || (options.merge && ready)
       ? gateFor(report, gate)
       : GATE_NOT_RUN;
-  const outcome = options.merge ? mergeOutcome(report, gateResult, gh) : null;
+  const outcome = options.merge ? mergeOutcome(report, gateResult, gh, wait) : null;
   // Tidy the merged PR's local worktree; a failure here never changes the exit.
   let cleanupLine = null;
   if (outcome?.line.startsWith("MERGED ")) {
