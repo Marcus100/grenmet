@@ -468,7 +468,7 @@ async def _send_enrolment_code(*, email: str, code: str) -> None:
             await run_send(
                 send_email,
                 email_to=email,
-                subject=f"Your two-step verification code: {code}",
+                subject=f"{code} is your two-step verification code",
                 html_content=(
                     "<p>Use this code to finish turning on two-step verification</p>"
                     f'<p style="font-size:28px;font-weight:700;letter-spacing:4px">{code}</p>'
