@@ -121,9 +121,10 @@ bumps the patch number (`v1.18.1`).
 
 Open issues are the Product Backlog. Milestones are sprints only. Refinement
 puts each open issue in one class, shown by its label (first full refinement:
-9 December 2026, all 401 open issues). Who may apply `ready-for-agent`, and
-what else the factory needs (one allowed `area:` label, no `agent-claimed`, a
-trusted labeler), is in [triage-labels.md](agents/triage-labels.md).
+9 December 2026, all 401 open issues, applied with the owner's approval). Who
+may apply `ready-for-agent` (a trusted labeler, one allowed `area:` label) is
+in [triage-labels.md](agents/triage-labels.md); what else the factory checks
+(no `agent-claimed`, no open task pull request) is in the `factory-run` skill.
 
 | Class | Label | Meaning | Who picks it |
 | --- | --- | --- | --- |
@@ -132,7 +133,7 @@ trusted labeler), is in [triage-labels.md](agents/triage-labels.md).
 | Needs the owner | `ready-for-human` | A decision, credential, console action, money or client conversation, or work an agent could not finish; a comment names it | The owner |
 | Epic | `tracking` | A parent whose work is in its sub-issues | Nobody builds it directly |
 | Idea | `idea` | A possibility with no near-term commitment; no milestone | Nobody until refinement promotes it |
-| Not yet triaged | `needs-triage`, `needs-info` | New from an outsider, or waiting on its reporter | Refinement or the owner |
+| Not yet triaged | `needs-triage`, `needs-info` | New from an outsider, or waiting on its reporter | The owner only |
 
 ### Definition of Ready
 
@@ -160,7 +161,10 @@ guessing:
   `docs/exec-plans/` and an epic with sub-issues, so agents read the plan
   for context.
 - Thursday refinement promotes `needs-shaping` and `idea` items to ready, and
-  closes what is done (with evidence), duplicated or obsolete.
+  closes what is done (with evidence), duplicated or obsolete. Agents may
+  propose classes, but the owner approves the promotions to `ready-for-agent`,
+  and an issue opened by an outsider is promoted by the owner alone, never by
+  an agent (triage-labels.md, "Who may apply `ready-for-agent`").
 
 ## Definition of Done
 

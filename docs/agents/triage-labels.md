@@ -31,7 +31,7 @@ returns anything below `write` (`none`, `read` or `triage`). Bot pull requests (
 | ---------------------------------------- | ------------------------------------------------------------------------ |
 | `needs-shaping`                          | Wanted, but not yet meeting the Definition of Ready (`docs/scrum.md`); a comment lists what is missing; agents do not pick it |
 | `idea`                                   | A possibility with no near-term commitment and no milestone; agents do not pick it |
-| `tracking`                               | An epic: its work is in its sub-issues                                   |
+| `tracking`                               | A tracker (epic) that groups other issues as sub-issues; nothing to build or decide on it directly |
 | `friction`                               | Something an agent worked around; filed by the `file-friction` skill     |
 | `agent-claimed`                          | An agent is working on it now; others skip it (see `routines.md`)        |
 | `risk:low`, `risk:standard`, `risk:high` | PR risk tier from `scripts/guardrails/risk-tier.mjs`, set by the Labeler workflow on every PR push (never by hand); high needs a clean `security-reviewer` pass (cross-family review is advisory); an enforcement-file PR goes to the owner to merge |
