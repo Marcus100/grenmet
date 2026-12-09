@@ -672,7 +672,12 @@ async def test_only_scope_managers_hand_out_or_revoke_grants(
             json={"email": "sup@gaa.example.com", "buildingIds": [999]},
         )
     grant_id = created.json()[0]["id"]
-    async with api(*MANAGER[:-1]) as client:
+    async with api(
+        "janitorial.view",
+        "janitorial.catalogue.manage",
+        "janitorial.staff.manage",
+        "janitorial.shifts.manage",
+    ) as client:
         revoke = await client.post(f"{BASE}/grants/{grant_id}/revoke")
     assert revoke.status_code == 403
     assert unknown_email.status_code == 404

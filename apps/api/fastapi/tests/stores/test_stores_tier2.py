@@ -227,7 +227,11 @@ async def test_requisitions_never_cross_organisations(
         headers=auth(outsider_requester),
         json={"lines": [{"item_id": item_id, "quantity": 1}]},
     )
-    assert foreign_line.status_code in (404, 422)
+    assert foreign_line.status_code == 422
+    mine = await async_client.get(
+        f"{API}/requisitions", headers=auth(outsider_requester)
+    )
+    assert mine.json()["count"] == 0
 
     still = await async_client.get(url, headers=auth(requester))
     assert still.json()["status"] == "SUBMITTED"
@@ -290,8 +294,10 @@ async def test_only_the_requester_can_cancel_or_submit(
     created = await submit(async_client, requester, item_id)
     url = f"{API}/requisitions/{created['id']}"
 
+    visible = await async_client.get(url, headers=auth(approver))
+    assert visible.status_code == 200
     cancel = await async_client.post(f"{url}/cancel", headers=auth(approver))
-    assert cancel.status_code in (403, 404)
+    assert cancel.status_code == 403
     unchanged = await async_client.get(url, headers=auth(requester))
     assert unchanged.json()["status"] == "SUBMITTED"
 
@@ -334,7 +340,8 @@ async def test_delivery_refusals_change_neither_stock_nor_status(
         headers=auth(gaa_keeper),
         json=deliver_body(location_id, line_id, 1),
     )
-    assert early.status_code in (403, 404, 409)
+    assert early.status_code == 409
+    assert "approved" in early.json()["detail"]
     await async_client.post(f"{url}/approve", headers=auth(approver), json={})
 
     body = deliver_body(location_id, line_id, 1)

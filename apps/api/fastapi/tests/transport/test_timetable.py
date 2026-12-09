@@ -499,14 +499,13 @@ async def test_reading_a_version_needs_view_but_the_current_one_is_open(
 async def test_a_published_or_discarded_version_cannot_be_changed_again(
     api: Callable[..., httpx.AsyncClient],
 ) -> None:
-    today = service.today().isoformat()
     async with api(*MANAGER) as client:
         published_id = (
             await client.post(f"{BASE}/timetable/versions", json={"label": "Live"})
         ).json()["version"]["id"]
         await client.post(
             f"{BASE}/timetable/versions/{published_id}/publish",
-            json={"effectiveDate": today},
+            json={"effectiveDate": service.today().isoformat()},
         )
         discarded_id = (
             await client.post(f"{BASE}/timetable/versions", json={"label": "Dropped"})
@@ -518,7 +517,10 @@ async def test_a_published_or_discarded_version_cannot_be_changed_again(
             refused = [
                 await client.put(base, json={"label": "Edit"}),
                 await client.post(f"{base}/discard"),
-                await client.post(f"{base}/publish", json={"effectiveDate": today}),
+                await client.post(
+                    f"{base}/publish",
+                    json={"effectiveDate": service.today().isoformat()},
+                ),
                 await client.post(f"{base}/trips", json=_trip()),
             ]
             assert [r.status_code for r in refused] == [409] * 4, version_id
@@ -545,7 +547,6 @@ async def test_allowed_actions_follow_the_version_state(
 async def test_a_draft_with_no_trips_cannot_be_published_but_warnings_do_not_block(
     api: Callable[..., httpx.AsyncClient],
 ) -> None:
-    today = service.today().isoformat()
     async with api(*MANAGER) as client:
         draft = (
             await client.post(f"{BASE}/timetable/versions", json={"label": "Empty"})
@@ -563,7 +564,7 @@ async def test_a_draft_with_no_trips_cannot_be_published_but_warnings_do_not_blo
         }
         blocked = await client.post(
             f"{BASE}/timetable/versions/{draft_id}/publish",
-            json={"effectiveDate": today},
+            json={"effectiveDate": service.today().isoformat()},
         )
         assert blocked.status_code == 422
 
@@ -578,7 +579,7 @@ async def test_a_draft_with_no_trips_cannot_be_published_but_warnings_do_not_blo
         assert {i["severity"] for i in issues} == {"warning"}
         published = await client.post(
             f"{BASE}/timetable/versions/{draft_id}/publish",
-            json={"effectiveDate": today},
+            json={"effectiveDate": service.today().isoformat()},
         )
     assert published.status_code == 200
 
