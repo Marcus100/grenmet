@@ -1050,6 +1050,9 @@ async def handoff_redeem(
         app,
         mfa_verified_at=source.mfa_verified_at,
         mfa_source_session=source,
+        # The mailbox proof moves with the sign-in, unchanged, so it still counts from
+        # the code and ends with its window (#3078: the account app adds a password).
+        email_code_verified_at=source.email_code_verified_at,
         signed_in_at=original_sign_in,
     )
 
