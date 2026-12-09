@@ -11,8 +11,10 @@ from src.audit.models import SetupAudit
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import create_access_token
 from src.hr.models import Grade
-from src.notifications.models import OutboundEmail
+from src.notifications import service as notification_service
+from src.notifications.models import OutboundEmail, SuppressionReason
 from src.staff.models import EmploymentRecord
+from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,
     make_department,
@@ -98,6 +100,7 @@ async def test_links_an_existing_account_and_approves_a_pending_one(
     admin = await _admin(db_async, *ALL_KEYS)
     pending = await make_user(db_async)
     pending.registration_pending = True
+    pending.staff_access_requested_at = utc_now()
     db_async.add(pending)
     await db_async.commit()
 
@@ -276,3 +279,102 @@ async def test_refuses_a_superuser_account(
     )
 
     assert response.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_org_admin_cannot_claim_an_account_that_did_not_ask(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    admin = await _admin(db_async, *ALL_KEYS)
+    victim = await make_user(db_async)
+
+    response = await async_client.post(
+        URL, json=_body(victim.email), headers=_headers(admin)
+    )
+
+    assert response.status_code == 409
+    assert "request staff access" in response.text
+    assert (
+        await db_async.scalar(
+            select(func.count())
+            .select_from(EmploymentRecord)
+            .where(EmploymentRecord.user_id == victim.id)
+        )
+        == 0
+    )
+    assert await _emails(db_async, victim.email) == 0
+
+
+@pytest.mark.asyncio
+async def test_superuser_may_place_an_account_without_a_request(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    person = await make_user(db_async)
+
+    response = await async_client.post(
+        URL, json=_body(person.email), headers=_headers(superuser)
+    )
+
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.asyncio
+async def test_refuses_a_suppressed_address_for_a_new_account(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    admin = await _admin(db_async, *ALL_KEYS)
+    await notification_service.suppress_email(
+        session=db_async,
+        email="gone@example.com",
+        reason=SuppressionReason.HARD_BOUNCE,
+        source_event_id=None,
+    )
+    await db_async.commit()
+
+    response = await async_client.post(
+        URL, json=_body("gone@example.com"), headers=_headers(admin)
+    )
+
+    assert response.status_code == 409
+    assert (
+        await db_async.scalar(
+            select(func.count())
+            .select_from(User)
+            .where(User.email == "gone@example.com")
+        )
+        == 0
+    )
+
+
+@pytest.mark.asyncio
+async def test_unknown_and_foreign_departments_answer_alike(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    from src.hr.models import Organisation
+
+    await _seed(db_async)
+    if not await db_async.get(Organisation, "add_staff_foreign"):
+        db_async.add(Organisation(id="add_staff_foreign", code="asf", name="Foreign"))
+        await db_async.flush()
+    await make_department(
+        db_async, "dept_add_staff_foreign", organisation_id="add_staff_foreign"
+    )
+    admin = await _admin(db_async, *ALL_KEYS)
+
+    foreign = await async_client.post(
+        URL,
+        json={**_body("a@example.com"), "department_id": "dept_add_staff_foreign"},
+        headers=_headers(admin),
+    )
+    missing = await async_client.post(
+        URL,
+        json={**_body("b@example.com"), "department_id": "no_such_dept"},
+        headers=_headers(admin),
+    )
+
+    assert foreign.status_code == missing.status_code == 404
+    assert foreign.json() == missing.json()

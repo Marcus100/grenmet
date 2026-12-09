@@ -223,6 +223,13 @@ async def _create_member(
 ) -> User:
     """A self-service account: no staff approval, no password until set."""
     placeholders.require_usable_identity(email=email, username=None)
+    from src.auth import modern_service
+    from src.notifications import service as notifications
+
+    if await notifications.is_suppressed(
+        session=session, email=email
+    ) or await modern_service._address_is_erased(session, email):
+        raise AppException("This address cannot be used for a new account", 409)
     user = User(
         email=email,
         username=await _unique_username(session, email),

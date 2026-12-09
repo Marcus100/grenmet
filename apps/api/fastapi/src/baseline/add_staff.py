@@ -18,12 +18,16 @@ from src.audit.service import set_actor
 from src.auth import account_notices, app_service, assignments
 from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
-from src.auth.organisation_scope import department_for, require_organisation_permission
+from src.auth.organisation_scope import (
+    DEPARTMENT_NOT_FOUND,
+    require_organisation_permission,
+)
 from src.auth.policy import STAFF_ROLE, require_permission
 from src.auth.schemas import UserRoleAssignmentCreate
 from src.baseline import service
 from src.baseline.schemas import StaffAddInput, StaffAddResult, StaffInput
-from src.exceptions import AppException
+from src.exceptions import AppException, NotFoundError
+from src.staff.models import Department
 from src.staff.service import employment_for
 
 #: The permission of each old step. Reused, never added to: employment write
@@ -55,7 +59,7 @@ async def _roles(session: AsyncSession, role_ids: list[uuid.UUID]) -> list[Role]
 
 
 async def _find_or_create(
-    session: AsyncSession, body: StaffAddInput
+    session: AsyncSession, actor: User, body: StaffAddInput
 ) -> tuple[User, bool]:
     email = str(body.email).strip().lower()
     user = (
@@ -75,13 +79,32 @@ async def _find_or_create(
             "This account cannot be added as staff here: it is a platform or inactive account",
             409,
         )
+    if (
+        not actor.is_superuser
+        and user.staff_access_requested_at is None
+        and await service.staff_organisation_id(session, user.id) is None
+    ):
+        # Another organisation's administrator must not pull an ordinary
+        # Barrels account into their organisation by email.
+        raise AppException(
+            "This person already has a Barrels account. Ask them to request "
+            "staff access, then approve them here.",
+            409,
+        )
     return user, False
 
 
 async def add_staff(
     session: AsyncSession, actor: User, body: StaffAddInput
 ) -> StaffAddResult:
-    department = await department_for(session, body.department_id)
+    department = await session.get(Department, body.department_id)
+    # A missing department and one in another organisation answer the same.
+    if department is None or (
+        not actor.is_superuser
+        and department.organisation_id
+        not in await service.setup_organisation_ids(session, actor)
+    ):
+        raise NotFoundError(DEPARTMENT_NOT_FOUND)
     organisation_id = department.organisation_id
     if body.organisation_id is not None and body.organisation_id != organisation_id:
         raise AppException("Department is outside the selected organisation", 400)
@@ -112,7 +135,7 @@ async def _add(
     department_name: str,
     roles: list[Role],
 ) -> StaffAddResult:
-    user, created = await _find_or_create(session, body)
+    user, created = await _find_or_create(session, actor, body)
     before = await employment_for(session, user.id)
     changed = created or before is None or before.department_id != body.department_id
     await service.save_staff(
