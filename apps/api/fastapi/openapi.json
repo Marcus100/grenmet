@@ -1561,6 +1561,178 @@
         ]
       }
     },
+    "/api/v1/auth/users/me/confirm/code": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Send a code to confirm it's you",
+        "description": "For an account with no password: email a 6-digit code to the account address, to enter on the same page and send to `/me/confirm`. Limited per mailbox like sign-in codes.",
+        "operationId": "authSendConfirmIdentityCode",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The account has a password: confirm with it instead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A code was sent recently or too many were requested",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/users/me/confirm": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Confirm it's you before a sensitive action",
+        "description": "Prove it is the account owner without signing in again: the password, or the emailed `email_code` when the account has none, plus an authenticator `code` when two-step is on (recovery codes are not accepted). This session then counts as confirmed for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), which `DELETE /auth/users/me` accepts in place of a recent sign-in. Other sessions are not changed and this one stays signed in.",
+        "operationId": "authConfirmIdentityMe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIdentity"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityConfirmed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A proof is missing, wrong or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authconfirmidentityme"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/users/me/password": {
       "post": {
         "tags": [
@@ -115804,6 +115976,51 @@
         "title": "CommerceMyOrganisation",
         "description": "An organisation the caller belongs to and may use commerce in (the picker)."
       },
+      "ConfirmIdentity": {
+        "properties": {
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "email_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Code"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10,
+                "minLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "title": "ConfirmIdentity",
+        "description": "The proof this account needs: its password, or the ``email_code`` mailed to it\nwhen it has none, and ``code`` (an authenticator code) when two-step is on."
+      },
       "ConnectFeePublic": {
         "properties": {
           "organisation_id": {
@@ -122972,6 +123189,21 @@
         ],
         "title": "IbfSuggestion",
         "description": "The colour and starting wording for one likelihood and impact."
+      },
+      "IdentityConfirmed": {
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expires_at"
+        ],
+        "title": "IdentityConfirmed",
+        "description": "This session is confirmed until ``expires_at``."
       },
       "ImageInput": {
         "properties": {

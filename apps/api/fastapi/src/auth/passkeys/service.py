@@ -303,7 +303,9 @@ async def _require_fresh_proof(
     """A sign-in from the last 10 minutes (403 ``recent_sign_in_required``), and where
     two-step is required and the account already has a second factor, a session that
     already passed two-step: a fresh code or Google sign-in alone is refused."""
-    await require_recent_sign_in(session, user, token)
+    # The "confirm it's you" stamp does not count here: it may rest on a password or
+    # emailed code alone, and the mailbox must not be enough to change passkeys.
+    await require_recent_sign_in(session, user, token, accept_confirmation=False)
     login_session = await _login_session(session, user, token)
     if login_session is None:
         raise _coded("Sign in again.", "recent_sign_in_required")

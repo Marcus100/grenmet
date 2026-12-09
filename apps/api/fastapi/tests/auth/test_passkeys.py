@@ -1064,3 +1064,28 @@ async def test_a_nickname_with_a_null_character_is_a_validation_error(
         },
     )
     assert refused.status_code == 422
+
+
+async def test_a_confirm_stamp_does_not_open_passkey_changes(
+    async_client, db_async: AsyncSession, notices
+) -> None:
+    """A staff member whose only second factor is a passkey can "confirm it's you"
+    with an emailed code alone. That stamp lets them delete the account, but must not
+    let the mailbox add or remove a passkey (ADR-0082 decision 7)."""
+    person = await pilot_person(db_async)
+    made = await add_passkey(async_client, person, authenticator())
+    passkey_id = made.json()["passkey"]["id"]
+    notices.clear()
+    person.row.signed_in_at = utc_now() - timedelta(minutes=11)
+    person.row.step_up_verified_at = utc_now()
+    db_async.add(person.row)
+    await db_async.commit()
+
+    added = await async_client.post(f"{BASE}/register/options", headers=person.headers)
+    assert added.status_code == 403
+    assert added.json()["code"] == "recent_sign_in_required"
+    removed = await async_client.delete(f"{BASE}/{passkey_id}", headers=person.headers)
+    assert removed.status_code == 403
+    assert removed.json()["code"] == "recent_sign_in_required"
+    assert notices == []
+    assert len((await async_client.get(BASE, headers=person.headers)).json()) == 1
