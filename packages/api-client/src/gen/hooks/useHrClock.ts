@@ -15,6 +15,7 @@ import type {
   HrClockOptions,
   HrClockStatus200,
   HrClockStatus400,
+  HrClockStatus401,
   HrClockStatus403,
   HrClockStatus404,
   HrClockStatus409,
@@ -34,6 +35,7 @@ export function hrClockMutationOptions<TContext = unknown>(
     HrClockStatus200,
     ResponseErrorConfig<
       | HrClockStatus400
+      | HrClockStatus401
       | HrClockStatus403
       | HrClockStatus404
       | HrClockStatus409
@@ -60,6 +62,7 @@ export function useHrClock<TContext>(
       HrClockStatus200,
       ResponseErrorConfig<
         | HrClockStatus400
+        | HrClockStatus401
         | HrClockStatus403
         | HrClockStatus404
         | HrClockStatus409
@@ -81,6 +84,7 @@ export function useHrClock<TContext>(
     HrClockStatus200,
     ResponseErrorConfig<
       | HrClockStatus400
+      | HrClockStatus401
       | HrClockStatus403
       | HrClockStatus404
       | HrClockStatus409
@@ -94,6 +98,7 @@ export function useHrClock<TContext>(
     HrClockStatus200,
     ResponseErrorConfig<
       | HrClockStatus400
+      | HrClockStatus401
       | HrClockStatus403
       | HrClockStatus404
       | HrClockStatus409
@@ -112,6 +117,7 @@ export function useHrClock<TContext>(
     HrClockStatus200,
     ResponseErrorConfig<
       | HrClockStatus400
+      | HrClockStatus401
       | HrClockStatus403
       | HrClockStatus404
       | HrClockStatus409

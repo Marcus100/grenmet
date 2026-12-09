@@ -1,6 +1,6 @@
 # CI base images (GHCR mirror)
 
-**Status:** Mirror workflow and script in place; rollout in progress ([#816](https://github.com/Marcus100/grenmet/issues/816))  
+**Status:** Mirror workflow and script in place; rollout in progress ([#816](https://github.com/barrels-grenada/grenmet/issues/816))  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-04
 
@@ -42,10 +42,10 @@ Dockerfiles, compose files, workflows          scripts/ci/base-images.mjs
 - **Docker Hub pulls.** Docker Hub counts every manifest `GET` against the account's
   pull limit, and a multi-platform image costs one per platform. The copy step reads a
   floating tag's digest with `HEAD` (free) and skips images the mirror already holds,
-  so a run with no upstream change pulls nothing ([#2019](https://github.com/Marcus100/grenmet/issues/2019)).
+  so a run with no upstream change pulls nothing ([#2019](https://github.com/barrels-grenada/grenmet/issues/2019)).
   Pinned digests are copied before floating tags; a failed copy is retried up to three
   times with backoff, and after a `429` the run stops calling Docker Hub and lists what
-  it did not mirror ([#2509](https://github.com/Marcus100/grenmet/issues/2509)).
+  it did not mirror ([#2509](https://github.com/barrels-grenada/grenmet/issues/2509)).
   `scripts/ci/mirror-base-images.test.mjs` runs the step against a fake registry.
 - **Registry login.** The mirror is public, so builds and service containers pull it
   anonymously and need no credentials. Do not add Docker Hub `credentials:` to a

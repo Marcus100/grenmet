@@ -12,6 +12,10 @@ export const hrListRuleProfilesPathDepartmentIdSchema = z.string();
 
 export const hrListRuleProfilesStatus200Schema = rosterRuleProfilesPublicSchema;
 
+export const hrListRuleProfilesStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrListRuleProfilesStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -25,6 +29,7 @@ export const hrListRuleProfilesResponseSchema =
   hrListRuleProfilesStatus200Schema;
 
 export const hrListRuleProfilesErrorSchema = z.union([
+  hrListRuleProfilesStatus401Schema,
   hrListRuleProfilesStatus403Schema,
   hrListRuleProfilesStatus422Schema,
 ]);

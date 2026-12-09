@@ -25,17 +25,25 @@ export const initialForgotPasswordState: ForgotPasswordState = {
 
 export interface ResetPasswordState {
   error: string | null;
+  // "mfa": the account has two-step verification, so the authenticator code is asked
+  // for before anything changes.
+  next: "mfa" | null;
+  // Set only when the password was saved but no session was opened.
   success: boolean;
 }
 
 export const initialResetPasswordState: ResetPasswordState = {
   error: null,
+  next: null,
   success: false,
 };
 
 export interface EmailCodeState {
   email: string;
   error: string | null;
+  // Set when the API asked for the "not a robot" check (Turnstile, #3086): the
+  // form then shows the widget, and keeps it for the next request.
+  needsCheck?: boolean;
   // Set when a code was just sent: seconds before a new one may be asked for.
   resendAfterSeconds?: number;
   // "email": ask for an address; "code": the 6-digit code was sent;

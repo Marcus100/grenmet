@@ -15,6 +15,8 @@ import type {
   AuthReplaceRecoveryCodesOptions,
   AuthReplaceRecoveryCodesStatus200,
   AuthReplaceRecoveryCodesStatus400,
+  AuthReplaceRecoveryCodesStatus401,
+  AuthReplaceRecoveryCodesStatus403,
   AuthReplaceRecoveryCodesStatus422,
   AuthReplaceRecoveryCodesStatus429,
 } from "../models/AuthReplaceRecoveryCodes.js";
@@ -32,6 +34,8 @@ export function authReplaceRecoveryCodesMutationOptions<TContext = unknown>(
     AuthReplaceRecoveryCodesStatus200,
     ResponseErrorConfig<
       | AuthReplaceRecoveryCodesStatus400
+      | AuthReplaceRecoveryCodesStatus401
+      | AuthReplaceRecoveryCodesStatus403
       | AuthReplaceRecoveryCodesStatus422
       | AuthReplaceRecoveryCodesStatus429
     >,
@@ -60,6 +64,8 @@ export function useAuthReplaceRecoveryCodes<TContext>(
       AuthReplaceRecoveryCodesStatus200,
       ResponseErrorConfig<
         | AuthReplaceRecoveryCodesStatus400
+        | AuthReplaceRecoveryCodesStatus401
+        | AuthReplaceRecoveryCodesStatus403
         | AuthReplaceRecoveryCodesStatus422
         | AuthReplaceRecoveryCodesStatus429
       >,
@@ -82,6 +88,8 @@ export function useAuthReplaceRecoveryCodes<TContext>(
     AuthReplaceRecoveryCodesStatus200,
     ResponseErrorConfig<
       | AuthReplaceRecoveryCodesStatus400
+      | AuthReplaceRecoveryCodesStatus401
+      | AuthReplaceRecoveryCodesStatus403
       | AuthReplaceRecoveryCodesStatus422
       | AuthReplaceRecoveryCodesStatus429
     >,
@@ -93,6 +101,8 @@ export function useAuthReplaceRecoveryCodes<TContext>(
     AuthReplaceRecoveryCodesStatus200,
     ResponseErrorConfig<
       | AuthReplaceRecoveryCodesStatus400
+      | AuthReplaceRecoveryCodesStatus401
+      | AuthReplaceRecoveryCodesStatus403
       | AuthReplaceRecoveryCodesStatus422
       | AuthReplaceRecoveryCodesStatus429
     >,
@@ -109,6 +119,8 @@ export function useAuthReplaceRecoveryCodes<TContext>(
     AuthReplaceRecoveryCodesStatus200,
     ResponseErrorConfig<
       | AuthReplaceRecoveryCodesStatus400
+      | AuthReplaceRecoveryCodesStatus401
+      | AuthReplaceRecoveryCodesStatus403
       | AuthReplaceRecoveryCodesStatus422
       | AuthReplaceRecoveryCodesStatus429
     >,

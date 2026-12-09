@@ -11,8 +11,9 @@
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
-const DEFAULT_REPO = "Marcus100/grenmet";
+const DEFAULT_REPO = GRENMET_REPO;
 const DEFAULT_DAYS = 7;
 const DAY_MS = 86_400_000;
 const CLOSE_WINDOW_MS = 600_000;

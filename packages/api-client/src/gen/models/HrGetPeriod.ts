@@ -22,6 +22,12 @@ export type HrGetPeriodStatus200 = RosterPeriodDetails;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetPeriodStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetPeriodStatus403 = ApiError;
 
 /**
@@ -45,6 +51,7 @@ export type HrGetPeriodOptions = {
 
 export type HrGetPeriodResponses = {
   "200": HrGetPeriodStatus200;
+  "401": HrGetPeriodStatus401;
   "403": HrGetPeriodStatus403;
   "404": HrGetPeriodStatus404;
   "422": HrGetPeriodStatus422;

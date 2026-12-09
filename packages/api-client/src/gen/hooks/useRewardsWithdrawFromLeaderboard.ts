@@ -16,6 +16,7 @@ import type {
   RewardsWithdrawFromLeaderboardStatus204,
   RewardsWithdrawFromLeaderboardStatus401,
   RewardsWithdrawFromLeaderboardStatus403,
+  RewardsWithdrawFromLeaderboardStatus404,
   RewardsWithdrawFromLeaderboardStatus422,
 } from "../models/RewardsWithdrawFromLeaderboard.js";
 
@@ -37,6 +38,7 @@ export function rewardsWithdrawFromLeaderboardMutationOptions<
     ResponseErrorConfig<
       | RewardsWithdrawFromLeaderboardStatus401
       | RewardsWithdrawFromLeaderboardStatus403
+      | RewardsWithdrawFromLeaderboardStatus404
       | RewardsWithdrawFromLeaderboardStatus422
     >,
     RewardsWithdrawFromLeaderboardOptions,
@@ -65,6 +67,7 @@ export function useRewardsWithdrawFromLeaderboard<TContext>(
       ResponseErrorConfig<
         | RewardsWithdrawFromLeaderboardStatus401
         | RewardsWithdrawFromLeaderboardStatus403
+        | RewardsWithdrawFromLeaderboardStatus404
         | RewardsWithdrawFromLeaderboardStatus422
       >,
       RewardsWithdrawFromLeaderboardOptions,
@@ -87,6 +90,7 @@ export function useRewardsWithdrawFromLeaderboard<TContext>(
     ResponseErrorConfig<
       | RewardsWithdrawFromLeaderboardStatus401
       | RewardsWithdrawFromLeaderboardStatus403
+      | RewardsWithdrawFromLeaderboardStatus404
       | RewardsWithdrawFromLeaderboardStatus422
     >,
     RewardsWithdrawFromLeaderboardOptions,
@@ -98,6 +102,7 @@ export function useRewardsWithdrawFromLeaderboard<TContext>(
     ResponseErrorConfig<
       | RewardsWithdrawFromLeaderboardStatus401
       | RewardsWithdrawFromLeaderboardStatus403
+      | RewardsWithdrawFromLeaderboardStatus404
       | RewardsWithdrawFromLeaderboardStatus422
     >,
     RewardsWithdrawFromLeaderboardOptions,
@@ -114,6 +119,7 @@ export function useRewardsWithdrawFromLeaderboard<TContext>(
     ResponseErrorConfig<
       | RewardsWithdrawFromLeaderboardStatus401
       | RewardsWithdrawFromLeaderboardStatus403
+      | RewardsWithdrawFromLeaderboardStatus404
       | RewardsWithdrawFromLeaderboardStatus422
     >,
     RewardsWithdrawFromLeaderboardOptions,

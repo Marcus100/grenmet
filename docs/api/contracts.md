@@ -28,6 +28,8 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 `GET /api/v1/auth/roles` permits scoped managers to list only canonical ordinary roles eligible for delegation. Role definition reads by ID and all definition mutations remain superuser-only. `POST /api/v1/auth/permissions` also needs an admin console (`barrels-admin`) session that stepped up recently (ADR-0070 section 3, #2368); otherwise 403, with `code="step_up_required"` on an admin console session. Role assignment create/update/revoke permits managers to grant `staff` with `SELF` scope to another employee in scope, bounded by canonical permissions and the issuer's active authority. Explicit managerial and special-duty appointments require a superuser.
 
+**Two-step setup in one step (#3084).** `POST /api/v1/auth/users/me/security/2fa/activate` answers `{enabled, recovery_codes}`: a correct code enables two-step and returns eight recovery codes, shown once and stored only as hashes (a wrong code returns none, and counts on the factor lockout as before). A session under ten minutes old on an ordinary account is also marked two-step verified. A privileged account keeps the emailed code unless its session was opened by an emailed code under ten minutes ago (ADR-0059 rules 2 and 4).
+
 **Step-up (ADR-0070 step 2).** `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>"}` on a `barrels-admin` session that already passed two-step sign-in and answers `{step_up_verified_at, expires_at}`. Recovery codes are refused (400 or 422); wrong codes count on the sign-in factor lockout (429 when locked). Each success and failure is audited (`step_up`, `step_up_failed`). For `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10) after that, these superuser actions are allowed; otherwise they answer 403 with body `{"detail": ..., "code": "step_up_required"}`: feature flag create, change and delete; superuser invitation create and revoke; `POST /organisations/admin/api-keys/{id}/revoke`; site create and update that set a Turnstile secret; `POST /payments/admin/payouts`; the platform fee route; WiPay live approval; the access rule (ADR-0070, 2 Dec 2026): `PUT /organisations/{id}/apps/{key}`, `PATCH /organisations/{id}` when it sends `status`, `POST /organisations/{id}/verify` and `/unverify`, the member writes under `/organisations/{id}/admin/members`, the two Printix member-access writes (`PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members`), and organiser approval (`POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}`); also `POST /printix/admin/events` when it sends an `organisation_id`, `POST /printix/admin/events/{id}/pairings` and `POST /printix/admin/events/{id}/organisation`, and, for a superuser, `PATCH /auth/users/{id}` beyond names and titles and `DELETE /auth/users/{id}` (delegated `user.manage` holders are never asked on the user routes; the GMS portal's own session is exempt only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names, and `DELETE` always needs a real step-up). Plain organisation edits (name, slug, kind), organisation create and organiser rejection stay ungated. Role definition writes (`/auth/roles` POST, PATCH, DELETE; `PUT /hr/setup/roles/{id}`) and role assignment create, update and revoke ask only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt until ADR-0070 step 6 (#2274), but only for a `PATCH` with no fields beyond `is_active`, `cms_access` and names; `DELETE` always needs a real step-up on a console session; a superuser on any other app's session or a sid-less token gets 403 `step_up_required`. Clients show a code form, call the step-up route, then repeat the action themselves.
 
 Role assignment responses include `authority_assignment_id` (null for explicit grants) and `is_effective`, which list/get calculate from live authority and expiry. Revoking authority disables its dependent grants immediately. See [department authority](../hr/department-authority.md) for scope and audit rules.
@@ -233,7 +235,8 @@ site key), never a secret. Superusers manage sites through
   of soon ids are kept in step with `packages/ui/src/lib/app-status.ts` by `scripts/guardrails/app-waitlist-parity.test.mjs`.
 
 - `POST /api/v1/subscriptions` (`subscriptionsSubscribe`, **deprecated**; use the site route): double opt-in sign-up
-  for a list key (`signal`, `barrels`, `gms-alerts`, `gms-newsletter`); the reply is identical for every address state.
+  for a list key (`signal`, `barrels`, `gms-alerts`, `gms-newsletter`); the reply is identical for every address state. Notify-me keys (`app-open-*`) are refused
+  with the same 422 as an unknown list; use the app notify route (#3215).
   `GET /subscriptions/confirm` takes a signed `token` and 303-redirects to the list's site.
 - Unsubscribe (additive, ADR-0052): `GET /subscriptions/unsubscribe?token=` (`subscriptionsUnsubscribe`)
   **no longer changes anything**; it 303-redirects to `GET /subscriptions/unsubscribe/confirm?token=`
@@ -655,14 +658,17 @@ outliers moved, with no aliases (operation IDs unchanged unless noted):
 | `/auth/modern/security*` | `/auth/users/me/security*` |
 | `GET /2fa/status`, `POST /2fa/{setup,activate,disable}` | `GET /auth/users/me/security/2fa`, `POST /auth/users/me/security/2fa/{setup,activate,disable}` |
 
-**Breached passwords (#2422).** These routes answer 400 "This password has appeared in a known data breach. Choose a different password." when the new password is listed in a breach: `POST /auth/users` (admin-created account), `PATCH /auth/users/{user_id}` when the body sends `password`, `PATCH /auth/users/me/password`, `POST /auth/password/reset`, `POST /auth/password/setup/confirm` (sign-in setup and activation links), and the email-verification link that sets a password. Each check runs after the token lookup or the current-password check and before the link is spent or any field changes. Not checked: public sign-up (it takes no password), sign-in (`POST /auth/token` and the other login routes), seeding, and random placeholder passwords. The check sends only the first five hex characters of the password's SHA-1 to the Pwned Passwords range API, fails open after 2 seconds, and is on in production only unless `BREACH_CHECK_ENABLED` says otherwise (`docs/env.md`).
+**Reset and sign in (#3085).** `POST /auth/password/reset/sign-in` (public: the single-use reset link is the proof, 5 a minute) takes `{ token, new_password, totp_code?, client_type?, app_name? }`, saves the password like `POST /auth/password/reset` (every session of the account ends) and answers `{ message, session }` with a new session in the shape of `POST /auth/sessions` (`session` is null for an account still waiting to set a password, which password sign-in refuses). An account with two-step verification must send `totp_code`: without a right one the answer is 400 "Two-factor authentication code required or invalid" and nothing changes, the link stays usable. Additive: `POST /auth/password/reset` is unchanged and returns no session.
+
+**Breached passwords (#2422).** These routes answer 400 "This password has appeared in a known data breach. Choose a different password." when the new password is listed in a breach: `POST /auth/users` (admin-created account), `PATCH /auth/users/{user_id}` when the body sends `password`, `PATCH /auth/users/me/password`, `POST /auth/password/reset`, `POST /auth/password/reset/sign-in`, `POST /auth/password/setup/confirm` (sign-in setup and activation links), and the email-verification link that sets a password. Each check runs after the token lookup or the current-password check and before the link is spent or any field changes. Not checked: public sign-up (it takes no password), sign-in (`POST /auth/token` and the other login routes), seeding, and random placeholder passwords. The check sends only the first five hex characters of the password's SHA-1 to the Pwned Passwords range API, fails open after 2 seconds, and is on in production only unless `BREACH_CHECK_ENABLED` says otherwise (`docs/env.md`).
 
 ### App-scoped sign-in (ADR-0016)
 
-**Joining apps (16 October 2026).** Every app with sign-in asks "Join <app>?"
-once: the handoff returns 409 until it is called with `join: true`.
-Self-service apps (Events, weather, mbia, signal, docs, elections) then join
-instantly. GAA Admin (`scope="staff"`): the 409 detail starts "Request access";
+**Joining apps (16 October 2026; amended by #3081, see "Joining a
+self-service app" below).** Self-service apps (Events, weather, mbia, signal,
+docs, elections) no longer ask "Join <app>?": the handoff issues the code and
+the role is granted when the app redeems it. `join: true` still grants at
+once. GAA Admin (`scope="staff"`): the 409 detail starts "Request access";
 `join: true` records `staff_access_requested_at` and returns 403
 `"Your request is waiting for an administrator to approve it."` until an
 administrator approves. CMS cannot be joined (superuser grant). On
@@ -687,7 +693,7 @@ their own host-only cookie. All routes are public and rate-limited:
 | `POST /api/v1/auth/account/apps` | List single sign-on apps with `joined` and `can_leave`; body is the auth.barrels.gd account `session_token` (an app session gets 401) |
 | `POST /api/v1/auth/account/apps/{app}/join` · `/leave` | Join (default role) or leave (remove it and end that app's sessions only) a self sign-up app; `leave` returns `still_has_access` when another role keeps access; staff apps return 403 |
 | `POST /api/v1/auth/apps/{app}/phone/link/start` · `/verify` | Signed-in member links a phone number |
-| `POST /api/v1/auth/apps/{app}/handoff` | Single sign-on (ADR-0017): auth's server swaps the account session plus a `state` for a one-use, 60-second code and the app's `callback_url`. 409 = join required (retry with `join: true`), 403 = no access |
+| `POST /api/v1/auth/apps/{app}/handoff` | Single sign-on (ADR-0017): auth's server swaps the account session plus a `state` for a one-use, 60-second code and the app's `callback_url`. A self-service app gets its code with no join step (the default role is granted at redeem, #3081); a staff app answers 409 "Request access" until `join: true`; 403 = no access |
 | `POST /api/v1/auth/apps/{app}/handoff/redeem` | The app's server swaps `code`, `state` and its `client_secret` for a new session in that app only |
 
 Responses are `SessionLoginResponse`. Access tokens from these sessions carry an
@@ -704,6 +710,19 @@ again." on every bearer route, without waiting for `exp`. Since v1.16.0 (#2187)
 and every bearer verifier refuses another type. Tokens minted before v1.16.0 (no
 `typ`, no `sid`) keep working until they expire, at most 60 minutes, while
 `ACCEPT_UNTYPED_ACCESS_TOKENS` is on (switch-off: #2189).
+Session lifetimes (#2915): privileged sessions (superusers, holders of a privileged
+permission, staff-scope apps, apps with `privileged_members`, CMS) last 12 hours from sign-in
+with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
+are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
+shorten the absolute limit (Shopkeeper and Salesbus: 12 hours), so clients must not assume
+30 days for every app. Refresh never extends the
+absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
+the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
+`session_idle`, and the session is revoked. The code is on the first refusal only: a repeat
+exchange of the revoked session is a plain 401 without it, and an expired bearer JWT fails
+validation (plain 401) before the session check, so clients must not rely on the code being
+present on every refusal. On the access-token exchange and the cookie routes, a request with `X-Background-Request: 1` is
+checked but does not move the idle clock; refresh always rotates the session and counts as activity. Details: `docs/api/app-session-safeguards.md`.
 Single sign-on is available only for apps with a configured client secret
 (`EVENTS_SSO_CLIENT_SECRET`, `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`).
 Only the account session from auth.barrels.gd (a session belonging to no registered
@@ -752,9 +771,11 @@ sends a sign-in code. Its success response changed from 201 UserPublic to 200
 Message (breaking change, #958).
 
 Public sites registered for single sign-on (`weather`, `mbia`, `signal`, `docs`,
-`elections`) have no sign-in routes of their own and `join_prompt=False`: the
-handoff grants their `<key>-member` role (`app.<key>.access`) on first visit
-instead of returning 409. Events keeps the "Join" prompt.
+`elections`) have no sign-in routes of their own. Since #3081 they join like every
+self-service app: the handoff marks the code and grants their `<key>-member` role
+(`app.<key>.access`) at redeem, instead of returning 409 (see "Joining a
+self-service app"). The exception is `account` (`join_prompt=False`), whose role is
+granted at handoff start.
 
 Superuser invitations (ADR-0059 rule 1). `POST /auth/superuser-invitations` (create),
 `GET /auth/superuser-invitations` (open invitations, no tokens) and
@@ -780,6 +801,24 @@ reduced `SessionUserPublic` projection (`id`, `email`, `full_name`, `is_active`,
 `is_superuser`), not the full `UserPublic` profile. `token_type` is the literal
 `"bearer"`; both shapes are generated into the shared client.
 
+### Authentication audit events (#2916)
+
+Each event is one `audit_entry` under the account (`entity_type` `account`, `record_type`
+`account_security`, readable through the audit routes), written by
+`src/auth/audit_events.py`. `changes` carries `security` (the action), `method`
+(`password`, `email_code`, `authenticator`, `logout`, `account`), `outcome` (`ok` or
+`failed`), `app` when an app's sign-in, and `request_id`. Actions (at most 20 characters):
+`password_sign_in`, `sign_in_failed`, `sign_in_locked`, `factor_failed`, `factor_locked`,
+`password_changed`, `password_reset`, `session_revoked`, `sessions_revoked_all`, plus the
+earlier `code_sign_in`, `totp_enabled`, `totp_disabled`, `recovery_code_used`,
+`recovery_replaced`, `step_up` and `step_up_failed`.
+
+- No password, code, token, hash, address or IP is written. A failed sign-in of an address
+  with no account writes nothing.
+- The write runs in a savepoint: a failure is logged (action and user id only) and the
+  sign-in carries on. Failure paths that end in an error commit their own row.
+- No retention job purges `audit_entry` today.
+
 ## Error Shape
 
 The current API uses FastAPI-style JSON errors, not RFC 7807 Problem Details.
@@ -796,6 +835,8 @@ Implemented examples:
 | Rate limit exceeded (SlowAPI) | `{"error": "Rate limit exceeded: ..."}` (429); routes without their own limit share a default of `DEFAULT_RATE_LIMIT_PER_MINUTE` (1000) a minute per client address (answered only when `DEFAULT_RATE_LIMIT_MODE` is `enforce`; `log` by default), never applied to probes, webhooks or internal hooks |
 | Account lockout after failed sign-ins (5 from one client address, or 10 from anywhere, within 15 minutes; unknown emails alike; expires after 15 minutes) | `{"detail": ...}` (429) |
 | Public weather product feed (`/wxproducts/public/*`) | `{"error": "..."}` (400, 404, 503) |
+
+Shared statuses are declared once, not per route (`declare_shared_errors` in `src/openapi_responses.py`, applied when the document is built; #3090): every operation that takes `X-Barrels-Organisation` lists 400 (header missing or blank); every operation with a bearer security requirement lists 401, and 403 for account sign-ins (`OAuth2PasswordBearer`; Events app sessions are not accounts, and a route with its own 403 keeps it). A route's own entry for the same status wins. Events routes take an Events app session and refuse an account token with 401 (ADR-0016).
 
 An `AppException` body may also carry an optional `code` next to `detail`: a stable
 machine-readable reason that clients match on instead of the wording of `detail`
@@ -1323,7 +1364,7 @@ Some older auth endpoints still use `skip` and `limit`. New list endpoints shoul
 | Endpoint | Meaning | Expected response |
 | --- | --- | --- |
 | `GET /api/v1/utils/health-check/` | Liveness | JSON `true` |
-| `GET /api/v1/utils/ready/` | Database and bot check readiness | `{"status":"ready"}` or 503 `{"detail":"Database unreachable"}`, `{"detail":"Database schema is behind this release"}` or `{"detail":"Not ready"}`. "Not ready" means the bot check configuration is incomplete: an enabled Turnstile switch has no `TURNSTILE_SECRET_KEY`, or in production `TURNSTILE_ENABLED` is not true or `TURNSTILE_SECRET_KEY` or `AUTH_TURNSTILE_SECRET_KEY` is unset, or in production either secret is a Cloudflare Turnstile test key (#2635; the emergency switch never waives that). The probe is anonymous, so the answer never names the setting; `scripts/production/render-env.py` names it at deploy time. While production runs with `TURNSTILE_EMERGENCY_OFF` true, the production requirement is waived and the 200 answer is `{"status":"ready","bot_check":"emergency_off"}` (the key is absent otherwise; every value stays a string, so the response schema is unchanged and only the route descriptions in `openapi.json` mention the bot check) |
+| `GET /api/v1/utils/ready/` | Database and bot check readiness | `{"status":"ready"}`, plus `"release":"<commit SHA>"` when the deploy sets `SENTRY_RELEASE` (the staging journeys read it to test the commit staging serves, #3063; a string, so the schema is unchanged), or 503 `{"detail":"Database unreachable"}`, `{"detail":"Database schema is behind this release"}` or `{"detail":"Not ready"}`. "Not ready" means the bot check configuration is incomplete: an enabled Turnstile switch has no `TURNSTILE_SECRET_KEY`, or in production `TURNSTILE_ENABLED` is not true or `TURNSTILE_SECRET_KEY` or `AUTH_TURNSTILE_SECRET_KEY` is unset, or in production either secret is a Cloudflare Turnstile test key (#2635; the emergency switch never waives that). The probe is anonymous, so the answer never names the setting; `scripts/production/render-env.py` names it at deploy time. While production runs with `TURNSTILE_EMERGENCY_OFF` true, the production requirement is waived and the 200 answer is `{"status":"ready","bot_check":"emergency_off"}` (the key is absent otherwise; every value stays a string, so the response schema is unchanged and only the route descriptions in `openapi.json` mention the bot check) |
 
 Readiness returns the 503 as a response, not a raised exception, so expected not-ready probes are not reported to Sentry. Only database (SQLAlchemy and asyncpg, including connect-time errors), I/O, timeout and schema-revision failures map to 503; any other exception stays a reported 500 (including a failure to read the migration heads).
 
@@ -3613,7 +3654,7 @@ Four route zones, all under `/api/v1/ticketing/`.
   `page`, `size` 1 to 100, default 20; each item has time, gate, printed number or null, outcome,
   typed, offline) and `GET /org/events/{id}/scans/export` (`text/csv` stream of every scan,
   oldest first, printed numbers only, cells that start with `=`, `+`, `-` or `@` get a leading
-  apostrophe, also after leading spaces; ends with the line `# end,<rows> rows` (a completeness check: the organiser screen verifies it and saves the file without it); read in batches of 5,000, each on a database session of its own that is closed before the batch is sent, so a slow download holds no connection (#2700); every scan in the log when the download began appears exactly once, and a scan logged meanwhile appears only if it sorts after the last row read; 60 s database timeout a batch and 600 s for the whole download, also when the client has stopped reading, after which the file is cut short with no end line; 413 above 200,000 scans; its own limit of 6 a minute and at most 2 downloads open at once per organiser, a third is 429; when Redis is down the cap is counted per API process instead of lifted).
+  apostrophe, also after leading spaces; ends with the line `# end,<rows> rows` (a completeness check: the organiser screen verifies it and saves the file without it); read in batches of 5,000, each on a database session of its own that is closed before the batch is sent, so a slow download holds no connection (#2700); every scan in the log when the download began appears exactly once, and a scan logged meanwhile appears only if it sorts after the last row read; 60 s database timeout a batch and 600 s for the whole download, also when the client has stopped reading, after which the file is cut short with no end line; 413 above 200,000 scans; its own limit of 6 a minute and at most 2 downloads open at once per organiser, a third is 429; when Redis is down the cap is counted per API process instead of lifted). For events too large to stream within the edge's 100 s and 120 s limits (#3061), `POST /org/events/{id}/scans/exports` (202, `TicketingScanExportPublic`, same key and `exports` bucket) queues a worker job and `GET /org/events/{id}/scans/exports/{export_id}` reports `queued`, `building`, `ready`, `failed` (`failure`: `incomplete`, `storage`, `interrupted`, `unexpected`) or `expired`; `ready` carries `download_url`, a presigned link that works for at most 300 s (a new one each call) to the same CSV the stream returns, byte for byte; the file is deleted an hour after it is built. An export of another organisation, or of another event, is 404; the same event already waiting returns the same export; a third waiting export of one organiser, or a fourth of one organisation, is 429; over 200,000 scans 413; storage not configured 503. Additive: the stream route is unchanged.
   Review fixes: only an organiser (`ticketing.events.manage`) may set `allow_typed_numbers`
   (a gate lead gets 403 with `PrintixTypedNumbersNotAllowed`); an event holds at most 20 active
   gate codes (a 409 when full; a revoked or expired code frees its place); a pairing create
@@ -3825,3 +3866,7 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
 - The holder and person reads write a `people_read` audit row (ids and counts,
   never search text). The organisation picker reads no personal data and is not
   audited.
+
+## Joining a self-service app (#3081)
+
+`POST /auth/apps/{app}/handoff` never answers 409 "Join" for a self-service app: it issues the code and marks it. `handoff_redeem`, after the app proves the `state`, grants the default role (audited `role_auto_grant`); the one exception is `account`, whose role is granted at handoff start. A `/continue` link someone else wrote joins nobody. Opening any self-service app's own sign-in link (for example `/auth/start`) while signed in does join you, with that app's default role only, never more, audited as `role_auto_grant`. Leaving a self-service app lasts only until the next sign-in to it. Explicit `join=true` still grants at once; staff apps still answer 409 "Request access".

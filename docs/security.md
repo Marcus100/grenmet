@@ -40,7 +40,7 @@ This guide records the current Barrels Grenada security posture and the rules th
 - Keep public endpoints documented in `docs/api/contracts.md`.
 - Add rate limiting to new password, login, token, webhook, or public write endpoints.
 - If a webhook has a signing secret available, rejecting unsigned payloads must be the default.
-- Fetch a URL a user, customer or organisation can influence only through `webhooks_out.ssrf.check_url` (or `cap.validation.ensure_public_host`) plus a pinned, no-redirect request (`utils.pinned_post`, `utils.pinned_fetch`; CAP calls the latter through `cap.safe_fetch`); list the module in `tests/test_outbound_http_inventory.py`.
+- Fetch a URL a user, customer or organisation can influence only through `webhooks_out.ssrf.check_url` (or `cap.validation.ensure_public_host`) plus a pinned, no-redirect request (`webhooks_out.pinned_post`, `webhooks_out.pinned_fetch`; CAP calls the latter through `cap.safe_fetch`); list the module in `tests/test_outbound_http_inventory.py`.
 
 ## Authorization Model
 
@@ -424,7 +424,8 @@ Owner decision, 26 Nov 2026: the subject of the emailed sign-in code starts with
 
 - Accepted exposure: the code shows in lock-screen and notification previews. It lasts 10 minutes, works once, and five wrong guesses lock it.
 - The subject is never logged, and this email never goes through the outbox or the delivery log: it is sent straight from memory (`app_service._deliver_code_email`). `send_email` must never log a subject. Test: `tests/auth/test_email_code_send_limit.py`.
-- Email-change and superuser-invitation codes keep generic subjects.
+- Email-change and superuser-invitation codes keep generic subjects (pinned by `tests/auth/test_code_email_subjects.py`).
+- The booking code subject (`{code} is your {business} booking code`) is accepted pending owner confirmation (9 Dec 2026), for the same reason as sign-in: it expires in 10 minutes and works once. Unlike sign-in it is kept in the delivery log for 90 days.
 
 ## Privileged two-step verification
 

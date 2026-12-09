@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthRefreshSession.js";
 
 /**
- * @description Rotate a valid session secret and mint a fresh short-lived access token.
+ * @description Rotate a valid session secret and mint a fresh short-lived access token. A session past its absolute lifetime or idle timeout is revoked and refused with 401.
  * @summary Rotate a persisted session
  * {@link /api/v1/auth/sessions/refresh}
  */

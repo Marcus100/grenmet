@@ -18,6 +18,12 @@ export type TransportUpdateStopStatus200 = TransportStop;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type TransportUpdateStopStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type TransportUpdateStopStatus403 = ApiError;
 
 /**
@@ -55,6 +61,7 @@ export type TransportUpdateStopOptions = {
 
 export type TransportUpdateStopResponses = {
   "200": TransportUpdateStopStatus200;
+  "401": TransportUpdateStopStatus401;
   "403": TransportUpdateStopStatus403;
   "404": TransportUpdateStopStatus404;
   "409": TransportUpdateStopStatus409;

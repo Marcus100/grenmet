@@ -14,6 +14,12 @@ export type AuthCreateOnboardingAccountStatus201 = UserPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthCreateOnboardingAccountStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthCreateOnboardingAccountStatus403 = ApiError;
 
 /**
@@ -39,6 +45,7 @@ export type AuthCreateOnboardingAccountOptions = {
 
 export type AuthCreateOnboardingAccountResponses = {
   "201": AuthCreateOnboardingAccountStatus201;
+  "401": AuthCreateOnboardingAccountStatus401;
   "403": AuthCreateOnboardingAccountStatus403;
   "409": AuthCreateOnboardingAccountStatus409;
   "422": AuthCreateOnboardingAccountStatus422;

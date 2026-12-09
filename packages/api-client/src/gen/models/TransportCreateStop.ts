@@ -14,6 +14,12 @@ export type TransportCreateStopStatus201 = TransportStop;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type TransportCreateStopStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type TransportCreateStopStatus403 = ApiError;
 
 /**
@@ -45,6 +51,7 @@ export type TransportCreateStopOptions = {
 
 export type TransportCreateStopResponses = {
   "201": TransportCreateStopStatus201;
+  "401": TransportCreateStopStatus401;
   "403": TransportCreateStopStatus403;
   "409": TransportCreateStopStatus409;
   "422": TransportCreateStopStatus422;

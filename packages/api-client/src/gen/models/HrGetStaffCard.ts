@@ -13,6 +13,12 @@ export type HrGetStaffCardStatus200 = StaffCard;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetStaffCardStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetStaffCardStatus403 = ApiError;
 
 /**
@@ -42,6 +48,7 @@ export type HrGetStaffCardOptions = {
 
 export type HrGetStaffCardResponses = {
   "200": HrGetStaffCardStatus200;
+  "401": HrGetStaffCardStatus401;
   "403": HrGetStaffCardStatus403;
   "404": HrGetStaffCardStatus404;
   "409": HrGetStaffCardStatus409;

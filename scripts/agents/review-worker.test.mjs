@@ -43,10 +43,11 @@ import {
   writeAdvisoryReviewCache,
   writeBranchSyncConflicts,
 } from "./review-worker.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
-const REPO = { full_name: "Marcus100/grenmet" };
+const REPO = { full_name: GRENMET_REPO };
 const PR = {
   number: 588,
   state: "open",
@@ -636,7 +637,7 @@ test("status publishing passes its serialized payload through the App contract",
       context: status.context,
       description: status.description,
       state: status.state,
-      target_url: "https://github.com/Marcus100/grenmet/pull/588",
+      target_url: `https://github.com/${GRENMET_REPO}/pull/588`,
     });
     assert.throws(
       () =>
@@ -684,7 +685,7 @@ test("PR listing paginates beyond 30 and filters drafts and labels", () => {
   assert.ok(listCall.args.includes("--slurp"));
   assert.ok(
     listCall.args.includes(
-      "repos/Marcus100/grenmet/pulls?state=open&base=dev&per_page=100"
+      `repos/${GRENMET_REPO}/pulls?state=open&base=dev&per_page=100`
     )
   );
 });

@@ -1,3 +1,4 @@
+import "../lib/pin-repo.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +22,7 @@ import {
   waitForDev,
 } from "./land-flow.mjs";
 import { formatRecord, parseRecords } from "./run-record.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const NEEDS_NUMBER = /number is needed/u;
 const TAKES_REASON = /takes a reason/u;
@@ -32,7 +34,7 @@ const SUMMARY =
   /^LAND-SUMMARY pr=7 head=a{40} ci_rounds=0 review_rounds=0 wall=\d+s outcome=merged$/u;
 const MAIN_CHECKOUT = /main checkout/u;
 const NOT_EMPTY = /not empty/u;
-const REPO = "Marcus100/grenmet";
+const REPO = GRENMET_REPO;
 const HEAD = "a".repeat(40);
 const H1 = "1".repeat(40);
 const H2 = "2".repeat(40);

@@ -20,8 +20,7 @@ from src.cap import safe_fetch, validation
 from src.cap import service as cap_service
 from src.cap.exceptions import CapFeedUrlError, CapImportError
 from src.cap.publish import publishers
-from src.utils import pinned_post
-from src.webhooks_out import ssrf
+from src.webhooks_out import pinned_post, ssrf
 
 PUBLIC = "93.184.216.34"
 METADATA_REDIRECT = "http://169.254.169.254/latest/meta-data/"

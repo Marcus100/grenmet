@@ -21,6 +21,12 @@ export type BillingCreateAppSubscriptionCheckoutStatus201 =
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type BillingCreateAppSubscriptionCheckoutStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type BillingCreateAppSubscriptionCheckoutStatus401 = ApiError;
 
 /**
@@ -63,6 +69,7 @@ export type BillingCreateAppSubscriptionCheckoutOptions = {
 
 export type BillingCreateAppSubscriptionCheckoutResponses = {
   "201": BillingCreateAppSubscriptionCheckoutStatus201;
+  "400": BillingCreateAppSubscriptionCheckoutStatus400;
   "401": BillingCreateAppSubscriptionCheckoutStatus401;
   "403": BillingCreateAppSubscriptionCheckoutStatus403;
   "404": BillingCreateAppSubscriptionCheckoutStatus404;

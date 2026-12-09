@@ -14,6 +14,12 @@ export type TransportCreateRouteEntryStatus201 = TransportRoute;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type TransportCreateRouteEntryStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type TransportCreateRouteEntryStatus403 = ApiError;
 
 /**
@@ -45,6 +51,7 @@ export type TransportCreateRouteEntryOptions = {
 
 export type TransportCreateRouteEntryResponses = {
   "201": TransportCreateRouteEntryStatus201;
+  "401": TransportCreateRouteEntryStatus401;
   "403": TransportCreateRouteEntryStatus403;
   "409": TransportCreateRouteEntryStatus409;
   "422": TransportCreateRouteEntryStatus422;

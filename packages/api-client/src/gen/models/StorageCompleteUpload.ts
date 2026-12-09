@@ -29,6 +29,12 @@ export type StorageCompleteUploadStatus200 = StoredFile;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type StorageCompleteUploadStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type StorageCompleteUploadStatus401 = ApiError;
 
 /**
@@ -64,6 +70,7 @@ export type StorageCompleteUploadOptions = {
 
 export type StorageCompleteUploadResponses = {
   "200": StorageCompleteUploadStatus200;
+  "400": StorageCompleteUploadStatus400;
   "401": StorageCompleteUploadStatus401;
   "403": StorageCompleteUploadStatus403;
   "404": StorageCompleteUploadStatus404;
