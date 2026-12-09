@@ -97,6 +97,23 @@ function read(appId: string): InstallState | null {
   }
 }
 
+/** A key outside KEY_PREFIX, so the probe does not wake other tabs' listeners. */
+const PROBE_KEY = "pwa-kit.probe";
+
+/**
+ * Whether this browser keeps a write as well as a read. One that reads but
+ * refuses writes cannot remember a "Not now", so the hint must not show there.
+ */
+function canWrite(): boolean {
+  try {
+    globalThis.localStorage.setItem(PROBE_KEY, "1");
+    globalThis.localStorage.removeItem(PROBE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** False when the browser would not keep it. */
 function save(appId: string, state: InstallState): boolean {
   try {
@@ -233,7 +250,7 @@ export function installHintDue(
   afterVisits?: number
 ): boolean {
   const state = read(appId);
-  if (state === null) {
+  if (state === null || !canWrite()) {
     return false;
   }
   const earned =

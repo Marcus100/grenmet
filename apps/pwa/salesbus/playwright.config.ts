@@ -10,6 +10,8 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 120_000,
   expect: { timeout: 15_000 },
+  // A committed .only must fail the CI run, not skip the other tests.
+  forbidOnly: Boolean(process.env.CI),
   use: { baseURL: "http://localhost:3030", trace: "off" },
   webServer: {
     command: "pnpm dev",

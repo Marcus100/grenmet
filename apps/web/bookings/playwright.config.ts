@@ -18,6 +18,8 @@ export default defineConfig({
   ...(process.env.CI && {
     reporter: [["list"], ["html", { open: "never" }]],
   }),
+  // A committed .only must fail the CI run, not skip the other tests.
+  forbidOnly: Boolean(process.env.CI),
   use: {
     baseURL: "http://localhost:3015",
     // The privacy prompt (#2703) has its own tests. These journeys start with

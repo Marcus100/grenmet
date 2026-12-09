@@ -2,7 +2,8 @@
 
 import pytest
 
-from src.auth import app_service, devices, modern_service
+from src.auth import app_service, devices, modern, modern_service
+from src.auth.code_risk import CodeRequestRisk
 from src.auth.lockout import LoginLockout
 from src.auth.routers import login, users
 
@@ -34,6 +35,9 @@ def no_shared_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
 
     for name in ("email_code_send_limit", "email_code_cooldown", "email_code_ip_limit"):
         monkeypatch.setattr(app_service, name, disabled())
+    # No Redis: the sign-in check is always required, so these tests never share
+    # the live counters. A test of the risk rule patches in a fake Redis.
+    monkeypatch.setattr(modern, "code_request_risk", CodeRequestRisk(redis_url=None))
     for name in (
         "password_setup_send_limit",
         "password_setup_ip_limit",

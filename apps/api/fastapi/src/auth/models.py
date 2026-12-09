@@ -258,7 +258,8 @@ class Session(Base):
     )
     # When an emailed code opened this session (ADR-0059 rule 2). Naive UTC like
     # expires_at and revoked_at (src.utils.datetime.utc_now). Set only by the
-    # email-code sign-in paths; password, Google and rotated sessions leave it empty.
+    # email-code sign-in paths and copied unchanged to the app session a handoff opens;
+    # password, Google and rotated sessions leave it empty.
     email_code_verified_at: Mapped[datetime | None] = mapped_column(nullable=True)
     # The original sign-in, carried through every refresh (ADR-0061). Naive UTC. NULL
     # on rows from before the column; code falls back to created_at for those.

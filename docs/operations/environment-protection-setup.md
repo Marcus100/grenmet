@@ -1,6 +1,6 @@
 # GitHub environment protection: setup checklist (#970)
 
-**Status:** Partly applied. Checked through the GitHub API on 16 Nov 2026: `production` accepts only `v*` tags and has a required reviewer; `staging` accepts only the `staging` branch; `build` is limited; `staging-promotion`, `staging-monitoring` and `production-monitoring` exist. `production-backup` and the three new environments have no branch limit yet  
+**Status:** Partly applied. Checked through the GitHub API on 16 Nov 2026: `production` accepts only `v*` tags and has a required reviewer; `staging` accepts only the `staging` branch; `build` is limited; `staging-promotion`, `staging-monitoring` and `production-monitoring` exist. All of them have a branch limit as of 8 Dec 2026 except `production-backup` and `staging-backup`, which still have none  
 **Owner:** Barrels Grenada engineering (the clicks are the repository owner's)  
 **Last updated:** 2026-11-16
 

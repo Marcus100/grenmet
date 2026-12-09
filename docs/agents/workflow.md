@@ -259,7 +259,7 @@ prints. It reads GitHub over REST only and changes nothing. Exit 1 lists each
 FAIL, or WAIT while CI or CodeRabbit is still running (wait, do not fix);
 exit 3 (`OWNER-MERGE`) means enforcement files changed, so stop and hand the PR
 to the owner (the script still reports agent-rules files as exit 3 until it is
-updated: for those, check CI and the `Security review` line yourself and merge); exit 2 means bad arguments or a gate that could
+updated: for those, check every gate line yourself and merge only when all pass: CI green on the head, the `Security review` line for this exact head, and each other line the gate prints (the risk label, the review records, every CodeRabbit Major or Critical answered, the commit trailers); any FAIL or WAIT blocks the merge); exit 2 means bad arguments or a gate that could
 not tell how it was run. Text inside HTML comments never counts, in the PR body
 (`Security review:`, `Author:`), review records or answers. It also fails a fork PR, an already merged PR, a
 `risk:*` label below `risk-tier.mjs`, and `Co-Authored-By` trailers. It
@@ -429,11 +429,10 @@ it only holds for an agent that does not write a line it did not earn. The
 enforcement lane stays unconditionally owner-merge.
 
 **Phone alert.** Use the session's push-notification tool when it has one
-(Claude Code: `PushNotification`). There is no fallback yet: the
-`factory-landed` issue (and label) the alert was meant to fall back to does not
-exist until the owner creates it ([factory.md](factory.md) → Follow-ups), so a
-session without the tool says in its report that no alert was sent. Once the
-issue exists, post the same text as a comment on it: write the text to a file
+(Claude Code: `PushNotification`). The fallback is the
+`factory-landed` issue, #2663
+([factory.md](factory.md) → Follow-ups). A session without the tool posts the
+same text as a comment on it: write the text to a file
 and run
 `gh api repos/Marcus100/grenmet/issues/<n>/comments -F body=@<file>`.
 
