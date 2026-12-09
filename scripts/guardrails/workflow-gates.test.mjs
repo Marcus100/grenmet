@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { MODULE_TIERS_PATH } from "./risk-tier.mjs";
 
 const GHCR_BASE_IMAGE = /image: ghcr\.io\/marcus100\/base\//u;
 const DEPLOY_WORKFLOW_NAME = /deploy|promot|release|pipeline|smoke/iu;
@@ -495,6 +496,18 @@ test("the risk label job never checks out or runs pull request code", () => {
   assert.equal(source.match(CHECKOUT)?.length, 1);
   for (const label of ["risk:low", "risk:standard", "risk:high"])
     assert.ok(risk.includes(label), label);
+});
+
+test("the risk label job's sparse checkout holds every file risk-tier.mjs reads", () => {
+  const risk = readWorkflow("labeler.yml").split("\n  risk:\n")[1] ?? "";
+  const block = risk.split("sparse-checkout: |\n")[1] ?? "";
+  const paths = block
+    .split("\n")
+    .map((line) => line.trim())
+    .slice(0, block.split("\n").findIndex((line) => !line.trim() || line.includes(":")))
+    .filter(Boolean);
+  assert.ok(paths.includes("scripts/guardrails"), paths.join(","));
+  assert.ok(paths.includes(MODULE_TIERS_PATH), paths.join(","));
 });
 
 test("PRs into dev fail on a co-author trailer in the guardrails job", () => {

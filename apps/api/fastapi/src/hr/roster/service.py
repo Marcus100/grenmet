@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.access import global_permission_keys
 from src.auth.models import User
 from src.auth.policy import has_permission, require_permission
+from src.exceptions import AppException
 from src.hr import notifications as hr_notifications
 from src.hr import organisations
 from src.hr.absentee.models import AbsenteeReport
@@ -962,6 +963,11 @@ async def read_roster_calendar(
     include_draft = has_permission(
         current_user=current_user, permission_key="roster.manage"
     )
+    if include_draft:
+        try:
+            await require_roster_manage_scope(session, current_user, department_id)
+        except AppException:
+            include_draft = False
     if department_scope:
         await require_roster_read_scope(session, current_user, department_id)
     visible_statuses = list(ROSTER_VISIBLE_PERIOD_STATUSES)

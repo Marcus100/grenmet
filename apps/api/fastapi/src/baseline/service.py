@@ -38,8 +38,13 @@ HR_SETUP_KEY = "hr.setup.manage"
 
 
 async def setup_organisation_ids(session: AsyncSession, actor: User) -> set[str]:
-    """Organisations where ``actor`` holds ``hr.setup.manage`` through a live assignment."""
+    """Organisations where ``actor`` holds ``hr.setup.manage`` organisation-wide.
+
+    HR setup acts on anyone in the organisation, so only an ``ALL`` scope assignment
+    counts; a department or self grant never reaches these routes.
+    """
     from src.auth.access import effective_roles
+    from src.auth.models import RoleAssignmentScope
     from src.auth.policy import _active_assignments
 
     held = {
@@ -52,7 +57,7 @@ async def setup_organisation_ids(session: AsyncSession, actor: User) -> set[str]
     return {
         grant.organisation_id
         for grant in await _active_assignments(session=session, user_id=actor.id)
-        if grant.role_id in held
+        if grant.role_id in held and grant.scope == RoleAssignmentScope.ALL
     }
 
 
