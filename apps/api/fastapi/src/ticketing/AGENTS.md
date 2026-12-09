@@ -296,7 +296,7 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   `GET /org/events/{id}/scans/exports/{export_id}` polls it. Same key and `exports` bucket as the stream.
   `scan_exports.py`: the worker job `build_scan_exports` (`jobs.py`, seconds 20 and 50, 900 s timeout, one
   export a run, and none while another build is running: an advisory lock covers the check and the claim) claims the oldest `queued` row (`FOR UPDATE SKIP LOCKED`), runs `stream_scans_csv`, and stores the
-  file only when it ends with `# end,<rows> rows` (else `failed`/`incomplete`) under
+  file only when it ends with `# end,<rows> rows` (else `failed`/`incomplete`), without that end line (#3213), under
   `ticketing/scan-exports/<organisation id>/<export id>.csv`. Status `ready` returns a presigned link of at most
   300 s (`SCAN_EXPORT_LINK_SECONDS`), made fresh on every poll; the file lives `SCAN_EXPORT_FILE_TTL` (1 h), after
   which the poll says `expired` with no link even before the same job deletes the object. The job also fails
