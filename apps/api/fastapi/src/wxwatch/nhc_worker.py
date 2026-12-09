@@ -173,7 +173,7 @@ async def drain_requests(_ctx: dict[Any, Any]) -> None:
 
     root = wxwatch_settings.NHC_ROOT
     if root is None or not wxwatch_settings.DATABASE_URL:
-        return None
+        return
     token = uuid4()
     async with archive_session() as session:
         await session.execute(
@@ -198,7 +198,7 @@ async def drain_requests(_ctx: dict[Any, Any]) -> None:
         )
         await session.commit()
     if row is None:
-        return None
+        return
     root = await asyncio.to_thread(root.resolve)
     task = asyncio.create_task(execute(row["payload"], row["kind"], root))
     try:
@@ -248,7 +248,7 @@ async def drain_requests(_ctx: dict[Any, Any]) -> None:
                         },
                     )
                     await session.commit()
-                    return None
+                    return
                 await session.execute(
                     text(
                         "UPDATE archive_nhc_jobs SET result=CAST(:result AS jsonb),lease_until=now()+INTERVAL '2 minutes' WHERE id=:id AND lease_token=:token"
@@ -310,7 +310,7 @@ async def drain_requests(_ctx: dict[Any, Any]) -> None:
             },
         )
         await session.commit()
-    return None
+    return
 
 
 class NhcWorkerSettings:

@@ -6,7 +6,7 @@ while Stripe answers). The service functions are called directly with their own
 session so the assertion looks at the very session that did the reads.
 """
 
-# ruff: noqa: F401, F811  (sibling-module pytest fixtures: registered by import, requested by name)
+# ruff: noqa: F401  (sibling-module pytest fixtures: registered by import, requested by name)
 
 import asyncio
 import contextlib

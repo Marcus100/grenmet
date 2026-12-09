@@ -132,7 +132,7 @@ async def render_email(notification: Notification) -> tuple[str, str]:
                 },
             )
             return rendered.subject, rendered.html_content
-        except Exception:  # noqa: BLE001 - any render failure falls back to Jinja
+        except Exception:
             logger.warning("React Email render failed; using Jinja fallback")
     html = _templates.get_template("notification.html").render(
         project_name=project_name,
@@ -167,7 +167,8 @@ async def _deliver(
         delivery.status = DeliveryStatus.SKIPPED.value
         delivery.last_error = skip_reason
         return
-    assert notification is not None and user is not None
+    assert notification is not None
+    assert user is not None
     try:
         subject, html = await render_email(notification)
         await email_module.run_send(
@@ -177,7 +178,7 @@ async def _deliver(
             html_content=html,
             idempotency_key=f"notification-delivery/{delivery.id}",
         )
-    except Exception as exc:  # noqa: BLE001 - one failure must not stop the batch
+    except Exception as exc:
         delivery.status = DeliveryStatus.FAILED.value
         delivery.last_error = failure_reason(exc)
         if is_refused(exc):
@@ -290,7 +291,7 @@ async def _render_content(
         try:
             remote = await email_module.render_remote(name, props)
             return remote.subject, remote.html_content, remote.text_content
-        except Exception:  # noqa: BLE001 - any render failure falls back to Jinja
+        except Exception:
             logger.warning("React Email render failed; using Jinja fallback")
     html_out = _templates.get_template(_OUTBOUND_JINJA[name]).render(**props)
     return subject, html_out, None
@@ -437,7 +438,7 @@ async def _deliver_outbound(
             html_content=html,
             idempotency_key=outbound_idempotency_key(row),
         )
-    except Exception as exc:  # noqa: BLE001 - one failure must not stop the batch
+    except Exception as exc:
         row.status = OutboundEmailStatus.FAILED.value
         row.last_error = failure_reason(exc)
         if is_refused(exc):

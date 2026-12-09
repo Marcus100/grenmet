@@ -1,3 +1,4 @@
+import itertools
 import uuid
 from datetime import date, time
 from enum import Enum
@@ -987,7 +988,7 @@ class BookingWorkingHoursUpdate(BaseModel):
             by_day.setdefault(period.weekday, []).append(period)
         for periods in by_day.values():
             periods.sort(key=lambda p: p.start_time)
-            for earlier, later in zip(periods, periods[1:], strict=False):
+            for earlier, later in itertools.pairwise(periods):
                 if later.start_time < earlier.end_time:
                     raise ValueError("Working periods on the same day overlap")
         return self
