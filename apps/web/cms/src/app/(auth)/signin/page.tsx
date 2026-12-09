@@ -63,7 +63,7 @@ export default async function SignIn({
             Sign in
           </Button>
         </CardContent>
-        <CardFooter className="text-muted-foreground text-sm">
+        <CardFooter className="text-foreground text-sm">
           <p>
             Use a verified email or an administrator-approved staff account. A
             system administrator gives access: system administrators have full

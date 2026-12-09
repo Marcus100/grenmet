@@ -297,6 +297,7 @@ describe("cancelEventWithRefund", () => {
         orders_kept: 0,
         refunds_failed: 1,
         orders_released: 3,
+        orders_pending: 2,
       })
     );
     const result = await cancelEventWithRefund(ORDER);
@@ -309,6 +310,7 @@ describe("cancelEventWithRefund", () => {
         ordersKept: 0,
         refundsFailed: 1,
         ordersReleased: 3,
+        ordersPending: 2,
       },
     });
     expect(cancelEventCall).toHaveBeenCalledWith(

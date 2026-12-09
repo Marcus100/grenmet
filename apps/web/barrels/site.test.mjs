@@ -25,7 +25,9 @@ before(() => {
 });
 
 const HIDDEN_PRIVACY_CARD = /<section[^>]*hidden[^>]*id="analytics-settings"/su;
-const PRIVACY_DIALOG = /<section[^>]*role="dialog"/su;
+const PRIVACY_CHOICES_LINK =
+  /<button[^>]*id="analytics-open"[^>]*>\s*Privacy choices\s*<\/button>/su;
+const PRIVACY_REGION = /<section[^>]*aria-label="Privacy"/su;
 const OVERCLAIM = /certified|ISO\s?\d|Microsoft Partner|Google Partner/iu;
 const ELEMENT_ID = /\sid="([\w-]+)"/gu;
 const WHITESPACE = /\s+/u;
@@ -72,7 +74,7 @@ const PADDING_BOTTOM_HEADING =
 const PADDING_TOP_BODY =
   /padding-top: max\(\s*var\(--line-height-body-base\),\s*env\(safe-area-inset-top, 0px\)\s*\);/u;
 const PADDING_BOTTOM_PRIVACY =
-  /padding-bottom: calc\(\s*var\(--line-height-heading-lg\)\s*\*\s*3\s*\+\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u;
+  /padding-bottom: calc\(\s*var\(--line-height-heading-lg\)\s*\*\s*8\s*\+\s*env\(safe-area-inset-bottom, 0px\)\s*\);/u;
 const LEGAL_H1 = /<h1>(Terms of service|Privacy policy)<\/h1>/u;
 const WHITESPACE_RUN = /\s+/gu;
 const FILE_EXTENSION = /\.[a-z0-9]+$/iu;
@@ -140,11 +142,16 @@ test("holding page ships accessible content and only local analytics wiring", ()
   );
   // Loose guard: no mention of the name at all, however it is written.
   assert.doesNotMatch(html, GOOGLE_TAG_MANAGER);
-  // Privacy popup starts hidden; analytics.mjs reveals it only where
-  // optional analytics is configured.
-  assert.ok(html.includes('aria-label="Privacy settings"'));
+  // The prompt starts hidden; analytics.mjs reveals it only where optional
+  // analytics is configured. The footer link reopens it.
   assert.match(html, HIDDEN_PRIVACY_CARD);
-  assert.match(html, PRIVACY_DIALOG);
+  assert.match(html, PRIVACY_REGION);
+  assert.match(html, PRIVACY_CHOICES_LINK);
+  for (const label of ["Accept", "Decline"])
+    assert.match(html, new RegExp(`>${label}</button>`, "u"));
+  assert.ok(
+    html.includes('<a class="privacy-link" href="/privacy/">Details</a>')
+  );
 });
 
 test("every page is built from the shared partials and exists in dist", () => {
@@ -1640,8 +1647,7 @@ test("text and focus pairs meet WCAG AA in the light and the dark theme", () => 
     ["live status pill", "barrels-on-blue", "barrels-blue", 4.5],
     ["coming-soon status pill", "barrels-ink", "barrels-ground", 4.5],
     ["privacy accept button", "barrels-ground", "barrels-ink", 4.5],
-    ["privacy open button", "barrels-ink", "barrels-mist", 4.5],
-    ["privacy open button hover", "barrels-ink", "barrels-line", 4.5],
+    ["privacy bar link", "barrels-link", "barrels-ground", 4.5],
     ["page focus ring", "barrels-focus", "barrels-ground", 3],
     ["panel focus ring", "barrels-focus", "barrels-mist", 3],
     ["form field border", "barrels-field-line", "barrels-ground", 3],
@@ -2214,18 +2220,14 @@ test("vertical padding respects the top and bottom safe-area insets", () => {
   );
 });
 
-// The fixed privacy button and card move up and in by the device insets, so
-// they never sit under a home bar or a landscape notch.
-test("fixed privacy controls offset by the safe-area insets", () => {
-  const css = read("style.css");
-  const offset = (edge) =>
-    new RegExp(
-      `${edge}: calc\\(var\\(--line-height-body-base\\) \\+ env\\(safe-area-inset-${edge}, 0px\\)\\);`,
-      "u"
+// The fixed privacy bar clears a home bar and a landscape notch.
+test("the fixed privacy bar offsets by the safe-area insets", () => {
+  const card = declarations(cssRules(read("style.css")), ".privacy-card");
+  for (const edge of ["bottom", "left", "right"])
+    assert.ok(
+      card[`padding-${edge}`]?.includes(`env(safe-area-inset-${edge}`),
+      `privacy bar ${edge} padding`
     );
-  assert.match(css, offset("bottom"), "privacy button bottom offset");
-  assert.match(css, offset("left"), "privacy button left offset");
-  assert.match(css, offset("right"), "privacy card right offset");
 });
 
 // Legal pages: plain-language terms and privacy, in the shared layout.
@@ -2497,105 +2499,82 @@ const PHONE_NARROW = "not all and (min-width: 22.5rem)";
 const MEDIA_REM = /min-width: ([\d.]+)rem/u;
 const REM_LENGTH = /^([\d.]+)rem$/u;
 const CARD_OPEN = ".privacy-card:not([hidden])";
-const CARD_OPEN_WITH_NOTE = `${CARD_OPEN} > p:not([hidden])`;
 const TOUCH_TARGET_PX = 44;
 
-test("phones reserve room under the page only while the cookie card is open", () => {
-  const rules = cssRules(read("style.css"));
-  const phone = mediaRules(rules, PHONE);
-  for (const open of [CARD_OPEN, CARD_OPEN_WITH_NOTE]) {
-    const body = declarations(phone, `body:has(${open})`);
-    assert.ok(
-      body["padding-bottom"]?.includes("env(safe-area-inset-bottom"),
-      `body keeps room, with the bottom inset, for ${open}`
-    );
-    assert.ok(
-      declarations(phone, `html:has(${open})`)["scroll-padding-bottom"],
-      `focus scrolls clear of ${open}`
-    );
+// #2800: the prompt used to float in the middle of the first screen on a
+// desktop. It is now a bar on the bottom edge at every width.
+test("the privacy prompt is anchored to the bottom edge at every width", () => {
+  const rules = flatRules(cssRules(read("style.css")));
+  const card = rules.filter((rule) => rule.selector === ".privacy-card");
+  assert.ok(card.length > 0);
+  for (const rule of card) {
+    assert.equal(rule.media, "", "no width-specific placement");
+    assert.doesNotMatch(rule.body, FLOATING_PLACEMENT);
   }
+  const bar = declarations(cssRules(read("style.css")), ".privacy-card");
+  assert.equal(bar.position, "fixed");
+  assert.equal(bar.bottom, "0");
+  assert.equal(bar.left, "0");
+  assert.equal(bar.right, "0");
+  assert.ok(bar["max-height"]?.includes("50dvh"), "never taller than half");
+});
+
+test("the page keeps room under its content only while the prompt is open", () => {
+  const rules = cssRules(read("style.css"));
   assert.ok(
-    declarations(phone, ".privacy-card").bottom?.includes(
+    declarations(rules, `body:has(${CARD_OPEN})`)["padding-bottom"]?.includes(
       "env(safe-area-inset-bottom"
     ),
-    "card clears the home indicator"
+    "body keeps room with the bottom inset, at every width"
   );
-  // The reservation keys on the card not being hidden, and a hidden card is
-  // not drawn, so closing the card gives the room back.
+  assert.ok(
+    declarations(rules, `html:has(${CARD_OPEN})`)["scroll-padding-bottom"],
+    "focus scrolls clear of the bar"
+  );
   assert.equal(
-    declarations(rules, ".privacy-card[hidden], .privacy-open[hidden]").display,
-    "none"
-  );
-  assert.ok(
-    !flatRules(rules).some(
-      (rule) =>
-        rule.media !== PHONE && rule.selector.includes(":has(.privacy-card")
-    ),
-    "the reservation applies on phones only"
+    declarations(rules, ".privacy-card[hidden], .privacy-choices[hidden]")
+      .display,
+    "none",
+    "a hidden prompt takes no room"
   );
 });
 
-test("the reserved room covers the cookie card, also with a second line or the analytics-off note", () => {
+test("the reserved room covers the stacked bar with its opt-out note", () => {
   const tokens = read("tokens.css");
   const rules = cssRules(read("style.css"));
-  const phone = mediaRules(rules, PHONE);
-  const length = (found, property) => pixels(found[property], tokens);
+  const px = (found, property) => pixels(found[property], tokens);
   const line = pixels("var(--line-height-body-base)", tokens);
-  const button = length(
-    declarations(rules, ".privacy-actions button"),
-    "min-height"
-  );
-  const card = declarations(phone, ".privacy-card");
-  // Thin border top and bottom, padding, one text line, gap, button row.
+  const bar = declarations(rules, ".privacy-card");
+  const row = declarations(rules, ".privacy-actions button");
+  // Padding top and bottom, three text lines, the opt-out note's three
+  // lines, two gaps, one button row.
   const height =
-    2 +
-    length(card, "padding") * 2 +
-    line +
-    length(
-      declarations(phone, ".privacy-card .privacy-actions"),
-      "margin-top"
-    ) +
-    button;
-  const offset = length(card, "bottom");
-  const reserved = length(
-    declarations(phone, `body:has(${CARD_OPEN})`),
-    "padding-bottom"
-  );
-  assert.ok(height <= 120, `the phone card stays compact (${height}px)`);
-  assert.ok(
-    reserved >= height + line + offset,
-    `reserved ${reserved}px covers a two-line card ${height + line}px plus ${offset}px`
-  );
-  // The analytics-off note: its top margin and up to three lines of text.
-  const note = pixels(
-    declarations(phone, ".privacy-card > p").margin.split(" ")[0],
-    tokens
-  );
-  const withNote = length(
-    declarations(phone, `body:has(${CARD_OPEN_WITH_NOTE})`),
+    2 * pixels("var(--line-height-caption)", tokens) +
+    6 * line +
+    pixels("var(--line-height-caption)", tokens) +
+    pixels("var(--line-height-caption)", tokens) +
+    px(row, "min-height") +
+    1;
+  assert.ok(bar.gap, "the bar spaces its rows");
+  const reserved = px(
+    declarations(rules, `body:has(${CARD_OPEN})`),
     "padding-bottom"
   );
   assert.ok(
-    withNote >= height + note + line * 3 + offset,
-    `reserved ${withNote}px covers the card with its note`
+    reserved >= height,
+    `reserved ${reserved}px covers a stacked bar ${height}px`
   );
-  // Both at once: a second line of main text and a two-line note.
-  assert.ok(
-    withNote >= height + line + note + line * 2 + offset,
-    `reserved ${withNote}px covers a two-line card with its note`
+  assert.equal(
+    px(declarations(rules, `html:has(${CARD_OPEN})`), "scroll-padding-bottom"),
+    reserved,
+    "focus scrolling keeps the same room"
   );
-  for (const open of [CARD_OPEN, CARD_OPEN_WITH_NOTE])
-    assert.equal(
-      length(declarations(phone, `html:has(${open})`), "scroll-padding-bottom"),
-      length(declarations(phone, `body:has(${open})`), "padding-bottom"),
-      "focus scrolling keeps the same room"
-    );
 });
 
-test("cookie card buttons are 44px targets, equal in weight, with a focus ring", () => {
+test("prompt buttons are 44px targets, equal in weight, with a focus ring", () => {
   const tokens = read("tokens.css");
   const rules = cssRules(read("style.css"));
-  for (const selector of [".privacy-actions button", ".privacy-open"])
+  for (const selector of [".privacy-actions button", ".privacy-choices"])
     assert.ok(
       pixels(declarations(rules, selector)["min-height"], tokens) >=
         TOUCH_TARGET_PX,
@@ -2604,19 +2583,14 @@ test("cookie card buttons are 44px targets, equal in weight, with a focus ring",
   assert.match(
     declarations(rules, ".privacy-actions")["grid-template-columns"],
     EQUAL_TRACKS,
-    "Accept and Deny share the row equally"
+    "Accept and Decline share the row equally"
   );
   const focus = rules.find(
     (rule) =>
-      rule.selector.includes(".privacy-details summary:focus-visible") &&
       rule.selector.includes(".privacy-actions button:focus-visible") &&
-      rule.selector.includes(".privacy-open:focus-visible")
+      rule.selector.includes(".privacy-choices:focus-visible")
   );
   assert.ok(focus?.body.includes("var(--barrels-focus)"), "focus ring colour");
-  assert.ok(
-    declarations(rules, ".privacy-card")["max-height"]?.includes("100dvh"),
-    "an expanded card stays on screen"
-  );
 });
 
 // Phone header (#2695): brand and Sign in on the first row, the other links
@@ -2824,9 +2798,13 @@ test("the featured card is a compact row on phones and unchanged from 640px", ()
   );
 });
 
-// Runs the built analytics module against a small stand-in page: the card is
-// open on a first visit, and a choice closes it and is remembered.
-test("cookie card opens on a first visit, closes on a choice and stays closed", async () => {
+// Runs the built analytics module against a small stand-in page (#2703): the
+// choice is the shared `barrels_consent` cookie, and Google Analytics starts
+// only after Accept.
+const FLOATING_PLACEMENT = /(?<![-\w])top:|translate|bottom: auto/u;
+const SHARED_COOKIE = /^barrels_consent=1\.(accepted|declined)\.(\d+)$/u;
+
+async function withStandInPage(initialCookie, run, options = {}) {
   const element = () => ({
     hidden: true,
     disabled: false,
@@ -2847,25 +2825,37 @@ test("cookie card opens on a first visit, closes on a choice and stays closed", 
     "analytics-decline": element(),
   };
   const stored = new Map();
+  const written = [];
+  const loaded = [];
   const windowEvents = {};
   const page = {
     document: {
-      cookie: "",
-      createElement: element,
+      get cookie() {
+        return this.jar;
+      },
+      set cookie(value) {
+        written.push(value);
+      },
+      jar: initialCookie,
+      createElement: (tag) => ({ ...element(), tag }),
       head: {
-        append() {
-          /* The stand-in page loads no script. */
+        append(node) {
+          loaded.push(node);
         },
       },
       getElementById: (id) => ids[id] ?? null,
       querySelector: () => null,
     },
-    location: { origin: "https://barrels.gd" },
+    location: {
+      origin: "https://barrels.gd",
+      hostname: "barrels.gd",
+      protocol: "https:",
+    },
     localStorage: {
       getItem: (key) => stored.get(key) ?? null,
       setItem: (key, value) => stored.set(key, value),
     },
-    navigator: {},
+    navigator: options.navigator ?? {},
     window: {
       addEventListener(type, handler) {
         windowEvents[type] = handler;
@@ -2886,36 +2876,131 @@ test("cookie card opens on a first visit, closes on a choice and stays closed", 
     });
   }
   try {
-    await import(new URL("./dist/analytics.mjs", import.meta.url).href);
-    const card = ids["analytics-settings"];
-    const button = ids["analytics-open"];
-    assert.equal(card.hidden, false, "card is open on a first visit");
-    assert.equal(button.hidden, true, "Privacy button waits behind the card");
-
-    ids["analytics-decline"].listeners.click();
-    assert.equal(card.hidden, true, "card closes after Deny");
-    assert.equal(button.hidden, false, "Privacy button takes its place");
-    const saved = JSON.parse(stored.get("barrels-analytics-consent-v1"));
-    assert.equal(saved.value, "declined");
-    assert.ok(saved.expires > Date.now(), "the choice is kept");
-
-    // A later check (tab focus) keeps the card closed.
-    windowEvents.focus();
-    assert.equal(card.hidden, true, "card stays closed once chosen");
-
-    // The visitor can reopen it and accept just as easily.
-    button.listeners.click();
-    assert.equal(card.hidden, false, "Privacy reopens the card");
-    ids["analytics-accept"].listeners.click();
-    assert.equal(card.hidden, true, "card closes after Accept");
-    assert.equal(
-      JSON.parse(stored.get("barrels-analytics-consent-v1")).value,
-      "accepted"
+    // A fresh copy of the module per page: it reads the page once at load.
+    await import(
+      `${new URL("./dist/analytics.mjs", import.meta.url).href}?${Math.random()}`
     );
+    await run({ ids, stored, written, loaded, page, windowEvents });
   } finally {
     for (const [name, descriptor] of originals) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
       else delete globalThis[name];
     }
   }
+}
+
+const sharedCookie = (choice, decidedAt = Date.now() - 1000) =>
+  `barrels_consent=1.${choice}.${decidedAt}`;
+const googleLoaded = (loaded) =>
+  loaded.some((node) => String(node.src ?? "").includes("googletagmanager"));
+
+test("a first visit asks, and nothing is collected before Accept", async () => {
+  await withStandInPage("", ({ ids, loaded, written }) => {
+    assert.equal(ids["analytics-settings"].hidden, false, "prompt is open");
+    assert.equal(ids["analytics-open"].hidden, false, "footer link is there");
+    assert.equal(googleLoaded(loaded), false, "no Google script yet");
+    assert.deepEqual(
+      written.filter((value) => value.startsWith("barrels_consent")),
+      [],
+      "nothing stored until a choice is made"
+    );
+  });
+});
+
+test("a shared Decline or Accept cookie from another Barrels site skips the prompt", async () => {
+  await withStandInPage(sharedCookie("declined"), ({ ids, loaded }) => {
+    assert.equal(ids["analytics-settings"].hidden, true);
+    assert.equal(googleLoaded(loaded), false, "Decline keeps analytics off");
+  });
+  await withStandInPage(sharedCookie("accepted"), ({ ids, loaded }) => {
+    assert.equal(ids["analytics-settings"].hidden, true);
+    assert.equal(googleLoaded(loaded), true, "a shared Accept starts it");
+  });
+});
+
+test("Decline writes the shared cookie with the shared attributes", async () => {
+  await withStandInPage("", ({ ids, stored, written, loaded }) => {
+    ids["analytics-decline"].listeners.click();
+    const cookie = written.find((value) =>
+      value.startsWith("barrels_consent=")
+    );
+    assert.ok(cookie, "the shared cookie is written");
+    const [pair, ...attributes] = cookie.split("; ");
+    assert.match(pair, SHARED_COOKIE);
+    assert.equal(pair.split(".")[1], "declined");
+    const maxAge = Number(
+      attributes.find((a) => a.startsWith("Max-Age=")).slice(8)
+    );
+    const sixMonths = 183 * 24 * 60 * 60;
+    assert.ok(maxAge > sixMonths - 5 && maxAge <= sixMonths, "six months");
+    for (const attribute of [
+      "Path=/",
+      "SameSite=Lax",
+      "Domain=.barrels.gd",
+      "Secure",
+    ])
+      assert.ok(attributes.includes(attribute), attribute);
+    assert.equal(
+      JSON.parse(stored.get("barrels-analytics-consent-v1")).value,
+      "declined",
+      "the local fallback is kept too"
+    );
+    assert.equal(ids["analytics-settings"].hidden, true, "prompt closes");
+    assert.equal(googleLoaded(loaded), false);
+  });
+});
+
+test("Accept writes the shared cookie, starts analytics, and the footer link reopens the prompt", async () => {
+  await withStandInPage("", ({ ids, written, loaded }) => {
+    ids["analytics-accept"].listeners.click();
+    const cookie = written.find((value) =>
+      value.startsWith("barrels_consent=")
+    );
+    assert.match(cookie.split("; ")[0], SHARED_COOKIE);
+    assert.equal(cookie.split("; ")[0].split(".")[1], "accepted");
+    assert.equal(googleLoaded(loaded), true, "analytics starts after Accept");
+    ids["analytics-open"].listeners.click();
+    assert.equal(
+      ids["analytics-settings"].hidden,
+      false,
+      "Privacy choices reopens"
+    );
+    ids["analytics-decline"].listeners.click();
+    assert.ok(
+      written.some((value) => value.startsWith("barrels_consent=1.declined.")),
+      "withdrawing is one tap"
+    );
+  });
+});
+
+test("Do Not Track in any form beats a shared Accept cookie: no Google Analytics", async () => {
+  for (const navigator of [
+    { doNotTrack: "yes" },
+    { doNotTrack: "1" },
+    { msDoNotTrack: "1" },
+    { globalPrivacyControl: true },
+  ])
+    await withStandInPage(
+      sharedCookie("accepted"),
+      ({ loaded }) => {
+        assert.equal(googleLoaded(loaded), false, JSON.stringify(navigator));
+      },
+      { navigator }
+    );
+});
+
+test("a browser opt-out signal blocks Accept and stores nothing", async () => {
+  await withStandInPage(
+    "",
+    ({ ids, written, loaded }) => {
+      assert.equal(ids["analytics-accept"].disabled, true);
+      ids["analytics-accept"].listeners.click();
+      assert.deepEqual(
+        written.filter((value) => value.startsWith("barrels_consent")),
+        []
+      );
+      assert.equal(googleLoaded(loaded), false);
+    },
+    { navigator: { globalPrivacyControl: true } }
+  );
 });

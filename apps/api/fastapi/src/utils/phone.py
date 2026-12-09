@@ -38,3 +38,31 @@ def normalise_phone(value: object) -> str | None:
             "Enter the phone number with its country code, for example +1 473 440 1234"
         )
     return compact
+
+
+#: Grenada's country code, for local numbers typed without one (the GMS portal's form).
+GRENADA_CODE = "+1473"
+
+
+_LOCAL_SEVEN = re.compile(r"[0-9]{7}")
+_AREA_TEN = re.compile(r"473[0-9]{7}")
+_CODE_ELEVEN = re.compile(r"1473[0-9]{7}")
+_FULL = re.compile(r"\+1473[0-9]{7}")
+
+
+def grenada_local_phone(value: str) -> str | None:
+    """The E.164 number for a recognised Grenadian form, else ``None``. Never raises.
+
+    Recognised: ``440 1234`` (seven digits, +1 473 added), ``473 440 1234``,
+    ``1473 440 1234`` and ``+1 473 440 1234``. Spaces, dashes, dots and brackets are
+    ignored. Anything else returns ``None``: the caller keeps the value as typed.
+    Used by the HR profile only; the Account app keeps ``normalise_phone``.
+    """
+    compact = PHONE_SEPARATORS.sub("", value.strip())
+    if _LOCAL_SEVEN.fullmatch(compact):
+        return f"{GRENADA_CODE}{compact}"
+    if _AREA_TEN.fullmatch(compact):
+        return f"+1{compact}"
+    if _CODE_ELEVEN.fullmatch(compact) or _FULL.fullmatch(compact):
+        return f"+{compact.lstrip('+')}"
+    return None

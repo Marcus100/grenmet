@@ -10,7 +10,7 @@
 - For multi-file changes, trace impact across types, config, and related files first.
 - When delegating to a sub-agent, include the Blast-Radius Gate and the relevant
   nested `AGENTS.md` paths in its brief — it starts cold.
-- Is a PR ready, and merging it: `node scripts/agents/land.mjs <pr> [--gate] [--merge]` (`--merge` runs the review gate first); the review line after a clean review: `node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <sha>`. Do not retype the `gh pr view`, `gh pr checks` and `gh pr merge` pipeline by hand.
+- Is a PR ready, and merging it: `node scripts/agents/land.mjs <pr> [--gate] [--merge]` (`--merge` runs the review gate first); the review line after a clean review: `node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <sha>`. Do not retype the `gh pr view`, `gh pr checks` and `gh pr merge` pipeline by hand. The whole routine (CI wait, failure lines, merge, dev run, cleanup, run summary): `node scripts/agents/land-flow.mjs <pr> [--dry-run]`.
 
 ## Browsers, MCP servers and plugins
 
@@ -153,11 +153,10 @@ until it is hours late. Each of these cost an agent real time on 27 November 202
   monitor grepping for `passed` alone stays quiet through a crash, a hang and an
   out-of-memory kill, and all three look exactly like "still running".
 - **Never poll with a `pgrep` pattern that can match your own command line.**
-  `until ! pgrep -f "<command>"` in a shell whose own command line contains that
-  string waits for itself forever; one such loop held the single `heavy` slot and
-  stalled every job on the machine for twenty-five minutes, and only the owner
-  could clear it. Run the gate in the foreground, or poll a log file with a plain
-  `sleep` and a bounded number of attempts.
+  The loop waits for itself forever (it held the single `heavy` slot for twenty-five
+  minutes). `scripts/guardrails/heavy-wrapper-rules.test.mjs` now fails on a
+  `pgrep` wait loop in scripts and agent docs; wait on a PID you hold or poll a log
+  file with a bounded `sleep` loop.
 - **`jq` is not installed on this machine.** `gh --jq` works because that is gh's
   own embedded jq; a bare `jq` in a pipeline fails. Use `gh --jq`, or `python3 -c`
   for JSON.

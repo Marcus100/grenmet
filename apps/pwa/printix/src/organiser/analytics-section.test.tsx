@@ -26,7 +26,7 @@ import {
 } from "@/test/organiser-fetch";
 
 const ORGANISATION = "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d";
-const BASE = `GET /api/v1/printix/org/events/${ANALYTICS.event.id}`;
+const BASE = `GET /api/v1/ticketing/org/events/${ANALYTICS.event.id}`;
 const ANALYTICS_ROUTE = `${BASE}/analytics`;
 const SCANS_ROUTE = `${BASE}/scans`;
 const EXPORT_ROUTE = `${BASE}/scans/export`;

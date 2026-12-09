@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import User
+from src.db_io import end_transaction
 from src.feature_flags import keys as flag_keys
 from src.feature_flags import service as flag_service
 from src.feature_flags.exceptions import FeatureOffError
@@ -199,6 +200,8 @@ async def ensure_account(session: AsyncSession, *, organisation_id: str) -> str:
             PlatformOrganisation.id == organisation_id
         )
     )
+    # No transaction or connection is held while Stripe answers (#2596).
+    await end_transaction(session)
     account_id = await provider.create_connected_account(
         display_name=name or "Business", organisation_id=organisation_id
     )

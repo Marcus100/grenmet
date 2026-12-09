@@ -115,6 +115,14 @@ reports API-equivalent dollars where the CLI provides them. Per-change
 attribution follows the branch a session recorded, so work done on `dev` itself
 shows in the totals but not against a branch.
 
+`node scripts/agents/factory-week.mjs [--since YYYY-MM-DD] [--write]` is the
+weekly, per pull request view: it reads the run record `land-flow.mjs` posts on
+each merged PR (tokens and model per role when the orchestrator supplied them,
+review rounds, CI rounds, wall time, browser check) and reverts, and prints cost
+per merged PR, first-pass review rate, CI rounds, revert rate and browser-check
+share. PRs without a record are counted as such, never as zero. `--write` keeps
+the report in `docs/agents/factory-reports/<week>.md` ([run-records.md](run-records.md)).
+
 `pnpm agents:delivery --days 30` picks up where `agents:flow` stops: for each
 production release it counts the pull requests merged into `dev` since the
 previous release tag and reports how long they took from merge to live on

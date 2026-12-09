@@ -1,6 +1,6 @@
 import type {
-  PrintixImportReport,
-  PrintixOrganiserOrganisation,
+  TicketingImportReport,
+  TicketingOrganiserOrganisation,
 } from "@barrelsgd/api-client";
 import { useId, useRef, useState } from "react";
 import { type Problem, problemMessage } from "@/organiser/errors";
@@ -40,7 +40,9 @@ function countWords(count: number, singular: string, plural: string): string {
  * The offline-checking warning, or null when both counts are zero. It does not
  * block an import: it says offline checking will be off for the event.
  */
-export function weakBarcodeWarning(report: PrintixImportReport): string | null {
+export function weakBarcodeWarning(
+  report: TicketingImportReport
+): string | null {
   // Optional in the generated type (an older answer may omit them): missing means none.
   const short = report.short_barcodes ?? 0;
   const equal = report.barcode_equals_number ?? 0;
@@ -67,8 +69,8 @@ export function weakBarcodeWarning(report: PrintixImportReport): string | null {
  * those, so any warning blocks. Problems block too, and so does a truncated list.
  */
 export function canImport(
-  report: PrintixImportReport | null
-): report is PrintixImportReport {
+  report: TicketingImportReport | null
+): report is TicketingImportReport {
   return (
     report !== null &&
     report.errors.length === 0 &&
@@ -85,7 +87,7 @@ function TrialReport({
   onImport,
   onChooseAnother,
 }: {
-  readonly report: PrintixImportReport;
+  readonly report: TicketingImportReport;
   readonly busy: boolean;
   readonly onImport: () => void;
   readonly onChooseAnother: () => void;
@@ -131,7 +133,7 @@ function TrialReport({
 function BlockingProblems({
   report,
 }: {
-  readonly report: PrintixImportReport;
+  readonly report: TicketingImportReport;
 }) {
   if (report.errors.length === 0 && report.warnings.length === 0) {
     return null;
@@ -182,7 +184,7 @@ interface ImportSectionProps {
   readonly onAnnounce: (text: string) => void;
   /** Called after a real import wrote tickets. */
   readonly onImported: () => void;
-  readonly organisation: PrintixOrganiserOrganisation;
+  readonly organisation: TicketingOrganiserOrganisation;
   readonly session: OrganiserSession;
 }
 
@@ -195,12 +197,12 @@ type Step =
   | {
       readonly kind: "trial";
       readonly file: File;
-      readonly report: PrintixImportReport;
+      readonly report: TicketingImportReport;
     }
   | {
       readonly kind: "refused";
       readonly file: File;
-      readonly report: PrintixImportReport;
+      readonly report: TicketingImportReport;
     }
   | {
       readonly kind: "done";

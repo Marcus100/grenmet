@@ -19,10 +19,10 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import record_links
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.notifications import service as notification_service
+from src.organisations import record_links
 from src.organisations.models import Membership, MembershipStatus
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now

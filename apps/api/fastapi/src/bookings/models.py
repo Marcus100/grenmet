@@ -1132,6 +1132,64 @@ contact_references.register(
 )
 
 
+def _booking_copy() -> sa.ColumnElement[bool]:
+    return sa.or_(
+        Booking.booked_name.is_not(None),
+        Booking.notes.is_not(None),
+        Booking.cancel_reason.is_not(None),
+    )
+
+
+async def _count_booking_copies(session: AsyncSession, ids: list[str]) -> int:
+    return int(
+        await session.scalar(
+            sa.select(sa.func.count(Booking.id))
+            .join(Customer, Customer.id == Booking.customer_id)
+            .where(Customer.contact_id.in_(ids), _booking_copy())
+        )
+        or 0
+    )
+
+
+async def _count_booking_event_copies(session: AsyncSession, ids: list[str]) -> int:
+    return int(
+        await session.scalar(
+            sa.select(sa.func.count(BookingEvent.id))
+            .join(Booking, Booking.id == BookingEvent.booking_id)
+            .join(Customer, Customer.id == Booking.customer_id)
+            .where(Customer.contact_id.in_(ids), BookingEvent.note.is_not(None))
+        )
+        or 0
+    )
+
+
+# What ``_erase_booking_copies`` clears, for the erasure backfill (#2028, #2873):
+# a booked name, notes or cancel reason on a booking, a note on a booking event.
+contact_references.register_copy_check(
+    contact_references.CopyCheck(
+        "booking_rows",
+        holds=lambda contact_id: sa.exists().where(
+            Customer.contact_id == contact_id,
+            Booking.customer_id == Customer.id,
+            _booking_copy(),
+        ),
+        count=_count_booking_copies,
+    )
+)
+contact_references.register_copy_check(
+    contact_references.CopyCheck(
+        "booking_event_rows",
+        holds=lambda contact_id: sa.exists().where(
+            Customer.contact_id == contact_id,
+            Booking.customer_id == Customer.id,
+            BookingEvent.booking_id == Booking.id,
+            BookingEvent.note.is_not(None),
+        ),
+        count=_count_booking_event_copies,
+    )
+)
+
+
 async def _merge_waitlist(session: AsyncSession, from_id: str, to_id: str) -> None:
     """A contact merge: every entry of the dropped contact moves to the kept one. An
     active entry the kept contact already has for that service and date is removed

@@ -35,7 +35,7 @@ Sprints run Monday to Sunday, and every day is a working day.
 | --- | --- | --- |
 | Monday 09:00 | Sprint planning (30 min) | Agree the sprint goal, pull sized items into the milestone |
 | Every morning | Daily stand-up report | Done since yesterday, next, impediments; posted as a phone alert and in `SESSION_LOG.md` |
-| Every day 09:00 and 17:00 | Staging cuts | `dev → staging`, automatic (see below) |
+| Every day 09:00 and 17:00 | Staging cuts | `dev → staging`, automatic (see below); the morning cut has backup slots at 09:47 and 10:17 |
 | Every night from 21:00 | Release | Go or no-go, then production |
 | Thursday | Backlog refinement | Split, size and clarify the next items |
 | Sunday 15:00 | Sprint review | Show what is done against the goal; the owner accepts or rejects it |
@@ -108,6 +108,11 @@ bumps the patch number (`v1.18.1`).
 - Each item is sized with a label: `size:S` is 1 point (under half a day),
   `size:M` is 3 points (about a day) and `size:L` is 5 points (two or three
   days). Anything bigger than L (called XL) is split before it enters a sprint.
+- Sprint work first: builders and factory routines take the current sprint's
+  issues before anything else (outside it only for an `incident`, or when the
+  owner names the issue directly), `scripts/agents/pick-issue.mjs` orders the queue
+  and says why, and `scripts/agents/sprint-share.mjs` reports the sprint share
+  of closed issues and merged PRs for the Sunday review.
 - After two or three sprints, the average points done per week (velocity) sets
   how much planning pulls in.
 
@@ -127,7 +132,10 @@ An item is done only when all of these are true:
 5. Any API change has a regenerated `openapi.json`, generated client and route
    list.
 6. It is merged into `dev`.
-7. Its issue is closed, or the issue says what is left and why.
+7. Its issue is closed, or the issue says what is left and why. A manual close
+   needs an `Evidence: <run url | sha | endpoint | screenshot>` line in the
+   closing comment, checked in that session; `node scripts/agents/close-evidence.mjs`
+   reports closes without one (`--reopen` reopens them, #2794).
 8. Known limits are written down in the pull request or the issue.
 9. **Staging check.** Anything a user can see is checked in a browser on
    staging after the release cut. The `close-issues-on-dev` workflow still

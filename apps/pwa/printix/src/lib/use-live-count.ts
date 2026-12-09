@@ -1,4 +1,4 @@
-import type { PrintixEventSummary } from "@barrelsgd/api-client";
+import type { TicketingEventSummary } from "@barrelsgd/api-client";
 import { useEffect, useRef, useState } from "react";
 import {
   type Connection,
@@ -16,7 +16,7 @@ export interface LiveCount {
   readonly link: Link;
   /** Reads now, for example after an admission. */
   readonly refresh: () => void;
-  readonly summary: PrintixEventSummary | null;
+  readonly summary: TicketingEventSummary | null;
 }
 
 /**
@@ -28,7 +28,7 @@ export function useLiveCount(
   connection: Connection | null,
   onPairingProblem: (problem: PairingProblem) => void
 ): LiveCount {
-  const [summary, setSummary] = useState<PrintixEventSummary | null>(null);
+  const [summary, setSummary] = useState<TicketingEventSummary | null>(null);
   const [link, setLink] = useState<Link>("ok");
   const refreshRef = useRef<() => void>(() => undefined);
   const problemRef = useRef(onPairingProblem);

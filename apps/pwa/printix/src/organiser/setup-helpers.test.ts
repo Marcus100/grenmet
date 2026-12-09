@@ -1,4 +1,4 @@
-import type { PrintixImportReport } from "@barrelsgd/api-client";
+import type { TicketingImportReport } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
 import { readPairingFragment } from "@/lib/pairing";
 import {
@@ -25,8 +25,8 @@ import { pairingLink, qrMatrix } from "@/organiser/qr";
 import { ticketAction } from "@/organiser/tickets-section";
 
 function report(
-  overrides: Partial<PrintixImportReport> = {}
-): PrintixImportReport {
+  overrides: Partial<TicketingImportReport> = {}
+): TicketingImportReport {
   return {
     dry_run: true,
     applied: false,
@@ -139,7 +139,7 @@ describe("the ticket import rules", () => {
       short_barcodes: undefined,
       barcode_equals_number: undefined,
     };
-    expect(weakBarcodeWarning(omitted as PrintixImportReport)).toBeNull();
+    expect(weakBarcodeWarning(omitted as TicketingImportReport)).toBeNull();
   });
 
   it("allows an import only after a clean trial with rows to add", () => {

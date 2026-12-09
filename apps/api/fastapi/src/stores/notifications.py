@@ -12,10 +12,10 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.hr.models import Department
 from src.notifications import events
 from src.notifications import service as notification_service
 from src.notifications.events import EventDef
+from src.staff.models import Department
 
 from .models import Requisition
 

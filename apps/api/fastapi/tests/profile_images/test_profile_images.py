@@ -427,6 +427,8 @@ async def test_a_failed_save_deletes_the_new_files(
     from src.profile_images import service
 
     user = await make_user(db_async)
+    # Nothing open, so the commit that fails is the one that saves the row.
+    await db_async.commit()
 
     async def broken_commit() -> None:
         raise RuntimeError("database went away")
@@ -514,6 +516,8 @@ async def test_a_cancelled_save_deletes_the_new_files(
     from src.profile_images import service
 
     user = await make_user(db_async)
+    # Nothing open, so the commit that is cancelled is the one that saves the row.
+    await db_async.commit()
 
     async def cancelled_commit() -> None:
         raise asyncio.CancelledError
@@ -555,3 +559,41 @@ async def test_the_eleventh_upload_in_a_minute_is_refused(
     )
     assert allowed.status_code == 200
     limiter.reset()
+
+
+async def test_photo_sizes_go_up_with_no_transaction_open(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#2842: no connection or lock is held while storage answers each put."""
+    from src.database import async_session_factory
+    from src.db_io import assert_no_open_transaction
+    from src.profile_images import service
+
+    user = await make_user(db_async)
+
+    async with async_session_factory() as session:
+
+        class TxnCheckingStore(FakeStore):
+            def put_object(
+                self, key: str, data: bytes, *, content_type: str | None = None
+            ) -> None:
+                assert_no_open_transaction(session)
+                super().put_object(key, data, content_type=content_type)
+
+        checking = TxnCheckingStore()
+        monkeypatch.setattr(storage, "storage_service", checking)
+        # The sign-in dependency's reads leave the request's transaction open.
+        signed_in = await session.get(type(user), user.id)
+        assert signed_in is not None
+        assert session.in_transaction()
+        row = await service.set_image(session=session, user=signed_in, raw=_jpeg())
+
+    assert len(checking.objects) == len(images.SIZES)
+    assert all(key.startswith(row.object_key) for key in checking.objects)
+    saved = await db_async.scalar(
+        select(UserImage)
+        .where(UserImage.user_id == user.id)
+        .execution_options(populate_existing=True)
+    )
+    assert saved is not None
+    assert saved.object_key == row.object_key

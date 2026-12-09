@@ -39,6 +39,8 @@
 
 ## Send actions (email and WIS2)
 
+- **Freshness feed:** `monitoring_feed.py` (manifest `registrations`) adds the `wis2box_publications` feed (15 min window, on only when a wis2box sink is set) to the staff freshness report through `monitoring.feeds.register_feed`; monitoring imports no eRegister code (#2873).
+
 - `POST /observations/{id}/email` and `/publish` (permission `eregister.send`) and `GET /observations/{id}/sends`. `sends.py` queues; `encode.py` is pure (FM 12 TAC from the keyed groups; the csv2bufr `Surface-RA-IV-100` CSV from the decoded SI values); `publisher.py` is the ARQ job body (`send_wis2_publications`, every 30 s).
 - The send log `eregister_send` lives in the application database (observations are in the separate register DB, so no foreign key). Email rows go to the notifications `outbound_email` outbox in the same transaction; the history mirrors their delivery. The WIS2 row stores the CSV and is the durable job (queued, retry with backoff on the row, then sent or failed).
 - Only validated SYNOP (no `error` issues on re-validation), not rejected or superseded; WIS2 publish always requires state `accepted`; email requires it too by default (`EREGISTER_SEND_REQUIRE_ACCEPTED`, default true). Set it false only if validated, unaccepted observations may be emailed, marked provisional. The BUFR check gates both sends (see Encodings). A repeat to the same target is 409 unless the body has `resend: true`.
@@ -66,6 +68,7 @@
 ## Observation store and publish gate (ADR-0032)
 
 - Schema `observations` in the register DB (migration `eregister_0003`, same eRegister Alembic chain, never the main chain): `stations` (registry and schedule `automatic`/`manual`/`hybrid` with `manual_hours_utc`), `observations` (natural key station, element, `valid_time_utc`, source; `store.upsert_observation` is idempotent, non-top-of-hour rows get `is_hourly` false), `publish_gate` (primary key station + UTC hour) and `publish_gate_decisions` (audit of every claim, reuse and refusal).
+- A hand-off refused after acceptance is stored as `failed` with `detail.refused`; `detail.policy` is true only for refusals by design (`PublishGateError`, `SendRefusedByPolicyError`), which the failed-send duty alert skips (the operations audit follows in #3021). A missing WIS2 or email configuration still alerts (#2789).
 - `gate.claim_manual_hour` runs before `sends.queue_wis2` queues anything: unregistered station or an hour the schedule gives to `automatic` is 409 (`PublishGateError`); the insert on the primary key makes one claim win under concurrency; another observation for the same hour is 409. WIS2 is never queued twice (`resend` is ignored for WIS2); a failed send may be queued again by the same observation.
 - 78958 was seeded `automatic` (SURFACE, ADR-0010); migration `eregister_0006` made it manual for all 24 hours (owner decision). Owner decision, 29 Nov 2026 (#619, #2221): eRegister is the source of truth for 78958 and publishes it to WIS2; SURFACE does not publish under this identifier, and every downstream flow (SYNOP, WIS2, records) comes from eRegister. Other stations are not registered, so their sends are refused. Staff manage stations through the registry endpoints (see the Station registry section). Not built: ingest endpoint (needs ADR-0029 keys), element mapping table, SURFACE sync.
 
@@ -75,7 +78,7 @@
 - Audit entity `eregister_station` (`create`/`update`, only changed fields), second commit in the application DB. `gate.claim_manual_hour` refuses an inactive station.
 - 78958 is the manual observer station (24 hours). The automatic weather station is a separate row added through this registry once GMS confirms its WIGOS id; never seed or guess one. `config.WIS2BOX_WIGOS_ID` and the CSV metadata are still 78958-only (per-station WIS2 metadata is not built).
 - Tests: `tests/test_eregister_station_registry.py`.
-- Rules: 78958 may only be renamed (source kind, hours, active and WIGOS id are refused with 422, `PROTECTED_MESSAGE`); a WIGOS id can be set once while empty and never changed or cleared (`WIGOS_FIXED_MESSAGE`; WIS2 file names and metadata still read `config.WIS2BOX_WIGOS_ID`); creating or switching to a manual station needs explicit non-empty hours; a check constraint keeps `source_kind` and `schedule` consistent. The missing-observation sweep (`notifications/gms_sweeps.py`) skips inactive stations.
+- Rules: 78958 may only be renamed (source kind, hours, active and WIGOS id are refused with 422, `PROTECTED_MESSAGE`); a WIGOS id can be set once while empty and never changed or cleared (`WIGOS_FIXED_MESSAGE`; WIS2 file names and metadata still read `config.WIS2BOX_WIGOS_ID`); creating or switching to a manual station needs explicit non-empty hours; a check constraint keeps `source_kind` and `schedule` consistent. The missing-observation sweep (`eregister/gms_sweeps.py`) skips inactive stations. It runs only while the feature flag `eregister-observation-alerts` is on (owner, 8 Dec 2026, #3027: 78958 is recorded in another system until the move, #3041); turn it on with an `everyone` audience and a success metric.
 
 ## MetPy as the oracle (not a runtime dependency)
 

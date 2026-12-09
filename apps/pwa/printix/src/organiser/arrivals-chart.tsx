@@ -1,4 +1,4 @@
-import type { PrintixEventAnalytics } from "@barrelsgd/api-client";
+import type { TicketingEventAnalytics } from "@barrelsgd/api-client";
 import {
   arrivalsSummary,
   count,
@@ -13,7 +13,7 @@ const BAR = 8;
 const HEIGHT = 100;
 
 interface ArrivalsChartProps {
-  readonly analytics: PrintixEventAnalytics;
+  readonly analytics: TicketingEventAnalytics;
 }
 
 /**

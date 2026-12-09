@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Structured records that make agent runs measurable. A record is one GitHub
 // comment: a marker line, a one-line summary and a fenced JSON block, so humans
-// read it and scripts/agents/run-report.mjs parses it. Three kinds:
+// read it and scripts/agents/run-report.mjs parses it. Four kinds:
 //   run     - an agent finished a task (outcome, retries, checks, time, tier)
 //   review  - a human reviewed an agent PR (minutes spent, accepted or not)
+//   pr      - the landing flow merged a PR (rounds, wall time, browser check,
+//             tokens per role); posted by land-flow.mjs, read by factory-week.mjs
 //   usage   - weekly plan-limit consumption (a percentage you read off the plan)
 //
 // Usage: node scripts/agents/run-record.mjs --kind run --agent claude --model <m>
@@ -23,6 +25,7 @@ const AGENTS = ["claude", "codex"];
 const OUTCOMES = ["success", "flawed", "blocked", "manual"];
 const VERIFY = ["pass", "fail", "skipped"];
 const TIERS = ["low", "standard", "high"];
+const FULL_SHA = /^[0-9a-f]{40}$/u;
 const WEEK = /^\d{4}-W\d{2}$/u;
 const MAX_PERCENT = 100;
 const RECORD_BLOCK = /```json\n([\s\S]*?)\n```/u;
@@ -50,6 +53,17 @@ const FIELDS = {
     verify: [oneOf(VERIFY), `one of ${VERIFY.join(", ")}`],
     wall_minutes: [isNonNegative, "a non-negative number"],
   },
+  pr: {
+    browser_check: [
+      (v) => typeof v === "boolean" || v === "unknown",
+      'a boolean or "unknown"',
+    ],
+    ci_rounds: [isCount, "a non-negative integer"],
+    head: [(v) => typeof v === "string" && FULL_SHA.test(v), "a full sha"],
+    pr: [isCount, "a non-negative integer"],
+    review_rounds: [isCount, "a non-negative integer"],
+    wall_seconds: [isNonNegative, "a non-negative number"],
+  },
   usage: {
     agent: [oneOf(AGENTS), `one of ${AGENTS.join(", ")}`],
     percent: [
@@ -60,8 +74,10 @@ const FIELDS = {
   },
 };
 const OPTIONAL = {
+  pr: ["roles"],
   review: [],
   run: [
+    "effort",
     "pr",
     "benchmark",
     "session",
@@ -91,6 +107,8 @@ export function validateRecord(record) {
   if (record.kind === "run") {
     if (record.pr !== undefined && !isCount(record.pr))
       problems.push("pr must be a non-negative integer");
+    if (record.effort !== undefined && !isText(record.effort))
+      problems.push("effort must be a non-empty string");
     if (record.benchmark !== undefined && !isText(record.benchmark))
       problems.push("benchmark must be a non-empty string");
     if (record.session !== undefined && !isText(record.session))
@@ -99,12 +117,51 @@ export function validateRecord(record) {
       if (record[field] !== undefined && !isCount(record[field]))
         problems.push(`${field} must be a non-negative integer`);
   }
+  if (record.kind === "pr" && record.roles !== undefined)
+    problems.push(...roleProblems(record.roles));
+  return problems;
+}
+
+// `roles` is a list of { role, model, effort?, input_tokens?, output_tokens?,
+// total_tokens? }. A missing token field means "not recorded", never zero.
+function roleProblems(roles) {
+  if (!Array.isArray(roles)) return ["roles must be a list"];
+  const problems = [];
+  const allowed = new Set([
+    "role",
+    "model",
+    "effort",
+    "input_tokens",
+    "output_tokens",
+    "total_tokens",
+  ]);
+  for (const [index, entry] of roles.entries()) {
+    const at = `roles[${index}]`;
+    if (entry === null || typeof entry !== "object") {
+      problems.push(`${at} must be an object`);
+      continue;
+    }
+    if (!isText(entry.role))
+      problems.push(`${at}.role must be a non-empty string`);
+    if (!isText(entry.model))
+      problems.push(`${at}.model must be a non-empty string`);
+    if (entry.effort !== undefined && !isText(entry.effort))
+      problems.push(`${at}.effort must be a non-empty string`);
+    for (const field of ["input_tokens", "output_tokens", "total_tokens"])
+      if (entry[field] !== undefined && !isCount(entry[field]))
+        problems.push(`${at}.${field} must be a non-negative integer`);
+    for (const field of Object.keys(entry))
+      if (!allowed.has(field))
+        problems.push(`${at} has unknown field ${field}`);
+  }
   return problems;
 }
 
 function summary(record) {
   if (record.kind === "run")
     return `**Agent run:** ${record.agent} · ${record.model} · ${record.outcome} · ${record.task}`;
+  if (record.kind === "pr")
+    return `**PR run record:** #${record.pr} · ${record.review_rounds} review rounds · ${record.ci_rounds} CI rounds · browser check ${record.browser_check ? "yes" : "no"}`;
   if (record.kind === "review")
     return `**Review:** PR #${record.pr} · ${record.accepted ? "accepted" : "not accepted"} · ${record.review_minutes} min`;
   return `**Plan usage:** ${record.agent} · ${record.week} · ${record.percent}%`;
@@ -162,6 +219,7 @@ function parseArgs(argv) {
     "friction",
     values.friction ?? (record.kind === "run" ? "none" : undefined)
   );
+  put("effort", values.effort);
   put("retries", number("retries"));
   put("wall_minutes", number("wall-minutes"));
   put("pr", number("pr"));

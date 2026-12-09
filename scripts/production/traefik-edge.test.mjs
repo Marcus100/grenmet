@@ -33,7 +33,11 @@ const INTERNAL_NETWORK =
 const READ_ONLY = /^ {4}read_only: true$/mu;
 const DURATION = /[=][1-9][0-9]*s$/u;
 const HR_LIMIT = /^MAX_DOCUMENT_BYTES = (.+)$/mu;
-const UPLOAD_ROUTER = /^(grenmet-api|web-cms|adminer)/u;
+const UPLOAD_ROUTER = /^(grenmet-api(?!-stream)|web-cms|adminer)/u;
+const STREAM_ROUTER = /^grenmet-api-stream/u;
+const STREAM_PATH = "/api/v1/ticketing/org/events/[^/]+/scans/export";
+const INTAKE_ROUTER = /^grenmet-api-intake/u;
+const INTAKE_PATH = "/api/v1/monitoring/public/client-errors";
 const STAGING_PROFILE = /^ {4}profiles: \["staging"\]$/mu;
 const ORIGIN_GATE = /^origin-gate/u;
 const UNUSED_ROUTER = /^unused-(planned|host)/u;
@@ -302,7 +306,7 @@ test("access logs are JSON on stdout without headers or query strings", () => {
   );
 });
 
-test("secure headers add a permissions policy and COOP and keep HSTS at 30 days", () => {
+test("secure headers add a permissions policy and COOP and send HSTS for one year", () => {
   for (const environment of Object.keys(ENVIRONMENTS)) {
     const { labels, entrypointMiddlewares } = edge(environment);
     const headers = entrypointMiddlewares
@@ -317,7 +321,7 @@ test("secure headers add a permissions policy and COOP and keep HSTS at 30 days"
       labels[`${prefix}customResponseHeaders.Cross-Origin-Opener-Policy`],
       "same-origin-allow-popups"
     );
-    assert.equal(labels[`${prefix}stsSeconds`], "2592000");
+    assert.equal(labels[`${prefix}stsSeconds`], "31536000");
   }
 });
 
@@ -356,15 +360,64 @@ test("upload routers limit request bodies, web routers stay unbuffered, every re
           `traefik.http.middlewares.${buffering[0]}.buffering.maxRequestBodyBytes`
         ]
       );
+      if (INTAKE_ROUTER.test(name)) {
+        // The anonymous error intake: far below the upload limit, above the
+        // API's own 2 KiB cap and the largest legitimate report (329 bytes at every maximum).
+        assert.equal(limit, 4096, `${name} edge limit`);
+        assert.ok(router.rule.includes(INTAKE_PATH), `${name} path`);
+        continue;
+      }
       assert.ok(limit > hrLimit, `${name} fits a ${hrLimit}-byte upload`);
     }
     const upload = routers.filter(([name]) => UPLOAD_ROUTER.test(name));
     assert.equal(
       upload.length,
-      environment === "staging" ? 4 : 3,
-      `${environment} api, api-secret, cms (and staging adminer) routers`
+      environment === "staging" ? 5 : 4,
+      `${environment} api, api-secret, api-intake, cms (and staging adminer) routers`
     );
   }
+});
+
+test("the scans export router streams: main API chain minus buffering, one GET path (#3045)", () => {
+  for (const environment of Object.keys(ENVIRONMENTS)) {
+    const { routers, labels } = edge(environment);
+    const suffix = environment === "staging" ? "-staging" : "";
+    const stream = routers.get(`grenmet-api-stream${suffix}`);
+    const main = routers.get(`grenmet-api${suffix}`);
+    assert.ok(stream, `${environment} has the stream router`);
+    // Same host, entrypoint, TLS and service as the main API router.
+    assert.ok(stream.rule.includes(main.rule), "keeps the host rule");
+    assert.equal(stream.entrypoints, main.entrypoints);
+    assert.equal(stream["tls.certresolver"], main["tls.certresolver"]);
+    assert.equal(stream.service, `grenmet-api${suffix}`);
+    // Matches only the export path, GET only, and outranks every other API router.
+    assert.ok(stream.rule.includes("Method(`GET`)"));
+    assert.ok(stream.rule.includes(`PathRegexp(\`^${STREAM_PATH}$\`)`));
+    assert.equal(stream.rule.split("PathRegexp(").length, 2, "one path only");
+    assert.equal(stream.rule.includes("PathPrefix"), false);
+    const priority = Number(stream.priority);
+    assert.ok(priority > main.rule.length, "outranks the main router");
+    // Every middleware of the main chain survives except the buffering one.
+    const all = routerMiddlewares(main, labels);
+    const kept = routerMiddlewares(stream, labels);
+    const expected = all.filter(
+      (name) => middlewareKind(name, labels) !== "buffering"
+    );
+    assert.deepEqual(kept, expected, `${environment} chain minus buffering`);
+    assert.ok(all.length >= expected.length + 1, "main chain did buffer");
+    assert.equal(
+      kept.filter((name) => middlewareKind(name, labels) === "buffering")
+        .length,
+      0
+    );
+    if (environment === "staging")
+      assert.ok(kept.some((name) => name.startsWith("staging-noindex")));
+  }
+  // The origin gate and in-flight cap are on the entrypoint, so they cover it.
+  assert.ok(
+    edge("production").entrypointMiddlewares.length > 0,
+    "entrypoint middlewares apply to every router"
+  );
 });
 
 test("secret-token paths reach the same services with no access-log line (#1787)", () => {
@@ -418,6 +471,7 @@ test("production web routers carry no middlewares and no empty chain", () => {
   for (const [name, router] of websecureRouters("production")) {
     // Upload routers carry a body limit; the unused-host routers a redirect.
     if (UPLOAD_ROUTER.test(name) || UNUSED_ROUTER.test(name)) continue;
+    if (STREAM_ROUTER.test(name)) continue;
     assert.equal(router.middlewares, undefined, `${name} middlewares label`);
   }
   for (const [key, value] of Object.entries(labels)) {

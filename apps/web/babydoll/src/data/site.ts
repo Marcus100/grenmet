@@ -18,10 +18,10 @@ export const INSTAGRAM_DM_URL = "https://ig.me/m/babydoll.gnd";
 export const INSTAGRAM_HANDLE = "@babydoll.gnd";
 /** The studio's one business number: phone calls and WhatsApp both use it. */
 export const PHONE = {
-  display: "+1 473 420 7747",
-  href: "tel:+14734207747",
+  display: "+1 473 538 2569",
+  href: "tel:+14735382569",
 } as const;
-export const WHATSAPP_URL = "https://wa.me/14734207747";
+export const WHATSAPP_URL = "https://wa.me/14735382569";
 export const EMAIL = {
   address: "hello@babydollbeautybar.com",
   href: "mailto:hello@babydollbeautybar.com",

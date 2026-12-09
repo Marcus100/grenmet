@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ShopApp } from "@/components/shop-app";
 import { BUSINESS_STORAGE_KEY, SESSION_STORAGE_KEY } from "@/lib/session";
@@ -159,6 +160,29 @@ describe("Shop Keeper screens", () => {
 
     expect(await screen.findByText("Milk 1L")).toBeInTheDocument();
     expect(countCalls(spy, ORGS)).toBe(1);
+  });
+
+  it("refreshes a saved session once when React runs the start-up twice", async () => {
+    window.sessionStorage.setItem(SESSION_STORAGE_KEY, "s-3");
+    window.sessionStorage.setItem(BUSINESS_STORAGE_KEY, SHOP.id);
+    const spy = routeFetch({
+      [REFRESH]: () =>
+        json(200, loginBody({ email: EMAIL, sessionToken: "s-4" })),
+      [ORGS]: () => json(200, [SHOP]),
+      [PRODUCTS]: () => json(200, PRODUCT_PAGE),
+      [FAVOURITES]: () => json(200, PRODUCT_PAGE),
+      [SETTINGS]: () => json(200, SETTINGS_BODY),
+    });
+    // StrictMode runs effects twice in development; two sessions would send the
+    // same token twice, which the server treats as a replay (#3047).
+    render(
+      <StrictMode>
+        <ShopApp />
+      </StrictMode>
+    );
+
+    expect(await screen.findByText("Milk 1L")).toBeInTheDocument();
+    expect(countCalls(spy, REFRESH)).toBe(1);
   });
 
   it("returns to sign-in with a notice when the saved session has ended", async () => {

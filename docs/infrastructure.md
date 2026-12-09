@@ -143,7 +143,7 @@ Checked against the code on 2026-11-29 (`backup-database.yml`, `backup-core.py`,
 
 | Copy | Production (as implemented) | Staging (as implemented) | Proposed for WAL-G (not built) |
 | --- | --- | --- | --- |
-| Daily database dump on Spaces (`backup-database.yml`) | One a day at 02:00 UTC under `production/YYYY/MM/DD/`. The workflow never deletes old dumps; the bucket's lifecycle rule decides, and nothing checks that a rule covers this prefix | None: this workflow is production only | Keep 10 days (owner approval; confirm the lifecycle rule) |
+| Daily database dump on Spaces (`backup-database.yml`) | One a day at 02:00 UTC under `production/YYYY/MM/DD/`. The workflow never deletes old dumps; the bucket's lifecycle rule decides. Since 9 Dec 2026 `grenmet-backups` has one rule, `production-30-days` (prefix `production/`, expiration 30 days, enabled, set by the owner), which covers this prefix. Nothing in CI checks that a rule covers it | None: this workflow is production only | Keep 10 days (owner approval; the bucket rule keeps 30 days) |
 | Daily dump files on the runner | 30 days (`BACKUP_RETENTION_DAYS`) in `/var/backups/grenmet` | None | Same |
 | Core backup sets (`backup-core.py`) | `production/core/<batch>/` with a `success.json` per set. The script refuses to run unless an enabled 30-day expiration rule covers the prefix, so 30 days. Runs only when started by hand (`core.sh backup`, or a manual monitoring-maintenance dispatch) | `staging/core/<batch>/`, 30 days, enforced the same way. Daily at 02:17 UTC by monitoring-maintenance, only once `MONITORING_MAINTENANCE_ENABLED=true` in `staging-backup` | Replaced by base backups |
 | Core set files on the host | 30 days under `/var/backups/grenmet/production/` | 30 days under `/var/backups/grenmet/staging/` | Same |
@@ -154,7 +154,7 @@ Checked against the code on 2026-11-29 (`backup-database.yml`, `backup-core.py`,
 | Restore drill, oldest kept copy | 15th of the month (`restore-drill.yml`, `pick: oldest`) | Dispatch `restore-drill.yml` with `environment: staging` and `pick: oldest` | Restore the oldest base backup plus its logs |
 
 Acceptance for #1416: this table is written for production and staging, and the monthly drill restores the oldest kept copy on the 15th. The WAL-G rows stay proposals.
-Retention values are a policy choice and stay proposals until the owner confirms them. The 30-day rules are checked by the scripts each time they run; the daily dump prefix has no such check, so confirm its lifecycle rule in the Spaces console.
+Retention values are a policy choice and stay proposals until the owner confirms them. The 30-day rules are checked by the scripts each time they run; the daily dump prefix has no such check. Its coverage rests on the single bucket rule `production-30-days` (prefix `production/`, 30 days, set 9 Dec 2026), which also covers the core, objects, sutron and weather prefixes; if the rule is ever changed, re-read it in the Spaces console.
 
 Until a shorter schedule is implemented, the practical RPO is at most 24 hours for data covered by this workflow. RTO must be proven by restore drills; the internal programme target is under 2 hours, but that should not be treated as verified until a timed restore has passed.
 

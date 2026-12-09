@@ -7,7 +7,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
-from src.baseline.service import require_ready
 from src.exceptions import AppException
 from src.hr.attendance import clock_service, punch_service
 from src.hr.attendance import service as attendance_service
@@ -40,6 +39,7 @@ from src.hr.workflow.models import (
     WorkflowType,
 )
 from src.hr.workflow.schemas import WorkflowActionRequest
+from src.staff.service import require_ready
 from tests.factories import (
     assign_role,
     make_department,

@@ -263,9 +263,9 @@ services:
       SIGNAL_SSO_CLIENT_SECRET: ${SIGNAL_SSO_CLIENT_SECRET:-}
       DOCS_APP_URL: https://docs.${BASE_DOMAIN}
       DOCS_SSO_CLIENT_SECRET: ${DOCS_SSO_CLIENT_SECRET:-}
-      # Printix scanner and organiser (browser-only, no secret): scan.barrels.gd
+      # Barrels Events Scanner (browser-only, no secret): scan.barrels.gd
       # in production, scan.staging.barrels.gd on staging.
-      PRINTIX_APP_URL: https://scan.${BASE_DOMAIN}
+      TICKETING_APP_URL: https://scan.${BASE_DOMAIN}
       # Shop Keeper till app (ADR-0063, browser-only): shopkeeper.barrels.gd in
       # production, shopkeeper.staging.barrels.gd on staging.
       SHOPKEEPER_APP_URL: https://shopkeeper.${BASE_DOMAIN}
@@ -366,6 +366,29 @@ services:
       - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.tls.certresolver=letsencrypt"
       - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.service=grenmet-api${ROUTER_SUFFIX}"
       - "traefik.http.routers.grenmet-api-secret${ROUTER_SUFFIX}.observability.accesslogs=false"
+      # The anonymous phone-app error intake takes a few hundred bytes, so it gets
+      # its own router with a 4 KiB edge body limit instead of the 30 MiB upload
+      # one (#2231). Same host, service and staging middlewares; the longer rule
+      # outranks the main router. The API itself refuses over 2 KiB.
+      - "traefik.http.routers.grenmet-api-intake${ROUTER_SUFFIX}.rule=(Host(`api.${BASE_DOMAIN}`)${API_EXTRA_HOSTS_RULE:-}) && Path(`/api/v1/monitoring/public/client-errors`)"
+      - "traefik.http.routers.grenmet-api-intake${ROUTER_SUFFIX}.entrypoints=websecure"
+      - "traefik.http.routers.grenmet-api-intake${ROUTER_SUFFIX}.middlewares=edge-api-intake${ROUTER_SUFFIX}"
+      - "traefik.http.routers.grenmet-api-intake${ROUTER_SUFFIX}.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.grenmet-api-intake${ROUTER_SUFFIX}.service=grenmet-api${ROUTER_SUFFIX}"
+      # The Events scans export streams a CSV that can run for minutes. Any
+      # response through `edge-api` is held by its buffering middleware, so this
+      # router takes exactly that GET path with the same host, entrypoint, TLS and
+      # service but no buffering (#3045). The only middleware `edge-api` carries
+      # besides buffering is the staging noindex, kept here; the in-flight cap,
+      # secure headers and origin gate sit on the entrypoint and still apply. A GET
+      # has no body, so the request-body limit has nothing to cap; other methods on
+      # the path fall through to the main router. Explicit priority: it must win.
+      - "traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.rule=(Host(`api.${BASE_DOMAIN}`)${API_EXTRA_HOSTS_RULE:-}) && Method(`GET`) && PathRegexp(`^/api/v1/ticketing/org/events/[^/]+/scans/export$`)"
+      - "traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.priority=10000"
+      - "traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.entrypoints=websecure"
+      - "${STAGING_API_MIDDLEWARES:+traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.middlewares=}${STAGING_API_MIDDLEWARES:-gd.barrels.api-stream-gate=off}"
+      - "traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.service=grenmet-api${ROUTER_SUFFIX}"
       - "traefik.http.services.grenmet-api${ROUTER_SUFFIX}.loadbalancer.server.port=8000"
       # One slow probe takes the only server out of rotation (Traefik answers 503)
       # until the next probe. Defaults (5 s timeout, 30 s re-probe) turned a busy
@@ -521,13 +544,13 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    command: arq src.worker.nhc.NhcWorkerSettings
+    command: arq src.wxwatch.nhc_worker.NhcWorkerSettings
     # Same as the worker: 45 s for a running job to finish, then SIGKILL at 60 s.
     stop_grace_period: 60s
     # The worker has no HTTP server; override the API image's inherited probe.
     # Staging cold startup reached its first heartbeat after 167 seconds.
     healthcheck:
-      test: ["CMD", "arq", "--check", "src.worker.nhc.NhcWorkerSettings"]
+      test: ["CMD", "arq", "--check", "src.wxwatch.nhc_worker.NhcWorkerSettings"]
       interval: 30s
       timeout: 15s
       retries: 3
@@ -1371,11 +1394,11 @@ services:
       - "traefik.http.routers.traefik-dashboard${ROUTER_SUFFIX}.service=api@internal"
       - "traefik.http.routers.traefik-dashboard${ROUTER_SUFFIX}.middlewares=dashboard-auth${ROUTER_SUFFIX}"
       - "traefik.http.middlewares.dashboard-auth${ROUTER_SUFFIX}.basicauth.users=${USERNAME}:${HASHED_PASSWORD}"
-      # Global security headers. HSTS starts at 30 days (raise once proven);
+      # Global security headers. HSTS is one year (#2348);
       # SAMEORIGIN (not DENY) so apps can iframe their own pages (print previews).
       # No app uses camera, microphone, geolocation, Payment Request or WebUSB.
       # COOP keeps OAuth/print popups working while isolating the opener.
-      - "traefik.http.middlewares.secure-headers${ROUTER_SUFFIX}.headers.stsSeconds=2592000"
+      - "traefik.http.middlewares.secure-headers${ROUTER_SUFFIX}.headers.stsSeconds=31536000"
       - "traefik.http.middlewares.secure-headers${ROUTER_SUFFIX}.headers.stsIncludeSubdomains=true"
       - "traefik.http.middlewares.secure-headers${ROUTER_SUFFIX}.headers.contentTypeNosniff=true"
       - "traefik.http.middlewares.secure-headers${ROUTER_SUFFIX}.headers.customFrameOptionsValue=SAMEORIGIN"
@@ -1419,16 +1442,16 @@ services:
       #    until ADR-0063's app) is left out: scripts/ci/check-ports.mjs
       #    refuses to route it. janitor and hr are not here yet: adding either
       #    needs PRIVATE_HOSTS first (owner-merge; docs/deployment.md, #1657).
-      - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.rule=Host(`shop.${BASE_DOMAIN}`) || Host(`bus.${BASE_DOMAIN}`) || Host(`mail.${BASE_DOMAIN}`) || Host(`status.${BASE_DOMAIN}`)"
+      - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.rule=Host(`shop.${BASE_DOMAIN}`) || Host(`bus.${BASE_DOMAIN}`) || Host(`mail.${BASE_DOMAIN}`)"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.entrypoints=websecure"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.priority=2"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.tls.certresolver=letsencrypt"
-      # One certificate per host: a later DNS change for one of them (status
-      # moving to a hosted status page, say) cannot break the others' renewals.
+      # One certificate per host: a later DNS change for one of them cannot
+      # break the others' renewals. status left on 8 Dec 2026 for the hosted
+      # Better Stack page (docs/operations/status-page.md).
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.tls.domains[0].main=shop.${BASE_DOMAIN}"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.tls.domains[1].main=bus.${BASE_DOMAIN}"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.tls.domains[2].main=mail.${BASE_DOMAIN}"
-      - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.tls.domains[3].main=status.${BASE_DOMAIN}"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.middlewares=edge-unused${ROUTER_SUFFIX}"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.service=noop@internal"
       # 2. Any other host: lowest priority and NO certificate resolver (Traefik's
@@ -1461,6 +1484,9 @@ services:
       # STAGING_WEB_MIDDLEWARES directly; in production that label is replaced by
       # the inert `gd.barrels.staging-gate=off`, so they carry no middlewares.
       - "traefik.http.middlewares.edge-api${ROUTER_SUFFIX}.chain.middlewares=body-upload${ROUTER_SUFFIX}${STAGING_API_MIDDLEWARES:+,}${STAGING_API_MIDDLEWARES:-}"
+      # Small body limit for the anonymous error intake (413 above 4 KiB).
+      - "traefik.http.middlewares.body-intake${ROUTER_SUFFIX}.buffering.maxRequestBodyBytes=4096"
+      - "traefik.http.middlewares.edge-api-intake${ROUTER_SUFFIX}.chain.middlewares=body-intake${ROUTER_SUFFIX}${STAGING_API_MIDDLEWARES:+,}${STAGING_API_MIDDLEWARES:-}"
       - "traefik.http.middlewares.edge-cms${ROUTER_SUFFIX}.chain.middlewares=body-upload${ROUTER_SUFFIX}${STAGING_WEB_MIDDLEWARES:+,}${STAGING_WEB_MIDDLEWARES:-}"
       # Staging protection (referenced only through STAGING_*_MIDDLEWARES; unused
       # and unbuilt in production). Web hosts: basic auth + noindex. The API gets

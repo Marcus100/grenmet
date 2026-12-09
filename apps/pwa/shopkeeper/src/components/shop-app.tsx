@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BusinessPicker } from "@/components/business-picker";
 import { SignInScreen } from "@/components/sign-in-screen";
 import { Till } from "@/components/till";
@@ -40,6 +40,7 @@ export function ShopApp() {
   // session is read only after mount, so no stored value reaches the server render.
   const [screen, setScreen] = useState<Screen>({ name: "checking" });
   const [session, setSession] = useState<ShopSession | null>(null);
+  const sessionRef = useRef<ShopSession | null>(null);
   // True while a sale may exist on the server: signing out waits until it is settled.
   const [salePending, setSalePending] = useState(false);
 
@@ -49,10 +50,14 @@ export function ShopApp() {
       setScreen({ name: "not-connected" });
       return;
     }
-    const session = new ShopSession({
+    // One session per mount: React runs this effect twice in development, and a
+    // second session would refresh the same token at once, which the server
+    // treats as a replay and ends (#3047).
+    sessionRef.current ??= new ShopSession({
       origin,
       storage: browserSessionStorage(),
     });
+    const session = sessionRef.current;
     setSession(session);
     const stop = session.onEnded((reason) =>
       setScreen({ name: "sign-in", notice: ENDED_NOTICE[reason] })

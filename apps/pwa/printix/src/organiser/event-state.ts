@@ -1,11 +1,11 @@
-import type { PrintixEventPublic } from "@barrelsgd/api-client";
+import type { TicketingEventPublic } from "@barrelsgd/api-client";
 
 /**
  * Closed for this screen: the organiser closed it, or its closing time has passed.
  * Nothing about a closed event can change, so setup actions are not offered.
  */
 export function isEventClosed(
-  event: Pick<PrintixEventPublic, "status" | "closes_at">,
+  event: Pick<TicketingEventPublic, "status" | "closes_at">,
   now: Date
 ): boolean {
   return (

@@ -16,7 +16,11 @@ from pydantic_core import MultiHostUrl
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src import db_timeouts
-from src.auth.password_policy import BCRYPT_MAX_BYTES
+
+# bcrypt reads only the first 72 bytes of a password. The kernel owns the number
+# so settings can check FIRST_SUPERUSER_PASSWORD without importing auth;
+# src.auth.password_policy re-exports it for the schemas.
+BCRYPT_MAX_BYTES = 72
 
 
 def parse_cors(v: Any) -> list[str] | str:
@@ -79,6 +83,12 @@ class Settings(BaseSettings):
     # statement running before Postgres ends it. A request holds its transaction only
     # while it runs, so this mainly ends leaked sessions. 0 disables.
     DB_IDLE_IN_TRANSACTION_TIMEOUT: int = 300
+    # Seconds one query may run before Postgres cancels it, on every API engine (main
+    # and secondary). A runaway query then frees its pooled connection instead of
+    # starving the pool. 0 disables. The worker has its own, longer limit; migrations
+    # and scripts have none. A transaction can raise it with SET LOCAL (Printix export).
+    DB_STATEMENT_TIMEOUT_SECONDS: int = 30
+    DB_WORKER_STATEMENT_TIMEOUT_SECONDS: int = 300
     # Row-level security pilot (ADR-0071, #2194): set the tenant of each Bookings
     # transaction (``src/rls.py``). The policies exist but are not switched on in any
     # environment, so turning this on alone changes no result. With it off the

@@ -237,10 +237,11 @@ async def make_ready_staff(
     from datetime import date
     from decimal import Decimal
 
-    from src.baseline.models import ApprovalPolicy, StaffCredential
+    from src.baseline.models import ApprovalPolicy
     from src.hr.leave.models import LeaveBalanceEvent, LeaveEntryKind, LeaveType
     from src.hr.models import EmploymentType, Grade
     from src.hr.workflow.models import WorkflowType
+    from src.staff.models import StaffCredential
 
     grade_id = f"{department_id}_TEST"
     if await session.get(Grade, grade_id) is None:

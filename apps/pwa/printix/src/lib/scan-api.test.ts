@@ -86,7 +86,9 @@ describe("submitScan", () => {
       result: { outcome: "admitted", printed_number: "042" },
     });
     const request = fetch.mock.calls[0]?.[0];
-    expect(request?.url).toBe(`${API_ORIGIN}/api/v1/printix/public/admissions`);
+    expect(request?.url).toBe(
+      `${API_ORIGIN}/api/v1/ticketing/public/admissions`
+    );
     expect(request?.method).toBe("POST");
     expect(request?.headers.get("authorization")).toBe(`Bearer ${SECRET}`);
     expect(request?.url).not.toContain(SECRET);
@@ -142,7 +144,7 @@ describe("readSummary", () => {
       summary: SUMMARY,
     });
     const request = fetch.mock.calls[0]?.[0];
-    expect(request?.url).toBe(`${API_ORIGIN}/api/v1/printix/public/summary`);
+    expect(request?.url).toBe(`${API_ORIGIN}/api/v1/ticketing/public/summary`);
     expect(request?.headers.get("authorization")).toBe(`Bearer ${SECRET}`);
   });
 
@@ -177,7 +179,7 @@ describe("offline calls", () => {
     });
     const request = fetch.mock.calls[0]?.[0];
     expect(request?.url).toBe(
-      `${API_ORIGIN}/api/v1/printix/public/offline-tickets`
+      `${API_ORIGIN}/api/v1/ticketing/public/offline-tickets`
     );
     expect(request?.headers.get("authorization")).toBe(`Bearer ${SECRET}`);
     expect(request?.signal).toBeInstanceOf(AbortSignal);

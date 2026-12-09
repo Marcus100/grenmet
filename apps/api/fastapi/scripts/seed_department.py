@@ -13,10 +13,10 @@ from pathlib import Path
 from sqlalchemy import select, text
 
 from src.auth.models import User
-from src.baseline.department import GMS_DEPARTMENT_IDS
 from src.config import settings
 from src.database import async_session_factory
 from src.hr.models import Department, EmploymentRecord, Grade
+from src.staff.departments import GMS_DEPARTMENT_IDS
 
 logger = logging.getLogger(__name__)
 

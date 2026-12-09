@@ -83,7 +83,8 @@ export function appStatus(id: string): AppStatus | undefined {
  */
 export const APP_AUTH_KEYS: Readonly<Partial<Record<PublicAppId, string>>> = {
   events: "events",
-  printix: "printix",
+  // Catalogue id stays "printix"; the registry key is "ticketing" (ADR-0076).
+  printix: "ticketing",
   bookings: "bookings",
   "shop-keeper": "shopkeeper",
   salesbus: "salesbus",

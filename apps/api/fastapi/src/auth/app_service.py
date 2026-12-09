@@ -1167,7 +1167,12 @@ async def _uses_app(session: AsyncSession, user: User, app: AppDefinition) -> bo
 async def list_account_apps(
     *, session: AsyncSession, session_token: str
 ) -> list[AccountAppPublic]:
-    """Every single sign-on app, and whether this account can use it now."""
+    """The apps this account uses, is waiting for, or can join by itself.
+
+    Staff and admin tools a person has not been given stay off the list (owner
+    decision, 7 Dec 2026): they appear once an administrator grants access, or
+    while the person's own access request waits. Joining one still happens
+    from the tool itself ("Request access") or through an administrator."""
     _, user = await _account_session_user(
         session, session_token, allow_account_app=True
     )
@@ -1188,6 +1193,17 @@ async def list_account_apps(
         if app.key == ACCOUNT_APP_KEY:
             continue
         joined = await _uses_app(session, user, app)
+        # A staff access request covers the tools it can admit; superuser-only
+        # tools never take one, so they never show as waiting.
+        pending = (
+            app.scope == "staff"
+            and _can_join(app)
+            and not joined
+            and user.registration_pending
+            and user.staff_access_requested_at is not None
+        )
+        if not (joined or pending or _self_service(app)):
+            continue
         connection = open_connections.get(app.key)
         apps.append(
             AccountAppPublic(
@@ -1195,10 +1211,7 @@ async def list_account_apps(
                 label=app.label,
                 joined=joined,
                 can_join=_can_join(app),
-                pending=app.scope == "staff"
-                and not joined
-                and user.registration_pending
-                and user.staff_access_requested_at is not None,
+                pending=pending,
                 can_leave=_self_service(app) and app.key != ACCOUNT_APP_KEY,
                 connected_at=connection.connected_at if connection else None,
                 source=cast(ConnectionSource, connection.source)

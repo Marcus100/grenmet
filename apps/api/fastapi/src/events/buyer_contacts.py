@@ -13,10 +13,12 @@ contact is written under ``contacts_service.system_actor``, so its history never
 names the buyer, and the order is linked only when the contact ends up linked to
 this account.
 
-Backfill (#1986 slice 3): ``backfill_batch`` links every order still holding no
-contact, in bounded batches run by the worker. Cash walk-ins as above; online
-orders of a verified account through the same rule as slice 2, except that an
-erased contact is never revived by an old order (see ``backfill_account_buyer``).
+Backfill (#1986 slice 3): ``backfill_batch`` links old online orders of verified
+accounts that hold no contact, in bounded batches run by the worker, through the
+same rule as slice 2, except that an erased contact is never revived by an old
+order (see ``backfill_account_buyer``). Cash walk-ins are not backfilled: the old
+``buyer_name`` and ``buyer_phone`` columns are no longer read (#1986, prerequisite
+to dropping them), and the owner confirmed existing order data is test data.
 """
 
 import uuid
@@ -27,17 +29,14 @@ from typing import cast
 
 from sqlalchemy import (
     ARRAY,
-    ColumnElement,
     String,
     Uuid,
     any_,
-    func,
     literal,
     or_,
     select,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute
 
 from src.auth.email_verification import is_email_verified
 from src.auth.models import User
@@ -57,13 +56,6 @@ def _blank_to_none(value: str | None) -> str | None:
     return stripped or None
 
 
-def _nonblank(
-    column: ColumnElement[str | None] | InstrumentedAttribute[str | None],
-) -> ColumnElement[bool]:
-    """SQL: the column holds a value after trimming (NULL, '' and spaces do not)."""
-    return func.nullif(func.trim(column), "").is_not(None)
-
-
 @dataclass(frozen=True)
 class BuyerContact:
     """What a read of an order's buyer needs from its contact, nothing more."""
@@ -76,8 +68,8 @@ class BuyerContact:
 
 @dataclass(frozen=True)
 class BuyerView:
-    """The buyer an order shows. ``linked`` orders show their contact, never the
-    order's own copy; an ``erased`` contact shows no values at all."""
+    """The buyer an order shows. ``linked`` orders show their contact; an ``erased``
+    contact shows no values at all. An unlinked order shows no buyer."""
 
     name: str | None
     phone: str | None
@@ -178,25 +170,14 @@ def buyer_view(
     """The buyer to show for an order (#1986 slice 4, the read switch).
 
     A linked order reads its contact. An erased contact, or a linked order whose
-    contact is not in ``contacts`` (the caller did not load it), shows nothing:
-    the order's columns are never a fallback for a linked order. Only an unlinked
-    order (no contact: unverified account, legacy organiser, or a sale with no
-    name or phone) shows its own columns, unless its account is erased (in
-    ``erased_users``): then its own name and phone are copies of the erased buyer
-    and show nothing either (#2235).
+    contact is not in ``contacts`` (the caller did not load it), shows nothing. An
+    unlinked order (no contact: unverified account, legacy organiser, or a sale with
+    no name or phone) shows no buyer; the old buyer columns are not read (#1986).
+    An order whose account is erased (in ``erased_users``) shows nothing either (#2235).
     """
     if order.contact_id is None:
-        if order.user_id is not None and order.user_id in erased_users:
-            return BuyerView(
-                name=None, phone=None, email=None, linked=False, erased=True
-            )
-        return BuyerView(
-            name=order.buyer_name,
-            phone=order.buyer_phone,
-            email=None,
-            linked=False,
-            erased=False,
-        )
+        erased = order.user_id is not None and order.user_id in erased_users
+        return BuyerView(name=None, phone=None, email=None, linked=False, erased=erased)
     contact = contacts.get(order.contact_id)
     if contact is None or contact.erased:
         return BuyerView(name=None, phone=None, email=None, linked=True, erased=True)
@@ -219,17 +200,23 @@ async def organisation_for_listing(db: AsyncSession, listing_id: object) -> str 
 
 
 async def link_walk_in(
-    db: AsyncSession, order: Order, organisation_id: str | None
+    db: AsyncSession,
+    order: Order,
+    organisation_id: str | None,
+    *,
+    name: str | None,
+    phone: str | None,
 ) -> None:
     """Give a new cash order its walk-in contact. Flushes; the caller commits.
 
+    ``name`` and ``phone`` are what the sale recorded (the order keeps no copy).
     Nothing happens when the organiser has no organisation or the sale recorded
     neither a name nor a phone.
     """
     if organisation_id is None:
         return
-    name = _blank_to_none(order.buyer_name)
-    phone = _blank_to_none(order.buyer_phone)
+    name = _blank_to_none(name)
+    phone = _blank_to_none(phone)
     if name is None and phone is None:
         return
     contact = await contacts_service.create_without_email(
@@ -337,32 +324,6 @@ async def backfill_account_buyer(
     return False
 
 
-async def _backfill_walk_ins(db: AsyncSession, *, limit: int) -> int:
-    """Link up to ``limit`` unlinked cash walk-ins; returns how many were linked."""
-    rows = (
-        await db.execute(
-            select(Order, Organiser.organisation_id)
-            .join(Listing, Listing.id == Order.listing_id)
-            .join(Organiser, Organiser.id == Listing.organiser_id)
-            .where(
-                Order.channel == "outlet",
-                Order.contact_id.is_(None),
-                Organiser.organisation_id.is_not(None),
-                or_(
-                    _nonblank(Order.buyer_name),
-                    _nonblank(Order.buyer_phone),
-                ),
-            )
-            .order_by(Order.id)
-            .limit(limit)
-            .with_for_update(of=Order, skip_locked=True)
-        )
-    ).all()
-    for order, organisation_id in rows:
-        await link_walk_in(db, order, cast(str, organisation_id))
-    return len(rows)
-
-
 @dataclass(frozen=True)
 class BackfillPage:
     """What one page of the backfill did. ``last_id`` is the cursor for the next
@@ -417,23 +378,22 @@ async def _backfill_account_buyers(
 async def backfill_batch(
     db: AsyncSession, *, limit: int, after: uuid.UUID | None = None
 ) -> BackfillPage:
-    """Link up to ``limit`` unlinked cash walk-ins and up to ``limit`` online orders
-    after the cursor ``after``.
+    """Link up to ``limit`` unlinked online orders of verified accounts after the
+    cursor ``after``.
 
     Idempotent: only orders with no ``contact_id`` are selected, and each order's
     contact and link are written together. The caller commits the page, so a page
     that dies before its commit leaves nothing behind and a rerun picks it up.
-    Orders that can never be linked (a cash sale with no name or phone, an
-    unverified account, a legacy organiser with no organisation) are filtered out
-    in SQL. A refused order (its contact is linked to another account) stays
-    unlinked; the cursor steps past it within a run (see ``backfill_all``).
+    Orders that can never be linked (an unverified account, a legacy organiser with
+    no organisation) are filtered out in SQL. A refused order (its contact is linked
+    to another account) stays unlinked; the cursor steps past it within a run (see
+    ``backfill_all``).
     """
-    walk_ins = await _backfill_walk_ins(db, limit=limit)
     accounts, examined, refused, last_id = await _backfill_account_buyers(
         db, limit=limit, after=after
     )
     return BackfillPage(
-        linked=walk_ins + accounts,
+        linked=accounts,
         examined=examined,
         refused=refused,
         last_id=last_id,

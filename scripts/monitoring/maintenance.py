@@ -35,7 +35,14 @@ def data_mounts(image):
     declared = (
         json.loads(
             run(
-                ["docker", "image", "inspect", "--format", "{{json .Config.Volumes}}", image],
+                [
+                    "docker",
+                    "image",
+                    "inspect",
+                    "--format",
+                    "{{json .Config.Volumes}}",
+                    image,
+                ],
                 capture_output=True,
                 text=True,
             ).stdout.strip()
@@ -337,7 +344,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, KeyError, OSError, subprocess.CalledProcessError):
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError):  # fmt: skip
         raise SystemExit(
             "Maintenance failed; inspect configuration and capacity. No credentials or database contents are included in this report."
         ) from None

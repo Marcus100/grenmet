@@ -92,6 +92,9 @@ sheet that is also printed and kept offline (the physical list is an open gap in
 State facts, impact, what is being done and the next update time. Do not speculate
 about cause in public.
 
+Public posts on `status.barrels.gd` follow the routine and templates in
+[status page](status-page.md#posting-an-incident) (prepared, not live yet: #2198).
+
 ## After the incident
 
 Within 5 working days, write the review: timeline, impact, cause, what worked,

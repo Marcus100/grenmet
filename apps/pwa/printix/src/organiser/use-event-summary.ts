@@ -1,4 +1,4 @@
-import type { PrintixEventSummary } from "@barrelsgd/api-client";
+import type { TicketingEventSummary } from "@barrelsgd/api-client";
 import { useCallback } from "react";
 import type { Problem } from "@/organiser/errors";
 import { readEventSummary } from "@/organiser/organiser-api";
@@ -17,7 +17,7 @@ export interface SummaryView {
   /** Reads the counts now (after a change such as a void or a close). */
   readonly reload: () => void;
   /** The last counts the server confirmed, kept on screen after a failed read. */
-  readonly summary: PrintixEventSummary | null;
+  readonly summary: TicketingEventSummary | null;
   readonly updatedAt: Date | null;
 }
 

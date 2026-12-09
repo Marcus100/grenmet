@@ -1,4 +1,4 @@
-import type { PrintixEventAnalytics } from "@barrelsgd/api-client";
+import type { TicketingEventAnalytics } from "@barrelsgd/api-client";
 import { useState } from "react";
 import { downloadScanList } from "@/organiser/analytics-api";
 import {
@@ -14,7 +14,7 @@ import type { OrganiserSession } from "@/organiser/session";
 import { ALERT, BUTTON_SECONDARY } from "@/organiser/styles";
 
 interface ReportPanelProps {
-  readonly analytics: PrintixEventAnalytics;
+  readonly analytics: TicketingEventAnalytics;
   readonly onAnnounce: (text: string) => void;
   readonly organisationId: string;
   readonly session: OrganiserSession;

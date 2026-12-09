@@ -304,4 +304,27 @@ describe("process exit codes", () => {
     const result = exec({ args: [...args, "--repo", "not a repo"], env });
     assert.equal(result.status, 2);
   });
+
+  it("exits 2 with a clear error when --require-token is set and GH_TOKEN is empty", (t) => {
+    const { args, env } = fixture(t, "echo SECRET_KEY");
+    const result = exec({
+      args: [...args, "--require-token"],
+      env: { ...env, GH_TOKEN: "" },
+    });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /ENVIRONMENT_SETTINGS_TOKEN/u);
+    assert.equal(result.stdout, "");
+  });
+
+  it("runs normally with --require-token when GH_TOKEN is set", (t) => {
+    const { args, env } = fixture(
+      t,
+      'case "$*" in *secrets*) echo SECRET_KEY;; esac'
+    );
+    const result = exec({
+      args: [...args, "--require-token"],
+      env: { ...env, GH_TOKEN: "fake-token-01" },
+    });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  });
 });

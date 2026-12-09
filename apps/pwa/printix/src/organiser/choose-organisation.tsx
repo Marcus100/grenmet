@@ -1,17 +1,19 @@
-import type { PrintixOrganiserOrganisation } from "@barrelsgd/api-client";
+import type { TicketingOrganiserOrganisation } from "@barrelsgd/api-client";
 import { type Problem, problemMessage } from "@/organiser/errors";
 import { ALERT, BUTTON_PRIMARY, BUTTON_ROW, NOTE } from "@/organiser/styles";
 
 /** The role a person holds in an organisation, in words. */
-export function roleLabel(organisation: PrintixOrganiserOrganisation): string {
+export function roleLabel(
+  organisation: TicketingOrganiserOrganisation
+): string {
   return organisation.can_manage_events ? "Organiser" : "Gate lead";
 }
 
 interface ChooseOrganisationProps {
-  readonly onPick: (organisation: PrintixOrganiserOrganisation) => void;
+  readonly onPick: (organisation: TicketingOrganiserOrganisation) => void;
   readonly onRetry: () => void;
   /** null while the list is loading. */
-  readonly organisations: PrintixOrganiserOrganisation[] | null;
+  readonly organisations: TicketingOrganiserOrganisation[] | null;
   readonly problem: Problem | null;
 }
 

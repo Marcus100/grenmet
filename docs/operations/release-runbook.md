@@ -323,8 +323,8 @@ history). They do not cover:
   `autocommit_block` makes mid-upgrade (three HR and CAP revisions use it). The
   migration connection comes from a `NullPool` and is closed afterwards, so the
   setting cannot reach app sessions. A statement that waits longer fails with
-  `canceling statement due to lock timeout`. No `statement_timeout` is set: it
-  would abort a long data backfill. `lock_timeout` limits only the wait for a lock,
+  `canceling statement due to lock timeout`. The migration connection sets no `statement_timeout`
+  (it would abort a long data backfill), only `application_name` `<env>.migrations`. `lock_timeout` limits only the wait for a lock,
   not how long a statement runs.
 - **The deploy retries that failure only.** In the `migrations` phase, `core.sh`
   reruns a migration service when, and only when, its output contains that lock

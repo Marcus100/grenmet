@@ -43,7 +43,7 @@ const SHARE_WORDS = /copy|download|print|share/iu;
 const CLOSED_GATE_NOTE = /Its gate codes no longer admit people/u;
 
 const EVENT_ID = SUMMARY.event.id;
-const BASE = "/api/v1/printix/org";
+const BASE = "/api/v1/ticketing/org";
 const ORGANISER = {
   id: "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d",
   name: "Harbour Events",
@@ -58,7 +58,7 @@ const GATE_LEAD = {
 };
 const SECRET = "Z".repeat(43);
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
-const ORGS = "GET /api/v1/printix/me/organisations";
+const ORGS = "GET /api/v1/ticketing/me/organisations";
 const EVENTS = `GET ${BASE}/events`;
 const SUMMARY_ROUTE = `GET ${BASE}/events/${EVENT_ID}/summary`;
 const ANALYTICS_ROUTE = `GET ${BASE}/events/${EVENT_ID}/analytics`;

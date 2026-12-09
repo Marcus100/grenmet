@@ -19,9 +19,9 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    // Auth enforces its CSP (ENFORCED_APPS) and keeps the Report-Only header
-    // for reports (docs/security.md). Outside production the helper returns no
-    // headers, so the rule is left out.
+    // Auth is a NONCE_APPS app: src/proxy.ts sets its CSP per request with a
+    // nonce, so the helper only returns Reporting-Endpoints here. Outside
+    // production it returns no headers, so the rule is left out.
     const csp = contentSecurityPolicyHeaders({
       app: "auth",
       dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
