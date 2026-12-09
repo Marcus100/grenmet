@@ -144,15 +144,22 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(start[start.index("--network") + 1], "none")
         self.assertEqual(start[start.index("--memory") + 1], "768m")
         self.assertEqual(start[start.index("--memory-swap") + 1], "768m")
+        self.assertEqual(start[start.index("--oom-score-adj") + 1], "1000")
         image_at = start.index("sha256:" + "a" * 64)
         self.assertEqual(
             start[image_at + 1 :],
             [
                 "postgres",
                 "-c",
-                "shared_buffers=128MB",
+                "shared_buffers=64MB",
                 "-c",
-                "maintenance_work_mem=64MB",
+                "maintenance_work_mem=32MB",
+                "-c",
+                "max_connections=5",
+                "-c",
+                "work_mem=4MB",
+                "-c",
+                "wal_buffers=1MB",
             ],
         )
         self.assertTrue(calls[-1][3].startswith("grenmet-restore-staging-"))
@@ -549,10 +556,14 @@ class FailureCategoryTests(unittest.TestCase):
         return maintenance.failure_category(caught.exception)
 
     def test_capacity_memory(self):
-        self.assertEqual(
-            self.restore(memory_kb=900 * 1024),
-            "capacity: memory (need 1024 MiB available, have 900 MiB)",
-        )
+        import contextlib
+        import io
+
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            category = self.restore(memory_kb=900 * 1024)
+        self.assertEqual(category, "capacity: memory")
+        self.assertIn("need 1024 MiB available, have 900 MiB", err.getvalue())
 
     def test_capacity_memory_passes_at_1_1_gib(self):
         # 1.1 GiB available clears the memory rule, so the run goes on to start
