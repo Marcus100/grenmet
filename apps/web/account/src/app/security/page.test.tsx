@@ -2,6 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const EMAILED_LINK = /We email a link/u;
 const UNAVAILABLE = /Security details could not be loaded/u;
 
 const { loadSecurity } = vi.hoisted(() => ({ loadSecurity: vi.fn() }));
@@ -95,6 +96,21 @@ describe("security page", () => {
     expect(screen.getByText("Set")).toBeVisible();
   });
 
+  it("offers Add a password on this host, with no email link, when there is none", async () => {
+    loadSecurity.mockResolvedValue({
+      ...SECURITY,
+      has_password: false,
+      password_changed_at: null,
+    });
+    await renderSecurity();
+
+    expect(
+      screen.getByRole("link", { name: "Add a password" })
+    ).toHaveAttribute("href", "/security/password");
+    expect(screen.getByText("Not set")).toBeVisible();
+    expect(screen.queryByText(EMAILED_LINK)).not.toBeInTheDocument();
+  });
+
   it("keeps the account's own pages on this host and sends sign-in flows to auth", async () => {
     await renderSecurity();
 
@@ -106,7 +122,7 @@ describe("security page", () => {
       "href",
       "/security/password"
     );
-    expect(screen.getByRole("link", { name: "Sessions" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Your devices" })).toHaveAttribute(
       "href",
       "/security/sessions"
     );

@@ -17,5 +17,6 @@ export const accountSecurityPublicSchema = z.object({
   totp_enabled: z.boolean(),
   password_changed_at: z.union([z.iso.datetime(), z.null()]).optional(),
   has_password: z.boolean(),
+  password_proof_fresh: z.boolean().optional().default(false),
   sessions: z.array(securitySessionPublicSchema),
 });

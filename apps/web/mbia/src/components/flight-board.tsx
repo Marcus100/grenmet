@@ -225,7 +225,7 @@ export function FlightBoard({
                     <span className="break-words text-white/90">
                       {flight.city}
                     </span>{" "}
-                    <span className="text-xs text-white/45">
+                    <span className="text-xs text-white/60">
                       {flight.cityCode}
                     </span>
                   </td>

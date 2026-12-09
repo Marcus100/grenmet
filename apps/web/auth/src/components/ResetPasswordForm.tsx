@@ -2,9 +2,10 @@
 
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { resetPasswordAction } from "@/app/actions";
 import { initialResetPasswordState } from "@/app/actions-types";
+import { CodeField } from "@/components/code-field";
 import { errorBoxClass, primaryButtonClass } from "@/components/form-styles";
 import { PasswordField } from "@/components/password-field";
 
@@ -17,7 +18,13 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
     resetPasswordAction,
     initialResetPasswordState
   );
+  // Controlled so the password survives the form reset React applies after each
+  // action: the authenticator step sends it again.
+  const [password, setPassword] = useState("");
+  const needsCode = state.next === "mfa";
 
+  // Reached only when the password was saved but this account cannot sign in with
+  // one yet. A reset normally signs the person in and leaves this page.
   if (state.success) {
     return (
       <div className="space-y-5">
@@ -27,7 +34,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
         >
           <p className="text-foreground font-medium">Password updated</p>
           <p className="text-muted-foreground mt-1">
-            Sign in with your new password.
+            Sign in with an emailed code.
           </p>
         </div>
         <Link className={cn(primaryButtonClass, "block")} href="/">
@@ -47,25 +54,41 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
         </div>
       ) : null}
 
-      <PasswordField
-        autoComplete="new-password"
-        id="new_password"
-        label="New password"
-        name="new_password"
-        placeholder="At least 12 characters"
-        showStrength
-      />
+      {/* On the code step the password rides along hidden, so the page shows one
+          question at a time. */}
+      <div className={needsCode ? "hidden" : undefined}>
+        <PasswordField
+          autoComplete="new-password"
+          id="new_password"
+          label="New password"
+          name="new_password"
+          onChange={setPassword}
+          placeholder="At least 12 characters"
+          showStrength
+          value={password}
+        />
+      </div>
 
-      <PasswordField
-        autoComplete="new-password"
-        id="confirm_password"
-        label="Confirm new password"
-        name="confirm_password"
-        placeholder="Repeat your new password"
-      />
+      {needsCode ? (
+        <div className="space-y-4">
+          <p className="text-muted-foreground text-sm">
+            Two-step verification is on for this account. Enter the 6-digit code
+            from your authenticator app to finish.
+          </p>
+          <CodeField
+            allowRecovery
+            autoFocus
+            id="totp_code"
+            label="Authenticator code"
+            name="totp_code"
+          />
+        </div>
+      ) : null}
 
       <button className={primaryButtonClass} disabled={pending} type="submit">
-        {pending ? "Updating…" : "Set new password"}
+        {pending && "Saving…"}
+        {!pending &&
+          (needsCode ? "Verify and sign in" : "Set password and sign in")}
       </button>
     </form>
   );

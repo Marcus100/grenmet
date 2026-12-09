@@ -135,6 +135,7 @@ GMS or GAA.
 | `scripts/ci` | Barrels engineering CI image selection | Active | Select affected images conservatively and retain full verification on promotion PRs |
 | `scripts/guardrails` | Barrels engineering change-safety automation | Active | Preserve blast-radius checks across all products and programmes |
 | `scripts/agents` | Barrels engineering agent-factory tooling: atomic issue claims, run records and reports, session-log archiving and benchmark checks | Active | Keep claims atomic, records validated and reports reproducible; never store secrets, client data or issue text in a record |
+| `scripts/testing` | Barrels engineering browser-test rules | Active | Scan Playwright specs for `waitForTimeout`, `.only`, CSS or XPath locators and missing journey tags, and let the baseline of existing hits only shrink |
 | `scripts/verification` | Barrels engineering verification tooling | Implemented; host integration acceptance pending | Share local and CI checks, isolate disposable databases by run and worker, and clean up only the current test project |
 | `scripts/api` | Barrels engineering API generation/drift automation | Active | Keep OpenAPI and generated clients synchronized |
 | `scripts/audit` | Barrels engineering API/UI reference inventory | Active | Reproduce route-reference candidates for the launch ledger; static references do not establish connected journey coverage |

@@ -50,7 +50,7 @@ export function authTwofaDisableMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Disable 2FA after confirming the account password.
+ * @description Disable 2FA after confirming the account password and an authenticator or recovery code. An account with no password (it signs in with email codes) sends email_code, the code emailed by POST /auth/users/me/security/2fa/code, instead.
  * @summary Disable 2FA
  * {@link /api/v1/auth/users/me/security/2fa/disable}
  */

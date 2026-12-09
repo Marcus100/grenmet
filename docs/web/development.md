@@ -147,8 +147,13 @@ in production mode (`next start`) and runs its Playwright suite:
 
 | App | Spec | What it proves |
 | --- | --- | --- |
+| auth | `e2e/error-monitoring.spec.ts` | Error monitoring loads after the page is usable, as for bookings. |
 | auth | `e2e/sign-in.spec.ts` | The emailed code is offered first; the seeded first superuser signs in with a password and sees their profile; a wrong password is refused; `returnTo` is followed. |
 | bookings | `e2e/booking.spec.ts` | A guest opens the seeded Babydoll page, picks a service and the first open time, enters details, requests the booking, and the manage link shows it. |
+| bookings | `e2e/book-manage-cancel.spec.ts` | A guest books on a phone (three steps) and on a laptop (one page), opens the manage link and cancels. |
+| bookings | `e2e/accessibility.spec.ts`, `e2e/phone-a11y.spec.ts` | The storefront and manage page at 375 px: no sideways scroll, 44 px controls, no axe violations, focus moves with each step. |
+| bookings | `e2e/error-monitoring.spec.ts`, `e2e/service-choice.ts` | Error monitoring loads after the page is interactive; `service-choice.ts` and `phone-checks.ts` are shared helpers, not specs. |
+| salesbus | `apps/pwa/salesbus/e2e/driver-day.spec.ts` | Written but not run by any workflow yet (ADR-0081, step 5). |
 | cap | `e2e/desk-cache.spec.ts` | Desk and sign-in responses are never cached; the desk proxy refuses what is outside its allow-list. |
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |
 | gms | `e2e/smoke.spec.ts` | The public pages render; missing pages answer 404 from the server. |
@@ -179,6 +184,35 @@ pnpm --filter @barrelsgd/web-bookings run test:e2e  # starts `pnpm dev` itself
 `E2E_WEB_SERVER=start` makes Playwright serve the production build instead, as CI
 does; run `pnpm exec turbo run build --filter=@barrelsgd/web-bookings` first. On a
 machine with little memory, build and run one app at a time.
+
+### The shared Playwright kit
+
+`tests/kit` (no package of its own; apps import it by relative path, as
+`tests/staging` does) is how every journey signs in, gets data and reads
+authenticator codes (the end-to-end testing strategy (#1259)). Its pieces:
+
+- **API sign-in, once.** A `setup` Playwright project calls `defineSignInSetup`
+  (see `apps/web/auth/e2e/auth.setup.ts`): it signs in through
+  `POST /auth/sessions` and saves the session cookie as storage state in
+  `playwright/.auth/` (gitignored). A project that needs a session lists
+  `dependencies: ["setup"]` and its specs import `test` from the kit, which opens
+  the page already signed in. No journey signs in through the page except the
+  dedicated sign-in and two-step specs.
+- **One account per worker.** `accountPool(env)` reads `E2E_ACCOUNTS` (a JSON array
+  of `{ email, password, totpSecret? }`), else the `STAGING_E2E_*` variables, else
+  the seeded first superuser (only while `E2E_API_URL` is loopback; otherwise it throws). Worker `parallelIndex` gets entry `parallelIndex`; a
+  config sets `workers: accountPool(process.env).length`, and a worker without an
+  account fails with a clear message instead of sharing one.
+- **Authenticator codes.** `claimTotp` (moved from `tests/staging/staging.ts`)
+  claims a 30-second step with a lock file, so no code is presented twice across
+  workers. `two-step.spec.ts` is the one real two-step sign-in; it skips until an
+  account in the pool has a `totpSecret`.
+- **Unique data.** The `data` fixture (`createDataFactory`) makes names, emails and
+  slugs that carry a run id, so reruns never collide.
+
+The kit's pure helpers are unit-tested by `scripts/guardrails/e2e-kit.test.mjs`
+(`pnpm test:guardrails`). Not in the kit yet: a mailbox fixture (it waits for the
+CI mail catcher, #3066).
 
 ## Pinned lint and client-generator versions
 

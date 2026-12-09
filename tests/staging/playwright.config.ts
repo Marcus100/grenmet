@@ -48,6 +48,8 @@ export default defineConfig<StagingOptions>({
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
     : "list",
+  // A committed .only must fail the CI run, not skip the other tests.
+  forbidOnly: Boolean(process.env.CI),
   use: {
     account: account(),
     stagingDomain,

@@ -21,8 +21,16 @@ describe("renderFeed", () => {
     },
   ]);
 
-  it("links each item to its anchor on the home page", () => {
-    expect(xml).toContain("<link>https://commit.barrels.gd/#v1-0-0</link>");
+  it("links each item to its release page", () => {
+    expect(xml).toContain(
+      "<link>https://commit.barrels.gd/releases/v1-0-0</link>"
+    );
+  });
+
+  it("keeps the old anchor URL as the guid so readers do not show repeats", () => {
+    expect(xml).toContain(
+      '<guid isPermaLink="false">https://commit.barrels.gd/#v1-0-0</guid>'
+    );
   });
 
   it("prefixes the release and escapes text", () => {

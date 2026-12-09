@@ -69,25 +69,12 @@ describe("EmailCodeForm Turnstile", () => {
     vi.useRealTimers();
   });
 
-  it("shows no widget and sends no token without a site key", () => {
+  it("shows no widget and sends no token before the API asks", () => {
+    siteKey.current = "0xAUTH";
     render(<EmailCodeForm returnTo={null} />);
     expect(screen.queryByRole("button", { name: "Solve check" })).toBeNull();
 
-    fireEvent.change(screen.getByLabelText("Email address"), {
-      target: { value: "jane@example.com" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-
-    expect(sentData().get("turnstile_token")).toBeNull();
-  });
-
-  it("waits for the check, then sends its token with the email", () => {
-    siteKey.current = "0xAUTH";
-    render(<EmailCodeForm returnTo={null} />);
     const send = screen.getByRole("button", { name: "Continue" });
-    expect(send).toBeDisabled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Solve check" }));
     expect(send).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Email address"), {
       target: { value: "jane@example.com" },
@@ -95,14 +82,37 @@ describe("EmailCodeForm Turnstile", () => {
     fireEvent.click(send);
 
     expect(sentData().get("email")).toBe("jane@example.com");
+    expect(sentData().get("turnstile_token")).toBeNull();
+  });
+
+  it("shows no widget without a site key, even when the API asks", () => {
+    actionState.current = { needsCheck: true };
+    render(<EmailCodeForm returnTo={null} />);
+    expect(screen.queryByRole("button", { name: "Solve check" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  it("waits for the check once the API asks, then sends its token", () => {
+    siteKey.current = "0xAUTH";
+    actionState.current = { email: "jane@example.com", needsCheck: true };
+    render(<EmailCodeForm returnTo={null} />);
+    const send = screen.getByRole("button", { name: "Continue" });
+    expect(send).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Solve check" }));
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+
+    expect(sentData().get("email")).toBe("jane@example.com");
     expect(sentData().get("turnstile_token")).toBe("tok-for-0xAUTH");
   });
 
-  it("sends a fresh token with 'Send a new code'", () => {
+  it("sends a fresh token with 'Send a new code' once the API has asked", () => {
     vi.useFakeTimers();
     siteKey.current = "0xAUTH";
     actionState.current = {
       email: "jane@example.com",
+      needsCheck: true,
       resendAfterSeconds: 60,
       step: "code",
     };
@@ -120,9 +130,29 @@ describe("EmailCodeForm Turnstile", () => {
     expect(sentData().get("turnstile_token")).toBe("tok-for-0xAUTH");
   });
 
+  it("resends with no widget and no token before the API asks", () => {
+    vi.useFakeTimers();
+    siteKey.current = "0xAUTH";
+    actionState.current = {
+      email: "jane@example.com",
+      resendAfterSeconds: 60,
+      step: "code",
+    };
+    render(<EmailCodeForm returnTo={null} />);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+    expect(sentData().get("turnstile_token")).toBeNull();
+  });
+
   it("does not hold the code step's sign-in button for the check", () => {
     siteKey.current = "0xAUTH";
-    actionState.current = { email: "jane@example.com", step: "code" };
+    actionState.current = {
+      email: "jane@example.com",
+      needsCheck: true,
+      step: "code",
+    };
     render(<EmailCodeForm returnTo={null} />);
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });

@@ -90,7 +90,12 @@ async def test_activation_without_email_preserves_grants_and_records_audit(
             )
         )
     ).all()
-    assert {row.action for row in entries} == {"created", "issued", "activated"}
+    assert {row.action for row in entries} == {
+        "created",
+        "issued",
+        "activated",
+        "password_sign_in",
+    }
     assert all(
         token not in str(row.changes) and PASSWORD not in str(row.changes)
         for row in entries
