@@ -1,0 +1,244 @@
+#!/usr/bin/env node
+// Opens (or re-labels) a PR with the lines the merge gate needs, so a gate
+// round is not spent on them: the risk label computed by risk-tier.mjs, an
+// `Author: <family>` line, the attribution footer and a non-empty test plan.
+// Reuses the gate's own parsing (authorFamily, stripComments) and
+// the risk-tier rules (riskTier, prRiskTier); every GitHub call goes through gh.
+//
+// Usage: node scripts/agents/pr-open.mjs --title <t> [--body-file <file>|-]
+//          [--label <name>]... [--base dev] [--author claude|codex] [--dry-run]
+//        node scripts/agents/pr-open.mjs --update <pr> [--dry-run]
+// The body comes from --body-file, or from stdin when the file is `-` or absent.
+// --update <pr> recomputes the tier from the PR's current files and swaps the
+// risk:* label when it changed (a dev merge can change a PR's tier).
+// Test plan: a heading or bold label "Test plan", "Tests", "Testing" or "Gates"
+// followed by at least one real line (not empty, TBD, TODO, N/A or none).
+// Exit codes: 0 done, 2 bad arguments or a refused body, 1 git or gh failed.
+
+import { spawnSync } from "node:child_process";
+import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { prRiskTier, riskTier } from "../guardrails/risk-tier.mjs";
+import { authorFamily, stripComments } from "./review-gate.mjs";
+
+export const REPO = "Marcus100/grenmet";
+export const FOOTERS = {
+  claude: "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+  codex: "Generated with Codex",
+};
+const FAMILIES = Object.keys(FOOTERS);
+const EXIT_FAIL = 1;
+const EXIT_USAGE = 2;
+const NEWLINES = /\r?\n/u;
+const TRAILING_BLANKS = /\s+$/u;
+const DIGITS = /^\d+$/u;
+const PR_URL = /\/pull\/(\d+)\s*$/mu;
+const RISK_NAME = /^risk:(?:low|standard|high)$/u;
+const PLAN_HEADING =
+  /^\s{0,3}(?:#{1,6}\s*|[-*]?\s*\*\*)(test plan|tests?|testing|gates)\b[\s*:]*(.*)$/iu;
+const ANY_HEADING = /^\s{0,3}(?:#{1,6}\s|[-*]?\s*\*\*[^*]+:?\*\*)/u;
+const PLACEHOLDER = /^[\s\-*_>`.:]*(?:tbd|todo|n\/a|none|-|\[ \])?[\s.]*$/iu;
+
+export function usageError(message) {
+  return Object.assign(new Error(message), { exit: EXIT_USAGE });
+}
+
+export function parseArgs(argv) {
+  const opts = {
+    author: "claude",
+    base: "dev",
+    bodyFile: "-",
+    dryRun: false,
+    labels: [],
+    title: null,
+    update: null,
+  };
+  const takes = (index, flag) => {
+    const value = argv[index + 1];
+    if (value === undefined) throw usageError(`${flag} needs a value`);
+    return value;
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i];
+    if (flag === "--dry-run") opts.dryRun = true;
+    else if (flag === "--title") opts.title = takes(i++, flag);
+    else if (flag === "--body-file") opts.bodyFile = takes(i++, flag);
+    else if (flag === "--base") opts.base = takes(i++, flag);
+    else if (flag === "--label") opts.labels.push(takes(i++, flag));
+    else if (flag === "--author") opts.author = takes(i++, flag);
+    else if (flag === "--update") opts.update = takes(i++, flag);
+    else throw usageError(`unknown argument ${flag}`);
+  }
+  if (!FAMILIES.includes(opts.author))
+    throw usageError(`--author must be one of ${FAMILIES.join(", ")}`);
+  if (opts.update !== null) {
+    if (!DIGITS.test(opts.update))
+      throw usageError("--update needs a PR number");
+  } else if (!opts.title?.trim()) {
+    throw usageError("--title is required");
+  }
+  if (opts.labels.some((label) => RISK_NAME.test(label)))
+    throw usageError("risk:* labels are computed, do not pass one");
+  return opts;
+}
+
+/**
+ * Whether the body has a test plan with content. Returns "" when it does,
+ * otherwise the reason it was refused.
+ */
+export function testPlanProblem(body) {
+  const lines = stripComments(body).split(NEWLINES);
+  const start = lines.findIndex((line) => PLAN_HEADING.test(line));
+  if (start === -1)
+    return 'no test plan: add a "## Test plan" section (or a "Gates:" line) saying what was run';
+  const inline = PLAN_HEADING.exec(lines[start])[2];
+  const content = [inline];
+  for (const line of lines.slice(start + 1)) {
+    if (ANY_HEADING.test(line)) break;
+    content.push(line);
+  }
+  return content.some((line) => !PLACEHOLDER.test(line))
+    ? ""
+    : "the test plan is empty: say what was run and its result";
+}
+
+/** The body with the Author line and the footer added when missing. */
+export function finishBody(body, family, branch = "") {
+  const declared = authorFamily({ body, head: { ref: "" } });
+  if (declared && declared !== family)
+    throw usageError(
+      `the body says Author: ${declared} but --author is ${family}`
+    );
+  let text = body.replace(TRAILING_BLANKS, "");
+  if (!declared) text += `\n\nAuthor: ${family}`;
+  if (!text.includes(FOOTERS[family])) text += `\n\n${FOOTERS[family]}`;
+  const final = `${text}\n`;
+  if (authorFamily({ body: final, head: { ref: branch } }) !== family)
+    throw usageError("could not declare the author family in the body");
+  return final;
+}
+
+function spawnTool(command) {
+  return (args, { input } = {}) => {
+    const result = spawnSync(command, args, { encoding: "utf8", input });
+    return {
+      status: result.status ?? EXIT_FAIL,
+      stderr: result.stderr ?? "",
+      stdout: result.stdout ?? "",
+    };
+  };
+}
+
+const defaultIo = {
+  git: spawnTool("git"),
+  gh: spawnTool("gh"),
+  out: (line) => console.log(line),
+  readBody: (path) => readFileSync(path === "-" ? 0 : path, "utf8"),
+};
+
+function must(result, what) {
+  if (result.status !== 0)
+    throw Object.assign(
+      new Error(`${what} failed: ${result.stderr.trim() || result.stdout.trim()}`),
+      { exit: EXIT_FAIL }
+    );
+  return result.stdout;
+}
+
+/** The tier of this branch's diff against origin/<base>, from risk-tier rules. */
+export function branchTier(opts, io) {
+  const files = must(
+    io.git(["diff", "--name-only", "--find-renames", `origin/${opts.base}...HEAD`]),
+    "git diff"
+  )
+    .split(NEWLINES)
+    .filter(Boolean);
+  return riskTier(files).tier;
+}
+
+/** The tier of an open PR from its file list, as the gate computes it. */
+export function pullTier(number, io) {
+  const pages = JSON.parse(
+    must(
+      io.gh(["api", "--paginate", "--slurp", `repos/${REPO}/pulls/${number}/files`]),
+      "gh api files"
+    ) || "[]"
+  );
+  return prRiskTier(pages).tier;
+}
+
+export function create(opts, io) {
+  const raw = io.readBody(opts.bodyFile);
+  const problem = testPlanProblem(raw);
+  if (problem) throw usageError(problem);
+  const branch = must(
+    io.git(["rev-parse", "--abbrev-ref", "HEAD"]),
+    "git rev-parse"
+  ).trim();
+  const body = finishBody(raw, opts.author, branch);
+  const tier = branchTier(opts, io);
+  const labels = [...new Set([`risk:${tier}`, ...opts.labels])];
+  const args = ["pr", "create", "--base", opts.base, "--title", opts.title];
+  for (const label of labels) args.push("--label", label);
+  args.push("--body-file", "-");
+  if (opts.dryRun) {
+    io.out(`pr-open: dry run, risk:${tier}`);
+    io.out(`gh ${args.join(" ")}`);
+    io.out(body);
+    return 0;
+  }
+  const url = must(io.gh(args, { input: body }), "gh pr create");
+  io.out(url.trim());
+  const number = PR_URL.exec(url)?.[1];
+  // A default can open the PR as a draft and a draft cannot merge.
+  if (number) must(io.gh(["pr", "ready", number]), "gh pr ready");
+  return 0;
+}
+
+export function update(opts, io) {
+  if (opts.dryRun) {
+    io.out(
+      `pr-open: dry run, would recompute the tier of PR #${opts.update} from its files and swap the risk:* label`
+    );
+    return 0;
+  }
+  const tier = pullTier(opts.update, io);
+  const view = JSON.parse(
+    must(io.gh(["pr", "view", opts.update, "--json", "labels"]), "gh pr view")
+  );
+  const names = (view.labels ?? []).map((label) => label.name);
+  const wanted = `risk:${tier}`;
+  const stale = names.filter((name) => RISK_NAME.test(name) && name !== wanted);
+  if (names.includes(wanted) && stale.length === 0) {
+    io.out(`pr-open: PR #${opts.update} already has ${wanted}`);
+    return 0;
+  }
+  const args = ["pr", "edit", opts.update, "--add-label", wanted];
+  for (const name of stale) args.push("--remove-label", name);
+  must(io.gh(args), "gh pr edit");
+  io.out(`pr-open: PR #${opts.update} relabelled ${stale.join(",") || "none"} -> ${wanted}`);
+  return 0;
+}
+
+export function run(argv, io = defaultIo) {
+  try {
+    const opts = parseArgs(argv);
+    return opts.update === null ? create(opts, io) : update(opts, io);
+  } catch (error) {
+    console.error(`pr-open: ${error instanceof Error ? error.message : error}`);
+    return error?.exit ?? EXIT_FAIL;
+  }
+}
+
+function invokedDirectly() {
+  try {
+    return (
+      realpathSync(process.argv[1] ?? "") ===
+      realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) process.exitCode = run(process.argv.slice(2));

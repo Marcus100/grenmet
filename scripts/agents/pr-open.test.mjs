@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { riskTier } from "../guardrails/risk-tier.mjs";
+import { authorFamily } from "./review-gate.mjs";
+import {
+  finishBody,
+  parseArgs,
+  run,
+  testPlanProblem,
+} from "./pr-open.mjs";
+
+const PLAN = "## Summary\nx\n\n## Test plan\n- ran node --test, 4 pass\n";
+const FILE_SETS = {
+  high: ["apps/api/fastapi/src/auth/routes.py", "docs/a.md"],
+  low: ["docs/a.md", "scripts/x.test.mjs"],
+  standard: ["apps/web/gms/src/page.tsx"],
+};
+
+function harness({ body = PLAN, files = FILE_SETS.standard, labels = [] } = {}) {
+  const ghCalls = [];
+  const lines = [];
+  const io = {
+    gh(args, { input } = {}) {
+      ghCalls.push({ args, input });
+      if (args[0] === "pr" && args[1] === "create")
+        return { status: 0, stdout: "https://github.com/Marcus100/grenmet/pull/77\n", stderr: "" };
+      if (args[0] === "api")
+        return { status: 0, stdout: JSON.stringify([files.map((filename) => ({ filename }))]), stderr: "" };
+      if (args[1] === "view")
+        return { status: 0, stdout: JSON.stringify({ labels: labels.map((name) => ({ name })) }), stderr: "" };
+      return { status: 0, stdout: "", stderr: "" };
+    },
+    git(args) {
+      if (args[0] === "diff") return { status: 0, stdout: `${files.join("\n")}\n`, stderr: "" };
+      return { status: 0, stdout: "agents/x\n", stderr: "" };
+    },
+    out: (line) => lines.push(line),
+    readBody: () => body,
+  };
+  return { ghCalls, io, lines };
+}
+
+for (const [tier, files] of Object.entries(FILE_SETS)) {
+  test(`the label equals risk-tier for a ${tier} diff`, () => {
+    assert.equal(riskTier(files).tier, tier);
+    const h = harness({ files });
+    assert.equal(run(["--title", "t"], h.io), 0);
+    const create = h.ghCalls.find((c) => c.args[1] === "create").args;
+    assert.equal(create[create.indexOf("--label") + 1], `risk:${tier}`);
+    assert.equal(create[create.indexOf("--base") + 1], "dev");
+  });
+}
+
+test("extra labels are added and a risk label cannot be passed", () => {
+  const h = harness();
+  run(["--title", "t", "--label", "area:ci"], h.io);
+  const create = h.ghCalls.find((c) => c.args[1] === "create").args;
+  assert.ok(create.includes("area:ci"));
+  assert.throws(() => parseArgs(["--title", "t", "--label", "risk:low"]));
+});
+
+test("the created body passes the gate's author-family check", () => {
+  for (const family of ["claude", "codex"]) {
+    const h = harness();
+    run(["--title", "t", "--author", family], h.io);
+    const body = h.ghCalls.find((c) => c.args[1] === "create").input;
+    assert.equal(authorFamily({ body, head: { ref: "agents/x" } }), family);
+    assert.equal(authorFamily({ body, head: { ref: "" } }), family);
+  }
+});
+
+test("finishBody is idempotent and rejects a conflicting author", () => {
+  const once = finishBody(PLAN, "claude");
+  assert.equal(finishBody(once, "claude"), once);
+  assert.throws(() => finishBody("Author: codex\n", "claude"));
+});
+
+test("an empty or missing test plan is refused", () => {
+  assert.equal(testPlanProblem(PLAN), "");
+  assert.equal(testPlanProblem("- **Gates:** lint ok, tests pass"), "");
+  for (const body of [
+    "## Summary\nx",
+    "## Test plan\n\n## Notes\nx",
+    "## Test plan\nTBD\n",
+    "## Test plan\n<!-- fill in -->\n",
+    "## Test plan\n- [ ]\n",
+  ])
+    assert.notEqual(testPlanProblem(body), "", body);
+  const h = harness({ body: "## Summary\nx" });
+  assert.equal(run(["--title", "t"], h.io), 2);
+  assert.equal(h.ghCalls.length, 0);
+});
+
+test("dry-run makes no gh call and prints the command", () => {
+  const h = harness();
+  assert.equal(run(["--title", "t", "--dry-run"], h.io), 0);
+  assert.equal(h.ghCalls.length, 0);
+  assert.ok(h.lines.some((l) => l.startsWith("gh pr create")));
+  const u = harness();
+  assert.equal(run(["--update", "5", "--dry-run"], u.io), 0);
+  assert.equal(u.ghCalls.length, 0);
+});
+
+test("create marks the PR ready after opening it", () => {
+  const h = harness();
+  run(["--title", "t"], h.io);
+  assert.deepEqual(h.ghCalls.at(-1).args, ["pr", "ready", "77"]);
+});
+
+test("--update swaps a stale risk label for the computed one", () => {
+  const h = harness({ files: FILE_SETS.standard, labels: ["risk:low", "area:ci"] });
+  assert.equal(run(["--update", "5"], h.io), 0);
+  const edit = h.ghCalls.find((c) => c.args[1] === "edit").args;
+  assert.deepEqual(edit, ["pr", "edit", "5", "--add-label", "risk:standard", "--remove-label", "risk:low"]);
+});
+
+test("--update does nothing when the label is already right", () => {
+  const h = harness({ files: FILE_SETS.high, labels: ["risk:high"] });
+  assert.equal(run(["--update", "5"], h.io), 0);
+  assert.ok(!h.ghCalls.some((c) => c.args[1] === "edit"));
+});
+
+test("bad arguments exit 2", () => {
+  assert.equal(run([], harness().io), 2);
+  assert.equal(run(["--title", "t", "--author", "gpt"], harness().io), 2);
+});

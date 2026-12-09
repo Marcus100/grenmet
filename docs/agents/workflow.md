@@ -78,7 +78,7 @@ agent instructions. Nothing here relaxes a root rule.
 - Finish the task on its branch and integrate current `origin/dev`; run
   `pnpm fix:changed`, `pnpm type-check`, affected tests, staged guardrails and
   the blast-radius review. Then push the task branch and open a PR into `dev`
-  (`gh pr create --base dev`) with the `/commit` step 7 recap as its body. The
+  (`node scripts/agents/pr-open.mjs --title <t> --body-file <recap>`, never a bare `gh pr create`: it sets the computed `risk:*` label, `Author:` and the footer, and refuses an empty test plan; `--update <num>` re-labels after dev moves) with the `/commit` step 7 recap as its body. The
   agent merges its own PR into `dev` once CI is green on the PR head and a
   fresh-context review has no open blocking finding
   (`gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`); agents never push
