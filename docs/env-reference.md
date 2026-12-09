@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-329 variables.
+330 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -49,6 +49,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_SESSION_COOKIE_NAME` | web: auth | no | no | `"auth_session"` |
 | `AUTH_STEP_UP_MAX_AGE_MINUTES` | api: auth | no | no | `10` |
 | `AUTH_TOTP_ENCRYPTION_KEYS` | api: auth | yes | no | hidden (secret) |
+| `AUTH_TURNSTILE_FLAGGED_NETWORKS` | api: turnstile | no | no | `""` |
 | `AUTH_TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
 | `AUTH_VISITOR_PROXY_HOPS` | web: auth | no | no | `1` |
 | `AWC_BASE_URL` | api: eregister | no | no | `"https://aviationweather.gov/api/data"` |

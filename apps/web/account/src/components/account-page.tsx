@@ -13,7 +13,7 @@ export type SecuritySection = "security" | "password" | "sessions";
 const SECURITY_LINKS = [
   { href: "/security", label: "Security", section: "security" },
   { href: "/security/password", label: "Password", section: "password" },
-  { href: "/security/sessions", label: "Sessions", section: "sessions" },
+  { href: "/security/sessions", label: "Your devices", section: "sessions" },
 ] as const;
 
 const SUB_NAV_LINK =

@@ -17,6 +17,7 @@ Rules:
 - Style only with `--gm-*` tokens, Tailwind aliases or shadcn semantics; name any new token in the PR body. UI primitives come from `@barrelsgd/ui/components/ui/<name>`.
 - Unexpected errors throw to `error.tsx`. If you catch and show a fallback, call `reportError(error, "<area>")`.
 - For visible changes run `pnpm ui:screenshots --app <app> --path <route>` and look at the 375 px and 1280 px renders in light and dark mode.
+- Browser tests: `docs/testing.md`, "Writing browser tests" (role and label locators, no `waitForTimeout`, `.only` or CSS/XPath, a journey tag per spec); `node scripts/testing/check-browser-tests.mjs` checks them.
 - Prove it: `pnpm fix:changed`, then the app's type check and tests (`turbo run type-check test --filter=<app package>`), then push; GitHub CI on the PR is the full gate (`pnpm verify:changed` only for work you will not push). On the shared machine these run through `~/.local/bin/heavy`, one at a time (the hooks enforce it).
 
 
