@@ -134,8 +134,8 @@ async def report_as_cleaner(
 
 
 def address_key(address: str) -> str:
-    """A keyed hash of the sender's address: enough to count per address, and not the
-    address itself (no personal data is stored)."""
+    """A keyed hash of the sender's address (the rate limiter's grouping: IPv6 per
+    /64): enough to count per address, and not the address itself."""
     key = hkdf(
         auth_settings.SECRET_KEY.get_secret_value().encode(),
         info=b"janitorial-public-report-address-v1",
@@ -163,6 +163,19 @@ async def report_public(
     await session.execute(
         text("SELECT pg_advisory_xact_lock(:class, :area)"),
         {"class": _LOCK_CLASS, "area": area.id},
+    )
+    # Keys are only needed for the cap window: clear every older one (rows another
+    # request holds are left for its next pass).
+    await session.execute(
+        text(
+            """
+            UPDATE problems SET reporter_key = NULL WHERE id IN (
+              SELECT id FROM problems
+              WHERE reporter_key IS NOT NULL
+                AND created_at < now() - interval '1 hour'
+              FOR UPDATE SKIP LOCKED)
+            """
+        )
     )
     key = address_key(address)
     since = Problem.created_at > func.now() - text("interval '1 hour'")

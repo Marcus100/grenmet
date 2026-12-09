@@ -13,7 +13,7 @@ from src.janitorial.responses import (
     UNAVAILABLE,
 )
 from src.openapi_responses import BAD_REQUEST, RateLimitedBody
-from src.rate_limit import limiter, visitor_ip
+from src.rate_limit import limiter, visitor_address
 from src.turnstile import require_turnstile
 
 from . import photos, problems, schemas
@@ -118,7 +118,7 @@ async def report_public_problem(
     payload: schemas.PublicProblemCreate,
 ) -> Any:
     await require_turnstile(request, payload.turnstileToken)
-    await problems.report_public(session, payload, visitor_ip(request))
+    await problems.report_public(session, payload, visitor_address(request))
     return schemas.PublicProblemAccepted(received=True)
 
 

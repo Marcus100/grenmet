@@ -10,6 +10,7 @@ import httpx
 import pytest
 from sqlalchemy import Engine, text
 
+from src import rate_limit
 from src.janitorial.work import problems, qr
 from src.janitorial.work import problems_router as router_module
 from src.main import app
@@ -26,11 +27,14 @@ PUBLIC = "/public/problems"
 
 @pytest.fixture(autouse=True)
 def sender_address(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The sender's address, chosen per request by a test header."""
+    """A trusted web host's X-Visitor-IP, chosen per request by a test header; the
+    route still groups it as the rate limiter does (IPv6 per /64)."""
     monkeypatch.setattr(
-        router_module,
-        "visitor_ip",
-        lambda request: request.headers.get("x-test-address", "198.51.100.1"),
+        rate_limit,
+        "_trusted_visitor_ip",
+        lambda request, **_k: rate_limit._parse_visitor_ip(  # noqa: SLF001
+            request.headers.get("x-test-address", "198.51.100.1")
+        ),
     )
 
 
@@ -449,6 +453,48 @@ async def test_one_address_cannot_use_up_an_areas_allowance(
     ).status_code == 202
     stored = _rows(fresh_weather_engine, "SELECT reporter_key FROM problems")
     assert all("192.0.2" not in str(row[0]) for row in stored)  # never the address
+
+
+@pytest.mark.usefixtures("api")
+async def test_an_ipv6_sender_shares_one_allowance_per_64(
+    fresh_weather_engine: Engine,
+) -> None:
+    # Rotating through one /64 is one sender; another /64 is another.
+    for number in range(problems.PUBLIC_PER_ADDRESS_PER_AREA_PER_HOUR):
+        sent = await _public_from(f"2001:db8:1:2::{number + 1}", _public_body())
+        assert sent.status_code == 202
+    assert (
+        await _public_from("2001:db8:1:2:ffff::9", _public_body())
+    ).status_code == 429
+    assert (await _public_from("2001:db8:1:3::1", _public_body())).status_code == 202
+    keys = {
+        row[0]
+        for row in _rows(fresh_weather_engine, "SELECT reporter_key FROM problems")
+    }
+    assert len(keys) == 2
+
+
+@pytest.mark.usefixtures("api")
+async def test_sender_keys_are_cleared_after_the_cap_window(
+    fresh_weather_engine: Engine,
+) -> None:
+    assert (await _public_from("192.0.2.50", _public_body())).status_code == 202
+    with fresh_weather_engine.begin() as connection:
+        connection.execute(
+            text("UPDATE problems SET created_at = now() - interval '61 minutes'")
+        )
+    # The old report no longer counts toward the cap, and its key is cleared by
+    # the next report; the new one keeps its key for the window.
+    assert (
+        await _public_from("192.0.2.51", _public_body("GND-A0020"))
+    ).status_code == 202
+    rows = _rows(
+        fresh_weather_engine,
+        "SELECT area_id, reporter_key IS NULL FROM problems ORDER BY area_id",
+    )
+    assert [tuple(row) for row in rows] == [(10, True), (20, False)]
+    for _ in range(problems.PUBLIC_PER_ADDRESS_PER_AREA_PER_HOUR):
+        assert (await _public_from("192.0.2.50", _public_body())).status_code == 202
 
 
 @pytest.mark.usefixtures("api")

@@ -5,7 +5,8 @@ organisation that owns a contractor's uploads and is empty until the contractor'
 organisation is known. A cleaner whose contractor has none cannot attach a photo.
 A problem is raised by a cleaner (``reported_by_staff_id``) or through an area's
 public QR label (no reporter; ``reporter_key`` is a keyed hash of the sender's
-address, used only to cap reports per address, never the address itself). A photo row holds only the storage upload id and
+address, used only to cap reports per address, never the address itself, and cleared
+once the report is older than the one-hour cap window). A photo row holds only the storage upload id and
 the organisation that owns it; the bytes live in object storage.
 """
 
@@ -48,8 +49,7 @@ def upgrade() -> None:
         CREATE INDEX problems_status_created_idx ON problems (status, created_at DESC);
         CREATE INDEX problems_area_created_idx ON problems (area_id, created_at DESC);
         CREATE INDEX problems_reporter_key_idx
-          ON problems (area_id, reporter_key, created_at DESC)
-          WHERE reporter_key IS NOT NULL;
+          ON problems (created_at) WHERE reporter_key IS NOT NULL;
         CREATE INDEX problems_reporter_idx ON problems (reported_by_staff_id, created_at DESC);
 
         CREATE TABLE proof_photos (
