@@ -41,7 +41,9 @@ function Region({ region, rings }: { region: MapRegion; rings: Ring[] }) {
 /**
  * The 2D map of Grenada, Carriacou and Petite Martinique: the same geometry as
  * the Atlas, as a static SVG. Each region names itself, and links when given
- * an href. Boundaries are illustrative.
+ * an href. Boundaries are illustrative. An image role hides its children from
+ * assistive tech and axe flags the links inside it (nested-interactive), so a
+ * map with links is a labelled group instead.
  */
 export function FlatMap({
   geo,
@@ -64,7 +66,7 @@ export function FlatMap({
     <svg
       aria-label={label}
       className={cn("h-auto w-full", className)}
-      role="img"
+      role={regions.some((region) => region.href) ? "group" : "img"}
       viewBox="-15.5 -25.5 43 41.5"
     >
       <path d={ringPath(geo.land)} fill="var(--el-land)" />
