@@ -12,7 +12,7 @@
     "check:ci": "biome ci .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:mutation": "stryker run"
+    "test:mutation": "node ../mutation-testing/node_modules/@stryker-mutator/core/bin/stryker.js run"
   },
   "exports": {
     ".": {
@@ -30,8 +30,6 @@
   },
   "devDependencies": {
     "@barrelsgd/tsconfig": "workspace:*",
-    "@stryker-mutator/core": "catalog:",
-    "@stryker-mutator/vitest-runner": "catalog:",
     "@types/react": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
