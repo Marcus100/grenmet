@@ -11,10 +11,13 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 import pyotp
+import pytest
+from fakeredis import FakeAsyncRedis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import account_security, app_service, service
 from src.auth.config import auth_settings
+from src.auth.lockout import factor_lockout, login_address_lockout, login_lockout
 from src.auth.models import Session as AuthSession
 from src.auth.models import User
 from src.auth.utils import get_password_hash_async
@@ -25,6 +28,14 @@ CONFIRM = "/api/v1/auth/users/me/confirm"
 CODE = "/api/v1/auth/users/me/confirm/code"
 DELETE = "/api/v1/auth/users/me"
 PASSWORD = "password123"
+
+
+@pytest.fixture(autouse=True)
+def in_memory_lockouts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Lockouts are off without Redis (CI has none), so give each test its own."""
+    for lock in (login_lockout, login_address_lockout, factor_lockout):
+        monkeypatch.setattr(lock, "_client", FakeAsyncRedis(decode_responses=True))
+        monkeypatch.setattr(lock, "_enabled", True)
 
 
 async def _code_only(db: AsyncSession, *, two_step: bool = False) -> User:
