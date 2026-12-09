@@ -70,30 +70,38 @@ async function check(
 
 for (const site of SITES) {
   test.describe(`${site.name} smoke`, { tag: "@journey-site-smoke" }, () => {
-    // Production pages never get the staging basic-auth credentials.
-    if (site.host.kind === "pages") {
-      test.use({ httpCredentials: undefined });
-    }
     test("the home page and one inner page load with no console errors", async ({
-      page,
+      browser,
+      page: stagingPage,
       stagingDomain,
     }) => {
-      const errors = collectConsoleErrors(page);
-      if (site.host.kind === "pages") {
-        await blockAnalytics(page);
+      // The Pages sites are production hosts. The configured `page` carries the
+      // staging basic-auth credentials and consent cookie (a test.use override
+      // of undefined falls back to the config value, so it cannot drop them),
+      // so these sites run in a fresh context created without either.
+      const fresh =
+        site.host.kind === "pages" ? await browser.newContext() : undefined;
+      try {
+        const page = fresh ? await fresh.newPage() : stagingPage;
+        const errors = collectConsoleErrors(page);
+        if (fresh) {
+          await blockAnalytics(page);
+        }
+        await check(page, site, stagingDomain, site.home);
+        await check(page, site, stagingDomain, site.inner);
+        // Errors raised just after load: poll a short window, then settle.
+        const settledAt = Date.now() + 3000;
+        await expect
+          .poll(
+            () =>
+              errors.length > 0 || Date.now() >= settledAt ? errors.length : -1,
+            { timeout: 10_000, intervals: [250] }
+          )
+          .toBe(0);
+        expect(errors).toEqual([]);
+      } finally {
+        await fresh?.close();
       }
-      await check(page, site, stagingDomain, site.home);
-      await check(page, site, stagingDomain, site.inner);
-      // Errors raised just after load: poll a short window, then settle.
-      const settledAt = Date.now() + 3000;
-      await expect
-        .poll(
-          () =>
-            errors.length > 0 || Date.now() >= settledAt ? errors.length : -1,
-          { timeout: 10_000, intervals: [250] }
-        )
-        .toBe(0);
-      expect(errors).toEqual([]);
     });
   });
 }
