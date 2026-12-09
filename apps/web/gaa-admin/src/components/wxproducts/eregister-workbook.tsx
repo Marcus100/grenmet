@@ -117,7 +117,7 @@ function placeholderFor(
 
 function describedBy(severity: "error" | "warning" | undefined) {
   if (severity === "error") return "eregister-errors";
-  if (severity === "warning") return "eregister-warnings";
+  return severity === "warning" ? "eregister-warnings" : undefined;
 }
 
 function issueSeverity(
