@@ -357,8 +357,11 @@ failures. A test that fails every time is a bug, not a flaky test: fix it.
 
 - **Retries.** In CI every Playwright config retries a failing test twice and
   records a trace on the first retry (`retries: 2`, `trace: "on-first-retry"`).
-  Locally there are no retries. A test the report marks **flaky** (passed only
-  after a retry) is not green: file an issue for it, as above.
+  Locally there are no retries. Every CI config also sets
+  `failOnFlakyTests: true`, so a test that passes only after a retry
+  (**flaky**) fails the run: the retry still gives the trace, but an
+  intermittent failure of a security journey cannot pass unseen. File an issue
+  for it, as above.
 - **Flaky report.** `node scripts/testing/flaky-report.mjs <report.json>`
   reads a Playwright JSON report (`--reporter=json`) and lists the tests that
   passed only after a retry, one `file > title [project]` line each (exit 0;
@@ -370,7 +373,12 @@ failures. A test that fails every time is a bug, not a flaky test: fix it.
   (the test still runs and is reported, only its failure is tolerated), a
   quarantined browser test does **not run in CI at all** (`grepInvert` in each
   config), so its signal is lost until it is fixed; run it by hand to fix it.
-- **Expiry.** `check-browser-tests.mjs` fails a malformed tag, one without an
+- **Expiry.** `check-browser-tests.mjs` reads every source file in the e2e
+  folders, `tests/staging` and `scripts/ci/ui-smoke` (not only specs), and any
+  `@quarantine` text that is not the full dated tag fails; the configs'
+  `grepInvert` is anchored to that same full form. It also fails a tag whose
+  date moved later than on the merge-base with `origin/dev` (no renewing).
+  It fails a malformed tag, one without an
   issue number, one dated more than 14 days ahead, and any tag whose date has
   passed. This guard is the backstop that stops a skipped test from being
   forgotten: fix the test and remove the tag, or delete the test, before the

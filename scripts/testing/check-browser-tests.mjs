@@ -8,9 +8,11 @@
 //   css-locator       .locator("css or xpath") and the $ / waitForSelector
 //                     forms: use getByRole, getByLabel or getByText, or a
 //                     data-testid contract through getByTestId
-//   quarantine        a @quarantine tag that is malformed, has no issue number,
-//                     is past its date, or is dated more than 14 days ahead
-//                     (flake policy, ADR-0081 step 7, #3075)
+//   quarantine        any @quarantine text that is not the full tag, or a tag
+//                     past its date, dated more than 14 days ahead, or dated
+//                     later than on the merge-base (flake policy, ADR-0081
+//                     step 7, #3075). Every source file in the folders above
+//                     and in scripts/ci/ui-smoke is read, not only specs.
 //   journey-tag       a *.spec.ts without a journey tag such as
 //                     { tag: "@journey-sign-in" } (one journey per file)
 //
@@ -51,6 +53,11 @@ const JOURNEY_TAG = /@journey-[a-z0-9]+(?:-[a-z0-9]+)*/u;
 // with the date as YYYY-MM-DD, at most 14 days from today: fix or delete it by then.
 export const QUARANTINE_DAYS = 14;
 const QUARANTINE_TOKEN = /@quarantine[\w-]*/gu;
+// The one place the tag may appear without a date: the grepInvert of the
+// Playwright configs, written as this exact regular expression source.
+export const QUARANTINE_GREP_SOURCE = String.raw`@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}`;
+// Folders scanned for the quarantine rule only (they hold no journey specs).
+const QUARANTINE_ONLY_DIRS = [join("scripts", "ci", "ui-smoke")];
 const QUARANTINE_FORM =
   /^@quarantine-issue-(\d+)-until-(\d{4})-(\d{2})-(\d{2})$/u;
 const DAY_MS = 86_400_000;
@@ -165,11 +172,12 @@ export function stripComments(text) {
 export function scanText(name, text, today = new Date()) {
   const code = stripComments(text);
   const hits = [];
-  // Only specs carry tags; a config may name the tag to skip it.
-  const quarantineTokens = SPEC.test(name)
-    ? code.matchAll(QUARANTINE_TOKEN)
-    : [];
-  for (const match of quarantineTokens) {
+  // Any file may carry a tag (a helper, a fixture), so every occurrence must
+  // be the full valid form; only the configs' own grepInvert source is exempt.
+  const tagged = code
+    .split(QUARANTINE_GREP_SOURCE)
+    .join(" ".repeat(QUARANTINE_GREP_SOURCE.length));
+  for (const match of tagged.matchAll(QUARANTINE_TOKEN)) {
     if (quarantineProblem(match[0], today)) {
       hits.push({
         rule: "quarantine",
@@ -228,17 +236,107 @@ function safeDirs(dir) {
   }
 }
 
+/** Every scanned source file: { name (repo path), text, quarantineOnly }. */
+function* scannedFiles(root) {
+  const dirs = [
+    ...[...browserTestDirs(root)].map((dir) => [dir, false]),
+    ...QUARANTINE_ONLY_DIRS.map((dir) => [join(root, dir), true]),
+  ];
+  for (const [dir, quarantineOnly] of dirs) {
+    for (const file of walk(dir)) {
+      yield {
+        name: relative(root, file).split("\\").join("/"),
+        text: readFileSync(file, "utf8"),
+        quarantineOnly,
+      };
+    }
+  }
+}
+
 /** { "<repo path>": [{ rule, line }] } for every file with a hit. */
 export function scanRepo(root = REPO) {
   const found = {};
-  for (const dir of browserTestDirs(root)) {
-    for (const file of walk(dir)) {
-      const name = relative(root, file).split("\\").join("/");
-      const hits = scanText(name, readFileSync(file, "utf8"));
-      if (hits.length > 0) found[name] = hits;
-    }
+  for (const { name, text, quarantineOnly } of scannedFiles(root)) {
+    const hits = scanText(name, text).filter(
+      (hit) => !quarantineOnly || hit.rule === "quarantine"
+    );
+    if (hits.length > 0) found[name] = hits;
   }
   return found;
+}
+
+const QUARANTINE_DATED =
+  /@quarantine-issue-(\d+)-until-(\d{4}-\d{2}-\d{2})(?![\w-])/gu;
+
+/** [{ file, issue, date }] for each well-formed quarantine tag in `text`. */
+export function quarantineDates(name, text) {
+  const code = stripComments(text);
+  return [...code.matchAll(QUARANTINE_DATED)].map((match) => ({
+    file: name,
+    issue: match[1],
+    date: match[2],
+  }));
+}
+
+/** The dated quarantine tags of the working tree. */
+export function currentQuarantineDates(root = REPO) {
+  const tags = [];
+  for (const { name, text } of scannedFiles(root)) {
+    tags.push(...quarantineDates(name, text));
+  }
+  return tags;
+}
+
+/**
+ * The dated quarantine tags on the merge-base of HEAD and `ref`, or
+ * { unresolved: true } when the ref cannot be resolved. Found with git grep, so
+ * a tag that moved to another file is still matched by its issue number.
+ */
+export function baseQuarantineDates(ref = "origin/dev", cwd = REPO) {
+  const run = (...args) =>
+    execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
+  let mergeBase;
+  try {
+    mergeBase = run("merge-base", "HEAD", ref);
+  } catch {
+    return { tags: [], unresolved: true };
+  }
+  let out = "";
+  try {
+    out = run(
+      "grep",
+      "-h",
+      "-o",
+      "-E",
+      "@quarantine-issue-[0-9]+-until-[0-9]{4}-[0-9]{2}-[0-9]{2}",
+      mergeBase,
+      "--",
+      "apps/*/*/e2e",
+      "tests/staging",
+      "scripts/ci/ui-smoke"
+    );
+  } catch {
+    // git grep exits 1 when nothing matches: the base has no quarantine.
+  }
+  const tags = [...out.matchAll(QUARANTINE_DATED)].map((match) => ({
+    issue: match[1],
+    date: match[2],
+  }));
+  return { tags, unresolved: false };
+}
+
+/**
+ * Current tags dated later than the latest date the same issue had on the
+ * merge-base: a quarantine may be shortened or dropped, never renewed.
+ */
+export function extendedQuarantines(current, base) {
+  const latest = new Map();
+  for (const { issue, date } of base) {
+    if (!latest.has(issue) || date > latest.get(issue)) latest.set(issue, date);
+  }
+  return current
+    .filter(({ issue, date }) => latest.has(issue) && date > latest.get(issue))
+    .map((tag) => ({ ...tag, before: latest.get(tag.issue) }));
 }
 
 /** { file: { rule: count } } from a scan. */
@@ -326,8 +424,13 @@ export function formatBaseline(found) {
   return `${JSON.stringify({ files }, null, 2)}\n`;
 }
 
-function report({ newHits, stale, rises = [] }) {
+function report({ newHits, stale, rises = [], extended = [] }) {
   const lines = [];
+  for (const { file, issue, date, before } of extended) {
+    lines.push(
+      `${file}  quarantine for #${issue} was moved from ${before} to ${date} compared with the merge-base; a quarantine cannot be renewed: fix the test or delete it`
+    );
+  }
   for (const { file, rule, count, before } of rises) {
     lines.push(
       `${file}  ${rule}: baseline rose from ${before} to ${count} compared with the merge-base; the baseline may only shrink, so fix the hit instead`
@@ -362,6 +465,11 @@ function main(argv) {
     );
   }
   problems.rises = base.baseline ? raised(baseline, base.baseline) : [];
+  const baseTags = baseQuarantineDates();
+  problems.extended = extendedQuarantines(
+    currentQuarantineDates(),
+    baseTags.tags
+  );
   const lines = report(problems);
   if (lines.length > 0) {
     console.error(`Browser test rules (docs/testing.md):\n${lines.join("\n")}`);

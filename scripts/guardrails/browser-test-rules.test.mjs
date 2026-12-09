@@ -14,8 +14,12 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   baseBaseline,
+  baseQuarantineDates,
   compare,
+  currentQuarantineDates,
+  extendedQuarantines,
   formatBaseline,
+  QUARANTINE_GREP_SOURCE,
   quarantineProblem,
   raised,
   readBaseline,
@@ -27,6 +31,9 @@ import {
 const REPO = join(import.meta.dirname, "..", "..");
 const CONFIG_RETRIES = /retries:\s*process\.env\.CI \? 2 : 0/u;
 const CONFIG_GREP = /grepInvert:\s*process\.env\.CI/u;
+const CONFIG_FAIL_FLAKY = /failOnFlakyTests:\s*Boolean\(process\.env\.CI\)/u;
+const UNANCHORED_GREP = /\/@quarantine\/u/u;
+const RENEWED = /cannot be renewed/u;
 const FIRST_RETRY = /"on-first-retry"/u;
 const RETAIN = /retain-on-failure/u;
 const EXPIRED = /expired/u;
@@ -284,6 +291,124 @@ test("every Playwright config retries twice in CI, keeps first-retry traces and 
     assert.match(text, CONFIG_RETRIES, file);
     assert.match(text, FIRST_RETRY, file);
     assert.match(text, CONFIG_GREP, file);
+    assert.match(text, CONFIG_FAIL_FLAKY, file);
+    assert.ok(text.includes(QUARANTINE_GREP_SOURCE), file);
+    assert.doesNotMatch(text, UNANCHORED_GREP, file);
     assert.doesNotMatch(text, RETAIN, file);
   }
+});
+
+test("a quarantine tag is checked in any source file, not only specs", () => {
+  const tag = "@quarantine-issue-3075-until-2026-12-23";
+  const quarantineHits = (name, code) =>
+    scanText(name, code, TODAY)
+      .map((hit) => hit.rule)
+      .filter((rule) => rule === "quarantine");
+  for (const name of [
+    "apps/web/demo/e2e/fixtures.ts",
+    "apps/web/demo/e2e/helpers/tags.mjs",
+    "scripts/ci/ui-smoke/ui-smoke.spec.mjs",
+  ]) {
+    // A valid tag in a helper is allowed; a bare or half-built one is not.
+    assert.deepEqual(quarantineHits(name, `export const T = "${tag}";`), []);
+    for (const bad of [
+      'export const T = "@quarantine";',
+      'export const T = "@quarantine" + suffix;',
+      'export const T = "@quarantine-issue-1-until-" + date;',
+    ]) {
+      assert.deepEqual(
+        quarantineHits(name, bad),
+        ["quarantine"],
+        `${name} ${bad}`
+      );
+    }
+  }
+});
+
+test("the configs' grepInvert source is the only exempt mention of the tag", () => {
+  const config = `grepInvert: /${QUARANTINE_GREP_SOURCE}/u,\n`;
+  assert.deepEqual(scanText("playwright.config.ts", config, TODAY), []);
+  assert.deepEqual(
+    scanText("playwright.config.ts", "grepInvert: /@quarantine/u,", TODAY).map(
+      (hit) => hit.rule
+    ),
+    ["quarantine"]
+  );
+});
+
+test("scanRepo reads scripts/ci/ui-smoke for the quarantine rule only", () => {
+  const root = mkdtempSync(join(tmpdir(), "browser-rules-smoke-"));
+  mkdirSync(join(root, "scripts", "ci", "ui-smoke"), { recursive: true });
+  writeFileSync(
+    join(root, "scripts", "ci", "ui-smoke", "ui-smoke.spec.mjs"),
+    'test("x /@quarantine page", async () => { await page.waitForTimeout(1); });'
+  );
+  const found = scanRepo(root);
+  assert.deepEqual(
+    found["scripts/ci/ui-smoke/ui-smoke.spec.mjs"].map((hit) => hit.rule),
+    ["quarantine"]
+  );
+});
+
+test("the grepInvert of a config skips only a whole, dated tag", () => {
+  const grep = new RegExp(`(?<=^|\\s)${QUARANTINE_GREP_SOURCE}(?=\\s|$)`, "u");
+  assert.ok(
+    grep.test("flaky test @journey-a @quarantine-issue-1-until-2026-12-20")
+  );
+  assert.ok(
+    grep.test("flaky test @quarantine-issue-1-until-2026-12-20 @journey-a")
+  );
+  assert.ok(!grep.test("GET /@quarantine/page loads @journey-a"));
+  assert.ok(!grep.test("x@quarantine-issue-1-until-2026-12-20"));
+});
+
+test("a quarantine cannot be renewed by moving its date later", () => {
+  const base = [{ issue: "3075", date: "2026-12-14" }];
+  const at = (date, issue = "3075") => [{ file: "a.spec.ts", issue, date }];
+  const moved = extendedQuarantines(at("2026-12-20"), base);
+  assert.equal(moved.length, 1);
+  assert.equal(moved[0].before, "2026-12-14");
+  assert.deepEqual(extendedQuarantines(at("2026-12-14"), base), []);
+  assert.deepEqual(extendedQuarantines(at("2026-12-10"), base), []);
+  // A new quarantine for another issue is not a renewal.
+  assert.deepEqual(extendedQuarantines(at("2026-12-20", "3999"), base), []);
+  assert.match("a.spec.ts  quarantine for #3075 cannot be renewed", RENEWED);
+});
+
+test("baseQuarantineDates reads the tags on the merge-base, and flags an unresolved ref", () => {
+  const repo = mkdtempSync(join(tmpdir(), "browser-quarantine-base-"));
+  const git = (...args) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args],
+      { cwd: repo, stdio: "pipe" }
+    );
+  git("init", "-q", "-b", "dev");
+  mkdirSync(join(repo, "tests", "staging"), { recursive: true });
+  const file = join(repo, "tests", "staging", "a.spec.ts");
+  writeFileSync(file, 'tag: "@quarantine-issue-3075-until-2026-12-14"');
+  git("add", "-A");
+  git("commit", "-q", "-m", "base with a quarantine");
+  git("checkout", "-q", "-b", "task");
+  writeFileSync(file, 'tag: "@quarantine-issue-3075-until-2026-12-21"');
+  const base = baseQuarantineDates("dev", repo);
+  assert.deepEqual(base, {
+    tags: [{ issue: "3075", date: "2026-12-14" }],
+    unresolved: false,
+  });
+  const current = currentQuarantineDates(repo);
+  assert.equal(extendedQuarantines(current, base.tags).length, 1);
+  assert.equal(baseQuarantineDates("nope", repo).unresolved, true);
+});
+
+test("the repository has no quarantine renewed compared with the merge-base", (context) => {
+  const base = baseQuarantineDates();
+  if (base.unresolved) {
+    context.skip("origin/dev is not available in this checkout");
+    return;
+  }
+  assert.deepEqual(
+    extendedQuarantines(currentQuarantineDates(), base.tags),
+    []
+  );
 });

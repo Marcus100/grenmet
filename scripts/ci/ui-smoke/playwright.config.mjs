@@ -21,7 +21,13 @@ export default defineConfig({
   workers: 1,
   // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests").
   retries: process.env.CI ? 2 : 0,
-  grepInvert: process.env.CI ? /@quarantine/u : undefined,
+  // A run where a test passed only after a retry fails: the retry keeps the
+  // trace, it must not hide an intermittent real failure.
+  failOnFlakyTests: Boolean(process.env.CI),
+  // Only the full tag form skips a test (check-browser-tests.mjs enforces it).
+  grepInvert: process.env.CI
+    ? /(?<=^|\s)@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}(?=\s|$)/u
+    : undefined,
   use: { baseURL, trace: process.env.CI ? "on-first-retry" : "off" },
   webServer: remote ? undefined : smokeServers(app),
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
