@@ -28,7 +28,7 @@ function PostHeader({ post }: { post: Post }) {
   return (
     <header className="relative mb-10 xl:mb-0">
       <div className="pointer-events-none absolute top-0 left-[max(-0.5rem,calc(50%-18.625rem))] z-50 flex h-4 items-center justify-end gap-x-2 lg:right-[calc(max(2rem,50%-38rem)+40rem)] lg:left-0 lg:min-w-lg xl:h-8">
-        <a className="inline-flex" href={anchor}>
+        <a className="hidden xl:inline-flex" href={anchor}>
           <FormattedDate
             className="xl:text-2xs/4 hidden xl:pointer-events-auto xl:block xl:font-medium xl:text-white/50"
             date={post.date}
