@@ -15,6 +15,8 @@ import {
 import { claimTotp, totpCode } from "../../tests/kit/totp.ts";
 
 const NOT_BASE32 = /not base32/u;
+const NON_LOCAL = /non-local API/u;
+const NO_FREE_STEP = /No free authenticator step/u;
 const NON_EMPTY = /non-empty/u;
 const NOT_JSON = /not valid JSON/u;
 const NO_ACCOUNT = /Worker 2 has no account/u;
@@ -83,6 +85,13 @@ test("accountPool reads the list, then the staging variables, then the local see
     { email: "admin@example.com", password: "changethis" },
   ]);
   assert.throws(() => accountPool({ E2E_ACCOUNTS: "[]" }), NON_EMPTY);
+  assert.throws(
+    () => accountPool({ E2E_API_URL: "https://api.staging.barrels.gd/api/v1" }),
+    NON_LOCAL
+  );
+  for (const url of ["http://localhost:8000", "http://[::1]:8000/api/v1"]) {
+    assert.equal(accountPool({ E2E_API_URL: url }).length, 1);
+  }
   assert.throws(() => accountPool({ E2E_ACCOUNTS: "{" }), NOT_JSON);
 });
 
@@ -153,4 +162,17 @@ test("sessionStorageState builds the host-only HttpOnly session cookie", () => {
       }),
     NOT_A_DATE
   );
+});
+
+test("claimTotp gives up after a bounded number of waits", async () => {
+  const root = await mkdtemp(join(tmpdir(), "e2e-kit-totp-"));
+  // The clock never leaves step 100, whose claim file exists after the first call.
+  const options = {
+    root,
+    now: () => 3_005_000,
+    sleep: () => Promise.resolve(),
+    maxWaits: 2,
+  };
+  await claimTotp(RFC_SECRET, options);
+  await assert.rejects(claimTotp(RFC_SECRET, options), NO_FREE_STEP);
 });

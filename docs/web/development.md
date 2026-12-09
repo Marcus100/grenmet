@@ -195,7 +195,7 @@ authenticator codes (ADR-0081). Its pieces:
   dedicated sign-in and two-step specs.
 - **One account per worker.** `accountPool(env)` reads `E2E_ACCOUNTS` (a JSON array
   of `{ email, password, totpSecret? }`), else the `STAGING_E2E_*` variables, else
-  the seeded first superuser. Worker `parallelIndex` gets entry `parallelIndex`; a
+  the seeded first superuser (only while `E2E_API_URL` is loopback; otherwise it throws). Worker `parallelIndex` gets entry `parallelIndex`; a
   config sets `workers: accountPool(process.env).length`, and a worker without an
   account fails with a clear message instead of sharing one.
 - **Authenticator codes.** `claimTotp` (moved from `tests/staging/staging.ts`)

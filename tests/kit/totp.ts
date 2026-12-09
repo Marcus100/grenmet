@@ -13,6 +13,7 @@ import { join } from "node:path";
 const TOTP_STEP_SECONDS = 30;
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const FRESH_MARGIN_MS = 3000;
+const MAX_WAITS = 3;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -55,6 +56,8 @@ export function claimFolder(secret: string, root = tmpdir()): string {
 }
 
 export interface ClaimOptions {
+  /** Most steps to wait for a free one before failing; default 3 (90 seconds). */
+  maxWaits?: number;
   /** The clock, for tests. */
   now?: () => number;
   /** Called with the milliseconds about to be waited, so a test can extend its timeout. */
@@ -79,7 +82,9 @@ export async function claimTotp(
     root,
     now = Date.now,
     sleep: wait = sleep,
+    maxWaits = MAX_WAITS,
   } = options;
+  let waits = 0;
   const folder = claimFolder(secret, root);
   await mkdir(folder, { recursive: true });
   while (true) {
@@ -95,6 +100,12 @@ export async function claimTotp(
           throw error;
         }
       }
+    }
+    waits += 1;
+    if (waits > maxWaits) {
+      throw new Error(
+        `No free authenticator step after waiting for ${maxWaits} steps; too many sign-ins share this secret.`
+      );
     }
     onWait(left + 500);
     await wait(left + 500);

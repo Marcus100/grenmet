@@ -17,6 +17,18 @@ type Env = Record<string, string | undefined>;
 const LOCAL_EMAIL = "admin@example.com";
 const LOCAL_PASSWORD = "changethis";
 
+const LOCAL_API_URL = "http://127.0.0.1:8000/api/v1";
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** True when the API URL points at this machine. */
+export function isLoopbackApi(apiUrl: string): boolean {
+  try {
+    return LOOPBACK_HOSTS.has(new URL(apiUrl).hostname);
+  } catch {
+    return false;
+  }
+}
+
 function isAccount(value: unknown): value is E2eAccount {
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
@@ -36,7 +48,8 @@ function isAccount(value: unknown): value is E2eAccount {
  * 2. `STAGING_E2E_EMAIL` / `STAGING_E2E_PASSWORD` / `STAGING_E2E_TOTP_SECRET`:
  *    one account (the existing staging variables, #933, #2899).
  * 3. `FIRST_SUPERUSER` / `FIRST_SUPERUSER_PASSWORD`, or the local placeholders
- *    the API seeds in CI and on a developer machine.
+ *    the API seeds in CI and on a developer machine. Only while `E2E_API_URL`
+ *    (default: the local API) is loopback; otherwise it throws.
  */
 export function accountPool(env: Env): E2eAccount[] {
   const listed = env.E2E_ACCOUNTS;
@@ -70,6 +83,11 @@ export function accountPool(env: Env): E2eAccount[] {
           : {}),
       },
     ];
+  }
+  if (!isLoopbackApi(env.E2E_API_URL || LOCAL_API_URL)) {
+    throw new Error(
+      "No e2e account is configured for a non-local API. Set E2E_ACCOUNTS (or the STAGING_E2E_* variables); the seeded superuser is only used against localhost, 127.0.0.1 or [::1]."
+    );
   }
   return [
     {
