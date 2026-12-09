@@ -22,7 +22,9 @@ set -euo pipefail
 : "${POSTGRES_USER:=app}"
 : "${POSTGRES_PASSWORD:=changethis}"
 : "${POSTGRES_DB:=app}"
-: "${REDIS_URL:=redis://127.0.0.1:6379/0}"
+# Its own Redis database (15), not the dev stack's 0: a dev worker on database 0
+# must not pick up this stack's jobs. CI sets REDIS_URL explicitly (its own runner).
+: "${REDIS_URL:=redis://127.0.0.1:6379/15}"
 : "${EMAILS_FROM_EMAIL:=test@example.com}"
 : "${SMTP_HOST:=127.0.0.1}"
 # The mail catcher (Mailpit) the journeys read codes from; it does not use TLS.
@@ -92,13 +94,30 @@ case "${1:-}" in
     ;;
   serve)
     # The API's worker runs beside it: booking emails go through the outbox and
-    # only the worker sends them (to the mail catcher). E2E_WORKER=0 leaves it out.
-    if [[ "${E2E_WORKER:-1}" != 0 ]]; then
-      "${run[@]}" arq src.worker.main.WorkerSettings &
-      worker_pid=$!
-      trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
-    fi
-    "${run[@]}" uvicorn src.main:app --host 127.0.0.1 --port "${E2E_API_PORT:-8000}"
+    # only the worker sends them (to the mail catcher). E2E_WORKER=0, false or no
+    # leaves it out. Each process runs in its own group (setsid) so the trap can
+    # stop uvicorn and the worker with everything `uv run` started under them.
+    pids=()
+    stop_all() {
+      trap - EXIT INT TERM
+      local pid
+      for pid in "${pids[@]}"; do
+        kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
+      done
+    }
+    trap stop_all EXIT
+    trap 'stop_all; exit 143' INT TERM
+    case "${E2E_WORKER:-1}" in
+      0 | false | no | FALSE | NO) ;;
+      *)
+        setsid "${run[@]}" arq src.worker.main.WorkerSettings &
+        pids+=("$!")
+        ;;
+    esac
+    setsid "${run[@]}" uvicorn src.main:app --host 127.0.0.1 --port "${E2E_API_PORT:-8000}" &
+    pids+=("$!")
+    # Returns when uvicorn exits (the last started); the trap then stops the rest.
+    wait "${pids[-1]}"
     ;;
   *)
     echo "usage: scripts/verification/e2e-api.sh prepare|serve" >&2
