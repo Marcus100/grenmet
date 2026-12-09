@@ -113,6 +113,10 @@ async def require_mfa_session(
         )
         or not service.is_session_active(login_session)
         or login_session.mfa_verified_at is None
+        # A passkey never stands in for a superuser's authenticator (ADR-0082
+        # decision 6): a stamp given while the person was staff dies when they become
+        # a superuser.
+        or (login_session.mfa_method == "passkey" and user.is_superuser)
     ):
         raise AuthorizationError(
             "Sign in again with your authenticator or recovery code before using privileged staff tools"

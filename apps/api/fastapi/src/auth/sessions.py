@@ -101,6 +101,7 @@ async def create_session(
     mfa_method: str | None = None,
     mfa_credential_id: uuid.UUID | None = None,
     step_up_credential_id: uuid.UUID | None = None,
+    sign_in_credential_id: uuid.UUID | None = None,
     commit: bool = True,
 ) -> tuple[AuthSession, str]:
     """Create and persist a new opaque session for a user.
@@ -143,6 +144,7 @@ async def create_session(
             mfa_verified_at = source.mfa_verified_at
             mfa_method = source.mfa_method
             mfa_credential_id = source.mfa_credential_id
+            sign_in_credential_id = source.sign_in_credential_id
     if mfa_verified_at is None:
         # A step-up stands on the factor check; without one it cannot be carried.
         step_up_verified_at = None
@@ -180,6 +182,7 @@ async def create_session(
     db_session.mfa_method = mfa_method
     db_session.mfa_credential_id = mfa_credential_id
     db_session.step_up_credential_id = step_up_credential_id
+    db_session.sign_in_credential_id = sign_in_credential_id
     session.add(db_session)
     if not commit:
         await session.flush()
@@ -449,6 +452,7 @@ async def rotate_session(
         mfa_method=db_session.mfa_method,
         mfa_credential_id=db_session.mfa_credential_id,
         step_up_credential_id=db_session.step_up_credential_id,
+        sign_in_credential_id=db_session.sign_in_credential_id,
         signed_in_at=original_sign_in,
         app_name=db_session.app_name,
         user_agent=user_agent or db_session.user_agent,

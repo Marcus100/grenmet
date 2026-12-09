@@ -113,15 +113,12 @@ async def register_options(
 )
 async def register_verify(
     *,
-    request: Request,
     session: SessionDep,
     current_user: OwnAccountAnyUser,
     token: TokenDep,
     body: PasskeyRegisterVerify,
 ) -> PasskeyRegistered:
-    return await service.registration_verify(
-        session, request, current_user, token, body
-    )
+    return await service.registration_verify(session, current_user, token, body)
 
 
 @router.get(

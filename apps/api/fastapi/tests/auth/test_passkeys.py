@@ -20,7 +20,6 @@ from src.auth.app_service import revoke_access_material
 from src.auth.config import auth_settings
 from src.auth.lockout import (
     passkey_fail_account_limit,
-    passkey_fail_ip_limit,
     passkey_make_limit,
 )
 from src.auth.models import Session as LoginSession
@@ -52,7 +51,6 @@ def notices(monkeypatch: pytest.MonkeyPatch) -> list[account_notices.Change]:
 def no_shared_limits(monkeypatch: pytest.MonkeyPatch) -> None:
     """The live Redis is shared; tests that exercise a limit patch their own."""
     for limit in (
-        passkey_fail_ip_limit,
         passkey_fail_account_limit,
         passkey_make_limit,
     ):
@@ -515,7 +513,9 @@ async def test_a_sign_count_going_backwards_disables_the_credential(
     assert person.row.mfa_verified_at is None and person.row.mfa_method is None
     assert person.row.step_up_verified_at is None
     assert (await sign_in_with(async_client, device, sign_count=9)).status_code == 400
-    listed = await async_client.get(BASE, headers=person.headers)
+    assert person.row.revoked_at is not None
+    again = await sign_in(db_async, person.user)
+    listed = await async_client.get(BASE, headers=again.headers)
     assert listed.json()[0]["disabled"] is True
 
 
@@ -851,12 +851,13 @@ async def test_account_deletion_removes_the_passkeys_and_an_email_change_keeps_t
     assert left.first() is None
 
 
-async def test_failed_verifications_are_limited_per_address_and_per_account(
+async def test_failed_verifications_lock_the_account_with_the_same_400(
     async_client, db_async: AsyncSession, monkeypatch
 ) -> None:
-    for limit in (passkey_fail_ip_limit, passkey_fail_account_limit):
-        monkeypatch.setattr(limit, "_client", FakeAsyncRedis(decode_responses=True))
-        monkeypatch.setattr(limit, "_enabled", True)
+    monkeypatch.setattr(
+        passkey_fail_account_limit, "_client", FakeAsyncRedis(decode_responses=True)
+    )
+    monkeypatch.setattr(passkey_fail_account_limit, "_enabled", True)
     person = await pilot_person(db_async)
     device = authenticator()
     await add_passkey(async_client, person, device)
@@ -865,7 +866,24 @@ async def test_failed_verifications_are_limited_per_address_and_per_account(
             async_client, device, origin="https://evil.example"
         )
         assert refused.status_code == 400
-    assert (await sign_in_with(async_client, device)).status_code == 429
+    locked = await sign_in_with(async_client, device)
+    assert locked.status_code == 400
+    assert locked.json()["detail"] == GENERIC
+
+
+async def test_requests_without_a_valid_challenge_and_credential_count_nothing(
+    async_client, monkeypatch
+) -> None:
+    fake = FakeAsyncRedis(decode_responses=True)
+    monkeypatch.setattr(passkey_fail_account_limit, "_client", fake)
+    monkeypatch.setattr(passkey_fail_account_limit, "_enabled", True)
+    for _ in range(12):
+        await sign_in_with(async_client, authenticator())
+        await async_client.post(
+            f"{BASE}/sign-in/verify",
+            json={"ceremony_token": "x" * 48, "credential": {}},
+        )
+    assert await fake.keys("*") == []
 
 
 async def test_makes_are_limited_per_account(
@@ -896,3 +914,110 @@ async def test_no_credential_data_reaches_logs(
     from webauthn.helpers import bytes_to_base64url
 
     assert bytes_to_base64url(device.credential_id) not in caplog.text
+
+
+# --- Review fixes (sessions, locks, superuser) ---------------------------------------------
+
+
+async def test_a_passkey_stamp_is_refused_once_the_person_is_a_superuser(
+    async_client, db_async: AsyncSession, monkeypatch
+) -> None:
+    from cryptography.fernet import Fernet
+
+    from src.auth import totp
+    from src.auth.privileged_mfa import require_mfa_session
+    from src.exceptions import AuthorizationError
+
+    monkeypatch.setattr(
+        auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
+    )
+    person = await staff_person(db_async, mailbox=True)
+    device = authenticator()
+    await add_passkey(async_client, person, device)
+    signed = await sign_in_with(async_client, device)
+    row = await db_async.get(LoginSession, uuid.UUID(signed.json()["session"]["id"]))
+    assert row.mfa_method == "passkey"
+    # Give the account an authenticator so only the stamp's origin is in question.
+    person.user.totp_secret = totp.encrypt_secret("JBSWY3DPEHPK3PXP")
+    person.user.totp_enabled = True
+    db_async.add(person.user)
+    await db_async.commit()
+    await require_mfa_session(db_async, person.user, login_session=row, app_key=None)
+    person.user.is_superuser = True
+    db_async.add(person.user)
+    await db_async.commit()
+    with pytest.raises(AuthorizationError):
+        await require_mfa_session(
+            db_async, person.user, login_session=row, app_key=None
+        )
+
+
+async def test_a_removal_ends_the_sessions_the_passkey_opened(
+    async_client, db_async: AsyncSession
+) -> None:
+    person = await pilot_person(db_async)
+    device = authenticator()
+    made = await add_passkey(async_client, person, device)
+    signed = await sign_in_with(async_client, device)
+    opened = await db_async.get(LoginSession, uuid.UUID(signed.json()["session"]["id"]))
+    credential = await stored(db_async, person.user)
+    assert opened.sign_in_credential_id == credential.id
+    removed = await async_client.delete(
+        f"{BASE}/{made.json()['passkey']['id']}", headers=person.headers
+    )
+    assert removed.status_code == 200
+    await db_async.refresh(opened)
+    assert opened.revoked_at is not None
+    await db_async.refresh(person.row)
+    assert person.row.revoked_at is None
+
+
+async def test_a_clone_ends_the_sessions_the_passkey_opened(
+    async_client, db_async: AsyncSession
+) -> None:
+    person = await pilot_person(db_async)
+    device = authenticator()
+    await add_passkey(async_client, person, device)
+    signed = await sign_in_with(async_client, device, sign_count=5)
+    opened = await db_async.get(LoginSession, uuid.UUID(signed.json()["session"]["id"]))
+    row = await stored(db_async, person.user)
+    row.last_used_at = utc_now() - timedelta(minutes=5)
+    await db_async.commit()
+    assert (await sign_in_with(async_client, device, sign_count=2)).status_code == 400
+    await db_async.refresh(opened)
+    assert opened.revoked_at is not None
+
+
+async def test_the_sign_in_session_is_saved_with_the_count_in_one_commit(
+    async_client, db_async: AsyncSession
+) -> None:
+    person = await pilot_person(db_async)
+    device = authenticator()
+    await add_passkey(async_client, person, device)
+    signed = await sign_in_with(async_client, device)
+    assert signed.status_code == 200
+    credential = await stored(db_async, person.user)
+    opened = await db_async.get(LoginSession, uuid.UUID(signed.json()["session"]["id"]))
+    assert credential.sign_count == 1
+    assert opened.sign_in_credential_id == credential.id
+
+
+async def test_two_removals_cannot_take_a_privileged_accounts_last_two_passkeys(
+    async_client, db_async: AsyncSession
+) -> None:
+    import asyncio
+
+    person = await staff_person(db_async, mailbox=True)
+    first = await add_passkey(async_client, person, authenticator())
+    assert first.status_code == 201
+    second = await add_passkey(async_client, person, authenticator())
+    assert second.status_code == 201, second.text
+    ids = [first.json()["passkey"]["id"], second.json()["passkey"]["id"]]
+    results = await asyncio.gather(
+        *[
+            async_client.delete(f"{BASE}/{passkey_id}", headers=person.headers)
+            for passkey_id in ids
+        ]
+    )
+    assert sorted(response.status_code for response in results) == [200, 409]
+    assert len((await async_client.get(BASE, headers=person.headers)).json()) == 1

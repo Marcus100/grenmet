@@ -295,14 +295,8 @@ password_recovery_ip_limit = LoginLockout(
 # Passkeys (ADR-0082 decision 8). Fail open without Redis like the limits above, so the
 # single-use challenge store is the real guard. Options are limited by the route (30 a
 # minute per client address).
-# Failed verifications: ten per ten minutes per client address, ten an hour per account.
-passkey_fail_ip_limit = LoginLockout(
-    redis_url=redis_config.REDIS_URL,
-    max_attempts=10,
-    lockout_seconds=600,
-    window_seconds=600,
-    prefix="passkeyfailip",
-)
+# Failed verifications: ten an hour per account, counted only after a valid challenge
+# and credential (the per-address limit is the route's).
 passkey_fail_account_limit = LoginLockout(
     redis_url=redis_config.REDIS_URL,
     max_attempts=10,

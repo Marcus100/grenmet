@@ -266,6 +266,11 @@ class Session(Base):
     step_up_credential_id: Mapped[uuid.UUID | None] = mapped_column(
         nullable=True, index=True
     )
+    # The passkey whose sign-in opened this session, whether or not it gave a stamp, so
+    # removing or disabling that passkey ends the session.
+    sign_in_credential_id: Mapped[uuid.UUID | None] = mapped_column(
+        nullable=True, index=True
+    )
     # When an emailed code opened this session (ADR-0059 rule 2). Naive UTC like
     # expires_at and revoked_at (src.utils.datetime.utc_now). Set only by the
     # email-code sign-in paths; password, Google and rotated sessions leave it empty.

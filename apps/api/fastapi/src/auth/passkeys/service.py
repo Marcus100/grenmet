@@ -48,7 +48,6 @@ from src.auth.account_security import (
 from src.auth.config import auth_settings
 from src.auth.lockout import (
     passkey_fail_account_limit,
-    passkey_fail_ip_limit,
     passkey_make_limit,
 )
 from src.auth.models import Session as LoginSession
@@ -74,7 +73,7 @@ from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPub
 from src.exceptions import AppException
 from src.feature_flags import service as flag_service
 from src.feature_flags.keys import PASSKEYS_PILOT
-from src.rate_limit import mail_limit_address, request_ip
+from src.rate_limit import request_ip
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -244,6 +243,27 @@ async def clear_stamps(session: AsyncSession, credential_ids: list[uuid.UUID]) -
     )
 
 
+async def revoke_sessions(
+    session: AsyncSession, credential_ids: list[uuid.UUID]
+) -> None:
+    """End the sessions a passkey opened or stamped (clone, removal). Run before
+    ``clear_stamps``, which erases the columns this matches on."""
+    if not credential_ids:
+        return
+    await session.execute(
+        update(LoginSession)
+        .where(
+            LoginSession.revoked_at.is_(None),
+            or_(
+                LoginSession.sign_in_credential_id.in_(credential_ids),
+                LoginSession.mfa_credential_id.in_(credential_ids),
+                LoginSession.step_up_credential_id.in_(credential_ids),
+            ),
+        )
+        .values(revoked_at=utc_now())
+    )
+
+
 async def delete_for_user(session: AsyncSession, user_id: uuid.UUID) -> None:
     """Delete every passkey of an account (``revoke_access_material``)."""
     await session.execute(
@@ -316,15 +336,16 @@ async def _require_mailbox_proof(
 # --- Rate limits -------------------------------------------------------------------
 
 
-async def _check_failure_limits(request: Request, user: User | None = None) -> None:
-    if await passkey_fail_ip_limit.is_locked(mail_limit_address(request)):
-        raise _too_many()
-    if user is not None and await passkey_fail_account_limit.is_locked(str(user.id)):
-        raise _too_many()
+async def _account_locked(user: User) -> bool:
+    """Ten failed verifications an hour on one account lock its passkeys (ADR-0082
+    decision 8). A locked account answers with the same 400 as any other failure, and
+    failures are counted only after a valid challenge and credential were found, so
+    nobody can lock an account without holding one of its passkey ids. The per-address
+    limit is the route's own (``limiter``)."""
+    return await passkey_fail_account_limit.is_locked(str(user.id))
 
 
-async def _count_failure(request: Request, user: User | None = None) -> None:
-    await passkey_fail_ip_limit.record_failure(mail_limit_address(request))
+async def _count_failure(user: User | None = None) -> None:
     if user is not None:
         await passkey_fail_account_limit.record_failure(str(user.id))
 
@@ -357,7 +378,6 @@ async def _spend(
 
 async def _fail(
     session: AsyncSession,
-    request: Request,
     user: User | None = None,
     credential_id: uuid.UUID | None = None,
     reason: Exception | None = None,
@@ -366,7 +386,7 @@ async def _fail(
     the one generic error to raise. Library errors are logged by class only."""
     if reason is not None:
         logger.info("Passkey ceremony refused: %s", type(reason).__name__)
-    await _count_failure(request, user)
+    await _count_failure(user)
     if user is not None and credential_id is not None:
         await _audit(session, user, AUDIT_FAILED, credential_id)
     await session.commit()
@@ -453,25 +473,26 @@ def _new_recovery_codes() -> list[str]:
 
 async def registration_verify(
     session: AsyncSession,
-    request: Request,
     user: User,
     token: str,
     body: PasskeyRegisterVerify,
 ) -> PasskeyRegistered:
-    await _check_failure_limits(request, user)
     # The challenge is spent first: whatever happens next, it cannot be used again.
     challenge = await _spend(session, body.ceremony_token, REGISTRATION_PURPOSE)
     if challenge is None:
-        raise await _fail(session, request, user)
+        raise await _fail(session, user)
+    if await _account_locked(user):
+        await session.commit()
+        raise PasskeyFailedError()
     login_session = await _login_session(session, user, token)
     if (
         login_session is None
         or challenge.user_id != user.id
         or challenge.data.get("session_id") != str(login_session.id)
     ):
-        raise await _fail(session, request, user)
+        raise await _fail(session, user)
     if not await in_pilot(session, user):
-        raise await _fail(session, request, user)
+        raise await _fail(session, user)
     try:
         login_session = await _require_fresh_proof(session, user, token)
         first_privileged = await _is_first_privileged_factor(session, user)
@@ -494,7 +515,7 @@ async def registration_verify(
             ],
         )
     except Exception as exc:
-        raise await _fail(session, request, user, reason=exc)
+        raise await _fail(session, user, reason=exc)
 
     existing = await _credentials(session, user)
     aaguid = _parse_aaguid(verified.aaguid)
@@ -522,7 +543,7 @@ async def registration_verify(
         )
     )
     if taken is not None:
-        raise await _fail(session, request, user)
+        raise await _fail(session, user)
     session.add(row)
     try:
         await session.flush()
@@ -613,6 +634,7 @@ async def _disable(
     """Disable a copied credential, take back the stamps it gave, audit and notify."""
     row.disabled_at = utc_now()
     session.add(row)
+    await revoke_sessions(session, [row.id])
     await clear_stamps(session, [row.id])
     await _audit(session, user, AUDIT_CLONE, row.id)
     account_notices.notify(
@@ -623,7 +645,6 @@ async def _disable(
 
 async def _apply_sign_count(
     session: AsyncSession,
-    request: Request,
     row: PasskeyCredential,
     user: User,
     new_count: int,
@@ -647,11 +668,11 @@ async def _apply_sign_count(
         account_notices.notify(
             session, email=user.email, change=account_notices.Change.PASSKEY_REFUSED
         )
-        await _count_failure(request, user)
+        await _count_failure(user)
         await session.commit()
         raise PasskeyFailedError()
     await _disable(session, row, user, reason="sign count")
-    await _count_failure(request, user)
+    await _count_failure(user)
     await session.commit()
     raise PasskeyFailedError()
 
@@ -659,14 +680,13 @@ async def _apply_sign_count(
 async def authentication_verify(
     session: AsyncSession, request: Request, body: PasskeySignInVerify
 ) -> SessionLoginResponse:
-    await _check_failure_limits(request)
     challenge = await _spend(session, body.ceremony_token, AUTHENTICATION_PURPOSE)
     if challenge is None:
-        raise await _fail(session, request)
+        raise await _fail(session)
     try:
         raw_id = base64url_to_bytes(str(body.credential["rawId"]))
     except Exception as exc:
-        raise await _fail(session, request, reason=exc)
+        raise await _fail(session, reason=exc)
     # Locked until the transaction ends: two assertions for one credential are decided
     # one after the other, never together.
     row = await session.scalar(
@@ -675,15 +695,13 @@ async def authentication_verify(
         .with_for_update()
     )
     if row is None:
-        raise await _fail(session, request)
+        raise await _fail(session)
     user = await session.get(User, row.user_id)
     if user is None or not user.is_active:
-        raise await _fail(session, request)
-    try:
-        await _check_failure_limits(request, user)
-    except AppException:
+        raise await _fail(session)
+    if await _account_locked(user):
         await session.commit()  # the spent challenge stays spent
-        raise
+        raise PasskeyFailedError()
     try:
         _check_not_cross_origin(body.credential)
         handle = body.credential["response"].get("userHandle")
@@ -703,16 +721,26 @@ async def authentication_verify(
             require_user_verification=True,
         )
     except Exception as exc:
-        raise await _fail(session, request, user, row.id, reason=exc)
+        raise await _fail(session, user, row.id, reason=exc)
     if row.disabled_at is not None or not await in_pilot(session, user):
-        raise await _fail(session, request, user, row.id)
+        raise await _fail(session, user, row.id)
     if (verified.credential_device_type == "multi_device") != row.backup_eligible:
         # The backup-eligible flag cannot change after the make: treated like a clone.
         await _disable(session, row, user, reason="backup flag")
-        await _count_failure(request, user)
+        await _count_failure(user)
         await session.commit()
         raise PasskeyFailedError()
-    await _apply_sign_count(session, request, row, user, verified.new_sign_count)
+    await _apply_sign_count(session, row, user, verified.new_sign_count)
+
+    # A user-verified passkey stands in for the second step of privileged staff who are
+    # not superusers (decision 6). Everyone else with two-step on still gives a code.
+    passkey_is_two_step = not user.is_superuser and await is_privileged(session, user)
+    if not passkey_is_two_step:
+        try:
+            await app_service._require_totp(session, user, body.totp_code)
+        except AppException:
+            await session.commit()  # the spent challenge stays spent
+            raise
 
     row.sign_count = verified.new_sign_count
     row.backup_state = bool(verified.credential_backed_up)
@@ -720,23 +748,17 @@ async def authentication_verify(
     row.tolerance_used = False
     session.add(row)
     await passkey_fail_account_limit.reset(str(user.id))
-
-    # A user-verified passkey stands in for the second step of privileged staff who are
-    # not superusers (decision 6). Everyone else with two-step on still gives a code.
-    passkey_is_two_step = not user.is_superuser and await is_privileged(session, user)
-    # The accepted assertion (spent challenge, new count) is saved before the code check,
-    # so a missing or wrong code never lets the same assertion be replayed.
-    await session.commit()
-    if not passkey_is_two_step:
-        await app_service._require_totp(session, user, body.totp_code)
     await _audit(session, user, AUDIT_SIGN_IN, row.id)
-    await session.commit()
+    # The session is created and the count saved in this one transaction, while the
+    # credential row is still locked: a removal or clone-disable waits for it and then
+    # revokes this session, so no session can name a passkey that is already gone.
     return await _open_session(
         session,
         request,
         user,
+        passkey=row,
         mfa=passkey_is_two_step or user.totp_enabled,
-        passkey=row if passkey_is_two_step else None,
+        passkey_stamp=passkey_is_two_step,
     )
 
 
@@ -745,10 +767,14 @@ async def _open_session(
     request: Request,
     user: User,
     *,
+    passkey: PasskeyCredential,
     mfa: bool,
-    passkey: PasskeyCredential | None,
+    passkey_stamp: bool,
 ) -> SessionLoginResponse:
-    """The same account session as an emailed-code sign-in (``app_name="auth"``)."""
+    """The same account session as an emailed-code sign-in (``app_name="auth"``).
+
+    ``sign_in_credential_id`` names the passkey on every session it opened, so removing
+    or disabling it ends them. Commits, which also releases the credential lock."""
     user_agent = request.headers.get("user-agent")
     ip_address = request_ip(request)
     new_device = devices.remember_device(user, user_agent)
@@ -761,23 +787,17 @@ async def _open_session(
         ip_address=ip_address,
         enforce_approval=False,
         mfa_verified_at=utc_now() if mfa else None,
-        mfa_method=("passkey" if passkey is not None else "totp") if mfa else None,
-        mfa_credential_id=passkey.id if passkey is not None else None,
+        mfa_method=("passkey" if passkey_stamp else "totp") if mfa else None,
+        mfa_credential_id=passkey.id if passkey_stamp else None,
+        sign_in_credential_id=passkey.id,
+        commit=False,
     )
-    if new_device:
-        devices.schedule_new_sign_in_alert(
-            email_to=user.email,
-            user_id=user.id,
-            device=new_device,
-            ip_address=ip_address,
-            signed_in_at=db_session.created_at,
-        )
     access_token, expires = auth_service.issue_access_token_for_user(
         user=user,
         expires_delta=auth_service.get_session_access_token_expires_delta(),
         db_session=db_session,
     )
-    return SessionLoginResponse(
+    response = SessionLoginResponse(
         access_token=access_token,
         access_token_expires_at=expires,
         session_token=session_token,
@@ -785,6 +805,17 @@ async def _open_session(
         session=SessionPublic.model_validate(db_session, from_attributes=True),
         user=SessionUserPublic.model_validate(user, from_attributes=True),
     )
+    email, user_id, signed_in_at = user.email, user.id, db_session.created_at
+    await session.commit()
+    if new_device:
+        devices.schedule_new_sign_in_alert(
+            email_to=email,
+            user_id=user_id,
+            device=new_device,
+            ip_address=ip_address,
+            signed_in_at=signed_in_at,
+        )
+    return response
 
 
 # --- Manage ---------------------------------------------------------------------------
@@ -805,11 +836,15 @@ async def rename(
 async def remove(
     session: AsyncSession, user: User, token: str, passkey_id: uuid.UUID
 ) -> None:
-    """Remove a passkey: fresh proof first, then the stamps it gave are taken back, one
-    audit row and one notice. A privileged account cannot remove its last second
+    """Remove a passkey: fresh proof first, then the sessions it opened end, the stamps
+    it gave are taken back, one audit row and one notice. A privileged account cannot remove its last second
     factor."""
     row = await _owned(session, user, passkey_id, lock=True)
     await _require_fresh_proof(session, user, token)
+    # The account row is locked (after the credential row, the order sign-in takes) before
+    # the others are counted, so two removals run one after the other and cannot both see
+    # a passkey that the other is deleting.
+    await session.execute(select(User.id).where(User.id == user.id).with_for_update())
     if (
         not user.totp_enabled
         and not user.is_superuser
@@ -831,6 +866,7 @@ async def remove(
                 "authenticator app first.",
                 409,
             )
+    await revoke_sessions(session, [row.id])
     await clear_stamps(session, [row.id])
     await _audit(session, user, AUDIT_REMOVED, row.id)
     await session.delete(row)

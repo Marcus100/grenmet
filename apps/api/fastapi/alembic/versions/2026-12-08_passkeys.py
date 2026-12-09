@@ -1,12 +1,12 @@
 """Passkeys (ADR-0082, #3092).
 
-Additive: one new table and three nullable columns on ``session``.
+Additive: one new table and four nullable columns on ``session``.
 
 - ``passkey_credential``: one row per passkey (credential id, public key, sign count,
   transports, backup flags, AAGUID, nickname, user handle, timestamps). Account
   deletion and ``revoke_access_material`` delete the rows.
 - ``session.mfa_method`` ("totp" or "passkey"), ``session.mfa_credential_id`` and
-  ``session.step_up_credential_id``: which passkey gave each stamp, so removing a
+  ``session.step_up_credential_id`` and ``session.sign_in_credential_id``: which passkey gave each stamp, so removing a
   passkey clears exactly the sessions it verified. Every existing row is NULL.
 
 The downgrade drops the columns and the table and nothing else.
@@ -59,6 +59,15 @@ def upgrade() -> None:
     op.add_column(
         "session", sa.Column("step_up_credential_id", sa.Uuid(), nullable=True)
     )
+    op.add_column(
+        "session", sa.Column("sign_in_credential_id", sa.Uuid(), nullable=True)
+    )
+    op.create_index(
+        "session_sign_in_credential_id_idx",
+        "session",
+        ["sign_in_credential_id"],
+        unique=False,
+    )
     op.create_index(
         "session_mfa_credential_id_idx", "session", ["mfa_credential_id"], unique=False
     )
@@ -71,6 +80,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_index("session_sign_in_credential_id_idx", table_name="session")
+    op.drop_column("session", "sign_in_credential_id")
     op.drop_index("session_step_up_credential_id_idx", table_name="session")
     op.drop_index("session_mfa_credential_id_idx", table_name="session")
     op.drop_column("session", "step_up_credential_id")
