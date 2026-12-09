@@ -5,7 +5,7 @@ holds ids, a status, counts and the object-storage key of the finished file; no 
 data and no personal data. Downgrade drops the table.
 
 Revision ID: scanexport20261209
-Revises: totplaststep20261207
+Revises: eregsendpolicy20261208
 """
 
 import sqlalchemy as sa
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "scanexport20261209"
-down_revision = "totplaststep20261207"
+down_revision = "eregsendpolicy20261208"
 branch_labels = None
 depends_on = None
 
