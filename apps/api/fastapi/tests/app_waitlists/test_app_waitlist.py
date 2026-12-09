@@ -14,15 +14,16 @@ from fakeredis import FakeAsyncRedis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.app_waitlists import app_waitlist
+from src.app_waitlists import service as app_waitlists_service
 from src.auth.lockout import LoginLockout
 from src.notifications.models import OutboundEmail
-from src.subscriptions import app_waitlist, service
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
 
 _URL = "/api/v1/subscriptions/public/apps"
-# The sign-up cap per address, across apps, per hour (service.APP_NOTICE_EMAIL_LIMIT).
+# The sign-up cap per address, across apps, per hour (app_waitlists service APP_NOTICE_EMAIL_LIMIT).
 _CAP = 3
 
 
@@ -30,7 +31,7 @@ _CAP = 3
 def _fresh_sign_up_cap(monkeypatch: pytest.MonkeyPatch) -> None:
     """A per-test, in-memory cap, so counts never leak between tests."""
     monkeypatch.setattr(
-        service,
+        app_waitlists_service,
         "APP_NOTICE_EMAIL_LIMIT",
         LoginLockout(
             redis_url=None,
@@ -187,7 +188,9 @@ async def test_app_open_recipients_are_confirmed_rows_for_that_app_only(
         )
     await db_async.flush()
 
-    recipients = await service.app_open_recipients(db_async, "barrels-shop")
+    recipients = await app_waitlists_service.app_open_recipients(
+        db_async, "barrels-shop"
+    )
     assert [r.email for r in recipients] == [confirmed]
 
 

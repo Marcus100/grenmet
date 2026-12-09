@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from src.almanac.register import DOMAIN as ALMANAC
+from src.app_waitlists.register import DOMAIN as APP_WAITLISTS
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
 from src.baseline.register import DOMAIN as BASELINE
@@ -115,6 +116,7 @@ DOMAINS: tuple[Domain, ...] = (
     REWARDS,
     STORES,
     SUBSCRIPTIONS,
+    APP_WAITLISTS,
     TRANSPORT,
     WXPRODUCTS,
 )
@@ -171,6 +173,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "webhooks_out.webhooks_out",
     "profile_images.profile_images",
     "subscriptions.subscriptions",
+    "app_waitlists.app_waitlists",
     "push.push",
     "contact_forms.contact_forms",
     "feedback.feedback",

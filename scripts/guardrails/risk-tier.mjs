@@ -19,6 +19,9 @@ import { fileURLToPath } from "node:url";
 // machine secret, or provides shared crypto and signing helpers (utils).
 export const HIGH_API_DOMAINS = [
   "models_guidance",
+  // Notify-me sign-ups and the now-open mail to subscribers, split from
+  // subscriptions (#2998).
+  "app_waitlists",
   "audit",
   "baseline",
   "billing",
