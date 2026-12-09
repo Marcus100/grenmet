@@ -44,3 +44,5 @@ detail, personal data or internal hostnames.
   product; never extract its components into a shared package or a starter.
 - Tests: `pnpm --filter @barrelsgd/web-commit test`. Dev: `pnpm dev:web:commit`
   (host only).
+- The display face is a modified Mona Sans. Its licence, name rules and rebuild
+  notes live in `src/fonts/README.md`; keep `src/fonts/OFL.txt` beside the file.
