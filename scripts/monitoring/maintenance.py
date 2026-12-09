@@ -336,27 +336,33 @@ def main():
         if args.operation == "backup":
             child_environment = dict(os.environ)
             child_environment.pop("BACKUP_HEARTBEAT_URL", None)
-            run(
-                [
-                    "python3",
-                    str(ROOT / "scripts/production/backup-core.py"),
-                    args.environment,
-                    project,
-                    str(ROOT / f"infra/docker/{args.environment}.env"),
-                ],
-                env=child_environment,
-            )
+            try:
+                run(
+                    [
+                        "python3",
+                        str(ROOT / "scripts/production/backup-core.py"),
+                        args.environment,
+                        project,
+                        str(ROOT / f"infra/docker/{args.environment}.env"),
+                    ],
+                    env=child_environment,
+                )
+            except subprocess.CalledProcessError:
+                raise MaintenanceFailure("backup") from None
             report["backupStatus"] = "verified"
             report["heartbeatDelivery"] = "failed"
             if not os.environ.get("BACKUP_HEARTBEAT_URL"):
                 raise MaintenanceFailure("backup: heartbeat")
-            run(
-                [
-                    "python3",
-                    str(ROOT / "scripts/production/heartbeat.py"),
-                    "BACKUP_HEARTBEAT_URL",
-                ]
-            )
+            try:
+                run(
+                    [
+                        "python3",
+                        str(ROOT / "scripts/production/heartbeat.py"),
+                        "BACKUP_HEARTBEAT_URL",
+                    ]
+                )
+            except subprocess.CalledProcessError:
+                raise MaintenanceFailure("backup: heartbeat") from None
             report["heartbeatDelivery"] = "accepted-by-provider"
         else:
             report.update(restore(args.environment, project))
@@ -373,10 +379,14 @@ def main():
         )
 
 
-if __name__ == "__main__":
+def entry():
     try:
         main()
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:  # fmt: skip
         raise SystemExit(
             f"Maintenance failed: {failure_category(error)}. No credentials or database contents are included in this report."
         ) from None
+
+
+if __name__ == "__main__":
+    entry()

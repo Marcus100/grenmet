@@ -595,10 +595,54 @@ class FailureCategoryTests(unittest.TestCase):
         self.assertEqual(data["status"], "failed")
         self.assertEqual(data["failureCategory"], "configuration")
         self.assertNotIn("secret", json.dumps(data))
-        message = "Maintenance failed: " + maintenance.failure_category(
-            maintenance.MaintenanceFailure("capacity: disk")
-        )
-        self.assertEqual(message, "Maintenance failed: capacity: disk")
+
+    def run_entry(self, operation, side_effect):
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "report.json"
+            with (
+                patch(
+                    "sys.argv",
+                    [
+                        "m",
+                        operation,
+                        "--environment",
+                        "staging",
+                        "--report",
+                        str(report),
+                    ],
+                ),
+                patch.dict("os.environ", {"BACKUP_HEARTBEAT_URL": "https://x.example"}),
+                patch.object(maintenance, "run", side_effect=side_effect),
+                self.assertRaises(SystemExit) as caught,
+            ):
+                maintenance.entry()
+            return str(caught.exception), json.loads(report.read_text())
+
+    def test_entry_prints_the_category_and_nothing_else(self):
+        with patch.object(
+            maintenance,
+            "restore",
+            side_effect=maintenance.MaintenanceFailure("capacity: disk"),
+        ):
+            message, data = self.run_entry("restore", None)
+        self.assertTrue(message.startswith("Maintenance failed: capacity: disk."))
+        self.assertEqual(data["failureCategory"], "capacity: disk")
+
+    def test_backup_script_failure_is_backup(self):
+        error = subprocess.CalledProcessError(1, ["python3", "secret-path"])
+        message, data = self.run_entry("backup", error)
+        self.assertTrue(message.startswith("Maintenance failed: backup."))
+        self.assertEqual(data["failureCategory"], "backup")
+        self.assertNotIn("secret", message)
+
+    def test_heartbeat_script_failure_is_backup_heartbeat(self):
+        def command(args, **kwargs):
+            if "heartbeat.py" in args[1]:
+                raise subprocess.CalledProcessError(1, args)
+
+        message, data = self.run_entry("backup", command)
+        self.assertTrue(message.startswith("Maintenance failed: backup: heartbeat."))
+        self.assertEqual(data["failureCategory"], "backup: heartbeat")
 
 
 if __name__ == "__main__":
