@@ -56,7 +56,8 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   tests run `--affected` (promotion PRs and pushes run in full). A Stop hook asks once
   if changes are neither pushed nor verified.
 - Keep CI load low (a push starts about 60 jobs): push when ready, batch review
-  fixes, do not push "update with dev" merges, land PRs that touch the same
+  fixes, do not push "update with dev" merges unless the next bullet calls
+  for one (a conflict, shared files or a changed contract), land PRs that touch the same
   generated files one at a time, read a failed log before re-running, never
   watch CI from a background shell (it holds the heavy slot; use `gh pr checks
   <num>`), and quarantine a random failure (`docs/testing.md`).
