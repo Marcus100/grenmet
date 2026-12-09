@@ -73,9 +73,14 @@ the owner is at the keyboard.
    The Scrum Master writes the notes and the exact `gh release create`
    command, and recommends go or no-go.
 3. **Skip, never force.** No release that night if staging has nothing new,
-   the smoke run is red, or the browser checks found a problem. The fix rides
-   the next cut. A skipped night needs no meeting, only a line in the
-   stand-up report.
+   the smoke or journeys run is red, or the browser checks found a problem.
+   A red or aborted smoke or journeys run is a hard stop, not a judgement: the
+   tree is never tagged staging-verified (the end-to-end testing decision (#3077)), so `promote production`
+   refuses it. Re-run the journeys on the same commit if the run was aborted or
+   flaky (`docs/operations/release-runbook.md`); a real fix rides the next cut,
+   which the red night does not block. There is no override (owner decision,
+   9 Dec 2026): fix and re-run.
+   A skipped night needs no meeting, only a line in the stand-up report.
 4. **Data-changing migrations** (a contract migration that deletes or renames
    data, flagged in the promotion pull request) go out only on a night the
    owner explicitly approves them, after the backup gate passes. Additive
