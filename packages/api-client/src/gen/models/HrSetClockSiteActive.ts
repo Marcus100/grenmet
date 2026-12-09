@@ -23,6 +23,12 @@ export type HrSetClockSiteActiveStatus200 = ClockSitePublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrSetClockSiteActiveStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrSetClockSiteActiveStatus403 = ApiError;
 
 /**
@@ -48,6 +54,7 @@ export type HrSetClockSiteActiveOptions = {
 
 export type HrSetClockSiteActiveResponses = {
   "200": HrSetClockSiteActiveStatus200;
+  "401": HrSetClockSiteActiveStatus401;
   "403": HrSetClockSiteActiveStatus403;
   "404": HrSetClockSiteActiveStatus404;
   "422": HrSetClockSiteActiveStatus422;

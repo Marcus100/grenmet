@@ -35,26 +35,44 @@ case "$PNPM_V" in
   *) warn "pnpm $PNPM_V (expected $EXPECTED_PNPM from package.json via corepack)" ;;
 esac
 
-# --- Docker daemon (host only) ----------------------------------------------
+# --- Docker engine (host only) ----------------------------------------------
 if [ "$IN_CONTAINER" -eq 0 ]; then
   if command -v docker >/dev/null 2>&1; then
     CTX=$(docker context show 2>/dev/null || echo unknown)
     SERVER_OS=$(docker info --format '{{.OperatingSystem}}' 2>/dev/null)
-    if [ "$?" -ne 0 ]; then
-      fail "Docker daemon is unreachable (context: $CTX)"
+    SERVER_RC=$?
+    SERVER_V=$(docker info --format '{{.ServerVersion}}' 2>/dev/null || echo unknown)
+    # Rule: exactly one engine. Docker Desktop and a native dockerd running
+    # together is the split-brain incident this check exists to catch.
+    # Native dockerd: systemd service or socket active, or a dockerd process
+    # (covers `service docker start` and no-systemd WSL setups).
+    NATIVE_ACTIVE=0
+    systemctl is-active --quiet docker 2>/dev/null && NATIVE_ACTIVE=1
+    systemctl is-active --quiet docker.socket 2>/dev/null && NATIVE_ACTIVE=1
+    pgrep -x dockerd >/dev/null 2>&1 && NATIVE_ACTIVE=1
+    # Docker Desktop: server OS string, a desktop-linux context, or its WSL
+    # proxy file. The marker path is a best guess and may differ by version.
+    DESKTOP_PRESENT=0
+    case "$SERVER_OS" in *"Docker Desktop"*) DESKTOP_PRESENT=1 ;; esac
+    docker context ls --format '{{.Name}}' 2>/dev/null | grep -qx 'desktop-linux' && DESKTOP_PRESENT=1
+    [ -e "${STACK_DOCTOR_DESKTOP_MARKER:-/mnt/wsl/docker-desktop/docker-desktop-proxy}" ] && DESKTOP_PRESENT=1
+    if [ "$SERVER_RC" -ne 0 ]; then
+      fail "Docker engine is unreachable (context: $CTX)"
     else
       case "$SERVER_OS" in
-        *"Docker Desktop"*) pass "docker context: $CTX ($SERVER_OS)" ;;
-        *) warn "docker context: $CTX reaches $SERVER_OS; expected Docker Desktop" ;;
+        *"Docker Desktop"*) ENGINE="Docker Desktop" ;;
+        *) ENGINE="native Docker Engine" ;;
       esac
+      if [ "$NATIVE_ACTIVE" -eq 1 ] && [ "$DESKTOP_PRESENT" -eq 1 ]; then
+        fail "two Docker engines present (native dockerd active and Docker Desktop); keep exactly one (context: $CTX, answering: $ENGINE $SERVER_V)"
+      else
+        pass "one Docker engine: $ENGINE $SERVER_V (context: $CTX, $SERVER_OS)"
+      fi
       if UNHEALTHY=$(docker ps --filter health=unhealthy --format '{{.Names}}' 2>/dev/null); then
         [ -n "$UNHEALTHY" ] && fail "unhealthy containers: $UNHEALTHY" || pass "no unhealthy containers"
       else
         fail "could not inspect container health"
       fi
-    fi
-    if systemctl is-active --quiet docker 2>/dev/null; then
-      warn "native dockerd service is ACTIVE — split-brain risk with Docker Desktop"
     fi
   else
     warn "docker CLI not found on host"

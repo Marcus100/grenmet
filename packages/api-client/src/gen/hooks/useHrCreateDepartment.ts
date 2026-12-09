@@ -15,6 +15,7 @@ import type {
   HrCreateDepartmentOptions,
   HrCreateDepartmentStatus201,
   HrCreateDepartmentStatus400,
+  HrCreateDepartmentStatus401,
   HrCreateDepartmentStatus403,
   HrCreateDepartmentStatus422,
 } from "../models/HrCreateDepartment.js";
@@ -32,6 +33,7 @@ export function hrCreateDepartmentMutationOptions<TContext = unknown>(
     HrCreateDepartmentStatus201,
     ResponseErrorConfig<
       | HrCreateDepartmentStatus400
+      | HrCreateDepartmentStatus401
       | HrCreateDepartmentStatus403
       | HrCreateDepartmentStatus422
     >,
@@ -60,6 +62,7 @@ export function useHrCreateDepartment<TContext>(
       HrCreateDepartmentStatus201,
       ResponseErrorConfig<
         | HrCreateDepartmentStatus400
+        | HrCreateDepartmentStatus401
         | HrCreateDepartmentStatus403
         | HrCreateDepartmentStatus422
       >,
@@ -82,6 +85,7 @@ export function useHrCreateDepartment<TContext>(
     HrCreateDepartmentStatus201,
     ResponseErrorConfig<
       | HrCreateDepartmentStatus400
+      | HrCreateDepartmentStatus401
       | HrCreateDepartmentStatus403
       | HrCreateDepartmentStatus422
     >,
@@ -93,6 +97,7 @@ export function useHrCreateDepartment<TContext>(
     HrCreateDepartmentStatus201,
     ResponseErrorConfig<
       | HrCreateDepartmentStatus400
+      | HrCreateDepartmentStatus401
       | HrCreateDepartmentStatus403
       | HrCreateDepartmentStatus422
     >,
@@ -109,6 +114,7 @@ export function useHrCreateDepartment<TContext>(
     HrCreateDepartmentStatus201,
     ResponseErrorConfig<
       | HrCreateDepartmentStatus400
+      | HrCreateDepartmentStatus401
       | HrCreateDepartmentStatus403
       | HrCreateDepartmentStatus422
     >,

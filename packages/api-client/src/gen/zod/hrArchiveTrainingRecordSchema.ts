@@ -14,6 +14,10 @@ export const hrArchiveTrainingRecordPathRecordIdSchema = z.uuid();
 export const hrArchiveTrainingRecordStatus200Schema =
   trainingRecordPublicSchema;
 
+export const hrArchiveTrainingRecordStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrArchiveTrainingRecordStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -31,6 +35,7 @@ export const hrArchiveTrainingRecordResponseSchema =
   hrArchiveTrainingRecordStatus200Schema;
 
 export const hrArchiveTrainingRecordErrorSchema = z.union([
+  hrArchiveTrainingRecordStatus401Schema,
   hrArchiveTrainingRecordStatus403Schema,
   hrArchiveTrainingRecordStatus404Schema,
   hrArchiveTrainingRecordStatus422Schema,

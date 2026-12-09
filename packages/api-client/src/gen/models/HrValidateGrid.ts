@@ -14,6 +14,12 @@ export type HrValidateGridStatus200 = RosterGridPreview;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrValidateGridStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrValidateGridStatus403 = ApiError;
 
 /**
@@ -39,6 +45,7 @@ export type HrValidateGridOptions = {
 
 export type HrValidateGridResponses = {
   "200": HrValidateGridStatus200;
+  "401": HrValidateGridStatus401;
   "403": HrValidateGridStatus403;
   "404": HrValidateGridStatus404;
   "422": HrValidateGridStatus422;

@@ -15,6 +15,7 @@ import { notificationsGetNotificationPreferences } from "../clients/notification
 import type {
   NotificationsGetNotificationPreferencesStatus200,
   NotificationsGetNotificationPreferencesStatus401,
+  NotificationsGetNotificationPreferencesStatus403,
   NotificationsGetNotificationPreferencesStatus422,
 } from "../models/NotificationsGetNotificationPreferences.js";
 
@@ -35,6 +36,7 @@ export function notificationsGetNotificationPreferencesQueryOptions(
     NotificationsGetNotificationPreferencesStatus200,
     ResponseErrorConfig<
       | NotificationsGetNotificationPreferencesStatus401
+      | NotificationsGetNotificationPreferencesStatus403
       | NotificationsGetNotificationPreferencesStatus422
     >,
     NotificationsGetNotificationPreferencesStatus200,
@@ -67,6 +69,7 @@ export function useNotificationsGetNotificationPreferences<
         NotificationsGetNotificationPreferencesStatus200,
         ResponseErrorConfig<
           | NotificationsGetNotificationPreferencesStatus401
+          | NotificationsGetNotificationPreferencesStatus403
           | NotificationsGetNotificationPreferencesStatus422
         >,
         TData,
@@ -96,6 +99,7 @@ export function useNotificationsGetNotificationPreferences<
     TData,
     ResponseErrorConfig<
       | NotificationsGetNotificationPreferencesStatus401
+      | NotificationsGetNotificationPreferencesStatus403
       | NotificationsGetNotificationPreferencesStatus422
     >
   > & { queryKey: TQueryKey };

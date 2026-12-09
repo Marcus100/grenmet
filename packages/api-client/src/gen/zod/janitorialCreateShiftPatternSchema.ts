@@ -11,6 +11,9 @@ import { shiftPatternCreateSchema } from "./shiftPatternCreateSchema.js";
 export const janitorialCreateShiftPatternStatus201Schema =
   janitorialShiftPatternSchema;
 
+export const janitorialCreateShiftPatternStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const janitorialCreateShiftPatternStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -30,6 +33,7 @@ export const janitorialCreateShiftPatternResponseSchema =
   janitorialCreateShiftPatternStatus201Schema;
 
 export const janitorialCreateShiftPatternErrorSchema = z.union([
+  janitorialCreateShiftPatternStatus401Schema,
   janitorialCreateShiftPatternStatus403Schema,
   janitorialCreateShiftPatternStatus404Schema,
   janitorialCreateShiftPatternStatus409Schema,

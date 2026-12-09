@@ -12,6 +12,10 @@ export const hrPreviewCatalogueQueryDepartmentIdSchema = z.string();
 
 export const hrPreviewCatalogueStatus200Schema = cataloguePreviewSchema;
 
+export const hrPreviewCatalogueStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrPreviewCatalogueStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -33,6 +37,7 @@ export const hrPreviewCatalogueResponseSchema =
   hrPreviewCatalogueStatus200Schema;
 
 export const hrPreviewCatalogueErrorSchema = z.union([
+  hrPreviewCatalogueStatus401Schema,
   hrPreviewCatalogueStatus403Schema,
   hrPreviewCatalogueStatus404Schema,
   hrPreviewCatalogueStatus409Schema,

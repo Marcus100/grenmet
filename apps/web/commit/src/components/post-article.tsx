@@ -3,8 +3,10 @@ import { MDXContent } from "@content-collections/mdx/react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import { AppBadge, BreakingBadge, postComponents } from "@/components/entries";
 import { FormattedDate } from "@/components/formatted-date";
 import type { Post } from "@/lib/content";
+import { releaseUrl } from "@/lib/github";
 import { releasePath } from "@/lib/releases";
 
 export function ContentWrapper({
@@ -77,7 +79,29 @@ function PostHeader({ post, page }: { post: Post; page: boolean }) {
               v{post.release}
             </span>
           ) : null}
+          {post.breaking ? <BreakingBadge /> : null}
         </div>
+        {post.apps?.length ? (
+          <ul
+            aria-label="Apps in this release"
+            className="mt-2 flex flex-wrap gap-1"
+          >
+            {post.apps.map((app) => (
+              <li key={app}>
+                <AppBadge app={app} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {page && post.release ? (
+          <a
+            className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-sky-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:text-sky-300"
+            href={releaseUrl(post.release)}
+            rel="noreferrer"
+          >
+            GitHub release v{post.release}
+          </a>
+        ) : null}
       </ContentWrapper>
     </header>
   );
@@ -103,7 +127,14 @@ export function PostArticle({
           )}
         </h2>
         {page ? <p>{post.summary}</p> : null}
-        <MDXContent code={post.body} />
+        {page && post.highlights?.length ? (
+          <ul aria-label="Highlights">
+            {post.highlights.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        ) : null}
+        <MDXContent code={post.body} components={postComponents(post.slug)} />
       </ContentWrapper>
     </article>
   );

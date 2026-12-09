@@ -46,6 +46,10 @@ export const paymentsListIntentsHeaderXBarrelsOrganisationSchema = z
 
 export const paymentsListIntentsStatus200Schema = paymentIntentListPublicSchema;
 
+export const paymentsListIntentsStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const paymentsListIntentsStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -63,6 +67,7 @@ export const paymentsListIntentsResponseSchema =
   paymentsListIntentsStatus200Schema;
 
 export const paymentsListIntentsErrorSchema = z.union([
+  paymentsListIntentsStatus400Schema,
   paymentsListIntentsStatus401Schema,
   paymentsListIntentsStatus403Schema,
   paymentsListIntentsStatus422Schema,

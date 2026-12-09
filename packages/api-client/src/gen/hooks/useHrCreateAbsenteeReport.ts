@@ -15,6 +15,7 @@ import type {
   HrCreateAbsenteeReportOptions,
   HrCreateAbsenteeReportStatus201,
   HrCreateAbsenteeReportStatus400,
+  HrCreateAbsenteeReportStatus401,
   HrCreateAbsenteeReportStatus403,
   HrCreateAbsenteeReportStatus422,
 } from "../models/HrCreateAbsenteeReport.js";
@@ -32,6 +33,7 @@ export function hrCreateAbsenteeReportMutationOptions<TContext = unknown>(
     HrCreateAbsenteeReportStatus201,
     ResponseErrorConfig<
       | HrCreateAbsenteeReportStatus400
+      | HrCreateAbsenteeReportStatus401
       | HrCreateAbsenteeReportStatus403
       | HrCreateAbsenteeReportStatus422
     >,
@@ -60,6 +62,7 @@ export function useHrCreateAbsenteeReport<TContext>(
       HrCreateAbsenteeReportStatus201,
       ResponseErrorConfig<
         | HrCreateAbsenteeReportStatus400
+        | HrCreateAbsenteeReportStatus401
         | HrCreateAbsenteeReportStatus403
         | HrCreateAbsenteeReportStatus422
       >,
@@ -82,6 +85,7 @@ export function useHrCreateAbsenteeReport<TContext>(
     HrCreateAbsenteeReportStatus201,
     ResponseErrorConfig<
       | HrCreateAbsenteeReportStatus400
+      | HrCreateAbsenteeReportStatus401
       | HrCreateAbsenteeReportStatus403
       | HrCreateAbsenteeReportStatus422
     >,
@@ -93,6 +97,7 @@ export function useHrCreateAbsenteeReport<TContext>(
     HrCreateAbsenteeReportStatus201,
     ResponseErrorConfig<
       | HrCreateAbsenteeReportStatus400
+      | HrCreateAbsenteeReportStatus401
       | HrCreateAbsenteeReportStatus403
       | HrCreateAbsenteeReportStatus422
     >,
@@ -109,6 +114,7 @@ export function useHrCreateAbsenteeReport<TContext>(
     HrCreateAbsenteeReportStatus201,
     ResponseErrorConfig<
       | HrCreateAbsenteeReportStatus400
+      | HrCreateAbsenteeReportStatus401
       | HrCreateAbsenteeReportStatus403
       | HrCreateAbsenteeReportStatus422
     >,

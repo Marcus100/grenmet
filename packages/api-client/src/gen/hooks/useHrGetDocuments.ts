@@ -15,6 +15,7 @@ import { hrGetDocuments } from "../clients/hrGetDocuments.js";
 import type {
   HrGetDocumentsOptions,
   HrGetDocumentsStatus200,
+  HrGetDocumentsStatus401,
   HrGetDocumentsStatus403,
   HrGetDocumentsStatus422,
 } from "../models/HrGetDocuments.js";
@@ -35,7 +36,11 @@ export function hrGetDocumentsQueryOptions(
   const queryKey = hrGetDocumentsQueryKey({ query });
   return queryOptions<
     HrGetDocumentsStatus200,
-    ResponseErrorConfig<HrGetDocumentsStatus403 | HrGetDocumentsStatus422>,
+    ResponseErrorConfig<
+      | HrGetDocumentsStatus401
+      | HrGetDocumentsStatus403
+      | HrGetDocumentsStatus422
+    >,
     HrGetDocumentsStatus200,
     typeof queryKey
   >({
@@ -72,7 +77,11 @@ export function useHrGetDocuments<
     query?: Partial<
       QueryObserverOptions<
         HrGetDocumentsStatus200,
-        ResponseErrorConfig<HrGetDocumentsStatus403 | HrGetDocumentsStatus422>,
+        ResponseErrorConfig<
+          | HrGetDocumentsStatus401
+          | HrGetDocumentsStatus403
+          | HrGetDocumentsStatus422
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -100,7 +109,11 @@ export function useHrGetDocuments<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<HrGetDocumentsStatus403 | HrGetDocumentsStatus422>
+    ResponseErrorConfig<
+      | HrGetDocumentsStatus401
+      | HrGetDocumentsStatus403
+      | HrGetDocumentsStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

@@ -20,6 +20,12 @@ export type HrCreateDepartmentStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrCreateDepartmentStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrCreateDepartmentStatus403 = ApiError;
 
 /**
@@ -40,6 +46,7 @@ export type HrCreateDepartmentOptions = {
 export type HrCreateDepartmentResponses = {
   "201": HrCreateDepartmentStatus201;
   "400": HrCreateDepartmentStatus400;
+  "401": HrCreateDepartmentStatus401;
   "403": HrCreateDepartmentStatus403;
   "422": HrCreateDepartmentStatus422;
 };

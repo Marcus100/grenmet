@@ -21,6 +21,9 @@ export const organisationsListMemberGrantsStatus200Schema = z.array(
   membershipGrantPublicSchema
 );
 
+export const organisationsListMemberGrantsStatus400Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const organisationsListMemberGrantsStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -39,6 +42,7 @@ export const organisationsListMemberGrantsResponseSchema =
   organisationsListMemberGrantsStatus200Schema;
 
 export const organisationsListMemberGrantsErrorSchema = z.union([
+  organisationsListMemberGrantsStatus400Schema,
   organisationsListMemberGrantsStatus401Schema,
   organisationsListMemberGrantsStatus403Schema,
   organisationsListMemberGrantsStatus404Schema,

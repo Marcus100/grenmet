@@ -22,6 +22,18 @@ export type AuthGetPermissionStatus200 = PermissionPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthGetPermissionStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthGetPermissionStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthGetPermissionStatus404 = ApiError;
 
 /**
@@ -39,6 +51,8 @@ export type AuthGetPermissionOptions = {
 
 export type AuthGetPermissionResponses = {
   "200": AuthGetPermissionStatus200;
+  "401": AuthGetPermissionStatus401;
+  "403": AuthGetPermissionStatus403;
   "404": AuthGetPermissionStatus404;
   "422": AuthGetPermissionStatus422;
 };

@@ -2,6 +2,7 @@ import { test as base } from "@playwright/test";
 import { accountForWorker, accountPool, type E2eAccount } from "./accounts";
 import { createDataFactory, type DataFactory, newRunId } from "./data";
 import { processEnv } from "./env";
+import { createMailbox, type Mailbox, mailboxUrl } from "./mailbox";
 import { storageStatePath } from "./session";
 
 interface WorkerFixtures {
@@ -9,6 +10,8 @@ interface WorkerFixtures {
   account: E2eAccount;
   /** Unique names, emails and slugs; the counter lives as long as the worker. */
   data: DataFactory;
+  /** The CI and local mail catcher; reads the codes the API emails. */
+  mailbox: Mailbox;
 }
 
 /**
@@ -33,6 +36,12 @@ export const test = base.extend<object, WorkerFixtures>({
   data: [
     async ({ playwright: _playwright }, use) => {
       await use(createDataFactory(newRunId(processEnv)));
+    },
+    { scope: "worker" },
+  ],
+  mailbox: [
+    async ({ playwright: _playwright }, use) => {
+      await use(createMailbox(mailboxUrl(processEnv)));
     },
     { scope: "worker" },
   ],

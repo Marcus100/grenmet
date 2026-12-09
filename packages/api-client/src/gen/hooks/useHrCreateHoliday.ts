@@ -16,6 +16,7 @@ import type {
   HrCreateHolidayStatus200,
   HrCreateHolidayStatus201,
   HrCreateHolidayStatus400,
+  HrCreateHolidayStatus401,
   HrCreateHolidayStatus403,
   HrCreateHolidayStatus422,
 } from "../models/HrCreateHoliday.js";
@@ -33,6 +34,7 @@ export function hrCreateHolidayMutationOptions<TContext = unknown>(
     HrCreateHolidayStatus200 | HrCreateHolidayStatus201,
     ResponseErrorConfig<
       | HrCreateHolidayStatus400
+      | HrCreateHolidayStatus401
       | HrCreateHolidayStatus403
       | HrCreateHolidayStatus422
     >,
@@ -57,6 +59,7 @@ export function useHrCreateHoliday<TContext>(
       HrCreateHolidayStatus200 | HrCreateHolidayStatus201,
       ResponseErrorConfig<
         | HrCreateHolidayStatus400
+        | HrCreateHolidayStatus401
         | HrCreateHolidayStatus403
         | HrCreateHolidayStatus422
       >,
@@ -79,6 +82,7 @@ export function useHrCreateHoliday<TContext>(
     HrCreateHolidayStatus200 | HrCreateHolidayStatus201,
     ResponseErrorConfig<
       | HrCreateHolidayStatus400
+      | HrCreateHolidayStatus401
       | HrCreateHolidayStatus403
       | HrCreateHolidayStatus422
     >,
@@ -90,6 +94,7 @@ export function useHrCreateHoliday<TContext>(
     HrCreateHolidayStatus200 | HrCreateHolidayStatus201,
     ResponseErrorConfig<
       | HrCreateHolidayStatus400
+      | HrCreateHolidayStatus401
       | HrCreateHolidayStatus403
       | HrCreateHolidayStatus422
     >,
@@ -106,6 +111,7 @@ export function useHrCreateHoliday<TContext>(
     HrCreateHolidayStatus200 | HrCreateHolidayStatus201,
     ResponseErrorConfig<
       | HrCreateHolidayStatus400
+      | HrCreateHolidayStatus401
       | HrCreateHolidayStatus403
       | HrCreateHolidayStatus422
     >,

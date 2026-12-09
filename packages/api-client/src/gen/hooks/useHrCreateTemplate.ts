@@ -15,6 +15,7 @@ import type {
   HrCreateTemplateOptions,
   HrCreateTemplateStatus200,
   HrCreateTemplateStatus201,
+  HrCreateTemplateStatus401,
   HrCreateTemplateStatus403,
   HrCreateTemplateStatus422,
 } from "../models/HrCreateTemplate.js";
@@ -30,7 +31,11 @@ export function hrCreateTemplateMutationOptions<TContext = unknown>(
   const mutationKey = hrCreateTemplateMutationKey();
   return mutationOptions<
     HrCreateTemplateStatus200 | HrCreateTemplateStatus201,
-    ResponseErrorConfig<HrCreateTemplateStatus403 | HrCreateTemplateStatus422>,
+    ResponseErrorConfig<
+      | HrCreateTemplateStatus401
+      | HrCreateTemplateStatus403
+      | HrCreateTemplateStatus422
+    >,
     HrCreateTemplateOptions,
     TContext
   >({
@@ -51,7 +56,9 @@ export function useHrCreateTemplate<TContext>(
     mutation?: UseMutationOptions<
       HrCreateTemplateStatus200 | HrCreateTemplateStatus201,
       ResponseErrorConfig<
-        HrCreateTemplateStatus403 | HrCreateTemplateStatus422
+        | HrCreateTemplateStatus401
+        | HrCreateTemplateStatus403
+        | HrCreateTemplateStatus422
       >,
       HrCreateTemplateOptions,
       TContext
@@ -70,14 +77,22 @@ export function useHrCreateTemplate<TContext>(
     config
   ) as UseMutationOptions<
     HrCreateTemplateStatus200 | HrCreateTemplateStatus201,
-    ResponseErrorConfig<HrCreateTemplateStatus403 | HrCreateTemplateStatus422>,
+    ResponseErrorConfig<
+      | HrCreateTemplateStatus401
+      | HrCreateTemplateStatus403
+      | HrCreateTemplateStatus422
+    >,
     HrCreateTemplateOptions,
     TContext
   >;
 
   return useMutation<
     HrCreateTemplateStatus200 | HrCreateTemplateStatus201,
-    ResponseErrorConfig<HrCreateTemplateStatus403 | HrCreateTemplateStatus422>,
+    ResponseErrorConfig<
+      | HrCreateTemplateStatus401
+      | HrCreateTemplateStatus403
+      | HrCreateTemplateStatus422
+    >,
     HrCreateTemplateOptions,
     TContext
   >(
@@ -89,7 +104,11 @@ export function useHrCreateTemplate<TContext>(
     queryClient
   ) as UseMutationResult<
     HrCreateTemplateStatus200 | HrCreateTemplateStatus201,
-    ResponseErrorConfig<HrCreateTemplateStatus403 | HrCreateTemplateStatus422>,
+    ResponseErrorConfig<
+      | HrCreateTemplateStatus401
+      | HrCreateTemplateStatus403
+      | HrCreateTemplateStatus422
+    >,
     HrCreateTemplateOptions,
     TContext
   >;

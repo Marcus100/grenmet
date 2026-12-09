@@ -14,6 +14,7 @@ import { janitorialCreateZone } from "../clients/janitorialCreateZone.js";
 import type {
   JanitorialCreateZoneOptions,
   JanitorialCreateZoneStatus201,
+  JanitorialCreateZoneStatus401,
   JanitorialCreateZoneStatus403,
   JanitorialCreateZoneStatus404,
   JanitorialCreateZoneStatus409,
@@ -33,6 +34,7 @@ export function janitorialCreateZoneMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialCreateZoneStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateZoneStatus401
       | JanitorialCreateZoneStatus403
       | JanitorialCreateZoneStatus404
       | JanitorialCreateZoneStatus409
@@ -63,6 +65,7 @@ export function useJanitorialCreateZone<TContext>(
     mutation?: UseMutationOptions<
       JanitorialCreateZoneStatus201,
       ResponseErrorConfig<
+        | JanitorialCreateZoneStatus401
         | JanitorialCreateZoneStatus403
         | JanitorialCreateZoneStatus404
         | JanitorialCreateZoneStatus409
@@ -87,6 +90,7 @@ export function useJanitorialCreateZone<TContext>(
   ) as UseMutationOptions<
     JanitorialCreateZoneStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateZoneStatus401
       | JanitorialCreateZoneStatus403
       | JanitorialCreateZoneStatus404
       | JanitorialCreateZoneStatus409
@@ -100,6 +104,7 @@ export function useJanitorialCreateZone<TContext>(
   return useMutation<
     JanitorialCreateZoneStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateZoneStatus401
       | JanitorialCreateZoneStatus403
       | JanitorialCreateZoneStatus404
       | JanitorialCreateZoneStatus409
@@ -118,6 +123,7 @@ export function useJanitorialCreateZone<TContext>(
   ) as UseMutationResult<
     JanitorialCreateZoneStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateZoneStatus401
       | JanitorialCreateZoneStatus403
       | JanitorialCreateZoneStatus404
       | JanitorialCreateZoneStatus409

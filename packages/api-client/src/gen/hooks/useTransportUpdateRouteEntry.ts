@@ -14,6 +14,7 @@ import { transportUpdateRouteEntry } from "../clients/transportUpdateRouteEntry.
 import type {
   TransportUpdateRouteEntryOptions,
   TransportUpdateRouteEntryStatus200,
+  TransportUpdateRouteEntryStatus401,
   TransportUpdateRouteEntryStatus403,
   TransportUpdateRouteEntryStatus404,
   TransportUpdateRouteEntryStatus409,
@@ -33,6 +34,7 @@ export function transportUpdateRouteEntryMutationOptions<TContext = unknown>(
   return mutationOptions<
     TransportUpdateRouteEntryStatus200,
     ResponseErrorConfig<
+      | TransportUpdateRouteEntryStatus401
       | TransportUpdateRouteEntryStatus403
       | TransportUpdateRouteEntryStatus404
       | TransportUpdateRouteEntryStatus409
@@ -64,6 +66,7 @@ export function useTransportUpdateRouteEntry<TContext>(
     mutation?: UseMutationOptions<
       TransportUpdateRouteEntryStatus200,
       ResponseErrorConfig<
+        | TransportUpdateRouteEntryStatus401
         | TransportUpdateRouteEntryStatus403
         | TransportUpdateRouteEntryStatus404
         | TransportUpdateRouteEntryStatus409
@@ -88,6 +91,7 @@ export function useTransportUpdateRouteEntry<TContext>(
   ) as UseMutationOptions<
     TransportUpdateRouteEntryStatus200,
     ResponseErrorConfig<
+      | TransportUpdateRouteEntryStatus401
       | TransportUpdateRouteEntryStatus403
       | TransportUpdateRouteEntryStatus404
       | TransportUpdateRouteEntryStatus409
@@ -101,6 +105,7 @@ export function useTransportUpdateRouteEntry<TContext>(
   return useMutation<
     TransportUpdateRouteEntryStatus200,
     ResponseErrorConfig<
+      | TransportUpdateRouteEntryStatus401
       | TransportUpdateRouteEntryStatus403
       | TransportUpdateRouteEntryStatus404
       | TransportUpdateRouteEntryStatus409
@@ -119,6 +124,7 @@ export function useTransportUpdateRouteEntry<TContext>(
   ) as UseMutationResult<
     TransportUpdateRouteEntryStatus200,
     ResponseErrorConfig<
+      | TransportUpdateRouteEntryStatus401
       | TransportUpdateRouteEntryStatus403
       | TransportUpdateRouteEntryStatus404
       | TransportUpdateRouteEntryStatus409

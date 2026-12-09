@@ -15,6 +15,9 @@ export const notificationsGetNotificationSettingsQueryOrganisationIdSchema = z
 export const notificationsGetNotificationSettingsStatus200Schema =
   notificationSettingsPublicSchema;
 
+export const notificationsGetNotificationSettingsStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const notificationsGetNotificationSettingsStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -27,6 +30,7 @@ export const notificationsGetNotificationSettingsResponseSchema =
   notificationsGetNotificationSettingsStatus200Schema;
 
 export const notificationsGetNotificationSettingsErrorSchema = z.union([
+  notificationsGetNotificationSettingsStatus401Schema,
   notificationsGetNotificationSettingsStatus403Schema,
   notificationsGetNotificationSettingsStatus422Schema,
 ]);

@@ -29,6 +29,12 @@ export type HrPatchDocumentStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrPatchDocumentStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrPatchDocumentStatus403 = ApiError;
 
 /**
@@ -63,6 +69,7 @@ export type HrPatchDocumentOptions = {
 export type HrPatchDocumentResponses = {
   "200": HrPatchDocumentStatus200;
   "400": HrPatchDocumentStatus400;
+  "401": HrPatchDocumentStatus401;
   "403": HrPatchDocumentStatus403;
   "404": HrPatchDocumentStatus404;
   "422": HrPatchDocumentStatus422;

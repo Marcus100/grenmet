@@ -15,6 +15,7 @@ import { commerceOrgListProducts } from "../clients/commerceOrgListProducts.js";
 import type {
   CommerceOrgListProductsOptions,
   CommerceOrgListProductsStatus200,
+  CommerceOrgListProductsStatus400,
   CommerceOrgListProductsStatus401,
   CommerceOrgListProductsStatus403,
   CommerceOrgListProductsStatus404,
@@ -43,6 +44,7 @@ export function commerceOrgListProductsQueryOptions(
   return queryOptions<
     CommerceOrgListProductsStatus200,
     ResponseErrorConfig<
+      | CommerceOrgListProductsStatus400
       | CommerceOrgListProductsStatus401
       | CommerceOrgListProductsStatus403
       | CommerceOrgListProductsStatus404
@@ -90,6 +92,7 @@ export function useCommerceOrgListProducts<
       QueryObserverOptions<
         CommerceOrgListProductsStatus200,
         ResponseErrorConfig<
+          | CommerceOrgListProductsStatus400
           | CommerceOrgListProductsStatus401
           | CommerceOrgListProductsStatus403
           | CommerceOrgListProductsStatus404
@@ -125,6 +128,7 @@ export function useCommerceOrgListProducts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | CommerceOrgListProductsStatus400
       | CommerceOrgListProductsStatus401
       | CommerceOrgListProductsStatus403
       | CommerceOrgListProductsStatus404

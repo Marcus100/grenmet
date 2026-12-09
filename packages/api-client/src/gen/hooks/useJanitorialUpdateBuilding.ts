@@ -14,6 +14,7 @@ import { janitorialUpdateBuilding } from "../clients/janitorialUpdateBuilding.js
 import type {
   JanitorialUpdateBuildingOptions,
   JanitorialUpdateBuildingStatus200,
+  JanitorialUpdateBuildingStatus401,
   JanitorialUpdateBuildingStatus403,
   JanitorialUpdateBuildingStatus404,
   JanitorialUpdateBuildingStatus409,
@@ -33,6 +34,7 @@ export function janitorialUpdateBuildingMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialUpdateBuildingStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateBuildingStatus401
       | JanitorialUpdateBuildingStatus403
       | JanitorialUpdateBuildingStatus404
       | JanitorialUpdateBuildingStatus409
@@ -64,6 +66,7 @@ export function useJanitorialUpdateBuilding<TContext>(
     mutation?: UseMutationOptions<
       JanitorialUpdateBuildingStatus200,
       ResponseErrorConfig<
+        | JanitorialUpdateBuildingStatus401
         | JanitorialUpdateBuildingStatus403
         | JanitorialUpdateBuildingStatus404
         | JanitorialUpdateBuildingStatus409
@@ -88,6 +91,7 @@ export function useJanitorialUpdateBuilding<TContext>(
   ) as UseMutationOptions<
     JanitorialUpdateBuildingStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateBuildingStatus401
       | JanitorialUpdateBuildingStatus403
       | JanitorialUpdateBuildingStatus404
       | JanitorialUpdateBuildingStatus409
@@ -101,6 +105,7 @@ export function useJanitorialUpdateBuilding<TContext>(
   return useMutation<
     JanitorialUpdateBuildingStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateBuildingStatus401
       | JanitorialUpdateBuildingStatus403
       | JanitorialUpdateBuildingStatus404
       | JanitorialUpdateBuildingStatus409
@@ -119,6 +124,7 @@ export function useJanitorialUpdateBuilding<TContext>(
   ) as UseMutationResult<
     JanitorialUpdateBuildingStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateBuildingStatus401
       | JanitorialUpdateBuildingStatus403
       | JanitorialUpdateBuildingStatus404
       | JanitorialUpdateBuildingStatus409

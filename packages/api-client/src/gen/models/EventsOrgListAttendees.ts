@@ -51,6 +51,12 @@ export type EventsOrgListAttendeesStatus200 = PaginatedResponseOrgAttendee;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsOrgListAttendeesStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsOrgListAttendeesStatus401 = ApiError;
 
 /**
@@ -80,6 +86,7 @@ export type EventsOrgListAttendeesOptions = {
 
 export type EventsOrgListAttendeesResponses = {
   "200": EventsOrgListAttendeesStatus200;
+  "400": EventsOrgListAttendeesStatus400;
   "401": EventsOrgListAttendeesStatus401;
   "403": EventsOrgListAttendeesStatus403;
   "404": EventsOrgListAttendeesStatus404;

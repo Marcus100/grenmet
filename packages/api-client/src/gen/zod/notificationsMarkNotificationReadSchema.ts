@@ -14,6 +14,12 @@ export const notificationsMarkNotificationReadPathNotificationIdSchema =
 export const notificationsMarkNotificationReadStatus200Schema =
   notificationPublicSchema;
 
+export const notificationsMarkNotificationReadStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
+export const notificationsMarkNotificationReadStatus403Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const notificationsMarkNotificationReadStatus404Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -26,6 +32,8 @@ export const notificationsMarkNotificationReadResponseSchema =
   notificationsMarkNotificationReadStatus200Schema;
 
 export const notificationsMarkNotificationReadErrorSchema = z.union([
+  notificationsMarkNotificationReadStatus401Schema,
+  notificationsMarkNotificationReadStatus403Schema,
   notificationsMarkNotificationReadStatus404Schema,
   notificationsMarkNotificationReadStatus422Schema,
 ]);

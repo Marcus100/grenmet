@@ -21,6 +21,12 @@ export type AuthAddPasswordMeStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthAddPasswordMeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthAddPasswordMeStatus403 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type AuthAddPasswordMeOptions = {
 export type AuthAddPasswordMeResponses = {
   "200": AuthAddPasswordMeStatus200;
   "400": AuthAddPasswordMeStatus400;
+  "401": AuthAddPasswordMeStatus401;
   "403": AuthAddPasswordMeStatus403;
   "422": AuthAddPasswordMeStatus422;
   "429": AuthAddPasswordMeStatus429;

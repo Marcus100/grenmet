@@ -16,6 +16,7 @@ import type {
   RewardsListMyLeaderboardOptInsStatus200,
   RewardsListMyLeaderboardOptInsStatus401,
   RewardsListMyLeaderboardOptInsStatus403,
+  RewardsListMyLeaderboardOptInsStatus404,
   RewardsListMyLeaderboardOptInsStatus422,
 } from "../models/RewardsListMyLeaderboardOptIns.js";
 
@@ -37,6 +38,7 @@ export function rewardsListMyLeaderboardOptInsQueryOptions(
     ResponseErrorConfig<
       | RewardsListMyLeaderboardOptInsStatus401
       | RewardsListMyLeaderboardOptInsStatus403
+      | RewardsListMyLeaderboardOptInsStatus404
       | RewardsListMyLeaderboardOptInsStatus422
     >,
     RewardsListMyLeaderboardOptInsStatus200,
@@ -70,6 +72,7 @@ export function useRewardsListMyLeaderboardOptIns<
         ResponseErrorConfig<
           | RewardsListMyLeaderboardOptInsStatus401
           | RewardsListMyLeaderboardOptInsStatus403
+          | RewardsListMyLeaderboardOptInsStatus404
           | RewardsListMyLeaderboardOptInsStatus422
         >,
         TData,
@@ -99,6 +102,7 @@ export function useRewardsListMyLeaderboardOptIns<
     ResponseErrorConfig<
       | RewardsListMyLeaderboardOptInsStatus401
       | RewardsListMyLeaderboardOptInsStatus403
+      | RewardsListMyLeaderboardOptInsStatus404
       | RewardsListMyLeaderboardOptInsStatus422
     >
   > & { queryKey: TQueryKey };

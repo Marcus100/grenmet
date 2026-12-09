@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authListSuperuserInvitations } from "../clients/authListSuperuserInvitations.js";
 import type {
   AuthListSuperuserInvitationsStatus200,
+  AuthListSuperuserInvitationsStatus401,
   AuthListSuperuserInvitationsStatus403,
   AuthListSuperuserInvitationsStatus422,
 } from "../models/AuthListSuperuserInvitations.js";
@@ -34,6 +35,7 @@ export function authListSuperuserInvitationsQueryOptions(
   return queryOptions<
     AuthListSuperuserInvitationsStatus200,
     ResponseErrorConfig<
+      | AuthListSuperuserInvitationsStatus401
       | AuthListSuperuserInvitationsStatus403
       | AuthListSuperuserInvitationsStatus422
     >,
@@ -66,6 +68,7 @@ export function useAuthListSuperuserInvitations<
       QueryObserverOptions<
         AuthListSuperuserInvitationsStatus200,
         ResponseErrorConfig<
+          | AuthListSuperuserInvitationsStatus401
           | AuthListSuperuserInvitationsStatus403
           | AuthListSuperuserInvitationsStatus422
         >,
@@ -94,6 +97,7 @@ export function useAuthListSuperuserInvitations<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | AuthListSuperuserInvitationsStatus401
       | AuthListSuperuserInvitationsStatus403
       | AuthListSuperuserInvitationsStatus422
     >

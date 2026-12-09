@@ -15,6 +15,7 @@ import { hrGetAbsenteeReports } from "../clients/hrGetAbsenteeReports.js";
 import type {
   HrGetAbsenteeReportsOptions,
   HrGetAbsenteeReportsStatus200,
+  HrGetAbsenteeReportsStatus401,
   HrGetAbsenteeReportsStatus403,
   HrGetAbsenteeReportsStatus422,
 } from "../models/HrGetAbsenteeReports.js";
@@ -38,7 +39,9 @@ export function hrGetAbsenteeReportsQueryOptions(
   return queryOptions<
     HrGetAbsenteeReportsStatus200,
     ResponseErrorConfig<
-      HrGetAbsenteeReportsStatus403 | HrGetAbsenteeReportsStatus422
+      | HrGetAbsenteeReportsStatus401
+      | HrGetAbsenteeReportsStatus403
+      | HrGetAbsenteeReportsStatus422
     >,
     HrGetAbsenteeReportsStatus200,
     typeof queryKey
@@ -77,7 +80,9 @@ export function useHrGetAbsenteeReports<
       QueryObserverOptions<
         HrGetAbsenteeReportsStatus200,
         ResponseErrorConfig<
-          HrGetAbsenteeReportsStatus403 | HrGetAbsenteeReportsStatus422
+          | HrGetAbsenteeReportsStatus401
+          | HrGetAbsenteeReportsStatus403
+          | HrGetAbsenteeReportsStatus422
         >,
         TData,
         TQueryData,
@@ -107,7 +112,9 @@ export function useHrGetAbsenteeReports<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrGetAbsenteeReportsStatus403 | HrGetAbsenteeReportsStatus422
+      | HrGetAbsenteeReportsStatus401
+      | HrGetAbsenteeReportsStatus403
+      | HrGetAbsenteeReportsStatus422
     >
   > & { queryKey: TQueryKey };
 

@@ -16,6 +16,7 @@ import type {
   HrGetStatusStaffingOptions,
   HrGetStatusStaffingStatus200,
   HrGetStatusStaffingStatus400,
+  HrGetStatusStaffingStatus401,
   HrGetStatusStaffingStatus403,
   HrGetStatusStaffingStatus404,
   HrGetStatusStaffingStatus422,
@@ -44,6 +45,7 @@ export function hrGetStatusStaffingQueryOptions(
     HrGetStatusStaffingStatus200,
     ResponseErrorConfig<
       | HrGetStatusStaffingStatus400
+      | HrGetStatusStaffingStatus401
       | HrGetStatusStaffingStatus403
       | HrGetStatusStaffingStatus404
       | HrGetStatusStaffingStatus422
@@ -86,6 +88,7 @@ export function useHrGetStatusStaffing<
         HrGetStatusStaffingStatus200,
         ResponseErrorConfig<
           | HrGetStatusStaffingStatus400
+          | HrGetStatusStaffingStatus401
           | HrGetStatusStaffingStatus403
           | HrGetStatusStaffingStatus404
           | HrGetStatusStaffingStatus422
@@ -119,6 +122,7 @@ export function useHrGetStatusStaffing<
     TData,
     ResponseErrorConfig<
       | HrGetStatusStaffingStatus400
+      | HrGetStatusStaffingStatus401
       | HrGetStatusStaffingStatus403
       | HrGetStatusStaffingStatus404
       | HrGetStatusStaffingStatus422

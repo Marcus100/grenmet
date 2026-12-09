@@ -40,6 +40,12 @@ export type CommerceOrgListSalesbusRoutesStatus200 =
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type CommerceOrgListSalesbusRoutesStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type CommerceOrgListSalesbusRoutesStatus401 = ApiError;
 
 /**
@@ -69,6 +75,7 @@ export type CommerceOrgListSalesbusRoutesOptions = {
 
 export type CommerceOrgListSalesbusRoutesResponses = {
   "200": CommerceOrgListSalesbusRoutesStatus200;
+  "400": CommerceOrgListSalesbusRoutesStatus400;
   "401": CommerceOrgListSalesbusRoutesStatus401;
   "403": CommerceOrgListSalesbusRoutesStatus403;
   "404": CommerceOrgListSalesbusRoutesStatus404;

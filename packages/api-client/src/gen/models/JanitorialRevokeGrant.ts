@@ -20,6 +20,12 @@ export type JanitorialRevokeGrantStatus204 = unknown;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialRevokeGrantStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialRevokeGrantStatus403 = ApiError;
 
 /**
@@ -55,6 +61,7 @@ export type JanitorialRevokeGrantOptions = {
 
 export type JanitorialRevokeGrantResponses = {
   "204": JanitorialRevokeGrantStatus204;
+  "401": JanitorialRevokeGrantStatus401;
   "403": JanitorialRevokeGrantStatus403;
   "404": JanitorialRevokeGrantStatus404;
   "409": JanitorialRevokeGrantStatus409;
