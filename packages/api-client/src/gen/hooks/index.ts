@@ -199,6 +199,11 @@ export {
   useAuthConfirmActivation,
 } from "./useAuthConfirmActivation.js";
 export {
+  authConfirmIdentityMeMutationKey,
+  authConfirmIdentityMeMutationOptions,
+  useAuthConfirmIdentityMe,
+} from "./useAuthConfirmIdentityMe.js";
+export {
   authCreateOnboardingAccountMutationKey,
   authCreateOnboardingAccountMutationOptions,
   useAuthCreateOnboardingAccount,
@@ -513,6 +518,11 @@ export {
   authSendAddPasswordCodeMutationOptions,
   useAuthSendAddPasswordCode,
 } from "./useAuthSendAddPasswordCode.js";
+export {
+  authSendConfirmIdentityCodeMutationKey,
+  authSendConfirmIdentityCodeMutationOptions,
+  useAuthSendConfirmIdentityCode,
+} from "./useAuthSendConfirmIdentityCode.js";
 export {
   authSendEmailChangeCodeMutationKey,
   authSendEmailChangeCodeMutationOptions,
