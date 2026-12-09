@@ -7,9 +7,6 @@
       "journey-tag": 1,
       "wait-for-timeout": 1
     },
-    "apps/web/auth/e2e/sign-in.spec.ts": {
-      "journey-tag": 1
-    },
     "apps/web/bookings/e2e/accessibility.spec.ts": {
       "journey-tag": 1
     },
