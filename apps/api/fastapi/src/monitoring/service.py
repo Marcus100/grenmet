@@ -8,7 +8,6 @@ recipients or error text.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -21,15 +20,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import operational_metrics
 from src.environmental.config import environmental_settings
-from src.eregister.config import wis2box_settings
 from src.flights.config import flights_settings
-from src.models_guidance.config import guidance_settings
 from src.outbox import Outbox, OutboxStatus
 from src.utils.datetime import utc_now
 from src.worker.config import worker_settings
 
 from . import forward_budget
 from .exceptions import ClientErrorRefusedError, ClientErrorTooLargeError
+from .feeds import FeedRule, product_feeds
 from .schemas import (
     ClientErrorReport,
     EmailOutboxBacklog,
@@ -50,16 +48,8 @@ CLIENT_ERROR_MAX_AGE = timedelta(hours=24)
 CLIENT_ERROR_CLOCK_SKEW = timedelta(minutes=5)
 
 
-@dataclass(frozen=True)
-class FeedRule:
-    """How long a feed may go without a success, and whether it is switched on."""
-
-    name: str
-    max_age: timedelta
-    enabled: Callable[[], bool]
-
-
 def feed_rules() -> tuple[FeedRule, ...]:
+    """Platform feeds, then the feeds products registered."""
     # Windows are a little longer than each schedule so one late run is not an alert.
     return (
         FeedRule("cap_feeds", timedelta(minutes=20), lambda: True),
@@ -78,16 +68,9 @@ def feed_rules() -> tuple[FeedRule, ...]:
             timedelta(hours=14),
             lambda: environmental_settings.air_enabled,
         ),
-        FeedRule(
-            "model_guidance",
-            timedelta(hours=3),
-            lambda: guidance_settings.ENABLED,
-        ),
-        FeedRule(
-            "wis2box_publications",
-            timedelta(minutes=15),
-            lambda: wis2box_settings.sink is not None,
-        ),
+        # Product feeds (model guidance, wis2box publications) come from their
+        # manifests (``feeds.register_feed``, #2873).
+        *product_feeds(),
     )
 
 

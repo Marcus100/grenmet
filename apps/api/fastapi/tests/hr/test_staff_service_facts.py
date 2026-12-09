@@ -4,8 +4,8 @@ import httpx
 import pytest
 from sqlalchemy import select
 
+from src.audit.models import SetupAudit
 from src.baseline import service as setup_service
-from src.baseline.models import BaselineAudit
 from src.baseline.schemas import StaffInput
 from src.exceptions import AppException
 from src.hr import service
@@ -66,9 +66,9 @@ async def test_recorded_service_facts_setup_profile_and_authorized_api(
     )
     assert employment.continuous_service_date == date(2020, 4, 1)
     assert await db_async.scalar(
-        select(BaselineAudit.id).where(
-            BaselineAudit.subject_id == employee.id,
-            BaselineAudit.action == "staff.setup",
+        select(SetupAudit.id).where(
+            SetupAudit.subject_id == employee.id,
+            SetupAudit.action == "staff.setup",
         )
     )
     response = await async_client.get(
@@ -115,7 +115,6 @@ async def test_service_fact_validation_and_supervisor_cycles(db_async):
                 current_user=admin,
                 target_user_id=employee.id,
                 employment_update=EmploymentUpdate(**changes),
-                approval_update=None,
             )
     sup_record.supervisor_id = manager.id
     manager_record.supervisor_id = employee.id
@@ -126,7 +125,6 @@ async def test_service_fact_validation_and_supervisor_cycles(db_async):
             current_user=admin,
             target_user_id=employee.id,
             employment_update=EmploymentUpdate(supervisor_id=supervisor.id),
-            approval_update=None,
         )
     sup_record.supervisor_id = None
     sup_record.status = EmploymentStatus.TERMINATED
@@ -137,7 +135,6 @@ async def test_service_fact_validation_and_supervisor_cycles(db_async):
             current_user=admin,
             target_user_id=employee.id,
             employment_update=EmploymentUpdate(supervisor_id=supervisor.id),
-            approval_update=None,
         )
     new_employee = await make_user(db_async)
     with pytest.raises(AppException):

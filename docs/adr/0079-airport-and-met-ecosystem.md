@@ -152,7 +152,12 @@ On 7 Dec 2026 the repository had:
    - A public warning still goes through CAP approval (ADR-0023, ADR-0051).
    - Consumers tolerate repeats.
    - The existing direct import from incidents into weather products moves to
-     this contract.
+     a contract. Amended 7 Dec 2026 (#2888): that contract is a lookup,
+     `src/aerodrome_reports.py`, which wxproducts registers from its manifest,
+     not an event. Observations reach the store from outside the API, so no
+     code here sees one arrive, and an incident can be reported long after it
+     happened, so it needs the report from any past time. Issued products
+     (warnings, forecasts) still travel as events (#2886).
 7. **Flights becomes a light flight record.**
    - The `flights` module holds:
      - the seasonal schedule, imported in the airline industry's standard

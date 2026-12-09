@@ -31,7 +31,7 @@ from starlette.types import Send
 
 from src.exceptions import AppException
 from src.rate_limit import limiter
-from src.worker.config import REQUEST_REDIS_TIMEOUT_SECONDS, worker_settings
+from src.redis_config import REQUEST_REDIS_TIMEOUT_SECONDS, redis_config
 
 from . import analytics
 
@@ -58,7 +58,7 @@ def _key(user_id: uuid.UUID) -> str:
 def _redis() -> Redis | None:
     global _client
     if _client is None:
-        url = worker_settings.REDIS_URL
+        url = redis_config.REDIS_URL
         if not url:
             return None
         _client = Redis.from_url(

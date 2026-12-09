@@ -20,6 +20,12 @@ export type HrClockStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrClockStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrClockStatus403 = ApiError;
 
 /**
@@ -52,6 +58,7 @@ export type HrClockOptions = {
 export type HrClockResponses = {
   "200": HrClockStatus200;
   "400": HrClockStatus400;
+  "401": HrClockStatus401;
   "403": HrClockStatus403;
   "404": HrClockStatus404;
   "409": HrClockStatus409;

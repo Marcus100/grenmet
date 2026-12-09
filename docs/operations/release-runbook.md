@@ -53,7 +53,7 @@ to the API and web workflows, and `e2e.yml`, `codeql.yml` and
 
 | Changed path | Runs (besides the always-on checks) |
 | --- | --- |
-| docs (allowlist): `*.md`/`*.mdx` under `docs/`, `*.md` under `.claude/`, `.agents/`, `.codex/`, `.devcontainer/`, `.vscode/`, root `*.md` and `LICENSE*`. Every other file in those folders, and any other `*.md`/`*.mdx` (apps, packages, scripts, infra), selects everything | nothing extra |
+| docs (allowlist): `*.md`/`*.mdx` under `docs/`, `*.md` under `.claude/`, `.agents/`, `.codex/`, `.devcontainer/`, `.vscode/`, root `*.md` and `LICENSE*`. Every other file in those folders, and any other `*.md`/`*.mdx` (apps, packages, scripts, infra, so `apps/web/*/AGENTS.md`), selects everything | nothing extra; `Type Check` and `Peer Dependencies` are skipped too (#3140) |
 | `apps/web/commit/content/**` | web tests (the app's tests read the posts) |
 | `apps/web/**`, `apps/pwa/**`, `packages/**` | web tests, browser journeys, CodeQL JavaScript; core storage integration when `apps/web/cms/**` or `packages/**` |
 | `apps/api/**` | API suite (3 shards, fuzz, coverage floor, API documentation, Ruff/mypy, Trivy), core storage integration, API breaking changes, CodeQL Python; `src/**` and `openapi.json` also web tests and browser journeys |
@@ -65,15 +65,16 @@ to the API and web workflows, and `e2e.yml`, `codeql.yml` and
 | any other path (including other `scripts/**`), an empty or unreadable change list, more than 2000 files | everything |
 
 Always on, whatever changed: Secret Scan, Gitleaks, Repository Guardrails,
-Repository Drift, Rulesets match snapshot, Labeler, Peer Dependencies, Biome
-Check, Type Check, api-client, Select image checks. Image builds keep their own
+Repository Drift, Rulesets match snapshot, Labeler, Biome Check, api-client,
+Select image checks, plus Peer Dependencies and Type Check except on a docs-only
+pull request into `dev` (`webchecks=false` from `select-images.mjs`). Image builds keep their own
 per-app selection.
 
 The gates stay strict. `CI Success` and `Build Web Apps` pass a skipped job only
 when the selection output said it was not needed; a failed, cancelled or
 otherwise skipped job fails them, and so does a failed selection job. If the
 changed files cannot be listed, selection falls back to every check. The
-required check names did not change, and the six required checks are never
+required check names did not change, and the required checks are never
 skipped on a push to `dev`, which promotion relies on.
 
 **Rollout switch** (repository variable `CI_PATH_SELECTION`, Settings, Secrets
@@ -97,7 +98,7 @@ in `select-images.mjs` always has; it leaves no shadow record. Roll out in this 
 
 **Force a full run:** add the `ci:full` label to the pull request, then push a
 new commit (a re-run reuses the old label list). Create the label once with
-`gh label create ci:full --repo Marcus100/grenmet`.
+`gh label create ci:full --repo barrels-grenada/grenmet`.
 
 **Extend the map:** edit `classify()` in `scripts/ci/select-checks.mjs` and add a
 row to the table in `scripts/ci/select-checks.test.mjs`. When a test starts
@@ -162,8 +163,80 @@ skip.
   images `dev-images.yml` already built for the same git tree (it dispatches the dev build itself when it
   never ran, and waits up to 45 minutes), after checking the required checks passed on the
   dev commit, then deploys them. It does not rebuild or re-run CI. A successful
-  deploy marks those digests staging-verified for production.
+  deploy does not mark them verified: `staging-smoke.yml` does, only after both its smoke and journeys jobs pass on that commit (the end-to-end testing decision (#3077)).
 - Verify the staging deploy job succeeded: `gh run list --workflow=pipeline-staging.yml --limit 1`
+
+### The release gate: green journeys on the exact commit
+
+Production receives a commit only if the `Staging Smoke` run for it passed both
+the smoke and the journeys jobs (the end-to-end testing decision (#3077), owner decision 9 Dec 2026). Only the
+final `verify` job of that run adds `staging-journeys-verified-tree-<tree>`, so a red or
+aborted run leaves the tree unverified and `promote production` fails with "no
+staging-journeys-verified-tree digests". It never blocks the next 09:00 or 17:00 staging
+cut: the next tree is verified on its own run. Residual risk: the journeys test the
+commit staging serves (checked by the ready `release` field), not a recorded list of
+digests; `verify` tags the digests in the `staging-sha-<commit>` tags that only
+`promote staging` writes and lists them in its summary.
+
+- **Journeys aborted** ("Aborted without testing" or "Staging changed during the
+  run"): a deploy landed or staging was not serving that commit. Re-run on the
+  same commit once staging is steady and still serves it: `gh run rerun <run-id> --failed`.
+  A re-run keeps the original commit and does not redeploy it. If a newer
+  commit B was deployed meanwhile, the older run can never pass (and `verify`
+  refuses a tree when a newer staging deploy started): use B's run instead.
+- **A journey failed:** a real failure rides the next cut (`docs/scrum.md`). A
+  green re-run of a flaky journey on the same commit verifies it; the flake
+  needs an issue.
+- **No override (owner decision, 9 Dec 2026):** a red staging night means fix and
+  re-run. A wrong journey is fixed on `dev` and rides the next cut. An override
+  workflow was left out on purpose: agents use the owner's GitHub login, so
+  nobody could independently approve it, and GitHub would create its environment
+  unprotected on the first dispatch. It is revisited when there is a second
+  trusted reviewer (a Later issue tracks it).
+
+#### Rollout: the transition release and the owner cutover
+
+`workflow_run` workflows run the default branch's copy, so on the first staged
+tree that contains the gate, main's `staging-smoke.yml` still has no `verify`
+job and nothing writes the new tag. To let that release through:
+
+1. **The transition release ships.** `pipeline-staging.yml` keeps `mark-verified`
+   for it, writing the old `staging-verified-tree-<tree>` tag, and
+   `promote-images.mjs` accepts the old tag when the new one is absent
+   (`LEGACY_VERIFIED_TAG = true`). That release is gated by the old tag, for that
+   one release only.
+2. **Merge the follow-up (#3114) and wait until it is on staging.** It sets the
+   switch to `false`, deletes `mark-verified` and the old-tag code, and adds the
+   merge-base guard below. From then on only
+   `staging-journeys-verified-tree-<tree>` verifies a tree. Until it is on
+   staging, the old job can still write old tags, so do not clean up yet.
+3. **Owner cutover.** Hold staging cuts (pause `promote-staging`; see
+   `docs/operations/staging-promotion-automation.md`).
+4. **Drain or cancel every staging run that started before #3114**, so no old job
+   can write an old tag afterwards.
+5. **List, then retire.** List the old tags on trees that never reached production
+   (read-only):
+
+   ```bash
+   GITHUB_REPOSITORY_OWNER=Marcus100 GITHUB_REPOSITORY=Marcus100/grenmet \
+     node scripts/ci/promote-images.mjs list-legacy-verified
+   ```
+
+   It prints each package version that carries `staging-verified-tree-*` and no
+   `production-sha-*`, `staging` or `staging-journeys-verified-tree-*` tag (so
+   current digests are never listed). Retire only the versions it lists. On GHCR
+   deleting a tag deletes the whole package version and every tag on that
+   digest, so never delete one that is not listed. Retiring is the owner's
+   decision and the owner's command; this runbook does not give one. Then resume
+   staging cuts.
+
+   Why: a release tag cut on a commit from before the gate runs that commit's own
+   old workflow and scripts, which still accept the old tag, and a check inside
+   that workflow cannot close it (the tag chooses which workflow runs).
+6. Also recommended: a `v*` tag ruleset limiting who can create release tags,
+   so a release cannot be cut on a pre-gate commit. The merge-base guard in
+   `pipeline-prod.yml` (the release commit must contain the gate merge) is
+   defence in depth only: a pre-gate commit runs its own old copy.
 
 ## 3. Promote staging → main
 
@@ -392,8 +465,8 @@ that tree: what staging proved is exactly what production runs.
 | Step | Workflow | What happens |
 | --- | --- | --- |
 | Push to `dev` | `dev-images.yml` | `promote-images.mjs plan` picks the images the change touches (`select-images.mjs`) plus any the previous tree lacks. Those are built, smoke-tested and scanned, then tagged `tree-<tree>`. Unchanged images get `tree-<tree>` on the previous digest. |
-| Push to `staging` | `pipeline-staging.yml` | `promote staging` finds the dev commit with the same tree, requires every required status check of the dev ruleset to have passed on it, waits up to 45 minutes for its dev images (dispatching Dev Images when none ran), verifies each image's labels name a passing dev ancestor, retags the digests `staging-sha-<commit>` and `staging`, and deploys. After the deploy and smoke tests, `mark-verified` adds `staging-verified-tree-<tree>`. |
-| Publish a release | `pipeline-prod.yml` | `promote production` takes only `staging-verified-tree-<tree>` digests, tags `production-sha-<commit>` and deploys. `latest` and the release tag move after the production deploy. |
+| Push to `staging` | `pipeline-staging.yml` | `promote staging` finds the dev commit with the same tree, requires every required status check of the dev ruleset to have passed on it, waits up to 45 minutes for its dev images (dispatching Dev Images when none ran), verifies each image's labels name a passing dev ancestor, retags the digests `staging-sha-<commit>` and `staging`, and deploys. It does not mark them verified. `staging-smoke.yml` runs the smoke and the journeys of the deployed commit, and only its final `verify` job, which needs both green and no newer staging deploy, adds `staging-journeys-verified-tree-<tree>` (`staging-verified-tree-<tree>` is written only by the transition-release `mark-verified` job). |
+| Publish a release | `pipeline-prod.yml` | `promote production` takes only `staging-journeys-verified-tree-<tree>` (the old `staging-verified-tree-<tree>` too, during the transition release only) digests, tags `production-sha-<commit>` and deploys. `latest` and the release tag move after the production deploy. |
 | Deploy | `deploy.yml` / `core.sh` | The `image_digests` input becomes `DEPLOY_IMAGE_DIGESTS`; `core.sh` refuses any ghcr.io image not in the list. |
 
 **Server side (PR #1020).** `core.sh` pulls only images missing on the host
@@ -428,7 +501,7 @@ a settings change reaches browsers within a minute.
 | No dev commit with this tree | Something was pushed to `staging` or `main` that did not come from `dev` | Merge the change into `dev` first. Do not push around it. |
 | Required checks not green on the dev commit | CI failed or is still running on `dev` | Fix on `dev`, then promote again. Do not re-run blindly. |
 | Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
-| Production: no `staging-verified-tree` digests | Staging never deployed that tree | Deploy it to staging first. |
+| Production: no `staging-journeys-verified-tree` digests | Staging never deployed that tree, or its smoke or journeys were red or aborted on that commit (a deploy mid-run aborts them) | Open the `Staging Smoke` run for that commit. After a flaky or aborted run, re-run it on the same commit (`gh run rerun <run-id> --failed`) while staging still serves it, or use the run of the newer commit when one was deployed; when green its `verify` job tags the tree and `promote production` works. A real failure, or a wrong journey, is fixed on `dev` and rides the next cut: there is no override. |
 
 ## Rollback / redeploy
 
@@ -485,7 +558,7 @@ back: restore from the backup named in the release notes only when data is wrong
 with the owner (see [restore drill](restore-drill.md) and the backup gate above).
 
 How the older release starts on the newer schema: each prestart records its
-migration lineage (`src/utils/schema_release.py`). An older image's prestart sees
+migration lineage (`src/operations/schema_release.py`). An older image's prestart sees
 that a newer, compatible release already migrated the main database and skips its
 own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200.
 Two limits:
@@ -493,7 +566,7 @@ Two limits:
 - **Main database only, for the skip.** The weather products, wxwatch, eRegister,
   janitorial and transport databases migrate unconditionally. In images that
   include the preflight (PR #2120, for #2073), prestart runs it before any
-  migration (`src/utils/rollback_preflight.py`). If one of those databases is at a
+  migration (`src/operations/rollback_preflight.py`). If one of those databases is at a
   revision the older image does not ship, prestart exits before migrating anything
   and logs one message that names the database and its revision ids. The rollback
   is refused up front, so nothing is half-migrated, and the recovery is to roll
@@ -757,10 +830,10 @@ high/critical policy.
 
 ### Phase 1 staging evidence — 7 September 2026
 
-[Staging run 34163246536](https://github.com/Marcus100/grenmet/actions/runs/34163246536)
+[Staging run 34163246536](https://github.com/barrels-grenada/grenmet/actions/runs/34163246536)
 completed successfully for merge commit
 `20702e69f5522f6f07ac096da967423938af1bf5`, promoted by
-[PR #236](https://github.com/Marcus100/grenmet/pull/236).
+[PR #236](https://github.com/barrels-grenada/grenmet/pull/236).
 The run started at 21:28:09 UTC and completed at 21:42:44 UTC.
 Image builds used GitHub-hosted Ubuntu runners and `linux/amd64`; deployment
 used the self-hosted `grenmet-staging-01` runner.
@@ -772,7 +845,7 @@ separate gaa-admin/CMS migration targets. Weather delivery was disabled and its
 publication/deployment jobs were skipped. Duplicate image checks in reusable
 CI were intentionally omitted because publishing jobs performed verification.
 
-The [core deployment log](https://github.com/Marcus100/grenmet/actions/runs/34163246536/job/101870299875)
+The [core deployment log](https://github.com/barrels-grenada/grenmet/actions/runs/34163246536/job/101870299875)
 records successful API migrations, all four admin-domain migration/baseline
 checks, CMS migration completion, and verified FastAPI runtime login/schema
 access. Application startup followed those gates. At 21:42:39.859 UTC it reports
@@ -916,7 +989,7 @@ resource contention from image size and file-count overhead.
 
 #### Follow-up: reduce admin migration dependencies
 
-Staging run [34165847203](https://github.com/Marcus100/grenmet/actions/runs/34165847203)
+Staging run [34165847203](https://github.com/barrels-grenada/grenmet/actions/runs/34165847203)
 passed all 306 API tests, migrations, readiness and external functional checks.
 Elapsed pipeline time was 13m32s versus 14m35s for the preceding run; image
 pull/validation was 3m49s versus 4m26s. This is not a controlled cache comparison.
@@ -957,7 +1030,7 @@ schema-compatible rollback.
 
 #### Verified admin packaging and next CMS reduction
 
-Staging run [34168206336](https://github.com/Marcus100/grenmet/actions/runs/34168206336)
+Staging run [34168206336](https://github.com/barrels-grenada/grenmet/actions/runs/34168206336)
 passed the admin image's eleven runtime checks, core storage integration,
 actual migrations, readiness and external smoke checks. For linux/amd64, registry
 manifest layer sizes totalled 211,584,675 bytes before and 61,929,795 bytes after.

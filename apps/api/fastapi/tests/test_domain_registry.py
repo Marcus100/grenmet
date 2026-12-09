@@ -23,13 +23,13 @@ from src.domain_manifest import Domain, Mount, WorkerJob, resolve_router
 from src.domains import (
     DOMAINS,
     MOUNT_ORDER,
+    job_schedule,
     ordered_mounts,
     run_registrations,
     tracked_schemas,
     worker_jobs,
     worker_modules,
 )
-from src.main import _LEGACY_MOUNTS
 from src.model_registry import TRACKED_SCHEMAS
 from src.orm import Base
 
@@ -42,50 +42,82 @@ FLOOR = json.loads(
 
 
 def test_every_router_has_one_slot_in_mount_order() -> None:
-    mounts = ordered_mounts(_LEGACY_MOUNTS)
+    mounts = ordered_mounts()
     assert [mount.key for mount in mounts] == list(MOUNT_ORDER)
     routers = {id(resolve_router(mount.router)) for mount in mounts}
     assert len(routers) == len(mounts)
 
 
 def test_only_cap_public_feeds_mount_outside_the_versioned_prefix() -> None:
-    unversioned = [m.key for m in ordered_mounts(_LEGACY_MOUNTS) if not m.versioned]
+    unversioned = [m.key for m in ordered_mounts() if not m.versioned]
     assert unversioned == ["cap.public"]
 
 
-def test_registered_domains_are_not_also_legacy() -> None:
-    registered = {mount.key for domain in DOMAINS for mount in domain.mounts}
-    assert registered
-    assert not registered & set(_LEGACY_MOUNTS)
+def test_main_mounts_no_router_by_hand() -> None:
+    """Every router comes from a manifest (#2873): main.py calls include_router only
+    inside ``_mount_routers``, plus the optional local-only private router."""
+    tree = ast.parse((Path(__file__).parents[1] / "src" / "main.py").read_text())
+    calls: list[tuple[str | None, str]] = []
+
+    def visit(node: ast.AST, function: str | None) -> None:
+        for child in ast.iter_child_nodes(node):
+            inside = (
+                child.name
+                if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef)
+                else function
+            )
+            if (
+                isinstance(child, ast.Call)
+                and isinstance(child.func, ast.Attribute)
+                and child.func.attr == "include_router"
+            ):
+                first = child.args[0] if child.args else None
+                name = (
+                    first.id
+                    if isinstance(first, ast.Name)
+                    else ast.dump(first or child)
+                )
+                calls.append((function, name))
+            visit(child, inside)
+
+    visit(tree, None)
+    assert ("_mount_routers", "router") in calls
+    hand_wired = [
+        call
+        for call in calls
+        if call[0] != "_mount_routers" and call != (None, "private_router")
+    ]
+    assert hand_wired == []
 
 
 def test_a_router_missing_from_mount_order_fails() -> None:
     extra = Domain("extra", (Mount("extra.extra", APIRouter()),))
     with pytest.raises(ValueError, match="not in MOUNT_ORDER"):
-        ordered_mounts(_LEGACY_MOUNTS, (*DOMAINS, extra))
+        ordered_mounts((*DOMAINS, extra))
 
 
 def test_a_mount_order_key_with_no_router_fails() -> None:
     with pytest.raises(ValueError, match="no router for"):
         # auth's routers stay in MOUNT_ORDER, but its manifest is left out.
-        ordered_mounts(_LEGACY_MOUNTS, tuple(d for d in DOMAINS if d.name != "auth"))
+        ordered_mounts(tuple(d for d in DOMAINS if d.name != "auth"))
 
 
 def test_a_mount_must_carry_its_domain_name() -> None:
     wrong = Domain("extra", (Mount("other.extra", APIRouter()),))
     with pytest.raises(ValueError, match="must start with"):
-        ordered_mounts(_LEGACY_MOUNTS, (*DOMAINS, wrong))
+        ordered_mounts((*DOMAINS, wrong))
 
 
 def test_a_domain_registered_twice_fails() -> None:
     with pytest.raises(ValueError, match="registered twice"):
-        ordered_mounts(_LEGACY_MOUNTS, (*DOMAINS, DOMAINS[0]))
+        ordered_mounts((*DOMAINS, DOMAINS[0]))
 
 
-def test_a_mount_both_legacy_and_registered_fails() -> None:
-    mount = DOMAINS[0].mounts[0]
-    with pytest.raises(ValueError, match="both legacy and registered"):
-        ordered_mounts({**_LEGACY_MOUNTS, mount.key: mount})
+def test_a_mount_listed_twice_fails() -> None:
+    first = DOMAINS[0]
+    doubled = Domain(first.name, (*first.mounts, first.mounts[0]))
+    with pytest.raises(ValueError, match=r"mount .* is registered twice"):
+        ordered_mounts((doubled, *DOMAINS[1:]))
 
 
 def test_no_table_is_lost() -> None:
@@ -244,3 +276,159 @@ def test_a_manifest_job_may_not_reuse_a_built_in_job_name() -> None:
     with pytest.raises(ValueError, match="purge_expired_data"):
         worker._check_unique_job_names(functions)
     worker._check_unique_job_names(worker.WorkerSettings.functions)
+
+
+# --- upload references (#2873 slice 5: storage imports no product) -----------------------
+
+
+def test_upload_references_come_from_every_manifest_on_disk() -> None:
+    """The sweep keeps files a switched-off module still names, so it reads every
+    manifest on disk, not only the registered ones."""
+    from src.domains import declared_domains, upload_reference_columns
+
+    expected = [
+        path for domain in declared_domains() for path in domain.upload_references
+    ]
+    found = [
+        f"{column.class_.__module__}:{column.class_.__name__}.{column.key}"
+        for column in upload_reference_columns()
+    ]
+    assert found == expected
+    assert {"bookings", "events", "incidents", "opslog"} <= {
+        domain.name for domain in declared_domains() if domain.upload_references
+    }
+
+
+def test_an_upload_reference_outside_its_module_fails() -> None:
+    from src.domains import upload_reference_columns
+
+    stray = Domain(
+        "extra", upload_references=("src.bookings.models:GalleryPhoto.file_id",)
+    )
+    with pytest.raises(ValueError, match="src.extra.models"):
+        upload_reference_columns((stray,))
+
+
+def test_an_upload_reference_that_is_not_a_column_fails() -> None:
+    from src.domains import upload_reference_columns
+
+    bad = Domain("bookings", upload_references=("src.bookings.models:GalleryPhoto",))
+    with pytest.raises(TypeError, match="not a mapped column"):
+        upload_reference_columns((bad,))
+
+
+def test_an_upload_reference_that_names_a_relationship_fails() -> None:
+    from src.domains import upload_reference_columns
+
+    bad = Domain("auth", upload_references=("src.auth.models:User.user_image",))
+    with pytest.raises(TypeError, match="not a mapped column"):
+        upload_reference_columns((bad,))
+
+
+def test_cap_and_guidance_jobs_come_from_their_manifests() -> None:
+    worker = _worker()
+    from src.cap import jobs as cap_jobs
+    from src.models_guidance import jobs as guidance_jobs
+
+    schedules = {c.coroutine: c for c in worker.WorkerSettings.cron_jobs}
+    for function in (cap_jobs.expire_cap_alerts, cap_jobs.ingest_cap_feeds):
+        assert schedules[function].minute == set(range(0, 60, 5))
+        assert not schedules[function].run_at_startup
+    backfill = schedules[cap_jobs.backfill_cap_webhook_secrets]
+    assert backfill.minute == set(range(3, 60, 10))
+    assert worker.fetch_model_guidance is guidance_jobs.fetch_model_guidance
+    guidance = schedules[guidance_jobs.fetch_model_guidance]
+    assert not guidance.run_at_startup
+    assert guidance.timeout_s == 3600
+
+
+def test_a_schedule_path_reads_settings_when_the_worker_starts(monkeypatch) -> None:
+    from src.models_guidance.config import guidance_settings
+
+    (job,) = next(d for d in DOMAINS if d.name == "models_guidance").jobs
+    monkeypatch.setattr(guidance_settings, "POLL_MINUTE", 41)
+    assert job_schedule(job) == {
+        "minute": {41},
+        "run_at_startup": False,
+        "timeout": 3600,
+    }
+
+
+def test_a_schedule_outside_its_domain_fails() -> None:
+    stray = Domain(
+        "cap",
+        jobs=(
+            WorkerJob(
+                "src.cap.jobs:expire_cap_alerts",
+                cron="src.models_guidance.jobs:fetch_model_guidance_schedule",
+            ),
+        ),
+    )
+    with pytest.raises(ValueError, match="must live in src.cap"):
+        worker_jobs((stray,))
+
+
+def test_a_schedule_that_is_not_a_mapping_fails() -> None:
+    job = WorkerJob("src.cap.jobs:expire_cap_alerts", cron="builtins:list")
+    with pytest.raises(TypeError, match="must return a mapping"):
+        job_schedule(job)
+
+
+def test_product_outbox_handlers_and_startup_imports_come_from_manifests() -> None:
+    """The worker imports these through ``worker_modules()`` (#2873): dropping a
+    manifest line would leave payment rows pending with no handler."""
+    modules = worker_modules()
+    for module in (
+        "src.bookings.outbox_handlers",
+        "src.bookings.reminders",
+        "src.events.outbox",
+        "src.events.payment_handlers",
+        "src.eregister.publisher",
+    ):
+        assert module in modules
+
+
+def test_gms_notification_sweeps_come_from_the_product_manifests() -> None:
+    from src.cap import gms_sweeps as cap_sweeps
+    from src.domains import notification_sweeps
+    from src.eregister import gms_sweeps as eregister_sweeps
+    from src.wxproducts import gms_sweeps as wxproducts_sweeps
+    from src.wxwatch import gms_sweeps as wxwatch_sweeps
+
+    sweeps = notification_sweeps()
+    for module in (cap_sweeps, eregister_sweeps, wxproducts_sweeps, wxwatch_sweeps):
+        assert sweeps.count(module.run) == 1
+
+
+def test_a_sweep_outside_its_domain_fails() -> None:
+    from src.domains import notification_sweeps
+
+    stray = Domain("cap", notification_sweeps=("src.wxwatch.gms_sweeps:run",))
+    with pytest.raises(ValueError, match="must live in src.cap"):
+        notification_sweeps((stray,))
+
+
+def test_account_deletion_steps_come_from_the_product_manifests() -> None:
+    from src.bookings import owner_leaves
+    from src.domains import account_deletion_steps
+    from src.hr import account_deletion as hr_deletion
+    from src.ticketing import account_deletion as ticketing_deletion
+
+    steps = account_deletion_steps()
+    # Ticketing notes access holders before Bookings closes a business and before
+    # HR clears details after access ends: the order delete_user always used.
+    assert steps == [
+        ticketing_deletion.on_account_deleted,
+        owner_leaves.on_account_deleted,
+        hr_deletion.on_account_deleted,
+    ]
+
+
+def test_an_account_deletion_step_outside_its_domain_fails() -> None:
+    from src.domains import account_deletion_steps
+
+    stray = Domain(
+        "hr", account_deletion=("src.bookings.owner_leaves:on_account_deleted",)
+    )
+    with pytest.raises(ValueError, match="must live in src.hr"):
+        account_deletion_steps((stray,))

@@ -14,6 +14,7 @@ import { storageCreateUpload } from "../clients/storageCreateUpload.js";
 import type {
   StorageCreateUploadOptions,
   StorageCreateUploadStatus201,
+  StorageCreateUploadStatus400,
   StorageCreateUploadStatus401,
   StorageCreateUploadStatus403,
   StorageCreateUploadStatus404,
@@ -34,6 +35,7 @@ export function storageCreateUploadMutationOptions<TContext = unknown>(
   return mutationOptions<
     StorageCreateUploadStatus201,
     ResponseErrorConfig<
+      | StorageCreateUploadStatus400
       | StorageCreateUploadStatus401
       | StorageCreateUploadStatus403
       | StorageCreateUploadStatus404
@@ -66,6 +68,7 @@ export function useStorageCreateUpload<TContext>(
     mutation?: UseMutationOptions<
       StorageCreateUploadStatus201,
       ResponseErrorConfig<
+        | StorageCreateUploadStatus400
         | StorageCreateUploadStatus401
         | StorageCreateUploadStatus403
         | StorageCreateUploadStatus404
@@ -91,6 +94,7 @@ export function useStorageCreateUpload<TContext>(
   ) as UseMutationOptions<
     StorageCreateUploadStatus201,
     ResponseErrorConfig<
+      | StorageCreateUploadStatus400
       | StorageCreateUploadStatus401
       | StorageCreateUploadStatus403
       | StorageCreateUploadStatus404
@@ -105,6 +109,7 @@ export function useStorageCreateUpload<TContext>(
   return useMutation<
     StorageCreateUploadStatus201,
     ResponseErrorConfig<
+      | StorageCreateUploadStatus400
       | StorageCreateUploadStatus401
       | StorageCreateUploadStatus403
       | StorageCreateUploadStatus404
@@ -124,6 +129,7 @@ export function useStorageCreateUpload<TContext>(
   ) as UseMutationResult<
     StorageCreateUploadStatus201,
     ResponseErrorConfig<
+      | StorageCreateUploadStatus400
       | StorageCreateUploadStatus401
       | StorageCreateUploadStatus403
       | StorageCreateUploadStatus404

@@ -1,0 +1,119 @@
+// Zed project settings: the Zed twin of .vscode/settings.json.
+//
+// Goal: what Zed does on save matches what CI checks. Biome (from
+// node_modules, the version in the lockfile) formats and lints the web code;
+// Ruff (from the root .venv, the version in uv.lock) does the same for
+// Python. Prettier and ESLint are never used in this repository (AGENTS.md).
+//
+// Open the repository through WSL ("projects: open wsl" → Ubuntu-26.04 →
+// ~/grenmet or a task worktree) so every tool runs on Linux.
+//
+// Extensions to install once (zed: extensions): "Biome" and
+// "TypeScript Language Server" (tsgo, TypeScript 7 native).
+{
+  "languages": {
+    "JavaScript": {
+      "language_servers": [
+        "typescript-ls",
+        "vtsls",
+        "biome",
+        "!typescript-language-server",
+        "!eslint",
+        "..."
+      ],
+      "prettier": { "allowed": false },
+      "formatter": { "language_server": { "name": "biome" } },
+      "code_actions_on_format": {
+        "source.fixAll.biome": true,
+        "source.organizeImports.biome": true
+      }
+    },
+    "TypeScript": {
+      "language_servers": [
+        "typescript-ls",
+        "vtsls",
+        "biome",
+        "!typescript-language-server",
+        "!eslint",
+        "..."
+      ],
+      "prettier": { "allowed": false },
+      "formatter": { "language_server": { "name": "biome" } },
+      "code_actions_on_format": {
+        "source.fixAll.biome": true,
+        "source.organizeImports.biome": true
+      }
+    },
+    "TSX": {
+      "language_servers": [
+        "typescript-ls",
+        "vtsls",
+        "biome",
+        "!typescript-language-server",
+        "!eslint",
+        "..."
+      ],
+      "prettier": { "allowed": false },
+      "formatter": { "language_server": { "name": "biome" } },
+      "code_actions_on_format": {
+        "source.fixAll.biome": true,
+        "source.organizeImports.biome": true
+      }
+    },
+    "JSON": {
+      "prettier": { "allowed": false },
+      "formatter": { "language_server": { "name": "biome" } }
+    },
+    "JSONC": {
+      "prettier": { "allowed": false },
+      "formatter": { "language_server": { "name": "biome" } }
+    },
+    "CSS": {
+      "prettier": { "allowed": false },
+      "formatter": { "language_server": { "name": "biome" } }
+    },
+    "GraphQL": {
+      "prettier": { "allowed": false },
+      "formatter": { "language_server": { "name": "biome" } }
+    },
+    // biome.jsonc leaves YAML unformatted, and nothing formats Markdown or
+    // MDX; stop Zed's default Prettier from rewriting them.
+    "YAML": {
+      "prettier": { "allowed": false },
+      "format_on_save": "off"
+    },
+    "Markdown": {
+      "prettier": { "allowed": false },
+      "format_on_save": "off"
+    },
+    "MDX": {
+      "prettier": { "allowed": false },
+      "format_on_save": "off"
+    },
+    "Python": {
+      "language_servers": ["basedpyright", "ruff", "..."],
+      "formatter": { "language_server": { "name": "ruff" } },
+      "code_actions_on_format": {
+        "source.organizeImports.ruff": true,
+        "source.fixAll.ruff": true
+      }
+    }
+  },
+  "lsp": {
+    "biome": {
+      // Only start Biome where biome.jsonc applies (never in apps/api).
+      "settings": { "require_config_file": true }
+    },
+    "typescript-ls": {
+      // Same TypeScript as the pnpm catalog (pnpm-workspace.yaml).
+      "settings": { "package_version": "7.0.2" }
+    },
+    "basedpyright": {
+      // mypy --strict is the Python type gate (CI). Keep basedpyright for
+      // completion and navigation only, as Pylance is in .vscode.
+      "settings": {
+        "basedpyright.analysis": { "typeCheckingMode": "off" }
+      }
+    }
+  }
+}

@@ -15,6 +15,7 @@ import type {
   HrCreateTemplateStepOptions,
   HrCreateTemplateStepStatus200,
   HrCreateTemplateStepStatus201,
+  HrCreateTemplateStepStatus401,
   HrCreateTemplateStepStatus403,
   HrCreateTemplateStepStatus404,
   HrCreateTemplateStepStatus422,
@@ -32,6 +33,7 @@ export function hrCreateTemplateStepMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrCreateTemplateStepStatus200 | HrCreateTemplateStepStatus201,
     ResponseErrorConfig<
+      | HrCreateTemplateStepStatus401
       | HrCreateTemplateStepStatus403
       | HrCreateTemplateStepStatus404
       | HrCreateTemplateStepStatus422
@@ -61,6 +63,7 @@ export function useHrCreateTemplateStep<TContext>(
     mutation?: UseMutationOptions<
       HrCreateTemplateStepStatus200 | HrCreateTemplateStepStatus201,
       ResponseErrorConfig<
+        | HrCreateTemplateStepStatus401
         | HrCreateTemplateStepStatus403
         | HrCreateTemplateStepStatus404
         | HrCreateTemplateStepStatus422
@@ -83,6 +86,7 @@ export function useHrCreateTemplateStep<TContext>(
   ) as UseMutationOptions<
     HrCreateTemplateStepStatus200 | HrCreateTemplateStepStatus201,
     ResponseErrorConfig<
+      | HrCreateTemplateStepStatus401
       | HrCreateTemplateStepStatus403
       | HrCreateTemplateStepStatus404
       | HrCreateTemplateStepStatus422
@@ -94,6 +98,7 @@ export function useHrCreateTemplateStep<TContext>(
   return useMutation<
     HrCreateTemplateStepStatus200 | HrCreateTemplateStepStatus201,
     ResponseErrorConfig<
+      | HrCreateTemplateStepStatus401
       | HrCreateTemplateStepStatus403
       | HrCreateTemplateStepStatus404
       | HrCreateTemplateStepStatus422
@@ -110,6 +115,7 @@ export function useHrCreateTemplateStep<TContext>(
   ) as UseMutationResult<
     HrCreateTemplateStepStatus200 | HrCreateTemplateStepStatus201,
     ResponseErrorConfig<
+      | HrCreateTemplateStepStatus401
       | HrCreateTemplateStepStatus403
       | HrCreateTemplateStepStatus404
       | HrCreateTemplateStepStatus422

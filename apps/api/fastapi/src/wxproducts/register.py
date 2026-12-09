@@ -11,6 +11,13 @@ from src.domain_manifest import Domain, Mount, PermissionDef
 DOMAIN = Domain(
     name="wxproducts",
     mounts=(Mount("wxproducts.wxproducts", "src.wxproducts.router:router"),),
+    # The source of aerodrome reports for other modules (#2888).
+    # Aerodrome report handlers; the newsletter forecast (subscriptions imports
+    # no wxProducts code, #2873).
+    registrations=(
+        "src.wxproducts.aerodrome_reports",
+        "src.wxproducts.newsletter_source",
+    ),
     permissions=(
         # GMS tropical systems: renaming, linking, merging, closing or reopening a
         # tracked system (owner decision 29 Nov 2026). Separate from outlook access.
@@ -19,4 +26,6 @@ DOMAIN = Domain(
             "Rename, link NHC identifiers, merge, close or reopen a tracked tropical system (outlook access alone does not allow it)",
         ),
     ),
+    # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
+    notification_sweeps=("src.wxproducts.gms_sweeps:run",),
 )

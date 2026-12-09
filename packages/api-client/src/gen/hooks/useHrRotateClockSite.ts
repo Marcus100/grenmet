@@ -14,6 +14,7 @@ import { hrRotateClockSite } from "../clients/hrRotateClockSite.js";
 import type {
   HrRotateClockSiteOptions,
   HrRotateClockSiteStatus200,
+  HrRotateClockSiteStatus401,
   HrRotateClockSiteStatus403,
   HrRotateClockSiteStatus404,
   HrRotateClockSiteStatus422,
@@ -31,6 +32,7 @@ export function hrRotateClockSiteMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrRotateClockSiteStatus200,
     ResponseErrorConfig<
+      | HrRotateClockSiteStatus401
       | HrRotateClockSiteStatus403
       | HrRotateClockSiteStatus404
       | HrRotateClockSiteStatus422
@@ -59,6 +61,7 @@ export function useHrRotateClockSite<TContext>(
     mutation?: UseMutationOptions<
       HrRotateClockSiteStatus200,
       ResponseErrorConfig<
+        | HrRotateClockSiteStatus401
         | HrRotateClockSiteStatus403
         | HrRotateClockSiteStatus404
         | HrRotateClockSiteStatus422
@@ -81,6 +84,7 @@ export function useHrRotateClockSite<TContext>(
   ) as UseMutationOptions<
     HrRotateClockSiteStatus200,
     ResponseErrorConfig<
+      | HrRotateClockSiteStatus401
       | HrRotateClockSiteStatus403
       | HrRotateClockSiteStatus404
       | HrRotateClockSiteStatus422
@@ -92,6 +96,7 @@ export function useHrRotateClockSite<TContext>(
   return useMutation<
     HrRotateClockSiteStatus200,
     ResponseErrorConfig<
+      | HrRotateClockSiteStatus401
       | HrRotateClockSiteStatus403
       | HrRotateClockSiteStatus404
       | HrRotateClockSiteStatus422
@@ -108,6 +113,7 @@ export function useHrRotateClockSite<TContext>(
   ) as UseMutationResult<
     HrRotateClockSiteStatus200,
     ResponseErrorConfig<
+      | HrRotateClockSiteStatus401
       | HrRotateClockSiteStatus403
       | HrRotateClockSiteStatus404
       | HrRotateClockSiteStatus422

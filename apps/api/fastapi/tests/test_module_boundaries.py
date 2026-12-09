@@ -8,6 +8,8 @@ Reads every file under ``src/`` with ``ast`` (nothing is imported) and checks:
 4. Product modules never import another product module.
 5. No two platform modules import each other (direct pairs; longer cycles are
    a later slice of #2873).
+6. ``NEVER_IMPORTS`` pairs never happen, with no allowlist (HR never imports
+   cases or incidents, ADR-0079 decision 9).
 
 Limits: string imports (``importlib.import_module("src.x")``, ``__import__``)
 are not seen. Only the composition roots and kernel loaders use them today;
@@ -28,8 +30,11 @@ from __future__ import annotations
 import ast
 import json
 import os
+import sys
 from collections import defaultdict
 from pathlib import Path
+
+import pytest
 
 from src import module_layers as layers
 
@@ -175,3 +180,64 @@ def test_module_boundaries_only_shrink() -> None:
         "these allowlisted imports no longer happen; delete them from "
         f"tests/snapshots/module_boundaries_allowlist.json: {json.dumps(gone, indent=2)}"
     )
+
+
+def _never_violations() -> list[str]:
+    """``NEVER_IMPORTS`` pairs found under ``SRC``, as ``file -> target``."""
+    found: list[str] = []
+    for file in sorted(SRC.rglob("*.py")):
+        rel = file.relative_to(SRC)
+        owner = _owner(rel)
+        banned = layers.NEVER_IMPORTS.get(owner or "", frozenset())
+        if not banned:
+            continue
+        targets = _targets(file, ast.parse(file.read_text(encoding="utf-8")))
+        found.extend(f"{rel.as_posix()} -> {t}" for t in sorted(targets & banned))
+    return found
+
+
+def test_hr_never_imports_safety_cases_or_incidents() -> None:
+    assert layers.NEVER_IMPORTS["hr"] == {"cases", "incidents"}
+    # A typo here would switch the rule off without a sound.
+    for owner, banned in layers.NEVER_IMPORTS.items():
+        assert {owner, *banned} <= _modules(), owner
+    found = _never_violations()
+    assert not found, (
+        "HR and the staff directory must never import cases or incidents "
+        f"(ADR-0079 decision 9); there is no allowlist for this rule: {found}"
+    )
+
+
+@pytest.mark.parametrize("owner", sorted(layers.NEVER_IMPORTS))
+@pytest.mark.parametrize(
+    ("place", "line"),
+    [
+        ("planted.py", "from src.cases import models"),
+        ("planted.py", "import src.incidents.service"),
+        ("planted.py", "import src.cases as safety"),
+        ("planted.py", "from src import cases"),
+        ("planted.py", "def later():\n    from src.incidents.models import Incident"),
+        ("planted.py", "from .. import cases"),
+        ("deep/planted.py", "from ...incidents import models"),
+    ],
+)
+def test_the_never_rule_catches_each_import_form(
+    owner: str,
+    place: str,
+    line: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    src = tmp_path / "src"
+    planted = src / owner / place
+    planted.parent.mkdir(parents=True)
+    planted.write_text(line + "\n", encoding="utf-8")
+    # The same import from a module the rule does not cover is not flagged.
+    (src / "stores").mkdir()
+    (src / "stores" / "planted.py").write_text(
+        "from src.cases import models\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(sys.modules[__name__], "SRC", src)
+    found = _never_violations()
+    assert len(found) == 1, found
+    assert found[0].startswith(f"{owner}/{place} -> ")

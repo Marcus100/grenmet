@@ -16,6 +16,10 @@ export const hrImportCsvStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const hrImportCsvStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrImportCsvStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const hrImportCsvResponseSchema = hrImportCsvStatus200Schema;
 
 export const hrImportCsvErrorSchema = z.union([
   hrImportCsvStatus400Schema,
+  hrImportCsvStatus401Schema,
   hrImportCsvStatus403Schema,
   hrImportCsvStatus409Schema,
   hrImportCsvStatus422Schema,

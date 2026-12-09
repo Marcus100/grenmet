@@ -15,6 +15,7 @@ import { hrGetTimesheetSummary } from "../clients/hrGetTimesheetSummary.js";
 import type {
   HrGetTimesheetSummaryOptions,
   HrGetTimesheetSummaryStatus200,
+  HrGetTimesheetSummaryStatus401,
   HrGetTimesheetSummaryStatus403,
   HrGetTimesheetSummaryStatus404,
   HrGetTimesheetSummaryStatus422,
@@ -41,6 +42,7 @@ export function hrGetTimesheetSummaryQueryOptions(
   return queryOptions<
     HrGetTimesheetSummaryStatus200,
     ResponseErrorConfig<
+      | HrGetTimesheetSummaryStatus401
       | HrGetTimesheetSummaryStatus403
       | HrGetTimesheetSummaryStatus404
       | HrGetTimesheetSummaryStatus422
@@ -82,6 +84,7 @@ export function useHrGetTimesheetSummary<
       QueryObserverOptions<
         HrGetTimesheetSummaryStatus200,
         ResponseErrorConfig<
+          | HrGetTimesheetSummaryStatus401
           | HrGetTimesheetSummaryStatus403
           | HrGetTimesheetSummaryStatus404
           | HrGetTimesheetSummaryStatus422
@@ -112,6 +115,7 @@ export function useHrGetTimesheetSummary<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetTimesheetSummaryStatus401
       | HrGetTimesheetSummaryStatus403
       | HrGetTimesheetSummaryStatus404
       | HrGetTimesheetSummaryStatus422

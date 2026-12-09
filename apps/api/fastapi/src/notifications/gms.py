@@ -7,35 +7,28 @@ the bell and by email; every person chooses per event (``notification_preference
 Urgent events (forecast overdue, warning changed, send failed) always reach the bell.
 
 Recipients are never hard-coded. The Met duty roster (published or closed
-``hr.roster_period`` of a GMS department) says who is on shift now; when it
-names nobody who qualifies, holders of the relevant permission hear instead.
+``hr.roster_period`` of a GMS department, read by HR's ``src/hr/roster/duty.py``
+through ``set_duty_roster``) says who is on shift now; when it names nobody who
+qualifies, holders of the relevant permission hear instead.
 Domain code (CAP) calls the helpers here inside its own transaction; the
 time-based events are swept by ``gms_sweeps`` from an ARQ cron.
 """
 
 import uuid
-from collections.abc import Collection
-from datetime import UTC, datetime, time, timedelta
+from collections.abc import Awaitable, Callable, Collection
+from datetime import UTC, datetime
 from urllib.parse import quote
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import Permission, Role, RolePermissionLink, User
-from src.baseline.department import GMS_DEPARTMENT_IDS
-from src.hr.roster.models import (
-    ROSTER_VISIBLE_PERIOD_STATUSES,
-    RosterAssignment,
-    RosterPeriod,
-    ShiftCatalog,
-    ShiftCategory,
-)
+from src.staff.departments import GMS_DEPARTMENT_IDS
 from src.staff.models import EmploymentRecord, EmploymentStatus
-from src.utils.timezones import GRENADA
-from src.wxwatch.config import wxwatch_settings
 
 from . import events
 from . import service as notification_service
+from .config import notification_settings
 from .events import Audience, EventDef
 
 FORECAST_OVERDUE = "gms.forecast_overdue"
@@ -187,7 +180,7 @@ def register() -> None:
 
 def organisation_id() -> str:
     """The organisation whose settings and roles choose GMS recipients."""
-    return wxwatch_settings.ALERT_ORGANISATION_ID
+    return notification_settings.NOTIFICATIONS_GMS_ORGANISATION_ID
 
 
 async def gms_staff(session: AsyncSession) -> set[uuid.UUID]:
@@ -240,27 +233,16 @@ def alert_link(identifier: str, alert_id: uuid.UUID, *, public: bool) -> str:
     return f"/cap/admin/{alert_id}"
 
 
-def _clock(value: str | None) -> time | None:
-    if not value:
-        return None
-    try:
-        hour, minute = value.split(":")[:2]
-        return time(int(hour), int(minute))
-    except ValueError:
-        return None
+# The duty roster is HR's (``src/hr/roster/duty.py`` registers it at startup,
+# #2873): notifications imports no product. It answers who is on shift now and
+# whether a published roster covers today.
+DutyRoster = Callable[[AsyncSession, datetime], Awaitable[tuple[set[uuid.UUID], bool]]]
+_duty_rosters: list[DutyRoster] = []
 
 
-def _on_shift(shift: ShiftCatalog, day: datetime, now: datetime) -> bool:
-    """Whether ``shift`` worked on ``day`` (local midnight) covers ``now``."""
-    start, end = _clock(shift.start_time), _clock(shift.end_time)
-    if start is None or end is None:
-        # A work shift with no printed hours covers its whole day.
-        return day <= now < day + timedelta(days=1)
-    began = day.replace(hour=start.hour, minute=start.minute)
-    ended = day.replace(hour=end.hour, minute=end.minute)
-    if shift.ends_next_day or ended <= began:
-        ended += timedelta(days=1)
-    return began <= now < ended
+def set_duty_roster(provider: DutyRoster) -> None:
+    """Install the module that knows who is on shift (one at a time)."""
+    _duty_rosters[:] = [provider]
 
 
 async def duty_roster(
@@ -269,31 +251,13 @@ async def duty_roster(
     """Who the published GMS roster has on shift now, and whether it covers today.
 
     The second value is False when no published roster row exists for today, so
-    callers can tell "nobody is on shift" from "no roster was entered".
+    callers can tell "nobody is on shift" from "no roster was entered". With no
+    roster installed (HR switched off) nobody is on shift and nothing is covered,
+    so every qualified holder hears (owner decision 2026-10-24).
     """
-    moment = (now or datetime.now(UTC)).astimezone(GRENADA)
-    today = moment.date()
-    rows = await session.execute(
-        select(RosterAssignment.user_id, RosterAssignment.assignment_date, ShiftCatalog)
-        .join(RosterPeriod, RosterPeriod.id == RosterAssignment.roster_period_id)
-        .join(ShiftCatalog, ShiftCatalog.code == RosterAssignment.shift_code)
-        .where(
-            RosterPeriod.department_id.in_(GMS_DEPARTMENT_IDS),
-            RosterPeriod.status.in_(ROSTER_VISIBLE_PERIOD_STATUSES),
-            RosterAssignment.assignment_date.in_((today - timedelta(days=1), today)),
-        )
-    )
-    on_duty: set[uuid.UUID] = set()
-    covered = False
-    for user_id, assignment_date, shift in rows.all():
-        if assignment_date == today:
-            covered = True
-        if shift.category != ShiftCategory.WORK:
-            continue
-        day = datetime.combine(assignment_date, time(0), tzinfo=GRENADA)
-        if _on_shift(shift, day, moment):
-            on_duty.add(user_id)
-    return on_duty, covered
+    if not _duty_rosters:
+        return set(), False
+    return await _duty_rosters[0](session, now or datetime.now(UTC))
 
 
 async def duty_or_holders(

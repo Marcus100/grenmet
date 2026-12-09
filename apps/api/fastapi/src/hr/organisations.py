@@ -1,36 +1,31 @@
 """Organisation context shared by personnel and scoped access services."""
 
-import uuid
-from datetime import datetime
-from typing import Any
-
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
-from src.auth.models import RoleAssignmentScope, User, UserRoleAssignment
+from src.auth.models import RoleAssignmentScope, User
+
+# Organisation-scope checks live in auth (#2873); re-exported for HR code.
+from src.auth.organisation_scope import active_assignments as active_assignments
+from src.auth.organisation_scope import department_for as department_for
+from src.auth.organisation_scope import (
+    permitted_departments as permitted_departments,
+)
+from src.auth.organisation_scope import (
+    require_organisation_permission as require_organisation_permission,
+)
 from src.exceptions import AppException
-from src.hr.exceptions import DepartmentNotFoundError
 from src.hr.models import (
-    Department,
     EmploymentRecord,
-    EmploymentStatus,
     Organisation,
     live_employment_clause,
 )
 from src.hr.schemas import HrMeOrganisationPublic, OrganisationPublic
 from src.organisations import service as organisations_service
 from src.organisations.models import PlatformOrganisation
-from src.utils.timezones import GRENADA, local_today
-
-
-async def active_assignments(
-    session: AsyncSession, user_id: uuid.UUID
-) -> list[UserRoleAssignment]:
-    from src.auth.policy import _active_assignments
-
-    return await _active_assignments(session=session, user_id=user_id)
+from src.utils.timezones import local_today
 
 
 async def organisation_choices(
@@ -150,163 +145,6 @@ async def resolve_organisation(
     if len(choices) != 1:
         raise AppException("Select an organisation; context is not unique", 400)
     return next(iter(choices))
-
-
-async def require_organisation_permission(
-    session: AsyncSession,
-    actor: User,
-    organisation_id: str,
-    key: str,
-    department_id: str | None = None,
-) -> None:
-    if actor.is_superuser:
-        return
-    roles = {
-        role.id
-        for role in actor.roles
-        if any(p.key.lower() == key.lower() for p in role.permissions)
-    }
-    for assignment in await active_assignments(session, actor.id):
-        if (
-            assignment.organisation_id != organisation_id
-            or assignment.role_id not in roles
-        ):
-            continue
-        if assignment.scope == RoleAssignmentScope.ALL:
-            return
-        if (
-            department_id
-            and assignment.scope == RoleAssignmentScope.DEPARTMENT
-            and assignment.department_id == department_id
-        ):
-            return
-    raise AppException("Insufficient scope for this organisation", 403)
-
-
-async def department_for(session: AsyncSession, department_id: str) -> Department:
-    department = await session.get(Department, department_id)
-    if not department:
-        raise DepartmentNotFoundError()
-    return department
-
-
-async def permitted_departments(
-    session: AsyncSession, actor: User, organisation_id: str, key: str
-) -> set[str]:
-    departments = set(
-        (
-            await session.execute(
-                select(Department.id).where(
-                    Department.organisation_id == organisation_id
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    if actor.is_superuser:
-        return departments
-    roles = {
-        r.id
-        for r in actor.roles
-        if any(p.key.lower() == key.lower() for p in r.permissions)
-    }
-    employment = await session.scalar(
-        select(EmploymentRecord).where(
-            EmploymentRecord.user_id == actor.id,
-            EmploymentRecord.organisation_id == organisation_id,
-        )
-    )
-    permitted: set[str] = set()
-    for assignment in await active_assignments(session, actor.id):
-        if (
-            assignment.organisation_id != organisation_id
-            or assignment.role_id not in roles
-        ):
-            continue
-        if assignment.scope == RoleAssignmentScope.ALL:
-            return departments
-        if (
-            assignment.scope == RoleAssignmentScope.DEPARTMENT
-            and assignment.department_id
-        ):
-            permitted.add(assignment.department_id)
-        elif assignment.scope == RoleAssignmentScope.SELF and employment:
-            permitted.add(employment.department_id)
-    return permitted & departments
-
-
-async def validate_supervisor(
-    session: AsyncSession,
-    supervisor_id: uuid.UUID | None,
-    organisation_id: str,
-    target_user_id: uuid.UUID | None = None,
-) -> None:
-    if supervisor_id is None:
-        return
-    employment = await session.scalar(
-        select(EmploymentRecord)
-        .join(User, User.id == EmploymentRecord.user_id)
-        .where(
-            EmploymentRecord.user_id == supervisor_id,
-            EmploymentRecord.organisation_id == organisation_id,
-            EmploymentRecord.status == EmploymentStatus.ACTIVE,
-            User.is_active.is_(True),
-        )
-    )
-    if employment is None:
-        raise AppException(
-            "Supervisor must be an active employee in the same organisation", 400
-        )
-    visited = {target_user_id} if target_user_id else set()
-    cursor: uuid.UUID | None = supervisor_id
-    while cursor:
-        if cursor in visited:
-            raise AppException(
-                "Supervisor assignment would create a reporting cycle", 400
-            )
-        visited.add(cursor)
-        record = await session.scalar(
-            select(EmploymentRecord).where(EmploymentRecord.user_id == cursor)
-        )
-        cursor = record.supervisor_id if record else None
-
-
-async def validate_service_facts(
-    updates: dict[str, Any], employment: EmploymentRecord | None
-) -> None:
-    """Validate recorded HR facts without deriving service or leave eligibility."""
-
-    def value(key: str) -> Any:
-        return updates.get(key, getattr(employment, key, None))
-
-    start = value("start_date")
-    end = value("probation_end_date")
-    completed = value("probation_completed_date")
-    if start and any(day and day < start for day in (end, completed)):
-        raise AppException(
-            "Probation dates must not precede employment commencement", 400
-        )
-    last_day = value("end_date")
-    if start and last_day and last_day < start:
-        raise AppException("End date must not precede employment commencement", 400)
-    if completed and completed > datetime.now(GRENADA).date():
-        raise AppException(
-            "Probation completion must be a recorded past or current date", 400
-        )
-    recorded = any(
-        value(key) is not None
-        for key in (
-            "continuous_service_date",
-            "probation_end_date",
-            "probation_completed_date",
-        )
-    )
-    source = value("service_details_source")
-    if recorded and (not source or not source.strip()):
-        raise AppException(
-            "Provide the HR source for recorded service and probation facts", 400
-        )
 
 
 async def create_organisation(

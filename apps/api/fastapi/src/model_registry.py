@@ -27,7 +27,7 @@ LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.billing.models",
     "src.bookings.models",
     "src.cap.models",
-    "src.contact.models",
+    "src.contact_forms.models",
     "src.content_distribution.models",
     "src.environmental.models",
     "src.eregister.models",
@@ -50,6 +50,7 @@ LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.hr.training.models",
     "src.hr.workflow.models",
     "src.idempotency",
+    "src.integration_events",
     "src.models_guidance.models",
     "src.notifications.models",
     "src.organisations.models",
@@ -59,7 +60,7 @@ LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.push.models",
     "src.rewards.models",
     "src.rewards.models_gamification",
-    "src.rewards.models_social",
+    "src.setup_steps",
     "src.staff.models",
     "src.storage.models",
     "src.stores.models",
@@ -91,7 +92,7 @@ TRACKED_SCHEMAS: set[str | None] = {
 # ``src.auth.models.UserImage``); the owner asked to keep it untouched.
 # ``schema_release_head``, ``schema_known_revision`` and ``schema_contract_floor``
 # record which release last migrated, every revision any release shipped and the
-# contract floor (``src/utils/schema_release.py``); raw SQL only, like
+# contract floor (``src/operations/schema_release.py``); raw SQL only, like
 # alembic_version.
 UNMODELLED_TABLES: frozenset[str] = frozenset(
     {

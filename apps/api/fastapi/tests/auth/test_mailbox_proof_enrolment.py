@@ -16,7 +16,13 @@ from cryptography.fernet import Fernet
 from sqlalchemy import select
 
 from src.audit.models import AuditEntry
-from src.auth import app_service, modern_service, service, totp_enrolment
+from src.auth import (
+    account_security,
+    app_service,
+    modern_service,
+    service,
+    totp_enrolment,
+)
 from src.auth.config import auth_settings
 from src.auth.models import Role
 from src.auth.models import Session as LoginSession
@@ -186,6 +192,7 @@ async def test_email_code_older_than_ten_minutes_still_needs_the_emailed_code(
         headers=headers,
     )
     assert activated.status_code == 200, activated.text
+    assert len(activated.json()["recovery_codes"]) == 8
     row = await session_row(db_async, session_id)
     # Rule 2 did not hold, so rule 4 does not upgrade the session.
     assert row.mfa_verified_at is None
@@ -376,9 +383,10 @@ async def test_a_proof_that_lapses_before_activation_asks_for_a_fresh_code(
 
 
 @pytest.mark.usefixtures("sent")
-async def test_an_ordinary_account_setup_never_upgrades_the_session(
+async def test_an_ordinary_fresh_sign_in_gets_codes_and_is_marked_two_step(
     async_client, db_async
 ):
+    """#3084: scan, one code, recovery codes. No second sign-in."""
     user = await make_user(db_async, superuser=False)
     headers, session_id = await sign_in_with_email_code(async_client, user)
     setup = await begin(async_client, headers)
@@ -388,8 +396,55 @@ async def test_an_ordinary_account_setup_never_upgrades_the_session(
         ACTIVATE, json={"code": totp(setup["secret"])}, headers=headers
     )
     assert activated.status_code == 200, activated.text
+    body = activated.json()
+    assert body["enabled"] is True
+    assert len(body["recovery_codes"]) == 8
     row = await session_row(db_async, session_id)
+    assert row.mfa_verified_at is not None
+    await db_async.refresh(user)
+    # Only hashes are stored, and each plain code matches one of them.
+    assert len(user.mfa_recovery_hashes) == 8
+    assert not set(body["recovery_codes"]) & set(user.mfa_recovery_hashes)
+    assert {account_security.recovery_hash(c) for c in body["recovery_codes"]} == set(
+        user.mfa_recovery_hashes
+    )
+
+
+@pytest.mark.usefixtures("sent")
+async def test_an_ordinary_old_sign_in_gets_codes_but_is_not_upgraded(
+    async_client, db_async
+):
+    user = await make_user(db_async, superuser=False)
+    headers, session_id = await sign_in_with_email_code(async_client, user)
+    row = await session_row(db_async, session_id)
+    # The age of a sign-in is ``signed_in_at`` (ADR-0061); ``created_at`` follows it.
+    row.signed_in_at = row.created_at = utc_now() - timedelta(minutes=11)
+    await db_async.commit()
+    setup = await begin(async_client, headers)
+
+    activated = await async_client.post(
+        ACTIVATE, json={"code": totp(setup["secret"])}, headers=headers
+    )
+    assert activated.status_code == 200, activated.text
+    assert len(activated.json()["recovery_codes"]) == 8
+    row = await session_row(db_async, session_id)
+    await db_async.refresh(row)
     assert row.mfa_verified_at is None
+
+
+@pytest.mark.usefixtures("sent")
+async def test_a_wrong_code_returns_no_recovery_codes(async_client, db_async):
+    user = await make_user(db_async, superuser=False)
+    headers, _ = await sign_in_with_email_code(async_client, user)
+    setup = await begin(async_client, headers)
+    wrong = "000000" if totp(setup["secret"]) != "000000" else "111111"
+
+    response = await async_client.post(ACTIVATE, json={"code": wrong}, headers=headers)
+    assert response.status_code == 400
+    assert "recovery_codes" not in response.text
+    await db_async.refresh(user)
+    assert user.totp_enabled is False
+    assert not user.mfa_recovery_hashes
 
 
 async def test_an_app_email_code_sign_in_records_the_proof(async_client, db_async):

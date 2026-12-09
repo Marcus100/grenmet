@@ -19,6 +19,8 @@ DOMAIN = Domain(
             cron={"hour": {10}, "minute": {5}},
         ),
     ),
+    # Columns holding a storage upload id; the upload sweep keeps what they name.
+    upload_references=("src.opslog.models:OpsLogAttachment.file_id",),
     permissions=(
         # Operations log (ADR-0067). Organisation keys; owners and admins hold them all.
         # API key scopes (ADR-0029) every product has; no opslog route takes an API key yet.
@@ -26,36 +28,43 @@ DOMAIN = Domain(
             "opslog.read",
             "API key: read Barrels Operations Log data",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.write",
             "API key: change Barrels Operations Log data",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.entries.read",
             "Operations log: read logs, categories and entries (not private ones)",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.entries.write",
             "Operations log: write entries, edit your own under the log's rule and add comments",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.entries.private",
             "Operations log: see and write private entries",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.settings.manage",
             "Operations log: create and change logs and their categories",
             binding="organisation",
+            entitlement="opslog",
         ),
         PermissionDef(
             "opslog.team.manage",
             "Give organisation members operations log roles you hold yourself",
             binding="organisation",
+            entitlement="opslog",
         ),
     ),
 )

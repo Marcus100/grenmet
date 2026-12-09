@@ -1,21 +1,33 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   HIGH_API_DOMAINS,
+  MODULE_TIERS_PATH,
   prFiles,
   printable,
   prRiskTier,
   riskTier,
   STANDARD_API_DOMAINS,
+  tierListViolations,
 } from "./risk-tier.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./risk-tier.mjs", import.meta.url));
 const PR_FILES_USAGE = /--pr-files <json>/u;
+const RISK_HIGH = /risk-tier: high/u;
+const CAP_LOWERED = /cap was lowered/u;
+const FRESH_BELOW = /fresh was added at standard/u;
 const INCOMPLETE = /only 1 of 3001/u;
 
 const tier = (...files) => riskTier(files).tier;
@@ -109,7 +121,7 @@ test("money, access and delivery domains of the API are high", () => {
     "apps/api/fastapi/src/bookings/service.py",
     "apps/api/fastapi/src/commerce/service.py",
     "apps/api/fastapi/src/rewards/service.py",
-    "apps/api/fastapi/src/contact/router.py",
+    "apps/api/fastapi/src/contact_forms/router.py",
     "apps/api/fastapi/src/contacts/service.py",
     "apps/api/fastapi/src/feedback/router.py",
     "apps/api/fastapi/src/ticketing/service.py",
@@ -310,5 +322,198 @@ test("warning, publishing and machine-secret domains are high risk", () => {
   assert.notEqual(
     riskTier(["apps/api/fastapi/src/almanac/service.py"]).tier,
     "high"
+  );
+});
+
+test("the tier list is sorted and a module missing from it defaults to high", () => {
+  const names = [...HIGH_API_DOMAINS, ...STANDARD_API_DOMAINS];
+  assert.equal(
+    riskTier(["apps/api/fastapi/src/brand_new/router.py"]).tier,
+    "high"
+  );
+  assert.equal(tier("apps/api/fastapi/src/almanac/service.py"), "standard");
+  assert.equal(tier(MODULE_TIERS_PATH), "high");
+  assert.ok(names.length > 20);
+  const listed = Object.keys(
+    JSON.parse(
+      readFileSync(
+        new URL(`../../${MODULE_TIERS_PATH}`, import.meta.url),
+        "utf8"
+      )
+    )
+  );
+  assert.deepEqual(
+    listed,
+    [...listed].sort(),
+    "module-tiers.json is not sorted"
+  );
+});
+
+test("tier list changes: adding at high passes; removal passes; lowering and adding below high fail", () => {
+  const base = { almanac: "standard", cap: "high" };
+  const v = (head, ...refs) =>
+    tierListViolations(head, ...(refs.length ? refs : [base]));
+  assert.deepEqual(v({ ...base, fresh: "high" }), []);
+  assert.deepEqual(v({ ...base, almanac: "high" }), []);
+  assert.deepEqual(v({ almanac: "standard" }), []);
+  assert.equal(v({ ...base, cap: "standard" }).length, 1);
+  assert.equal(v({ ...base, fresh: "standard" }).length, 1);
+});
+
+test("with a second reference (the PR's own base) a tier raised on dev after the cut is not a lowering", () => {
+  const dev = { almanac: "high", cap: "high" };
+  const stagingBase = { almanac: "standard", cap: "high" };
+  // Release PR: merge commit still has almanac standard, dev raised it.
+  assert.deepEqual(tierListViolations(stagingBase, dev, stagingBase), []);
+  // A staging-based PR that lowers a tier below both fails.
+  assert.equal(
+    tierListViolations(
+      { almanac: "standard", cap: "standard" },
+      dev,
+      stagingBase
+    ).length,
+    1
+  );
+  // A new module below high is lower than every reference.
+  assert.equal(
+    tierListViolations({ ...stagingBase, fresh: "standard" }, dev, stagingBase)
+      .length,
+    1
+  );
+});
+
+test("--base exits 1 and names the module when the list loosens, 0 when it grows at high", () => {
+  const dir = mkdtempSync(join(tmpdir(), "risk-tier-list-"));
+  const git = (...args) =>
+    spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+  const write = (tiers) => {
+    mkdirSync(join(dir, "apps/api/fastapi"), { recursive: true });
+    writeFileSync(join(dir, MODULE_TIERS_PATH), JSON.stringify(tiers));
+  };
+  const commit = (message) => {
+    git("add", "-A");
+    git(
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.test",
+      "commit",
+      "-qm",
+      message
+    );
+  };
+  const run = () =>
+    spawnSync("node", [SCRIPT, "--base", "base"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+  try {
+    git("init", "-q");
+    write({ almanac: "standard", cap: "high" });
+    commit("base");
+    git("tag", "base");
+    write({ almanac: "standard", cap: "high", fresh: "high" });
+    commit("add at high");
+    const added = run();
+    assert.equal(added.status, 0, added.stderr);
+    assert.match(added.stdout, RISK_HIGH);
+    write({ almanac: "standard", cap: "standard", fresh: "standard" });
+    commit("lower");
+    const lowered = run();
+    assert.equal(lowered.status, 1);
+    assert.match(lowered.stdout, CAP_LOWERED);
+    assert.match(lowered.stdout, FRESH_BELOW);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test("--compare-tiers compares two data files without git", () => {
+  const dir = mkdtempSync(join(tmpdir(), "risk-tier-compare-"));
+  const file = (name, tiers) => {
+    const path = join(dir, name);
+    writeFileSync(path, JSON.stringify(tiers));
+    return path;
+  };
+  const run = (...files) =>
+    spawnSync("node", [SCRIPT, "--compare-tiers", ...files], {
+      encoding: "utf8",
+    });
+  try {
+    const base = file("base.json", { almanac: "standard", cap: "high" });
+    assert.equal(
+      run(
+        base,
+        file("ok.json", { almanac: "standard", cap: "high", fresh: "high" })
+      ).status,
+      0
+    );
+    const bad = run(
+      base,
+      file("bad.json", { almanac: "standard", cap: "standard" })
+    );
+    assert.equal(bad.status, 1);
+    assert.match(bad.stdout, CAP_LOWERED);
+    assert.equal(run(base).status, 2);
+    const raised = file("raised.json", { almanac: "high", cap: "high" });
+    const stale = file("stale.json", { almanac: "standard", cap: "high" });
+    assert.equal(run(raised, stale, stale).status, 0);
+    assert.equal(run(raised, stale).status, 1);
+    assert.equal(
+      run(
+        raised,
+        file("low.json", { almanac: "standard", cap: "standard" }),
+        stale
+      ).status,
+      1
+    );
+    const garbled = join(dir, "garbled.json");
+    writeFileSync(garbled, "{not json");
+    assert.notEqual(run(base, garbled).status, 0);
+    assert.equal(run(base, file("array.json", ["cap"])).status, 2);
+    assert.equal(
+      run(base, file("removed.json", { almanac: "standard" })).status,
+      0
+    );
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+test("the module tier list check runs in its own job that never runs PR code", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/ci-web.yml", import.meta.url),
+    "utf8"
+  );
+  const job = workflow.split("\n  tier-list:")[1]?.split("\n  guardrails:")[0];
+  assert.ok(job, "ci-web.yml has no tier-list job");
+  assert.ok(job.includes("ref: dev\n"));
+  // No step is skipped by the PR's base (a retarget would skip it).
+  for (const line of job.split("\n").filter((l) => l.trim().startsWith("if:")))
+    assert.ok(!line.includes("base.ref"), `a step is skipped by base: ${line}`);
+  assert.ok(!job.includes("ref: ${{ github.event.pull_request.base"));
+  assert.ok(job.includes("ref=$PR_BASE_SHA"));
+  // The PR-base list gates on a staging or main base and an ancestor head.
+  assert.ok(job.includes('[ "$PR_BASE_REF" = staging ]'));
+  assert.ok(job.includes('[ "$PR_BASE_REF" = main ]'));
+  assert.ok(job.includes("compare/$HEAD_SHA...$protected"));
+  assert.ok(job.includes('[ "$promotion" = true ]'));
+  // Ancestry: compare/HEAD...branch is "ahead" when the head is an ancestor.
+  assert.ok(job.includes('[ "$status" = identical ] || [ "$status" = ahead ]'));
+  assert.ok(!job.includes("= behind ]"), "behind must not be accepted");
+  assert.ok(job.includes("--compare-tiers"));
+  assert.ok(job.includes("ref=$MERGE_SHA"));
+  for (const forbidden of [
+    "pnpm",
+    "npm ",
+    "ref: ${{ github.event.pull_request.head",
+  ])
+    assert.ok(!job.includes(forbidden), `tier-list job has ${forbidden}`);
+  assert.ok(workflow.split("\n  build:")[1].includes("tier-list"));
+  assert.ok(
+    !workflow
+      .split("\n  guardrails:")[1]
+      .split("\n  drift:")[0]
+      .includes("risk-tier.mjs")
   );
 });

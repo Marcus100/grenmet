@@ -38,11 +38,11 @@ from src.auth.permissions import (
     seed_permissions_and_roles,
     seed_permissions_and_roles_async,
 )
-from src.baseline.models import BaselineStep
 from src.database import engine
 from src.domain_manifest import Domain, PermissionDef
 from src.domains import DOMAINS, declared_domains, permission_catalogue
 from src.organisations.role_bundles import ROLE_BUNDLES
+from src.setup_steps import SetupStep
 from tests import permission_manifest_boot as boot_script
 
 API_ROOT = Path(__file__).resolve().parents[1]
@@ -308,11 +308,11 @@ async def test_a_partly_seeded_role_is_topped_up_when_its_module_returns(
         db_async, catalogue=permission_catalogue(_without("feature_flags"))
     )
     assert (await _role_keys(db_async))[role_name] == bundle - {missing}
-    assert await db_async.get(BaselineStep, marker) is not None
+    assert await db_async.get(SetupStep, marker) is not None
 
     await seed_permissions_and_roles_async(db_async)
     assert (await _role_keys(db_async))[role_name] == bundle
-    assert await db_async.get(BaselineStep, marker) is None
+    assert await db_async.get(SetupStep, marker) is None
 
     # Topped up once: an owner's later removal sticks.
     role = (
@@ -358,11 +358,11 @@ async def test_the_sync_seeder_tops_up_a_partly_seeded_role_when_its_module_retu
                 session, catalogue=permission_catalogue(_without("feature_flags"))
             )
             assert _role_keys_sync(session)[role_name] == bundle - {missing}
-            assert session.get(BaselineStep, marker) is not None
+            assert session.get(SetupStep, marker) is not None
 
             seed_permissions_and_roles(session)
             assert _role_keys_sync(session)[role_name] == bundle
-            assert session.get(BaselineStep, marker) is None
+            assert session.get(SetupStep, marker) is None
 
             # Topped up once: an owner's later removal sticks.
             role = session.scalars(
@@ -424,8 +424,9 @@ def test_the_app_boots_and_fails_closed_with_modules_switched_off(
 
     # Every mounted route outside the switched-off modules checks keys this boot
     # keeps active. Their own routes are skipped like their files are in
-    # test_active_code_checks_only_active_keys: janitorial's are unmounted, while
-    # bookings' manifest holds keys only and src/main.py still mounts its routers.
+    # test_active_code_checks_only_active_keys: this boot narrows DOMAINS after
+    # ordered_mounts() bound the full list, so their routers stay mounted
+    # (switching a module off for real also takes its keys out of MOUNT_ORDER).
     route_keys: dict[str, tuple[str, list[str]]] = boot["route_keys"]
     running = {
         route: set(keys)

@@ -14,6 +14,7 @@ import { hrValidateGrid } from "../clients/hrValidateGrid.js";
 import type {
   HrValidateGridOptions,
   HrValidateGridStatus200,
+  HrValidateGridStatus401,
   HrValidateGridStatus403,
   HrValidateGridStatus404,
   HrValidateGridStatus422,
@@ -31,6 +32,7 @@ export function hrValidateGridMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrValidateGridStatus200,
     ResponseErrorConfig<
+      | HrValidateGridStatus401
       | HrValidateGridStatus403
       | HrValidateGridStatus404
       | HrValidateGridStatus422
@@ -55,6 +57,7 @@ export function useHrValidateGrid<TContext>(
     mutation?: UseMutationOptions<
       HrValidateGridStatus200,
       ResponseErrorConfig<
+        | HrValidateGridStatus401
         | HrValidateGridStatus403
         | HrValidateGridStatus404
         | HrValidateGridStatus422
@@ -77,6 +80,7 @@ export function useHrValidateGrid<TContext>(
   ) as UseMutationOptions<
     HrValidateGridStatus200,
     ResponseErrorConfig<
+      | HrValidateGridStatus401
       | HrValidateGridStatus403
       | HrValidateGridStatus404
       | HrValidateGridStatus422
@@ -88,6 +92,7 @@ export function useHrValidateGrid<TContext>(
   return useMutation<
     HrValidateGridStatus200,
     ResponseErrorConfig<
+      | HrValidateGridStatus401
       | HrValidateGridStatus403
       | HrValidateGridStatus404
       | HrValidateGridStatus422
@@ -104,6 +109,7 @@ export function useHrValidateGrid<TContext>(
   ) as UseMutationResult<
     HrValidateGridStatus200,
     ResponseErrorConfig<
+      | HrValidateGridStatus401
       | HrValidateGridStatus403
       | HrValidateGridStatus404
       | HrValidateGridStatus422

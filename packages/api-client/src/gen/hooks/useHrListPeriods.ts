@@ -15,6 +15,7 @@ import { hrListPeriods } from "../clients/hrListPeriods.js";
 import type {
   HrListPeriodsOptions,
   HrListPeriodsStatus200,
+  HrListPeriodsStatus401,
   HrListPeriodsStatus403,
   HrListPeriodsStatus422,
 } from "../models/HrListPeriods.js";
@@ -35,7 +36,9 @@ export function hrListPeriodsQueryOptions(
   const queryKey = hrListPeriodsQueryKey({ query });
   return queryOptions<
     HrListPeriodsStatus200,
-    ResponseErrorConfig<HrListPeriodsStatus403 | HrListPeriodsStatus422>,
+    ResponseErrorConfig<
+      HrListPeriodsStatus401 | HrListPeriodsStatus403 | HrListPeriodsStatus422
+    >,
     HrListPeriodsStatus200,
     typeof queryKey
   >({
@@ -72,7 +75,11 @@ export function useHrListPeriods<
     query?: Partial<
       QueryObserverOptions<
         HrListPeriodsStatus200,
-        ResponseErrorConfig<HrListPeriodsStatus403 | HrListPeriodsStatus422>,
+        ResponseErrorConfig<
+          | HrListPeriodsStatus401
+          | HrListPeriodsStatus403
+          | HrListPeriodsStatus422
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -100,7 +107,9 @@ export function useHrListPeriods<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<HrListPeriodsStatus403 | HrListPeriodsStatus422>
+    ResponseErrorConfig<
+      HrListPeriodsStatus401 | HrListPeriodsStatus403 | HrListPeriodsStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

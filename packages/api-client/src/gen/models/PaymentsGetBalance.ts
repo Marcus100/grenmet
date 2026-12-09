@@ -20,6 +20,12 @@ export type PaymentsGetBalanceStatus200 = PaymentBalanceListPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type PaymentsGetBalanceStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type PaymentsGetBalanceStatus401 = ApiError;
 
 /**
@@ -43,6 +49,7 @@ export type PaymentsGetBalanceOptions = {
 
 export type PaymentsGetBalanceResponses = {
   "200": PaymentsGetBalanceStatus200;
+  "400": PaymentsGetBalanceStatus400;
   "401": PaymentsGetBalanceStatus401;
   "403": PaymentsGetBalanceStatus403;
   "422": PaymentsGetBalanceStatus422;

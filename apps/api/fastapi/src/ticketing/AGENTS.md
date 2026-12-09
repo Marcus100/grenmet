@@ -267,14 +267,17 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   `ticketing-member` goes only when no other Printix access remains. An email with no account is
   404 (no new invitation flow). Screen: admin `organisations/[id]` "Printix access". Guide:
   `docs/operations/printix-onboarding.md`. Tests: `tests/ticketing/test_onboarding.py`.
-  **Sign-in role release (#1564, `app_role.py`):** a leaf module (models only) shared by this
-  domain and `organisations`, so neither imports the other's services. When a change ended a
+  **Sign-in role release (#1564, `app_role.py`, `access_watch.py`):** organisations imports no
+  Ticketing code (#2873); `access_watch.register()` (manifest `registrations`) installs the
+  watcher through `organisations.product_hooks.watch_access`. When a change ended a
   person's last Printix access (owner/admin or live bundle in an entitled organisation), the
   role goes and their `printix` sessions end: `members.apply_removal` (also the Barrels admin
   removal), `members.apply_role_change` on demotion, `grants.revoke_grant_detailed` (org-zone
-  revoke and its cascade) and `service.set_app_enabled(printix, off)`. Each takes
-  `holders_of(org)` after the roster lock and calls `release_lost` at the end. A role given by
-  hand to someone who held no access is left alone. Lapsed (expired) bundles are not swept.
+  revoke and its cascade) and `service.set_app_enabled(printix, off)`. Each calls
+  `product_hooks.before_access_change` after the roster lock (the watcher reads `holders_of(org)`)
+  and `after_access_change` at the end (the watcher calls `release_lost`). A role given by
+  hand to someone who held no access is left alone. Account deletion does the same through
+  this module's step `account_deletion.on_account_deleted` (manifest `account_deletion`, #2873). Lapsed (expired) bundles are not swept.
   The members list uses one batch sign-in check (`auth.eligibility.eligible_user_ids_for_app`).
   Tests: `tests/ticketing/test_app_role_release.py`.
 - **Tests:** `tests/ticketing/test_org_routes.py`.
@@ -287,6 +290,22 @@ Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests
   rate), `GET /org/events/{id}/scans` (newest first, `size` at most 100) and
   `GET /org/events/{id}/scans/export` (CSV stream, its own `exports` bucket of 6 a minute, 2 at once).
   Another organisation's event is 404 before any query runs.
+  **Background export (#3061)** for events too large for one request (the edge cuts a response at 100 s
+  of silence and 120 s in all): `POST /org/events/{id}/scans/exports` (202) queues a row in
+  `printix.scan_export` (migration `scanexport20261209`, model `TicketingScanExport`, no scan data) and
+  `GET /org/events/{id}/scans/exports/{export_id}` polls it. Same key and `exports` bucket as the stream.
+  `scan_exports.py`: the worker job `build_scan_exports` (`jobs.py`, seconds 20 and 50, 900 s timeout, one
+  export a run, and none while another build is running: an advisory lock covers the check and the claim) claims the oldest `queued` row (`FOR UPDATE SKIP LOCKED`), runs `stream_scans_csv`, and stores the
+  file only when it ends with `# end,<rows> rows` (else `failed`/`incomplete`), without that end line (#3213), under
+  `ticketing/scan-exports/<organisation id>/<export id>.csv`. Status `ready` returns a presigned link of at most
+  300 s (`SCAN_EXPORT_LINK_SECONDS`), made fresh on every poll; the file lives `SCAN_EXPORT_FILE_TTL` (1 h), after
+  which the poll says `expired` with no link even before the same job deletes the object. The job also fails
+  builds stuck over 20 minutes (`interrupted`), deletes the file of a failed row (the key is written at the claim) and deletes rows a week after they finish. Every export is looked up
+  by event and organisation in SQL (another organisation's is 404). Same event waiting: the same export; at most
+  2 waiting per organiser and 3 per organisation (429); over 200,000 scans 413; storage not configured 503. Status moves only through
+  `transitions.move_export`. Logs carry export ids and exception class names, never a message. Tests:
+  `tests/ticketing/test_scan_exports.py`. The organiser screen builds lists for events of 5,000 tickets or more
+  (and falls back when a download stalls) with this job (`apps/pwa/printix/src/organiser/scan-export.ts`, #3204).
   The export has a 60 s statement timeout, a 600 s cap, refuses over 200,000 scans (413), ends with
   `# end,<rows> rows`; the screen treats a file without it as cut short and saves it without that line (plain CSV). The scans page reads each
   gate phone's newest rows from `scan_log_pairing_id_happened_at_idx` (migration

@@ -1,6 +1,11 @@
 const deferredPath = /^(surface|wis2box|geonetcast|wxwatch|gms-ingest)\//u;
 const workspaceManifest = /^(apps\/[^/]+\/[^/]+\/package\.json)$/u;
 const rootMarkdown = /^[^/]+\.md$/u;
+const WHITESPACE = /\s+/u;
+const COPY_OR_ADD = /^(COPY|ADD)$/iu;
+const ADD_ONLY = /^ADD$/iu;
+const PACKAGE_SOURCE = /^(?:\/app\/)?(packages\/[^/\s]+)(?:\/|$)/u;
+const PACKAGE_PATH = /^(packages\/[^/]+)\//u;
 const nonImagePath =
   /^(docs\/|\.devcontainer\/|\.vscode\/|\.agents\/|\.claude\/|\.codex\/)/u;
 
@@ -10,13 +15,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { changedPaths } from "./changed-paths.mjs";
+import { promotionVerified } from "./promotion-verified.mjs";
+import { releaseScope, weatherImages, webImages } from "./release-scope.mjs";
 import {
   narrowJobs,
+  runWebChecks,
   selectChecks,
   writeShadowRecord,
 } from "./select-checks.mjs";
-import { promotionVerified } from "./promotion-verified.mjs";
-import { releaseScope, weatherImages, webImages } from "./release-scope.mjs";
 
 export { changedPaths } from "./changed-paths.mjs";
 export { weatherImages, webImages } from "./release-scope.mjs";
@@ -96,8 +102,8 @@ export function dockerfilePackages(image, root = repoRoot) {
     .replace(/\\\r?\n/gu, " ")
     .split("\n");
   for (const line of lines) {
-    const parts = line.trim().split(/\s+/u);
-    if (!/^(COPY|ADD)$/iu.test(parts[0] ?? "") || !line.includes("packages"))
+    const parts = line.trim().split(WHITESPACE);
+    if (!(COPY_OR_ADD.test(parts[0] ?? "") && line.includes("packages")))
       continue;
     const flags = parts.slice(1).filter((part) => part.startsWith("--"));
     const sources = parts
@@ -107,8 +113,8 @@ export function dockerfilePackages(image, root = repoRoot) {
     const fromStage = flags.some((flag) => flag.startsWith("--from="));
     for (const source of sources) {
       if (!source.includes("packages")) continue;
-      const match = /^(?:\/app\/)?(packages\/[^/\s]+)(?:\/|$)/u.exec(source);
-      if (!match || /^ADD$/iu.test(parts[0])) return null;
+      const match = PACKAGE_SOURCE.exec(source);
+      if (!match || ADD_ONLY.test(parts[0])) return null;
       // A bare manifest from the build context only feeds the install layer.
       if (!fromStage && source === `${match[1]}/package.json`) continue;
       copied.add(match[1]);
@@ -119,7 +125,7 @@ export function dockerfilePackages(image, root = repoRoot) {
 
 let cachedGraph;
 function packageImages(path) {
-  const match = /^(packages\/[^/]+)\//u.exec(path);
+  const match = PACKAGE_PATH.exec(path);
   if (!match) return null;
   cachedGraph ??= workspaceGraph();
   // A manifest change alters the install layer every image shares.
@@ -287,13 +293,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     appendFileSync(output, "surface=false\n");
     for (const key of Object.keys(selectJobs([], "full")))
       appendFileSync(output, `${key}=false\n`);
-    appendFileSync(output, "coverage=[]\n");
+    appendFileSync(output, "coverage=[]\nwebchecks=true\n");
     process.exit(0);
   }
   let selection;
   let coverage;
   let surface;
   let jobs;
+  let webchecks = true;
   try {
     // Deployment builds own their checks; every other mode needs the diff,
     // at least for the SURFACE selection.
@@ -308,6 +315,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // and shadow mode records what `on` would skip.
     const rollout = process.env.CI_PATH_SELECTION;
     jobs = narrowJobs(selectJobs(paths, mode), paths, event, mode, rollout);
+    // Type Check and Peer Dependencies skip only for a docs-only pull request
+    // into dev (#3140); the dev push keeps them, as promotion requires.
+    webchecks = runWebChecks(paths, {
+      mode,
+      baseRef: event.pull_request?.base?.ref,
+      labels: (event.pull_request?.labels ?? []).map((l) => l.name),
+      rollout,
+    });
     writeShadowRecord(
       selectChecks(paths, {
         mode,
@@ -323,7 +338,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     coverage = selectCoverage([], "full");
     surface = true;
     jobs = selectJobs([], "full");
+    webchecks = true;
   }
+  appendFileSync(output, `webchecks=${JSON.stringify(webchecks)}\n`);
   for (const [key, value] of Object.entries(selection))
     appendFileSync(output, `${key}=${JSON.stringify(value)}\n`);
   appendFileSync(output, `surface=${JSON.stringify(surface)}\n`);

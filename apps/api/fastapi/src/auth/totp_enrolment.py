@@ -29,6 +29,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import account_notices
 from src.auth.exceptions import AccountLockedError
 from src.auth.lockout import factor_lockout
 from src.auth.models import Session as AuthSession
@@ -105,6 +106,7 @@ async def begin_totp_setup(
     secret = totp.generate_secret()
     user.totp_secret = totp.encrypt_secret(secret)
     user.totp_enabled = False
+    user.totp_last_step = None
     session.add(user)
     if not code_needed:
         await session.commit()
@@ -254,7 +256,50 @@ async def activate_totp(
     keep_session_id: uuid.UUID | None = None,
     email_code: str | None = None,
 ) -> bool:
+    """``activate_totp_with_codes`` for callers that only need to know it worked."""
+    codes = await activate_totp_with_codes(
+        session=session,
+        user=user,
+        code=code,
+        keep_session_id=keep_session_id,
+        email_code=email_code,
+    )
+    return codes is not None
+
+
+async def _fresh_session(
+    session: AsyncSession, user: User, session_id: uuid.UUID | None
+) -> AuthSession | None:
+    """The request's session when it is this account's, active and under ten minutes old."""
+    if session_id is None:
+        return None
+    login_session = await session.get(AuthSession, session_id)
+    if login_session is None or login_session.user_id != user.id:
+        return None
+    now = utc_now()
+    signed_in = login_session.signed_in_at or login_session.created_at
+    if now - signed_in > EMAIL_PROOF_WINDOW:
+        return None
+    if login_session.revoked_at is not None or login_session.expires_at <= now:
+        return None
+    return login_session
+
+
+async def activate_totp_with_codes(
+    *,
+    session: AsyncSession,
+    user: User,
+    code: str,
+    keep_session_id: uuid.UUID | None = None,
+    email_code: str | None = None,
+) -> list[str] | None:
     """Verify a code against the pending secret and enable 2FA on success.
+
+    One step (#3084): a correct code enables two-step and returns the eight recovery
+    codes, shown once and stored only as hashes (same as ``new_recovery_codes``). Returns
+    None for a wrong code. An ordinary account whose request session is under ten
+    minutes old also has that session marked two-step verified, so it is not asked to
+    sign in again. An older session is not upgraded.
 
     The first authenticator of a privileged account also needs ``email_code``, the
     one-time code emailed when enrolment began. A wrong or missing emailed code raises
@@ -270,6 +315,10 @@ async def activate_totp(
     if await factor_lockout.is_locked(str(user.id)):
         raise AccountLockedError()
     await session.refresh(user, with_for_update=True)
+    if user.totp_enabled:
+        # Activation also mints recovery codes, so it must not run on an account whose
+        # two-step is on: replacing them needs the password (ADR-0059 rule 3).
+        raise AppException("Two-factor authentication is already enabled", 409)
     # A privileged first authenticator needs the mailbox proven in this visit: either the
     # request's session was opened by an emailed code less than 10 minutes ago (rule 2),
     # or the emailed code is checked here (issue #625).
@@ -286,11 +335,9 @@ async def activate_totp(
             # sign-in has aged out since. Nothing was sent, so start again (not counted).
             raise AppException(ENROLMENT_RESTART_MESSAGE, 400)
         await _check_enrolment_code(session, user, email_code)
-    if not user.totp_secret or not totp.verify_code(
-        secret=totp.decrypt_secret(user.totp_secret), code=code
-    ):
+    if not user.totp_secret or not await totp.accept_code(session, user, code):
         await record_factor_failure(session, user)
-        return False
+        return None
     await factor_lockout.reset(str(user.id))
     if setup_for_privileged:
         await session.execute(
@@ -301,8 +348,9 @@ async def activate_totp(
         )
         await session.flush()
     user.totp_enabled = True
-    from src.auth.account_security import record_security
+    from src.auth.account_security import make_recovery_codes, record_security
 
+    recovery_codes = make_recovery_codes(user)
     await record_security(session, user, "totp_enabled")
     session.add(user)
     if await _is_privileged(session, user):
@@ -322,13 +370,21 @@ async def activate_totp(
         privileged = True
     else:
         privileged = False
+        fresh = await _fresh_session(session, user, keep_session_id)
+        if fresh is not None:
+            fresh.mfa_verified_at = utc_now()
+            session.add(fresh)
+        # A privileged account gets the authenticator-added alert below instead.
+        account_notices.notify(
+            session, email=user.email, change=account_notices.Change.TWO_STEP_ON
+        )
     await session.commit()
     await session.refresh(user)
     if privileged:
         from src.auth import devices
 
         devices.schedule_authenticator_added_alert(email_to=user.email, user_id=user.id)
-    return True
+    return recovery_codes
 
 
 async def _is_privileged(session: AsyncSession, user: User) -> bool:
@@ -461,7 +517,7 @@ async def _send_enrolment_code(*, email: str, code: str) -> None:
             await run_send(
                 send_email,
                 email_to=email,
-                subject=f"Your two-step verification code: {code}",
+                subject=f"{code} is your two-step verification code",
                 html_content=(
                     "<p>Use this code to finish turning on two-step verification</p>"
                     f'<p style="font-size:28px;font-weight:700;letter-spacing:4px">{code}</p>'
@@ -496,5 +552,8 @@ async def disable_totp(*, session: AsyncSession, user: User) -> None:
         .values(mfa_verified_at=None)
     )
     session.add(user)
+    account_notices.notify(
+        session, email=user.email, change=account_notices.Change.TWO_STEP_OFF
+    )
     await session.commit()
     await session.refresh(user)

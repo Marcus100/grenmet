@@ -25,6 +25,12 @@ export type NotificationsCreateNotificationSnoozeStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type NotificationsCreateNotificationSnoozeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type NotificationsCreateNotificationSnoozeStatus403 = ApiError;
 
 /**
@@ -53,6 +59,7 @@ export type NotificationsCreateNotificationSnoozeOptions = {
 export type NotificationsCreateNotificationSnoozeResponses = {
   "201": NotificationsCreateNotificationSnoozeStatus201;
   "400": NotificationsCreateNotificationSnoozeStatus400;
+  "401": NotificationsCreateNotificationSnoozeStatus401;
   "403": NotificationsCreateNotificationSnoozeStatus403;
   "404": NotificationsCreateNotificationSnoozeStatus404;
   "422": NotificationsCreateNotificationSnoozeStatus422;

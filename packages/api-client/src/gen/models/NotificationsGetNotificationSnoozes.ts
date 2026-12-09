@@ -18,6 +18,12 @@ export type NotificationsGetNotificationSnoozesStatus200 =
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type NotificationsGetNotificationSnoozesStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type NotificationsGetNotificationSnoozesStatus403 = ApiError;
 
 /**
@@ -36,6 +42,7 @@ export type NotificationsGetNotificationSnoozesOptions = {
 
 export type NotificationsGetNotificationSnoozesResponses = {
   "200": NotificationsGetNotificationSnoozesStatus200;
+  "401": NotificationsGetNotificationSnoozesStatus401;
   "403": NotificationsGetNotificationSnoozesStatus403;
   "422": NotificationsGetNotificationSnoozesStatus422;
 };

@@ -256,7 +256,7 @@ async def test_a_session_without_signed_in_at_falls_back_to_created_at(
 
 
 @pytest.mark.usefixtures("roles")
-async def test_uncapped_app_keeps_the_thirty_day_expiry_and_refresh(
+async def test_uncapped_app_keeps_the_thirty_day_expiry_and_refresh_never_extends_it(
     async_client, db_async, clock
 ):
     user = await make_user(db_async)
@@ -271,7 +271,8 @@ async def test_uncapped_app_keeps_the_thirty_day_expiry_and_refresh(
     refreshed = await async_client.post(REFRESH, json={"session_token": token})
     assert refreshed.status_code == 200, refreshed.text
     row = await stored(db_async, refreshed.json()["session_token"])
-    assert row.expires_at == clock["at"] + timedelta(
+    # #2915: the thirty days are absolute, from the original sign-in.
+    assert row.expires_at == signed_in + timedelta(
         days=auth_settings.SESSION_EXPIRE_DAYS
     )
 

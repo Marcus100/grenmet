@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportGetCurrentTimetable } from "../clients/transportGetCurrentTimetable.js";
 import type {
   TransportGetCurrentTimetableStatus200,
+  TransportGetCurrentTimetableStatus401,
   TransportGetCurrentTimetableStatus404,
   TransportGetCurrentTimetableStatus422,
   TransportGetCurrentTimetableStatus503,
@@ -35,6 +36,7 @@ export function transportGetCurrentTimetableQueryOptions(
   return queryOptions<
     TransportGetCurrentTimetableStatus200,
     ResponseErrorConfig<
+      | TransportGetCurrentTimetableStatus401
       | TransportGetCurrentTimetableStatus404
       | TransportGetCurrentTimetableStatus422
       | TransportGetCurrentTimetableStatus503
@@ -68,6 +70,7 @@ export function useTransportGetCurrentTimetable<
       QueryObserverOptions<
         TransportGetCurrentTimetableStatus200,
         ResponseErrorConfig<
+          | TransportGetCurrentTimetableStatus401
           | TransportGetCurrentTimetableStatus404
           | TransportGetCurrentTimetableStatus422
           | TransportGetCurrentTimetableStatus503
@@ -97,6 +100,7 @@ export function useTransportGetCurrentTimetable<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | TransportGetCurrentTimetableStatus401
       | TransportGetCurrentTimetableStatus404
       | TransportGetCurrentTimetableStatus422
       | TransportGetCurrentTimetableStatus503

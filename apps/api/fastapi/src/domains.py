@@ -6,12 +6,13 @@ a ``Domain`` manifest, and this module holds the one shared, ordered list.
 public OpenAPI contract (path order in ``openapi.json``), so it is written out
 here rather than discovered from the filesystem.
 
-Domains not yet migrated keep their routers in ``main.py`` (``_LEGACY_MOUNTS``)
-under the same keys, their models and ``register()`` calls in
-``src/database.py`` and ``alembic/env.py``. Migration steps and what stays out
-of scope: ADR-0031. A manifest may be partial while its module migrates: several
-declare only their permission keys so far (#2883), which
-``permission_catalogue()`` collects for ``src/auth/permissions.py``.
+Every router is mounted from a manifest (#2873 slice 4). Models,
+``register()`` calls and the per-module database engines are still wired by
+hand in ``src/database.py``, ``alembic/env.py`` and ``src/main.py`` while
+those modules migrate (ADR-0031). ``permission_catalogue()`` collects every
+manifest's permission keys for ``src/auth/permissions.py``, and
+``upload_reference_columns()`` every manifest's upload-id columns for the
+storage sweep.
 
 This module imports no domain code at import time (manifests hold import
 paths; ``worker_jobs()`` imports job modules when called), so
@@ -21,8 +22,9 @@ paths; ``worker_jobs()`` imports job modules when called), so
 from collections.abc import Callable, Iterable, Mapping
 from importlib import import_module
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from src.almanac.register import DOMAIN as ALMANAC
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
 from src.baseline.register import DOMAIN as BASELINE
@@ -31,17 +33,22 @@ from src.bookings.register import DOMAIN as BOOKINGS
 from src.cap.register import DOMAIN as CAP
 from src.cases.register import DOMAIN as CASES
 from src.commerce.register import DOMAIN as COMMERCE
+from src.contact_forms.register import DOMAIN as CONTACT_FORMS
 from src.contacts.register import DOMAIN as CONTACTS
+from src.content_distribution.register import DOMAIN as CONTENT_DISTRIBUTION
 from src.domain_manifest import (
     Domain,
     Mount,
     PermissionDef,
     WorkerJob,
+    resolve_attribute,
     resolve_function,
 )
+from src.environmental.register import DOMAIN as ENVIRONMENTAL
 from src.eregister.register import DOMAIN as EREGISTER
 from src.events.register import DOMAIN as EVENTS
 from src.feature_flags.register import DOMAIN as FEATURE_FLAGS
+from src.feedback.register import DOMAIN as FEEDBACK
 from src.flights.register import DOMAIN as FLIGHTS
 from src.hr.register import DOMAIN as HR
 from src.incidents.register import DOMAIN as INCIDENTS
@@ -49,16 +56,24 @@ from src.janitorial.register import DOMAIN as JANITORIAL
 from src.models_guidance.register import DOMAIN as MODELS_GUIDANCE
 from src.monitoring.register import DOMAIN as MONITORING
 from src.notifications.register import DOMAIN as NOTIFICATIONS
+from src.operations.register import DOMAIN as OPERATIONS
 from src.opslog.register import DOMAIN as OPSLOG
+from src.organisations.register import DOMAIN as ORGANISATIONS
 from src.payments.register import DOMAIN as PAYMENTS
 from src.profile_images.register import DOMAIN as PROFILE_IMAGES
+from src.push.register import DOMAIN as PUSH
 from src.rewards.register import DOMAIN as REWARDS
+from src.rewards_social.register import DOMAIN as REWARDS_SOCIAL
+from src.salesbus.register import DOMAIN as SALESBUS
+from src.storage.register import DOMAIN as STORAGE
 from src.stores.register import DOMAIN as STORES
 from src.subscriptions.register import DOMAIN as SUBSCRIPTIONS
 from src.ticketing.register import DOMAIN as TICKETING
 from src.transport.register import DOMAIN as TRANSPORT
+from src.webhooks.register import DOMAIN as WEBHOOKS
 from src.webhooks_out.register import DOMAIN as WEBHOOKS_OUT
 from src.wxproducts.register import DOMAIN as WXPRODUCTS
+from src.wxwatch.register import DOMAIN as WXWATCH
 
 # Registered manifests, one line per domain. Leaving a line out drops everything
 # that manifest declares, its permission keys included; a domain with mounts must
@@ -74,7 +89,18 @@ DOMAINS: tuple[Domain, ...] = (
     INCIDENTS,
     CASES,
     COMMERCE,
-    # Permission keys only so far (#2883); the rest is still wired by hand.
+    SALESBUS,
+    ORGANISATIONS,
+    OPERATIONS,
+    STORAGE,
+    WEBHOOKS,
+    PUSH,
+    CONTACT_FORMS,
+    FEEDBACK,
+    CONTENT_DISTRIBUTION,
+    ENVIRONMENTAL,
+    ALMANAC,
+    WXWATCH,
     AUTH,
     AUDIT,
     BASELINE,
@@ -90,13 +116,17 @@ DOMAINS: tuple[Domain, ...] = (
     NOTIFICATIONS,
     PAYMENTS,
     REWARDS,
+    REWARDS_SOCIAL,
     STORES,
     SUBSCRIPTIONS,
     TRANSPORT,
     WXPRODUCTS,
 )
 
-# Every router of the app, in mount order (legacy and registered alike).
+if TYPE_CHECKING:
+    from sqlalchemy.orm import InstrumentedAttribute
+
+# Every router of the app, in mount order.
 MOUNT_ORDER: tuple[str, ...] = (
     "auth.login",
     "auth.users",
@@ -108,6 +138,9 @@ MOUNT_ORDER: tuple[str, ...] = (
     "billing.billing",
     "billing.invoices",
     "rewards.rewards",
+    "rewards_social.social",
+    "events.account_tickets",
+    "rewards.programs",
     "payments.payments",
     "bookings.bookings",
     "bookings.settings",
@@ -136,15 +169,15 @@ MOUNT_ORDER: tuple[str, ...] = (
     "contacts.contacts",
     "cap.cap",
     "cap.public",
-    "utils.utils",
-    "storage.weather_images",
+    "operations.utils",
+    "wxwatch.weather_images",
     "storage.uploads",
     "webhooks.webhooks",
     "webhooks_out.webhooks_out",
     "profile_images.profile_images",
     "subscriptions.subscriptions",
     "push.push",
-    "contact.contact",
+    "contact_forms.contact_forms",
     "feedback.feedback",
     "content_distribution.content_distribution",
     "flights.flights",
@@ -169,8 +202,15 @@ MOUNT_ORDER: tuple[str, ...] = (
     "auth.app",
     "auth.account_apps",
     "baseline.staff_setup",
+    "hr.staff_balances",
+    "baseline.organisation_setup",
+    "auth.role_configuration",
+    "baseline.registration_setup",
     "hr.dashboard",
+    "auth.governance",
     "baseline.governance",
+    "hr.workflow_setup",
+    "baseline.governance_catalogue",
     "ticketing.admin",
     "ticketing.scanner",
     "ticketing.org",
@@ -181,13 +221,11 @@ MOUNT_ORDER: tuple[str, ...] = (
     "cases.org",
     "commerce.org",
     "commerce.me",
-    "commerce.salesbus",
+    "salesbus.org",
 )
 
 
-def ordered_mounts(
-    legacy: Mapping[str, Mount], domains: Iterable[Domain] = DOMAINS
-) -> list[Mount]:
+def ordered_mounts(domains: Iterable[Domain] = DOMAINS) -> list[Mount]:
     """Every mount in ``MOUNT_ORDER``; fails on a gap, a duplicate or a stray key."""
     by_key: dict[str, Mount] = {}
     names: set[str] = set()
@@ -203,12 +241,6 @@ def ordered_mounts(
             if mount.key in by_key:
                 raise ValueError(f"mount {mount.key!r} is registered twice")
             by_key[mount.key] = mount
-    for key, mount in legacy.items():
-        if key != mount.key:
-            raise ValueError(f"legacy mount {key!r} is filed as {mount.key!r}")
-        if key in by_key:
-            raise ValueError(f"mount {key!r} is both legacy and registered")
-        by_key[key] = mount
     if len(set(MOUNT_ORDER)) != len(MOUNT_ORDER):
         raise ValueError("MOUNT_ORDER lists a mount twice")
     missing = sorted(set(by_key) - set(MOUNT_ORDER))
@@ -257,6 +289,34 @@ def worker_modules(domains: Iterable[Domain] = DOMAINS) -> tuple[str, ...]:
     return tuple(module for domain in domains for module in domain.worker_modules)
 
 
+def notification_sweeps(
+    domains: Iterable[Domain] = DOMAINS,
+) -> list[Callable[..., Any]]:
+    """Each registered module's time-based GMS notification sweep, in module order."""
+    sweeps: list[Callable[..., Any]] = []
+    for domain in domains:
+        for path in domain.notification_sweeps:
+            if not path.startswith(f"src.{domain.name}."):
+                raise ValueError(f"sweep {path!r} must live in src.{domain.name}")
+            sweeps.append(resolve_function(path))
+    return sweeps
+
+
+def account_deletion_steps(
+    domains: Iterable[Domain] = DOMAINS,
+) -> list[Callable[..., Any]]:
+    """Each registered module's account deletion step, in module order."""
+    steps: list[Callable[..., Any]] = []
+    for domain in domains:
+        for path in domain.account_deletion:
+            if not path.startswith(f"src.{domain.name}."):
+                raise ValueError(
+                    f"account deletion step {path!r} must live in src.{domain.name}"
+                )
+            steps.append(resolve_function(path))
+    return steps
+
+
 def worker_jobs(
     domains: Iterable[Domain] = DOMAINS,
 ) -> list[tuple[Callable[..., Any], WorkerJob]]:
@@ -268,6 +328,12 @@ def worker_jobs(
         for job in domain.jobs:
             if not job.function.startswith(f"src.{domain.name}."):
                 raise ValueError(f"job {job.function!r} must live in src.{domain.name}")
+            if isinstance(job.cron, str) and not job.cron.startswith(
+                f"src.{domain.name}."
+            ):
+                raise ValueError(
+                    f"schedule {job.cron!r} must live in src.{domain.name}"
+                )
             function = resolve_function(job.function)
             if function.__name__ in names:
                 raise ValueError(
@@ -276,6 +342,17 @@ def worker_jobs(
             names.add(function.__name__)
             jobs.append((function, job))
     return jobs
+
+
+def job_schedule(job: WorkerJob) -> Mapping[str, Any] | None:
+    """The ``arq.cron`` keyword arguments of a job: its ``cron`` mapping, or what
+    the function its ``cron`` path names returns (a schedule read from settings)."""
+    if isinstance(job.cron, str):
+        schedule = resolve_function(job.cron)()
+        if not isinstance(schedule, Mapping):
+            raise TypeError(f"schedule {job.cron!r} must return a mapping")
+        return schedule
+    return job.cron
 
 
 def declared_domains() -> tuple[Domain, ...]:
@@ -320,3 +397,37 @@ def permission_catalogue(
             owners[permission.key] = domain.name
             catalogue.append(permission)
     return tuple(catalogue)
+
+
+def upload_reference_columns(
+    domains: Iterable[Domain] | None = None,
+) -> tuple[InstrumentedAttribute[Any], ...]:
+    """Every manifest's ``upload_references``, resolved to mapped columns, in
+    folder order (``src/storage/sweep.py``).
+
+    Reads every manifest on disk (``declared_domains()``), not only the
+    registered ones: a module switched off in ``DOMAINS`` keeps its tables and
+    the uploads they name, and the sweep must not delete those. Fails on a path
+    outside the declaring module's own ``models`` or one that is not a mapped
+    column, so a typo fails the sweep and the public file route (nothing is
+    deleted, the file is not served) instead of letting files be deleted."""
+    # Imported here: the worker health probe loads this module and must not
+    # load SQLAlchemy (tests/worker/test_health_import.py).
+    from sqlalchemy.orm import ColumnProperty, InstrumentedAttribute
+
+    columns: list[InstrumentedAttribute[Any]] = []
+    for domain in declared_domains() if domains is None else domains:
+        for path in domain.upload_references:
+            if not path.startswith(f"src.{domain.name}.models:"):
+                raise ValueError(
+                    f"{domain.name} declares upload reference {path!r}; it must "
+                    f"name a column in src.{domain.name}.models"
+                )
+            column = resolve_attribute(path)
+            if not (
+                isinstance(column, InstrumentedAttribute)
+                and isinstance(column.property, ColumnProperty)
+            ):
+                raise TypeError(f"upload reference {path!r} is not a mapped column")
+            columns.append(column)
+    return tuple(columns)

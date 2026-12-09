@@ -75,3 +75,63 @@ def html_error(description: str) -> ResponseMap:
             "content": {"text/html": {"schema": {"type": "string"}}},
         }
     }
+
+
+#: Header that names the organisation on every ``/org`` route (ADR-0022).
+ORGANISATION_HEADER_NAME = "X-Barrels-Organisation"
+#: The account sign-in scheme; its refused account answers 403 too. ``HTTPBearer``
+#: is left out: Events app sessions use it and are not "accounts" (ADR-0016).
+_ACCOUNT_SCHEMES = frozenset({"OAuth2PasswordBearer"})
+_HTTP_METHODS = frozenset({"get", "put", "post", "delete", "patch", "options", "head"})
+
+
+def _error(description: str) -> dict[str, Any]:
+    return {
+        "description": description,
+        "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/ApiError"}}
+        },
+    }
+
+
+def declare_shared_errors(schema: dict[str, Any]) -> None:
+    """Declare, once, the statuses the shared dependencies answer (#3090).
+
+    - An operation that takes the ``X-Barrels-Organisation`` header answers 400
+      when the header is missing or blank (``resolve_org_context``), so every
+      ``/org`` route lists it without repeating it.
+    - An operation with a security requirement answers 401 for a missing
+      or invalid token, and an account sign-in (``OAuth2PasswordBearer``) 403 for an inactive or unapproved account
+      (``get_authenticated_user``).
+
+    A status the route already declares is left as written."""
+    for path_item in schema.get("paths", {}).values():
+        for method, operation in path_item.items():
+            if method not in _HTTP_METHODS or not isinstance(operation, dict):
+                continue
+            responses = operation.setdefault("responses", {})
+            headers = {
+                parameter.get("name", "").lower()
+                for parameter in operation.get("parameters", [])
+                if parameter.get("in") == "header"
+            }
+            if ORGANISATION_HEADER_NAME.lower() in headers:
+                responses.setdefault(
+                    "400",
+                    _error("The X-Barrels-Organisation header is missing or blank"),
+                )
+            requirements = operation.get("security") or []
+            if requirements:
+                responses.setdefault("401", _error("Missing or invalid credentials"))
+            if any(
+                name in _ACCOUNT_SCHEMES
+                for requirement in requirements
+                for name in requirement
+            ):
+                responses.setdefault(
+                    "403",
+                    _error(
+                        "Account not permitted: inactive, not yet approved, "
+                        "or lacking the required permission"
+                    ),
+                )

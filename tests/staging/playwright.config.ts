@@ -12,7 +12,9 @@ function basicAuth(): { username: string; password: string } | undefined {
 function account(): StagingOptions["account"] {
   const email = process.env.STAGING_E2E_EMAIL;
   const password = process.env.STAGING_E2E_PASSWORD;
-  return email && password ? { email, password } : undefined;
+  // Set when the test account has two-step verification on (#2899).
+  const totpSecret = process.env.STAGING_E2E_TOTP_SECRET || undefined;
+  return email && password ? { email, password, totpSecret } : undefined;
 }
 
 function printixRehearsal(): StagingOptions["printixRehearsal"] {
@@ -38,14 +40,32 @@ const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
  */
 export default defineConfig<StagingOptions>({
   testDir: ".",
+  // With STAGING_SHA set (the Staging Smoke workflow), stop untested when staging
+  // serves another commit, and fail as "staging changed" if a deploy lands
+  // mid-run (#3063, ADR-0081).
+  globalSetup: "./global-setup.mjs",
+  globalTeardown: "./global-teardown.mjs",
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  // One retry in CI only, for a cold staging container; a second failure is real.
-  retries: process.env.CI ? 1 : 0,
+  // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests"): CI retries
+  // twice and keeps a trace of the first retry; a test that passes only after a
+  // retry fails the run (failOnFlakyTests) and gets an issue. Quarantined tests are skipped in CI.
+  retries: process.env.CI ? 2 : 0,
+  // A run where a test passed only after a retry fails: the retry keeps the
+  // trace, it must not hide an intermittent real failure.
+  failOnFlakyTests: Boolean(process.env.CI),
+  // Only the full tag form skips a test (check-browser-tests.mjs enforces it).
+  grepInvert: process.env.CI
+    ? /(?<=^|\s)@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}(?=\s|$)/u
+    : undefined,
   workers: 2,
+  // The commit under test; read by global-setup.mjs and global-teardown.mjs.
+  metadata: { stagingSha: process.env.STAGING_SHA },
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
     : "list",
+  // A committed .only must fail the CI run, not skip the other tests.
+  forbidOnly: Boolean(process.env.CI),
   use: {
     account: account(),
     stagingDomain,
@@ -77,7 +97,7 @@ export default defineConfig<StagingOptions>({
       origins: [],
     },
     httpCredentials: basicAuth(),
-    trace: "retain-on-failure",
+    trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
   projects: [

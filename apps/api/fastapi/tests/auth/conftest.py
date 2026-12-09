@@ -2,7 +2,8 @@
 
 import pytest
 
-from src.auth import app_service, devices, modern_service
+from src.auth import app_service, devices, modern, modern_service
+from src.auth.code_risk import CodeRequestRisk
 from src.auth.lockout import LoginLockout
 from src.auth.routers import login, users
 
@@ -34,6 +35,9 @@ def no_shared_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
 
     for name in ("email_code_send_limit", "email_code_cooldown", "email_code_ip_limit"):
         monkeypatch.setattr(app_service, name, disabled())
+    # No Redis: the sign-in check is always required, so these tests never share
+    # the live counters. A test of the risk rule patches in a fake Redis.
+    monkeypatch.setattr(modern, "code_request_risk", CodeRequestRisk(redis_url=None))
     for name in (
         "password_setup_send_limit",
         "password_setup_ip_limit",
@@ -42,3 +46,21 @@ def no_shared_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(modern_service, name, disabled())
     for name in ("password_recovery_send_limit", "password_recovery_ip_limit"):
         monkeypatch.setattr(login, name, disabled())
+
+
+@pytest.fixture
+def reusable_authenticator_codes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let one authenticator code be used more than once (opt-in).
+
+    Codes are single-use (#2917): a second code inside the same 30-second step is
+    a replay. Tests about something else (enrolment, sessions, recovery codes)
+    use several codes from ``pyotp.TOTP(secret).now()`` within one step, so they
+    opt in here. The code is still checked; only the used-step record is
+    skipped. The replay rule itself is tested in ``test_totp_replay.py``.
+    """
+    from src.auth import totp
+
+    async def always(*_args: object) -> bool:
+        return True
+
+    monkeypatch.setattr(totp, "_claim_step", always)

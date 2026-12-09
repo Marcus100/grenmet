@@ -16,6 +16,7 @@ import type {
   HrListAssignmentsOptions,
   HrListAssignmentsStatus200,
   HrListAssignmentsStatus400,
+  HrListAssignmentsStatus401,
   HrListAssignmentsStatus403,
   HrListAssignmentsStatus404,
   HrListAssignmentsStatus422,
@@ -42,6 +43,7 @@ export function hrListAssignmentsQueryOptions(
     HrListAssignmentsStatus200,
     ResponseErrorConfig<
       | HrListAssignmentsStatus400
+      | HrListAssignmentsStatus401
       | HrListAssignmentsStatus403
       | HrListAssignmentsStatus404
       | HrListAssignmentsStatus422
@@ -84,6 +86,7 @@ export function useHrListAssignments<
         HrListAssignmentsStatus200,
         ResponseErrorConfig<
           | HrListAssignmentsStatus400
+          | HrListAssignmentsStatus401
           | HrListAssignmentsStatus403
           | HrListAssignmentsStatus404
           | HrListAssignmentsStatus422
@@ -117,6 +120,7 @@ export function useHrListAssignments<
     TData,
     ResponseErrorConfig<
       | HrListAssignmentsStatus400
+      | HrListAssignmentsStatus401
       | HrListAssignmentsStatus403
       | HrListAssignmentsStatus404
       | HrListAssignmentsStatus422

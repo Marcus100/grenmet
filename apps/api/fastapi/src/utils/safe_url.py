@@ -3,7 +3,7 @@
 Every fetch of such a URL (outbound webhooks, CAP webhooks, CAP import and feeds,
 external booking calendars) resolves the host, refuses it unless every address is
 public by ``is_public_ip``, then connects to the address it checked and never follows
-a redirect (``src.utils.pinned_post``, ``src.cap.safe_fetch``). The URL checks of each
+a redirect (``src.webhooks_out.pinned_post``, ``src.webhooks_out.pinned_fetch``). The URL checks of each
 caller live beside it (``src.webhooks_out.ssrf``, ``src.cap.validation``); the address
 rule lives here so they cannot drift apart.
 

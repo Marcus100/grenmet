@@ -12,7 +12,13 @@ DOMAIN = Domain(
     name="baseline",
     mounts=(
         Mount("baseline.staff_setup", "src.baseline.router:router"),
+        Mount("baseline.organisation_setup", "src.baseline.router:setup_router"),
+        Mount("baseline.registration_setup", "src.baseline.router:registration_router"),
         Mount("baseline.governance", "src.baseline.governance_router:router"),
+        Mount(
+            "baseline.governance_catalogue",
+            "src.baseline.governance_router:catalogue_router",
+        ),
     ),
     permissions=(
         # HR setup (baseline routes). Held by an organisation's HR admins, and used for

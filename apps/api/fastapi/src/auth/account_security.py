@@ -9,7 +9,13 @@ import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import totp
+from src.auth import account_notices, totp
+from src.auth.audit_events import (
+    FACTOR_FAILED,
+    FAILED,
+    SESSION_REVOKED,
+    record_auth_event,
+)
 from src.auth.config import auth_settings
 from src.auth.lockout import (
     SIGNED_IN,
@@ -40,14 +46,28 @@ async def record_security(session: AsyncSession, user: User, action: str) -> Non
     )
 
 
-async def record_factor_failure(session: AsyncSession, user: User) -> None:
+async def record_factor_failure(
+    session: AsyncSession, user: User, *, audit_each: bool = True
+) -> None:
     """Count a wrong authenticator or recovery code on the per-account factor key.
 
     The count never touches the password sign-in key. Only the failure that sets
-    the lock an ``account_security`` audit entry ``factor_locked`` is written (#1544).
+    the lock an ``account_security`` audit entry ``factor_locked`` is written (#1544);
+    every wrong code also writes ``factor_failed`` (#2916).
     """
-    if await factor_lockout.record_failure(str(user.id)):
+    # Every wrong code is audited (#2916), unless the caller writes its own row.
+    if audit_each:
+        await record_auth_event(
+            session,
+            user,
+            FACTOR_FAILED,
+            method="authenticator",
+            outcome=FAILED,
+        )
+    locked = await factor_lockout.record_failure(str(user.id))
+    if locked:
         await record_security(session, user, "factor_locked")
+    if locked or audit_each:
         await session.commit()
 
 
@@ -80,9 +100,7 @@ async def verify_factor(session: AsyncSession, user: User, code: str) -> bool:
         await session.flush()
         await record_security(session, locked, "recovery_code_used")
         return True
-    if totp.verify_code(
-        secret=totp.decrypt_secret(locked.totp_secret or ""), code=code
-    ):
+    if await totp.accept_code(session, locked, code):
         if (
             not totp.is_encrypted(locked.totp_secret)
             and auth_settings.AUTH_TOTP_ENCRYPTION_KEYS
@@ -143,6 +161,14 @@ def has_usable_password(user: User) -> bool:
     return not user.password_setup_pending
 
 
+def make_recovery_codes(user: User) -> list[str]:
+    """Eight new recovery codes. Only their hashes are stored; the caller shows the
+    plain codes once and commits."""
+    codes = [secrets.token_hex(12).upper() for _ in range(8)]
+    user.mfa_recovery_hashes = [recovery_hash(item) for item in codes]
+    return codes
+
+
 async def new_recovery_codes(
     session: AsyncSession, user: User, password: str | None, code: str
 ) -> list[str]:
@@ -171,10 +197,12 @@ async def new_recovery_codes(
         raise AppException("Authenticator or recovery code was not accepted", 400)
     await reset_sign_in(user.email, SIGNED_IN)
     await factor_lockout.reset(str(user.id))
-    codes = [secrets.token_hex(12).upper() for _ in range(8)]
-    user.mfa_recovery_hashes = [recovery_hash(item) for item in codes]
+    codes = make_recovery_codes(user)
     await record_security(session, user, "recovery_replaced")
     session.add(user)
+    account_notices.notify(
+        session, email=user.email, change=account_notices.Change.RECOVERY_CODES
+    )
     await session.commit()
     return codes
 
@@ -197,4 +225,7 @@ async def revoke_owned_session(
         raise AppException("Session not found", 404)
     target.revoked_at = utc_now()
     session.add(target)
+    await record_auth_event(
+        session, user, SESSION_REVOKED, method="account", session_id=target.id
+    )
     await session.commit()

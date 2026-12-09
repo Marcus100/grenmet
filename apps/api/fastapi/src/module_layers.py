@@ -38,7 +38,7 @@ PLATFORM_MODULES: frozenset[str] = frozenset(
         "billing",
         "cases",
         "commerce",
-        "contact",
+        "contact_forms",
         "contacts",
         "content_distribution",
         "environmental",
@@ -47,11 +47,13 @@ PLATFORM_MODULES: frozenset[str] = frozenset(
         "flights",
         "monitoring",
         "notifications",
+        "operations",
         "organisations",
         "payments",
         "profile_images",
         "push",
         "rewards",
+        "rewards_social",
         "staff",
         "storage",
         "subscriptions",
@@ -74,6 +76,7 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
         "janitorial",
         "models_guidance",
         "opslog",
+        "salesbus",
         "stores",
         "ticketing",
         "transport",
@@ -81,3 +84,12 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
         "wxwatch",
     }
 )
+
+# Imports that are never allowed, whatever the layers say, with no allowlist.
+# HR and the staff directory never read safety cases or incidents: ICAO Annex 19
+# protects safety reports from being used against the people who file them
+# (ADR-0079 decision 9, #2889).
+NEVER_IMPORTS: dict[str, frozenset[str]] = {
+    "hr": frozenset({"cases", "incidents"}),
+    "staff": frozenset({"cases", "incidents"}),
+}

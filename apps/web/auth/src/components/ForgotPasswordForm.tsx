@@ -14,7 +14,14 @@ import {
 
 const ERROR_ID = "forgot-password-error";
 
-export function ForgotPasswordForm() {
+interface ForgotPasswordFormProps {
+  /** Where the person was going, kept so the reset can send them back. */
+  returnTo?: string | null;
+}
+
+export function ForgotPasswordForm({
+  returnTo = null,
+}: ForgotPasswordFormProps) {
   const [state, formAction, pending] = useActionState(
     forgotPasswordAction,
     initialForgotPasswordState
@@ -52,6 +59,7 @@ export function ForgotPasswordForm() {
 
   return (
     <form action={formAction} className="space-y-5">
+      <input name="returnTo" type="hidden" value={returnTo ?? ""} />
       <div className="space-y-2">
         <label
           className="text-body-sm text-foreground block font-medium"

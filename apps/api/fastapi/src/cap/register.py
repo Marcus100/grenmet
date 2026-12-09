@@ -6,7 +6,7 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="cap",
@@ -14,16 +14,49 @@ DOMAIN = Domain(
         Mount("cap.cap", "src.cap.router:router"),
         Mount("cap.public", "src.cap.router:public_router", versioned=False),
     ),
+    # The publish pipeline loads at worker startup, so a broken import stops the
+    # worker before it takes jobs.
+    worker_modules=("src.cap.publish.dispatch",),
+    jobs=(
+        # Drain the publish outbox (PDF, images, webhooks, email, push, saved copy)
+        # every CAP_JOB_POLL_SECONDS; the schedule is read from worker settings.
+        WorkerJob(
+            "src.cap.jobs:process_cap_jobs",
+            cron="src.cap.jobs:process_cap_jobs_schedule",
+        ),
+        # Publish jobs that used all their attempts (logged as an error for Sentry,
+        # and emailed to CAP_DELIVERY_FAILURE_RECIPIENTS).
+        WorkerJob(
+            "src.cap.jobs:check_cap_job_failures",
+            cron={"minute": {7, 22, 37, 52}, "run_at_startup": False},
+        ),
+        # Expire published warnings whose every info block has ended, every 5 minutes.
+        WorkerJob(
+            "src.cap.jobs:expire_cap_alerts",
+            cron={"minute": set(range(0, 60, 5)), "run_at_startup": False},
+        ),
+        # Poll external CAP feeds every 5 minutes.
+        WorkerJob(
+            "src.cap.jobs:ingest_cap_feeds",
+            cron={"minute": set(range(0, 60, 5)), "run_at_startup": False},
+        ),
+        # Plain CAP webhook secrets sealed in batches (#2112); a no-op once none remain.
+        WorkerJob(
+            "src.cap.jobs:backfill_cap_webhook_secrets",
+            cron={"minute": set(range(3, 60, 10)), "run_at_startup": False},
+        ),
+    ),
     permissions=(
         # CAP — alert lifecycle
         PermissionDef("cap.alert.create", "Create CAP alerts"),
         PermissionDef("cap.alert.edit", "Edit CAP alerts"),
         PermissionDef("cap.alert.submit", "Submit CAP alerts for approval"),
-        PermissionDef("cap.alert.approve", "Approve CAP alerts"),
-        PermissionDef("cap.alert.publish", "Publish CAP alerts"),
+        PermissionDef("cap.alert.approve", "Approve CAP alerts", risk="elevated"),
+        PermissionDef("cap.alert.publish", "Publish CAP alerts", risk="elevated"),
         PermissionDef(
             "cap.alert.publish_emergency",
             "Emergency-publish CAP alerts without approval (duty supervisor; audited)",
+            risk="elevated",
         ),
         PermissionDef("cap.alert.read", "Read CAP alerts"),
         # CAP — administration
@@ -32,7 +65,12 @@ DOMAIN = Domain(
         PermissionDef(
             "cap.library.manage",
             "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve",
+            risk="elevated",
         ),
         PermissionDef("cap.feed.manage", "Manage external CAP feed sources"),
     ),
+    # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
+    notification_sweeps=("src.cap.gms_sweeps:run",),
+    # The alerts in the daily newsletter (subscriptions imports no CAP code).
+    registrations=("src.cap.newsletter_source",),
 )

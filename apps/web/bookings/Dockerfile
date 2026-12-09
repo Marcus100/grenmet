@@ -74,6 +74,8 @@ COPY packages/admin-kit/ packages/admin-kit/
 COPY packages/api-client/ packages/api-client/
 COPY packages/auth/ packages/auth/
 COPY packages/bookings-web/ packages/bookings-web/
+# The e2e specs type-check against the shared Playwright kit (not shipped).
+COPY tests/kit/ tests/kit/
 COPY apps/web/bookings/ apps/web/bookings/
 RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN pnpm exec turbo run build --filter=@barrelsgd/web-bookings
 # First-page JavaScript budget for the home and business pages (#2745): fails

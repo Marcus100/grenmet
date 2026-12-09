@@ -150,8 +150,8 @@ async def build_document_snapshot(
     signed_at: datetime | None,
 ) -> DocumentSnapshot:
     """Resolve identity and department labels for both previews and signed copies."""
-    from src.baseline.service import employment_for
     from src.hr.models import Organisation
+    from src.staff.service import employment_for
 
     subject_id = uuid.UUID(
         str(values.get("user_id") or values.get("requesting_user_id") or actor.id)

@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Any, cast
 
 import sentry_sdk
-from fastapi import APIRouter, FastAPI
+from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, Response
@@ -24,16 +24,13 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from src import database as main_database
 from src import idempotency, operational_metrics, rls, turnstile
-from src.almanac.router import router as almanac_router
 from src.auth import app_service, devices, modern_service
 from src.auth.config import auth_settings
 from src.auth.lockout import rate_limit_store_warning
+from src.auth.startup_secrets import check_api_secrets
 from src.config import settings
-from src.contact.router import router as contact_router
-from src.content_distribution.router import router as content_distribution_router
-from src.domain_manifest import Mount, resolve_router
+from src.domain_manifest import resolve_router
 from src.domains import ordered_mounts
-from src.environmental.router import router as environmental_router
 from src.eregister import database as eregister_database
 from src.eregister.iwxxm import preload_schema_in_background
 from src.exceptions import (
@@ -43,14 +40,12 @@ from src.exceptions import (
     query_timeout_handler,
     request_validation_exception_handler,
 )
-from src.feedback.router import router as feedback_router
 from src.janitorial import database as janitorial_database
 from src.logging_config import configure_logging
 from src.models import ValidationErrorResponse
 from src.monitoring.schemas import ClientErrorReport
+from src.openapi_responses import declare_shared_errors
 from src.organisations.dependencies import ORGANISATION_HEADER
-from src.organisations.router import router as organisations_router
-from src.push.router import router as push_router
 from src.rate_limit import DefaultRateLimitMiddleware, limiter, report_missing_store
 from src.request_context import (
     REQUEST_ID_HEADER,
@@ -58,19 +53,10 @@ from src.request_context import (
     reset_request_id,
     resolve_request_id,
 )
-from src.startup_secrets import check_api_secrets
-from src.storage.router import router as weather_images_router
-from src.storage.uploads_router import router as uploads_router
 from src.telemetry import sentry_options
 from src.transport import database as transport_database
-from src.utils.router import router as utils_router
-from src.webhooks.router import router as webhooks_router
 from src.wxproducts import database as wxproducts_database
 from src.wxwatch import database as wxwatch_database
-from src.wxwatch.ingestion import router as wxwatch_ingestion_router
-from src.wxwatch.nhc_router import router as nhc_router
-from src.wxwatch.public_router import router as wxwatch_public_router
-from src.wxwatch.router import router as wxwatch_router
 
 configure_logging()
 # Outside local, refuse to start with a missing or weak secret (#2369).
@@ -542,37 +528,9 @@ if settings.all_cors_origins:
 app.add_middleware(RequestLoggingMiddleware)
 
 
-def _legacy(key: str, router: APIRouter, *, versioned: bool = True) -> Mount:
-    return Mount(key, router, versioned)
-
-
-# Routers not yet moved to a domain manifest (ADR-0031), by MOUNT_ORDER key.
-_LEGACY_MOUNTS: dict[str, Mount] = {
-    mount.key: mount
-    for mount in (
-        _legacy("organisations.organisations", organisations_router),
-        _legacy("utils.utils", utils_router),
-        _legacy("storage.weather_images", weather_images_router),
-        _legacy("storage.uploads", uploads_router),
-        _legacy("webhooks.webhooks", webhooks_router),
-        _legacy("push.push", push_router),
-        _legacy("contact.contact", contact_router),
-        _legacy("feedback.feedback", feedback_router),
-        _legacy(
-            "content_distribution.content_distribution", content_distribution_router
-        ),
-        _legacy("environmental.environmental", environmental_router),
-        _legacy("almanac.almanac", almanac_router),
-        _legacy("wxwatch.wxwatch", wxwatch_router),
-        _legacy("wxwatch.public", wxwatch_public_router),
-        _legacy("wxwatch.nhc", nhc_router),
-        _legacy("wxwatch.ingestion", wxwatch_ingestion_router),
-    )
-}
-
-
 def _mount_routers() -> None:
-    for mount in ordered_mounts(_LEGACY_MOUNTS):
+    """Every module's routers, from its manifest, in ``MOUNT_ORDER`` (ADR-0031)."""
+    for mount in ordered_mounts():
         router = resolve_router(mount.router)
         if mount.versioned:
             app.include_router(router, prefix=settings.API_V1_STR)
@@ -702,6 +660,7 @@ def _custom_openapi() -> dict[str, Any]:
     )
     _lift_inline_enums(schema)
     _name_binary_bodies(schema)
+    declare_shared_errors(schema)
     # The phone-app error intake reads its body as a stream, so its schema is
     # registered here as a named component (see monitoring's router).
     # Its nested models (the ClientErrorApp enum) become named components too, so

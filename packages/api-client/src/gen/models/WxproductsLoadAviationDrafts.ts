@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { ApiError } from "./ApiError.js";
 import type { AuthoringError } from "./AuthoringError.js";
 import type { AviationDraftList } from "./AviationDraftList.js";
 import type { AviationDraftReadPropertiesKindEnum } from "./AviationDraftReadPropertiesKindEnum.js";
@@ -18,6 +19,12 @@ export type WxproductsLoadAviationDraftsQuery = {
 };
 
 export type WxproductsLoadAviationDraftsStatus200 = AviationDraftList;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type WxproductsLoadAviationDraftsStatus401 = ApiError;
 
 export type WxproductsLoadAviationDraftsStatus403 = AuthoringError;
 
@@ -38,6 +45,7 @@ export type WxproductsLoadAviationDraftsOptions = {
 
 export type WxproductsLoadAviationDraftsResponses = {
   "200": WxproductsLoadAviationDraftsStatus200;
+  "401": WxproductsLoadAviationDraftsStatus401;
   "403": WxproductsLoadAviationDraftsStatus403;
   "422": WxproductsLoadAviationDraftsStatus422;
   "503": WxproductsLoadAviationDraftsStatus503;

@@ -6,10 +6,16 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="hr",
+    # The GMS duty roster that staff notifications ask (notifications.gms hook).
+    # The bootstrap defaults baseline seeds (src.baseline.setup_hooks): GAA pay
+    # items and each department's default approval workflows.
+    registrations=("src.hr.roster.duty", "src.hr.baseline_setup"),
+    # Account deletion step (src/auth/account_deletion.py): HR personal details are cleared (ADR-0058 section 7).
+    account_deletion=("src.hr.account_deletion:on_account_deleted",),
     mounts=(
         Mount("hr.profile", "src.hr.routers.profile:router"),
         Mount("hr.workflow", "src.hr.workflow.router:router"),
@@ -29,6 +35,10 @@ DOMAIN = Domain(
         Mount("hr.parking", "src.hr.parking.router:router"),
         Mount("hr.documents", "src.hr.documents.router:router"),
         Mount("hr.dashboard", "src.hr.dashboard.router:router"),
+        # HR setup leave balances, under /hr/setup/staff (moved from baseline, #2873).
+        Mount("hr.staff_balances", "src.hr.leave.opening_balances_router:router"),
+        # HR Setup > Workflows (moved from baseline governance, #2873).
+        Mount("hr.workflow_setup", "src.hr.workflow.setup_router:router"),
     ),
     permissions=(
         # HR — employment & profile
@@ -138,5 +148,18 @@ DOMAIN = Domain(
         PermissionDef("workflow.template.view", "View workflow templates"),
         PermissionDef("workflow.instance.action", "Act on workflow instances"),
         PermissionDef("workflow.instance.view", "View workflow instances"),
+    ),
+    jobs=(
+        # Employment past its last day ends (roles with it), 00:10 Grenada (UTC-4);
+        # idempotent. Access already stops on the date through the read-time gate.
+        WorkerJob(
+            "src.hr.jobs:end_due_employment_records", cron={"hour": 4, "minute": 10}
+        ),
+        # Former staff date of birth and address, 6 years after employment ends
+        # (#1431), 03:50 UTC; idempotent and batched.
+        WorkerJob(
+            "src.hr.jobs:clear_former_staff_personal_details",
+            cron={"hour": 3, "minute": 50},
+        ),
     ),
 )

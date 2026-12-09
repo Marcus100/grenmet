@@ -15,6 +15,7 @@ import { hrCheckPeriodRules } from "../clients/hrCheckPeriodRules.js";
 import type {
   HrCheckPeriodRulesOptions,
   HrCheckPeriodRulesStatus200,
+  HrCheckPeriodRulesStatus401,
   HrCheckPeriodRulesStatus403,
   HrCheckPeriodRulesStatus404,
   HrCheckPeriodRulesStatus422,
@@ -39,6 +40,7 @@ export function hrCheckPeriodRulesQueryOptions(
   return queryOptions<
     HrCheckPeriodRulesStatus200,
     ResponseErrorConfig<
+      | HrCheckPeriodRulesStatus401
       | HrCheckPeriodRulesStatus403
       | HrCheckPeriodRulesStatus404
       | HrCheckPeriodRulesStatus422
@@ -80,6 +82,7 @@ export function useHrCheckPeriodRules<
       QueryObserverOptions<
         HrCheckPeriodRulesStatus200,
         ResponseErrorConfig<
+          | HrCheckPeriodRulesStatus401
           | HrCheckPeriodRulesStatus403
           | HrCheckPeriodRulesStatus404
           | HrCheckPeriodRulesStatus422
@@ -110,6 +113,7 @@ export function useHrCheckPeriodRules<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrCheckPeriodRulesStatus401
       | HrCheckPeriodRulesStatus403
       | HrCheckPeriodRulesStatus404
       | HrCheckPeriodRulesStatus422

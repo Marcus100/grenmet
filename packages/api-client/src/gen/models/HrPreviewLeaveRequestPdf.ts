@@ -24,6 +24,12 @@ export type HrPreviewLeaveRequestPdfStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrPreviewLeaveRequestPdfStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrPreviewLeaveRequestPdfStatus403 = ApiError;
 
 export type HrPreviewLeaveRequestPdfStatus422 = unknown;
@@ -48,6 +54,7 @@ export type HrPreviewLeaveRequestPdfResponses = {
         data: HrPreviewLeaveRequestPdfStatus200Pdf;
       };
   "400": HrPreviewLeaveRequestPdfStatus400;
+  "401": HrPreviewLeaveRequestPdfStatus401;
   "403": HrPreviewLeaveRequestPdfStatus403;
   "422": HrPreviewLeaveRequestPdfStatus422;
 };

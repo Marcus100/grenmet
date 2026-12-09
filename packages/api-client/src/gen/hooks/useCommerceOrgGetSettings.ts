@@ -15,6 +15,7 @@ import { commerceOrgGetSettings } from "../clients/commerceOrgGetSettings.js";
 import type {
   CommerceOrgGetSettingsOptions,
   CommerceOrgGetSettingsStatus200,
+  CommerceOrgGetSettingsStatus400,
   CommerceOrgGetSettingsStatus401,
   CommerceOrgGetSettingsStatus403,
   CommerceOrgGetSettingsStatus404,
@@ -38,6 +39,7 @@ export function commerceOrgGetSettingsQueryOptions(
   return queryOptions<
     CommerceOrgGetSettingsStatus200,
     ResponseErrorConfig<
+      | CommerceOrgGetSettingsStatus400
       | CommerceOrgGetSettingsStatus401
       | CommerceOrgGetSettingsStatus403
       | CommerceOrgGetSettingsStatus404
@@ -80,6 +82,7 @@ export function useCommerceOrgGetSettings<
       QueryObserverOptions<
         CommerceOrgGetSettingsStatus200,
         ResponseErrorConfig<
+          | CommerceOrgGetSettingsStatus400
           | CommerceOrgGetSettingsStatus401
           | CommerceOrgGetSettingsStatus403
           | CommerceOrgGetSettingsStatus404
@@ -113,6 +116,7 @@ export function useCommerceOrgGetSettings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | CommerceOrgGetSettingsStatus400
       | CommerceOrgGetSettingsStatus401
       | CommerceOrgGetSettingsStatus403
       | CommerceOrgGetSettingsStatus404

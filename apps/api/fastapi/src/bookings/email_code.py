@@ -59,8 +59,8 @@ from src.auth.email_verification import (
 from src.auth.models import User
 from src.exceptions import AppException
 from src.notifications import outbox_handlers
+from src.redis_config import redis_config
 from src.utils.email_hash import hash_email, normalise_email
-from src.worker.config import worker_settings
 
 from . import emails
 
@@ -172,7 +172,7 @@ class RedisCodeStore:
 
 
 class _Current:
-    store: CodeStore = RedisCodeStore(worker_settings.REDIS_URL)
+    store: CodeStore = RedisCodeStore(redis_config.REDIS_URL)
 
 
 def set_store(store: CodeStore) -> CodeStore:

@@ -22,6 +22,7 @@ const GATE_RESULT =
 const UNSELECTED = /const unselected = \['\[\]', 'false'\]/u;
 const SELECTION_OK = /selection\.result === 'success' && unselected\.includes/u;
 const SELECTION_OUTPUTS = /outputs\.(webtests|storage|python|coverage)/u;
+const WEBCHECKS_SKIP = /outputs\.webchecks != 'false'/u;
 const JOBS_KEY = /^jobs:/mu;
 const PATHS_FILTER = /^\s+paths(-ignore)?:/mu;
 const API_OR_APPS = /\/(api|apps)\//u;
@@ -151,6 +152,8 @@ test("ci-web: every job selection can skip is behind Build Web Apps", () => {
       "container-smoke": "web",
       "storage-integration": "storage",
       "weather-images": "weather",
+      "type-check": "webchecks",
+      "peer-check": "webchecks",
     }[id];
     assert.equal(key, output, `${id} maps to ${output}`);
     assert.ok(
@@ -166,8 +169,14 @@ test("the required-check jobs are never narrowed by selection", () => {
   // Skipped required checks pass on a pull request but would not satisfy
   // promotion-verified (it needs a success conclusion on the dev commit).
   const web = jobs(workflow("ci-web.yml"));
-  for (const id of ["biome", "type-check", "peer-check", "guardrails", "drift"])
+  for (const id of ["biome", "guardrails", "drift"])
     assert.doesNotMatch(web[id].condition, SELECTION_OUTPUTS, id);
+  // Type Check and Peer Dependencies skip only on a docs-only pull request into
+  // dev (#3140): select-images emits webchecks=false for that and nothing else.
+  for (const id of ["type-check", "peer-check"]) {
+    assert.doesNotMatch(web[id].condition, SELECTION_OUTPUTS, id);
+    assert.match(web[id].condition, WEBCHECKS_SKIP, id);
+  }
   const client = workflow("ci-api-client.yml");
   assert.ok(!client.includes("select-checks"));
 });

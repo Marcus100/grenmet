@@ -15,6 +15,7 @@ import type {
   HrCreateParkingPermitOptions,
   HrCreateParkingPermitStatus201,
   HrCreateParkingPermitStatus400,
+  HrCreateParkingPermitStatus401,
   HrCreateParkingPermitStatus403,
   HrCreateParkingPermitStatus422,
 } from "../models/HrCreateParkingPermit.js";
@@ -32,6 +33,7 @@ export function hrCreateParkingPermitMutationOptions<TContext = unknown>(
     HrCreateParkingPermitStatus201,
     ResponseErrorConfig<
       | HrCreateParkingPermitStatus400
+      | HrCreateParkingPermitStatus401
       | HrCreateParkingPermitStatus403
       | HrCreateParkingPermitStatus422
     >,
@@ -60,6 +62,7 @@ export function useHrCreateParkingPermit<TContext>(
       HrCreateParkingPermitStatus201,
       ResponseErrorConfig<
         | HrCreateParkingPermitStatus400
+        | HrCreateParkingPermitStatus401
         | HrCreateParkingPermitStatus403
         | HrCreateParkingPermitStatus422
       >,
@@ -82,6 +85,7 @@ export function useHrCreateParkingPermit<TContext>(
     HrCreateParkingPermitStatus201,
     ResponseErrorConfig<
       | HrCreateParkingPermitStatus400
+      | HrCreateParkingPermitStatus401
       | HrCreateParkingPermitStatus403
       | HrCreateParkingPermitStatus422
     >,
@@ -93,6 +97,7 @@ export function useHrCreateParkingPermit<TContext>(
     HrCreateParkingPermitStatus201,
     ResponseErrorConfig<
       | HrCreateParkingPermitStatus400
+      | HrCreateParkingPermitStatus401
       | HrCreateParkingPermitStatus403
       | HrCreateParkingPermitStatus422
     >,
@@ -109,6 +114,7 @@ export function useHrCreateParkingPermit<TContext>(
     HrCreateParkingPermitStatus201,
     ResponseErrorConfig<
       | HrCreateParkingPermitStatus400
+      | HrCreateParkingPermitStatus401
       | HrCreateParkingPermitStatus403
       | HrCreateParkingPermitStatus422
     >,

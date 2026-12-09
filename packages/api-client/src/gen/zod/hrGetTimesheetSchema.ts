@@ -12,6 +12,10 @@ export const hrGetTimesheetPathTimesheetIdSchema = z.uuid();
 
 export const hrGetTimesheetStatus200Schema = timesheetDetailsSchema;
 
+export const hrGetTimesheetStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetTimesheetStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +32,7 @@ export const hrGetTimesheetStatus422Schema =
 export const hrGetTimesheetResponseSchema = hrGetTimesheetStatus200Schema;
 
 export const hrGetTimesheetErrorSchema = z.union([
+  hrGetTimesheetStatus401Schema,
   hrGetTimesheetStatus403Schema,
   hrGetTimesheetStatus404Schema,
   hrGetTimesheetStatus422Schema,

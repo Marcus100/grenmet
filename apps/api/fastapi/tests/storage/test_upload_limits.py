@@ -172,7 +172,7 @@ async def test_weather_image_links_are_counted_per_account(
 ) -> None:
     """The limit is generous (600 a minute), so the store is asked which keys it
     counted and then made to refuse, instead of sending 600 requests."""
-    from src.storage import router as image_router
+    from src.wxwatch import image_router
 
     assert _per_minute(image_router.IMAGE_LINK_LIMIT) == 600
     monkeypatch.setattr(

@@ -13,7 +13,7 @@ Trust rules:
 - Every fetch goes through the outbound guard: https only, no credentials, every
   resolved address public (``src.webhooks_out.ssrf``), connection pinned to the
   checked address, redirects refused, a total deadline that includes DNS, and a
-  size cap (``src.cap.safe_fetch``). Each feed read uses its own HTTP client, so no
+  size cap (``src.webhooks_out.pinned_fetch``). Each feed read uses its own HTTP client, so no
   connection is ever shared between two feeds. No database transaction is open
   during a read.
 - A failed or incomplete read keeps the last known busy periods and records a short
@@ -42,11 +42,10 @@ from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap.exceptions import CapImportError
-from src.cap.safe_fetch import fetch_pinned
 from src.utils.datetime import utc_now
 from src.utils.timezones import zone
 from src.webhooks_out import ssrf
+from src.webhooks_out.pinned_fetch import PinnedFetchError, fetch_pinned
 
 from . import ics_reader
 from .exceptions import (
@@ -367,8 +366,8 @@ async def _fetch_body(url: str, client: httpx.AsyncClient) -> bytes:
                     max_bytes=MAX_FEED_BYTES,
                     total_timeout=FETCH_DEADLINE_SECONDS,
                 )
-            except CapImportError:
-                # The guard's message can name the URL's parts: never pass it on.
+            except PinnedFetchError:
+                # Never pass the refusal on: the caller sees only a fixed code.
                 raise FeedFetchError(ERROR_FETCH_FAILED) from None
             return fetched.body
     except TimeoutError:

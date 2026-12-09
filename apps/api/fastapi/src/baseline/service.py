@@ -3,66 +3,48 @@ import uuid
 from sqlalchemy import delete, false, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
+from src.audit.models import SetupAudit
 from src.auth import assignments as auth_assignments
 from src.auth import service as auth_service
 from src.auth.exceptions import LastSuperuserError
-from src.auth.models import Permission, Role, User, UserImage, UserRoleAssignment
+from src.auth.models import Role, User, UserImage, UserRoleAssignment
 from src.auth.models import Session as LoginSession
-from src.auth.permissions import ORGANISATION_BOUND_KEYS
-from src.baseline.models import ApprovalPolicy, BaselineAudit, StaffCredential
+from src.auth.organisation_scope import department_for
+from src.baseline import employment_status
+from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import (
-    BalanceInput,
     GradeInput,
     PolicyInput,
-    RoleConfiguration,
-    RolePermissionsInput,
     StaffCard,
     StaffInput,
     StaffSetup,
 )
+from src.baseline.staff_validation import validate_service_facts, validate_supervisor
 from src.exceptions import AppException
-from src.hr import employment_status as hr_employment_status
-from src.hr.leave import ledger
-from src.hr.leave.models import UNTRACKED_LEAVE_TYPES
-from src.hr.organisations import (
-    department_for,
-    validate_service_facts,
-    validate_supervisor,
-)
 from src.staff.models import (
     Department,
     EmploymentRecord,
     EmploymentStatus,
     Grade,
     Organisation,
+    StaffCredential,
 )
+from src.staff.service import employment_complete, employment_for
 from src.utils.datetime import utc_now
-
-
-def employment_complete(employment: EmploymentRecord | None) -> bool:
-    return bool(
-        employment
-        and employment.status == EmploymentStatus.ACTIVE
-        and employment.employee_number
-        and employment.employment_type
-        and employment.start_date
-    )
-
-
-def require_admin(user: User) -> None:
-    if not user.is_superuser:
-        raise AppException("Administrator access required", 403)
-
 
 HR_SETUP_KEY = "hr.setup.manage"
 
 
 async def setup_organisation_ids(session: AsyncSession, actor: User) -> set[str]:
-    """Organisations where ``actor`` holds ``hr.setup.manage`` through a live assignment."""
+    """Organisations where ``actor`` holds ``hr.setup.manage`` organisation-wide.
+
+    HR setup acts on anyone in the organisation, so only an ``ALL`` scope assignment
+    counts; a department or self grant never reaches these routes.
+    """
     from src.auth.access import effective_roles
+    from src.auth.models import RoleAssignmentScope
     from src.auth.policy import _active_assignments
 
     held = {
@@ -75,7 +57,7 @@ async def setup_organisation_ids(session: AsyncSession, actor: User) -> set[str]
     return {
         grant.organisation_id
         for grant in await _active_assignments(session=session, user_id=actor.id)
-        if grant.role_id in held
+        if grant.role_id in held and grant.scope == RoleAssignmentScope.ALL
     }
 
 
@@ -100,7 +82,7 @@ async def require_setup_organisation(
         raise AppException("Organisation not found", 404)
 
 
-async def _staff_organisation_id(
+async def staff_organisation_id(
     session: AsyncSession, user_id: uuid.UUID
 ) -> str | None:
     """The organisation a staff member belongs to: employment first, then credential."""
@@ -120,20 +102,6 @@ async def _policy_organisation_id(session: AsyncSession, key: str) -> str | None
         return None
     department = await session.get(Department, key.split(":")[1])
     return department.organisation_id if department else None
-
-
-async def employment_for(
-    session: AsyncSession, user_id: uuid.UUID
-) -> EmploymentRecord | None:
-    return (
-        (
-            await session.execute(
-                select(EmploymentRecord).where(EmploymentRecord.user_id == user_id)
-            )
-        )
-        .scalars()
-        .first()
-    )
 
 
 async def card_for(session: AsyncSession, user: User) -> StaffCard:
@@ -328,14 +296,16 @@ async def save_staff(
     if not grade or not grade.is_active or grade.department_id != body.department_id:
         raise AppException("Choose an active grade in this department", 400)
     department = await department_for(session, body.department_id)
-    staff_organisation_id = await _staff_organisation_id(session, user_id)
-    if not actor.is_superuser and (staff_organisation_id is None or user.is_superuser):
+    subject_organisation_id = await staff_organisation_id(session, user_id)
+    if not actor.is_superuser and (
+        subject_organisation_id is None or user.is_superuser
+    ):
         # An account with no organisation yet is only listed to platform
         # administrators (the unassigned list is superuser only), so claiming it
         # for an organisation stays theirs too; so does any superuser account.
         raise AppException("Administrator access required", 403)
     await require_setup_organisation(
-        session, actor, department.organisation_id, staff_organisation_id
+        session, actor, department.organisation_id, subject_organisation_id
     )
     if (
         body.organisation_id is not None
@@ -431,7 +401,7 @@ async def save_staff(
             setattr(employment, field, getattr(body, field))
     session.add(employment)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=actor.id,
             subject_id=user_id,
             action="staff.setup",
@@ -468,7 +438,7 @@ async def save_grade(
         grade.updated_at = utc_now()
     session.add(grade)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=actor.id,
             action="grade.update",
             details={"id": grade_id, **body.model_dump()},
@@ -483,42 +453,6 @@ async def save_grade(
         ) from exc
     await session.refresh(grade)
     return grade
-
-
-async def set_balance(
-    session: AsyncSession, actor: User, user_id: uuid.UUID, body: BalanceInput
-) -> None:
-    await require_setup_organisation(
-        session, actor, await _staff_organisation_id(session, user_id)
-    )
-    user = (
-        (
-            await session.execute(
-                select(User).where(User.id == user_id).with_for_update()
-            )
-        )
-        .scalars()
-        .first()
-    )
-    if not user or not await employment_for(session, user_id):
-        raise AppException("Complete employment setup first", 400)
-    await ledger.set_to(
-        session,
-        user_id=user_id,
-        leave_type=body.leave_type.value,
-        target=body.balance,
-        reason=body.reason,
-        actor_id=actor.id,
-    )
-    session.add(
-        BaselineAudit(
-            actor_id=actor.id,
-            subject_id=user_id,
-            action="leave.balance",
-            details=body.model_dump(mode="json"),
-        )
-    )
-    await session.commit()
 
 
 # Shown on the HR route instead of the auth route's last-superuser text (#1491): an HR
@@ -536,7 +470,7 @@ async def offboard(
     if not user or not credential:
         raise AppException("Staff credential not found", 404)
     await require_setup_organisation(
-        session, actor, await _staff_organisation_id(session, user_id)
+        session, actor, await staff_organisation_id(session, user_id)
     )
     from src.auth import superuser_invitation
 
@@ -560,7 +494,7 @@ async def offboard(
     if employment:
         # Ends the person's roles in that organisation with audit entries, the
         # same as the HR route and the daily job (#797). The rows are deleted below.
-        await hr_employment_status.set_employment_status(
+        await employment_status.set_employment_status(
             session=session,
             employment=employment,
             status=EmploymentStatus.TERMINATED,
@@ -577,7 +511,7 @@ async def offboard(
     session.add(user)
     session.add(credential)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=actor.id,
             subject_id=user_id,
             action="staff.offboard",
@@ -585,70 +519,6 @@ async def offboard(
         )
     )
     await session.commit()
-
-
-async def require_ready(
-    session: AsyncSession,
-    user_id: uuid.UUID,
-    department_id: str,
-    *,
-    own_prior_department: bool = False,
-) -> None:
-    """Refuse unless the employee is set up and active in ``department_id``.
-
-    ``own_prior_department`` is only for an employee acting on their own record of
-    attendance rostered under a department they were transferred out of: the
-    department may then differ from the employment one if both belong to the same
-    organisation, and the grade check follows the current employment department.
-    Callers only: with this flag ``department_id`` MUST come from a roster-backed
-    attendance record or its workflow, never from client input.
-    """
-    credential = await session.get(StaffCredential, user_id)
-    if credential is None:
-        raise AppException("Complete staff onboarding before using HR workflows", 409)
-    employment = await employment_for(session, user_id)
-    expected_department = department_id
-    if (
-        own_prior_department
-        and employment is not None
-        and employment.department_id != department_id
-    ):
-        prior = await session.get(Department, department_id)
-        if prior is not None and prior.organisation_id == employment.organisation_id:
-            expected_department = employment.department_id
-    grade = (
-        await session.get(Grade, employment.grade_id)
-        if employment and employment.grade_id
-        else None
-    )
-    if (
-        grade is None
-        or not grade.is_active
-        or grade.department_id != expected_department
-        or credential.revoked_at
-        or not employment
-        or not employment_complete(employment)
-        or employment.status != EmploymentStatus.ACTIVE
-        or employment.department_id != expected_department
-    ):
-        raise AppException(
-            "Complete active employment setup in this department before using HR workflows",
-            409,
-        )
-
-
-async def require_leave_ready(
-    session: AsyncSession, user_id: uuid.UUID, department_id: str, leave_type: str
-) -> None:
-    await require_ready(session, user_id, department_id)
-    if leave_type in {item.value for item in UNTRACKED_LEAVE_TYPES}:
-        return
-    if await session.get(StaffCredential, user_id) and not await ledger.has_entry(
-        session, user_id, leave_type
-    ):
-        raise AppException(
-            "Verify the opening balance for this leave type before submission", 409
-        )
 
 
 async def read_setup_grades(
@@ -732,7 +602,7 @@ async def update_setup_policy(
         setattr(policy, field, value)
     session.add(policy)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=current_user.id,
             action="approval.policy",
             details={"key": key, **body.model_dump()},
@@ -741,70 +611,6 @@ async def update_setup_policy(
     await session.commit()
     await session.refresh(policy)
     return policy
-
-
-async def read_role_configuration(
-    *, session: AsyncSession, current_user: User
-) -> list[RoleConfiguration]:
-    require_admin(current_user)
-    roles = (
-        (await session.execute(select(Role).options(selectinload(Role.permissions))))
-        .scalars()
-        .all()
-    )
-    return [
-        RoleConfiguration(
-            id=role.id,
-            name=role.name,
-            permission_keys=[p.key for p in role.permissions if p.key],
-        )
-        for role in roles
-    ]
-
-
-async def update_role_configuration(
-    *,
-    session: AsyncSession,
-    current_user: User,
-    role_id: uuid.UUID,
-    body: RolePermissionsInput,
-) -> RoleConfiguration:
-    from src.exceptions import AppException
-
-    role = (
-        (
-            await session.execute(
-                select(Role)
-                .where(Role.id == role_id)
-                .options(selectinload(Role.permissions))
-                .with_for_update()
-            )
-        )
-        .scalars()
-        .first()
-    )
-    if not role:
-        raise AppException("Role not found", 404)
-    held = {p.key for p in role.permissions}
-    if (set(body.permission_keys) - held) & ORGANISATION_BOUND_KEYS:
-        raise AppException("Organisation permissions cannot be granted to a role", 400)
-    permissions = (await session.execute(select(Permission))).scalars().all()
-    selected = [p for p in permissions if p.key in body.permission_keys]
-    if {p.key for p in selected} != set(body.permission_keys):
-        raise AppException("Unknown permission key", 400)
-    role.permissions = selected
-    session.add(role)
-    session.add(
-        BaselineAudit(
-            actor_id=current_user.id,
-            action="role.permissions",
-            details={"role_id": str(role_id), **body.model_dump()},
-        )
-    )
-    await session.commit()
-    return RoleConfiguration(
-        id=role.id, name=role.name, permission_keys=body.permission_keys
-    )
 
 
 def identity_ready_for_approval(user: User) -> bool:
@@ -829,7 +635,7 @@ async def approve_registration(
     if user is None:
         raise AppException("User not found", 404)
     await require_setup_organisation(
-        session, actor, await _staff_organisation_id(session, user_id)
+        session, actor, await staff_organisation_id(session, user_id)
     )
     if not user.registration_pending:
         raise AppException("This registration has already been resolved", 409)
@@ -904,7 +710,7 @@ async def approve_registration(
     user.registration_pending = False
     session.add(user)
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=actor.id,
             subject_id=user_id,
             action="registration.approved",

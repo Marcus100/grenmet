@@ -15,6 +15,7 @@ import { organisationsMyTeamCapabilities } from "../clients/organisationsMyTeamC
 import type {
   OrganisationsMyTeamCapabilitiesOptions,
   OrganisationsMyTeamCapabilitiesStatus200,
+  OrganisationsMyTeamCapabilitiesStatus400,
   OrganisationsMyTeamCapabilitiesStatus401,
   OrganisationsMyTeamCapabilitiesStatus403,
   OrganisationsMyTeamCapabilitiesStatus404,
@@ -38,6 +39,7 @@ export function organisationsMyTeamCapabilitiesQueryOptions(
   return queryOptions<
     OrganisationsMyTeamCapabilitiesStatus200,
     ResponseErrorConfig<
+      | OrganisationsMyTeamCapabilitiesStatus400
       | OrganisationsMyTeamCapabilitiesStatus401
       | OrganisationsMyTeamCapabilitiesStatus403
       | OrganisationsMyTeamCapabilitiesStatus404
@@ -80,6 +82,7 @@ export function useOrganisationsMyTeamCapabilities<
       QueryObserverOptions<
         OrganisationsMyTeamCapabilitiesStatus200,
         ResponseErrorConfig<
+          | OrganisationsMyTeamCapabilitiesStatus400
           | OrganisationsMyTeamCapabilitiesStatus401
           | OrganisationsMyTeamCapabilitiesStatus403
           | OrganisationsMyTeamCapabilitiesStatus404
@@ -113,6 +116,7 @@ export function useOrganisationsMyTeamCapabilities<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | OrganisationsMyTeamCapabilitiesStatus400
       | OrganisationsMyTeamCapabilitiesStatus401
       | OrganisationsMyTeamCapabilitiesStatus403
       | OrganisationsMyTeamCapabilitiesStatus404

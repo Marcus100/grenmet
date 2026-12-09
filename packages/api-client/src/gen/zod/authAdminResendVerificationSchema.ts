@@ -14,6 +14,9 @@ export const authAdminResendVerificationPathUserIdSchema = z.uuid();
 export const authAdminResendVerificationStatus200Schema =
   verificationResendSchema;
 
+export const authAdminResendVerificationStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const authAdminResendVerificationStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -32,6 +35,7 @@ export const authAdminResendVerificationResponseSchema =
   authAdminResendVerificationStatus200Schema;
 
 export const authAdminResendVerificationErrorSchema = z.union([
+  authAdminResendVerificationStatus401Schema,
   authAdminResendVerificationStatus403Schema,
   authAdminResendVerificationStatus404Schema,
   authAdminResendVerificationStatus409Schema,

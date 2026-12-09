@@ -17,6 +17,12 @@ export type HrGetDepartmentRuleSetStatus200 = RosterRuleSetPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetDepartmentRuleSetStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetDepartmentRuleSetStatus403 = ApiError;
 
 /**
@@ -34,6 +40,7 @@ export type HrGetDepartmentRuleSetOptions = {
 
 export type HrGetDepartmentRuleSetResponses = {
   "200": HrGetDepartmentRuleSetStatus200;
+  "401": HrGetDepartmentRuleSetStatus401;
   "403": HrGetDepartmentRuleSetStatus403;
   "422": HrGetDepartmentRuleSetStatus422;
 };

@@ -6,7 +6,7 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="eregister",
@@ -26,4 +26,22 @@ DOMAIN = Domain(
             "Accept, reject or reopen a register observation and change station settings (QC; reviewing another observer's record is optional)",
         ),
     ),
+    # Its feed in the staff freshness report (monitoring imports no eRegister code).
+    registrations=("src.eregister.monitoring_feed",),
+    # Imported at worker startup so a broken publisher stops the worker early.
+    worker_modules=("src.eregister.publisher",),
+    jobs=(
+        # Observations queued for wis2box (retries live on the row).
+        WorkerJob(
+            "src.eregister.jobs:send_wis2_publications", cron={"second": {20, 50}}
+        ),
+        # Advisory METAR cross-check against the Aviation Weather Center (#2424), at
+        # :07 and :37 so it sees each hour's report once AWC has posted it.
+        WorkerJob(
+            "src.eregister.jobs:crosscheck_awc_metars",
+            cron={"minute": {7, 37}, "timeout": 60},
+        ),
+    ),
+    # Time-based GMS notifications, every five minutes (run_gms_notification_sweeps).
+    notification_sweeps=("src.eregister.gms_sweeps:run",),
 )

@@ -23,6 +23,12 @@ export type RewardsListMyLeaderboardOptInsStatus401 = ApiError;
 export type RewardsListMyLeaderboardOptInsStatus403 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type RewardsListMyLeaderboardOptInsStatus404 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -39,6 +45,7 @@ export type RewardsListMyLeaderboardOptInsResponses = {
   "200": RewardsListMyLeaderboardOptInsStatus200;
   "401": RewardsListMyLeaderboardOptInsStatus401;
   "403": RewardsListMyLeaderboardOptInsStatus403;
+  "404": RewardsListMyLeaderboardOptInsStatus404;
   "422": RewardsListMyLeaderboardOptInsStatus422;
 };
 

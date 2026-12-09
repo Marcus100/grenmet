@@ -19,6 +19,14 @@ from starlette.requests import Request
 
 from src.auth import apps, breached_passwords, modern_service, service, step_up
 from src.auth.account_security import record_factor_failure, verify_factor
+from src.auth.audit_events import (
+    PASSWORD_RESET,
+    PASSWORD_SIGN_IN,
+    SESSION_REVOKED,
+    SESSIONS_REVOKED_ALL,
+    record_auth_event,
+    record_failed_sign_in,
+)
 from src.auth.config import auth_settings
 from src.auth.console_keys import console_keys_of
 from src.auth.constants import (
@@ -50,6 +58,8 @@ from src.auth.modern_models import AuthChallenge
 from src.auth.modern_schemas import EmailRequest
 from src.auth.schemas import (
     NewPassword,
+    PasswordResetSignIn,
+    PasswordResetSignInResponse,
     SessionAccessTokenResponse,
     SessionLoginRequest,
     SessionLoginResponse,
@@ -61,9 +71,10 @@ from src.auth.schemas import (
     StepUpRequest,
     UserPublic,
 )
+from src.auth.session_policy import is_background_request
+from src.auth.utils import generate_password_reset_token
 from src.dependencies import CurrentUser, SessionDep, TokenDep
 from src.email import (
-    generate_password_reset_token,
     generate_reset_password_email,
     run_send,
     send_email,
@@ -178,7 +189,10 @@ async def login_access_token(
         session=session, email=form_data.username, password=form_data.password
     )
     if not user:
-        await record_sign_in_failure(form_data.username, address)
+        locked = await record_sign_in_failure(form_data.username, address)
+        await record_failed_sign_in(
+            session, form_data.username, method="password", locked=locked
+        )
         raise AppException(ERROR_INCORRECT_CREDENTIALS, 400)
     elif not user.is_active:
         raise AppException(ERROR_INACTIVE_USER, 400)
@@ -205,6 +219,14 @@ async def login_access_token(
         ip_address=ip_address,
         expires_delta=access_token_expires,
         enforce_approval=False,
+    )
+    await record_auth_event(
+        session,
+        user,
+        PASSWORD_SIGN_IN,
+        method="password",
+        session_id=db_session.id,
+        commit=True,
     )
     access_token, _expires_at = service.issue_access_token_for_user(
         user=user, expires_delta=access_token_expires, db_session=db_session
@@ -246,7 +268,10 @@ async def login_session(
         password=body.password,
     )
     if not user:
-        await record_sign_in_failure(body.email, address)
+        locked = await record_sign_in_failure(body.email, address)
+        await record_failed_sign_in(
+            session, body.email, method="password", locked=locked
+        )
         raise AppException(ERROR_INCORRECT_CREDENTIALS, 400)
     if not user.is_active:
         raise AppException(ERROR_INACTIVE_USER, 400)
@@ -279,6 +304,14 @@ async def login_session(
         enforce_approval=False,
         mfa_verified_at=utc_now() if user.totp_enabled else None,
     )
+    await record_auth_event(
+        session,
+        user,
+        PASSWORD_SIGN_IN,
+        method="password",
+        session_id=db_session.id,
+        commit=True,
+    )
     if new_device:
         schedule_new_sign_in_alert(
             email_to=user.email,
@@ -306,7 +339,7 @@ async def login_session(
     response_model=SessionAccessTokenResponse,
     status_code=status.HTTP_200_OK,
     summary="Exchange a session secret for a short-lived access token",
-    description="Validate a persisted session and mint a fresh access token for server-side API calls.",
+    description="Validate a persisted session and mint a fresh access token for server-side API calls. A session past its absolute lifetime or idle timeout is refused with 401.",
 )
 async def exchange_session_for_access_token(
     request: Request,
@@ -320,6 +353,7 @@ async def exchange_session_for_access_token(
         session_secret=body.session_token,
         user_agent=user_agent,
         ip_address=ip_address,
+        background=is_background_request(request),
     )
     if not exchange:
         raise AuthenticationError(
@@ -380,7 +414,11 @@ async def step_up_session(
     response_model=SessionLoginResponse,
     status_code=status.HTTP_200_OK,
     summary="Rotate a persisted session",
-    description="Rotate a valid session secret and mint a fresh short-lived access token.",
+    description=(
+        "Rotate a valid session secret and mint a fresh short-lived access token. "
+        "A session past its absolute lifetime or idle timeout is revoked and refused "
+        "with 401."
+    ),
 )
 async def refresh_session(
     request: Request,
@@ -406,6 +444,10 @@ async def refresh_session(
         )
 
     user = await service.get_user_by_id(session=session, user_id=db_session.user_id)
+    # #2915: past its absolute lifetime or idle timeout, the session is revoked and
+    # refused with a stable code the web apps turn into "sign in again".
+    if db_session.revoked_at is None:
+        await service.end_session_past_lifetime(session=session, db_session=db_session)
     # ADR-0061: a session its app now refuses (cap passed, or authenticator gone) is
     # revoked here, so the access-token exchange cannot keep minting from it.
     if await service.end_refused_session(
@@ -487,7 +529,19 @@ async def logout_session(session: SessionDep, body: SessionTokenRequest) -> Mess
         session=session, session_secret=body.session_token
     )
     if db_session:
+        was_live = db_session.revoked_at is None
         await service.revoke_session(session=session, db_session=db_session)
+        user = await service.get_user_by_id(session=session, user_id=db_session.user_id)
+        if was_live and user is not None:
+            await record_auth_event(
+                session,
+                user,
+                SESSION_REVOKED,
+                method="logout",
+                app=db_session.app_name,
+                session_id=db_session.id,
+                commit=True,
+            )
     return Message(message=SUCCESS_LOGGED_OUT)
 
 
@@ -509,7 +563,19 @@ async def logout_all_sessions(
         raise AuthenticationError(
             ERROR_INVALID_SESSION, headers={"WWW-Authenticate": "Bearer"}
         )
-    await service.revoke_user_sessions(session=session, user_id=db_session.user_id)
+    user = await service.get_user_by_id(session=session, user_id=db_session.user_id)
+    revoked = await service.revoke_user_sessions(
+        session=session, user_id=db_session.user_id
+    )
+    if user is not None and revoked:
+        await record_auth_event(
+            session,
+            user,
+            SESSIONS_REVOKED_ALL,
+            method="logout",
+            session_id=db_session.id,
+            commit=True,
+        )
     return Message(message=SUCCESS_LOGGED_OUT_ALL)
 
 
@@ -641,9 +707,95 @@ async def reset_password(
     if not user or not user.is_active or user.email != challenge.data.get("email"):
         raise AppException(ERROR_INVALID_TOKEN, 400)
     await service.set_password(
-        session=session, user=user, new_password=body.new_password
+        session=session,
+        user=user,
+        new_password=body.new_password,
+        audit_action=PASSWORD_RESET,
     )
     return Message(message=SUCCESS_PASSWORD_UPDATED)
+
+
+@router.post(
+    "/password/reset/sign-in",
+    response_model=PasswordResetSignInResponse,
+    summary="Reset the password and sign in",
+    description=(
+        "Same link and password rules as /auth/password/reset, then opens a "
+        "session so the person is signed in. Every other session ends. An account "
+        "with two-step verification must send totp_code: without a right one "
+        "nothing changes and the link stays usable (400, 'Two-factor "
+        "authentication code required or invalid'). An account still waiting to "
+        "set a password gets session null."
+    ),
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "Link expired or used, password refused, or "
+            "authenticator code missing or wrong",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Rate limit exceeded",
+        },
+    },
+)
+@limiter.limit("5/minute")
+async def reset_password_and_sign_in(
+    request: Request, session: SessionDep, body: PasswordResetSignIn
+) -> PasswordResetSignInResponse:
+    """Reset the password with the emailed link and open a session (#3085)."""
+    # A made-up or spent link, or a refused password, changes nothing and keeps the link.
+    peeked = await modern_service.peek(session, body.token, "password-reset")
+    await breached_passwords.refuse_if_breached(body.new_password)
+    user = await session.get(User, peeked.user_id)
+    if not user or not user.is_active or user.email != peeked.data.get("email"):
+        raise AppException(ERROR_INVALID_TOKEN, 400)
+    # The authenticator comes first: whoever holds the mailbox must still pass it
+    # before a session opens, and a wrong code leaves the password and link alone.
+    if user.totp_enabled and not user.password_setup_pending:
+        if await factor_lockout.is_locked(str(user.id)):
+            raise AccountLockedError()
+        if not await verify_factor(session, user, body.totp_code or ""):
+            if body.totp_code:
+                await record_factor_failure(session, user)
+            raise AppException(
+                "Two-factor authentication code required or invalid", 400
+            )
+        await factor_lockout.reset(str(user.id))
+    await modern_service.consume(session, body.token, "password-reset")
+    # Ends every session, the other devices included. The new one is opened after.
+    await service.set_password(
+        session=session, user=user, new_password=body.new_password
+    )
+    if user.password_setup_pending:
+        return PasswordResetSignInResponse(message=SUCCESS_PASSWORD_UPDATED)
+
+    user_agent, ip_address = _request_metadata(request)
+    db_session, session_token = await service.create_session(
+        session=session,
+        user=user,
+        client_type=body.client_type,
+        app_name=None if apps.is_registered(body.app_name) else body.app_name,
+        user_agent=user_agent,
+        ip_address=ip_address,
+        enforce_approval=False,
+        mfa_verified_at=utc_now() if user.totp_enabled else None,
+    )
+    access_token, access_token_expires_at = service.issue_access_token_for_user(
+        user=user,
+        expires_delta=service.get_session_access_token_expires_delta(),
+        db_session=db_session,
+    )
+    return PasswordResetSignInResponse(
+        message=SUCCESS_PASSWORD_UPDATED,
+        session=_session_auth_response(
+            access_token=access_token,
+            access_token_expires_at=access_token_expires_at,
+            session_token=session_token,
+            db_session=db_session,
+            user=user,
+        ),
+    )
 
 
 @router.post(

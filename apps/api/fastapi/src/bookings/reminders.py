@@ -24,7 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from src import email_layout as layout
-from src import rls, rls_audit
+from src import rls
+from src.audit import rls_bypass
 from src.config import settings
 from src.contacts.models import Contact
 from src.notifications import outbox_handlers
@@ -86,7 +87,7 @@ async def enqueue_due_reminders(
             session, now=now, organisation_id=organisation_id
         )
     # One record per job, not per call into the sweep.
-    await rls_audit.record_bypass(
+    await rls_bypass.record_bypass(
         session, rls.BypassReason.WORKER, job="booking_reminders"
     )
     return queued
@@ -202,7 +203,7 @@ async def enqueue_due_rebook_reminders(
             session, now=now, organisation_id=organisation_id
         )
     # One record per job, not per call into the sweep.
-    await rls_audit.record_bypass(
+    await rls_bypass.record_bypass(
         session, rls.BypassReason.WORKER, job="booking_rebook_reminders"
     )
     return queued

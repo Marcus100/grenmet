@@ -15,6 +15,8 @@ import type {
   AuthUpdatePasswordMeOptions,
   AuthUpdatePasswordMeStatus200,
   AuthUpdatePasswordMeStatus400,
+  AuthUpdatePasswordMeStatus401,
+  AuthUpdatePasswordMeStatus403,
   AuthUpdatePasswordMeStatus422,
   AuthUpdatePasswordMeStatus429,
 } from "../models/AuthUpdatePasswordMe.js";
@@ -32,6 +34,8 @@ export function authUpdatePasswordMeMutationOptions<TContext = unknown>(
     AuthUpdatePasswordMeStatus200,
     ResponseErrorConfig<
       | AuthUpdatePasswordMeStatus400
+      | AuthUpdatePasswordMeStatus401
+      | AuthUpdatePasswordMeStatus403
       | AuthUpdatePasswordMeStatus422
       | AuthUpdatePasswordMeStatus429
     >,
@@ -60,6 +64,8 @@ export function useAuthUpdatePasswordMe<TContext>(
       AuthUpdatePasswordMeStatus200,
       ResponseErrorConfig<
         | AuthUpdatePasswordMeStatus400
+        | AuthUpdatePasswordMeStatus401
+        | AuthUpdatePasswordMeStatus403
         | AuthUpdatePasswordMeStatus422
         | AuthUpdatePasswordMeStatus429
       >,
@@ -82,6 +88,8 @@ export function useAuthUpdatePasswordMe<TContext>(
     AuthUpdatePasswordMeStatus200,
     ResponseErrorConfig<
       | AuthUpdatePasswordMeStatus400
+      | AuthUpdatePasswordMeStatus401
+      | AuthUpdatePasswordMeStatus403
       | AuthUpdatePasswordMeStatus422
       | AuthUpdatePasswordMeStatus429
     >,
@@ -93,6 +101,8 @@ export function useAuthUpdatePasswordMe<TContext>(
     AuthUpdatePasswordMeStatus200,
     ResponseErrorConfig<
       | AuthUpdatePasswordMeStatus400
+      | AuthUpdatePasswordMeStatus401
+      | AuthUpdatePasswordMeStatus403
       | AuthUpdatePasswordMeStatus422
       | AuthUpdatePasswordMeStatus429
     >,
@@ -109,6 +119,8 @@ export function useAuthUpdatePasswordMe<TContext>(
     AuthUpdatePasswordMeStatus200,
     ResponseErrorConfig<
       | AuthUpdatePasswordMeStatus400
+      | AuthUpdatePasswordMeStatus401
+      | AuthUpdatePasswordMeStatus403
       | AuthUpdatePasswordMeStatus422
       | AuthUpdatePasswordMeStatus429
     >,

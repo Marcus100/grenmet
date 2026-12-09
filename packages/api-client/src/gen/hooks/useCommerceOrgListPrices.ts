@@ -15,6 +15,7 @@ import { commerceOrgListPrices } from "../clients/commerceOrgListPrices.js";
 import type {
   CommerceOrgListPricesOptions,
   CommerceOrgListPricesStatus200,
+  CommerceOrgListPricesStatus400,
   CommerceOrgListPricesStatus401,
   CommerceOrgListPricesStatus403,
   CommerceOrgListPricesStatus404,
@@ -44,6 +45,7 @@ export function commerceOrgListPricesQueryOptions(
   return queryOptions<
     CommerceOrgListPricesStatus200,
     ResponseErrorConfig<
+      | CommerceOrgListPricesStatus400
       | CommerceOrgListPricesStatus401
       | CommerceOrgListPricesStatus403
       | CommerceOrgListPricesStatus404
@@ -96,6 +98,7 @@ export function useCommerceOrgListPrices<
       QueryObserverOptions<
         CommerceOrgListPricesStatus200,
         ResponseErrorConfig<
+          | CommerceOrgListPricesStatus400
           | CommerceOrgListPricesStatus401
           | CommerceOrgListPricesStatus403
           | CommerceOrgListPricesStatus404
@@ -131,6 +134,7 @@ export function useCommerceOrgListPrices<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | CommerceOrgListPricesStatus400
       | CommerceOrgListPricesStatus401
       | CommerceOrgListPricesStatus403
       | CommerceOrgListPricesStatus404

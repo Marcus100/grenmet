@@ -15,6 +15,7 @@ import { notificationsGetNotificationSettings } from "../clients/notificationsGe
 import type {
   NotificationsGetNotificationSettingsOptions,
   NotificationsGetNotificationSettingsStatus200,
+  NotificationsGetNotificationSettingsStatus401,
   NotificationsGetNotificationSettingsStatus403,
   NotificationsGetNotificationSettingsStatus422,
 } from "../models/NotificationsGetNotificationSettings.js";
@@ -41,6 +42,7 @@ export function notificationsGetNotificationSettingsQueryOptions(
   return queryOptions<
     NotificationsGetNotificationSettingsStatus200,
     ResponseErrorConfig<
+      | NotificationsGetNotificationSettingsStatus401
       | NotificationsGetNotificationSettingsStatus403
       | NotificationsGetNotificationSettingsStatus422
     >,
@@ -81,6 +83,7 @@ export function useNotificationsGetNotificationSettings<
       QueryObserverOptions<
         NotificationsGetNotificationSettingsStatus200,
         ResponseErrorConfig<
+          | NotificationsGetNotificationSettingsStatus401
           | NotificationsGetNotificationSettingsStatus403
           | NotificationsGetNotificationSettingsStatus422
         >,
@@ -116,6 +119,7 @@ export function useNotificationsGetNotificationSettings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | NotificationsGetNotificationSettingsStatus401
       | NotificationsGetNotificationSettingsStatus403
       | NotificationsGetNotificationSettingsStatus422
     >

@@ -2,7 +2,7 @@
 
 Tenancy is not invented here. The caller's organisation and department come from
 their HR employment record; approval and management authority come from role
-assignments through ``src.hr.organisations.permitted_departments``.
+assignments through ``src.auth.organisation_scope.permitted_departments``.
 """
 
 from dataclasses import dataclass
@@ -11,8 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.auth.organisation_scope import holds_organisation_wide, permitted_departments
 from src.auth.policy import has_permission
-from src.hr.organisations import permitted_departments
 from src.staff.models import Department, EmploymentRecord, EmploymentStatus
 
 from .exceptions import StoresPermissionError
@@ -60,9 +60,10 @@ async def organisation_departments(session: AsyncSession, ctx: Context) -> set[s
 
 async def has_organisation_wide_manage(session: AsyncSession, ctx: Context) -> bool:
     """Catalogue, locations and stock belong to the organisation: managing them
-    needs a ``stores.manage`` grant that covers every department."""
-    permitted = await scoped_departments(session, ctx, MANAGE)
-    return bool(permitted) and permitted >= await organisation_departments(session, ctx)
+    needs a ``stores.manage`` grant at organisation-wide (ALL) scope."""
+    return has_permission(
+        current_user=ctx.user, permission_key=MANAGE
+    ) and await holds_organisation_wide(session, ctx.user, ctx.organisation_id, MANAGE)
 
 
 async def require_organisation_wide_manage(session: AsyncSession, ctx: Context) -> None:

@@ -26,7 +26,6 @@ PRIVATE_HOSTS = ("api", "auth", "account", "admin", "gms", "cms", "adminer") + (
     "shop",
     "bus",
     "mail",
-    "status",
 )
 KEPT_FIELDS = ("id", "ref", "expression", "action", "action_parameters", "description", "enabled", "logging")
 

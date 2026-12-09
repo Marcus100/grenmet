@@ -15,6 +15,8 @@ DOMAIN = Domain(
         "src.incidents.record_links",
         "src.incidents.notifications",
     ),
+    # Columns holding a storage upload id; the upload sweep keeps what they name.
+    upload_references=("src.incidents.models:IncidentAttachment.file_id",),
     permissions=(
         # Incidents (ADR-0067). Organisation keys; owners and admins hold them all.
         # API key scopes (ADR-0029) every product has; no incidents route takes an API key yet.
@@ -22,41 +24,49 @@ DOMAIN = Domain(
             "incidents.read",
             "API key: read Barrels Incidents data",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.write",
             "API key: change Barrels Incidents data",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.incidents.read",
             "Incidents: read incidents, categories and checklists (not private notes)",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.incidents.write",
             "Incidents: report, edit and open incidents, record actions and notes, tick checklists",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.incidents.private",
             "Incidents: see and write private notes",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.incidents.manage",
             "Incidents: close and reopen incidents",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.settings.manage",
             "Incidents: set up categories, their managers and checklists",
             binding="organisation",
+            entitlement="incidents",
         ),
         PermissionDef(
             "incidents.team.manage",
             "Give organisation members incidents roles you hold yourself",
             binding="organisation",
+            entitlement="incidents",
         ),
     ),
 )

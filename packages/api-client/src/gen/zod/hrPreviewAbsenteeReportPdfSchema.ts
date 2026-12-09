@@ -19,6 +19,9 @@ export const hrPreviewAbsenteeReportPdfStatus200Schema = z.union([
 export const hrPreviewAbsenteeReportPdfStatus400Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
+export const hrPreviewAbsenteeReportPdfStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const hrPreviewAbsenteeReportPdfStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -29,6 +32,7 @@ export const hrPreviewAbsenteeReportPdfResponseSchema =
 
 export const hrPreviewAbsenteeReportPdfErrorSchema = z.union([
   hrPreviewAbsenteeReportPdfStatus400Schema,
+  hrPreviewAbsenteeReportPdfStatus401Schema,
   hrPreviewAbsenteeReportPdfStatus403Schema,
   hrPreviewAbsenteeReportPdfStatus422Schema,
 ]);

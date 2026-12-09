@@ -15,6 +15,7 @@ import { modelsGetCatalogue } from "../clients/modelsGetCatalogue.js";
 import type {
   ModelsGetCatalogueOptions,
   ModelsGetCatalogueStatus200,
+  ModelsGetCatalogueStatus400,
   ModelsGetCatalogueStatus401,
   ModelsGetCatalogueStatus403,
   ModelsGetCatalogueStatus422,
@@ -35,6 +36,7 @@ export function modelsGetCatalogueQueryOptions(
   return queryOptions<
     ModelsGetCatalogueStatus200,
     ResponseErrorConfig<
+      | ModelsGetCatalogueStatus400
       | ModelsGetCatalogueStatus401
       | ModelsGetCatalogueStatus403
       | ModelsGetCatalogueStatus422
@@ -76,6 +78,7 @@ export function useModelsGetCatalogue<
       QueryObserverOptions<
         ModelsGetCatalogueStatus200,
         ResponseErrorConfig<
+          | ModelsGetCatalogueStatus400
           | ModelsGetCatalogueStatus401
           | ModelsGetCatalogueStatus403
           | ModelsGetCatalogueStatus422
@@ -107,6 +110,7 @@ export function useModelsGetCatalogue<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | ModelsGetCatalogueStatus400
       | ModelsGetCatalogueStatus401
       | ModelsGetCatalogueStatus403
       | ModelsGetCatalogueStatus422

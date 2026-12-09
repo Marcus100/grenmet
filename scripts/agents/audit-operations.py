@@ -39,7 +39,10 @@ TRACKED_JOBS = {
 }
 OVERDUE_AFTER = "15 minutes"
 # Failed sends count only while recent: the status is final, so an old failure
-# would otherwise keep the source red for good (#2789, #2791).
+# would otherwise keep the source red for good (#2789, #2791). The window uses
+# created_at because the monitoring role may read only status, target,
+# next_retry_at and created_at (docs/operations/launch-monitoring-inputs.md); a
+# query naming any other column is refused and the source reads "unavailable".
 FAILED_WITHIN = "7 days"
 SECRET_EXPIRY_WINDOW_DAYS = 21
 COMMAND_TIMEOUT_SECONDS = 30
@@ -97,7 +100,7 @@ def environment_config(config: dict[str, Any], name: str) -> dict[str, Any]:
     return value
 
 
-def send_sql(target: str) -> str:
+def send_sql(target: str, *, skip_refusals: bool = True) -> str:
     if target not in {"email", "wis2"}:
         raise Unavailable("unsupported send target")
     return f"""BEGIN READ ONLY;
@@ -105,7 +108,8 @@ SET LOCAL statement_timeout = '3s';
 SELECT
   COUNT(*) FILTER (
     WHERE status = 'failed'
-      AND updated_at >= CURRENT_TIMESTAMP - INTERVAL '{FAILED_WITHIN}'
+      AND created_at >= CURRENT_TIMESTAMP - INTERVAL '{FAILED_WITHIN}'
+      {"AND NOT refused_by_policy" if skip_refusals else ""}
   )::bigint,
   COUNT(*) FILTER (
     WHERE status = 'queued'
@@ -127,21 +131,35 @@ def read_send_counts(
         raise Unavailable("database URL unavailable")
     env = os.environ.copy()
     env["PGDATABASE"] = database_url
-    result = runner(
-        [
-            "psql",
-            "--quiet",
-            "--no-psqlrc",
-            "--set",
-            "ON_ERROR_STOP=1",
-            "--no-align",
-            "--tuples-only",
-            "--field-separator=,",
-        ],
-        input_text=send_sql(target),
-        env=env,
-        timeout=COMMAND_TIMEOUT_SECONDS,
-    )
+
+    def query(skip_refusals: bool) -> subprocess.CompletedProcess[str]:
+        return runner(
+            [
+                "psql",
+                "--quiet",
+                "--no-psqlrc",
+                "--set",
+                "ON_ERROR_STOP=1",
+                "--no-align",
+                "--tuples-only",
+                "--field-separator=,",
+            ],
+            input_text=send_sql(target, skip_refusals=skip_refusals),
+            env=env,
+            timeout=COMMAND_TIMEOUT_SECONDS,
+        )
+
+    result = query(True)
+    # Migration eregsendpolicy20261208 grants refused_by_policy to the monitoring
+    # role; the hand GRANT in launch-monitoring-inputs.md is only the fallback (#3030).
+    # If the column is still refused, count every failed send, as before, rather
+    # than losing the whole source (the v1.23.0 break, #3029), and say so.
+    if result.returncode != 0 and "permission denied" in (result.stderr or "").lower():
+        sys.stderr.write(
+            "refused_by_policy not readable; counting all failed sends "
+            "(grant it to the monitoring role).\n"
+        )
+        result = query(False)
     return parse_send_counts(result)
 
 

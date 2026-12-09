@@ -21,16 +21,15 @@ from src.auth.models import (
     UserImage,
 )
 from src.auth.policy import can_act_on_user, require_permission
+from src.baseline.employment_status import set_employment_status
+from src.baseline.staff_validation import validate_service_facts, validate_supervisor
 from src.config import settings
-from src.hr.employment_status import set_employment_status
 from src.hr.leave import ledger
 from src.hr.organisations import (
     department_for,
     permitted_departments,
     require_organisation_permission,
     resolve_organisation,
-    validate_service_facts,
-    validate_supervisor,
 )
 from src.utils.datetime import utc_now
 from src.utils.phone import grenada_local_phone, normalise_phone
@@ -62,7 +61,6 @@ from .models import (
 from .schemas import (
     AddressPublic,
     ApprovalAuthorityPublic,
-    ApprovalAuthorityUpdate,
     DepartmentCreate,
     DepartmentPublic,
     DepartmentUpdate,
@@ -510,7 +508,7 @@ async def _build_profile_response(
         else None
     )
 
-    from src.baseline.service import employment_complete
+    from src.staff.service import employment_complete
 
     supervisor = (
         await session.get(User, employment_record.supervisor_id)
@@ -851,24 +849,12 @@ def _apply_employment_update(
     return employment
 
 
-def _apply_approval_update(
-    authority: ApprovalAuthority, updates: ApprovalAuthorityUpdate
-) -> ApprovalAuthority:
-    approval_data = updates.model_dump(exclude_unset=True)
-    if approval_data:
-        for key, value in approval_data.items():
-            setattr(authority, key, value)
-        authority.updated_at = utc_now()
-    return authority
-
-
 async def update_employment_for_user(
     *,
     session: AsyncSession,
     current_user: User,
     target_user_id: uuid.UUID,
     employment_update: EmploymentUpdate | None,
-    approval_update: ApprovalAuthorityUpdate | None,
 ) -> UserProfilePublic:
     stmt = (
         select(User)
@@ -1021,13 +1007,6 @@ async def update_employment_for_user(
                 organisation_id=employment.organisation_id,
                 organisation_wide=organisation_wide,
             )
-
-    if approval_update:
-        authority = await _get_or_create_approval_authority(
-            session=session, user_id=target_user_id
-        )
-        _apply_approval_update(authority, approval_update)
-        session.add(authority)
 
     await session.commit()
     await session.refresh(target_user)

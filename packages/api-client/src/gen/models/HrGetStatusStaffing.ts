@@ -30,6 +30,12 @@ export type HrGetStatusStaffingStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetStatusStaffingStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetStatusStaffingStatus403 = ApiError;
 
 /**
@@ -54,6 +60,7 @@ export type HrGetStatusStaffingOptions = {
 export type HrGetStatusStaffingResponses = {
   "200": HrGetStatusStaffingStatus200;
   "400": HrGetStatusStaffingStatus400;
+  "401": HrGetStatusStaffingStatus401;
   "403": HrGetStatusStaffingStatus403;
   "404": HrGetStatusStaffingStatus404;
   "422": HrGetStatusStaffingStatus422;

@@ -14,6 +14,8 @@ import { authRevokeSecuritySession } from "../clients/authRevokeSecuritySession.
 import type {
   AuthRevokeSecuritySessionOptions,
   AuthRevokeSecuritySessionStatus200,
+  AuthRevokeSecuritySessionStatus401,
+  AuthRevokeSecuritySessionStatus403,
   AuthRevokeSecuritySessionStatus404,
   AuthRevokeSecuritySessionStatus422,
 } from "../models/AuthRevokeSecuritySession.js";
@@ -30,7 +32,10 @@ export function authRevokeSecuritySessionMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthRevokeSecuritySessionStatus200,
     ResponseErrorConfig<
-      AuthRevokeSecuritySessionStatus404 | AuthRevokeSecuritySessionStatus422
+      | AuthRevokeSecuritySessionStatus401
+      | AuthRevokeSecuritySessionStatus403
+      | AuthRevokeSecuritySessionStatus404
+      | AuthRevokeSecuritySessionStatus422
     >,
     AuthRevokeSecuritySessionOptions,
     TContext
@@ -56,7 +61,10 @@ export function useAuthRevokeSecuritySession<TContext>(
     mutation?: UseMutationOptions<
       AuthRevokeSecuritySessionStatus200,
       ResponseErrorConfig<
-        AuthRevokeSecuritySessionStatus404 | AuthRevokeSecuritySessionStatus422
+        | AuthRevokeSecuritySessionStatus401
+        | AuthRevokeSecuritySessionStatus403
+        | AuthRevokeSecuritySessionStatus404
+        | AuthRevokeSecuritySessionStatus422
       >,
       AuthRevokeSecuritySessionOptions,
       TContext
@@ -76,7 +84,10 @@ export function useAuthRevokeSecuritySession<TContext>(
   ) as UseMutationOptions<
     AuthRevokeSecuritySessionStatus200,
     ResponseErrorConfig<
-      AuthRevokeSecuritySessionStatus404 | AuthRevokeSecuritySessionStatus422
+      | AuthRevokeSecuritySessionStatus401
+      | AuthRevokeSecuritySessionStatus403
+      | AuthRevokeSecuritySessionStatus404
+      | AuthRevokeSecuritySessionStatus422
     >,
     AuthRevokeSecuritySessionOptions,
     TContext
@@ -85,7 +96,10 @@ export function useAuthRevokeSecuritySession<TContext>(
   return useMutation<
     AuthRevokeSecuritySessionStatus200,
     ResponseErrorConfig<
-      AuthRevokeSecuritySessionStatus404 | AuthRevokeSecuritySessionStatus422
+      | AuthRevokeSecuritySessionStatus401
+      | AuthRevokeSecuritySessionStatus403
+      | AuthRevokeSecuritySessionStatus404
+      | AuthRevokeSecuritySessionStatus422
     >,
     AuthRevokeSecuritySessionOptions,
     TContext
@@ -99,7 +113,10 @@ export function useAuthRevokeSecuritySession<TContext>(
   ) as UseMutationResult<
     AuthRevokeSecuritySessionStatus200,
     ResponseErrorConfig<
-      AuthRevokeSecuritySessionStatus404 | AuthRevokeSecuritySessionStatus422
+      | AuthRevokeSecuritySessionStatus401
+      | AuthRevokeSecuritySessionStatus403
+      | AuthRevokeSecuritySessionStatus404
+      | AuthRevokeSecuritySessionStatus422
     >,
     AuthRevokeSecuritySessionOptions,
     TContext

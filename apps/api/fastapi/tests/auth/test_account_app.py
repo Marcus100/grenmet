@@ -153,30 +153,6 @@ async def test_new_person_reaches_account_without_a_join_prompt(
 
 
 @pytest.mark.asyncio
-async def test_other_self_service_apps_still_ask_to_join(
-    async_client,
-    db_async,
-    seeded,
-    monkeypatch,
-):
-    """Events keeps its Join prompt: the exception is for the account app only."""
-    _ = seeded
-    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", SecretStr(SECRET))
-    email = "eventsjoiner@example.com"
-    secret = await _account_session(db_async, email=email)
-
-    first = await _start(
-        async_client, secret, _state(), join=False, base="/api/v1/auth/apps/events"
-    )
-    assert first.status_code == 409
-    assert "Join" in first.text
-    user = await _user_by_email(db_async, email)
-    assert not await service.is_eligible_for_app(
-        session=db_async, user=user, app_key="events"
-    )
-
-
-@pytest.mark.asyncio
 async def test_staff_only_app_still_refuses_a_non_superuser(
     async_client,
     db_async,
@@ -377,7 +353,7 @@ async def test_ending_employment_keeps_the_account_app_and_ends_staff_roles(
     from src.auth.access import effective_roles
     from src.auth.eligibility import eligible_user_ids_for_app
     from src.auth.models import RoleAssignmentScope
-    from src.hr import employment_status
+    from src.baseline import employment_status
     from src.hr.models import EmploymentStatus
     from src.utils.timezones import local_today
     from tests.factories import (
@@ -543,7 +519,7 @@ async def test_department_scoped_account_member_survives_ended_employment(
 ):
     from src.auth.access import effective_roles
     from src.auth.policy import active_assignments_of
-    from src.hr import employment_status
+    from src.baseline import employment_status
     from src.hr.models import EmploymentStatus
 
     _ = seeded
@@ -598,3 +574,95 @@ async def test_deactivated_account_has_no_live_account_member_assignment(
     assert "account-member" not in {
         r.name for r in await effective_roles(db_async, user)
     }
+
+
+async def _redeem_events(async_client, started, state):
+    return await _redeem(
+        async_client,
+        started.json()["code"],
+        state,
+        base="/api/v1/auth/apps/events",
+        secret=SECRET,
+    )
+
+
+@pytest.mark.asyncio
+async def test_self_service_app_lets_everyone_straight_in(
+    async_client,
+    db_async,
+    seeded,
+    monkeypatch,
+):
+    """#3081: no Join page. Nothing is granted on the start; the app's redeem
+    (which needs the state only the app holds) joins and audits once."""
+    _ = seeded
+    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", SecretStr(SECRET))
+    email = "straightin@example.com"
+    secret = await _account_session(db_async, email=email)
+    user = await _user_by_email(db_async, email)
+    base = "/api/v1/auth/apps/events"
+    state = _state()
+
+    started = await _start(async_client, secret, state, join=False, base=base)
+    assert started.status_code == 200, started.text
+    # A link someone else wrote can start a handoff but joins nobody.
+    assert not await service.is_eligible_for_app(
+        session=db_async, user=user, app_key="events"
+    )
+    assert await _auto_grant_rows(db_async, user) == []
+
+    redeemed = await _redeem_events(async_client, started, state)
+    assert redeemed.status_code == 200, redeemed.text
+    assert redeemed.json()["session"]["app_name"] == "events"
+    await db_async.refresh(user)
+    assert await service.is_eligible_for_app(
+        session=db_async, user=user, app_key="events"
+    )
+    rows = await _auto_grant_rows(db_async, user)
+    assert len(rows) == 1
+    assert {c["field"]: c["new"] for c in rows[0].changes}["app"] == "events"
+
+
+@pytest.mark.asyncio
+async def test_a_wrong_state_never_joins(async_client, db_async, seeded, monkeypatch):
+    _ = seeded
+    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", SecretStr(SECRET))
+    email = "wrongstate@example.com"
+    secret = await _account_session(db_async, email=email)
+    user = await _user_by_email(db_async, email)
+    started = await _start(
+        async_client,
+        secret,
+        _state(),
+        join=False,
+        base="/api/v1/auth/apps/events",
+    )
+    redeemed = await _redeem_events(async_client, started, _state())
+    assert redeemed.status_code == 400
+    assert not await service.is_eligible_for_app(
+        session=db_async, user=user, app_key="events"
+    )
+    assert await _auto_grant_rows(db_async, user) == []
+
+
+@pytest.mark.asyncio
+async def test_an_inactive_person_is_refused_before_any_code_is_issued(
+    async_client, db_async, seeded, monkeypatch
+):
+    _ = seeded
+    monkeypatch.setattr(auth_settings, "EVENTS_SSO_CLIENT_SECRET", SecretStr(SECRET))
+    email = "pendingpw@example.com"
+    secret = await _account_session(db_async, email=email)
+    user = await _user_by_email(db_async, email)
+    user.password_setup_pending = True
+    user.email_verified_at = None
+    await db_async.commit()
+    started = await _start(
+        async_client,
+        secret,
+        _state(),
+        join=False,
+        base="/api/v1/auth/apps/events",
+    )
+    assert started.status_code == 403
+    assert await _role_links(db_async, user) == 0

@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { ApiError } from "./ApiError.js";
 import type { AuthoringError } from "./AuthoringError.js";
 import type { AviationValidationRequest } from "./AviationValidationRequest.js";
 import type { AviationValidationResponse } from "./AviationValidationResponse.js";
@@ -10,6 +11,12 @@ import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type WxproductsValidateAviationMessageStatus200 =
   AviationValidationResponse;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type WxproductsValidateAviationMessageStatus401 = ApiError;
 
 export type WxproductsValidateAviationMessageStatus403 = AuthoringError;
 
@@ -35,6 +42,7 @@ export type WxproductsValidateAviationMessageOptions = {
 
 export type WxproductsValidateAviationMessageResponses = {
   "200": WxproductsValidateAviationMessageStatus200;
+  "401": WxproductsValidateAviationMessageStatus401;
   "403": WxproductsValidateAviationMessageStatus403;
   "422": WxproductsValidateAviationMessageStatus422;
 };

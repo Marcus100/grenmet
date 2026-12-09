@@ -6,9 +6,10 @@ import uuid
 from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import SetupAudit
+from src.auth.access import require_admin
 from src.auth.models import Role, User
-from src.baseline.models import ApprovalPolicy, BaselineAudit
-from src.baseline.service import require_admin
+from src.baseline.models import ApprovalPolicy
 from src.exceptions import AppException
 
 from .models import WorkflowStepTemplate, WorkflowTemplate
@@ -118,7 +119,7 @@ async def save(
     policy.allow_self_approval = body.allow_self_approval
     policy.require_distinct_approvers = body.require_distinct_approvers
     session.add(
-        BaselineAudit(
+        SetupAudit(
             actor_id=actor.id,
             action="workflow.configure",
             details={

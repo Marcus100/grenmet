@@ -5,7 +5,7 @@ whose revision this image does not recognise was migrated by a *newer* release
 (safe: migrations are additive) or is a wrong or half-applied stamp (not safe).
 An image cannot know revisions written after it was built, so each release
 records its own lineage once its prestart has migrated
-(``src/utils/schema_release.py``):
+(``src/operations/schema_release.py``):
 
 - ``public.schema_release_head``: the heads of the release that last migrated,
   replaced on each prestart;

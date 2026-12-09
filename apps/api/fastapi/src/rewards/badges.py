@@ -2,17 +2,19 @@
 
 There is no table of badges and no write path: a badge cannot be bought, given
 or transferred, only earned by the underlying record existing. Each badge says
-whether its source is available; Events shares the main database, so the
-attendee and purchaser badges are always readable.
+whether its source is available. The organiser badge is read from platform
+organisations; the attendee and purchaser badges come from Events, which installs
+their counters with ``register_counter`` from its manifest's ``registrations``
+(#2873), so rewards imports no product. A badge with no counter is unavailable.
 """
 
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.events.models import Admission, Order, Ticket
 from src.organisations.models import (
     Membership,
     MembershipStatus,
@@ -36,6 +38,23 @@ _LABELS = {
         "You have completed a paid order.",
     ),
 }
+
+
+#: ``(session, user_id) -> (count, first earned at)`` for one badge.
+Counter = Callable[[AsyncSession, uuid.UUID], Awaitable[tuple[int, datetime | None]]]
+
+#: Badges after the organiser badge, in display order.
+PRODUCT_BADGES = (BadgeKey.VERIFIED_ATTENDEE, BadgeKey.VERIFIED_PURCHASER)
+
+_counters: dict[BadgeKey, Counter] = {}
+
+
+def register_counter(key: BadgeKey, counter: Counter) -> None:
+    """Make ``key`` available, counted by ``counter``; a second call replaces it."""
+    if key not in PRODUCT_BADGES:
+        msg = f"{key} is not a product badge"
+        raise ValueError(msg)
+    _counters[key] = counter
 
 
 def _badge(
@@ -84,36 +103,16 @@ async def badges_for(session: AsyncSession, user_id: uuid.UUID) -> list[BadgePub
             since=organisers[1],
         )
     ]
-    attended = (
-        await session.execute(
-            select(func.count(), func.min(Admission.admitted_at))
-            .select_from(Admission)
-            .join(Ticket, Ticket.id == Admission.ticket_id)
-            .where(Ticket.user_id == user_id)
-        )
-    ).one()
-    paid = (
-        await session.execute(
-            select(func.count(), func.min(Order.created_at)).where(
-                Order.user_id == user_id,
-                Order.status == "confirmed",
-                Order.total_minor > 0,
+    for key in PRODUCT_BADGES:
+        counter = _counters.get(key)
+        count, since = await counter(session, user_id) if counter else (0, None)
+        result.append(
+            _badge(
+                key,
+                earned=count > 0,
+                available=counter is not None,
+                count=count,
+                since=since,
             )
         )
-    ).one()
-    return result + [
-        _badge(
-            BadgeKey.VERIFIED_ATTENDEE,
-            earned=attended[0] > 0,
-            available=True,
-            count=attended[0],
-            since=attended[1],
-        ),
-        _badge(
-            BadgeKey.VERIFIED_PURCHASER,
-            earned=paid[0] > 0,
-            available=True,
-            count=paid[0],
-            since=paid[1],
-        ),
-    ]
+    return result

@@ -14,6 +14,7 @@ import { authAdminResendVerification } from "../clients/authAdminResendVerificat
 import type {
   AuthAdminResendVerificationOptions,
   AuthAdminResendVerificationStatus200,
+  AuthAdminResendVerificationStatus401,
   AuthAdminResendVerificationStatus403,
   AuthAdminResendVerificationStatus404,
   AuthAdminResendVerificationStatus409,
@@ -32,6 +33,7 @@ export function authAdminResendVerificationMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthAdminResendVerificationStatus200,
     ResponseErrorConfig<
+      | AuthAdminResendVerificationStatus401
       | AuthAdminResendVerificationStatus403
       | AuthAdminResendVerificationStatus404
       | AuthAdminResendVerificationStatus409
@@ -62,6 +64,7 @@ export function useAuthAdminResendVerification<TContext>(
     mutation?: UseMutationOptions<
       AuthAdminResendVerificationStatus200,
       ResponseErrorConfig<
+        | AuthAdminResendVerificationStatus401
         | AuthAdminResendVerificationStatus403
         | AuthAdminResendVerificationStatus404
         | AuthAdminResendVerificationStatus409
@@ -85,6 +88,7 @@ export function useAuthAdminResendVerification<TContext>(
   ) as UseMutationOptions<
     AuthAdminResendVerificationStatus200,
     ResponseErrorConfig<
+      | AuthAdminResendVerificationStatus401
       | AuthAdminResendVerificationStatus403
       | AuthAdminResendVerificationStatus404
       | AuthAdminResendVerificationStatus409
@@ -97,6 +101,7 @@ export function useAuthAdminResendVerification<TContext>(
   return useMutation<
     AuthAdminResendVerificationStatus200,
     ResponseErrorConfig<
+      | AuthAdminResendVerificationStatus401
       | AuthAdminResendVerificationStatus403
       | AuthAdminResendVerificationStatus404
       | AuthAdminResendVerificationStatus409
@@ -114,6 +119,7 @@ export function useAuthAdminResendVerification<TContext>(
   ) as UseMutationResult<
     AuthAdminResendVerificationStatus200,
     ResponseErrorConfig<
+      | AuthAdminResendVerificationStatus401
       | AuthAdminResendVerificationStatus403
       | AuthAdminResendVerificationStatus404
       | AuthAdminResendVerificationStatus409

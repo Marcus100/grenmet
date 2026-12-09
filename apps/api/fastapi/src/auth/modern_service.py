@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from src.auth import breached_passwords, service
+from src.auth import account_notices, breached_passwords, service
 from src.auth.account_security import (
     has_usable_password,
     record_factor_failure,
@@ -273,6 +273,7 @@ async def email_confirm(
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data.get("email"):
         raise AppException("Account is not available for verification", 400)
+    first_password = user.password_setup_pending
     user.hashed_password = await get_password_hash_async(body.new_password)
     user.password_changed_at = utc_now()
     user.email_verified_at = utc_now()
@@ -282,6 +283,11 @@ async def email_confirm(
     from src.auth.models import Session as LoginSession
 
     await session.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+    account_notices.notify(
+        session,
+        email=user.email,
+        change=account_notices.password_change(was_pending=first_password),
+    )
     await session.commit()
     return Message(message="Email verified. You can now sign in.")
 
@@ -608,9 +614,9 @@ async def google_finish(
 
 
 async def account_security(
-    *, session: AsyncSession, user: User
+    *, session: AsyncSession, user: User, token: str | None = None
 ) -> AccountSecurityPublic:
-
+    from src.auth import password_add
     from src.auth.models import Session as LoginSession
 
     identities = (
@@ -657,6 +663,8 @@ async def account_security(
         google_linked=bool(identities),
         password_changed_at=user.password_changed_at,
         has_password=has_usable_password(user),
+        password_proof_fresh=token is not None
+        and await password_add.proof_is_fresh(session, user, token),
         totp_enabled=user.totp_enabled,
         sessions=[
             SecuritySessionPublic(

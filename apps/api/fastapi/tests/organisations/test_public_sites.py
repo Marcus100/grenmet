@@ -274,7 +274,7 @@ async def test_fresh_seed_creates_every_default_site(db_async: AsyncSession) -> 
 
 def test_site_key_fits_downstream_columns() -> None:
     """A site key is stored in contact_message.site and list_subscription.list_key."""
-    from src.contact.models import ContactMessage
+    from src.contact_forms.models import ContactMessage
     from src.organisations.schemas import PublicSiteCreate
     from src.subscriptions.models import ListSubscription
 

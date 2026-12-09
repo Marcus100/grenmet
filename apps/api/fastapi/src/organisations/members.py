@@ -26,7 +26,7 @@ from src.auth.models import User
 from src.config import settings
 from src.email_config import email_settings
 from src.notifications import service as notification_service
-from src.organisations import grants, transitions
+from src.organisations import grants, product_hooks, transitions
 from src.organisations.dependencies import TEAM_SESSION_APP, OrgContext
 from src.organisations.exceptions import (
     AlreadyMemberError,
@@ -51,7 +51,6 @@ from src.organisations.models import (
     new_membership_id,
 )
 from src.pagination import PaginationParams
-from src.ticketing import app_role as ticketing_app_role
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -211,7 +210,7 @@ async def apply_role_change(
     """Shared by the organisation-scoped route and the audited control-plane route."""
     audit_service.set_actor(session, actor_id)
     await grants.lock_roster(session, organisation_id)
-    ticketing_holders = await ticketing_app_role.holders_of(session, organisation_id)
+    pending = await product_hooks.before_access_change(session, organisation_id)
     may_grant_owner = await _actor_may_grant_owner(
         session,
         organisation_id,
@@ -243,10 +242,9 @@ async def apply_role_change(
                 trigger="demoted",
                 root=membership.id,
             )
-            # Whoever lost their last Printix access loses the sign-in role (#1564).
-            await ticketing_app_role.release_lost(
-                session, organisation_id, ticketing_holders
-            )
+            # Whoever lost their last access to an app loses its sign-in role
+            # (Ticketing, #1564).
+            await product_hooks.after_access_change(pending)
     return membership, user
 
 
@@ -277,7 +275,7 @@ async def apply_removal(
 ) -> Membership:
     audit_service.set_actor(session, actor_id)
     await grants.lock_roster(session, organisation_id)
-    ticketing_holders = await ticketing_app_role.holders_of(session, organisation_id)
+    pending = await product_hooks.before_access_change(session, organisation_id)
     may_grant_owner = await _actor_may_grant_owner(
         session,
         organisation_id,
@@ -325,8 +323,8 @@ async def apply_removal(
         root=membership.id,
     )
     # The removed person and anyone their grants supported may have lost their last
-    # Printix access; the sign-in role goes with it (#1564).
-    await ticketing_app_role.release_lost(session, organisation_id, ticketing_holders)
+    # access to an app; its sign-in role goes with it (Ticketing, #1564).
+    await product_hooks.after_access_change(pending)
     return membership
 
 
