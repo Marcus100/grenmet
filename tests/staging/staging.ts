@@ -1,4 +1,7 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
 
 /**
@@ -120,8 +123,8 @@ export async function signInWithPassword(
 
 /**
  * Waits for the authenticator step after a password, or for the redirect away
- * from the auth host when the account was not asked for a code. Fails on
- * neither within the expect timeout.
+ * from the auth host when the account was not asked for a code. Fails when
+ * neither happens within STEP_TIMEOUT_MS.
  */
 async function enterAuthenticatorCode(
   page: Page,
@@ -129,22 +132,61 @@ async function enterAuthenticatorCode(
 ): Promise<void> {
   const field = page.getByLabel(AUTHENTICATOR_CODE);
   const asked = await Promise.race([
-    field.waitFor({ state: "visible" }).then(() => true),
+    field
+      .waitFor({ state: "visible", timeout: STEP_TIMEOUT_MS })
+      .then(() => true),
     page
-      .waitForURL((url) => !url.hostname.startsWith("auth."))
+      .waitForURL((url) => !url.hostname.startsWith("auth."), {
+        timeout: STEP_TIMEOUT_MS,
+      })
       .then(() => false),
   ]);
   if (!asked) {
     return;
   }
-  await field.fill(await freshTotp(secret));
+  // Waiting for an unused step can take up to one step; give the test that time.
+  test.info().setTimeout(test.info().timeout + (TOTP_STEP_SECONDS + 5) * 1000);
+  await field.fill(await claimTotp(secret));
   await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
+}
+
+/**
+ * A code from a 30-second step no other sign-in of this run has used. The server
+ * refuses a code from a step it already accepted (replay protection, #2917),
+ * and the journeys sign in several times from two workers, so each sign-in
+ * claims its step with a file only one process can create.
+ */
+export async function claimTotp(secret: string): Promise<string> {
+  const folder = join(
+    tmpdir(),
+    "grenmet-staging-totp",
+    createHash("sha256").update(secret).digest("hex").slice(0, 12)
+  );
+  await mkdir(folder, { recursive: true });
+  while (true) {
+    const nowMs = Date.now();
+    const step = Math.floor(nowMs / 1000 / TOTP_STEP_SECONDS);
+    const left = (step + 1) * TOTP_STEP_SECONDS * 1000 - nowMs;
+    if (left > FRESH_MARGIN_MS) {
+      try {
+        await writeFile(join(folder, String(step)), "", { flag: "wx" });
+        return totpCode(secret, nowMs);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+          throw error;
+        }
+      }
+    }
+    await sleep(left + 500);
+  }
 }
 
 const TOTP_STEP_SECONDS = 30;
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const AUTHENTICATOR_CODE = /^authenticator code$/iu;
 const VERIFY_AND_SIGN_IN = /^verify and sign in$/iu;
+const STEP_TIMEOUT_MS = 15_000;
+const FRESH_MARGIN_MS = 3000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
