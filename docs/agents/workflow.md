@@ -13,6 +13,7 @@ agent instructions. Nothing here relaxes a root rule.
 - Several agents often run at once: give each its own git worktree and branch
   (Claude: `claude --worktree <topic>`, which creates `.claude/worktrees/<topic>`
   from the current `dev` HEAD; Codex: its worktree mode).
+- After `land.mjs <n> --merge` reports MERGED, the PR's worktree and local branch are removed automatically when safe (clean, no stash, no `.env` or credential files, no open PR, no process in it); `node scripts/agents/worktree-clean.mjs --merged [--apply]` sweeps older ones (skill `worktree-cleanup`).
 - A new worktree needs `pnpm install --frozen-lockfile`; API work also needs
   `uv sync --frozen --package fast-back --package gms-ingest`, and web
   type-checks need `pnpm turbo run build --filter=@barrelsgd/api-client`.
