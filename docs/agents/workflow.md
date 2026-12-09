@@ -112,7 +112,8 @@ Every PR, in this order:
    `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`
    (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`;
    other REST forms: [tool-usage.md](tool-usage.md) → Cloud sessions).
-   Read the sha from `gh pr view <num> --json headRefOid --jq .headRefOid`;
+   Read the sha from `gh pr view <num> --json headRefOid --jq .headRefOid`
+   (cloud: `gh api repos/barrels-grenada/grenmet/pulls/<num> --jq .head.sha`);
    never retype, extend or infer one. Merge only the head the gate just passed:
    if it differs, a push landed, so rerun steps 1 to 3 (`land.mjs --merge`
    enforces this).
