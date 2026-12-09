@@ -1,6 +1,7 @@
 import { readPublicEnv } from "@barrelsgd/ui/lib/public-env";
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
+import { isAcceptableAppUrl } from "@/lib/app-url";
 
 export const env = createEnv({
   server: {
@@ -19,7 +20,16 @@ export const env = createEnv({
       .string()
       .url()
       .optional()
-      .default("http://localhost:3018"),
+      .default("http://localhost:3018")
+      .refine(
+        (value) =>
+          isAcceptableAppUrl(
+            value,
+            process.env.NODE_ENV,
+            process.env.NEXT_PHASE
+          ),
+        "ACCOUNT_APP_URL must be a non-local https URL in production"
+      ),
     ACCOUNT_SESSION_COOKIE_NAME: z
       .string()
       .optional()
