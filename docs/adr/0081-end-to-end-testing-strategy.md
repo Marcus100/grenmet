@@ -124,13 +124,15 @@ per tree, and an identical tree is identical content, so a release commit with
 a different SHA but the same tree runs the same code the journeys tested.
 Decision 3 reads "that exact commit" as "that exact tree".
 
-**A later red run supersedes an earlier pass.** The tag alone is never the
-whole answer: a tag is not removed on failure (on GHCR, deleting a tag deletes
-the whole package version, which images of other trees can share). Production
-also reads the newest `staging-smoke.yml` run for the tree's staging SHA and
-refuses unless that run concluded `success`. A rerun that fails therefore
-blocks the tree even though the earlier pass left its tag; a later green rerun
-unblocks it.
+**A later red run supersedes an earlier pass (not built yet).** The tag alone
+is never the whole answer: a tag is not removed on failure (on GHCR, deleting a
+tag deletes the whole package version, which images of other trees can share).
+The rule: production also reads the newest `staging-smoke.yml` run across every
+staging commit with this tree, and refuses unless that run concluded `success`.
+A rerun that fails then blocks the tree even though an earlier pass left its
+tag; a later green rerun unblocks it. #3064 does not build this: `promote()`
+resolves image tags only. It is a follow-up slice, #3129. Until it lands, a
+red rerun after a pass does not block the tree.
 
 ### How the tagging job gets the digests
 
@@ -160,33 +162,39 @@ staging holds only commits that already passed dev review and CI, the journeys
 job cannot write packages, and the secret reaches only a staging site. Both
 workflow changes are owner-merge (`.github/`).
 
-### Tags that already exist
+### Tags that already exist, and the cutover
 
-The new tagging job writes a different tag, `staging-journeys-verified-tree-<tree>`,
-and `promote-images.mjs` requires it from the day #3064 lands. Existing
-`staging-verified-tree-*` tags are then ignored: trees already released stay
-released, and any tree not yet promoted must pass the journeys first. The old
-tag is no longer written once the move is made.
+The new tagging job writes a different tag, `staging-journeys-verified-tree-<tree>`.
+Trees already released stay released. The move happens in two steps, so no
+staged tree loses its verification:
 
-Nothing changes before #3064 lands, and #3064 should be merged right after a
-production release so no staged tree loses its verification. The release runs
-`pipeline-prod.yml` and `promote-images.mjs` from the tagged commit, so a `v*`
-tag cut on a commit that predates #3064 would run the old workflow, which still
-accepts the old tag. A check inside that workflow cannot close this, because the
-tag chooses which workflow runs. The control therefore sits where a tag cannot
-choose it:
+1. **#3064 lands.** It keeps writing the old `staging-verified-tree-<tree>` tag
+   through a `verified-legacy` job, and production accepts the old tag while
+   `LEGACY_VERIFIED_TAG` is true. #3064 should be merged right after a
+   production release. The **transition release** is the first release that
+   contains #3064. It is gated by the old tag, which is accepted for that one
+   release; from the release after it, the journeys tag is required.
+2. **#3114 lands after the first gated release.** It stops `verified-legacy`
+   and stops production accepting the old tag. Only after #3114 is on staging
+   does the owner clean up: hold new staging cuts (pause `promote-staging`),
+   drain or cancel every staging run started before #3114, so no old job can
+   write an old tag afterwards, then retire the old `staging-verified-tree-*`
+   tags of trees never released to production.
 
-- At cutover the owner first holds new staging cuts (pauses `promote-staging`)
-  and cancels or waits out every staging run started before #3064, so no old
-  `mark-verified` job can write an old tag afterwards. Then the owner retires
-  `staging-verified-tree-*` tags of trees never released to production. This is
-  an owner action: agents never delete tags. On GHCR a tag cannot be removed
-  alone: deleting it deletes the whole package version and every tag on that
-  digest, and an unchanged image shares its digest with the previous tree. So
-  the owner retires only versions that no released tree references (including
-  its `latest` and release tags), and leaves any shared version alone, so
-  rollbacks can still pull every released digest. Trees already released keep
-  their tags and stay released.
+Retirement is an owner action: agents never delete tags. On GHCR a tag cannot
+be removed alone: deleting it deletes the whole package version and every tag on
+that digest, and an unchanged image shares its digest with the previous tree. A
+version is therefore deleted only when no tag on it belongs to a released tree,
+to a newer tree's `staging-journeys-verified-tree-*` tag, or to `staging`, so
+rollbacks can still pull every released digest.
+
+The release runs `pipeline-prod.yml` and `promote-images.mjs` from the tagged
+commit, so a `v*` tag cut on a commit that predates #3064 runs the old
+workflow, which accepts the old tag. A check inside that workflow cannot close
+this, because the tag chooses which workflow runs. The control sits where a tag
+cannot choose it:
+
+- The cleanup above removes the old tags that could be used.
 - A tag ruleset restricts who can create `v*` tags, so a release tag is cut only
   by the owner or the release path.
 - As defence in depth for new commits, the release workflow also refuses a tag
@@ -194,11 +202,11 @@ choose it:
   image is promoted). A tag on a pre-#3064 commit runs the old workflow and
   never meets this check.
 
-Residual risk: until the owner has retired the old tags (shared versions stay), and for anyone allowed
-to create `v*` tags, a release from a pre-#3064 commit can still promote a tree
-that has no journeys record. The ruleset narrows who can do this; it does not
-make it impossible. Rollbacks and retries of an already-released tree go
-through the Deploy workflow and are unaffected.
+Residual risk: until the owner has cleaned up the old tags (shared versions
+stay), and for anyone allowed to create `v*` tags, a release from a pre-#3064
+commit can still promote a tree that has no journeys record. The ruleset narrows
+who can do this; it does not make it impossible. Rollbacks and retries of an
+already-released tree go through the Deploy workflow and are unaffected.
 
 ### The owner's manual escape
 
