@@ -748,7 +748,11 @@ export function judgeGate(outcome, report) {
   const verdict = outcome.verdict;
   if (verdict !== "merge-ok" && failures.length === 0)
     failures.push(`the gate said ${clean(verdict)} without naming a failure`);
-  const pass = verdict === "merge-ok" && sameHead && outcome.exitCode === 0;
+  const pass =
+    verdict === "merge-ok" &&
+    sameHead &&
+    outcome.exitCode === 0 &&
+    failures.length === 0;
   if (!pass && failures.length === 0)
     failures.push("the gate exit code and verdict disagree");
   const waitingOnly = !pass && sameHead && verdict === "wait";
@@ -864,7 +868,7 @@ function mergeOutcome(report, gateResult, gh) {
   if (!gateResult.pass)
     return {
       exitCode: gateResult.exitCode,
-      line: "REFUSED: the review gate did not pass and fix what it names, or the merge needs a person; nothing was changed",
+      line: "REFUSED: the review gate did not pass; fix what it names, or the merge needs a person; nothing was changed",
     };
   return merge(report, gh);
 }

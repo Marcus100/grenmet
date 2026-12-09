@@ -162,7 +162,8 @@ Every PR, in this order:
    review is advisory since 3 Dec 2026 and never gates the merge (below).
 3. Run `node scripts/agents/review-gate.mjs <num>` ([Review layers](#review-layers))
    and continue only on exit 0. The script is the only rule: it reads the
-   cross-family review and CodeRabbit as advisory, and no prose overrides it.
+   cross-family review as advisory and CodeRabbit as set in
+   `review-gate.json` (required), and no prose overrides it.
    Merge, pinned to the reviewed head:
    `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
    `gh pr` is blocked, so use the REST form, which the hook checks the same way:

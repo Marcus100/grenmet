@@ -105,7 +105,7 @@ const GATE_THREW =
   /^Gate: FAIL: review-gate could not run \(gh api failed\)$/mu;
 const GATE_OTHER_HEAD = /^Gate: FAIL .*the gate did not read this head/mu;
 const REFUSED_GATE =
-  /^REFUSED: the review gate did not pass and fix what it names, or the merge needs a person; nothing was changed$/mu;
+  /^REFUSED: the review gate did not pass; fix what it names, or the merge needs a person; nothing was changed$/mu;
 const REFUSED_CHANGED =
   /^REFUSED: the PR changed after it was read \(now OPEN, base dev, head b{40}\); nothing was changed, run land again$/mu;
 const REFUSED_RETARGET =
@@ -546,6 +546,15 @@ test("agent-rules paths merge on the gate's own pass, enforcement paths never do
   assert.equal(enforcement.exitCode, EXIT.BLOCKED);
   assert.match(enforcement.text, REFUSED_GATE);
   assert.deepEqual(enforcement.merges, []);
+
+  // A forged merge-ok verdict beside a FAIL entry never merges.
+  const forged = land(["7", "--merge"], {
+    ...rules,
+    gate: { ...gateOutcome([NO_FRESH_REVIEW]), exitCode: 0, verdict: "merge-ok" },
+  });
+  assert.equal(forged.exitCode, EXIT.BLOCKED);
+  assert.match(forged.text, REFUSED_GATE);
+  assert.deepEqual(forged.merges, []);
 
   // A gate result whose verdict and exit code disagree never merges.
   const odd = land(["7", "--merge"], {

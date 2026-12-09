@@ -489,7 +489,7 @@ test("high risk passes with the security line and a clean cross-family record", 
   assert.equal(checkHighRisk(app).status, "PASS");
 });
 
-test("high risk fails on a stale security sha or a missing cross-family record", () => {
+test("high risk fails on a stale security sha", () => {
   const stale = high({
     issueComments: [cross()],
     pull: {
@@ -920,6 +920,19 @@ test("the structured result carries the verdict and matches the exit code", () =
   assert.equal(verdictFor([{ status: "WAIT" }]), "wait");
   assert.equal(verdictFor([{ status: "WAIT" }, { status: "FAIL" }]), "blocked");
   assert.equal(verdictFor([{ status: "PASS" }, { status: "SKIP" }]), "merge-ok");
+});
+
+test("CodeRabbit advisory: an unanswered Critical finding is INFO, not a failure", () => {
+  const critical = finding(21, "Critical");
+  const required = checkCodeRabbit(
+    data({ config: { coderabbit: "required" }, reviewComments: [critical] })
+  );
+  const advisory = checkCodeRabbit(
+    data({ config: { coderabbit: "advisory" }, reviewComments: [critical] })
+  );
+  assert.equal(required.status, "FAIL");
+  assert.equal(advisory.status, "PASS");
+  assert.ok(advisory.details.some((line) => line.startsWith("INFO")));
 });
 
 test("CodeRabbit advisory reports a finding but never gates; required still does", () => {
