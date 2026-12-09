@@ -112,8 +112,9 @@ async def test_leave_removes_access_and_ends_only_that_apps_sessions(
         )
         is not None
     )
-    # The handoff asks to join again.
-    assert (await _start(async_client, secret, _state())).status_code == 409
+    # No Join page (#3081): the handoff starts, and the app's redeem joins again.
+    assert (await _start(async_client, secret, _state())).status_code == 200
+    assert _by_key(await _list(async_client, secret))["events"]["joined"] is False
 
 
 @pytest.mark.asyncio

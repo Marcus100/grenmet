@@ -406,7 +406,17 @@ class TwoFactorCodeRequest(BaseModel):
 
 class TwoFactorDisableRequest(BaseModel):
     code: str = Field(min_length=6, max_length=64)
-    password: str = Field(min_length=8, max_length=128)
+    # An account with a password sends it. An account that signs in with email codes
+    # has none and sends email_code instead (#3080).
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+    email_code: str | None = Field(default=None, max_length=16)
+
+
+class TwoFactorActivatedPublic(BaseModel):
+    """Two-step is on. ``recovery_codes`` are shown once; only hashes are stored."""
+
+    enabled: bool
+    recovery_codes: list[str]
 
 
 class TwoFactorStatusPublic(BaseModel):
@@ -435,6 +445,21 @@ class NewPassword(BaseModel):
     new_password: Annotated[str, BcryptSafe] = Field(
         min_length=12, max_length=128, description=PASSWORD_DESCRIPTION
     )
+
+
+class PasswordResetSignIn(NewPassword):
+    """A reset that also signs the person in (#3085)."""
+
+    totp_code: str | None = Field(default=None, max_length=64)
+    client_type: str = Field(default="web", min_length=1, max_length=50)
+    app_name: str | None = Field(default=None, max_length=100)
+
+
+class PasswordResetSignInResponse(BaseModel):
+    message: str
+    # None for an account that is still waiting to set a password: password sign-in
+    # refuses it, so the person signs in with an emailed code instead.
+    session: SessionLoginResponse | None = None
 
 
 class UserRoleAssignmentBase(BaseModel):

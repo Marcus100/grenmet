@@ -68,6 +68,10 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("POST", "/auth/password/reset"): "the single-use reset link is the proof",
     (
         "POST",
+        "/auth/password/reset/sign-in",
+    ): "the single-use reset link is the proof; two-step accounts also need the authenticator",
+    (
+        "POST",
         "/auth/password/setup",
     ): "requests a setup link: same reply for every address, capped",
     (

@@ -1,0 +1,320 @@
+#!/usr/bin/env node
+// Guard for browser tests (#1259 step 8, #3076). It scans the Playwright
+// files in `apps/**/e2e` and `tests/staging` for what can be checked by reading
+// the code:
+//
+//   wait-for-timeout  waitForTimeout(): wait for a state, not for time
+//   only              .only(: a committed .only silently skips every other test
+//   css-locator       .locator("css or xpath") and the $ / waitForSelector
+//                     forms: use getByRole, getByLabel or getByText, or a
+//                     data-testid contract through getByTestId
+//   journey-tag       a *.spec.ts without a journey tag such as
+//                     { tag: "@journey-sign-in" } (one journey per file)
+//
+// Existing hits are listed in browser-test-baseline.json and may only shrink:
+// a new hit fails, and so does a hit that was fixed but is still listed (run
+// with --update to lower the baseline). The baseline is also compared with the
+// one on the merge-base with origin/dev: no count or entry may rise there, so
+// `--update` cannot be used to add hits. Rules and reasons: docs/testing.md,
+// "Writing browser tests".
+//
+// Limit: it reads code, not values. A selector held in a variable
+// (`const card = ".card"; page.locator(card)`) or built elsewhere is not seen;
+// review catches that.
+//
+//   node scripts/testing/check-browser-tests.mjs            check
+//   node scripts/testing/check-browser-tests.mjs --update   rewrite the baseline
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = join(HERE, "..", "..");
+export const BASELINE_FILE = join(HERE, "browser-test-baseline.json");
+
+const SKIPPED_DIRS = new Set([
+  "node_modules",
+  "test-results",
+  "playwright-report",
+  "blob-report",
+  ".next",
+]);
+const SOURCE = /\.(?:ts|tsx|mts|js|jsx|mjs|cjs)$/u;
+const SPEC = /\.spec\.(?:ts|tsx|mts|js|jsx|mjs|cjs)$/u;
+const JOURNEY_TAG = /@journey-[a-z0-9]+(?:-[a-z0-9]+)*/u;
+
+export const RULES = {
+  "wait-for-timeout": {
+    pattern: /\bwaitForTimeout\s*\(/gu,
+    hint: "wait for a state with an expect assertion or expect.poll, not for time",
+  },
+  only: {
+    pattern: /\.\s*only\s*\(|\[\s*["'`]only["'`]\s*\]/gu,
+    hint: "remove .only: it skips every other test in the run",
+  },
+  "css-locator": {
+    pattern:
+      /\.(?:locator|waitForSelector|\$\$?|\$\$?eval)\s*\(\s*["'`]|\.frameLocator\s*\(\s*["'`]/gu,
+    hint: "use getByRole, getByLabel or getByText; getByTestId only for a stated data-testid contract",
+  },
+  "journey-tag": {
+    hint: 'tag the file with its journey, for example test.describe("...", { tag: "@journey-sign-in" }, ...)',
+  },
+};
+
+const blank = (chunk) => chunk.replace(/[^\n]/gu, " ");
+
+/** Where a comment starting at `index` ends, or -1 when none starts there. */
+function commentEnd(text, index) {
+  const two = text.slice(index, index + 2);
+  if (two === "//") {
+    const end = text.indexOf("\n", index);
+    return end === -1 ? text.length : end;
+  }
+  if (two === "/*") {
+    const end = text.indexOf("*/", index + 2);
+    return end === -1 ? text.length : end + 2;
+  }
+  return -1;
+}
+
+/** Where the string starting at `index` ends (after its closing quote). */
+function stringEnd(text, index) {
+  const quote = text[index];
+  let stop = index + 1;
+  while (stop < text.length && text[stop] !== quote) {
+    if (text[stop] === "\\") stop += 1;
+    else if (quote !== "`" && text[stop] === "\n") break;
+    stop += 1;
+  }
+  return stop + 1;
+}
+
+/**
+ * The code with comments blanked out (newlines kept, so line numbers hold) and
+ * string contents left alone. Quoted strings end at a line break, so one
+ * stray quote inside a regular expression cannot swallow the rest of the file.
+ */
+export function stripComments(text) {
+  let out = "";
+  let index = 0;
+  while (index < text.length) {
+    const commentStop = commentEnd(text, index);
+    const char = text[index];
+    let stop = index + 1;
+    if (commentStop !== -1) {
+      stop = commentStop;
+      out += blank(text.slice(index, stop));
+    } else if (char === '"' || char === "'" || char === "`") {
+      stop = stringEnd(text, index);
+      out += text.slice(index, stop);
+    } else {
+      out += char;
+    }
+    index = stop;
+  }
+  return out;
+}
+
+/** Every hit in one file: [{ rule, line }]. `name` decides whether it is a spec. */
+export function scanText(name, text) {
+  const code = stripComments(text);
+  const hits = [];
+  for (const [rule, { pattern }] of Object.entries(RULES)) {
+    if (!pattern) continue;
+    for (const match of code.matchAll(pattern)) {
+      hits.push({
+        rule,
+        line: code.slice(0, match.index).split("\n").length,
+      });
+    }
+  }
+  if (SPEC.test(name) && !JOURNEY_TAG.test(code)) {
+    hits.push({ rule: "journey-tag", line: 1 });
+  }
+  return hits;
+}
+
+function* walk(dir) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (SKIPPED_DIRS.has(entry.name)) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* walk(path);
+    else if (SOURCE.test(entry.name)) yield path;
+  }
+}
+
+/** The directories the guard covers: apps/<group>/<app>/e2e and tests/staging. */
+function* browserTestDirs(root) {
+  const apps = join(root, "apps");
+  for (const group of safeDirs(apps)) {
+    for (const app of safeDirs(join(apps, group))) {
+      yield join(apps, group, app, "e2e");
+    }
+  }
+  yield join(root, "tests", "staging");
+}
+
+function safeDirs(dir) {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+  } catch {
+    return [];
+  }
+}
+
+/** { "<repo path>": [{ rule, line }] } for every file with a hit. */
+export function scanRepo(root = REPO) {
+  const found = {};
+  for (const dir of browserTestDirs(root)) {
+    for (const file of walk(dir)) {
+      const name = relative(root, file).split("\\").join("/");
+      const hits = scanText(name, readFileSync(file, "utf8"));
+      if (hits.length > 0) found[name] = hits;
+    }
+  }
+  return found;
+}
+
+/** { file: { rule: count } } from a scan. */
+export function countHits(found) {
+  const counts = {};
+  for (const [file, hits] of Object.entries(found)) {
+    counts[file] = {};
+    for (const { rule } of hits) {
+      counts[file][rule] = (counts[file][rule] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+/** Problems: new hits (fail) and fixed hits still listed (fail, ratchet down). */
+export function compare(found, baseline) {
+  const counts = countHits(found);
+  const newHits = [];
+  const stale = [];
+  for (const [file, rules] of Object.entries(counts)) {
+    for (const [rule, count] of Object.entries(rules)) {
+      const allowed = baseline[file]?.[rule] ?? 0;
+      if (count > allowed) {
+        const lines = found[file]
+          .filter((hit) => hit.rule === rule)
+          .map((hit) => hit.line);
+        newHits.push({ file, rule, count, allowed, lines });
+      }
+    }
+  }
+  for (const [file, rules] of Object.entries(baseline)) {
+    for (const [rule, allowed] of Object.entries(rules)) {
+      const count = counts[file]?.[rule] ?? 0;
+      if (count < allowed) stale.push({ file, rule, count, allowed });
+    }
+  }
+  return { newHits, stale };
+}
+
+export function readBaseline(file = BASELINE_FILE) {
+  return JSON.parse(readFileSync(file, "utf8")).files ?? {};
+}
+
+/** Entries of `current` whose count is above the same entry in `base`. */
+export function raised(current, base) {
+  const rises = [];
+  for (const [file, rules] of Object.entries(current)) {
+    for (const [rule, count] of Object.entries(rules)) {
+      const before = base[file]?.[rule] ?? 0;
+      if (count > before) rises.push({ file, rule, count, before });
+    }
+  }
+  return rises;
+}
+
+/**
+ * The baseline on the merge-base of HEAD and `ref`, or null when there is none
+ * (the file is new on this branch: it is the initial baseline) or the ref
+ * cannot be resolved (a shallow checkout; `unresolved` is then set).
+ */
+export function baseBaseline(ref = "origin/dev", cwd = REPO) {
+  const run = (...args) =>
+    execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
+  let mergeBase;
+  try {
+    mergeBase = run("merge-base", "HEAD", ref);
+  } catch {
+    return { baseline: null, unresolved: true };
+  }
+  try {
+    const path = relative(REPO, BASELINE_FILE).split("\\").join("/");
+    const text = run("show", `${mergeBase}:${path}`);
+    return { baseline: JSON.parse(text).files ?? {}, unresolved: false };
+  } catch {
+    return { baseline: null, unresolved: false };
+  }
+}
+
+export function formatBaseline(found) {
+  const counts = countHits(found);
+  const files = {};
+  for (const file of Object.keys(counts).sort()) {
+    files[file] = Object.fromEntries(Object.entries(counts[file]).sort());
+  }
+  return `${JSON.stringify({ files }, null, 2)}\n`;
+}
+
+function report({ newHits, stale, rises = [] }) {
+  const lines = [];
+  for (const { file, rule, count, before } of rises) {
+    lines.push(
+      `${file}  ${rule}: baseline rose from ${before} to ${count} compared with the merge-base; the baseline may only shrink, so fix the hit instead`
+    );
+  }
+  for (const { file, rule, count, allowed, lines: at } of newHits) {
+    lines.push(
+      `${file}:${at.join(",")}  ${rule} (${count}, baseline allows ${allowed}): ${RULES[rule].hint}`
+    );
+  }
+  for (const { file, rule, count, allowed } of stale) {
+    lines.push(
+      `${file}  ${rule} is now ${count}, baseline still lists ${allowed}: run node scripts/testing/check-browser-tests.mjs --update to lower it`
+    );
+  }
+  return lines;
+}
+
+function main(argv) {
+  const found = scanRepo();
+  if (argv.includes("--update")) {
+    writeFileSync(BASELINE_FILE, formatBaseline(found));
+    console.log(`Wrote ${relative(REPO, BASELINE_FILE)}.`);
+    return 0;
+  }
+  const baseline = readBaseline();
+  const problems = compare(found, baseline);
+  const base = baseBaseline();
+  if (base.unresolved) {
+    console.warn(
+      "Browser test rules: origin/dev not found, so the baseline could not be compared with the merge-base."
+    );
+  }
+  problems.rises = base.baseline ? raised(baseline, base.baseline) : [];
+  const lines = report(problems);
+  if (lines.length > 0) {
+    console.error(`Browser test rules (docs/testing.md):\n${lines.join("\n")}`);
+    return 1;
+  }
+  console.log("Browser test rules: no new violations.");
+  return 0;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(process.argv.slice(2));
+}

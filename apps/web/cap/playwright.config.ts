@@ -15,6 +15,8 @@ export default defineConfig({
   // The first request to a cold Next dev server compiles the page.
   timeout: 120_000,
   expect: { timeout: 15_000 },
+  // A committed .only must fail the CI run, not skip the other tests.
+  forbidOnly: Boolean(process.env.CI),
   use: {
     baseURL: "http://localhost:3010",
     trace: process.env.CI ? "retain-on-failure" : "off",

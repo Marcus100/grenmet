@@ -97,7 +97,10 @@ async def test_email_only_account_refuses_a_wrong_authenticator_code(
         await account_security.new_recovery_codes(db_async, user, None, "000000")
     assert error.value.status_code == 400
     assert user.mfa_recovery_hashes == []
-    assert await recovery_audit_rows(db_async, user) == []
+    # Only the wrong code is audited (#2916); nothing says codes were replaced.
+    assert [row.action for row in await recovery_audit_rows(db_async, user)] == [
+        "factor_failed"
+    ]
 
 
 async def test_email_only_account_without_authenticator_is_refused(

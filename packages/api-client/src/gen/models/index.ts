@@ -1105,6 +1105,16 @@ export type {
   AuthResetPasswordStatus429,
 } from "./AuthResetPassword.js";
 export type {
+  AuthResetPasswordAndSignInBody,
+  AuthResetPasswordAndSignInOptions,
+  AuthResetPasswordAndSignInResponse,
+  AuthResetPasswordAndSignInResponses,
+  AuthResetPasswordAndSignInStatus200,
+  AuthResetPasswordAndSignInStatus400,
+  AuthResetPasswordAndSignInStatus422,
+  AuthResetPasswordAndSignInStatus429,
+} from "./AuthResetPasswordAndSignIn.js";
+export type {
   AuthRevokeActivationOptions,
   AuthRevokeActivationPath,
   AuthRevokeActivationResponse,
@@ -1203,6 +1213,17 @@ export type {
   AuthTwofaDisableStatus422,
   AuthTwofaDisableStatus429,
 } from "./AuthTwofaDisable.js";
+export type {
+  AuthTwofaSendCodeOptions,
+  AuthTwofaSendCodeResponse,
+  AuthTwofaSendCodeResponses,
+  AuthTwofaSendCodeStatus200,
+  AuthTwofaSendCodeStatus400,
+  AuthTwofaSendCodeStatus401,
+  AuthTwofaSendCodeStatus403,
+  AuthTwofaSendCodeStatus422,
+  AuthTwofaSendCodeStatus429,
+} from "./AuthTwofaSendCode.js";
 export type {
   AuthTwofaSetupOptions,
   AuthTwofaSetupResponse,
@@ -9978,6 +9999,8 @@ export type { ParkingPermitPublic } from "./ParkingPermitPublic.js";
 export type { ParkingPermitSubmit } from "./ParkingPermitSubmit.js";
 export type { PassportStopPublic } from "./PassportStopPublic.js";
 export type { PassportTrailPublic } from "./PassportTrailPublic.js";
+export type { PasswordResetSignIn } from "./PasswordResetSignIn.js";
+export type { PasswordResetSignInResponse } from "./PasswordResetSignInResponse.js";
 export type { PayBasis } from "./PayBasis.js";
 export { payBasis } from "./PayBasis.js";
 export type { PayCalendarCreate } from "./PayCalendarCreate.js";
@@ -12574,6 +12597,7 @@ export { tropicalSystemReadPropertiesClosedReasonAnyOfEnum } from "./TropicalSys
 export type { TropicalSystemUpdate } from "./TropicalSystemUpdate.js";
 export type { TurnstileMode } from "./TurnstileMode.js";
 export { turnstileMode } from "./TurnstileMode.js";
+export type { TwoFactorActivatedPublic } from "./TwoFactorActivatedPublic.js";
 export type { TwoFactorCodeRequest } from "./TwoFactorCodeRequest.js";
 export type { TwoFactorDisableRequest } from "./TwoFactorDisableRequest.js";
 export type { TwoFactorSetupResponse } from "./TwoFactorSetupResponse.js";

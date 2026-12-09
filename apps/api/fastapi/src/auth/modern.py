@@ -8,6 +8,8 @@ from src.auth import modern_service as service
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import new_recovery_codes, revoke_owned_session
 from src.auth.app_schemas import AccountEmailCodeStart, AppEmailCodeVerify
+from src.auth.code_risk import code_request_risk
+from src.auth.lockout import normalised_address
 from src.auth.modern_schemas import (
     AccountSecurityPublic,
     EmailConfirm,
@@ -37,7 +39,11 @@ from src.dependencies import (
 from src.models import ApiError, Message
 from src.openapi_responses import RateLimitedBody
 from src.rate_limit import account_address, limiter, mail_limit_address
-from src.turnstile import auth_turnstile_policy, require_turnstile
+from src.turnstile import (
+    auth_turnstile_policy,
+    require_turnstile,
+    turnstile_settings,
+)
 
 router = APIRouter(prefix="/auth", tags=["modern-auth"])
 
@@ -200,7 +206,7 @@ async def revoke_security_session(
     response_model=Message,
     status_code=200,
     summary="Send a Barrels account sign-in code",
-    description='Email a 6-digit code for signing in at auth.barrels.gd. The reply is the same for every address and never waits on mail. A request past the limits (one code per mailbox per minute, five per mailbox per hour, twenty per client per hour) gets the same reply and sends nothing. While the API has AUTH_TURNSTILE_SECRET_KEY set, a missing or rejected Cloudflare Turnstile token (turnstile_token) is 400 "Verification failed" for every address, before any lookup.',
+    description='Email a 6-digit code for signing in at auth.barrels.gd. The reply is the same for every address and never waits on mail. A request past the limits (one code per mailbox per minute, five per mailbox per hour, twenty per client per hour) gets the same reply and sends nothing. While the API has AUTH_TURNSTILE_SECRET_KEY set, a Cloudflare Turnstile token (turnstile_token) is needed only on a risk signal the server decides (repeated requests, a flagged network, or no Redis, which always needs it); then a missing or rejected token is 400 "Verification failed" for every address, before any lookup.',
     responses={
         400: {"model": ApiError, "description": "Turnstile verification failed"},
         429: {"model": RateLimitedBody, "description": "Rate limit exceeded"},
@@ -210,11 +216,18 @@ async def revoke_security_session(
 async def account_email_code_start(
     *, request: Request, session: SessionDep, body: AccountEmailCodeStart
 ) -> Message:
-    await require_turnstile(
-        request, body.turnstile_token, auth_turnstile_policy(), session=session
-    )
+    client_ip = mail_limit_address(request)
+    policy = auth_turnstile_policy()
+    # Turnstile only on a risk signal, decided here and failing closed (#3086).
+    # Every request is counted, so skipping the widget only raises the count.
+    if policy.mode == "enforce" and await code_request_risk.requires_check(
+        address=client_ip,
+        mailbox=normalised_address(str(body.email)),
+        flagged_networks=turnstile_settings.AUTH_TURNSTILE_FLAGGED_NETWORKS,
+    ):
+        await require_turnstile(request, body.turnstile_token, policy, session=session)
     return await app_service.account_email_code_start(
-        session=session, body=body, client_ip=mail_limit_address(request)
+        session=session, body=body, client_ip=client_ip
     )
 
 
