@@ -142,13 +142,15 @@ below.
 
 The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs on every pull
 request into `dev`. It starts the API from source against a Postgres service and
-a local Redis, runs the migrations and seeds, builds five apps once, serves each
+a local Redis, runs the migrations and seeds, builds six apps once (the account app runs beside auth for the two-step journey), serves each
 in production mode (`next start`) and runs its Playwright suite:
 
 | App | Spec | What it proves |
 | --- | --- | --- |
 | auth | `e2e/error-monitoring.spec.ts` | Error monitoring loads after the page is usable, as for bookings. |
 | auth | `e2e/sign-in.spec.ts` | The emailed code is offered first; the seeded first superuser signs in with a password and sees their profile; a wrong password is refused; `returnTo` is followed. |
+| auth | `e2e/mail-catcher.spec.ts` | A sign-in code requested through the page arrives at the mail catcher (#3066). |
+| auth | `e2e/sign-up-two-step.spec.ts` | A new person signs up with the emailed code, turns on two-step verification in the account app (real authenticator code from the kit), then signs in with an emailed code and an authenticator code. Not `@smoke`: the 60-second emailed-code cooldown makes it about 90 seconds (#3068). |
 | bookings | `e2e/booking.spec.ts` | A guest opens the seeded Babydoll page, picks a service and the first open time, enters details, requests the booking, and the manage link shows it. |
 | bookings | `e2e/book-manage-cancel.spec.ts` | A guest books on a phone (three steps) and on a laptop (one page), opens the manage link and cancels. |
 | bookings | `e2e/accessibility.spec.ts`, `e2e/phone-a11y.spec.ts` | The storefront and manage page at 375 px: no sideways scroll, 44 px controls, no axe violations, focus moves with each step. |

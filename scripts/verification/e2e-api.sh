@@ -32,6 +32,24 @@ set -euo pipefail
 # The mail catcher (Mailpit) the journeys read codes from; it does not use TLS.
 : "${SMTP_PORT:=1025}"
 : "${SMTP_TLS:=false}"
+# Single sign-on for the account app, which the sign-up and two-step journey runs
+# beside auth (apps/web/auth/playwright.config.ts reads the same variable).
+# The secret is random per run and shared with Playwright through the environment:
+# the workflow generates it once; locally run
+#   export ACCOUNT_SSO_CLIENT_SECRET=$(openssl rand -hex 32)
+# before both this script and the journeys. If it is unset here a random one is
+# made for this process only, and the account journey will fail to sign in.
+if [[ -z "${ACCOUNT_SSO_CLIENT_SECRET:-}" ]]; then
+  ACCOUNT_SSO_CLIENT_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+  echo "e2e-api.sh: ACCOUNT_SSO_CLIENT_SECRET was not set; made one for this process. Export one before running the account journey." >&2
+fi
+: "${ACCOUNT_APP_URL:=http://localhost:3018}"
+# Two-step set-up needs a key to store the authenticator secret. A new random
+# Fernet key per process (never written anywhere), so no key-shaped value lives
+# in the repository. `prepare` and `serve` each make their own; only `serve` uses it.
+if [[ -z "${AUTH_TOTP_ENCRYPTION_KEYS:-}" ]]; then
+  AUTH_TOTP_ENCRYPTION_KEYS="[\"$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')\"]"
+fi
 # The manage link in the seeded profile points at the bookings app under test.
 : "${BOOKINGS_APP_URL:=http://localhost:3015}"
 # The eRegister journey (apps/web/gaa-admin/e2e): the separate register database
@@ -66,7 +84,8 @@ EREGISTER_DB_NAME=barrels_e2e_eregister
 export EREGISTER_DATABASE_URL WIS2BOX_INCOMING_DIR EREGISTER_DB_NAME
 export PROJECT_NAME ENVIRONMENT SECRET_KEY FIRST_SUPERUSER FIRST_SUPERUSER_PASSWORD \
   POSTGRES_SERVER POSTGRES_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
-  REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST SMTP_PORT SMTP_TLS BOOKINGS_APP_URL
+  REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST SMTP_PORT SMTP_TLS ACCOUNT_SSO_CLIENT_SECRET ACCOUNT_APP_URL \
+  AUTH_TOTP_ENCRYPTION_KEYS BOOKINGS_APP_URL
 
 # `prepare` migrates and creates a superuser with a known placeholder password, so
 # it only ever runs against a database on this machine.
