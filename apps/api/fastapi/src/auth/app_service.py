@@ -171,16 +171,34 @@ async def _verify_code(
     return challenge
 
 
+async def _has_live_challenge(session: AsyncSession, purpose: str, target: str) -> bool:
+    challenge = await session.scalar(
+        select(AuthChallenge).where(
+            AuthChallenge.token_hash == _challenge_key(purpose, target),
+            AuthChallenge.purpose == purpose,
+            AuthChallenge.expires_at > utc_now(),
+        )
+    )
+    return challenge is not None
+
+
 async def _verify_sign_in_code(
     session: AsyncSession, app: AppDefinition, email: str, code: str
 ) -> AuthChallenge:
     """``_verify_code`` for an emailed sign-in code; a refused code is audited (#2916)."""
+    purpose = f"code:{app.key}"
+    # Only a refusal against a code that was really sent is audited: a guess at an
+    # address nobody asked a code for writes nothing, so it cannot flood the trail.
+    live = await _has_live_challenge(session, purpose, email)
     try:
         return await _verify_code(
-            session, purpose=f"code:{app.key}", target=email, code=code, consume=False
+            session, purpose=purpose, target=email, code=code, consume=False
         )
     except AppException:
-        await record_failed_sign_in(session, email, method="email_code", app=app.key)
+        if live:
+            await record_failed_sign_in(
+                session, email, method="email_code", app=app.key
+            )
         raise
 
 

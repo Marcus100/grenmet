@@ -218,7 +218,12 @@ async def login_access_token(
         enforce_approval=False,
     )
     await record_auth_event(
-        session, user, PASSWORD_SIGN_IN, method="password", commit=True
+        session,
+        user,
+        PASSWORD_SIGN_IN,
+        method="password",
+        session_id=db_session.id,
+        commit=True,
     )
     access_token, _expires_at = service.issue_access_token_for_user(
         user=user, expires_delta=access_token_expires, db_session=db_session
@@ -297,7 +302,12 @@ async def login_session(
         mfa_verified_at=utc_now() if user.totp_enabled else None,
     )
     await record_auth_event(
-        session, user, PASSWORD_SIGN_IN, method="password", commit=True
+        session,
+        user,
+        PASSWORD_SIGN_IN,
+        method="password",
+        session_id=db_session.id,
+        commit=True,
     )
     if new_device:
         schedule_new_sign_in_alert(
@@ -517,6 +527,7 @@ async def logout_session(session: SessionDep, body: SessionTokenRequest) -> Mess
                 SESSION_REVOKED,
                 method="logout",
                 app=db_session.app_name,
+                session_id=db_session.id,
                 commit=True,
             )
     return Message(message=SUCCESS_LOGGED_OUT)
@@ -546,7 +557,12 @@ async def logout_all_sessions(
     )
     if user is not None and revoked:
         await record_auth_event(
-            session, user, SESSIONS_REVOKED_ALL, method="logout", commit=True
+            session,
+            user,
+            SESSIONS_REVOKED_ALL,
+            method="logout",
+            session_id=db_session.id,
+            commit=True,
         )
     return Message(message=SUCCESS_LOGGED_OUT_ALL)
 

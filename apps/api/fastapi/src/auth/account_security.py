@@ -218,5 +218,7 @@ async def revoke_owned_session(
         raise AppException("Session not found", 404)
     target.revoked_at = utc_now()
     session.add(target)
-    await record_auth_event(session, user, SESSION_REVOKED, method="account")
+    await record_auth_event(
+        session, user, SESSION_REVOKED, method="account", session_id=target.id
+    )
     await session.commit()

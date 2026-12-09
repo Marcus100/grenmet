@@ -14,10 +14,12 @@ attacker-chosen text and nothing for a guess at a stranger's address.
 """
 
 import logging
+import uuid
 from typing import TYPE_CHECKING, Final
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.listener import ACTOR_KEY
 from src.auth.user_queries import get_user_by_email
 from src.request_context import current_organisation_id, current_request_id
 
@@ -48,6 +50,7 @@ async def record_auth_event(
     method: str | None = None,
     outcome: str = OK,
     app: str | None = None,
+    session_id: uuid.UUID | None = None,
     commit: bool = False,
 ) -> None:
     """Write one event for ``user``; never raises.
@@ -58,6 +61,7 @@ async def record_auth_event(
     from src.audit import service as audit
 
     user_id = user.id
+    previous_actor = session.info.get(ACTOR_KEY)
     try:
         async with session.begin_nested():
             audit.set_actor(session, user_id)
@@ -76,6 +80,7 @@ async def record_auth_event(
                         ("method", method),
                         ("outcome", outcome),
                         ("app", app),
+                        ("session_id", str(session_id) if session_id else None),
                         ("request_id", current_request_id()),
                     )
                     if value is not None
@@ -83,12 +88,15 @@ async def record_auth_event(
             )
     except Exception:
         # The savepoint is already rolled back; the caller's session is untouched.
+        session.info[ACTOR_KEY] = previous_actor
         logger.warning(
             "Audit write failed for an auth event",
             extra={"action": action, "user_id": str(user_id)},
             exc_info=True,
         )
         return
+    # The actor names this row only: later writes in the request keep their own.
+    session.info[ACTOR_KEY] = previous_actor
     if commit:
         await _commit(session, action, user_id)
 

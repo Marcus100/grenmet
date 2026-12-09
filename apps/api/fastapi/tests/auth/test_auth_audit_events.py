@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.audit.models import AuditEntry
-from src.auth import service, totp
+from src.auth import app_service, service, totp
 from src.auth.audit_events import PASSWORD_RESET, record_auth_event
 from src.auth.config import auth_settings
 from src.auth.lockout import factor_lockout, login_address_lockout, login_lockout
@@ -146,18 +146,58 @@ async def test_a_wrong_authenticator_code_is_audited(async_client, db_async):
     assert await rows(db_async, user, "password_sign_in") == []
 
 
-async def test_a_wrong_emailed_code_is_audited(async_client, db_async):
+async def test_a_wrong_emailed_code_is_audited_when_a_code_was_sent(
+    async_client, db_async, monkeypatch
+):
+    monkeypatch.setattr(app_service, "send_email", lambda **_: None)
     user = await make_user(db_async)
+    base = "/api/v1/auth/apps/events/email-code"
+    sent = await async_client.post(f"{base}/start", json={"email": user.email})
+    assert sent.status_code == 200, sent.text
 
     response = await async_client.post(
-        "/api/v1/auth/apps/events/email-code/verify",
-        json={"email": user.email, "code": "123456"},
+        f"{base}/verify", json={"email": user.email, "code": "000000"}
     )
 
     assert response.status_code == 400
     (entry,) = await rows(db_async, user, "sign_in_failed")
     assert fields(entry)["method"] == "email_code"
     assert fields(entry)["app"] == "events"
+
+
+async def test_a_refused_code_with_no_code_sent_writes_nothing(async_client, db_async):
+    user = await make_user(db_async)
+    for _ in range(3):
+        response = await async_client.post(
+            "/api/v1/auth/apps/events/email-code/verify",
+            json={"email": user.email, "code": "123456"},
+        )
+        assert response.status_code == 400
+
+    assert await rows(db_async, user) == []
+
+
+async def test_events_carry_the_session_id_and_leave_the_actor_alone(
+    async_client, db_async
+):
+    user = await make_user(db_async)
+    signed_in = await async_client.post(
+        SESSIONS, json={"email": user.email, "password": PASSWORD}
+    )
+    token = signed_in.json()["session_token"]
+    (entry,) = await rows(db_async, user, "password_sign_in")
+    session_row = await service.get_session_by_secret(
+        session=db_async, session_secret=token
+    )
+    assert fields(entry)["session_id"] == str(session_row.id)
+
+    await async_client.post(LOGOUT, json={"session_token": token})
+    (revoked,) = await rows(db_async, user, "session_revoked")
+    assert fields(revoked)["session_id"] == str(session_row.id)
+
+    db_async.info.pop("actor_id", None)
+    await record_auth_event(db_async, user, "password_sign_in")
+    assert db_async.info.get("actor_id") is None
 
 
 async def test_password_change_and_reset_are_audited(db_async):
