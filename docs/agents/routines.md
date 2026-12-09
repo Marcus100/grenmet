@@ -2,6 +2,7 @@
 
 **Status:** Reference; the scheduled routines are planned, not connected (1 Dec 2026)  
 **Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-09
 
 Versioned prompts for unattended agent runs. **Planned, not connected** (1 Dec
 2026): the Claude cloud scheduled tasks are not set up yet, and the Codex
@@ -82,7 +83,7 @@ Owner decisions, 21 Nov 2026:
   Run the full `/commit` gates, push **that branch**, open the PR into `dev` with
   the `/commit` step 7 recap, then follow [workflow.md](workflow.md) → Merging
   into dev (run `gh pr ready <num>` first: a draft can never merge) for
-  the the review gate, the pinned merge, the phone alert
+  the review gate, the pinned merge, the phone alert
   and the `not merged` alert (a cloud sandbox uses the REST forms in
   [tool-usage.md](tool-usage.md)). Never push `dev`, `staging` or `main`, push
   tags or delete or force-push anything. A routine without the `codex` CLI merges

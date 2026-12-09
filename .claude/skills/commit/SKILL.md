@@ -110,7 +110,7 @@ Claude Code fills these in; in Codex, run the commands.
       lists the files changed. Use `PushNotification` when the session has it.
       The fallback is the `factory-landed` issue, #2663
       (`docs/agents/factory.md` → Follow-ups): without the tool, post the same
-      text as a comment on it (`docs/agents/workflow.md` → Phone alert).
+      text as a comment on it (`docs/agents/workflow.md` → Merging into dev step 4).
 
    In a cloud session `gh pr` is blocked: use the `gh api` forms in
    `docs/agents/tool-usage.md` → GitHub from a cloud session (create the PR,

@@ -1,7 +1,8 @@
 # Agent workflow rules
 
 **Status:** Active reference  
-**Owner:** Barrels Grenada engineering
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-09
 
 The one home of the merge procedure, the review records, the file groups, the
 blast-radius gate and the hooks. Other docs link here and do not restate it.
@@ -99,8 +100,12 @@ Every PR, in this order:
    `security-reviewer` pass named in the PR body. A cross-family review is
    advisory and never gates a merge.
 3. Run `node scripts/agents/review-gate.mjs <num>` (`pnpm agents:review-gate`)
-   and continue only as it says. The review gate (`scripts/agents/review-gate.mjs`)
-   decides; see #3269. Merge pinned to the reviewed head, alone in its command:
+   and continue only on exit 0. The review gate (`scripts/agents/review-gate.mjs`)
+   decides; see #3269. Until #3282 lands, only the two known results are excused
+   (`land.mjs` applies exactly these: a missing cross-family review, advisory since
+   3 Dec 2026, and the agent-rules exit 3 when the Security review line is present
+   for the head; the gate: check CI and the Security review line, then merge); any
+   other FAIL or WAIT blocks the merge. Merge pinned to the reviewed head, alone in its command:
    `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`
    (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`;
    other REST forms: [tool-usage.md](tool-usage.md) → Cloud sessions).
@@ -141,7 +146,7 @@ and deploys need separate explicit authorization (`docs/scrum.md`).
 | --- | --- | --- |
 | Ordinary | everything not listed below | the agent, under steps 0 to 5 |
 | Agent rules | skills, role briefs and other `.claude/` or `.agents/` files not listed as enforcement, `docs/agents/`, the root `AGENTS.md`, guardrail tests (`scripts/guardrails/*.test.mjs`) | the agent, after the security review line below |
-| Enforcement | hooks, `.claude/settings.json`, `.codex/`, `.github/`, `infra/github/`, `.husky/`, `.devcontainer/`, `.mcp.json`, root `package.json`, workspace and lock files, `scripts/agents/`, `scripts/ci/`, `scripts/production/`, `scripts/ops/`, `scripts/monitoring/`, `scripts/verification/` (except `e2e-api.sh`, agent-merge with a security review on any change to its guards), guardrail scripts that are not tests; the exact list is `OWNER_ONLY_PATHS` in `scripts/guardrails/risk-tier.mjs` | the owner, always; the hook refuses an agent merge |
+| Enforcement | hooks, `.claude/settings.json`, `.codex/`, `.github/`, `infra/github/`, `.husky/`, `.devcontainer/`, `.mcp.json`, root `package.json`, workspace and lock files, `scripts/agents/`, `scripts/ci/`, `scripts/production/`, `scripts/ops/`, `scripts/monitoring/`, `scripts/verification/` (except `e2e-api.sh`, agent-merge with a security review on any change to its guards), guardrail scripts that are not tests; also `.gitleaks.toml`, `.vscode/`, `skills-lock.json`, `CODEOWNERS`, `.npmrc` and `.agents/` settings files; the exact list is `OWNER_ONLY_PATHS` in `.claude/hooks/block-dangerous-git.mjs` | the owner, always; the hook refuses an agent merge |
 
 Agents never edit the hooks, `.claude/settings.json`, `.codex/` or
 `scripts/agents/settings/` (`protect-files.mjs` refuses it); they may prepare a
@@ -190,7 +195,9 @@ pinned to the PR head.
   app is not connected, #1991). Run `node scripts/agents/codex-pr-review.mjs
   <num>`; its header documents the sandbox, model, effort and exit codes. Exit 0
   is evidence, not a gate. Scan its output for secrets and never paste it raw
-  into this public repo.
+  into this public repo. A directory kept with `--keep` holds the copied Codex
+  login (`codex-home/auth.json`): delete it when done; redaction catches exact
+  tokens only.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
 
 Verify a reviewer's "blocking" claim against the code before acting. Records

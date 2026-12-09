@@ -2,6 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-09
 
 How agent work in this repository is defined, run, measured and improved. Each
 layer is a file or a command in this repository, so the factory itself is

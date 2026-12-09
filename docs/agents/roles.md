@@ -2,6 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-09  
 
 Agents merge their own PRs into `dev` once CI is green on the head and a
 fresh-context review has no open blocking finding (owner, 21 Nov and 3 Dec 2026);
@@ -96,7 +97,7 @@ in [routines.md](routines.md) (`docs/agents/routing.json`).
 | Plan, spec, orchestrate roles, feature implementation | Claude Code | Owns the branch and the role subagents |
 | Fresh-context review of Claude's diff | Codex, read-only | A different model is less likely to wave through its own family's mistakes |
 | Fresh-context review of Codex's diff | Claude `code-reviewer` / `security-reviewer` | Same reason, reversed |
-| Unattended routines, every area an agent may take | Claude cloud scheduled tasks | The factory's primary home; Codex builds only when the owner assigns it a task ([routines.md](routines.md)) |
+| Unattended routines, every area an agent may take | Claude cloud scheduled tasks (planned, not connected) | The factory's intended home; Codex builds only when the owner assigns it a task ([routines.md](routines.md)) |
 | Needs Sentry, PostHog, Cloudflare or the owner's browser | Claude Code | Codex has none of these |
 | Merge lanes by file group | See [workflow.md](workflow.md) → File groups | Agent-rules files merge on a security line; enforcement files are owner-merge |
 
