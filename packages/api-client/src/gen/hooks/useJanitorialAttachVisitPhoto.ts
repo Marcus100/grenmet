@@ -14,6 +14,7 @@ import { janitorialAttachVisitPhoto } from "../clients/janitorialAttachVisitPhot
 import type {
   JanitorialAttachVisitPhotoOptions,
   JanitorialAttachVisitPhotoStatus201,
+  JanitorialAttachVisitPhotoStatus401,
   JanitorialAttachVisitPhotoStatus403,
   JanitorialAttachVisitPhotoStatus404,
   JanitorialAttachVisitPhotoStatus409,
@@ -33,6 +34,7 @@ export function janitorialAttachVisitPhotoMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialAttachVisitPhotoStatus201,
     ResponseErrorConfig<
+      | JanitorialAttachVisitPhotoStatus401
       | JanitorialAttachVisitPhotoStatus403
       | JanitorialAttachVisitPhotoStatus404
       | JanitorialAttachVisitPhotoStatus409
@@ -64,6 +66,7 @@ export function useJanitorialAttachVisitPhoto<TContext>(
     mutation?: UseMutationOptions<
       JanitorialAttachVisitPhotoStatus201,
       ResponseErrorConfig<
+        | JanitorialAttachVisitPhotoStatus401
         | JanitorialAttachVisitPhotoStatus403
         | JanitorialAttachVisitPhotoStatus404
         | JanitorialAttachVisitPhotoStatus409
@@ -88,6 +91,7 @@ export function useJanitorialAttachVisitPhoto<TContext>(
   ) as UseMutationOptions<
     JanitorialAttachVisitPhotoStatus201,
     ResponseErrorConfig<
+      | JanitorialAttachVisitPhotoStatus401
       | JanitorialAttachVisitPhotoStatus403
       | JanitorialAttachVisitPhotoStatus404
       | JanitorialAttachVisitPhotoStatus409
@@ -101,6 +105,7 @@ export function useJanitorialAttachVisitPhoto<TContext>(
   return useMutation<
     JanitorialAttachVisitPhotoStatus201,
     ResponseErrorConfig<
+      | JanitorialAttachVisitPhotoStatus401
       | JanitorialAttachVisitPhotoStatus403
       | JanitorialAttachVisitPhotoStatus404
       | JanitorialAttachVisitPhotoStatus409
@@ -119,6 +124,7 @@ export function useJanitorialAttachVisitPhoto<TContext>(
   ) as UseMutationResult<
     JanitorialAttachVisitPhotoStatus201,
     ResponseErrorConfig<
+      | JanitorialAttachVisitPhotoStatus401
       | JanitorialAttachVisitPhotoStatus403
       | JanitorialAttachVisitPhotoStatus404
       | JanitorialAttachVisitPhotoStatus409

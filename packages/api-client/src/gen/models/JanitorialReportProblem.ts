@@ -13,6 +13,12 @@ export type JanitorialReportProblemStatus201 = CleanerProblem;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialReportProblemStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialReportProblemStatus403 = ApiError;
 
 /**
@@ -44,6 +50,7 @@ export type JanitorialReportProblemOptions = {
 
 export type JanitorialReportProblemResponses = {
   "201": JanitorialReportProblemStatus201;
+  "401": JanitorialReportProblemStatus401;
   "403": JanitorialReportProblemStatus403;
   "404": JanitorialReportProblemStatus404;
   "422": JanitorialReportProblemStatus422;

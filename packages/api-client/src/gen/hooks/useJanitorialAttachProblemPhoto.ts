@@ -14,6 +14,7 @@ import { janitorialAttachProblemPhoto } from "../clients/janitorialAttachProblem
 import type {
   JanitorialAttachProblemPhotoOptions,
   JanitorialAttachProblemPhotoStatus201,
+  JanitorialAttachProblemPhotoStatus401,
   JanitorialAttachProblemPhotoStatus403,
   JanitorialAttachProblemPhotoStatus404,
   JanitorialAttachProblemPhotoStatus409,
@@ -33,6 +34,7 @@ export function janitorialAttachProblemPhotoMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialAttachProblemPhotoStatus201,
     ResponseErrorConfig<
+      | JanitorialAttachProblemPhotoStatus401
       | JanitorialAttachProblemPhotoStatus403
       | JanitorialAttachProblemPhotoStatus404
       | JanitorialAttachProblemPhotoStatus409
@@ -64,6 +66,7 @@ export function useJanitorialAttachProblemPhoto<TContext>(
     mutation?: UseMutationOptions<
       JanitorialAttachProblemPhotoStatus201,
       ResponseErrorConfig<
+        | JanitorialAttachProblemPhotoStatus401
         | JanitorialAttachProblemPhotoStatus403
         | JanitorialAttachProblemPhotoStatus404
         | JanitorialAttachProblemPhotoStatus409
@@ -88,6 +91,7 @@ export function useJanitorialAttachProblemPhoto<TContext>(
   ) as UseMutationOptions<
     JanitorialAttachProblemPhotoStatus201,
     ResponseErrorConfig<
+      | JanitorialAttachProblemPhotoStatus401
       | JanitorialAttachProblemPhotoStatus403
       | JanitorialAttachProblemPhotoStatus404
       | JanitorialAttachProblemPhotoStatus409
@@ -101,6 +105,7 @@ export function useJanitorialAttachProblemPhoto<TContext>(
   return useMutation<
     JanitorialAttachProblemPhotoStatus201,
     ResponseErrorConfig<
+      | JanitorialAttachProblemPhotoStatus401
       | JanitorialAttachProblemPhotoStatus403
       | JanitorialAttachProblemPhotoStatus404
       | JanitorialAttachProblemPhotoStatus409
@@ -119,6 +124,7 @@ export function useJanitorialAttachProblemPhoto<TContext>(
   ) as UseMutationResult<
     JanitorialAttachProblemPhotoStatus201,
     ResponseErrorConfig<
+      | JanitorialAttachProblemPhotoStatus401
       | JanitorialAttachProblemPhotoStatus403
       | JanitorialAttachProblemPhotoStatus404
       | JanitorialAttachProblemPhotoStatus409

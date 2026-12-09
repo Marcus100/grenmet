@@ -13,6 +13,12 @@ export type JanitorialListMyProblemsStatus200 = CleanerProblem[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialListMyProblemsStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialListMyProblemsStatus403 = ApiError;
 
 /**
@@ -36,6 +42,7 @@ export type JanitorialListMyProblemsOptions = {
 
 export type JanitorialListMyProblemsResponses = {
   "200": JanitorialListMyProblemsStatus200;
+  "401": JanitorialListMyProblemsStatus401;
   "403": JanitorialListMyProblemsStatus403;
   "422": JanitorialListMyProblemsStatus422;
   "503": JanitorialListMyProblemsStatus503;

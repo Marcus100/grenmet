@@ -15,6 +15,7 @@ import { janitorialListProblems } from "../clients/janitorialListProblems.js";
 import type {
   JanitorialListProblemsOptions,
   JanitorialListProblemsStatus200,
+  JanitorialListProblemsStatus401,
   JanitorialListProblemsStatus403,
   JanitorialListProblemsStatus422,
   JanitorialListProblemsStatus503,
@@ -39,6 +40,7 @@ export function janitorialListProblemsQueryOptions(
   return queryOptions<
     JanitorialListProblemsStatus200,
     ResponseErrorConfig<
+      | JanitorialListProblemsStatus401
       | JanitorialListProblemsStatus403
       | JanitorialListProblemsStatus422
       | JanitorialListProblemsStatus503
@@ -80,6 +82,7 @@ export function useJanitorialListProblems<
       QueryObserverOptions<
         JanitorialListProblemsStatus200,
         ResponseErrorConfig<
+          | JanitorialListProblemsStatus401
           | JanitorialListProblemsStatus403
           | JanitorialListProblemsStatus422
           | JanitorialListProblemsStatus503
@@ -112,6 +115,7 @@ export function useJanitorialListProblems<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | JanitorialListProblemsStatus401
       | JanitorialListProblemsStatus403
       | JanitorialListProblemsStatus422
       | JanitorialListProblemsStatus503

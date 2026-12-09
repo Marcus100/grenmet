@@ -33,6 +33,12 @@ export type JanitorialListProblemsStatus200 = SupervisorProblem[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialListProblemsStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialListProblemsStatus403 = ApiError;
 
 /**
@@ -56,6 +62,7 @@ export type JanitorialListProblemsOptions = {
 
 export type JanitorialListProblemsResponses = {
   "200": JanitorialListProblemsStatus200;
+  "401": JanitorialListProblemsStatus401;
   "403": JanitorialListProblemsStatus403;
   "422": JanitorialListProblemsStatus422;
   "503": JanitorialListProblemsStatus503;

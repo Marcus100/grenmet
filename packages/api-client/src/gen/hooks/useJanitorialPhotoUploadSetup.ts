@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialPhotoUploadSetup } from "../clients/janitorialPhotoUploadSetup.js";
 import type {
   JanitorialPhotoUploadSetupStatus200,
+  JanitorialPhotoUploadSetupStatus401,
   JanitorialPhotoUploadSetupStatus403,
   JanitorialPhotoUploadSetupStatus422,
   JanitorialPhotoUploadSetupStatus503,
@@ -35,6 +36,7 @@ export function janitorialPhotoUploadSetupQueryOptions(
   return queryOptions<
     JanitorialPhotoUploadSetupStatus200,
     ResponseErrorConfig<
+      | JanitorialPhotoUploadSetupStatus401
       | JanitorialPhotoUploadSetupStatus403
       | JanitorialPhotoUploadSetupStatus422
       | JanitorialPhotoUploadSetupStatus503
@@ -68,6 +70,7 @@ export function useJanitorialPhotoUploadSetup<
       QueryObserverOptions<
         JanitorialPhotoUploadSetupStatus200,
         ResponseErrorConfig<
+          | JanitorialPhotoUploadSetupStatus401
           | JanitorialPhotoUploadSetupStatus403
           | JanitorialPhotoUploadSetupStatus422
           | JanitorialPhotoUploadSetupStatus503
@@ -97,6 +100,7 @@ export function useJanitorialPhotoUploadSetup<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | JanitorialPhotoUploadSetupStatus401
       | JanitorialPhotoUploadSetupStatus403
       | JanitorialPhotoUploadSetupStatus422
       | JanitorialPhotoUploadSetupStatus503

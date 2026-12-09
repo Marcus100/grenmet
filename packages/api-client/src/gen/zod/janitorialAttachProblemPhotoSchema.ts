@@ -12,6 +12,9 @@ export const janitorialAttachProblemPhotoPathProblemIdSchema = z.uuid();
 
 export const janitorialAttachProblemPhotoStatus201Schema = proofPhotoSchema;
 
+export const janitorialAttachProblemPhotoStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const janitorialAttachProblemPhotoStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -31,6 +34,7 @@ export const janitorialAttachProblemPhotoResponseSchema =
   janitorialAttachProblemPhotoStatus201Schema;
 
 export const janitorialAttachProblemPhotoErrorSchema = z.union([
+  janitorialAttachProblemPhotoStatus401Schema,
   janitorialAttachProblemPhotoStatus403Schema,
   janitorialAttachProblemPhotoStatus404Schema,
   janitorialAttachProblemPhotoStatus409Schema,

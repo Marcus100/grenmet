@@ -13,6 +13,12 @@ export type JanitorialPhotoUploadSetupStatus200 = PhotoUploadSetup;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialPhotoUploadSetupStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialPhotoUploadSetupStatus403 = ApiError;
 
 /**
@@ -36,6 +42,7 @@ export type JanitorialPhotoUploadSetupOptions = {
 
 export type JanitorialPhotoUploadSetupResponses = {
   "200": JanitorialPhotoUploadSetupStatus200;
+  "401": JanitorialPhotoUploadSetupStatus401;
   "403": JanitorialPhotoUploadSetupStatus403;
   "422": JanitorialPhotoUploadSetupStatus422;
   "503": JanitorialPhotoUploadSetupStatus503;

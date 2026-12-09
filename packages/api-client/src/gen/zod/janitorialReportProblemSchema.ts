@@ -10,6 +10,10 @@ import { problemCreateSchema } from "./problemCreateSchema.js";
 
 export const janitorialReportProblemStatus201Schema = cleanerProblemSchema;
 
+export const janitorialReportProblemStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialReportProblemStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -30,6 +34,7 @@ export const janitorialReportProblemResponseSchema =
   janitorialReportProblemStatus201Schema;
 
 export const janitorialReportProblemErrorSchema = z.union([
+  janitorialReportProblemStatus401Schema,
   janitorialReportProblemStatus403Schema,
   janitorialReportProblemStatus404Schema,
   janitorialReportProblemStatus422Schema,

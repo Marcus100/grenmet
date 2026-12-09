@@ -14,6 +14,7 @@ import { janitorialResolveProblem } from "../clients/janitorialResolveProblem.js
 import type {
   JanitorialResolveProblemOptions,
   JanitorialResolveProblemStatus200,
+  JanitorialResolveProblemStatus401,
   JanitorialResolveProblemStatus403,
   JanitorialResolveProblemStatus404,
   JanitorialResolveProblemStatus409,
@@ -33,6 +34,7 @@ export function janitorialResolveProblemMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialResolveProblemStatus200,
     ResponseErrorConfig<
+      | JanitorialResolveProblemStatus401
       | JanitorialResolveProblemStatus403
       | JanitorialResolveProblemStatus404
       | JanitorialResolveProblemStatus409
@@ -64,6 +66,7 @@ export function useJanitorialResolveProblem<TContext>(
     mutation?: UseMutationOptions<
       JanitorialResolveProblemStatus200,
       ResponseErrorConfig<
+        | JanitorialResolveProblemStatus401
         | JanitorialResolveProblemStatus403
         | JanitorialResolveProblemStatus404
         | JanitorialResolveProblemStatus409
@@ -88,6 +91,7 @@ export function useJanitorialResolveProblem<TContext>(
   ) as UseMutationOptions<
     JanitorialResolveProblemStatus200,
     ResponseErrorConfig<
+      | JanitorialResolveProblemStatus401
       | JanitorialResolveProblemStatus403
       | JanitorialResolveProblemStatus404
       | JanitorialResolveProblemStatus409
@@ -101,6 +105,7 @@ export function useJanitorialResolveProblem<TContext>(
   return useMutation<
     JanitorialResolveProblemStatus200,
     ResponseErrorConfig<
+      | JanitorialResolveProblemStatus401
       | JanitorialResolveProblemStatus403
       | JanitorialResolveProblemStatus404
       | JanitorialResolveProblemStatus409
@@ -119,6 +124,7 @@ export function useJanitorialResolveProblem<TContext>(
   ) as UseMutationResult<
     JanitorialResolveProblemStatus200,
     ResponseErrorConfig<
+      | JanitorialResolveProblemStatus401
       | JanitorialResolveProblemStatus403
       | JanitorialResolveProblemStatus404
       | JanitorialResolveProblemStatus409

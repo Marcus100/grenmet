@@ -22,6 +22,12 @@ export type JanitorialAttachVisitPhotoStatus201 = ProofPhoto;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialAttachVisitPhotoStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialAttachVisitPhotoStatus403 = ApiError;
 
 /**
@@ -59,6 +65,7 @@ export type JanitorialAttachVisitPhotoOptions = {
 
 export type JanitorialAttachVisitPhotoResponses = {
   "201": JanitorialAttachVisitPhotoStatus201;
+  "401": JanitorialAttachVisitPhotoStatus401;
   "403": JanitorialAttachVisitPhotoStatus403;
   "404": JanitorialAttachVisitPhotoStatus404;
   "409": JanitorialAttachVisitPhotoStatus409;

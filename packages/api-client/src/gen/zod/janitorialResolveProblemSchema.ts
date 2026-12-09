@@ -13,6 +13,10 @@ export const janitorialResolveProblemPathProblemIdSchema = z.uuid();
 
 export const janitorialResolveProblemStatus200Schema = supervisorProblemSchema;
 
+export const janitorialResolveProblemStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialResolveProblemStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -38,6 +42,7 @@ export const janitorialResolveProblemResponseSchema =
   janitorialResolveProblemStatus200Schema;
 
 export const janitorialResolveProblemErrorSchema = z.union([
+  janitorialResolveProblemStatus401Schema,
   janitorialResolveProblemStatus403Schema,
   janitorialResolveProblemStatus404Schema,
   janitorialResolveProblemStatus409Schema,
