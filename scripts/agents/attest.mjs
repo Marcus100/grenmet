@@ -26,7 +26,7 @@
 //
 // The body is read again immediately before the write; if anyone changed it
 // (or the head moved) since the first read, nothing is written. It writes
-// only to Marcus100/grenmet unless --allow-other-repo is given with --repo.
+// only to this repository (scripts/lib/repo.mjs) unless --allow-other-repo is given with --repo.
 //
 // It never invents a review: it runs no review and reads no findings. It
 // writes only the reviewer and head the caller states, and says so.
