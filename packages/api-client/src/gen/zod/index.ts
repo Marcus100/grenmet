@@ -6068,6 +6068,17 @@ export {
   hrActionShiftSwapStatus422Schema,
 } from "./hrActionShiftSwapSchema.js";
 export {
+  hrAddStaffMemberBodySchema,
+  hrAddStaffMemberErrorSchema,
+  hrAddStaffMemberResponseSchema,
+  hrAddStaffMemberStatus200Schema,
+  hrAddStaffMemberStatus401Schema,
+  hrAddStaffMemberStatus403Schema,
+  hrAddStaffMemberStatus404Schema,
+  hrAddStaffMemberStatus409Schema,
+  hrAddStaffMemberStatus422Schema,
+} from "./hrAddStaffMemberSchema.js";
+export {
   hrAddTerminalUserBodySchema,
   hrAddTerminalUserErrorSchema,
   hrAddTerminalUserResponseSchema,
@@ -11773,6 +11784,8 @@ export { signInSetupIssueSchema } from "./signInSetupIssueSchema.js";
 export { siteSubscribeRequestSchema } from "./siteSubscribeRequestSchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./socialInsuranceSchemePublicSchema.js";
+export { staffAddInputSchema } from "./staffAddInputSchema.js";
+export { staffAddResultSchema } from "./staffAddResultSchema.js";
 export { staffCardSchema } from "./staffCardSchema.js";
 export { staffCreateSchema } from "./staffCreateSchema.js";
 export { staffEventRowSchema } from "./staffEventRowSchema.js";

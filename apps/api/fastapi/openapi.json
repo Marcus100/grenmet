@@ -80773,6 +80773,93 @@
         }
       }
     },
+    "/api/v1/hr/org/staff": {
+      "post": {
+        "tags": [
+          "staff-setup"
+        ],
+        "summary": "Add a staff member in one step",
+        "description": "Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.manage and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.",
+        "operationId": "hrAddStaffMember",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffAddInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAddResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "HR setup access required (hr.setup.manage for the organisation; superuser for role bundles and product access)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Department, grade or role not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account cannot be added as staff, or was added concurrently",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/hr/product-access/me": {
       "get": {
         "tags": [
@@ -150484,6 +150571,141 @@
           "id"
         ],
         "title": "SocialInsuranceSchemePublic"
+      },
+      "StaffAddInput": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id",
+            "description": "Optional check: must match the department's organisation."
+          },
+          "department_id": {
+            "type": "string",
+            "title": "Department Id"
+          },
+          "grade_id": {
+            "type": "string",
+            "title": "Grade Id"
+          },
+          "role_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Role Ids"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "department_id",
+          "grade_id"
+        ],
+        "title": "StaffAddInput",
+        "description": "Add staff: the whole onboarding in one action (#3237)."
+      },
+      "StaffAddResult": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "account_created": {
+            "type": "boolean",
+            "title": "Account Created"
+          },
+          "approved": {
+            "type": "boolean",
+            "title": "Approved"
+          },
+          "department_id": {
+            "type": "string",
+            "title": "Department Id"
+          },
+          "grade_id": {
+            "type": "string",
+            "title": "Grade Id"
+          },
+          "roles_granted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles Granted"
+          },
+          "roles_already_held": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles Already Held"
+          },
+          "email_sent": {
+            "type": "boolean",
+            "title": "Email Sent"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "email",
+          "account_created",
+          "approved",
+          "department_id",
+          "grade_id",
+          "roles_granted",
+          "roles_already_held",
+          "email_sent",
+          "message"
+        ],
+        "title": "StaffAddResult"
       },
       "StaffCard": {
         "properties": {
