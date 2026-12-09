@@ -131,8 +131,8 @@ The rule: production also reads the newest `staging-smoke.yml` run across every
 staging commit with this tree, and refuses unless that run concluded `success`.
 A rerun that fails then blocks the tree even though an earlier pass left its
 tag; a later green rerun unblocks it. `promote()` does this for production in
-`assertNewestSmokeGreen` (`scripts/ci/promote-images.mjs`, #3129); the
-transition release's old tag is exempt.
+`assertNewestSmokeGreen` (`scripts/ci/promote-images.mjs`, #3129), reading the staging commit from each run title; the
+transition release's old tag needs it too.
 
 ### How the tagging job gets the digests
 

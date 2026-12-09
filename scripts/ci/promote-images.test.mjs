@@ -47,14 +47,19 @@ const NEVER_PROMOTED = /Staging never promoted commit/u;
 const NEWER_DEPLOY = /newer staging deploy/u;
 const TAG_MOVE = /refusing to move it/u;
 const SHA_REQUIRED = /STAGING_SHA is required/u;
-const NEWEST_OTHER_RED = /run 2, commit 666666666/u;
+const NEWEST_OTHER_RED = /run 2, staging commit 666666666/u;
 const NOT_FINISHED = /not finished/u;
 const ACTIONS_READ = /^ {6}actions: read/mu;
+const RUN_NAME =
+  /^run-name: Staging Smoke \$\{\{ github\.event\.workflow_run\.head_sha \}\}$/mu;
 const RETAG_NOTHING = /resolves to nothing, expected/u;
 
+const MAIN_HEAD = "d".repeat(40);
 const SMOKE_PASS = {
   databaseId: 1,
-  headSha: STAGING,
+  displayTitle: `Staging Smoke ${STAGING}`,
+  headBranch: "main",
+  headSha: MAIN_HEAD,
   conclusion: "success",
   updatedAt: "2026-12-09T10:00:00Z",
   url: "https://example.test/run/1",
@@ -716,9 +721,13 @@ test("production takes the journeys-verified tag, and the old tag only in the tr
   );
 });
 
-const smokeRun = (databaseId, conclusion, updatedAt, headSha = STAGING) => ({
+// As `gh run list` reports a workflow_run run: main's branch and head, the
+// staging commit only in the title.
+const smokeRun = (databaseId, conclusion, updatedAt, staging = STAGING) => ({
   databaseId,
-  headSha,
+  displayTitle: `Staging Smoke ${staging}`,
+  headBranch: "main",
+  headSha: MAIN_HEAD,
   conclusion,
   updatedAt,
   url: `https://example.test/run/${databaseId}`,
@@ -732,7 +741,7 @@ const promoteWithSmoke = (smokeRuns, git = fakeGit()) =>
     git,
   });
 const NEWEST_RED =
-  /newest Staging Smoke run for tree .* \(run 2, commit 555555555.*failure/u;
+  /newest Staging Smoke run for tree .* \(run 2, staging commit 555555555.*failure/u;
 const NO_SMOKE = /No Staging Smoke run found for tree/u;
 
 test("production refuses a tree whose newest smoke run failed after a pass (#3129)", () => {
@@ -801,15 +810,55 @@ test("a smoke run still in progress is not a pass (#3129)", () => {
   );
 });
 
-test("the old tag of the transition release does not need a smoke run (#3129)", () => {
-  const old = fakeDocker(allTagged(`${LEGACY_PREFIX}${TREE}`));
+test("a run without the staging commit in its title never counts (#3129)", () => {
+  const untitled = {
+    ...smokeRun(1, "success", "2026-12-09T10:00:00Z"),
+    displayTitle: "Staging Smoke",
+  };
+  assert.throws(() => promoteWithSmoke([untitled]), NO_SMOKE);
+  assert.throws(
+    () => promoteWithSmoke([{ ...untitled, displayTitle: undefined }]),
+    NO_SMOKE
+  );
+});
+
+test("the old tag of the transition release also needs a green smoke run (#3129)", () => {
+  const old = () => fakeDocker(allTagged(`${LEGACY_PREFIX}${TREE}`));
+  assert.throws(
+    () =>
+      promoteProduction(old(), {
+        legacyTag: true,
+        gh: fakeGh({}, { smokeRuns: [] }),
+      }),
+    NO_SMOKE
+  );
   assert.equal(
-    promoteProduction(old, {
-      legacyTag: true,
-      gh: fakeGh({}, { smokeRuns: [] }),
-    }).digests.length,
+    promoteProduction(old(), { legacyTag: true }).digests.length,
     repos.length
   );
+});
+
+test("the smoke runs are read without a branch filter, with a deep limit (#3129)", () => {
+  const seen = [];
+  const gh = fakeGh();
+  promoteProduction(verifiedRegistry(), {
+    legacyTag: false,
+    gh: (args) => {
+      if (args.includes("staging-smoke.yml")) seen.push(args);
+      return gh(args);
+    },
+  });
+  assert.equal(seen.length, 1);
+  assert.ok(!seen[0].includes("--branch"));
+  assert.ok(Number(seen[0][seen[0].indexOf("--limit") + 1]) >= 500);
+});
+
+test("staging-smoke names each run for the staging commit it tested (#3129)", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/staging-smoke.yml", import.meta.url),
+    "utf8"
+  );
+  assert.match(workflow, RUN_NAME);
 });
 
 test("the production pipeline can read workflow runs (#3129)", () => {
