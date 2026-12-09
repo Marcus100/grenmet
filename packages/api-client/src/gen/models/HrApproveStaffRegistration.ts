@@ -22,6 +22,12 @@ export type HrApproveStaffRegistrationStatus200 = Message;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrApproveStaffRegistrationStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrApproveStaffRegistrationStatus403 = ApiError;
 
 /**
@@ -51,6 +57,7 @@ export type HrApproveStaffRegistrationOptions = {
 
 export type HrApproveStaffRegistrationResponses = {
   "200": HrApproveStaffRegistrationStatus200;
+  "401": HrApproveStaffRegistrationStatus401;
   "403": HrApproveStaffRegistrationStatus403;
   "404": HrApproveStaffRegistrationStatus404;
   "409": HrApproveStaffRegistrationStatus409;

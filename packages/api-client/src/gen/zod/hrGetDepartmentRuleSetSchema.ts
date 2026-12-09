@@ -12,6 +12,10 @@ export const hrGetDepartmentRuleSetPathDepartmentIdSchema = z.string();
 
 export const hrGetDepartmentRuleSetStatus200Schema = rosterRuleSetPublicSchema;
 
+export const hrGetDepartmentRuleSetStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetDepartmentRuleSetStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -25,6 +29,7 @@ export const hrGetDepartmentRuleSetResponseSchema =
   hrGetDepartmentRuleSetStatus200Schema;
 
 export const hrGetDepartmentRuleSetErrorSchema = z.union([
+  hrGetDepartmentRuleSetStatus401Schema,
   hrGetDepartmentRuleSetStatus403Schema,
   hrGetDepartmentRuleSetStatus422Schema,
 ]);

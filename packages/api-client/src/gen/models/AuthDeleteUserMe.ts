@@ -14,6 +14,12 @@ export type AuthDeleteUserMeStatus200 = Message;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthDeleteUserMeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthDeleteUserMeStatus403 = ApiError;
 
 /**
@@ -38,6 +44,7 @@ export type AuthDeleteUserMeOptions = {
 
 export type AuthDeleteUserMeResponses = {
   "200": AuthDeleteUserMeStatus200;
+  "401": AuthDeleteUserMeStatus401;
   "403": AuthDeleteUserMeStatus403;
   "422": AuthDeleteUserMeStatus422;
 };

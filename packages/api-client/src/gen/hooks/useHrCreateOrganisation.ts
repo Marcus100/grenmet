@@ -14,6 +14,7 @@ import { hrCreateOrganisation } from "../clients/hrCreateOrganisation.js";
 import type {
   HrCreateOrganisationOptions,
   HrCreateOrganisationStatus201,
+  HrCreateOrganisationStatus401,
   HrCreateOrganisationStatus403,
   HrCreateOrganisationStatus409,
   HrCreateOrganisationStatus422,
@@ -31,6 +32,7 @@ export function hrCreateOrganisationMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrCreateOrganisationStatus201,
     ResponseErrorConfig<
+      | HrCreateOrganisationStatus401
       | HrCreateOrganisationStatus403
       | HrCreateOrganisationStatus409
       | HrCreateOrganisationStatus422
@@ -59,6 +61,7 @@ export function useHrCreateOrganisation<TContext>(
     mutation?: UseMutationOptions<
       HrCreateOrganisationStatus201,
       ResponseErrorConfig<
+        | HrCreateOrganisationStatus401
         | HrCreateOrganisationStatus403
         | HrCreateOrganisationStatus409
         | HrCreateOrganisationStatus422
@@ -81,6 +84,7 @@ export function useHrCreateOrganisation<TContext>(
   ) as UseMutationOptions<
     HrCreateOrganisationStatus201,
     ResponseErrorConfig<
+      | HrCreateOrganisationStatus401
       | HrCreateOrganisationStatus403
       | HrCreateOrganisationStatus409
       | HrCreateOrganisationStatus422
@@ -92,6 +96,7 @@ export function useHrCreateOrganisation<TContext>(
   return useMutation<
     HrCreateOrganisationStatus201,
     ResponseErrorConfig<
+      | HrCreateOrganisationStatus401
       | HrCreateOrganisationStatus403
       | HrCreateOrganisationStatus409
       | HrCreateOrganisationStatus422
@@ -108,6 +113,7 @@ export function useHrCreateOrganisation<TContext>(
   ) as UseMutationResult<
     HrCreateOrganisationStatus201,
     ResponseErrorConfig<
+      | HrCreateOrganisationStatus401
       | HrCreateOrganisationStatus403
       | HrCreateOrganisationStatus409
       | HrCreateOrganisationStatus422

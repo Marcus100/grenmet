@@ -14,6 +14,7 @@ import { hrArchiveDocument } from "../clients/hrArchiveDocument.js";
 import type {
   HrArchiveDocumentOptions,
   HrArchiveDocumentStatus200,
+  HrArchiveDocumentStatus401,
   HrArchiveDocumentStatus403,
   HrArchiveDocumentStatus404,
   HrArchiveDocumentStatus422,
@@ -31,6 +32,7 @@ export function hrArchiveDocumentMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrArchiveDocumentStatus200,
     ResponseErrorConfig<
+      | HrArchiveDocumentStatus401
       | HrArchiveDocumentStatus403
       | HrArchiveDocumentStatus404
       | HrArchiveDocumentStatus422
@@ -59,6 +61,7 @@ export function useHrArchiveDocument<TContext>(
     mutation?: UseMutationOptions<
       HrArchiveDocumentStatus200,
       ResponseErrorConfig<
+        | HrArchiveDocumentStatus401
         | HrArchiveDocumentStatus403
         | HrArchiveDocumentStatus404
         | HrArchiveDocumentStatus422
@@ -81,6 +84,7 @@ export function useHrArchiveDocument<TContext>(
   ) as UseMutationOptions<
     HrArchiveDocumentStatus200,
     ResponseErrorConfig<
+      | HrArchiveDocumentStatus401
       | HrArchiveDocumentStatus403
       | HrArchiveDocumentStatus404
       | HrArchiveDocumentStatus422
@@ -92,6 +96,7 @@ export function useHrArchiveDocument<TContext>(
   return useMutation<
     HrArchiveDocumentStatus200,
     ResponseErrorConfig<
+      | HrArchiveDocumentStatus401
       | HrArchiveDocumentStatus403
       | HrArchiveDocumentStatus404
       | HrArchiveDocumentStatus422
@@ -108,6 +113,7 @@ export function useHrArchiveDocument<TContext>(
   ) as UseMutationResult<
     HrArchiveDocumentStatus200,
     ResponseErrorConfig<
+      | HrArchiveDocumentStatus401
       | HrArchiveDocumentStatus403
       | HrArchiveDocumentStatus404
       | HrArchiveDocumentStatus422

@@ -29,6 +29,12 @@ export type HrSubmitParkingPermitStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrSubmitParkingPermitStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrSubmitParkingPermitStatus403 = ApiError;
 
 /**
@@ -55,6 +61,7 @@ export type HrSubmitParkingPermitOptions = {
 export type HrSubmitParkingPermitResponses = {
   "200": HrSubmitParkingPermitStatus200;
   "400": HrSubmitParkingPermitStatus400;
+  "401": HrSubmitParkingPermitStatus401;
   "403": HrSubmitParkingPermitStatus403;
   "404": HrSubmitParkingPermitStatus404;
   "422": HrSubmitParkingPermitStatus422;

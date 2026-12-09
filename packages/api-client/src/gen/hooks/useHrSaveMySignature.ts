@@ -16,6 +16,7 @@ import type {
   HrSaveMySignatureStatus200,
   HrSaveMySignatureStatus400,
   HrSaveMySignatureStatus401,
+  HrSaveMySignatureStatus403,
   HrSaveMySignatureStatus422,
 } from "../models/HrSaveMySignature.js";
 
@@ -33,6 +34,7 @@ export function hrSaveMySignatureMutationOptions<TContext = unknown>(
     ResponseErrorConfig<
       | HrSaveMySignatureStatus400
       | HrSaveMySignatureStatus401
+      | HrSaveMySignatureStatus403
       | HrSaveMySignatureStatus422
     >,
     HrSaveMySignatureOptions,
@@ -61,6 +63,7 @@ export function useHrSaveMySignature<TContext>(
       ResponseErrorConfig<
         | HrSaveMySignatureStatus400
         | HrSaveMySignatureStatus401
+        | HrSaveMySignatureStatus403
         | HrSaveMySignatureStatus422
       >,
       HrSaveMySignatureOptions,
@@ -83,6 +86,7 @@ export function useHrSaveMySignature<TContext>(
     ResponseErrorConfig<
       | HrSaveMySignatureStatus400
       | HrSaveMySignatureStatus401
+      | HrSaveMySignatureStatus403
       | HrSaveMySignatureStatus422
     >,
     HrSaveMySignatureOptions,
@@ -94,6 +98,7 @@ export function useHrSaveMySignature<TContext>(
     ResponseErrorConfig<
       | HrSaveMySignatureStatus400
       | HrSaveMySignatureStatus401
+      | HrSaveMySignatureStatus403
       | HrSaveMySignatureStatus422
     >,
     HrSaveMySignatureOptions,
@@ -110,6 +115,7 @@ export function useHrSaveMySignature<TContext>(
     ResponseErrorConfig<
       | HrSaveMySignatureStatus400
       | HrSaveMySignatureStatus401
+      | HrSaveMySignatureStatus403
       | HrSaveMySignatureStatus422
     >,
     HrSaveMySignatureOptions,

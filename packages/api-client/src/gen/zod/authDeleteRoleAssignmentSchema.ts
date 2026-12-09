@@ -11,6 +11,14 @@ export const authDeleteRoleAssignmentPathAssignmentIdSchema = z.uuid();
 
 export const authDeleteRoleAssignmentStatus204Schema = z.unknown();
 
+export const authDeleteRoleAssignmentStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
+export const authDeleteRoleAssignmentStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authDeleteRoleAssignmentStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -24,6 +32,8 @@ export const authDeleteRoleAssignmentResponseSchema =
   authDeleteRoleAssignmentStatus204Schema;
 
 export const authDeleteRoleAssignmentErrorSchema = z.union([
+  authDeleteRoleAssignmentStatus401Schema,
+  authDeleteRoleAssignmentStatus403Schema,
   authDeleteRoleAssignmentStatus404Schema,
   authDeleteRoleAssignmentStatus422Schema,
 ]);

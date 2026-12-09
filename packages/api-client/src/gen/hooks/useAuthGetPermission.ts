@@ -15,6 +15,8 @@ import { authGetPermission } from "../clients/authGetPermission.js";
 import type {
   AuthGetPermissionOptions,
   AuthGetPermissionStatus200,
+  AuthGetPermissionStatus401,
+  AuthGetPermissionStatus403,
   AuthGetPermissionStatus404,
   AuthGetPermissionStatus422,
 } from "../models/AuthGetPermission.js";
@@ -36,7 +38,10 @@ export function authGetPermissionQueryOptions(
   return queryOptions<
     AuthGetPermissionStatus200,
     ResponseErrorConfig<
-      AuthGetPermissionStatus404 | AuthGetPermissionStatus422
+      | AuthGetPermissionStatus401
+      | AuthGetPermissionStatus403
+      | AuthGetPermissionStatus404
+      | AuthGetPermissionStatus422
     >,
     AuthGetPermissionStatus200,
     typeof queryKey
@@ -75,7 +80,10 @@ export function useAuthGetPermission<
       QueryObserverOptions<
         AuthGetPermissionStatus200,
         ResponseErrorConfig<
-          AuthGetPermissionStatus404 | AuthGetPermissionStatus422
+          | AuthGetPermissionStatus401
+          | AuthGetPermissionStatus403
+          | AuthGetPermissionStatus404
+          | AuthGetPermissionStatus422
         >,
         TData,
         TQueryData,
@@ -102,7 +110,12 @@ export function useAuthGetPermission<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<AuthGetPermissionStatus404 | AuthGetPermissionStatus422>
+    ResponseErrorConfig<
+      | AuthGetPermissionStatus401
+      | AuthGetPermissionStatus403
+      | AuthGetPermissionStatus404
+      | AuthGetPermissionStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

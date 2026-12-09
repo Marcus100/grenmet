@@ -22,6 +22,12 @@ export type HrGetInstanceStatus200 = WorkflowInstanceDetails;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetInstanceStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetInstanceStatus403 = ApiError;
 
 /**
@@ -45,6 +51,7 @@ export type HrGetInstanceOptions = {
 
 export type HrGetInstanceResponses = {
   "200": HrGetInstanceStatus200;
+  "401": HrGetInstanceStatus401;
   "403": HrGetInstanceStatus403;
   "404": HrGetInstanceStatus404;
   "422": HrGetInstanceStatus422;

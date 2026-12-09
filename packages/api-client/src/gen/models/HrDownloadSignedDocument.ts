@@ -27,6 +27,12 @@ export type HrDownloadSignedDocumentStatus200 =
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrDownloadSignedDocumentStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrDownloadSignedDocumentStatus403 = ApiError;
 
 /**
@@ -58,6 +64,7 @@ export type HrDownloadSignedDocumentResponses = {
         contentType: "application/pdf";
         data: HrDownloadSignedDocumentStatus200Pdf;
       };
+  "401": HrDownloadSignedDocumentStatus401;
   "403": HrDownloadSignedDocumentStatus403;
   "404": HrDownloadSignedDocumentStatus404;
   "422": HrDownloadSignedDocumentStatus422;

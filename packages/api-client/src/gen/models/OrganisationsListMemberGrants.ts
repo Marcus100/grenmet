@@ -24,6 +24,12 @@ export type OrganisationsListMemberGrantsStatus200 = MembershipGrantPublic[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type OrganisationsListMemberGrantsStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type OrganisationsListMemberGrantsStatus401 = ApiError;
 
 /**
@@ -53,6 +59,7 @@ export type OrganisationsListMemberGrantsOptions = {
 
 export type OrganisationsListMemberGrantsResponses = {
   "200": OrganisationsListMemberGrantsStatus200;
+  "400": OrganisationsListMemberGrantsStatus400;
   "401": OrganisationsListMemberGrantsStatus401;
   "403": OrganisationsListMemberGrantsStatus403;
   "404": OrganisationsListMemberGrantsStatus404;

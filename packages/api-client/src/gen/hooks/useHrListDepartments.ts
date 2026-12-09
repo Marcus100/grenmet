@@ -15,6 +15,7 @@ import { hrListDepartments } from "../clients/hrListDepartments.js";
 import type {
   HrListDepartmentsOptions,
   HrListDepartmentsStatus200,
+  HrListDepartmentsStatus401,
   HrListDepartmentsStatus403,
   HrListDepartmentsStatus422,
 } from "../models/HrListDepartments.js";
@@ -36,7 +37,9 @@ export function hrListDepartmentsQueryOptions(
   return queryOptions<
     HrListDepartmentsStatus200,
     ResponseErrorConfig<
-      HrListDepartmentsStatus403 | HrListDepartmentsStatus422
+      | HrListDepartmentsStatus401
+      | HrListDepartmentsStatus403
+      | HrListDepartmentsStatus422
     >,
     HrListDepartmentsStatus200,
     typeof queryKey
@@ -75,7 +78,9 @@ export function useHrListDepartments<
       QueryObserverOptions<
         HrListDepartmentsStatus200,
         ResponseErrorConfig<
-          HrListDepartmentsStatus403 | HrListDepartmentsStatus422
+          | HrListDepartmentsStatus401
+          | HrListDepartmentsStatus403
+          | HrListDepartmentsStatus422
         >,
         TData,
         TQueryData,
@@ -104,7 +109,11 @@ export function useHrListDepartments<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<HrListDepartmentsStatus403 | HrListDepartmentsStatus422>
+    ResponseErrorConfig<
+      | HrListDepartmentsStatus401
+      | HrListDepartmentsStatus403
+      | HrListDepartmentsStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

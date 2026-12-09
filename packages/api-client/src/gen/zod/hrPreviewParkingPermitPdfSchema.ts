@@ -13,6 +13,10 @@ export const hrPreviewParkingPermitPdfStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const hrPreviewParkingPermitPdfStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrPreviewParkingPermitPdfStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -24,6 +28,7 @@ export const hrPreviewParkingPermitPdfResponseSchema =
 
 export const hrPreviewParkingPermitPdfErrorSchema = z.union([
   hrPreviewParkingPermitPdfStatus400Schema,
+  hrPreviewParkingPermitPdfStatus401Schema,
   hrPreviewParkingPermitPdfStatus403Schema,
   hrPreviewParkingPermitPdfStatus422Schema,
 ]);

@@ -15,6 +15,8 @@ import type {
   NotificationsUpdateNotificationPreferencesOptions,
   NotificationsUpdateNotificationPreferencesStatus200,
   NotificationsUpdateNotificationPreferencesStatus400,
+  NotificationsUpdateNotificationPreferencesStatus401,
+  NotificationsUpdateNotificationPreferencesStatus403,
   NotificationsUpdateNotificationPreferencesStatus422,
 } from "../models/NotificationsUpdateNotificationPreferences.js";
 
@@ -33,6 +35,8 @@ export function notificationsUpdateNotificationPreferencesMutationOptions<
     NotificationsUpdateNotificationPreferencesStatus200,
     ResponseErrorConfig<
       | NotificationsUpdateNotificationPreferencesStatus400
+      | NotificationsUpdateNotificationPreferencesStatus401
+      | NotificationsUpdateNotificationPreferencesStatus403
       | NotificationsUpdateNotificationPreferencesStatus422
     >,
     NotificationsUpdateNotificationPreferencesOptions,
@@ -60,6 +64,8 @@ export function useNotificationsUpdateNotificationPreferences<TContext>(
       NotificationsUpdateNotificationPreferencesStatus200,
       ResponseErrorConfig<
         | NotificationsUpdateNotificationPreferencesStatus400
+        | NotificationsUpdateNotificationPreferencesStatus401
+        | NotificationsUpdateNotificationPreferencesStatus403
         | NotificationsUpdateNotificationPreferencesStatus422
       >,
       NotificationsUpdateNotificationPreferencesOptions,
@@ -82,6 +88,8 @@ export function useNotificationsUpdateNotificationPreferences<TContext>(
     NotificationsUpdateNotificationPreferencesStatus200,
     ResponseErrorConfig<
       | NotificationsUpdateNotificationPreferencesStatus400
+      | NotificationsUpdateNotificationPreferencesStatus401
+      | NotificationsUpdateNotificationPreferencesStatus403
       | NotificationsUpdateNotificationPreferencesStatus422
     >,
     NotificationsUpdateNotificationPreferencesOptions,
@@ -92,6 +100,8 @@ export function useNotificationsUpdateNotificationPreferences<TContext>(
     NotificationsUpdateNotificationPreferencesStatus200,
     ResponseErrorConfig<
       | NotificationsUpdateNotificationPreferencesStatus400
+      | NotificationsUpdateNotificationPreferencesStatus401
+      | NotificationsUpdateNotificationPreferencesStatus403
       | NotificationsUpdateNotificationPreferencesStatus422
     >,
     NotificationsUpdateNotificationPreferencesOptions,
@@ -107,6 +117,8 @@ export function useNotificationsUpdateNotificationPreferences<TContext>(
     NotificationsUpdateNotificationPreferencesStatus200,
     ResponseErrorConfig<
       | NotificationsUpdateNotificationPreferencesStatus400
+      | NotificationsUpdateNotificationPreferencesStatus401
+      | NotificationsUpdateNotificationPreferencesStatus403
       | NotificationsUpdateNotificationPreferencesStatus422
     >,
     NotificationsUpdateNotificationPreferencesOptions,

@@ -14,6 +14,7 @@ import { hrUpdateStaffBalance } from "../clients/hrUpdateStaffBalance.js";
 import type {
   HrUpdateStaffBalanceOptions,
   HrUpdateStaffBalanceStatus200,
+  HrUpdateStaffBalanceStatus401,
   HrUpdateStaffBalanceStatus403,
   HrUpdateStaffBalanceStatus404,
   HrUpdateStaffBalanceStatus409,
@@ -32,6 +33,7 @@ export function hrUpdateStaffBalanceMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrUpdateStaffBalanceStatus200,
     ResponseErrorConfig<
+      | HrUpdateStaffBalanceStatus401
       | HrUpdateStaffBalanceStatus403
       | HrUpdateStaffBalanceStatus404
       | HrUpdateStaffBalanceStatus409
@@ -62,6 +64,7 @@ export function useHrUpdateStaffBalance<TContext>(
     mutation?: UseMutationOptions<
       HrUpdateStaffBalanceStatus200,
       ResponseErrorConfig<
+        | HrUpdateStaffBalanceStatus401
         | HrUpdateStaffBalanceStatus403
         | HrUpdateStaffBalanceStatus404
         | HrUpdateStaffBalanceStatus409
@@ -85,6 +88,7 @@ export function useHrUpdateStaffBalance<TContext>(
   ) as UseMutationOptions<
     HrUpdateStaffBalanceStatus200,
     ResponseErrorConfig<
+      | HrUpdateStaffBalanceStatus401
       | HrUpdateStaffBalanceStatus403
       | HrUpdateStaffBalanceStatus404
       | HrUpdateStaffBalanceStatus409
@@ -97,6 +101,7 @@ export function useHrUpdateStaffBalance<TContext>(
   return useMutation<
     HrUpdateStaffBalanceStatus200,
     ResponseErrorConfig<
+      | HrUpdateStaffBalanceStatus401
       | HrUpdateStaffBalanceStatus403
       | HrUpdateStaffBalanceStatus404
       | HrUpdateStaffBalanceStatus409
@@ -114,6 +119,7 @@ export function useHrUpdateStaffBalance<TContext>(
   ) as UseMutationResult<
     HrUpdateStaffBalanceStatus200,
     ResponseErrorConfig<
+      | HrUpdateStaffBalanceStatus401
       | HrUpdateStaffBalanceStatus403
       | HrUpdateStaffBalanceStatus404
       | HrUpdateStaffBalanceStatus409

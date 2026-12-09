@@ -15,6 +15,7 @@ import { organisationsListTeamMembers } from "../clients/organisationsListTeamMe
 import type {
   OrganisationsListTeamMembersOptions,
   OrganisationsListTeamMembersStatus200,
+  OrganisationsListTeamMembersStatus400,
   OrganisationsListTeamMembersStatus401,
   OrganisationsListTeamMembersStatus403,
   OrganisationsListTeamMembersStatus404,
@@ -43,6 +44,7 @@ export function organisationsListTeamMembersQueryOptions(
   return queryOptions<
     OrganisationsListTeamMembersStatus200,
     ResponseErrorConfig<
+      | OrganisationsListTeamMembersStatus400
       | OrganisationsListTeamMembersStatus401
       | OrganisationsListTeamMembersStatus403
       | OrganisationsListTeamMembersStatus404
@@ -90,6 +92,7 @@ export function useOrganisationsListTeamMembers<
       QueryObserverOptions<
         OrganisationsListTeamMembersStatus200,
         ResponseErrorConfig<
+          | OrganisationsListTeamMembersStatus400
           | OrganisationsListTeamMembersStatus401
           | OrganisationsListTeamMembersStatus403
           | OrganisationsListTeamMembersStatus404
@@ -125,6 +128,7 @@ export function useOrganisationsListTeamMembers<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | OrganisationsListTeamMembersStatus400
       | OrganisationsListTeamMembersStatus401
       | OrganisationsListTeamMembersStatus403
       | OrganisationsListTeamMembersStatus404

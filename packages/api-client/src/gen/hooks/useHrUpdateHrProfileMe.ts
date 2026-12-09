@@ -14,6 +14,8 @@ import { hrUpdateHrProfileMe } from "../clients/hrUpdateHrProfileMe.js";
 import type {
   HrUpdateHrProfileMeOptions,
   HrUpdateHrProfileMeStatus200,
+  HrUpdateHrProfileMeStatus401,
+  HrUpdateHrProfileMeStatus403,
   HrUpdateHrProfileMeStatus404,
   HrUpdateHrProfileMeStatus422,
 } from "../models/HrUpdateHrProfileMe.js";
@@ -30,7 +32,10 @@ export function hrUpdateHrProfileMeMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrUpdateHrProfileMeStatus200,
     ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
+      | HrUpdateHrProfileMeStatus401
+      | HrUpdateHrProfileMeStatus403
+      | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,
     TContext
@@ -56,7 +61,10 @@ export function useHrUpdateHrProfileMe<TContext>(
     mutation?: UseMutationOptions<
       HrUpdateHrProfileMeStatus200,
       ResponseErrorConfig<
-        HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
+        | HrUpdateHrProfileMeStatus401
+        | HrUpdateHrProfileMeStatus403
+        | HrUpdateHrProfileMeStatus404
+        | HrUpdateHrProfileMeStatus422
       >,
       HrUpdateHrProfileMeOptions,
       TContext
@@ -76,7 +84,10 @@ export function useHrUpdateHrProfileMe<TContext>(
   ) as UseMutationOptions<
     HrUpdateHrProfileMeStatus200,
     ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
+      | HrUpdateHrProfileMeStatus401
+      | HrUpdateHrProfileMeStatus403
+      | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,
     TContext
@@ -85,7 +96,10 @@ export function useHrUpdateHrProfileMe<TContext>(
   return useMutation<
     HrUpdateHrProfileMeStatus200,
     ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
+      | HrUpdateHrProfileMeStatus401
+      | HrUpdateHrProfileMeStatus403
+      | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,
     TContext
@@ -99,7 +113,10 @@ export function useHrUpdateHrProfileMe<TContext>(
   ) as UseMutationResult<
     HrUpdateHrProfileMeStatus200,
     ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
+      | HrUpdateHrProfileMeStatus401
+      | HrUpdateHrProfileMeStatus403
+      | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,
     TContext

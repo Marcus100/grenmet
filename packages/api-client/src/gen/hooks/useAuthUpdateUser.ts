@@ -14,6 +14,7 @@ import { authUpdateUser } from "../clients/authUpdateUser.js";
 import type {
   AuthUpdateUserOptions,
   AuthUpdateUserStatus200,
+  AuthUpdateUserStatus401,
   AuthUpdateUserStatus403,
   AuthUpdateUserStatus404,
   AuthUpdateUserStatus409,
@@ -32,6 +33,7 @@ export function authUpdateUserMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthUpdateUserStatus200,
     ResponseErrorConfig<
+      | AuthUpdateUserStatus401
       | AuthUpdateUserStatus403
       | AuthUpdateUserStatus404
       | AuthUpdateUserStatus409
@@ -62,6 +64,7 @@ export function useAuthUpdateUser<TContext>(
     mutation?: UseMutationOptions<
       AuthUpdateUserStatus200,
       ResponseErrorConfig<
+        | AuthUpdateUserStatus401
         | AuthUpdateUserStatus403
         | AuthUpdateUserStatus404
         | AuthUpdateUserStatus409
@@ -85,6 +88,7 @@ export function useAuthUpdateUser<TContext>(
   ) as UseMutationOptions<
     AuthUpdateUserStatus200,
     ResponseErrorConfig<
+      | AuthUpdateUserStatus401
       | AuthUpdateUserStatus403
       | AuthUpdateUserStatus404
       | AuthUpdateUserStatus409
@@ -97,6 +101,7 @@ export function useAuthUpdateUser<TContext>(
   return useMutation<
     AuthUpdateUserStatus200,
     ResponseErrorConfig<
+      | AuthUpdateUserStatus401
       | AuthUpdateUserStatus403
       | AuthUpdateUserStatus404
       | AuthUpdateUserStatus409
@@ -114,6 +119,7 @@ export function useAuthUpdateUser<TContext>(
   ) as UseMutationResult<
     AuthUpdateUserStatus200,
     ResponseErrorConfig<
+      | AuthUpdateUserStatus401
       | AuthUpdateUserStatus403
       | AuthUpdateUserStatus404
       | AuthUpdateUserStatus409

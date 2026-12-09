@@ -27,6 +27,18 @@ export type AuthDeleteRoleStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthDeleteRoleStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthDeleteRoleStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthDeleteRoleStatus404 = ApiError;
 
 /**
@@ -45,6 +57,8 @@ export type AuthDeleteRoleOptions = {
 export type AuthDeleteRoleResponses = {
   "204": AuthDeleteRoleStatus204;
   "400": AuthDeleteRoleStatus400;
+  "401": AuthDeleteRoleStatus401;
+  "403": AuthDeleteRoleStatus403;
   "404": AuthDeleteRoleStatus404;
   "422": AuthDeleteRoleStatus422;
 };

@@ -25,6 +25,12 @@ export type StorageCreateUploadStatus201 = UploadTicket;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type StorageCreateUploadStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type StorageCreateUploadStatus401 = ApiError;
 
 /**
@@ -56,6 +62,7 @@ export type StorageCreateUploadOptions = {
 
 export type StorageCreateUploadResponses = {
   "201": StorageCreateUploadStatus201;
+  "400": StorageCreateUploadStatus400;
   "401": StorageCreateUploadStatus401;
   "403": StorageCreateUploadStatus403;
   "404": StorageCreateUploadStatus404;

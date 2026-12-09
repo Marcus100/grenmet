@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { transportListTimetableVersions } from "../clients/transportListTimetableVersions.js";
 import type {
   TransportListTimetableVersionsStatus200,
+  TransportListTimetableVersionsStatus401,
   TransportListTimetableVersionsStatus403,
   TransportListTimetableVersionsStatus422,
   TransportListTimetableVersionsStatus503,
@@ -35,6 +36,7 @@ export function transportListTimetableVersionsQueryOptions(
   return queryOptions<
     TransportListTimetableVersionsStatus200,
     ResponseErrorConfig<
+      | TransportListTimetableVersionsStatus401
       | TransportListTimetableVersionsStatus403
       | TransportListTimetableVersionsStatus422
       | TransportListTimetableVersionsStatus503
@@ -68,6 +70,7 @@ export function useTransportListTimetableVersions<
       QueryObserverOptions<
         TransportListTimetableVersionsStatus200,
         ResponseErrorConfig<
+          | TransportListTimetableVersionsStatus401
           | TransportListTimetableVersionsStatus403
           | TransportListTimetableVersionsStatus422
           | TransportListTimetableVersionsStatus503
@@ -97,6 +100,7 @@ export function useTransportListTimetableVersions<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | TransportListTimetableVersionsStatus401
       | TransportListTimetableVersionsStatus403
       | TransportListTimetableVersionsStatus422
       | TransportListTimetableVersionsStatus503

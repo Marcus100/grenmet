@@ -14,6 +14,7 @@ import { hrCreateClockSite } from "../clients/hrCreateClockSite.js";
 import type {
   HrCreateClockSiteOptions,
   HrCreateClockSiteStatus201,
+  HrCreateClockSiteStatus401,
   HrCreateClockSiteStatus403,
   HrCreateClockSiteStatus404,
   HrCreateClockSiteStatus422,
@@ -31,6 +32,7 @@ export function hrCreateClockSiteMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrCreateClockSiteStatus201,
     ResponseErrorConfig<
+      | HrCreateClockSiteStatus401
       | HrCreateClockSiteStatus403
       | HrCreateClockSiteStatus404
       | HrCreateClockSiteStatus422
@@ -59,6 +61,7 @@ export function useHrCreateClockSite<TContext>(
     mutation?: UseMutationOptions<
       HrCreateClockSiteStatus201,
       ResponseErrorConfig<
+        | HrCreateClockSiteStatus401
         | HrCreateClockSiteStatus403
         | HrCreateClockSiteStatus404
         | HrCreateClockSiteStatus422
@@ -81,6 +84,7 @@ export function useHrCreateClockSite<TContext>(
   ) as UseMutationOptions<
     HrCreateClockSiteStatus201,
     ResponseErrorConfig<
+      | HrCreateClockSiteStatus401
       | HrCreateClockSiteStatus403
       | HrCreateClockSiteStatus404
       | HrCreateClockSiteStatus422
@@ -92,6 +96,7 @@ export function useHrCreateClockSite<TContext>(
   return useMutation<
     HrCreateClockSiteStatus201,
     ResponseErrorConfig<
+      | HrCreateClockSiteStatus401
       | HrCreateClockSiteStatus403
       | HrCreateClockSiteStatus404
       | HrCreateClockSiteStatus422
@@ -108,6 +113,7 @@ export function useHrCreateClockSite<TContext>(
   ) as UseMutationResult<
     HrCreateClockSiteStatus201,
     ResponseErrorConfig<
+      | HrCreateClockSiteStatus401
       | HrCreateClockSiteStatus403
       | HrCreateClockSiteStatus404
       | HrCreateClockSiteStatus422

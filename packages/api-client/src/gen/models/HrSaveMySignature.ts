@@ -23,6 +23,12 @@ export type HrSaveMySignatureStatus400 = ApiError;
 export type HrSaveMySignatureStatus401 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type HrSaveMySignatureStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -41,6 +47,7 @@ export type HrSaveMySignatureResponses = {
   "200": HrSaveMySignatureStatus200;
   "400": HrSaveMySignatureStatus400;
   "401": HrSaveMySignatureStatus401;
+  "403": HrSaveMySignatureStatus403;
   "422": HrSaveMySignatureStatus422;
 };
 
