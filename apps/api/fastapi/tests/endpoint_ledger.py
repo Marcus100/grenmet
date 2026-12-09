@@ -25,6 +25,7 @@ import argparse
 import json
 import os
 import sys
+import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -76,6 +77,8 @@ class EndpointRecorder:
 
         from src.main import app
 
+        # ``iter_route_contexts`` is an internal FastAPI API, so fastapi is pinned
+        # below 0.166 in pyproject.toml; revisit this lookup when that pin moves.
         # An included router keeps its original route, so ``route.path`` lacks the
         # prefix and one route may be mounted under several. The route contexts hold
         # the full template of each mount; pick the one the request path matches.
@@ -125,7 +128,7 @@ class EndpointRecorder:
         if not self.recorded:
             return
         self.directory.mkdir(parents=True, exist_ok=True)
-        target = self.directory / f"ledger-{os.getpid()}.json"
+        target = self.directory / f"ledger-{os.getpid()}-{uuid.uuid4().hex[:8]}.json"
         payload = [format_operation(op) for op in sorted(self.recorded)]
         target.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
 

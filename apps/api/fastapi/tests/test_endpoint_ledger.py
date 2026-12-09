@@ -120,6 +120,9 @@ async def test_recorder_ignores_unmatched_paths_and_wrong_methods(
 ) -> None:
     assert await _call("GET", "/api/definitely-not-a-route") == 404
     assert recorder.recorded == set()
+    # The route exists for GET only: a DELETE is refused with 405 and does not count.
+    assert await _call("DELETE", "/api/v1/utils/health-check/") == 405
+    assert recorder.recorded == set()
 
 
 async def test_recorder_ignores_other_applications(
