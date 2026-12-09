@@ -229,7 +229,21 @@ async def test_a_url_import_stops_at_its_total_deadline(
     assert asyncio.get_running_loop().time() - started < 2
 
 
-def test_url_imports_have_a_total_deadline_under_the_proxy_limit() -> None:
+async def test_a_slow_host_lookup_counts_against_the_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The lookup runs before the connection, inside the same deadline (#3045)."""
     from src.cap import service as cap_service
 
-    assert 0 < cap_service.FETCH_DEADLINE_SECONDS <= 60
+    async def slow_lookup(_host: str) -> str:
+        await asyncio.sleep(5)
+        return "203.0.113.10"
+
+    monkeypatch.setattr(cap_service, "ensure_public_host", slow_lookup)
+    monkeypatch.setattr(cap_service, "FETCH_DEADLINE_SECONDS", 0.1)
+
+    async with httpx.AsyncClient(transport=RecordingTransport()) as client:
+        with pytest.raises(CapImportError, match="deadline"):
+            await cap_service._fetch_document(
+                "https://feeds.example.com/cap.xml", http_client=client
+            )

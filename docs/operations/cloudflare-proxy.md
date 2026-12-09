@@ -537,8 +537,9 @@ give up after at most 30 seconds (`AbortSignal.timeout`), but the catch-all
 their own and wait for Traefik. Outbound calls inside an API request use a
 15-second limit per read, not in total: a server that sends a byte at a time can
 take longer. CAP imports from a URL and the bookings calendar refresh have a
-total deadline (30 and 20 seconds), and object storage calls stop after 5 seconds
-to connect, 20 seconds per read and 3 attempts in all (#3045). There are no
+total deadline (30 seconds with the host lookup, and 20 seconds), and object
+storage calls stop after 5 seconds to connect, 20 seconds without data and 3
+attempts in all; a slow but steady transfer is not cut (#3045). There are no
 WebSockets and no server-sent event streams in the codebase.
 
 | Kind | Where | Expected time | How it is handled |

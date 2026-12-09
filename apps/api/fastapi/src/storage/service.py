@@ -27,7 +27,8 @@ _STORAGE_ERRORS = (BotoCoreError, ClientError)
 
 # Object storage calls run inline in requests that sit behind Cloudflare's 100 s
 # limit (#3045). botocore's defaults (60 s connect, 60 s read, several attempts)
-# could hold a request for minutes; these keep the worst case near 75 s.
+# let a dead or silent endpoint hold a request for minutes. The read limit is per
+# socket read, so a slow but steady transfer is not cut.
 STORAGE_CONNECT_TIMEOUT_SECONDS = 5
 STORAGE_READ_TIMEOUT_SECONDS = 20
 # Attempts in all, the first included.

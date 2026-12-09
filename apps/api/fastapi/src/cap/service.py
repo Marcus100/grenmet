@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import logging
 import uuid
@@ -257,7 +258,7 @@ async def get_alert(
     )
 
 
-# The whole fetch of a CAP document, not each read: a server sending a byte at a
+# The whole fetch of a CAP document (host lookup included), not each read: a server sending a byte at a
 # time could otherwise hold an import until the proxy cuts it at 120 s (#3045).
 FETCH_DEADLINE_SECONDS = 30.0
 
@@ -274,7 +275,17 @@ async def _fetch_document(
     The host is checked on every fetch, whether or not a client was injected, and the
     connection goes to the address that check returned (see ``src.utils.pinned_fetch``).
     """
-    address = await ensure_public_host(urlparse(url).hostname or "")
+    # One deadline covers the host lookup and the whole exchange.
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + FETCH_DEADLINE_SECONDS
+    try:
+        async with asyncio.timeout_at(deadline):
+            address = await ensure_public_host(urlparse(url).hostname or "")
+    except TimeoutError as exc:
+        raise CapImportError("source did not finish within the deadline") from exc
+    remaining = deadline - loop.time()
+    if remaining <= 0:
+        raise CapImportError("source did not finish within the deadline")
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient(trust_env=False)
     try:
@@ -285,7 +296,7 @@ async def _fetch_document(
             max_bytes=MAX_IMPORT_BYTES,
             headers=headers,
             allow_http=allow_http,
-            total_timeout=FETCH_DEADLINE_SECONDS,
+            total_timeout=remaining,
         )
         return fetched.status, fetched.headers, fetched.body
     finally:
