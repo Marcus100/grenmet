@@ -66,6 +66,10 @@
     },
     "app.janitor.access": {
       "binding": "global",
+      "entitlement": "app",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
       "description": "Sign in to the Janitor app"
     },
     "app.mbia.access": {
