@@ -20,6 +20,7 @@ import {
   textLinkClass,
 } from "@/components/form-styles";
 import { env } from "@/lib/env";
+import { mailLinksFor } from "@/lib/mail-links";
 import { useHydrated } from "@/lib/use-hydrated";
 
 interface EmailCodeFormProps {
@@ -34,7 +35,7 @@ interface EmailCodeFormProps {
  * hydration, so the email never travels in a URL. The code step submits itself
  * when the sixth digit is in.
  *
- * "Use a different email" remounts the step, so it starts from an empty form,
+ * "Not you?" remounts the step, so it starts from an empty form,
  * and focus moves to the email field.
  *
  * With a Turnstile site key configured, every code request (the first and each
@@ -54,7 +55,7 @@ export function EmailCodeForm(props: EmailCodeFormProps) {
 }
 
 interface EmailCodeStepProps extends EmailCodeFormProps {
-  /** True after "Use a different email": move focus to the email field on mount. */
+  /** True after "Not you?": move focus to the email field on mount. */
   readonly focusEmail: boolean;
   readonly onChangeEmail: () => void;
 }
@@ -142,11 +143,25 @@ function EmailCodeStep({
       {sent ? (
         <>
           <input name="email" type="hidden" value={state.email} />
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span
+              className="border-border bg-muted text-foreground max-w-full truncate rounded-full border px-3 py-1 font-medium"
+              data-testid="account-chip"
+            >
+              {state.email}
+            </span>
+            <button
+              className={`${textLinkClass} text-body-sm`}
+              disabled={pending}
+              onClick={onChangeEmail}
+              type="button"
+            >
+              Not you?
+            </button>
+          </p>
           <p className="text-muted-foreground text-sm" role="status">
-            Check{" "}
-            <span className="text-foreground font-medium">{state.email}</span>{" "}
-            for a 6-digit code and enter it here. It expires in 10 minutes.
-            Check your spam or junk folder if it does not arrive.
+            We sent a 6-digit code to that address. Enter it here. It expires in
+            10 minutes. Check your spam or junk folder if it does not arrive.
           </p>
           <div ref={codeRef}>
             <CodeField
@@ -218,15 +233,18 @@ function EmailCodeStep({
           >
             {notice}
           </p>
-          <p className="text-center">
-            <button
-              className={`${textLinkClass} text-body-sm`}
-              disabled={pending}
-              onClick={onChangeEmail}
-              type="button"
-            >
-              Use a different email
-            </button>
+          <p className="grid grid-cols-2 gap-3">
+            {mailLinksFor(state.email).map((link) => (
+              <a
+                className={`${secondaryButtonClass} text-center`}
+                href={link.href}
+                key={link.label}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {link.label}
+              </a>
+            ))}
           </p>
         </div>
       ) : null}

@@ -49,8 +49,14 @@ from src.rate_limit import limiter
 logger = logging.getLogger(__name__)
 
 CODE_PURPOSE = "email-change"
-CODE_SUBJECT = "Your email change code"
 CODE_APP_LABEL = "account"
+
+
+def code_subject(code: str) -> str:
+    """Starts with the code, so a phone or mail app offers "Copy code" (#3087)."""
+    return f"{code} is your email change code"
+
+
 CODE_SENT_MESSAGE = "We sent a 6-digit code to your current email address."
 # Attempts to change the email, per account. Counted before the proof is checked.
 ATTEMPT_LIMIT = "10/hour"
@@ -146,7 +152,7 @@ async def start_code(*, session: AsyncSession, user: User) -> None:
         email=user.email,
         app_label=CODE_APP_LABEL,
         code=code,
-        subject=CODE_SUBJECT,
+        subject=code_subject(code),
     )
 
 

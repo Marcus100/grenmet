@@ -199,7 +199,11 @@ describe("EmailCodeForm (code first)", () => {
     render(<EmailCodeForm returnTo={null} />);
     const status = screen.getAllByRole("status")[0];
     expect(status).toHaveTextContent(
-      "Check jane@example.com for a 6-digit code and enter it here."
+      "We sent a 6-digit code to that address. Enter it here."
+    );
+    // The address is shown once, as a chip, with a way back.
+    expect(screen.getByTestId("account-chip")).toHaveTextContent(
+      "jane@example.com"
     );
     // No wording that depends on the account existing, and one button name.
     expect(document.body.textContent).not.toContain("can sign in");
@@ -286,9 +290,7 @@ describe("EmailCodeForm (code first)", () => {
 
     // A remount reads the action's initial state, as a fresh page would.
     setState({});
-    fireEvent.click(
-      screen.getByRole("button", { name: "Use a different email" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Not you?" }));
 
     expect(screen.queryByText("Email code")).toBeNull();
     expect(screen.getByLabelText("Email address")).toHaveValue("");
@@ -297,12 +299,24 @@ describe("EmailCodeForm (code first)", () => {
     ).toBeInTheDocument();
   });
 
+  it("offers Open Gmail and Open Outlook beside the code, ", () => {
+    setState({ email: "jane@outlook.com", step: "code" });
+    render(<EmailCodeForm returnTo={null} />);
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Open Outlook",
+      "Open Gmail",
+    ]);
+    for (const link of links) {
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      expect(link).toHaveAttribute("target", "_blank");
+    }
+  });
+
   it("offers the resend and change-email controls only on the code step", () => {
     render(<EmailCodeForm returnTo={null} />);
     expect(screen.queryByRole("button", { name: RESEND_BUTTON })).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Use a different email" })
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Not you?" })).toBeNull();
   });
 });
 
@@ -412,13 +426,11 @@ describe("EmailCodeForm resend and focus", () => {
     expect(document.getElementById("code")).not.toHaveFocus();
   });
 
-  it("moves focus to the email field after 'Use a different email'", () => {
+  it("moves focus to the email field after 'Not you?'", () => {
     setState(sentState);
     render(<EmailCodeForm returnTo={null} />);
     setState({});
-    fireEvent.click(
-      screen.getByRole("button", { name: "Use a different email" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Not you?" }));
     expect(screen.getByLabelText("Email address")).toHaveFocus();
   });
 });
