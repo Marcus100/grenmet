@@ -88,6 +88,7 @@ Totals: 809 paths and 985 operations.
 | POST | `/api/v1/auth/password/recovery` | — | no | Recover Password | `authRecoverPassword` |
 | POST | `/api/v1/auth/password/recovery/preview` | — | yes | Recover Password Html Content | `authRecoverPasswordHtmlContent` |
 | POST | `/api/v1/auth/password/reset` | — | no | Reset Password | `authResetPassword` |
+| POST | `/api/v1/auth/password/reset/sign-in` | — | no | Reset the password and sign in | `authResetPasswordAndSignIn` |
 | POST | `/api/v1/auth/password/setup` | — | no | Request verified password setup | `authEmailRequest` |
 | POST | `/api/v1/auth/password/setup/confirm` | — | no | Verify email and establish password | `authEmailConfirm` |
 | GET | `/api/v1/auth/permissions` | — | yes | List permissions | `authGetPermissions` |

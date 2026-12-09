@@ -424,12 +424,58 @@ describe("EmailCodeForm resend and focus", () => {
 });
 
 describe("ResetPasswordForm", () => {
-  it("sends the user to sign in after a reset", () => {
+  beforeEach(() => setState({}));
+
+  it("asks for one new password, with a show and hide button, and no second field", () => {
+    render(<ResetPasswordForm token="t" />);
+    expect(screen.getByLabelText("New password")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Confirm new password")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Show password" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Set password and sign in" })
+    ).toBeInTheDocument();
+  });
+
+  it("asks for the authenticator code when the account has two-step verification", () => {
+    setState({ next: "mfa" });
+    render(<ResetPasswordForm token="t" />);
+    expect(screen.getByLabelText("Authenticator code")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Verify and sign in" })
+    ).toBeInTheDocument();
+  });
+
+  it("points an account that cannot use a password yet to sign in", () => {
     setState({ success: true });
     render(<ResetPasswordForm token="t" />);
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/"
+    );
+  });
+});
+
+describe("password reset requests keep the way back (#3085)", () => {
+  beforeEach(() => setState({}));
+
+  it("the forgot-password link from sign-in carries the return address", () => {
+    render(
+      <SignInForm appName={null} codeHref={null} returnTo="/continue?app=x" />
+    );
+    expect(
+      screen.getByRole("link", { name: "Forgot password?" })
+    ).toHaveAttribute(
+      "href",
+      "/forgot-password?returnTo=%2Fcontinue%3Fapp%3Dx"
+    );
+  });
+
+  it("the request form sends it on", () => {
+    const { container } = render(<ForgotPasswordForm returnTo="/dashboard" />);
+    expect(container.querySelector('input[name="returnTo"]')).toHaveValue(
+      "/dashboard"
     );
   });
 });

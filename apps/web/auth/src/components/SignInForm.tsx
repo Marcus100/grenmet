@@ -16,6 +16,7 @@ import {
 import { OrDivider } from "@/components/or-divider";
 import { PasswordField } from "@/components/password-field";
 import { GoogleSignInLink } from "@/components/sign-in-options";
+import { signInPath } from "@/lib/sign-in-links";
 
 interface SignInFormProps {
   appName: string | null;
@@ -97,7 +98,7 @@ export function SignInForm({ appName, codeHref, returnTo }: SignInFormProps) {
             labelAside={
               <Link
                 className={`${textLinkClass} text-body-sm`}
-                href="/forgot-password"
+                href={signInPath("/forgot-password", { returnTo })}
               >
                 Forgot password?
               </Link>

@@ -25,11 +25,16 @@ export const initialForgotPasswordState: ForgotPasswordState = {
 
 export interface ResetPasswordState {
   error: string | null;
+  // "mfa": the account has two-step verification, so the authenticator code is asked
+  // for before anything changes.
+  next: "mfa" | null;
+  // Set only when the password was saved but no session was opened.
   success: boolean;
 }
 
 export const initialResetPasswordState: ResetPasswordState = {
   error: null,
+  next: null,
   success: false,
 };
 

@@ -459,6 +459,11 @@ export {
   useAuthResetPassword,
 } from "./useAuthResetPassword.js";
 export {
+  authResetPasswordAndSignInMutationKey,
+  authResetPasswordAndSignInMutationOptions,
+  useAuthResetPasswordAndSignIn,
+} from "./useAuthResetPasswordAndSignIn.js";
+export {
   authRevokeActivationMutationKey,
   authRevokeActivationMutationOptions,
   useAuthRevokeActivation,
