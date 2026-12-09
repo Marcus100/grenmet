@@ -1010,6 +1010,12 @@ function settledState(pull, options, gh) {
         exitCode: EXIT.WAIT,
         line: `QUEUED: the PR is in the merge queue; nothing was changed. The queue merges it when its checks pass; check again with: node scripts/agents/land.mjs ${options.number}`,
       };
+    // --merge must not guess: an unreadable queue state could re-issue the merge.
+    if (queued === null && options.merge)
+      return {
+        exitCode: EXIT.WAIT,
+        line: `QUEUED-UNKNOWN: GitHub could not say whether the PR is queued; nothing was changed. Check again with: node scripts/agents/land.mjs ${options.number}`,
+      };
   }
   return null;
 }

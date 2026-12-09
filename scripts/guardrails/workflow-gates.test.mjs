@@ -676,3 +676,14 @@ test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () 
   assert.equal(hasSafePermissions("permissions:\n  contents: read\n"), true);
   assert.equal(hasSafePermissions("permissions: {}\n"), true);
 });
+
+test("the Turbo remote cache token is never exchanged for a pull request or a merge group (#3268)", () => {
+  const source = readFileSync(
+    ".github/actions/setup-node/action.yml",
+    "utf8"
+  );
+  assert.match(
+    source,
+    /github\.event_name != 'pull_request' && github\.event_name != 'merge_group'/u
+  );
+});

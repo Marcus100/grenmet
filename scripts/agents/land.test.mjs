@@ -165,6 +165,7 @@ function fakeGh({
   queue,
   alreadyQueued = false,
   graphqlFails = false,
+  graphqlFailsAlways = false,
 } = {}) {
   const calls = [];
   const state = { enqueued: false, merged: false, polls: 0, views: 0 };
@@ -210,7 +211,8 @@ function fakeGh({
       return ok("");
     }
     if (group === "api" && action === "graphql") {
-      if (graphqlFails) return { status: 1, stderr: "502", stdout: "" };
+      if (graphqlFailsAlways || (graphqlFails && state.enqueued))
+        return { status: 1, stderr: "502", stdout: "" };
       state.graphqlCalls = (state.graphqlCalls ?? 0) + 1;
       const late = queue?.appearsAfter ?? 0;
       const queued =
@@ -573,6 +575,17 @@ test("a GitHub API error while queued is unknown: QUEUED, never NOT MERGED", () 
   assert.equal(exitCode, EXIT.WAIT);
   assert.match(text, /^QUEUED:/mu);
   assert.doesNotMatch(text, /NOT MERGED/u);
+});
+
+test("--merge with an unreadable queue state does not issue the merge", () => {
+  const { exitCode, text, merges } = land(["7", "--merge"], {
+    graphqlFailsAlways: true,
+  });
+  assert.equal(exitCode, EXIT.WAIT);
+  assert.match(text, /^QUEUED-UNKNOWN:/mu);
+  assert.deepEqual(merges, []);
+  const plain = land(["7"], { graphqlFailsAlways: true });
+  assert.equal(plain.exitCode, EXIT.READY);
 });
 
 test("--merge runs the review gate for the head and refuses when it fails", () => {
