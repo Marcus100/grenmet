@@ -163,6 +163,16 @@ The seed is the repository's own: the API prestart script (first superuser
 `python -m src.bookings.seed`. Reports and traces of a failed run are kept as the
 `browser-journeys-report` artifact for seven days. The check is not required.
 
+**Mail catcher (#3066).** The job also runs Mailpit (the image pinned in
+`infra/docker/docker-compose.yml`, from the GHCR mirror, SMTP on 1025, API and web page on
+8025) as a service container. `scripts/verification/e2e-api.sh` points the API's SMTP
+fallback at it (`SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025`, no TLS), refuses any other SMTP
+host and unsets `RESEND_API_KEY` for the API, so every email the journeys cause lands in
+the catcher and none leaves the runner. Staging and production compose files have no
+catcher. Locally: `docker compose -f infra/docker/docker-compose.yml --profile tools up -d mailcatcher`
+(ports 1025 and 1080 there; set `MAILPIT_URL=http://127.0.0.1:1080` for the kit, or run
+`docker run -p 1025:1025 -p 8025:8025 axllent/mailpit` for the defaults).
+
 To run one journey locally, give the API its own database so the seed does not
 touch the one you develop against, then let Playwright start the app:
 
@@ -206,8 +216,12 @@ authenticator codes (the end-to-end testing strategy (#1259)). Its pieces:
   slugs that carry a run id, so reruns never collide.
 
 The kit's pure helpers are unit-tested by `scripts/guardrails/e2e-kit.test.mjs`
-(`pnpm test:guardrails`). Not in the kit yet: a mailbox fixture (it waits for the
-CI mail catcher, #3066).
+(`pnpm test:guardrails`). - **Emailed codes.** The `mailbox` fixture (`createMailbox`) reads the mail catcher's
+  HTTP API (`MAILPIT_URL`, default `http://127.0.0.1:8025`): `waitForCode({ to })`
+  waits for a message to that address and returns its 6-digit code (subject first,
+  then body). Use a `data.email()` address and pass `since` when an address gets a
+  second code. It refuses a non-local address: staging and production send through
+  Resend and have no catcher.
 
 ## Pinned lint and client-generator versions
 

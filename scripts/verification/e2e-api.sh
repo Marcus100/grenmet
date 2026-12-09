@@ -24,12 +24,15 @@ set -euo pipefail
 : "${POSTGRES_DB:=app}"
 : "${REDIS_URL:=redis://127.0.0.1:6379/0}"
 : "${EMAILS_FROM_EMAIL:=test@example.com}"
-: "${SMTP_HOST:=smtp.example.invalid}"
+: "${SMTP_HOST:=127.0.0.1}"
+# The mail catcher (Mailpit) the journeys read codes from; it does not use TLS.
+: "${SMTP_PORT:=1025}"
+: "${SMTP_TLS:=false}"
 # The manage link in the seeded profile points at the bookings app under test.
 : "${BOOKINGS_APP_URL:=http://localhost:3015}"
 export PROJECT_NAME ENVIRONMENT SECRET_KEY FIRST_SUPERUSER FIRST_SUPERUSER_PASSWORD \
   POSTGRES_SERVER POSTGRES_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
-  REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST BOOKINGS_APP_URL
+  REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST SMTP_PORT SMTP_TLS BOOKINGS_APP_URL
 
 # `prepare` migrates and creates a superuser with a known placeholder password, so
 # it only ever runs against a database on this machine.
@@ -44,6 +47,18 @@ if [[ "$ENVIRONMENT" != local ]]; then
   echo "e2e-api.sh: refusing ENVIRONMENT='$ENVIRONMENT'; only 'local' is allowed." >&2
   exit 2
 fi
+
+# Email goes only to a catcher on this machine: Resend is never used here (a
+# placeholder key some web apps need at build time must not reach the API) and
+# no other SMTP host is accepted, so no mail leaves the runner.
+unset RESEND_API_KEY
+case "$SMTP_HOST" in
+  127.0.0.1 | localhost | ::1) ;;
+  *)
+    echo "e2e-api.sh: refusing SMTP_HOST='$SMTP_HOST'; only a local mail catcher (127.0.0.1, localhost) is allowed." >&2
+    exit 2
+    ;;
+esac
 
 cd "$(dirname "$0")/../../apps/api/fastapi"
 run=(uv run --frozen --package fast-back)
