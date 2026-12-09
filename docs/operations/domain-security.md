@@ -1,6 +1,6 @@
 # Domain security runbook
 
-**Status:** Active runbook (owner actions; nothing here has been applied yet)  
+**Status:** Active runbook. DNSSEC is active on `eugine.me` (DS record published, checked 8 Dec 2026); `barrels.gd` and `weather.gd` still to do. The other owner actions are not confirmed  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
 **Last updated:** 2026-11-18
 

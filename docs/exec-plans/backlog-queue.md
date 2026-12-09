@@ -191,7 +191,7 @@ Each starts by measuring today's number, then sets the target and reports honest
 - [ ] #911 basemap on the static warning image. (Decided 29 Nov: self-hosted map tiles; state the tile source and download size before fetching.)
 - [ ] #991 Weather records page from eRegister monthly statistics: L. Then #992: Climpact indices (precipitation → temperature → percentile). (Baseline decided 29 Nov: 1991-2020.)
 - [ ] #632 eRegister speed-ups, a per-station aerodrome setting and a shared METAR parser. **(owner: WMO/ICAO documents for the table check)**
-- [ ] #1259 testing plan phase 2: soft-404, CAP, product and HR-inbox journeys; axe on staff pages; MSW pilot. **(owner: `STAGING_E2E` secrets)**
+- [ ] #1259 testing plan phase 2: soft-404, CAP, product and HR-inbox journeys; axe on staff pages; MSW pilot. (the `STAGING_E2E_*` secrets exist, checked 8 Dec 2026)
 - [ ] #1311 WMO delivery figures for 78958; #1309 missing-hour view; #1492 TAF to IWXXM: M-L each.
 - [ ] #1314 on-site push agent (ADR reusing ADR-0060), then #1315 setup codes: XL, split.
 - [ ] #913 CAP to WIS2, after #928. **(owner: droplet and station ID)** Also #914 CAP signing. **(owner: certificate)**
@@ -236,51 +236,22 @@ Check first whether the airport-ops session is still building these. The last la
   - [ ] `booking-flow.tsx`.
 
 ## Owner actions
-These are things only the owner can do: secrets, servers, accounts, clients, and merges of enforcement files.
+The single list of what needs the owner is the owner checklist, #3100 (9 Dec 2026 sweep). Use it rather than this section. Items below that were closed by 8 Dec 2026 are removed: #1200, #2034, #1143, #1144, #932, #1856, #644, #645, #859 and #1371. #1688 and #1944 are closed too and are removed from the decisions table.
 
-**Urgent**
-- #1200 load the 2027 Prickly Bay tide table on staging, then production. Due 1 Dec.
-- #1427 delete three superseded remote branches.
-- #2034 fix the production `public_site` row for Babydoll.
-
-**Monitoring**
-- #1143 `SENTRY_AUTH_TOKEN`, the worker heartbeat URL, and the Better Stack plan.
-- #1144 `SENTRY_CRONS_ENABLED`.
-- #1582 maintenance variables.
-- #1441 sudoers rule.
-- #932 phone push.
-- #1856 Sentry cron seat.
-- #644-#648 read-only inputs for the daily audit: Sentry token, database aggregates, telemetry, secret-expiry list, backup listing.
-
-**Edge and security**
-- #859 confirm the origin firewall.
-- #935 authenticator enforcement.
-- #936 Stripe live webhooks and the backfill.
-
-**Clients and outside parties**
-- #379 HR acceptance journeys and GAA HR inputs.
-- #937 payroll questions to GAA.
-- #934 lawyer review of the privacy page and terms.
-- #929 GeoNetCast receiver access.
-- #931 Meta setup.
-- #928 wis2box droplet and station ID.
-- #914 CAP signing certificate.
-- #1310 and #1313 Met office answers.
-
-**Infrastructure**
-- #1371 remove PostgreSQL dumps; give the go.
-- #1251 log retention choice.
-- #1240 GMS menu questions.
-- #1318 data retention table.
+Still open on 8 Dec 2026, kept as a pointer only:
+- #1427 delete three superseded remote branches; #1582 maintenance variables; #1441 sudoers rule.
+- #646-#648 read-only inputs for the daily audit: telemetry, secret-expiry list, backup listing.
+- #935 authenticator enforcement; #936 Stripe live webhooks and the backfill.
+- #379 HR acceptance journeys and GAA HR inputs; #937 payroll questions to GAA; #934 lawyer review of the privacy page and terms.
+- #929 GeoNetCast receiver access; #931 Meta setup; #928 wis2box droplet and station ID; #914 CAP signing certificate; #1310 and #1313 Met office answers.
+- #1251 log retention choice; #1240 GMS menu questions; #1318 data retention table.
 
 ## Owner decisions
 Each has a recommendation. They are asked in rounds while building, in the order of the waves above. Answers are recorded on the issue.
 
 | Issue | Question | Recommendation |
 |---|---|---|
-| #1688 | Docs quickstart page | Hide until staff accept |
 | #1839 | When to move to the barrelsgd organisation | After 5 Dec |
-| #1944 | Keep CodeRabbit | Only if it found something the reviews missed |
 | PR #1668 | WiPay MD5 (CodeQL) and live approval rules (the PR merged on 30 Nov) | Accept MD5 as provider-mandated; live approval needs a webhook secret and the owner |
 
 ### Decided 29 Nov

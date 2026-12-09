@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 from types import SimpleNamespace
 import tempfile
 import unittest
@@ -439,6 +440,209 @@ class ProviderTests(unittest.TestCase):
         # A declared ID the provider does not have is refused, never recreated.
         with self.assertRaises(ValueError):
             betterstack.plan(config, "production", {"monitors": [], "heartbeats": []})
+
+
+class FailureCategoryTests(unittest.TestCase):
+    """Every failure prints a fixed category, never exception text."""
+
+    def manifest(self):
+        return MaintenanceTests.manifest(self)
+
+    def validate(self, manifest):
+        with self.assertRaises(maintenance.MaintenanceFailure) as caught:
+            maintenance.validate_manifest(
+                manifest, "staging", datetime.now(timezone.utc)
+            )
+        return caught.exception.category
+
+    def test_manifest_categories(self):
+        manifest = self.manifest()
+        self.assertEqual(
+            self.validate(dict(manifest, environment="production")),
+            "manifest: environment",
+        )
+        self.assertEqual(
+            self.validate(dict(manifest, completed_at="2020-01-01T00:00:00+00:00")),
+            "manifest: stale",
+        )
+        self.assertEqual(
+            self.validate(dict(manifest, databases=manifest["databases"][:-1])),
+            "manifest: inventory",
+        )
+        self.assertEqual(
+            self.validate(dict(manifest, completed_at="not a date")),
+            "manifest: invalid",
+        )
+        broken = self.manifest()
+        broken["databases"][0]["key"] = "production/core/secret.dump"
+        self.assertEqual(self.validate(broken), "manifest: object")
+        mixed = self.manifest()
+        mixed["databases"][0]["key"] = mixed["databases"][0]["key"].replace(
+            "1234abcd", "abcd1234"
+        )
+        self.assertEqual(self.validate(mixed), "manifest: batch")
+
+    def restore(self, manifest=None, memory_kb=4194304, free=100 * 1024**3, fail=None):
+        manifest = manifest or self.manifest()
+        for row in manifest["databases"]:
+            row["bytes"] = 4
+
+        def command(args, **kwargs):
+            if args[:3] == ["aws", "s3", "cp"]:
+                if fail == "download":
+                    raise subprocess.CalledProcessError(1, args, stderr="secret-key")
+                Path(args[4]).write_text(
+                    json.dumps(manifest) if args[3].endswith(".json") else "dump"
+                )
+            if args[:2] == ["docker", "ps"]:
+                return SimpleNamespace(
+                    stdout="a b" if fail == "containers" else "source"
+                )
+            if args[:3] == ["docker", "image", "inspect"]:
+                return SimpleNamespace(stdout='{"/var/lib/postgresql/data":{}}')
+            if args[:2] == ["docker", "inspect"]:
+                if "Health" in args[3]:
+                    return SimpleNamespace(stdout="starting")
+                return SimpleNamespace(
+                    stdout="latest" if fail == "image" else "sha256:" + "a" * 64
+                )
+            return SimpleNamespace(stdout="")
+
+        original = Path.read_text
+
+        def read(path, *args, **kwargs):
+            if str(path) == "/proc/meminfo":
+                return f"MemAvailable: {memory_kb} kB"
+            return original(path, *args, **kwargs)
+
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "DO_SPACES_BUCKET": "bucket",
+                    "DO_SPACES_ENDPOINT": "https://storage.example",
+                },
+            ),
+            patch.object(maintenance, "run", side_effect=command),
+            patch.object(Path, "read_text", read),
+            patch.object(
+                maintenance.shutil,
+                "disk_usage",
+                return_value=SimpleNamespace(free=free),
+            ),
+            patch("time.sleep"),
+        ):
+            with self.assertRaises(Exception) as caught:
+                maintenance.restore("staging", "grenmet-staging")
+        return maintenance.failure_category(caught.exception)
+
+    def test_capacity_memory(self):
+        self.assertEqual(self.restore(memory_kb=1024), "capacity: memory")
+
+    def test_capacity_disk(self):
+        self.assertEqual(self.restore(free=1024), "capacity: disk")
+
+    def test_download(self):
+        self.assertEqual(self.restore(fail="download"), "download")
+
+    def test_docker_source_container(self):
+        self.assertEqual(self.restore(fail="containers"), "docker: source container")
+
+    def test_docker_image(self):
+        self.assertEqual(self.restore(fail="image"), "docker: image")
+
+    def test_docker_not_ready(self):
+        self.assertEqual(self.restore(), "docker: not ready")
+
+    def test_unclassified_errors_get_generic_categories(self):
+        self.assertEqual(
+            maintenance.failure_category(
+                subprocess.CalledProcessError(1, ["docker", "secret"])
+            ),
+            "docker",
+        )
+        self.assertEqual(
+            maintenance.failure_category(OSError("/secret/path")), "filesystem"
+        )
+        self.assertEqual(
+            maintenance.failure_category(KeyError("TOKEN")), "configuration"
+        )
+
+    def test_report_and_exit_message_carry_only_the_category(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "report.json"
+            with (
+                patch(
+                    "sys.argv",
+                    [
+                        "m",
+                        "restore",
+                        "--environment",
+                        "staging",
+                        "--report",
+                        str(report),
+                    ],
+                ),
+                patch.object(
+                    maintenance,
+                    "restore",
+                    side_effect=ValueError("s3://bucket/secret-key"),
+                ),
+                self.assertRaises(ValueError),
+            ):
+                maintenance.main()
+            data = json.loads(report.read_text())
+        self.assertEqual(data["status"], "failed")
+        self.assertEqual(data["failureCategory"], "configuration")
+        self.assertNotIn("secret", json.dumps(data))
+
+    def run_entry(self, operation, side_effect):
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "report.json"
+            with (
+                patch(
+                    "sys.argv",
+                    [
+                        "m",
+                        operation,
+                        "--environment",
+                        "staging",
+                        "--report",
+                        str(report),
+                    ],
+                ),
+                patch.dict("os.environ", {"BACKUP_HEARTBEAT_URL": "https://x.example"}),
+                patch.object(maintenance, "run", side_effect=side_effect),
+                self.assertRaises(SystemExit) as caught,
+            ):
+                maintenance.entry()
+            return str(caught.exception), json.loads(report.read_text())
+
+    def test_entry_prints_the_category_and_nothing_else(self):
+        with patch.object(
+            maintenance,
+            "restore",
+            side_effect=maintenance.MaintenanceFailure("capacity: disk"),
+        ):
+            message, data = self.run_entry("restore", None)
+        self.assertTrue(message.startswith("Maintenance failed: capacity: disk."))
+        self.assertEqual(data["failureCategory"], "capacity: disk")
+
+    def test_backup_script_failure_is_backup(self):
+        error = subprocess.CalledProcessError(1, ["python3", "secret-path"])
+        message, data = self.run_entry("backup", error)
+        self.assertTrue(message.startswith("Maintenance failed: backup."))
+        self.assertEqual(data["failureCategory"], "backup")
+        self.assertNotIn("secret", message)
+
+    def test_heartbeat_script_failure_is_backup_heartbeat(self):
+        def command(args, **kwargs):
+            if "heartbeat.py" in args[1]:
+                raise subprocess.CalledProcessError(1, args)
+
+        message, data = self.run_entry("backup", command)
+        self.assertTrue(message.startswith("Maintenance failed: backup: heartbeat."))
+        self.assertEqual(data["failureCategory"], "backup: heartbeat")
 
 
 if __name__ == "__main__":

@@ -184,6 +184,9 @@ catalog:
   # Error tracking
   "@sentry/nextjs": ^11.17.0
 
+  # Passkeys (ADR-0082): browser side of WebAuthn
+  "@simplewebauthn/browser": ^14.0.0
+
   # Analytics
   "posthog-js": ^1.454.3
   "posthog-node": ^6.1.0

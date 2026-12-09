@@ -92,7 +92,10 @@ Claude Code fills these in; in Codex, run the commands.
       running, so wait, do not fix. When it asks for `@coderabbitai review`,
       post that comment and wait about a minute. Exit 3: owner-merge for an enforcement file, stop as
       in step 4; for an agent-rules file only, the gate still exits 3 until it is
-      updated, so check CI and the security line yourself and merge. Exit 2: bad arguments. A
+      updated, so check every gate line yourself and merge only when all of them pass: CI green on
+      the head, the `Security review` line for this exact head, and each other line the gate prints
+      (the risk label, the review records, every CodeRabbit Major or Critical answered, the commit
+      trailers). A FAIL or WAIT on any of them blocks the merge. Exit 2: bad arguments. A
       `risk:high` cross-family FAIL is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner).
       Only on exit 0, or with that one informational FAIL, merge it yourself,
       alone in its command:
@@ -104,9 +107,9 @@ Claude Code fills these in; in Codex, run the commands.
       to `blocked` or `manual` with that reason. Never end with an open PR
       nobody was told about. For an agent-rules PR send a separate alert that
       lists the files changed. Use `PushNotification` when the session has it.
-      There is no fallback until the owner creates the `factory-landed` issue
-      (`docs/agents/factory.md` → Follow-ups): without the tool, say in your
-      report that no alert was sent.
+      The fallback is the `factory-landed` issue, #2663
+      (`docs/agents/factory.md` → Follow-ups): without the tool, post the same
+      text as a comment on it (`docs/agents/workflow.md` → Phone alert).
 
    In a cloud session `gh pr` is blocked: use the `gh api` forms in
    `docs/agents/tool-usage.md` → GitHub from a cloud session (create the PR,

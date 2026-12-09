@@ -11,7 +11,7 @@ export default function Loading() {
       description="Devices and apps signed in to your account. Sign out any you don't recognise."
       label="your sessions"
       securitySection="sessions"
-      title="Sessions"
+      title="Your devices"
     >
       <SkeletonSection rows={3} />
       <SkeletonSection rows={1} title="Danger zone" />

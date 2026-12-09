@@ -16,6 +16,7 @@ Frontend (full style rules in `.agents/rules/ultracite.mdc`):
 - Server Components by default; React Query only for client-side mutations and polling.
 - `catalog:` for shared deps; `@/` path alias; UI primitives from `@barrelsgd/ui/components/ui/<name>`, `cn` from `@barrelsgd/ui/lib/utils`.
 - Types, fetch clients, hooks and Zod schemas come from `@barrelsgd/api-client`; never hand-write a FastAPI response type.
+- Browser tests (Playwright in `apps/**/e2e`, `tests/staging`): `getByRole`/`getByLabel` first, no `waitForTimeout`, `.only` or CSS/XPath locators, one tagged journey per file, fixtures over page objects; the rules and the guard are in `docs/testing.md`, "Writing browser tests".
 - Let unexpected errors throw to `error.tsx`/`global-error.tsx`. If you catch and show a fallback, call `reportError(error, "<area>")` from the app's `src/lib/report-error.ts`. Never import `@sentry/nextjs` in a shared package; never put personal data in Sentry; internal user and organisation IDs are allowed (ADR-0037).
 
 Backend (details in `apps/api/fastapi/AGENTS.md`):

@@ -43,6 +43,7 @@ ORIGINS = {
 USER_AGENT = "Barrels-Contract-Check/1"
 CLIENT_TYPE = "contract-check"
 SIGN_IN_PATH = "/api/v1/auth/sessions"
+APP_SIGN_IN_PATH = "/api/v1/auth/apps/{app}/login"
 SIGN_OUT_PATH = "/api/v1/auth/sessions/logout"
 REFRESH_PATH = "/api/v1/auth/sessions/access-token"
 # Session access tokens live 15 minutes; a long sweep swaps its token at 10.
@@ -367,21 +368,24 @@ class Session:
     latency_ms: int | None = None
 
 
-def sign_in(spec, origin, creds, transport):
-    body = json.dumps(
-        {
-            "email": creds["email"],
-            "password": creds["password"],
-            "client_type": CLIENT_TYPE,
-        }
-    ).encode()
+def sign_in(spec, origin, creds, transport, app=""):
+    """Sign in with an account, or with an app session when ``app`` is a key.
+
+    An app session (POST /auth/apps/{app}/login) is a token for that app only
+    (ADR-0016): the account token is refused by app routes on purpose.
+    """
+    path = APP_SIGN_IN_PATH.format(app=app) if app else SIGN_IN_PATH
+    fields = {"email": creds["email"], "password": creds["password"]}
+    if not app:
+        fields["client_type"] = CLIENT_TYPE
+    body = json.dumps(fields).encode()
     headers = dict(base_headers(), **{"Content-Type": "application/json"})
     try:
-        reply = transport("POST", origin + SIGN_IN_PATH, headers, body)
+        reply = transport("POST", origin + path, headers, body)
     except TransportError as error:
         return Session(problems=[f"request failed: {error}"])
     session = Session(status=reply.status, latency_ms=reply.latency_ms)
-    operation = spec["paths"][SIGN_IN_PATH]["post"]
+    operation = spec["paths"][APP_SIGN_IN_PATH if app else SIGN_IN_PATH]["post"]
     session.problems, _gaps = judge(
         spec, operation, reply, signed_in=False, expect=[200]
     )
@@ -510,6 +514,24 @@ def role_checks(planned, config, role):
     return [check for check in planned if check["path"] in allowed]
 
 
+def app_session_routes(config):
+    """{path: (app key, expected statuses)} from sweep.appSessions."""
+    routes = {}
+    for app, entry in config.get("sweep", {}).get("appSessions", {}).items():
+        for path, expect in entry.get("paths", {}).items():
+            routes[path] = (app, expect)
+    return routes
+
+
+def refused_path(config, app):
+    """The one route per app that is also called with the account token."""
+    return config["sweep"]["appSessions"].get(app, {}).get("accountTokenRefused")
+
+
+def app_session_roles(config, app):
+    return config["sweep"]["appSessions"][app].get("roles", [])
+
+
 def build_url(origin, check):
     """The request URL, or ValueError when it would leave the allowlisted origin."""
     problem = path_problem(check["path"])
@@ -582,7 +604,11 @@ def call(
             sleep(pause)
     result["status"], result["latencyMs"] = reply.status, reply.latency_ms
     result["problems"], result["gaps"] = judge(
-        spec, operation, reply, signed_in=bool(token), expect=check.get("expectStatus")
+        spec,
+        operation,
+        reply,
+        signed_in=bool(token) and not check.get("expectRefusal"),
+        expect=check.get("expectStatus"),
     )
     result["ok"] = not result["problems"]
     return result
@@ -609,8 +635,9 @@ def run_sweep(
         {"role": role, "configured": False, "signIn": None, "results": []}
         for role in config.get("roles", {})
     ]
+    routes = app_session_routes(config)
     for entry in roles:
-        token, organisation, session = "", "", None
+        organisation, session, held = "", None, {}
         if entry["role"] != "anonymous":
             creds = account(entry["role"], environ)
             if creds is None:
@@ -620,25 +647,60 @@ def run_sweep(
             entry["signIn"] = session.problems
             if session.problems:
                 continue
-            token, organisation = session.token, creds["organisation"]
+            organisation = creds["organisation"]
+            held[""] = [session, clock()]
+            entry["appSignIn"] = {}
         try:
-            unreachable, signed_at = 0, clock()
+            if session:
+                # Inside the try so a failing app sign-in still revokes every session.
+                for app in sorted({app for app, _ in routes.values()}):
+                    if entry["role"] not in app_session_roles(config, app):
+                        continue
+                    app_session = sign_in(spec, origin, creds, transport, app=app)
+                    entry["appSignIn"][app] = app_session.problems
+                    if not app_session.problems:
+                        held[app] = [app_session, clock()]
+            unreachable = 0
+            checks = []
             for check in role_checks(planned, config, entry["role"]):
-                if session and clock() - signed_at > REFRESH_SECONDS:
-                    if not refresh(origin, session, transport):
+                checks.append((check, False))
+                app = routes.get(check["path"], ("", None))[0]
+                if (
+                    session
+                    and app
+                    and entry["role"] in app_session_roles(config, app)
+                    and check["path"] == refused_path(config, app)
+                ):
+                    # ADR-0016: the account token must still be refused by the app.
+                    checks.append((check, True))
+            for check, account_token in checks:
+                app, expect = routes.get(check["path"], ("", None))
+                if account_token:
+                    check = dict(check, expectStatus=[401], expectRefusal=True)
+                    app = ""
+                elif session and app:
+                    # Only the app's own session can call an app route; without
+                    # one (not configured or its sign-in failed) it is not run.
+                    if app not in held:
+                        continue
+                    check = dict(check, expectStatus=expect)
+                key = app if session else ""
+                if session and clock() - held[key][1] > REFRESH_SECONDS:
+                    if not refresh(origin, held[key][0], transport):
                         entry["stopped"] = "the access token could not be renewed"
                         break
-                    token, signed_at = session.token, clock()
+                    held[key][1] = clock()
                 result = call(
                     spec,
                     origin,
                     check,
                     transport,
-                    token=token,
+                    token=held[key][0].token if session else "",
                     organisation=organisation,
                     pause=pause,
                     sleep=sleep,
                 )
+                result["accountToken"] = account_token
                 entry["results"].append(result)
                 unreachable = unreachable + 1 if result["network"] else 0
                 if unreachable >= MAX_UNREACHABLE:
@@ -647,8 +709,8 @@ def run_sweep(
                     )
                     break
         finally:
-            if session:
-                sign_out(origin, session, transport)
+            for held_session, _ in held.values():
+                sign_out(origin, held_session, transport)
     return {
         "roles": roles,
         "leftOut": left_out,
@@ -685,9 +747,26 @@ def run_subset(
         }
     ]
     halted = bool(session.problems)
+    app_sessions = {}
     try:
         for check in subset.get("checks", []):
-            if halted:
+            app = check.get("appSession", "")
+            if app and not halted and app not in app_sessions:
+                app_sessions[app] = sign_in(spec, origin, creds, transport, app=app)
+                if app_sessions[app].problems:
+                    results.append(
+                        {
+                            "id": f"sign-in-{app}",
+                            "path": APP_SIGN_IN_PATH.format(app=app),
+                            "ok": False,
+                            "status": app_sessions[app].status,
+                            "latencyMs": app_sessions[app].latency_ms,
+                            "problems": app_sessions[app].problems,
+                            "gaps": [],
+                            "network": app_sessions[app].status is None,
+                        }
+                    )
+            if halted or (app and app_sessions[app].problems):
                 results.append(
                     {
                         "id": check["id"],
@@ -706,14 +785,15 @@ def run_subset(
                 origin,
                 dict(check, expectStatus=check.get("expectStatus", [200])),
                 transport,
-                token=session.token,
+                token=(app_sessions[app] if app else session).token,
                 organisation=creds["organisation"],
                 sleep=sleep,
             )
             halted = result["network"]
             results.append(result)
     finally:
-        sign_out(origin, session, transport)
+        for opened in (session, *app_sessions.values()):
+            sign_out(origin, opened, transport)
     return results
 
 
@@ -766,6 +846,15 @@ def sweep_failures(report):
     for entry in report["roles"]:
         if entry["signIn"]:
             failures.append((entry["role"], f"POST {SIGN_IN_PATH}", entry["signIn"]))
+        for app, problems in entry.get("appSignIn", {}).items():
+            if problems:
+                failures.append(
+                    (
+                        entry["role"],
+                        f"POST {APP_SIGN_IN_PATH.format(app=app)}",
+                        problems,
+                    )
+                )
         if entry.get("stopped"):
             failures.append((entry["role"], "the API", [entry["stopped"]]))
         for result in entry["results"]:

@@ -1,0 +1,55 @@
+{
+  "files": {
+    "apps/pwa/salesbus/e2e/driver-day.spec.ts": {
+      "journey-tag": 1
+    },
+    "apps/web/auth/e2e/error-monitoring.spec.ts": {
+      "journey-tag": 1,
+      "wait-for-timeout": 1
+    },
+    "apps/web/bookings/e2e/accessibility.spec.ts": {
+      "journey-tag": 1
+    },
+    "apps/web/bookings/e2e/book-manage-cancel.spec.ts": {
+      "journey-tag": 1
+    },
+    "apps/web/bookings/e2e/booking.spec.ts": {
+      "journey-tag": 1
+    },
+    "apps/web/bookings/e2e/error-monitoring.spec.ts": {
+      "journey-tag": 1,
+      "wait-for-timeout": 1
+    },
+    "apps/web/bookings/e2e/phone-a11y.spec.ts": {
+      "journey-tag": 1
+    },
+    "apps/web/bookings/e2e/service-choice.ts": {
+      "css-locator": 3
+    },
+    "apps/web/cap/e2e/desk-cache.spec.ts": {
+      "journey-tag": 1
+    },
+    "apps/web/gaa-admin/e2e/auth-redirect.spec.ts": {
+      "journey-tag": 1
+    },
+    "apps/web/gms/e2e/smoke.spec.ts": {
+      "journey-tag": 1
+    },
+    "tests/staging/a11y.spec.ts": {
+      "journey-tag": 1
+    },
+    "tests/staging/printix-rehearsal.spec.ts": {
+      "journey-tag": 1
+    },
+    "tests/staging/products.spec.ts": {
+      "css-locator": 1,
+      "journey-tag": 1
+    },
+    "tests/staging/public.spec.ts": {
+      "journey-tag": 1
+    },
+    "tests/staging/signed-in.spec.ts": {
+      "journey-tag": 1
+    }
+  }
+}

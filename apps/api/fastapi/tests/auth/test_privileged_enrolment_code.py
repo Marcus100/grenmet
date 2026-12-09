@@ -529,7 +529,7 @@ async def test_enrolment_code_is_emailed_to_the_account(
     assert (await async_client.post(SETUP, headers=headers)).status_code == 200
     assert len(sent) == 1
     assert sent[0]["email_to"] == user.email
-    assert CODE in sent[0]["subject"]
+    assert sent[0]["subject"].startswith(CODE)
     assert CODE in sent[0]["html_content"]
 
 
@@ -582,6 +582,6 @@ async def test_the_code_is_mailed_with_no_transaction_open(db_async, monkeypatch
     assert secret
     assert open_during_send == [False]
     assert len(subjects) == 1
-    assert CODE in subjects[0]
+    assert subjects[0].startswith(CODE)
     assert await _tries_used(db_async, user) == 1
     assert len(await enrolment_challenges(db_async)) == 1

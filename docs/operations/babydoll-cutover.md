@@ -264,9 +264,10 @@ Still open:
 - **Q3.** Partly answered: the bookings app is live on production (it was
   deployed before v1.0.8). Whether the two booking crons run there was not checked; only the code
   registration was read.
-- **Q4.** Is `EMAIL_HASH_PEPPER` set in production (the session log conflicts)?
-  A missing pepper makes a public create fail with a 500 once the `contacts`
-  link runs; confirm with the staging test.
+- **Q4.** Answered (checked 8 Dec 2026): `EMAIL_HASH_PEPPER` is set in the
+  production and staging GitHub environments (name only; the value is not read).
+  A missing pepper would make a public create fail with a 500 once the
+  `contacts` link runs.
 - **Q5.** No uptime monitor covers `babydoll.barrels.gd`; add one before
   switching on?
 - **Q6.** Answered in code: the studio booking detail has "Record deposit
