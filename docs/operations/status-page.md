@@ -88,10 +88,13 @@ Signed in to Better Stack as the owner:
    subscriptions (email, webhook; billable), SMS and Slack off.
 5. **Custom domain:** set `status.barrels.gd`. Better Stack then shows a DNS
    record (a CNAME). Add it in Cloudflare (zone `barrels.gd`) as **DNS only**
-   (grey cloud), unless Better Stack's page asks for proxied. Its certificate is
-   issued only when the record is not proxied. The unknown-hosts redirect and
-   the origin-secret rule already allow `status.barrels.gd` (checked 7 Dec
-   2026, recorded on #2198), so nothing else in Cloudflare changes.
+   (grey cloud). **Never proxy it** (orange cloud): Better Stack issues its
+   certificate only for a DNS-only record, and a proxied record would pass
+   through the zone's origin-header rule, sending the origin secret to Better
+   Stack. `status` is not in the origin-header host list (`PRIVATE_HOSTS` in
+   `scripts/production/cloudflare_rulesets.py`, removed 9 Dec 2026, #3054).
+   If the Better Stack page is ever removed, delete this CNAME the same day,
+   so nobody else can claim the name on Better Stack.
 6. **Check:** open `https://status.barrels.gd` in a private window. It shows
    every component as operational, with a valid certificate.
 7. **Record:** write the status page ID in this page under "Live settings", and
