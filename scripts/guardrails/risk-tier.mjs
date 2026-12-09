@@ -221,8 +221,12 @@ function classify(args) {
   const verdict = riskTier(files);
   if (args[0] !== "--base" || !files.includes(MODULE_TIERS_PATH))
     return verdict;
+  // A base without the file is the change that introduces it: nothing to
+  // loosen yet.
+  const baseText = gitShow(args[1], MODULE_TIERS_PATH, true);
+  if (baseText === null) return verdict;
   const violations = tierListViolations(
-    parseModuleTiers(gitShow(args[1], MODULE_TIERS_PATH)),
+    parseModuleTiers(baseText),
     parseModuleTiers(gitShow(args[3] ?? "HEAD", MODULE_TIERS_PATH))
   );
   if (violations.length === 0) return verdict;
@@ -236,10 +240,11 @@ function classify(args) {
   };
 }
 
-function gitShow(ref, path) {
+function gitShow(ref, path, missingOk = false) {
   const shown = spawnSync("git", ["show", `${ref}:${path}`], {
     encoding: "utf8",
   });
+  if (shown.status !== 0 && missingOk) return null;
   if (shown.status !== 0) throw new Error(shown.stderr.trim());
   return shown.stdout;
 }
