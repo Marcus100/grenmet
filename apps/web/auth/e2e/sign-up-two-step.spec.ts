@@ -25,7 +25,7 @@ const ACCOUNT_STUB = "http://account.e2e.test/";
 const CONTINUE = /^continue$/iu;
 const SET_UP = /^set up$/iu;
 const TURN_ON = /^turn on$/iu;
-const SKIP = /^skip for now$/iu;
+const SAVED_CODES = /^i've saved my codes$/iu;
 const CANT_SCAN = /can't scan it/iu;
 const SECRET_KEY = /^[A-Z2-7]{16,}$/u;
 const ENABLED_BADGE = /^on$/iu;
@@ -113,7 +113,7 @@ test("a new person signs up by email code, turns on two-step and signs in with b
   await page.getByLabel("6-digit code").fill(setupCode);
   await page.getByRole("button", { name: TURN_ON }).click();
   await expect(page.getByText(TWO_STEP_ON)).toBeVisible();
-  await page.getByRole("button", { name: SKIP }).click();
+  await page.getByRole("button", { name: SAVED_CODES }).click();
   await expect(page.getByText(ENABLED_BADGE)).toBeVisible();
 
   // 3. Sign in again from a clean browser: the emailed code alone is not enough.
