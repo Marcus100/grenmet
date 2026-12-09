@@ -7,7 +7,7 @@
 #
 # `prepare` runs the same prestart script the API container runs (migrations,
 # the sign-in catalogue, the first superuser) and then the Babydoll bookings
-# seed, so the journeys use the repository's own seed data and nothing else.
+# seed and the CAP approval policy (scripts/seed_e2e_cap.py), so the journeys use the repository's own seed data and nothing else.
 # Values already in the environment win. The defaults are placeholders for a
 # local database, never real credentials, and this script writes no env file.
 set -euo pipefail
@@ -52,6 +52,8 @@ case "${1:-}" in
   prepare)
     "${run[@]}" bash scripts/prestart.sh
     "${run[@]}" python -m src.bookings.seed
+    # The CAP approval policy the warning desk needs (apps/web/gaa-admin/e2e).
+    "${run[@]}" python scripts/seed_e2e_cap.py
     ;;
   serve)
     exec "${run[@]}" uvicorn src.main:app --host 127.0.0.1 --port "${E2E_API_PORT:-8000}"
