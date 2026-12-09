@@ -10,10 +10,11 @@ import {
   summarise,
 } from "./factory-week.mjs";
 import { formatRecord } from "./run-record.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const BAD_DATE = /YYYY-MM-DD/u;
 const COULD_NOT_LIST = /could not list/u;
-const OWNER = "marcus100";
+const OWNER = GRENMET_REPO.split("/")[0].toLowerCase();
 const HEAD = "b".repeat(40);
 
 const record = (pr, extra = {}) => ({
@@ -26,7 +27,7 @@ const record = (pr, extra = {}) => ({
   wall_seconds: 60,
   ...extra,
 });
-const pull = (number, rec, login = "Marcus100", title = `work ${number}`) => ({
+const pull = (number, rec, login = OWNER, title = `work ${number}`) => ({
   body: "",
   comments: rec
     ? [{ author: { login }, body: formatRecord(rec) }]
@@ -53,7 +54,7 @@ test("isoWeek labels dates", () => {
 const TRUSTED = new Set([OWNER]);
 
 test("prRecord trusts listed authors and counts the skipped ones", () => {
-  assert.equal(prRecord(pull(1, record(1), "Marcus100"), TRUSTED).record.pr, 1);
+  assert.equal(prRecord(pull(1, record(1), OWNER), TRUSTED).record.pr, 1);
   const stranger = prRecord(pull(1, record(1), "intruder"), TRUSTED);
   assert.equal(stranger.record, undefined);
   assert.equal(stranger.skipped, 1);
@@ -91,7 +92,7 @@ const merged = [
 test("revertedPrs matches own number, exact title or merge commit only", () => {
   const { named, unmatched } = revertedPrs(
     [
-      { body: "Reverts Marcus100/grenmet#10", subject: 'Revert "x"' },
+      { body: `Reverts ${GRENMET_REPO}#10`, subject: 'Revert "x"' },
       { body: "", subject: 'Revert "fix: eleven"' },
       { body: `This reverts commit ${MERGE_SHA}.`, subject: 'Revert "y"' },
       { body: "", subject: 'Revert "Merge pull request #13 from a/b"' },

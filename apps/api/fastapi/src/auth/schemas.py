@@ -413,6 +413,13 @@ class TwoFactorDisableRequest(BaseModel):
     email_code: str | None = Field(default=None, max_length=16)
 
 
+class TwoFactorActivatedPublic(BaseModel):
+    """Two-step is on. ``recovery_codes`` are shown once; only hashes are stored."""
+
+    enabled: bool
+    recovery_codes: list[str]
+
+
 class TwoFactorStatusPublic(BaseModel):
     enabled: bool
 

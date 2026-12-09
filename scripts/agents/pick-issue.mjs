@@ -10,13 +10,14 @@
 // An issue outside the sprint prints why it was taken.
 //
 // Usage: node scripts/agents/pick-issue.mjs --candidates 12,34,56 [--limit 2]
-//          [--repo Marcus100/grenmet] [--queue docs/exec-plans/backlog-queue.md]
+//          [--repo owner/name] [--queue docs/exec-plans/backlog-queue.md]
 //        echo '[12,34]' | node scripts/agents/pick-issue.mjs --candidates -
 // Prints JSON { sprint, picks: [{ number, title, group, reason }] }.
 
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const SPRINT_TITLE = /^Sprint \d+$/u;
 export const FAILURE_LABELS = new Set([
@@ -31,7 +32,7 @@ export const FAILURE_LABELS = new Set([
 // names such issues directly.
 export const FRICTION_LABELS = new Set(["friction"]);
 export const EMERGENCY_LABELS = new Set(["incident"]);
-const DEFAULT_REPO = "Marcus100/grenmet";
+const DEFAULT_REPO = GRENMET_REPO;
 const DEFAULT_LIMIT = 2;
 const FAR_FUTURE = Number.POSITIVE_INFINITY;
 

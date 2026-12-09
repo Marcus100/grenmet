@@ -4,7 +4,7 @@ import { buildLlmsText } from "./llms-txt";
 const SITE = "https://commit.barrels.gd";
 
 describe("commit llms.txt", () => {
-  it("links each post by its anchor, with release, date and summary", () => {
+  it("links each post to its release page, with release, date and summary", () => {
     const text = buildLlmsText(`${SITE}/`, [
       {
         slug: "v1-9-0",
@@ -22,10 +22,10 @@ describe("commit llms.txt", () => {
     ]);
     expect(text.startsWith("# Commit\n\n> ")).toBe(true);
     expect(text).toContain(
-      "- [v1.9.0: Faster sign-in](https://commit.barrels.gd/#v1-9-0): 2026-11-21. One screen."
+      "- [v1.9.0: Faster sign-in](https://commit.barrels.gd/releases/v1-9-0): 2026-11-21. One screen."
     );
     expect(text).toContain(
-      "- [Week 47](https://commit.barrels.gd/#week-47): 2026-11-24. CI queueing."
+      "- [Week 47](https://commit.barrels.gd/releases/week-47): 2026-11-24. CI queueing."
     );
     expect(text).toContain("(https://commit.barrels.gd/feed.xml)");
   });
