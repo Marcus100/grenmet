@@ -914,3 +914,67 @@ async def test_a_code_sign_in_to_ticketing_is_sent_to_the_passkey_second_step(
     assert refused.status_code == 403
     assert refused.json()["code"] == "authenticator_required"
     assert "auth.barrels.gd" in refused.json()["detail"]
+
+
+# --- Review fixes: one definition of a second factor ----------------------------------------
+
+
+async def test_disabling_the_authenticator_over_http_keeps_recovery_codes_for_a_passkey(
+    async_client, db_async: AsyncSession, monkeypatch
+) -> None:
+    import pyotp
+    from cryptography.fernet import Fernet
+
+    from src.auth import totp
+
+    monkeypatch.setattr(
+        auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
+    )
+    person, device = await staff_with_passkey(async_client, db_async)
+    secret = pyotp.random_base32()
+    person.user.totp_secret = totp.encrypt_secret(secret)
+    person.user.totp_enabled = True
+    db_async.add(person.user)
+    await db_async.commit()
+    session = await code_session(db_async, person.user)
+    assert (await second_step(async_client, session, device)).status_code == 200
+    disabled = await async_client.post(
+        "/api/v1/auth/users/me/security/2fa/disable",
+        headers=session.headers,
+        json={"password": "password123", "code": pyotp.TOTP(secret).now()},
+    )
+    assert disabled.status_code == 200, disabled.text
+    await db_async.refresh(person.user)
+    assert person.user.totp_enabled is False
+    assert len(person.user.mfa_recovery_hashes) == 8
+
+
+async def test_a_second_passkey_for_someone_whose_passkey_is_only_a_first_factor_follows_the_first_factor_rules(
+    async_client, db_async: AsyncSession
+) -> None:
+    """A holder of an app with ``privileged_members`` is privileged for enrolment only.
+    A passkey is not their second factor, so each passkey follows the first-factor
+    rules: an emailed-code session."""
+    from src.auth.models import Role, UserRoleLink
+    from src.auth.permissions import seed_permissions_and_roles_async
+    from tests.auth.test_passkeys import pilot_person
+
+    await seed_permissions_and_roles_async(db_async)
+    person = await pilot_person(db_async, mailbox=True)
+    role_id = await db_async.scalar(
+        select(Role.id).where(Role.name == "ticketing-member")
+    )
+    db_async.add(UserRoleLink(user_id=person.user.id, role_id=role_id))
+    await db_async.commit()
+    first = await add_passkey(async_client, person, authenticator())
+    assert first.status_code == 201, first.text
+    assert first.json()["recovery_codes"] is not None
+    plain = await sign_in(db_async, person.user)
+    refused = await async_client.post(f"{BASE}/register/options", headers=plain.headers)
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "mailbox_proof_required"
+    mailbox = await sign_in(db_async, person.user, mailbox=True)
+    allowed = await async_client.post(
+        f"{BASE}/register/options", headers=mailbox.headers
+    )
+    assert allowed.status_code == 200, allowed.text

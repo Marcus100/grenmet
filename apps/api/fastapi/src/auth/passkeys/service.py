@@ -70,7 +70,7 @@ from src.auth.privileged_mfa import (
     session_id_from_token,
 )
 from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPublic
-from src.auth.second_factor import passkey_counts
+from src.auth.second_factor import has_second_factor, passkey_counts
 from src.exceptions import AppException
 from src.feature_flags import service as flag_service
 from src.feature_flags.keys import PASSKEYS_PILOT
@@ -305,25 +305,6 @@ async def delete_for_user(session: AsyncSession, user_id: uuid.UUID) -> None:
 # --- Fresh proof and the first passkey -------------------------------------------
 
 
-async def _has_second_factor(session: AsyncSession, user: User) -> bool:
-    """Whether the account already has a second factor (ADR-0082 decision 7).
-
-    A passkey counts only for privileged staff who are not superusers."""
-    if user.totp_enabled:
-        return True
-    if user.is_superuser:
-        return False
-    count = await session.scalar(
-        select(func.count())
-        .select_from(PasskeyCredential)
-        .where(
-            PasskeyCredential.user_id == user.id,
-            PasskeyCredential.disabled_at.is_(None),
-        )
-    )
-    return bool(count)
-
-
 async def _require_fresh_proof(
     session: AsyncSession, user: User, token: str
 ) -> LoginSession:
@@ -356,9 +337,9 @@ async def _require_fresh_proof(
 
 async def _is_first_privileged_factor(session: AsyncSession, user: User) -> bool:
     """The account is privileged and has no second factor yet (ADR-0059, #952)."""
-    return await is_enrolment_privileged(
+    return await is_enrolment_privileged(session, user) and not await has_second_factor(
         session, user
-    ) and not await _has_second_factor(session, user)
+    )
 
 
 async def _require_mailbox_proof(
