@@ -311,7 +311,7 @@ export function baseQuarantineDates(ref = "origin/dev", cwd = REPO) {
       "@quarantine-issue-[0-9]+-until-[0-9]{4}-[0-9]{2}-[0-9]{2}",
       mergeBase,
       "--",
-      "apps/*/*/e2e",
+      "apps/*/*/e2e/*",
       "tests/staging",
       "scripts/ci/ui-smoke"
     );

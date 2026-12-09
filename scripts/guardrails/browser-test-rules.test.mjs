@@ -401,6 +401,28 @@ test("baseQuarantineDates reads the tags on the merge-base, and flags an unresol
   assert.equal(baseQuarantineDates("nope", repo).unresolved, true);
 });
 
+test("baseQuarantineDates also reads app e2e suites, nested folders included", () => {
+  const repo = mkdtempSync(join(tmpdir(), "browser-quarantine-apps-"));
+  const git = (...args) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args],
+      { cwd: repo, stdio: "pipe" }
+    );
+  git("init", "-q", "-b", "dev");
+  const folder = join(repo, "apps", "web", "auth", "e2e", "flows");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    join(folder, "b.spec.ts"),
+    'tag: "@quarantine-issue-4001-until-2026-12-14"'
+  );
+  git("add", "-A");
+  git("commit", "-q", "-m", "base with an app quarantine");
+  assert.deepEqual(baseQuarantineDates("dev", repo).tags, [
+    { issue: "4001", date: "2026-12-14" },
+  ]);
+});
+
 test("the repository has no quarantine renewed compared with the merge-base", (context) => {
   const base = baseQuarantineDates();
   if (base.unresolved) {
