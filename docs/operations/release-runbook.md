@@ -97,12 +97,6 @@ in `select-images.mjs` always has; it leaves no shadow record. Roll out in this 
    Any wrong skip: fix the path map first (`select-checks.mjs`), keep `shadow`,
    and measure another week.
 
-**Pull-request remote cache reads (#3267).** Pull requests never write the signed
-Turbo remote cache. With the repository variable `TURBO_PR_CACHE_READ` set to
-`true`, same-repository pull requests read it (`TURBO_CACHE=local:rw,remote:r`,
-signing key present, OIDC login on). Leave it unset until the Vercel policy for
-pull-request subjects has been decided (ADR-0053, amendment): unset keeps the local cache only.
-
 **Force a full run:** add the `ci:full` label to the pull request, then push a
 new commit (a re-run reuses the old label list). Create the label once with
 `gh label create ci:full --repo barrels-grenada/grenmet`.

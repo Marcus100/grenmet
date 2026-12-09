@@ -96,13 +96,9 @@ jobs:
       contents: read
       id-token: write # short-lived cache token (ADR-0053); only used off pull requests
     env:
-      # Signed remote cache: trusted events read and write it. A pull request
-      # reads it only when the repository variable TURBO_PR_CACHE_READ is "true"
-      # (#3267, ADR-0053 amendment) and never writes it: `remote:r` here, and the
-      # Vercel policy decides who gets a token. Fork pull requests get no secret
-      # and keep the local cache.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || (vars.TURBO_PR_CACHE_READ == 'true' && 'local:rw,remote:r' || 'local:rw') }}
-      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || (vars.TURBO_PR_CACHE_READ == 'true' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY) || '' }}
+      # Signed remote cache on trusted events only; pull requests keep the local cache.
+      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:
@@ -114,7 +110,6 @@ jobs:
         uses: ./.github/actions/setup-node
         with:
           turbo-remote-cache: "true"
-          turbo-pr-read: ${{ vars.TURBO_PR_CACHE_READ }}
           turbo-team: ${{ vars.TURBO_TEAM }}
 
       - name: Type-check all web apps
@@ -330,13 +325,9 @@ jobs:
       contents: read
       id-token: write # short-lived cache token (ADR-0053); only used off pull requests
     env:
-      # Signed remote cache: trusted events read and write it. A pull request
-      # reads it only when the repository variable TURBO_PR_CACHE_READ is "true"
-      # (#3267, ADR-0053 amendment) and never writes it: `remote:r` here, and the
-      # Vercel policy decides who gets a token. Fork pull requests get no secret
-      # and keep the local cache.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || (vars.TURBO_PR_CACHE_READ == 'true' && 'local:rw,remote:r' || 'local:rw') }}
-      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || (vars.TURBO_PR_CACHE_READ == 'true' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY) || '' }}
+      # Signed remote cache on trusted events only; pull requests keep the local cache.
+      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:
@@ -348,7 +339,6 @@ jobs:
         uses: ./.github/actions/setup-node
         with:
           turbo-remote-cache: "true"
-          turbo-pr-read: ${{ vars.TURBO_PR_CACHE_READ }}
           turbo-team: ${{ vars.TURBO_TEAM }}
 
       - name: Run all TypeScript unit tests
@@ -377,13 +367,9 @@ jobs:
       contents: read
       id-token: write # short-lived cache token (ADR-0053); only used off pull requests
     env:
-      # Signed remote cache: trusted events read and write it. A pull request
-      # reads it only when the repository variable TURBO_PR_CACHE_READ is "true"
-      # (#3267, ADR-0053 amendment) and never writes it: `remote:r` here, and the
-      # Vercel policy decides who gets a token. Fork pull requests get no secret
-      # and keep the local cache.
-      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || (vars.TURBO_PR_CACHE_READ == 'true' && 'local:rw,remote:r' || 'local:rw') }}
-      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || (vars.TURBO_PR_CACHE_READ == 'true' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY) || '' }}
+      # Signed remote cache on trusted events only; pull requests keep the local cache.
+      TURBO_CACHE: ${{ github.event_name != 'pull_request' && 'local:rw,remote:rw' || 'local:rw' }}
+      TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:
@@ -395,7 +381,6 @@ jobs:
         uses: ./.github/actions/setup-node
         with:
           turbo-remote-cache: "true"
-          turbo-pr-read: ${{ vars.TURBO_PR_CACHE_READ }}
           turbo-team: ${{ vars.TURBO_TEAM }}
 
       - name: Run gaa-admin tests (shard ${{ matrix.shard }}/3)

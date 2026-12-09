@@ -729,3 +729,55 @@ test("coverage matrix follows the web suite selection (#3267)", () => {
   const webJobs = jobsFor(gms, "enforce");
   assert.equal(narrowCoverage(selectCoverage(gms), webJobs).length, 1);
 });
+
+const coverageAppsFor = (
+  paths,
+  { rollout = "enforce", pullRequest = true } = {}
+) => {
+  const jobs = pullRequest
+    ? jobsFor(paths, rollout)
+    : selectJobs(paths, "affected");
+  return narrowCoverage(selectCoverage(paths), jobs, paths, pullRequest)
+    .map((image) => image.app)
+    .sort();
+};
+const EVERY_COVERAGE_APP = selectCoverage([], "full")
+  .map((image) => image.app)
+  .sort();
+
+test("coverage: API contract and sources the web tests read run every app (#3267)", () => {
+  for (const path of [
+    "apps/api/fastapi/openapi.json",
+    "apps/api/fastapi/src/cap/ibf.py",
+    "packages/api-client/src/index.ts",
+  ]) {
+    assert.deepEqual(coverageAppsFor([path]), EVERY_COVERAGE_APP, path);
+  }
+  // ports.md alone selects no web suite; with a web file it widens coverage.
+  assert.deepEqual(
+    coverageAppsFor(["docs/ports.md", "apps/web/gms/src/lib/units.ts"]),
+    EVERY_COVERAGE_APP
+  );
+});
+
+test("coverage: a path no web image owns runs every app", () => {
+  assert.deepEqual(
+    coverageAppsFor(["apps/web/barrels/src/page.tsx"]),
+    EVERY_COVERAGE_APP
+  );
+});
+
+test("coverage: a single-app web diff stays narrow, an API-test diff is empty", () => {
+  assert.deepEqual(coverageAppsFor(["apps/web/gms/src/lib/units.ts"]), ["gms"]);
+  assert.deepEqual(
+    coverageAppsFor(["apps/api/fastapi/tests/test_health.py"]),
+    []
+  );
+});
+
+test("coverage: a dev push runs every coverage app", () => {
+  assert.deepEqual(
+    coverageAppsFor(["apps/web/gms/src/lib/units.ts"], { pullRequest: false }),
+    EVERY_COVERAGE_APP
+  );
+});
