@@ -1,6 +1,6 @@
 """This release's migration lineage: record it after migrating, and test it.
 
-``scripts/prestart.sh`` calls ``python -m src.utils.schema_release ahead`` first:
+``scripts/prestart.sh`` calls ``python -m src.operations.schema_release ahead`` first:
 when a newer release has already migrated the database (a rollback, or the old
 image restarting during a deploy) it exits 0 and prestart skips
 ``alembic upgrade head``, which would fail on the unknown revision. Otherwise

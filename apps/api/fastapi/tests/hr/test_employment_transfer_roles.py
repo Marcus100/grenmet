@@ -87,7 +87,6 @@ async def _transfer(
         current_user=actor,
         target_user_id=user.id,
         employment_update=EmploymentUpdate(department_id=destination.id, **extra),
-        approval_update=None,
     )
 
 
@@ -164,7 +163,6 @@ async def test_transfer_to_the_same_department_ends_nothing(
         employment_update=EmploymentUpdate(
             department_id=origin.id, position="Senior Officer"
         ),
-        approval_update=None,
     )
 
     live = await _live_ids(db_async, user.id)

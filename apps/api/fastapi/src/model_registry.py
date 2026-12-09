@@ -92,7 +92,7 @@ TRACKED_SCHEMAS: set[str | None] = {
 # ``src.auth.models.UserImage``); the owner asked to keep it untouched.
 # ``schema_release_head``, ``schema_known_revision`` and ``schema_contract_floor``
 # record which release last migrated, every revision any release shipped and the
-# contract floor (``src/utils/schema_release.py``); raw SQL only, like
+# contract floor (``src/operations/schema_release.py``); raw SQL only, like
 # alembic_version.
 UNMODELLED_TABLES: frozenset[str] = frozenset(
     {
