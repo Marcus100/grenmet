@@ -21,3 +21,7 @@
 
 ## Tests
 `tests/ticketing/` on the main test database: `test_csv_import.py`, `test_import.py`, `test_admin_routes.py`, `test_admission.py`, `test_pairing_auth.py`, `test_hardening.py`, `test_races.py`, `test_retention.py`, `test_offline.py`, `test_org_routes.py`, `test_org_analytics.py`, `test_scan_exports.py`, `test_onboarding.py`, `test_app_role_release.py`, `test_legacy_aliases.py`, `test_ticketing_keys_migration.py`. Run: `scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/ticketing`.
+
+## Browser journey seed
+
+`e2e_seed.py` (local only) seeds the gate scanner journey event, ticket and fixed placeholder pairing; `e2e-api.sh prepare` runs it. Journey: `apps/pwa/printix/e2e` (#3073). Test: `tests/ticketing/test_e2e_seed.py`.

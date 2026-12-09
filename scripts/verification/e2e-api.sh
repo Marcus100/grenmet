@@ -145,6 +145,8 @@ case "${1:-}" in
     "${run[@]}" python scripts/e2e_wis2.py create-database
     "${run[@]}" bash scripts/prestart.sh
     "${run[@]}" python -m src.bookings.seed
+    # The gate scanner journey's event, ticket and pairing (#3073).
+    "${run[@]}" python -m src.ticketing.e2e_seed
     # The employee and approver of the HR request journey (apps/web/gaa-admin/e2e).
     "${run[@]}" python scripts/seed_e2e_hr.py
     # The CAP approval policy the warning desk needs (apps/web/gaa-admin/e2e).

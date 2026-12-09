@@ -161,8 +161,10 @@ Every PR, in this order:
    clean `security-reviewer` pass, named in the PR body. A cross-family
    review is advisory since 3 Dec 2026 and never gates the merge (below).
 3. Run `node scripts/agents/review-gate.mjs <num>` ([Review layers](#review-layers))
-   and continue only on exit 0, with one exception: its `risk:high`
-   cross-family failure is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner). Merge, pinned to the reviewed head:
+   and continue only on exit 0. The script is the only rule: it reads the
+   cross-family review as advisory and CodeRabbit as set in
+   `review-gate.json` (required), and no prose overrides it.
+   Merge, pinned to the reviewed head:
    `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
    `gh pr` is blocked, so use the REST form, which the hook checks the same way:
    `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`.
@@ -285,9 +287,8 @@ answers to any findings already posted.
 its findings are read, but it never blocks a merge and no merge waits for it.
 The hook no longer asks for a `Codex review:` line. The security-reviewer pass
 (the `Security review:` line) stays required for `risk:high` and for agent-rules
-PRs. `scripts/agents/review-gate.mjs` still reports a missing cross-family
-record as a failure; until the script is updated that failure is
-informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge. The text below is the 28 Nov rule, kept for the reasoning.
+PRs. `scripts/agents/review-gate.mjs` reports the cross-family review
+record as advisory, so it never fails the gate. The text below is the 28 Nov rule, kept for the reasoning.
 
 Owner decision, 28 Nov 2026. Two reviewers from the same model family share
 most of their blind spots, and the author's family shares them too. On 28 Nov a
