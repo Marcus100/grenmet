@@ -13,10 +13,10 @@ import { OrganisationChart } from "@/components/hr/setup/organisation-chart";
 import { AccountActivation } from "@/components/users/account-activation";
 import { CreateAccountDialog } from "@/components/users/create-account-dialog";
 import { reportError } from "@/lib/report-error";
+import { AddStaffForm } from "./add-staff-form";
 import { CatalogueSetup } from "./catalogue-setup";
 import { CreateGrade } from "./create-grade";
 import {
-  approveRegistration,
   offboardStaff,
   readGrades,
   readPolicies,
@@ -76,8 +76,8 @@ function StaffEditor({
         <div className="border-border bg-muted my-4 space-y-3 rounded-lg border p-4">
           <p className="font-medium">Registration awaiting approval</p>
           <p className="text-sm">
-            Verify the employee’s identity, save their department and grade,
-            then approve staff access. Personnel details can be completed later.
+            Verify the employee’s identity, choose their department, grade and
+            roles, then approve. Personnel details can be completed later.
           </p>
           {staff.email_verified ? null : (
             <p className="text-sm" role="note">
@@ -85,31 +85,14 @@ function StaffEditor({
               confirm who the person is first.
             </p>
           )}
-          <Button
-            disabled={
-              busy ||
-              !staff.staff_approval_ready ||
-              !staff.department_id ||
-              !staff.grade_id ||
-              !staff.account_active
-            }
-            onClick={async () => {
-              setBusy(true);
-              setMessage("");
-              try {
-                await approveRegistration(staff.user_id);
-                setMessage("Registration approved. Staff access is enabled.");
-                onSaved();
-              } catch (error) {
-                setMessage(hrApiErrorMessage(error));
-              } finally {
-                setBusy(false);
-              }
-            }}
-            type="button"
-          >
-            Approve staff access
-          </Button>
+          <AddStaffForm
+            defaultGradeId={staff.grade_id}
+            email={staff.email}
+            grades={grades}
+            onDone={onSaved}
+            organisationId={organisationId}
+            submitLabel="Approve staff access"
+          />
         </div>
       )}
       <form

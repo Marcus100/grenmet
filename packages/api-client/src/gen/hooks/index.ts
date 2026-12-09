@@ -2199,6 +2199,11 @@ export {
   useHrActionShiftSwap,
 } from "./useHrActionShiftSwap.js";
 export {
+  hrAddStaffMemberMutationKey,
+  hrAddStaffMemberMutationOptions,
+  useHrAddStaffMember,
+} from "./useHrAddStaffMember.js";
+export {
   hrAddTerminalUserMutationKey,
   hrAddTerminalUserMutationOptions,
   useHrAddTerminalUser,

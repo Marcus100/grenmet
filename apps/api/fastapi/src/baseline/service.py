@@ -274,8 +274,20 @@ async def list_staff(
 
 
 async def save_staff(
-    session: AsyncSession, actor: User, user_id: uuid.UUID, body: StaffInput
+    session: AsyncSession,
+    actor: User,
+    user_id: uuid.UUID,
+    body: StaffInput,
+    *,
+    commit: bool = True,
+    claim_unassigned: bool = False,
 ) -> None:
+    """Save the department, grade and credential.
+
+    ``commit=False`` flushes only, so Add staff can commit once. ``claim_unassigned``
+    lets an organisation's HR administrator place an account that has no
+    organisation yet (the Add staff action, which also needs the other permissions);
+    superuser accounts are never claimable."""
     user = (
         (
             await session.execute(
@@ -293,7 +305,7 @@ async def save_staff(
     department = await department_for(session, body.department_id)
     subject_organisation_id = await staff_organisation_id(session, user_id)
     if not actor.is_superuser and (
-        subject_organisation_id is None or user.is_superuser
+        (subject_organisation_id is None and not claim_unassigned) or user.is_superuser
     ):
         # An account with no organisation yet is only listed to platform
         # administrators (the unassigned list is superuser only), so claiming it
@@ -403,7 +415,10 @@ async def save_staff(
             details=body.model_dump(mode="json"),
         )
     )
-    await session.commit()
+    if commit:
+        await session.commit()
+    else:
+        await session.flush()
 
 
 async def save_grade(
@@ -614,7 +629,11 @@ def identity_ready_for_approval(user: User) -> bool:
 
 
 async def approve_registration(
-    session: AsyncSession, actor: User, user_id: uuid.UUID
+    session: AsyncSession,
+    actor: User,
+    user_id: uuid.UUID,
+    *,
+    commit: bool = True,
 ) -> None:
     from src.auth.models import RoleAssignmentScope, UserRoleLink
 
@@ -715,4 +734,7 @@ async def approve_registration(
             },
         )
     )
-    await session.commit()
+    if commit:
+        await session.commit()
+    else:
+        await session.flush()

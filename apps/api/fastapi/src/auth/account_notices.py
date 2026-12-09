@@ -106,3 +106,20 @@ def notify(session: AsyncSession, *, email: str, change: Change) -> None:
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(built),
     )
+
+
+def notify_staff_added(
+    session: AsyncSession, *, email: str, department: str, roles: tuple[str, ...]
+) -> None:
+    """Queue the one "you were added as staff" email (Add staff, #3237)."""
+    from src.auth import email_cards
+
+    built = email_cards.staff_added(department=department, roles=roles)
+    notification_service.enqueue_email(
+        session=session,
+        to_email=email,
+        subject=built.subject,
+        transactional=True,
+        template=layout.CARD_TEMPLATE,
+        props=layout.to_props(built),
+    )
