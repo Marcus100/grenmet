@@ -80421,6 +80421,260 @@
         }
       }
     },
+    "/api/v1/ticketing/org/events/{event_id}/scans/exports": {
+      "post": {
+        "tags": [
+          "ticketing-org"
+        ],
+        "summary": "Start a background export of my organisation's event scans",
+        "description": "For events too large to download in one request (the edge cuts a response after about two minutes). Queues a job in the worker that builds the same CSV as the download route, then answer with the export. Poll `GET /events/{event_id}/scans/exports/{export_id}` until it is ready, then use its short-lived link. An export already waiting for this event is returned instead of a second. At most two waiting per organiser (429). Needs ticketing.events.manage or ticketing.gates.manage.",
+        "operationId": "ticketingRequestOrgScansExport",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketingScanExportPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The event has more scans than one export holds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many exports waiting at once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Large exports are not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ticketing/org/events/{event_id}/scans/exports/{export_id}": {
+      "get": {
+        "tags": [
+          "ticketing-org"
+        ],
+        "summary": "Read a background scans export and get its download link",
+        "description": "The status of an export started for my organisation's event. When it is ready, `download_url` is a link that works for `download_url_expires_in` seconds (at most five minutes); each call makes a new one. The file is deleted an hour after it is built, then the status is `expired`. Another organisation's export is 404. Cache-Control no-store.",
+        "operationId": "ticketingGetOrgScansExport",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Event Id"
+            }
+          },
+          {
+            "name": "export_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Export Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member, signed in with an account or the ticketing app."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketingScanExportPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ticketing/org/events/{event_id}/tickets": {
       "get": {
         "tags": [
@@ -152524,6 +152778,120 @@
           "count"
         ],
         "title": "TicketingRefusalCount"
+      },
+      "TicketingScanExportFailure": {
+        "type": "string",
+        "enum": [
+          "incomplete",
+          "storage",
+          "interrupted",
+          "unexpected"
+        ],
+        "title": "TicketingScanExportFailure",
+        "description": "Why an export failed. Codes only: no text from an exception is kept."
+      },
+      "TicketingScanExportPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketingScanExportStatus",
+            "description": "queued and building: wait and ask again. ready: download_url is set. failed: see failure, then ask for a new export. expired: the file is gone."
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketingScanExportFailure"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a failed export failed."
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          },
+          "row_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Count",
+            "description": "Scans in the file, once it is ready."
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "When the stored file stops being offered."
+          },
+          "download_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Url",
+            "description": "A link to the CSV, only while the export is ready. It stops working after download_url_expires_in seconds: ask again for a new one."
+          },
+          "download_url_expires_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Url Expires In",
+            "description": "Seconds the link works for."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "event_id",
+          "status",
+          "requested_at"
+        ],
+        "title": "TicketingScanExportPublic",
+        "description": "A scans export built in the background (#3061)."
+      },
+      "TicketingScanExportStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "building",
+          "ready",
+          "failed",
+          "expired"
+        ],
+        "title": "TicketingScanExportStatus"
       },
       "TicketingScanItem": {
         "properties": {

@@ -25,6 +25,12 @@ DOMAIN = Domain(
         WorkerJob(
             "src.ticketing.jobs:purge_scan_log", cron={"hour": {3}, "minute": {40}}
         ),
+        # Scans exports built in the worker (#3061): one a run, so a 600 s build fits
+        # the 900 s timeout. Also fails lost builds and deletes expired files.
+        WorkerJob(
+            "src.ticketing.jobs:build_scan_exports",
+            cron={"second": {20, 50}, "timeout": 900, "run_at_startup": False},
+        ),
     ),
     permissions=(
         # Printix ticket registry (ADR-0060). Only superusers with two-step sign-in
