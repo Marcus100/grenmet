@@ -179,8 +179,10 @@ digests; `verify` tags the digests in the `staging-sha-<commit>` tags that only
 
 - **Journeys aborted** ("Aborted without testing" or "Staging changed during the
   run"): a deploy landed or staging was not serving that commit. Re-run on the
-  same commit once staging is steady: `gh run rerun <run-id> --failed`. The run
-  checks out the commit staging deployed, so a re-run tests the same code.
+  same commit once staging is steady and still serves it: `gh run rerun <run-id> --failed`.
+  A re-run keeps the original commit and does not redeploy it. If a newer
+  commit B was deployed meanwhile, the older run can never pass (and `verify`
+  refuses a tree when a newer staging deploy started): use B's run instead.
 - **A journey failed:** a real failure rides the next cut (`docs/scrum.md`). A
   green re-run of a flaky journey on the same commit verifies it; the flake
   needs an issue.
@@ -215,7 +217,8 @@ job and nothing writes the new tag. To let that release through:
    ```
 
    It prints each package version that carries `staging-verified-tree-*` and no
-   `production-sha-*` tag. Deleting those tags (or versions) is the owner's
+   `production-sha-*`, `staging` or `staging-journeys-verified-tree-*` tag (so
+   current digests are never listed). Deleting those tags (or versions) is the owner's
    decision and the owner's command; this runbook does not give one.
 4. Also recommended: a `v*` tag ruleset limiting who can create release tags,
    so a release cannot be cut on a pre-gate commit. The merge-base guard in
@@ -449,7 +452,7 @@ that tree: what staging proved is exactly what production runs.
 | Step | Workflow | What happens |
 | --- | --- | --- |
 | Push to `dev` | `dev-images.yml` | `promote-images.mjs plan` picks the images the change touches (`select-images.mjs`) plus any the previous tree lacks. Those are built, smoke-tested and scanned, then tagged `tree-<tree>`. Unchanged images get `tree-<tree>` on the previous digest. |
-| Push to `staging` | `pipeline-staging.yml` | `promote staging` finds the dev commit with the same tree, requires every required status check of the dev ruleset to have passed on it, waits up to 45 minutes for its dev images (dispatching Dev Images when none ran), verifies each image's labels name a passing dev ancestor, retags the digests `staging-sha-<commit>` and `staging`, and deploys. It does not mark them verified. `staging-smoke.yml` runs the smoke and the journeys of the deployed commit, and only its final `verify` job, which needs both green, adds `staging-verified-tree-<tree>`. |
+| Push to `staging` | `pipeline-staging.yml` | `promote staging` finds the dev commit with the same tree, requires every required status check of the dev ruleset to have passed on it, waits up to 45 minutes for its dev images (dispatching Dev Images when none ran), verifies each image's labels name a passing dev ancestor, retags the digests `staging-sha-<commit>` and `staging`, and deploys. It does not mark them verified. `staging-smoke.yml` runs the smoke and the journeys of the deployed commit, and only its final `verify` job, which needs both green and no newer staging deploy, adds `staging-journeys-verified-tree-<tree>` (`staging-verified-tree-<tree>` is written only by the transition-release `mark-verified` job). |
 | Publish a release | `pipeline-prod.yml` | `promote production` takes only `staging-journeys-verified-tree-<tree>` (the old `staging-verified-tree-<tree>` too, during the transition release only) digests, tags `production-sha-<commit>` and deploys. `latest` and the release tag move after the production deploy. |
 | Deploy | `deploy.yml` / `core.sh` | The `image_digests` input becomes `DEPLOY_IMAGE_DIGESTS`; `core.sh` refuses any ghcr.io image not in the list. |
 
@@ -485,7 +488,7 @@ a settings change reaches browsers within a minute.
 | No dev commit with this tree | Something was pushed to `staging` or `main` that did not come from `dev` | Merge the change into `dev` first. Do not push around it. |
 | Required checks not green on the dev commit | CI failed or is still running on `dev` | Fix on `dev`, then promote again. Do not re-run blindly. |
 | Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
-| Production: no `staging-journeys-verified-tree` digests | Staging never deployed that tree, or its smoke or journeys were red or aborted on that commit (a deploy mid-run aborts them) | Open the `Staging Smoke` run for that commit. After a flaky or aborted run, re-run it on the same commit (`gh run rerun <run-id> --failed`); when green its `verify` job tags the tree and `promote production` works. A real failure, or a wrong journey, is fixed on `dev` and rides the next cut: there is no override. |
+| Production: no `staging-journeys-verified-tree` digests | Staging never deployed that tree, or its smoke or journeys were red or aborted on that commit (a deploy mid-run aborts them) | Open the `Staging Smoke` run for that commit. After a flaky or aborted run, re-run it on the same commit (`gh run rerun <run-id> --failed`) while staging still serves it, or use the run of the newer commit when one was deployed; when green its `verify` job tags the tree and `promote production` works. A real failure, or a wrong journey, is fixed on `dev` and rides the next cut: there is no override. |
 
 ## Rollback / redeploy
 

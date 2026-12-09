@@ -45,6 +45,7 @@ const NOT_VERIFIED = /Staging has not deployed and accepted tree/u;
 const RETAG_MISMATCH = /resolves to sha256:9+, expected/u;
 const NEVER_PROMOTED = /Staging never promoted commit/u;
 const NEWER_DEPLOY = /newer staging deploy/u;
+const TAG_MOVE = /refusing to move it/u;
 const SHA_REQUIRED = /STAGING_SHA is required/u;
 const RETAG_NOTHING = /resolves to nothing, expected/u;
 
@@ -710,7 +711,7 @@ test("the transition switch is on until the follow-up PR retires it", () => {
 
 test("the cutover list names old-tagged versions that never reached production", () => {
   const versions = [
-    { id: 1, tags: [`${LEGACY_PREFIX}${TREE}`, "staging"] },
+    { id: 1, tags: [`${LEGACY_PREFIX}${TREE}`, "staging-sha-abc"] },
     { id: 2, tags: [`${LEGACY_PREFIX}${PREVIOUS_TREE}`, "production-sha-abc"] },
     { id: 3, tags: [`${VERIFIED_PREFIX}${TREE}`] },
     { id: 4, tags: null },
@@ -731,4 +732,29 @@ test("a staging deploy that started after the tested commit leaves the tree unve
     () => assertNoNewerDeploy({ sha: STAGING, gh: () => "[]" }),
     NEWER_DEPLOY
   );
+});
+
+test("staging never moves an existing staging-sha tag to another digest", () => {
+  const registry = fakeDocker({
+    ...allTagged(`tree-${TREE}`),
+    ...allTagged(`staging-sha-${STAGING}`),
+  });
+  // Same digests (a re-run) are fine; a different digest is refused.
+  const run = (docker) =>
+    promote({
+      target: "staging",
+      sha: STAGING,
+      git: fakeGit(),
+      gh: fakeGh(),
+      docker,
+      owner: "Marcus100",
+      repository: "Marcus100/grenmet",
+      rulesetsAt,
+    });
+  run(registry.docker);
+  const moved = fakeDocker({
+    ...allTagged(`tree-${TREE}`),
+    [`${repos[0].repo}:staging-sha-${STAGING}`]: digest(7),
+  });
+  assert.throws(() => run(moved.docker), TAG_MOVE);
 });

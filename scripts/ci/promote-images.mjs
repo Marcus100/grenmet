@@ -216,6 +216,33 @@ export function plan({ event, git, docker, owner, repository }) {
   };
 }
 
+/**
+ * Transition release only (LEGACY_VERIFIED_TAG): a tree the old pipeline marked
+ * verified right after the deploy. Used only when the whole old set exists.
+ */
+function legacyFallback(current, resolve, tree) {
+  const legacy = resolve(`${LEGACY_PREFIX}${tree}`);
+  if (legacy.absent.length) return current;
+  console.log(
+    `Tree ${tree} has only the legacy staging-verified tag (transition release).`
+  );
+  return legacy;
+}
+
+/**
+ * staging-sha-<commit> is what the release gate reads back, so it never moves
+ * to another digest (CodeRabbit finding on #3104).
+ */
+function refuseMovedStagingTags(digests, sha, docker) {
+  for (const { repo, digest } of digests) {
+    const existing = digestOf(`${repo}:staging-sha-${sha}`, docker);
+    if (existing && existing !== digest)
+      throw new Error(
+        `${repo}:staging-sha-${sha} already points at ${existing}, not ${digest}; refusing to move it`
+      );
+  }
+}
+
 /** staging | production: verified digests for this commit's tree, retagged. */
 export function promote({
   target,
@@ -257,17 +284,12 @@ export function promote({
     return { found, absent };
   };
   let { found: digests, absent: missing } = resolve();
-  if (missing.length && target === "production" && legacyTag) {
-    // Transition release only (see LEGACY_VERIFIED_TAG): a tree the old
-    // pipeline marked verified right after the deploy.
-    const legacy = resolve(`${LEGACY_PREFIX}${tree}`);
-    if (!legacy.absent.length) {
-      console.log(
-        `Tree ${tree} has only the legacy staging-verified tag (transition release).`
-      );
-      ({ found: digests, absent: missing } = legacy);
-    }
-  }
+  if (target === "production" && legacyTag && missing.length)
+    ({ found: digests, absent: missing } = legacyFallback(
+      { found: digests, absent: missing },
+      resolve,
+      tree
+    ));
   if (missing.length && target === "staging") {
     // The dev build for this commit never ran or was dropped: start it, wait.
     const running = gh([
@@ -318,6 +340,7 @@ export function promote({
       { git, gh, repository, checks, source, passed },
       docker
     );
+  if (target === "staging") refuseMovedStagingTags(digests, sha, docker);
   for (const { repo, digest } of digests) retag(repo, digest, tags, docker);
   return { tree, source, digests };
 }
@@ -380,7 +403,7 @@ export function assertNoNewerDeploy({ sha, gh }) {
 /**
  * Owner cutover, read-only: the package versions that carry an old
  * `staging-verified-tree-*` tag but never reached production (no
- * `production-sha-*` tag on the same digest). `versions` is
+ * `production-sha-*`, `staging` or `staging-journeys-verified-tree-*` tag on the same digest). `versions` is
  * [{ id, tags: [string] }]. After the first release that contains the gate,
  * the owner deletes these tags so a tree verified only "by deploy" cannot be
  * promoted by an older release commit that still accepts the old tag.
@@ -391,7 +414,14 @@ export function legacyUnreleased(versions) {
     .filter(
       ({ tags }) =>
         tags.some((tag) => tag.startsWith(LEGACY_PREFIX)) &&
-        !tags.some((tag) => tag.startsWith("production-sha-"))
+        // Never a digest that is current: released, the live staging one, or
+        // verified by the journeys (retiring old tags must not touch those).
+        !tags.some(
+          (tag) =>
+            tag.startsWith("production-sha-") ||
+            tag === "staging" ||
+            tag.startsWith(VERIFIED_PREFIX)
+        )
     )
     .map(({ id, tags }) => ({
       id,
