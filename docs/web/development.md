@@ -180,6 +180,35 @@ pnpm --filter @barrelsgd/web-bookings run test:e2e  # starts `pnpm dev` itself
 does; run `pnpm exec turbo run build --filter=@barrelsgd/web-bookings` first. On a
 machine with little memory, build and run one app at a time.
 
+### The shared Playwright kit
+
+`tests/kit` (no package of its own; apps import it by relative path, as
+`tests/staging` does) is how every journey signs in, gets data and reads
+authenticator codes (the end-to-end testing strategy (#1259)). Its pieces:
+
+- **API sign-in, once.** A `setup` Playwright project calls `defineSignInSetup`
+  (see `apps/web/auth/e2e/auth.setup.ts`): it signs in through
+  `POST /auth/sessions` and saves the session cookie as storage state in
+  `playwright/.auth/` (gitignored). A project that needs a session lists
+  `dependencies: ["setup"]` and its specs import `test` from the kit, which opens
+  the page already signed in. No journey signs in through the page except the
+  dedicated sign-in and two-step specs.
+- **One account per worker.** `accountPool(env)` reads `E2E_ACCOUNTS` (a JSON array
+  of `{ email, password, totpSecret? }`), else the `STAGING_E2E_*` variables, else
+  the seeded first superuser (only while `E2E_API_URL` is loopback; otherwise it throws). Worker `parallelIndex` gets entry `parallelIndex`; a
+  config sets `workers: accountPool(process.env).length`, and a worker without an
+  account fails with a clear message instead of sharing one.
+- **Authenticator codes.** `claimTotp` (moved from `tests/staging/staging.ts`)
+  claims a 30-second step with a lock file, so no code is presented twice across
+  workers. `two-step.spec.ts` is the one real two-step sign-in; it skips until an
+  account in the pool has a `totpSecret`.
+- **Unique data.** The `data` fixture (`createDataFactory`) makes names, emails and
+  slugs that carry a run id, so reruns never collide.
+
+The kit's pure helpers are unit-tested by `scripts/guardrails/e2e-kit.test.mjs`
+(`pnpm test:guardrails`). Not in the kit yet: a mailbox fixture (it waits for the
+CI mail catcher, #3066).
+
 ## Pinned lint and client-generator versions
 
 The versions live in the `catalog:` block of `pnpm-workspace.yaml`; read them there
