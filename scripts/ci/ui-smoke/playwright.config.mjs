@@ -19,7 +19,10 @@ export default defineConfig({
   reporter: [["list"]],
   timeout: 90_000,
   workers: 1,
-  use: { baseURL },
+  // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests").
+  retries: process.env.CI ? 2 : 0,
+  grepInvert: process.env.CI ? /@quarantine/u : undefined,
+  use: { baseURL, trace: process.env.CI ? "on-first-retry" : "off" },
   webServer: remote ? undefined : smokeServers(app),
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

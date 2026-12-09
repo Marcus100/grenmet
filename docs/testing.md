@@ -359,15 +359,24 @@ failures. A test that fails every time is a bug, not a flaky test: fix it.
   records a trace on the first retry (`retries: 2`, `trace: "on-first-retry"`).
   Locally there are no retries. A test the report marks **flaky** (passed only
   after a retry) is not green: file an issue for it, as above.
+- **Flaky report.** `node scripts/testing/flaky-report.mjs <report.json>`
+  reads a Playwright JSON report (`--reporter=json`) and lists the tests that
+  passed only after a retry, one `file > title [project]` line each (exit 0;
+  `--fail` exits 1 when there are any). File one `flaky` issue per test. A CI
+  step that does this automatically is tracked separately.
 - **Quarantine tag.** Tag the test `{ tag: "@quarantine-issue-<number>-until-<YYYY-MM-DD>" }`
   (alongside its `@journey-` tag). The date is at most 14 days from the day you
-  add it. CI skips `@quarantine` tests (`grepInvert` in each config); run them
-  locally by hand to fix them.
+  add it. A bare `@quarantine` is malformed. Unlike the pytest quarantine above
+  (the test still runs and is reported, only its failure is tolerated), a
+  quarantined browser test does **not run in CI at all** (`grepInvert` in each
+  config), so its signal is lost until it is fixed; run it by hand to fix it.
 - **Expiry.** `check-browser-tests.mjs` fails a malformed tag, one without an
   issue number, one dated more than 14 days ahead, and any tag whose date has
-  passed. Fix the test and remove the tag, or delete the test, before the date.
-  The guard cannot be baselined to hide an expired tag (the baseline may only
-  shrink).
+  passed. This guard is the backstop that stops a skipped test from being
+  forgotten: fix the test and remove the tag, or delete the test, before the
+  date. The guard cannot be baselined to hide an expired tag (the baseline may
+  only shrink). Dates compare in UTC, so in Grenada (UTC-4) a tag expires at
+  8 pm local time on the evening before its date.
 - **Required check.** The browser journeys become a required pull request
   check after 2 consecutive green weeks on `dev` (no failed run that was not a
   real regression, no test flaky in the report). The owner adds the check to the

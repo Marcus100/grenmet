@@ -100,7 +100,7 @@ export const RULES = {
     hint: "use getByRole, getByLabel or getByText; getByTestId only for a stated data-testid contract",
   },
   quarantine: {
-    hint: "quarantine tag as @quarantine-issue-<number>-until-<YYYY-MM-DD>, at most 14 days ahead; expired ones must be fixed or deleted",
+    hint: "quarantine tag as @quarantine-issue-<number>-until-<YYYY-MM-DD>, at most 14 days ahead (a bare @quarantine is malformed); expired ones must be fixed or deleted",
   },
   "journey-tag": {
     hint: 'tag the file with its journey, for example test.describe("...", { tag: "@journey-sign-in" }, ...)',

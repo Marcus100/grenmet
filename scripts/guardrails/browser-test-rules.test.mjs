@@ -263,7 +263,10 @@ test("a quarantine tag in a comment is ignored", () => {
 });
 
 test("every Playwright config retries twice in CI, keeps first-retry traces and skips quarantined tests", () => {
-  const configs = ["tests/staging/playwright.config.ts"];
+  const configs = [
+    "tests/staging/playwright.config.ts",
+    "scripts/ci/ui-smoke/playwright.config.mjs",
+  ];
   for (const group of ["web", "pwa"]) {
     for (const app of readdirSync(join(REPO, "apps", group))) {
       const file = `apps/${group}/${app}/playwright.config.ts`;
