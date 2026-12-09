@@ -531,10 +531,16 @@ The free plan also caps request bodies at 100 MB.
 
 The origin already cuts every request shorter than either: Traefik's `websecure`
 entrypoint allows 60 seconds to read a request and 120 seconds to write the whole
-response (`docker-compose.deploy.yml`), and server-side calls from the web hosts
-give up after at most 30 seconds (`AbortSignal.timeout`). The longest outbound
-call inside an API request waits 15 seconds (Google sign-in, CAP area lookups).
-There are no WebSockets and no server-sent event streams in the codebase.
+response (`docker-compose.deploy.yml`). Most server-side calls from the web hosts
+give up after at most 30 seconds (`AbortSignal.timeout`), but the catch-all
+`/api/[...path]` proxies of the account and gaa-admin apps set no timeout of
+their own and wait for Traefik. Outbound calls inside an API request use a
+15-second limit per read, not in total: a server that sends a byte at a time can
+take longer. CAP imports from a URL and the bookings calendar refresh have a
+total deadline (30 seconds with the host lookup, and 20 seconds), and object
+storage calls stop after 5 seconds to connect, 20 seconds without data and 3
+attempts in all; a slow but steady transfer is not cut (#3045). There are no
+WebSockets and no server-sent event streams in the codebase.
 
 | Kind | Where | Expected time | How it is handled |
 | --- | --- | --- | --- |
@@ -542,9 +548,9 @@ There are no WebSockets and no server-sent event streams in the codebase.
 | CSV exports | `GET /events/manage/{id}/settlement.csv`, `GET /payments/admin/reconciliation.csv` | under a few seconds | Filtered and paged in SQL; staff only, never cached (staff host or `/api/` path rules). |
 | Imports and bulk writes | HR roster `import-csv`, `import-grid`, `assignments/bulk`; baseline staff balances import; CAP alert import | seconds | Small files, synchronous. |
 | Uploads | HR documents (25 MiB limit; Traefik body limit 30 MiB), CMS media | depends on the visitor's link | Cloudflare receives the whole body first, then sends it to the droplet quickly, which helps against Traefik's 60-second read limit. Event images go straight to object storage (presigned upload), not through Cloudflare. |
-| File and image streams | `GET /storage/assets/{id}`, wxwatch archive assets | first byte quickly | Streamed; the timeout counts time without data, not the total. |
+| File and image streams | `GET /storage/assets/{id}`, wxwatch archive assets, the Events scans export | first byte quickly | The API streams them, but on `api.<domain>` the `edge-api` chain's buffering middleware holds the whole response before sending it, so a long export (the scans export may run up to 600 s) sends nothing until it ends. Only very large events are at risk; the fix (a router without buffering for that path, or building the file in the worker) is tracked in #3045. |
 | Publishing and sending | CAP publish, eRegister publish (WIS2, email), notifications | under a second in the request | Side effects are queued to the worker, not done in the request. |
-| Next.js pages | every web host | seconds | Streamed; server-side API calls time out at 5-30 seconds. |
+| Next.js pages | every web host | seconds | Streamed; server-side API calls time out at 5-30 seconds, except the account and gaa-admin `/api/[...path]` proxies, which have no timeout of their own. |
 | Machine clients | weather collectors (`POST /wxwatch/ingest`), Stripe and Resend webhooks, uptime probes, deploy smoke test | seconds | Not user-facing. Keep Bot Fight Mode off and exempt their paths from Browser Integrity Check (zone settings, step 4) so they are not challenged. |
 
 None is user-facing and long-running. Long work belongs in the worker.
