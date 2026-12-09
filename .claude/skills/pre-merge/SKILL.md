@@ -6,7 +6,7 @@ allowed-tools: Bash(pnpm *), Bash(turbo run *), Bash(gh *), Bash(git *), Bash(uv
 
 ## Pre-Merge Check
 
-Run the checks one heavy command at a time (on the shared machine they go through `~/.local/bin/heavy`; the hooks enforce it). **First pass is analysis only — list findings and show exact fix commands.**
+Run the checks within the `heavy` wrapper's `HEAVY_SLOTS` limit (on the shared machine they go through `~/.local/bin/heavy`; the hooks enforce it). **First pass is analysis only — list findings and show exact fix commands.**
 
 **1. Types**
 Run `pnpm type-check`. Report all errors grouped by package.
