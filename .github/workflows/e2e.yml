@@ -182,6 +182,13 @@ jobs:
         working-directory: apps/api/fastapi
         run: uv sync --frozen --package fast-back
 
+      - name: Make this run's single sign-on secret
+        # Random per run, shared by the API and the account app under test.
+        run: |
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::$secret"
+          echo "ACCOUNT_SSO_CLIENT_SECRET=$secret" >> "$GITHUB_ENV"
+
       - name: Migrate and seed the database
         # The API container's own prestart script (migrations, sign-in
         # catalogue, first superuser), then the Babydoll bookings seed.
@@ -211,7 +218,7 @@ jobs:
           exit 1
 
       - name: Setup Node.js with pnpm
-        # The build outputs of five apps would crowd the other jobs' entries out
+        # The build outputs of six apps would crowd the other jobs' entries out
         # of the Actions cache, so Turborepo's task cache is not kept here.
         uses: ./.github/actions/setup-node
         with:
@@ -220,6 +227,7 @@ jobs:
       - name: Build the web apps under test
         run: >-
           pnpm exec turbo run build --concurrency=2
+          --filter=@barrelsgd/web-account
           --filter=@barrelsgd/web-auth
           --filter=@barrelsgd/web-bookings
           --filter=@barrelsgd/web-cap

@@ -103,7 +103,7 @@ async def test_a_request_queues_a_job_and_hands_back_no_link_yet(
     assert polled.json()["status"] == "queued"
 
 
-async def test_the_built_file_matches_the_streaming_export_byte_for_byte(
+async def test_the_built_file_is_the_streaming_export_without_its_end_line(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     world: dict[str, Any],
@@ -122,7 +122,11 @@ async def test_the_built_file_matches_the_streaming_export_byte_for_byte(
     assert ready["status"] == "ready"
     assert ready["row_count"] == 8
     key = scan_exports.object_key(world["org_a"].id, uuid.UUID(queued["id"]))
-    assert store.objects[key] == streamed.content == GOLDEN.encode()
+    trailer = analytics_module.end_marker(8)
+    assert streamed.content == GOLDEN.encode()
+    assert streamed.text.endswith(trailer)
+    assert store.objects[key] == GOLDEN.removesuffix(trailer).encode()
+    assert analytics_module.END_MARKER_PREFIX.encode() not in store.objects[key]
     assert key in ready["download_url"]
     assert key.startswith(f"ticketing/scan-exports/{world['org_a'].id}/")
     query = parse_qs(urlparse(ready["download_url"]).query)

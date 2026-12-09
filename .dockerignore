@@ -5,6 +5,7 @@
 
 # Dev tooling
 .vscode/
+.zed/
 .idea/
 *.swp
 *.swo
