@@ -7,7 +7,7 @@
 #
 # `prepare` runs the same prestart script the API container runs (migrations,
 # the sign-in catalogue, the first superuser) and then the Babydoll bookings
-# seed, so the journeys use the repository's own seed data and nothing else.
+# seed (and the eRegister register database, scripts/e2e_wis2.py), so the journeys use the repository's own seed data and nothing else.
 # Values already in the environment win. The defaults are placeholders for a
 # local database, never real credentials, and this script writes no env file.
 set -euo pipefail
@@ -27,6 +27,12 @@ set -euo pipefail
 : "${SMTP_HOST:=smtp.example.invalid}"
 # The manage link in the seeded profile points at the bookings app under test.
 : "${BOOKINGS_APP_URL:=http://localhost:3015}"
+# The eRegister journey (apps/web/gaa-admin/e2e): the separate register database
+# on the same local server, and a drop directory as the stand-in for the wis2box
+# incoming data. Nothing is ever published to a real wis2box or MQTT broker.
+: "${EREGISTER_DATABASE_URL:=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_SERVER}:${POSTGRES_PORT}/eregister}"
+: "${WIS2BOX_INCOMING_DIR:=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/barrels-e2e-wis2-incoming}"
+export EREGISTER_DATABASE_URL WIS2BOX_INCOMING_DIR
 export PROJECT_NAME ENVIRONMENT SECRET_KEY FIRST_SUPERUSER FIRST_SUPERUSER_PASSWORD \
   POSTGRES_SERVER POSTGRES_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
   REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST BOOKINGS_APP_URL
@@ -50,14 +56,24 @@ run=(uv run --frozen --package fast-back)
 
 case "${1:-}" in
   prepare)
+    # The register database must exist before prestart migrates it.
+    "${run[@]}" python scripts/e2e_wis2.py create-database
     "${run[@]}" bash scripts/prestart.sh
     "${run[@]}" python -m src.bookings.seed
+    ;;
+  reset-wis2)
+    # Empties the register's observations and the send log (the eRegister journey).
+    exec "${run[@]}" python scripts/e2e_wis2.py reset
+    ;;
+  drain-wis2)
+    # Runs the worker's WIS2 transfer once; prints the count, then the drop directory.
+    exec "${run[@]}" python scripts/e2e_wis2.py drain
     ;;
   serve)
     exec "${run[@]}" uvicorn src.main:app --host 127.0.0.1 --port "${E2E_API_PORT:-8000}"
     ;;
   *)
-    echo "usage: scripts/verification/e2e-api.sh prepare|serve" >&2
+    echo "usage: scripts/verification/e2e-api.sh prepare|serve|reset-wis2|drain-wis2" >&2
     exit 2
     ;;
 esac
