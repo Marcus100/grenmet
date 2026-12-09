@@ -224,6 +224,10 @@ overrides:
   # ws < 8.23.0 is affected (Dependabot #284). socket.io-adapter pins 8.21.3
   # exactly. Remove once it depends on ws >= 8.23.0.
   "socket.io-adapter@2.5.8>ws": "8.23.1"
+  # ws < 8.23.0 is affected (GHSA-37g9-w4hg-h9qr). miniflare, pulled in by
+  # wrangler for the Events Workers deploy, pins 8.21.0 exactly. Remove once
+  # it depends on ws >= 8.23.0.
+  "miniflare@5.20261123.1-beta>ws": "8.23.1"
   # glob <= 14.0.5 is affected (Dependabot #278, #279, #287); 14.0.6 is the
   # first fixed release. workbox-build pins 11.1.0 exactly and only uses the
   # `glob` function. Remove once it moves on.
