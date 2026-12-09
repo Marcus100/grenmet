@@ -257,6 +257,11 @@ async def get_alert(
     )
 
 
+# The whole fetch of a CAP document, not each read: a server sending a byte at a
+# time could otherwise hold an import until the proxy cuts it at 120 s (#3045).
+FETCH_DEADLINE_SECONDS = 30.0
+
+
 async def _fetch_document(
     url: str,
     *,
@@ -280,6 +285,7 @@ async def _fetch_document(
             max_bytes=MAX_IMPORT_BYTES,
             headers=headers,
             allow_http=allow_http,
+            total_timeout=FETCH_DEADLINE_SECONDS,
         )
         return fetched.status, fetched.headers, fetched.body
     finally:

@@ -25,6 +25,15 @@ logger = logging.getLogger(__name__)
 _STORAGE_ERRORS = (BotoCoreError, ClientError)
 
 
+# Object storage calls run inline in requests that sit behind Cloudflare's 100 s
+# limit (#3045). botocore's defaults (60 s connect, 60 s read, several attempts)
+# could hold a request for minutes; these keep the worst case near 75 s.
+STORAGE_CONNECT_TIMEOUT_SECONDS = 5
+STORAGE_READ_TIMEOUT_SECONDS = 20
+# Attempts in all, the first included.
+STORAGE_MAX_ATTEMPTS = 3
+
+
 class StorageNotConfiguredError(RuntimeError):
     """Raised when a storage operation is attempted without full configuration."""
 
@@ -60,7 +69,15 @@ class StorageService:
                 region_name=self._config.STORAGE_REGION,
                 aws_access_key_id=self._config.STORAGE_ACCESS_KEY_ID,
                 aws_secret_access_key=self._config.STORAGE_SECRET_ACCESS_KEY,
-                config=BotoConfig(signature_version="s3v4"),
+                config=BotoConfig(
+                    signature_version="s3v4",
+                    connect_timeout=STORAGE_CONNECT_TIMEOUT_SECONDS,
+                    read_timeout=STORAGE_READ_TIMEOUT_SECONDS,
+                    retries={
+                        "total_max_attempts": STORAGE_MAX_ATTEMPTS,
+                        "mode": "standard",
+                    },
+                ),
             )
         return self._client
 

@@ -4,6 +4,7 @@ Network-free: a fake httpx transport records every request, so the test sees the
 address the connection would go to, and the URL the request would send.
 """
 
+import asyncio
 from typing import Any
 
 import httpx
@@ -192,3 +193,43 @@ async def test_feed_and_import_clients_ignore_proxy_environment(
         )
 
     assert seen == [{"trust_env": False}]
+
+
+class TrickleTransport(httpx.AsyncBaseTransport):
+    """Sends one byte at a time with a pause between, never finishing quickly."""
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        async def trickle():
+            for _ in range(100):
+                yield b"<"
+                await asyncio.sleep(0.05)
+
+        return httpx.Response(200, content=trickle(), request=request)
+
+
+async def test_a_url_import_stops_at_its_total_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each read arrives in time, but the whole fetch is cut at the deadline (#3045)."""
+    from src.cap import service as cap_service
+
+    async def pinned_address(_host: str) -> str:
+        return "203.0.113.10"
+
+    monkeypatch.setattr(cap_service, "ensure_public_host", pinned_address)
+    monkeypatch.setattr(cap_service, "FETCH_DEADLINE_SECONDS", 0.2)
+    started = asyncio.get_running_loop().time()
+
+    async with httpx.AsyncClient(transport=TrickleTransport()) as client:
+        with pytest.raises(CapImportError, match="deadline"):
+            await cap_service._fetch_document(
+                "https://feeds.example.com/cap.xml", http_client=client
+            )
+
+    assert asyncio.get_running_loop().time() - started < 2
+
+
+def test_url_imports_have_a_total_deadline_under_the_proxy_limit() -> None:
+    from src.cap import service as cap_service
+
+    assert 0 < cap_service.FETCH_DEADLINE_SECONDS <= 60

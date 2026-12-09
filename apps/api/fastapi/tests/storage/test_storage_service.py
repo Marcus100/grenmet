@@ -78,3 +78,18 @@ def test_public_url_falls_back_to_endpoint() -> None:
     assert service.public_url("k.txt") == (
         "https://nyc3.digitaloceanspaces.com/test-space/k.txt"
     )
+
+
+def test_the_client_bounds_each_call_well_under_the_proxy_limit() -> None:
+    """botocore's defaults (60 s connect and read, more attempts) could hold an
+    inline request past Cloudflare's 100 s limit (#3045)."""
+    config = _configured().client.meta.config
+    assert config.connect_timeout == 5
+    assert config.read_timeout == 20
+    assert config.retries["mode"] == "standard"
+    # botocore's "max_attempts" counts retries only; the total includes the first try.
+    assert config.retries["total_max_attempts"] == 3
+    worst_case = (config.connect_timeout + config.read_timeout) * config.retries[
+        "total_max_attempts"
+    ]
+    assert worst_case < 100
