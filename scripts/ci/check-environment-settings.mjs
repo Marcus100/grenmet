@@ -19,6 +19,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 export const KINDS = ["secrets", "variables"];
 const NAME = /^[A-Z][A-Z0-9_]*$/u;
@@ -230,7 +231,7 @@ export function run(
     );
   }
   const repository =
-    values.repo ?? env.GITHUB_REPOSITORY ?? "Marcus100/grenmet";
+    values.repo ?? env.GITHUB_REPOSITORY ?? GRENMET_REPO;
   if (!REPOSITORY.test(repository)) {
     throw new Error(`Invalid repository: ${repository}`);
   }

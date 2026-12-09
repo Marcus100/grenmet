@@ -138,7 +138,7 @@ test("the options come from the Playwright config, credential included only as b
 
 test("the journeys job checks out the deployed commit and passes it on", () => {
   const journeys = smoke.slice(smoke.indexOf("\n  journeys:"));
-  const job = journeys.slice(0, journeys.indexOf("\n  deploy-failed:"));
+  const job = journeys.slice(0, journeys.indexOf("\n  verify:"));
   assert.match(job, CHECKOUT_REF);
   assert.match(job, PASSES_SHA);
   assert.doesNotMatch(job, PACKAGES_WRITE);
