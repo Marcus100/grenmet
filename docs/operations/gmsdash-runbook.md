@@ -1,0 +1,46 @@
+# GMS Dashboard runbook
+
+**Status:** Active guide  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-09
+
+For `apps/web/gmsdash`, the GMS Dashboard: point meteograms from raw ECMWF IFS, ECMWF AIFS and
+NOAA GFS model runs for entitled organisations. Code context: `apps/web/gmsdash/AGENTS.md`;
+backend: `apps/api/fastapi/src/models_guidance/AGENTS.md`.
+
+## What it is
+
+`@barrelsgd/web-gmsdash`, server-rendered pages (`/`, `/meteogram`, `/access`). Every page
+says it is raw model guidance and not an official GMS forecast. Data comes from FastAPI
+`/models/*`; access is the organisation's `gmsdash` entitlement, which GMS staff approve.
+
+## Where it runs
+
+DigitalOcean stack: production `gmsdash.barrels.gd`, staging `gmsdash.staging.barrels.gd`,
+local port 3013. Service `web-gmsdash`. Model downloads run in the worker, which fetches
+only when `MODELS_GUIDANCE_ENABLED=true` on the worker.
+
+## Health check
+
+| Check | Answer |
+| --- | --- |
+| `GET https://gmsdash.barrels.gd/api/health` | `{"service":"web-gmsdash","status":"ok"}` |
+| Open `/` signed out | The explainer page (public) |
+| `GET https://api.barrels.gd/api/v1/utils/ready/` | `{"status":"ready"}` |
+
+## Common failures
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `/auth/callback` answers 503, nobody can sign in | `GMSDASH_SSO_CLIENT_SECRET` empty or not equal to the API's | Set the same value on both ([env](../env.md)); empty keeps sign-in off by design |
+| "Sign-in did not finish" on the page | A failed hand-off (`?sign_in=expired`); the page stays put to avoid a redirect loop | Try again from `/signin`; check the secret and `GMSDASH_APP_URL` |
+| Signed in but no data, "no access" notice | The organisation has no approved `gmsdash` entitlement | Owner or admin requests it on `/access`; GMS staff approve (`gmsdash.access.review`) |
+| Meteogram is empty or old | The worker fetch is off or failing | Check `MODELS_GUIDANCE_ENABLED` and the worker logs |
+
+## Roll back
+
+Application rollback is a redeploy of the previous release's images, by digest, through
+the **Deploy** workflow; follow [release runbook, rollback and redeploy](release-runbook.md#rollback--redeploy).
+It never undoes database migrations (see the same section). Tell the owner before and after:
+production deploys need the owner's go. For an incident, start with the
+[incident runbook](incident-runbook.md).
