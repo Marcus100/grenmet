@@ -183,13 +183,17 @@ pnpm --filter @barrelsgd/web-bookings run test:e2e  # starts `pnpm dev` itself
 ```
 
 The eRegister journey needs two more things from the stack, both set up by
-`e2e-api.sh` itself: the separate register database (`eregister` on the same
+`e2e-api.sh` itself: the separate register database (`barrels_e2e_eregister` on the same
 local server, created and migrated by `prepare`) and `WIS2BOX_INCOMING_DIR`, a
 drop directory that stands in for wis2box. There is no worker or broker in the
 stack, so the journey runs the worker's transfer once (`e2e-api.sh drain-wis2`,
 `apps/api/fastapi/scripts/e2e_wis2.py`) and reads the file from the drop; nothing
 is published to a real wis2box or MQTT broker. `reset-wis2` empties the register
-and the send log so a retry starts clean. Run it with `--project=signed-in`, and
+and the send log so a retry starts clean. These commands refuse any database that
+is not the journeys' own: the application database must be named `grenmet_e2e`
+(`app` only in CI), never the `app` and `eregister` that `pnpm start` creates, and
+the drop must be a real directory you own. Export the same `POSTGRES_*` values in
+the terminal that runs Playwright as in the one that runs the API. Run it with `--project=signed-in`, and
 set `E2E_API_URL` (and `AUTH_API_URL`) when the API is not on :8000.
 
 `E2E_WEB_SERVER=start` makes Playwright serve the production build instead, as CI

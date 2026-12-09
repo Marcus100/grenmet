@@ -18,6 +18,8 @@ Run from apps/api/fastapi (the journey and e2e-api.sh do):
 """
 
 import asyncio
+import os
+import stat
 import sys
 from pathlib import Path
 
@@ -33,13 +35,19 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 JOURNEY_MARKER = "(browser journeys)"
 DROP_NAME = "barrels-e2e-wis2-incoming"
-REGISTER_DATABASE = "eregister"
+# Neither name is what `pnpm start` creates (a database named eregister and one
+# named app on 127.0.0.1:5432), so a developer's own databases are never matched.
+REGISTER_DATABASE = "barrels_e2e_eregister"
+APP_DATABASE = "grenmet_e2e"
+CI_APP_DATABASE = "app"  # the browser-journeys workflow's own Postgres service
 
 
 def check_throwaway(
     *,
     environment: str,
     postgres_server: str,
+    postgres_db: str,
+    ci: bool,
     project_name: str,
     register_url: str,
     incoming_dir: str | None,
@@ -56,6 +64,11 @@ def check_throwaway(
         raise SystemExit("e2e_wis2.py only runs on the browser-journeys stack")
     if postgres_server not in LOCAL_HOSTS:
         raise SystemExit("e2e_wis2.py only runs against a database on this machine")
+    if postgres_db != APP_DATABASE and not (ci and postgres_db == CI_APP_DATABASE):
+        raise SystemExit(
+            f"e2e_wis2.py only touches an application database named {APP_DATABASE}"
+            f" (or {CI_APP_DATABASE} in CI), not {postgres_db!r}"
+        )
     url = make_url(register_url)
     if url.host not in LOCAL_HOSTS or url.database != REGISTER_DATABASE:
         raise SystemExit(
@@ -65,16 +78,29 @@ def check_throwaway(
         raise SystemExit(f"e2e_wis2.py needs WIS2BOX_INCOMING_DIR named {DROP_NAME}")
 
 
+def check_drop_directory(path: str) -> None:
+    """Refuse a drop another user could have planted in a shared temp directory."""
+    try:
+        found = Path(path).lstat()
+    except FileNotFoundError:
+        return
+    if not stat.S_ISDIR(found.st_mode) or found.st_uid != os.getuid():
+        raise SystemExit(f"{path} is not a directory owned by this user")
+
+
 def _refuse_unless_local() -> None:
     check_throwaway(
         environment=settings.ENVIRONMENT,
         postgres_server=settings.POSTGRES_SERVER,
+        postgres_db=settings.POSTGRES_DB,
+        ci=bool(os.environ.get("CI")),
         project_name=settings.PROJECT_NAME,
         register_url=eregister_settings.DATABASE_URL or "",
         incoming_dir=wis2box_settings.WIS2BOX_INCOMING_DIR
         if wis2box_settings.sink == "dir"
         else None,
     )
+    check_drop_directory(wis2box_settings.WIS2BOX_INCOMING_DIR or "")
 
 
 def create_database() -> None:

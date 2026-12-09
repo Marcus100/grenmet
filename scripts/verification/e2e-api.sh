@@ -32,7 +32,7 @@ set -euo pipefail
 # incoming data. Nothing is ever published to a real wis2box or MQTT broker.
 # The journey resets the register and drains into the drop, so both are fixed to
 # the throwaway ones: an inherited value that differs is refused, never used.
-register_default="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_SERVER}:${POSTGRES_PORT}/eregister"
+register_default="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_SERVER}:${POSTGRES_PORT}/barrels_e2e_eregister"
 drop_default="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/barrels-e2e-wis2-incoming"
 if [[ "${PROJECT_NAME}" != *"(browser journeys)"* ]]; then
   echo "e2e-api.sh: refusing PROJECT_NAME='$PROJECT_NAME'; it must name the browser journeys." >&2
@@ -46,9 +46,17 @@ for pair in "EREGISTER_DATABASE_URL:$register_default" "WIS2BOX_INCOMING_DIR:$dr
     exit 2
   fi
 done
+# `pnpm start` creates databases named app and eregister on :5432 for a developer;
+# the journeys touch only their own names. `app` is allowed in CI, where the
+# workflow's Postgres service is the throwaway one.
+if [[ "${POSTGRES_DB}" != grenmet_e2e && ! ( "${CI:-}" != "" && "${POSTGRES_DB}" == app ) ]]; then
+  echo "e2e-api.sh: refusing POSTGRES_DB='$POSTGRES_DB'; use a database named grenmet_e2e (docs/web/development.md)." >&2
+  exit 2
+fi
 EREGISTER_DATABASE_URL="$register_default"
 WIS2BOX_INCOMING_DIR="$drop_default"
-export EREGISTER_DATABASE_URL WIS2BOX_INCOMING_DIR
+EREGISTER_DB_NAME=barrels_e2e_eregister
+export EREGISTER_DATABASE_URL WIS2BOX_INCOMING_DIR EREGISTER_DB_NAME
 export PROJECT_NAME ENVIRONMENT SECRET_KEY FIRST_SUPERUSER FIRST_SUPERUSER_PASSWORD \
   POSTGRES_SERVER POSTGRES_PORT POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
   REDIS_URL EMAILS_FROM_EMAIL SMTP_HOST BOOKINGS_APP_URL

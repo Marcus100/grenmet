@@ -28,8 +28,23 @@ const HOUR_MS = 3_600_000;
 const FILE_NAME =
   /^wmo_data_0-20000-0-78958_(\d{4})(\d{2})(\d{2})T(\d{2})00\.csv$/u;
 
+/**
+ * The environment of the stack script: ours, minus anything that names a
+ * register database, wis2box drop or broker, so the script's own throwaway
+ * values apply (it refuses a database that is not the journeys' own).
+ */
+function stackEnvironment(): NodeJS.ProcessEnv {
+  const kept = Object.entries(processEnv).filter(
+    ([name]) => !(name.startsWith("EREGISTER_") || name.startsWith("WIS2BOX_"))
+  );
+  return { ...Object.fromEntries(kept), ENVIRONMENT: "local" };
+}
+
 function stack(command: "reset-wis2" | "drain-wis2"): string[] {
-  return execFileSync("bash", [STACK_SCRIPT, command], { encoding: "utf8" })
+  return execFileSync("bash", [STACK_SCRIPT, command], {
+    encoding: "utf8",
+    env: stackEnvironment(),
+  })
     .trim()
     .split("\n");
 }
