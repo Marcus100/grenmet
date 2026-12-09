@@ -13,14 +13,19 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 ## Parallel agents and worktrees
 
 - One task, one worktree and branch, created from `origin/dev`:
-  `git worktree add -b <branch> ~/worktrees/grenmet/<task> origin/dev`
-  (Codex: its worktree mode). `claude --worktree <topic>` branches from the
+  `pnpm new:worktree <task> [--branch <name>] [--install] [--api]` (run from
+  the main checkout). It fetches, adds `~/worktrees/grenmet/<task>`, restores
+  the `.agents/skills` symlink and installs the Husky wrappers (a plain
+  `git worktree add` has no `.husky/_`, so commit-msg never runs); `--install`
+  adds `pnpm install --frozen-lockfile` and the api-client build, `--api` adds
+  `uv sync`, both through `heavy`; `--dry-run` prints the steps (Codex: its
+  worktree mode). `claude --worktree <topic>` branches from the
   current HEAD (`worktree.baseRef` is `head`), so use it only from a checkout
   whose HEAD is the freshly fetched `origin/dev`, never from another task's
   worktree. The main checkout
   (`~/grenmet`) tracks `dev` and runs the local stack; build in a worktree.
   Dev servers stay on the host in the main checkout.
-- A new worktree needs `pnpm install --frozen-lockfile`; API work also needs
+- A new worktree needs `pnpm install --frozen-lockfile` (`--install` does it); API work also needs
   `uv sync --frozen --package fast-back --package gms-ingest`, web type-checks
   `pnpm turbo run build --filter=@barrelsgd/api-client`. Installs share pnpm's
   user store (no `storeDir`); never edit files under `node_modules` (use `pnpm
