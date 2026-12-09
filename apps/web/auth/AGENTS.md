@@ -17,8 +17,8 @@ This IS the auth app — it does not delegate to itself. It integrates directly 
 src/app/
   page.tsx                        ← "Sign in or create an account": email, Continue, Google; `?method=password` (or a reauth step) shows the password form. A signed-in visitor with no `returnTo` is sent to the account home (ADR-0057, #2272); with a `returnTo` they go there
   signup/page.tsx                 ← redirects to `/`, keeping `app` and `returnTo`
-  forgot-password/page.tsx        ← keeps a validated `returnTo` in the `auth_reset_return` cookie (`lib/reset-return.ts`), because the emailed link carries none
-  reset-password/page.tsx         ← one new-password field with show/hide; `POST /auth/password/reset/sign-in` saves it and signs the person in (asks for the authenticator code first if two-step is on), then returns to the remembered address or the account home (#3085)
+  forgot-password/page.tsx        ← keeps `returnTo` in a cookie (`lib/reset-return.ts`)
+  reset-password/page.tsx         ← one password field; signs in after reset (#3085)
   code/page.tsx                   ← sign in with an emailed one-time code (account session)
   superuser-invite/page.tsx       ← accept a Barrels superuser invitation: token read from the #fragment in the browser, POST body only, no-referrer (ADR-0059)
   continue/page.tsx               ← single sign-on into another app (ADR-0017): hand off, "Join <app>?", or "no access"; an instant-join app is joined without the question only with the mark a code sign-in for that app leaves (`lib/join-intent.ts`), never on the GET alone
