@@ -47,6 +47,7 @@ PLATFORM_MODULES: frozenset[str] = frozenset(
         "flights",
         "monitoring",
         "notifications",
+        "operations",
         "organisations",
         "payments",
         "profile_images",

@@ -485,7 +485,7 @@ back: restore from the backup named in the release notes only when data is wrong
 with the owner (see [restore drill](restore-drill.md) and the backup gate above).
 
 How the older release starts on the newer schema: each prestart records its
-migration lineage (`src/utils/schema_release.py`). An older image's prestart sees
+migration lineage (`src/operations/schema_release.py`). An older image's prestart sees
 that a newer, compatible release already migrated the main database and skips its
 own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200.
 Two limits:
@@ -493,7 +493,7 @@ Two limits:
 - **Main database only, for the skip.** The weather products, wxwatch, eRegister,
   janitorial and transport databases migrate unconditionally. In images that
   include the preflight (PR #2120, for #2073), prestart runs it before any
-  migration (`src/utils/rollback_preflight.py`). If one of those databases is at a
+  migration (`src/operations/rollback_preflight.py`). If one of those databases is at a
   revision the older image does not ship, prestart exits before migrating anything
   and logs one message that names the database and its revision ids. The rollback
   is refused up front, so nothing is half-migrated, and the recovery is to roll

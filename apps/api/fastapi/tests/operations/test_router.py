@@ -17,7 +17,7 @@ async def test_health_check_async(async_client: httpx.AsyncClient) -> None:
     assert response.json() is True
 
 
-@patch("src.utils.router.send_email")
+@patch("src.operations.router.send_email")
 async def test_test_email(
     mock_send_email,
     async_client: httpx.AsyncClient,
@@ -54,7 +54,7 @@ async def test_ready_schema_behind_is_503(async_client: httpx.AsyncClient) -> No
 
     Returned, not raised, so Sentry is quiet."""
     with patch(
-        "src.utils.schema_release._migration_heads", return_value=frozenset({"x"})
+        "src.operations.schema_release._migration_heads", return_value=frozenset({"x"})
     ):
         response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
     assert response.status_code == 503
@@ -62,7 +62,7 @@ async def test_ready_schema_behind_is_503(async_client: httpx.AsyncClient) -> No
 
 
 async def test_known_revisions_include_the_heads() -> None:
-    from src.utils.schema_release import _known_revisions, _migration_heads
+    from src.operations.schema_release import _known_revisions, _migration_heads
 
     assert _migration_heads() <= _known_revisions()
 
@@ -86,8 +86,8 @@ async def test_ready_expected_failures_are_503_and_not_reported(
 ) -> None:
     """Expected outages answer 503, are not re-raised and never reach Sentry."""
     with (
-        patch("src.utils.router.logger") as log,
-        patch("src.utils.schema_release._migration_heads", side_effect=error),
+        patch("src.operations.router.logger") as log,
+        patch("src.operations.schema_release._migration_heads", side_effect=error),
         patch("sentry_sdk.capture_exception") as capture,
     ):
         response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
@@ -106,7 +106,8 @@ async def test_ready_unexpected_exception_still_propagates(
     """A genuine bug must stay an exception (reported 500), not hidden as 503."""
     with (
         patch(
-            "src.utils.schema_release._migration_heads", side_effect=ValueError("bug")
+            "src.operations.schema_release._migration_heads",
+            side_effect=ValueError("bug"),
         ),
         pytest.raises(ValueError, match="bug"),
     ):
@@ -204,7 +205,7 @@ async def test_ready_production_without_bot_check_is_a_generic_503(
 
     _production(monkeypatch, enabled=enabled, secret=secret, auth_secret=auth_secret)
     assert turnstile.production_requirement_gaps("production") == reasons
-    with caplog.at_level("WARNING", logger="src.utils.router"):
+    with caplog.at_level("WARNING", logger="src.operations.router"):
         response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
     assert response.status_code == 503
     # Anonymous probe: a generic answer and a constant log line, no setting named.
@@ -443,7 +444,7 @@ async def test_ready_test_turnstile_secret_in_production_is_a_generic_503(
     assert turnstile.production_test_key_settings() == [
         f"{name} is a Cloudflare test key"
     ]
-    with caplog.at_level("WARNING", logger="src.utils.router"):
+    with caplog.at_level("WARNING", logger="src.operations.router"):
         response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
     assert response.status_code == 503
     # Anonymous probe: the generic answer, and neither the setting nor the key

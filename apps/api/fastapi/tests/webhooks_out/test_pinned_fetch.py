@@ -10,7 +10,7 @@ import asyncio
 import httpx
 import pytest
 
-from src.utils.pinned_fetch import PinnedFetchError, fetch_pinned
+from src.webhooks_out.pinned_fetch import PinnedFetchError, fetch_pinned
 
 PUBLIC = "93.184.216.34"
 

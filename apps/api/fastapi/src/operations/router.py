@@ -13,7 +13,7 @@ from src.dependencies import SessionDep
 from src.email import generate_test_email, run_send, send_email
 from src.models import Message, ReadinessUnavailable
 from src.openapi_responses import AUTHENTICATED
-from src.utils import schema_release
+from src.operations import schema_release
 
 
 async def _schema_ahead(session: SessionDep, current: frozenset[str]) -> bool:
