@@ -26,9 +26,15 @@ detail, personal data or internal hostnames.
 
 ## Code
 
-- Single page (`src/app/page.tsx`) listing published posts newest first
-  (`src/lib/posts.ts`), plus `/feed.xml` (static RSS, `src/lib/feed.ts`),
-  `robots.ts` and `sitemap.ts`. No API calls, no analytics, no forms.
+- Home (`src/app/page.tsx`) lists published posts newest first
+  (`src/lib/posts.ts`); each post also has a static page at
+  `/releases/<file-name>` (`src/app/releases/[slug]`, helpers in
+  `src/lib/releases.ts`) with previous/next links and a versions list by
+  month. `/#v1-0-0` anchors keep working. Every `###` heading gets an id
+  (`<file-name>-<heading>`) and a `#` link at build time
+  (`src/lib/heading-links.ts`, run from `content-collections.ts`). Also
+  `/feed.xml` (static RSS, `src/lib/feed.ts`), `llms.txt`, `robots.ts` and
+  `sitemap.ts`, all linking to the release pages. No API calls, no analytics, no forms.
 - Everything must stay static: no server actions, no dynamic route handlers,
   no `next/image` optimisation. `next build` fails the export otherwise.
 - Cloudflare Pages project settings: build command

@@ -1,7 +1,8 @@
 // llms.txt (llmstxt.org) for Commit: every published post, linked the same way
-// as the RSS feed (an anchor on the one-page blog).
+// to the RSS feed (its own page under /releases).
 
 import { llmsText } from "@barrelsgd/ui/lib/llms-txt";
+import { releasePath } from "@/lib/releases";
 
 const TRAILING_SLASHES = /\/+$/u;
 
@@ -28,7 +29,7 @@ export function buildLlmsText(
         heading: "Posts",
         links: posts.map((post) => ({
           title: post.release ? `${post.release}: ${post.title}` : post.title,
-          url: `${base}/#${post.slug}`,
+          url: `${base}${releasePath(post.slug)}`,
           description: [post.date, post.summary].filter(Boolean).join(". "),
         })),
         empty: "No posts are published yet.",

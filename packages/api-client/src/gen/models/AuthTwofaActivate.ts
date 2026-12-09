@@ -5,11 +5,15 @@
 
 import type { ApiError } from "./ApiError.js";
 import type { ErrorMessage } from "./ErrorMessage.js";
+import type { TwoFactorActivatedPublic } from "./TwoFactorActivatedPublic.js";
 import type { TwoFactorCodeRequest } from "./TwoFactorCodeRequest.js";
-import type { TwoFactorStatusPublic } from "./TwoFactorStatusPublic.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
-export type AuthTwofaActivateStatus200 = TwoFactorStatusPublic;
+/**
+ * @description Two-step is on. ``recovery_codes`` are shown once; only hashes are stored.
+ * @type object
+ */
+export type AuthTwofaActivateStatus200 = TwoFactorActivatedPublic;
 
 /**
  * @description Stable error envelope for documented API failures.
