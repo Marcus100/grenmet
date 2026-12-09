@@ -661,7 +661,20 @@ async def ensure_staff_access(
     ended is not restored for someone who has left (#3284)."""
     from src.auth.models import RoleAssignmentScope, UserRoleLink
 
-    employment = await employment_for(session, user_id)
+    # Read the row fresh and locked: the object loaded earlier in this request may
+    # predate a termination another administrator has since committed.
+    employment = (
+        (
+            await session.execute(
+                select(EmploymentRecord)
+                .where(EmploymentRecord.user_id == user_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        )
+        .scalars()
+        .first()
+    )
     if (
         employment is None
         or employment.status != EmploymentStatus.ACTIVE

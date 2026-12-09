@@ -5,7 +5,7 @@ from datetime import timedelta
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import SetupAudit
@@ -17,6 +17,7 @@ from src.hr.models import Grade
 from src.notifications import service as notification_service
 from src.notifications.models import OutboundEmail, SuppressionReason
 from src.staff.models import EmploymentRecord, EmploymentStatus
+from src.staff.service import employment_for
 from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,
@@ -640,6 +641,40 @@ async def test_staff_access_is_not_restored_without_live_employment(
     await db_async.commit()
     with pytest.raises(AppException):
         await service.ensure_staff_access(db_async, superuser, person.id, "gaa")
+    assert await _staff_role_assignment(db_async, person, "staff") == []
+
+
+@pytest.mark.asyncio
+async def test_staff_access_sees_a_termination_committed_after_the_first_load(
+    db_async: AsyncSession,
+) -> None:
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    person = await make_user(db_async)
+    db_async.add(
+        EmploymentRecord(
+            user_id=person.id,
+            organisation_id="gaa",
+            department_id=DEPT,
+            grade_id=GRADE,
+            status=EmploymentStatus.ACTIVE,
+        )
+    )
+    await db_async.commit()
+    loaded = await employment_for(db_async, person.id)
+    assert loaded is not None and loaded.status == EmploymentStatus.ACTIVE
+    # Another administrator ends the employment; this session's object is now stale.
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == person.id)
+        .values(status=EmploymentStatus.TERMINATED)
+        .execution_options(synchronize_session=False)
+    )
+
+    with pytest.raises(AppException) as refused:
+        await service.ensure_staff_access(db_async, superuser, person.id, "gaa")
+
+    assert refused.value.status_code == 409
     assert await _staff_role_assignment(db_async, person, "staff") == []
 
 
