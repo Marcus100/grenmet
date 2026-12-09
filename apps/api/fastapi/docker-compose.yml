@@ -18,6 +18,7 @@ services:
     # prestart, api and worker are the same image with different commands. Sharing
     # one tag lets buildkit build and export it once instead of three times.
     image: grenmet-api:local
+    mem_limit: 768m  # deploy compose value (#2970)
     restart: "no"
     command: bash scripts/prestart.sh
     volumes:
@@ -52,6 +53,7 @@ services:
     # prestart, api and worker are the same image with different commands. Sharing
     # one tag lets buildkit build and export it once instead of three times.
     image: grenmet-api:local
+    mem_limit: 1g  # deploy compose value (#2970)
     restart: unless-stopped
     depends_on:
       prestart:
@@ -122,10 +124,14 @@ services:
       - grenmet
 
   redis:
-    image: redis:7-alpine
+    # Same image digest and flags as production (CORE_REDIS_IMAGE and the redis
+    # service in infra/docker/docker-compose.deploy.yml), so a write production
+    # refuses at 96 MB is refused here too (#2970).
+    image: redis:7-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
     container_name: grenmet-redis
     restart: unless-stopped
-    command: redis-server --save 60 1 --loglevel warning
+    command: redis-server --appendonly yes --appendfsync everysec --save 60 1 --loglevel warning --maxmemory 96mb --maxmemory-policy noeviction
+    mem_limit: 128m
     ports:
       - "6379:6379"
     volumes:
@@ -145,6 +151,7 @@ services:
     # prestart, api and worker are the same image with different commands. Sharing
     # one tag lets buildkit build and export it once instead of three times.
     image: grenmet-api:local
+    mem_limit: 768m  # deploy compose value (#2970)
     restart: unless-stopped
     depends_on:
       prestart:
@@ -187,6 +194,7 @@ services:
     # prestart, api and worker are the same image with different commands. Sharing
     # one tag lets buildkit build and export it once instead of three times.
     image: grenmet-api:local
+    mem_limit: 640m  # deploy compose value (#2970)
     restart: unless-stopped
     depends_on:
       prestart:
