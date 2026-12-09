@@ -1,6 +1,6 @@
 # Public status page (status.barrels.gd)
 
-**Status:** Prepared, not live: it waits for the owner's Better Stack session under "Owner steps"  
+**Status:** Live at status.barrels.gd (checked 8 Dec 2026: it answers 200). The "Owner steps" below are the record of how it was set up  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
 **Last updated:** 2026-12-08  
 **Issue:** #2198
