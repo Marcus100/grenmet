@@ -11879,6 +11879,7 @@ export { stepUpCeremonyVerifySchema } from "./stepUpCeremonyVerifySchema.js";
 export { stepUpCompletedSchema } from "./stepUpCompletedSchema.js";
 export { stepUpPublicSchema } from "./stepUpPublicSchema.js";
 export { stepUpRequestCreatedSchema } from "./stepUpRequestCreatedSchema.js";
+export { stepUpRequestCreatePropertiesActionEnumSchema } from "./stepUpRequestCreatePropertiesActionEnumSchema.js";
 export { stepUpRequestCreateSchema } from "./stepUpRequestCreateSchema.js";
 export { stepUpRequestInfoSchema } from "./stepUpRequestInfoSchema.js";
 export { stepUpRequestRefSchema } from "./stepUpRequestRefSchema.js";

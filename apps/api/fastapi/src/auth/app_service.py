@@ -391,6 +391,15 @@ async def _session_response(
         raise AppException("This account can't sign in to this app.", 403)
     # Every method reaches a session here (handoff included), so this is the backstop.
     await _require_app_authenticator(session, app, user)
+    if (
+        app.authenticator_required_of(user)
+        and not user.totp_enabled
+        and mfa_verified_at is None
+        and (mfa_source_session is None or mfa_source_session.mfa_verified_at is None)
+    ):
+        # Only a passkey holder reaches here without an authenticator app, and a code
+        # sign-in cannot carry the passkey stamp: send them to the account session.
+        raise authenticator_required_error(app, verify_again=True)
     user_agent = request.headers.get("user-agent")
     ip_address = request_ip(request)
     new_device = remember_device(user, user_agent)

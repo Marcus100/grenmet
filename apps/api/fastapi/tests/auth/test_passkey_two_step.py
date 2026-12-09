@@ -28,6 +28,7 @@ from src.auth.lockout import (
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
 from src.auth.modern_models import AuthChallenge
+from src.auth.passkeys import two_step
 from src.auth.passkeys.models import PasskeyCredential
 from src.auth.privileged_mfa import require_mfa_session
 from src.auth.superuser_mfa import SuperuserMfaRequiredError, require_superuser_mfa
@@ -376,7 +377,7 @@ async def test_a_superuser_with_only_a_passkey_is_still_refused(
 
 
 async def make_request(
-    client: Any, admin: Person, action: str = "Change a role"
+    client: Any, admin: Person, action: str = "change_access"
 ) -> str:
     response = await client.post(
         f"{BASE}/step-up/requests", headers=admin.headers, json={"action": action}
@@ -440,7 +441,7 @@ async def test_a_passkey_step_up_round_trip_stamps_the_admin_session_once(
         json={"request_id": request_id},
     )
     assert described.status_code == 200
-    assert described.json()["action"] == "Change a role"
+    assert described.json()["action"] == two_step.STEP_UP_ACTION_TEXT["change_access"]
     assert described.json()["app_label"]
     done = await approve(async_client, auth_site, device, request_id)
     assert done.status_code == 200, done.text
@@ -650,7 +651,9 @@ async def test_a_superuser_cannot_ask_for_a_passkey_step_up(
     admin = Person(person.user, row, token)
     # (The superuser's session passed with an authenticator stamp for this test.)
     refused = await async_client.post(
-        f"{BASE}/step-up/requests", headers=admin.headers, json={}
+        f"{BASE}/step-up/requests",
+        headers=admin.headers,
+        json={"action": "other_admin"},
     )
     assert refused.status_code in (403, 401)
 
@@ -811,6 +814,103 @@ async def test_with_the_flag_off_the_step_up_route_answers_404(
     await db_async.commit()
     flag_service.clear_cache()
     response = await async_client.post(
-        f"{BASE}/step-up/requests", headers=admin.headers, json={}
+        f"{BASE}/step-up/requests",
+        headers=admin.headers,
+        json={"action": "other_admin"},
     )
     assert response.status_code == 404
+
+
+# --- Review fixes: no factor from a mailbox alone ------------------------------------------
+
+
+async def test_a_mailbox_session_cannot_enrol_an_authenticator_beside_a_passkey(
+    async_client, db_async: AsyncSession, monkeypatch
+) -> None:
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setattr(
+        auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
+    )
+    setup_path = "/api/v1/auth/users/me/security/2fa/setup"
+    activate_path = "/api/v1/auth/users/me/security/2fa/activate"
+    person, device = await staff_with_passkey(async_client, db_async)
+    session = await code_session(db_async, person.user)
+    refused = await async_client.post(setup_path, headers=session.headers)
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "two_step_session_required"
+    refused = await async_client.post(
+        activate_path,
+        headers=session.headers,
+        json={"code": "123456", "email_code": "424242"},
+    )
+    assert refused.status_code == 403
+    await db_async.refresh(person.user)
+    assert person.user.totp_enabled is False
+    assert len(person.user.mfa_recovery_hashes) == 8
+    assert (await second_step(async_client, session, device)).status_code == 200
+    allowed = await async_client.post(setup_path, headers=session.headers)
+    assert allowed.status_code == 200, allowed.text
+
+
+@pytest.mark.parametrize("mode", ["enforce", "disabled"])
+async def test_a_mailbox_session_never_adds_a_passkey_beside_a_factor(
+    async_client, db_async: AsyncSession, monkeypatch, mode: str
+) -> None:
+    person, device = await staff_with_passkey(async_client, db_async)
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", mode)
+    session = await code_session(db_async, person.user)
+    refused = await async_client.post(
+        f"{BASE}/register/options", headers=session.headers
+    )
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "two_step_session_required"
+    assert (await second_step(async_client, session, device)).status_code == 200
+    allowed = await async_client.post(
+        f"{BASE}/register/options", headers=session.headers
+    )
+    assert allowed.status_code == 200, allowed.text
+
+
+async def test_a_step_up_action_is_a_registered_key_with_fixed_wording(
+    async_client, db_async: AsyncSession
+) -> None:
+    _person, _device, _credential, admin, _site = await stepped_setup(
+        async_client, db_async
+    )
+    for bad in ("Approve your payroll", "", None):
+        refused = await async_client.post(
+            f"{BASE}/step-up/requests", headers=admin.headers, json={"action": bad}
+        )
+        assert refused.status_code == 422
+    missing = await async_client.post(
+        f"{BASE}/step-up/requests", headers=admin.headers, json={}
+    )
+    assert missing.status_code == 422
+
+
+async def test_a_code_sign_in_to_ticketing_is_sent_to_the_passkey_second_step(
+    async_client, db_async: AsyncSession, monkeypatch
+) -> None:
+    from src.auth import app_service
+    from src.auth.models import Role, UserRoleLink
+    from src.auth.permissions import seed_permissions_and_roles_async
+
+    monkeypatch.setattr(app_service, "new_code", lambda: "424242")
+    person, _device = await staff_with_passkey(async_client, db_async)
+    await seed_permissions_and_roles_async(db_async)
+    role_id = await db_async.scalar(
+        select(Role.id).where(Role.name == "ticketing-member")
+    )
+    db_async.add(UserRoleLink(user_id=person.user.id, role_id=role_id))
+    await db_async.commit()
+    base = "/api/v1/auth/apps/ticketing"
+    await async_client.post(
+        f"{base}/email-code/start", json={"email": person.user.email}
+    )
+    refused = await async_client.post(
+        f"{base}/email-code/verify", json={"email": person.user.email, "code": "424242"}
+    )
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "authenticator_required"
+    assert "auth.barrels.gd" in refused.json()["detail"]

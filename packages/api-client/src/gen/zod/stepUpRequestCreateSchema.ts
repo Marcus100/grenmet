@@ -4,12 +4,10 @@
  */
 
 import * as z from "zod";
+import { stepUpRequestCreatePropertiesActionEnumSchema } from "./stepUpRequestCreatePropertiesActionEnumSchema.js";
 
 export const stepUpRequestCreateSchema = z.object({
-  action: z
-    .union([z.string().max(80), z.null()])
-    .optional()
-    .describe(
-      "Plain text naming what is being approved; the auth page shows it as text. Never a link or markup."
-    ),
+  action: stepUpRequestCreatePropertiesActionEnumSchema.describe(
+    "A registered action key. The approval page shows fixed wording for it; the caller never supplies the text. Unknown keys are refused."
+  ),
 });

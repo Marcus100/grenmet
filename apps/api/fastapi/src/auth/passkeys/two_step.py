@@ -85,6 +85,17 @@ AUDIT_STEP_UP_REQUESTED = "step_up_requested"
 AUDIT_STEP_UP_PASSKEY = "passkey_step_up"
 AUDIT_RECOVERY_USED = "recovery_code_used"
 
+#: Fixed wording of each registered step-up action, shown on the approval page. The
+#: admin session names a key, never the text, so a stolen session cannot word a
+#: misleading prompt.
+STEP_UP_ACTION_TEXT = {
+    "change_access": "Change who has access to Barrels apps or roles",
+    "change_users": "Change or remove a person's account",
+    "change_secrets": "Change secrets or feature settings",
+    "move_money": "Move money or change payment settings",
+    "other_admin": "Approve a high-impact admin action",
+}
+
 REQUEST_GONE = "This approval has expired or was already used. Start again."
 
 
@@ -357,7 +368,7 @@ async def create_step_up_request(
         data={
             "session_id": str(login_session.id),
             "app": app.label,
-            "action": (body.action or "").strip() or None,
+            "action": body.action,
             "return_url": app.url,
             "state": "open",
             "credential_id": None,
@@ -389,7 +400,9 @@ async def describe_step_up(
     remaining = int((request.expires_at - utc_now()).total_seconds())
     info = StepUpRequestInfo(
         app_label=str(request.data.get("app") or ""),
-        action=request.data.get("action"),
+        action=STEP_UP_ACTION_TEXT.get(
+            str(request.data.get("action")), STEP_UP_ACTION_TEXT["other_admin"]
+        ),
         expires_in_seconds=max(remaining, 0),
     )
     await session.rollback()  # release the row lock

@@ -153242,20 +153242,13 @@
       "StepUpRequestCreate": {
         "properties": {
           "action": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 80
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Action",
-            "description": "Plain text naming what is being approved; the auth page shows it as text. Never a link or markup."
+            "$ref": "#/components/schemas/StepUpRequestCreatePropertiesActionEnum"
           }
         },
         "type": "object",
+        "required": [
+          "action"
+        ],
         "title": "StepUpRequestCreate"
       },
       "StepUpRequestCreated": {
@@ -165889,6 +165882,17 @@
           "sea_level_offset_hpa",
           "qnh_offset_hpa"
         ]
+      },
+      "StepUpRequestCreatePropertiesActionEnum": {
+        "type": "string",
+        "enum": [
+          "change_access",
+          "change_users",
+          "change_secrets",
+          "move_money",
+          "other_admin"
+        ],
+        "description": "A registered action key. The approval page shows fixed wording for it; the caller never supplies the text. Unknown keys are refused."
       },
       "StoredFilePropertiesStatusEnum": {
         "type": "string",

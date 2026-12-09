@@ -1,7 +1,7 @@
 """Request and response bodies of the passkey routes (ADR-0082)."""
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field, field_validator
 
@@ -103,15 +103,20 @@ class TwoStepPassed(BaseModel):
     )
 
 
-class StepUpRequestCreate(BaseModel):
-    action: str | None = Field(
-        default=None,
-        max_length=80,
-        description="Plain text naming what is being approved; the auth page shows it "
-        "as text. Never a link or markup.",
-    )
+StepUpAction = Literal[
+    "change_access",
+    "change_users",
+    "change_secrets",
+    "move_money",
+    "other_admin",
+]
 
-    _action_text = field_validator("action")(_no_nul)
+
+class StepUpRequestCreate(BaseModel):
+    action: StepUpAction = Field(
+        description="A registered action key. The approval page shows fixed wording "
+        "for it; the caller never supplies the text. Unknown keys are refused."
+    )
 
 
 class StepUpRequestCreated(BaseModel):

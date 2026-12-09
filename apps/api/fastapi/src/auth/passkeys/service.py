@@ -70,6 +70,7 @@ from src.auth.privileged_mfa import (
     session_id_from_token,
 )
 from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPublic
+from src.auth.second_factor import passkey_counts
 from src.exceptions import AppException
 from src.feature_flags import service as flag_service
 from src.feature_flags.keys import PASSKEYS_PILOT
@@ -335,12 +336,11 @@ async def _require_fresh_proof(
     login_session = await _login_session(session, user, token)
     if login_session is None:
         raise _coded("Sign in again.", "recent_sign_in_required")
+    # Whatever AUTH_PRIVILEGED_MFA_MODE says: an account that already has a second
+    # factor never gets another one from a mailbox-only session.
     if (
-        auth_settings.AUTH_PRIVILEGED_MFA_MODE == "enforce"
-        and await is_privileged(session, user)
-        and await _has_second_factor(session, user)
-        and login_session.mfa_verified_at is None
-    ):
+        user.totp_enabled or await passkey_counts(session, user)
+    ) and login_session.mfa_verified_at is None:
         raise _coded(
             "Sign in with your second step before changing your passkeys.",
             TWO_STEP_SESSION_REQUIRED_CODE,

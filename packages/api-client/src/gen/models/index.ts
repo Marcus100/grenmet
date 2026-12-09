@@ -11855,6 +11855,8 @@ export type { StepUpPublic } from "./StepUpPublic.js";
 export type { StepUpRequest } from "./StepUpRequest.js";
 export type { StepUpRequestCreate } from "./StepUpRequestCreate.js";
 export type { StepUpRequestCreated } from "./StepUpRequestCreated.js";
+export type { StepUpRequestCreatePropertiesActionEnum } from "./StepUpRequestCreatePropertiesActionEnum.js";
+export { stepUpRequestCreatePropertiesActionEnum } from "./StepUpRequestCreatePropertiesActionEnum.js";
 export type { StepUpRequestInfo } from "./StepUpRequestInfo.js";
 export type { StepUpRequestRef } from "./StepUpRequestRef.js";
 export type { StockLevelListPublic } from "./StockLevelListPublic.js";
