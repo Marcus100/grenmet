@@ -110,3 +110,4 @@ apps/web/cms/media/
 .claude/
 .codex/
 temp-files/
+**/playwright/.auth/
