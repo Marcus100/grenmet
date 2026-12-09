@@ -11,7 +11,7 @@ Grenada's elections. It is not a GAA or GMS service. Code context:
 ## What it is
 
 `@barrelsgd/web-elections`, a static export (`output: "export"`) built from checked-in JSON.
-No server, database, cookies or sign-in at run time.
+No server, database or sign-in at run time. Without analytics consent the site sets no cookies (the consent choice is kept in local storage); after a visitor accepts analytics in production, GA4 starts and sets its own first-party cookies.
 
 ## Where it runs
 
