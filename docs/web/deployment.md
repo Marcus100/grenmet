@@ -26,7 +26,7 @@ The build workflow publishes these images under `ghcr.io/marcus100/`:
 | Bookings | `barrelsgd-web-bookings` |
 | Account | `barrelsgd-web-account` |
 
-FastAPI is built separately as `ghcr.io/marcus100/grenmet`. Staging uses tag
+FastAPI is built separately as `ghcr.io/barrels-grenada/grenmet`. Staging uses tag
 `staging`; production releases use the same release tag for every image,
 with FastAPI prestart handling domain migrations and seeds. Both environments consume `docker-compose.deploy.yml`.
 

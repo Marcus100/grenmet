@@ -60,7 +60,7 @@ export function Intro() {
         </IconLink>
         <IconLink
           className="flex-none"
-          href="https://github.com/Marcus100/grenmet/releases"
+          href="https://github.com/barrels-grenada/grenmet/releases"
           icon={GitHubIcon}
         >
           Releases
