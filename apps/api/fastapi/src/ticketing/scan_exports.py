@@ -297,7 +297,8 @@ async def _build(claim: _Claim) -> None:
     if rows is None:
         await _finish(claim.export_id, failure=Failure.INCOMPLETE)
         return
-    body = text.encode("utf-8")
+    # The end line proves the file is whole; the stored file is a plain CSV without it (#3213).
+    body = text[: text.rindex(analytics.END_MARKER_PREFIX)].encode("utf-8")
     key = object_key(claim.organisation_id, claim.export_id)
     try:
         await run_in_threadpool(
