@@ -11,6 +11,7 @@ import {
 import { REQUIRED_WORKFLOWS } from "../lib/base-change.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
+import { verdictFor } from "./review-gate.mjs";
 import {
   classifyPaths,
   clean,
@@ -100,15 +101,11 @@ const GATE_FAIL =
   /^Gate: FAIL \(review-gate exit 1\): fresh-review: no fresh-context review record for the head$/mu;
 const GATE_WAIT =
   /^Gate: WAIT \(review-gate exit 1\): ci: 2 required checks still running$/mu;
-const GATE_CROSS =
-  /^Gate: PASS with documented exception\(s\): missing cross-family review record, advisory since 3 Dec 2026 \(workflow\.md, Merging into dev step 3\)$/mu;
-const GATE_BOTH =
-  /^Gate: PASS with documented exception\(s\): missing cross-family review record[^;]*; agent-rules paths, which the gate still reports as owner-merge/mu;
 const GATE_THREW =
   /^Gate: FAIL: review-gate could not run \(gh api failed\)$/mu;
 const GATE_OTHER_HEAD = /^Gate: FAIL .*the gate did not read this head/mu;
 const REFUSED_GATE =
-  /^REFUSED: the review gate did not pass and no documented exception covers it; fix what it names, or the merge needs a person; nothing was changed$/mu;
+  /^REFUSED: the review gate did not pass; fix what it names, or the merge needs a person; nothing was changed$/mu;
 const REFUSED_CHANGED =
   /^REFUSED: the PR changed after it was read \(now OPEN, base dev, head b{40}\); nothing was changed, run land again$/mu;
 const REFUSED_RETARGET =
@@ -222,30 +219,25 @@ function fakeGh({
 
 /** A review-gate outcome: all green unless other entries are given. */
 function gateOutcome(entries = [], exitCode = entries.length > 0 ? 1 : 0) {
-  return {
-    exitCode,
-    head: HEAD,
-    results: [
-      { details: [], name: "head", status: "PASS", summary: "ok" },
-      { details: [], name: "ci", status: "PASS", summary: "green" },
-      ...entries,
-    ],
-  };
+  const results = [
+    { details: [], name: "head", status: "PASS", summary: "ok" },
+    { details: [], name: "ci", status: "PASS", summary: "green" },
+    ...entries,
+  ];
+  return { exitCode, head: HEAD, results, verdict: verdictFor(results) };
 }
-const CROSS_FAMILY_MISSING = {
-  details: [
-    `no clean Codex "Cross-family review: <reviewer>" record (or Codex app review) for ${HEAD}; author family claude`,
-  ],
-  name: "high-risk",
-  status: "FAIL",
-  summary: "risk:high reviews incomplete",
-};
-const AGENT_RULES_ONLY = {
+const AGENT_RULES_PASS = {
   details: [`agent-rules: ${SKILL}`],
   name: "owner-paths",
-  status: "OWNER-MERGE",
+  status: "PASS",
   summary:
-    "enforcement or agent-rules files changed; agents stop, the owner merges",
+    "agent-rules files changed; the Security review line names this head, no owner needed",
+};
+const OWNER_ENFORCEMENT = {
+  details: ["enforcement: package.json"],
+  name: "owner-paths",
+  status: "OWNER-MERGE",
+  summary: "enforcement files changed; agents stop, the owner merges",
 };
 const NO_FRESH_REVIEW = {
   details: [],
@@ -531,52 +523,7 @@ test("--merge refuses when the gate throws, waits, or read another head", () => 
   }
 });
 
-test("risk:high: the missing cross-family record is the one documented exception", () => {
-  const highRisk = {
-    files: [HIGH_RISK],
-    pr: pull({
-      body: line("security-reviewer", HEAD),
-      labels: [{ name: "risk:high" }],
-    }),
-  };
-  const merged = land(["7", "--merge"], {
-    ...highRisk,
-    gate: gateOutcome([CROSS_FAMILY_MISSING]),
-  });
-  assert.equal(merged.exitCode, EXIT.READY);
-  assert.match(merged.text, GATE_CROSS);
-  assert.match(merged.text, MERGED);
-  assert.equal(merged.merges.length, 1);
-
-  // Not the sole failure, a cross-family record that asks for changes, or a
-  // gate that also misses the security line: no exception.
-  const refused = [
-    gateOutcome([CROSS_FAMILY_MISSING, NO_FRESH_REVIEW]),
-    gateOutcome([
-      {
-        ...CROSS_FAMILY_MISSING,
-        details: ["1 reviewer(s) without a clean verdict for the head"],
-      },
-    ]),
-    gateOutcome([
-      {
-        ...CROSS_FAMILY_MISSING,
-        details: [
-          `PR body lacks, alone on its line: ${line("security-reviewer", HEAD)}`,
-          ...CROSS_FAMILY_MISSING.details,
-        ],
-      },
-    ]),
-  ];
-  for (const gate of refused) {
-    const result = land(["7", "--merge"], { ...highRisk, gate });
-    assert.equal(result.exitCode, EXIT.BLOCKED);
-    assert.match(result.text, REFUSED_GATE);
-    assert.deepEqual(result.merges, []);
-  }
-});
-
-test("agent-rules paths: the gate's owner-merge answer is the other exception", () => {
+test("agent-rules paths merge on the gate's own pass, enforcement paths never do", () => {
   const rules = {
     files: [SKILL],
     pr: pull({
@@ -586,28 +533,35 @@ test("agent-rules paths: the gate's owner-merge answer is the other exception", 
   };
   const merged = land(["7", "--merge"], {
     ...rules,
-    gate: gateOutcome([CROSS_FAMILY_MISSING, AGENT_RULES_ONLY], 3),
+    gate: gateOutcome([AGENT_RULES_PASS], 0),
   });
   assert.equal(merged.exitCode, EXIT.READY);
-  assert.match(merged.text, GATE_BOTH);
+  assert.match(merged.text, GATE_PASS);
   assert.match(merged.text, MERGED);
 
-  // An enforcement file in the gate's list is never excepted.
   const enforcement = land(["7", "--merge"], {
     ...rules,
-    gate: gateOutcome(
-      [
-        {
-          ...AGENT_RULES_ONLY,
-          details: ["enforcement: package.json", ...AGENT_RULES_ONLY.details],
-        },
-      ],
-      3
-    ),
+    gate: gateOutcome([OWNER_ENFORCEMENT], 3),
   });
   assert.equal(enforcement.exitCode, EXIT.BLOCKED);
   assert.match(enforcement.text, REFUSED_GATE);
   assert.deepEqual(enforcement.merges, []);
+
+  // A forged merge-ok verdict beside a FAIL entry never merges.
+  const forged = land(["7", "--merge"], {
+    ...rules,
+    gate: { ...gateOutcome([NO_FRESH_REVIEW]), exitCode: 0, verdict: "merge-ok" },
+  });
+  assert.equal(forged.exitCode, EXIT.BLOCKED);
+  assert.match(forged.text, REFUSED_GATE);
+  assert.deepEqual(forged.merges, []);
+
+  // A gate result whose verdict and exit code disagree never merges.
+  const odd = land(["7", "--merge"], {
+    ...rules,
+    gate: { ...gateOutcome(), verdict: "blocked" },
+  });
+  assert.deepEqual(odd.merges, []);
 });
 
 test("read-only: the gate runs only with --gate, and a failure is not exit 0", () => {
