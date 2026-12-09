@@ -9,7 +9,7 @@
 // every script without an edit. Computed once per process.
 import { execFileSync } from "node:child_process";
 
-export const DEFAULT_REPO = "Marcus100/grenmet";
+export const DEFAULT_REPO = "barrels-grenada/grenmet";
 export const ALLOWED_REPOS = Object.freeze([
   "Marcus100/grenmet",
   "barrels-grenada/grenmet",

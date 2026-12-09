@@ -10,10 +10,9 @@ DOMAIN = Domain(
     mounts=(
         Mount("commerce.org", "src.commerce.router:router"),
         Mount("commerce.me", "src.commerce.me_router:router"),
-        Mount("commerce.salesbus", "src.commerce.salesbus.router:router"),
     ),
     schemas=("commerce",),
-    model_modules=("src.commerce.models", "src.commerce.salesbus.models"),
+    model_modules=("src.commerce.models",),
     permissions=(
         # Barrels Commerce (ADR-0063, slice 0): organisation-bound, held by owners and
         # admins through the implicit bundle; no role bundle grants them yet.

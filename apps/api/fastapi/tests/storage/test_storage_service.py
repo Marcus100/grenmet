@@ -58,6 +58,16 @@ def test_presigned_download_url_signs_locally() -> None:
     assert "X-Amz-Signature" in url
 
 
+def test_a_download_filename_cannot_inject_a_header() -> None:
+    from urllib.parse import parse_qs, urlparse
+
+    url = _configured().presigned_download_url(
+        "x/y.csv", filename='a"b;c\r\nSet-Cookie: x=1.csv'
+    )
+    disposition = parse_qs(urlparse(url).query)["response-content-disposition"][0]
+    assert disposition == 'attachment; filename="abcSet-Cookie: x=1.csv"'
+
+
 def test_public_url_uses_cdn_base() -> None:
     service = _configured()
     assert service.public_url("avatars/u1.png") == (

@@ -49,6 +49,8 @@ export const HIGH_API_DOMAINS = [
   "profile_images",
   "push",
   "rewards",
+  // Salesbus records van sales visits (money), split from commerce (#2996).
+  "salesbus",
   // The staff directory: employment facts that decide access (#2873).
   "staff",
   "storage",

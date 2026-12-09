@@ -5,6 +5,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from src.auth.policy import require_permission
 from src.dependencies import CurrentUser, SessionDep
+from src.exceptions import AppValidationError
 from src.openapi_responses import (
     AUTHENTICATED,
     BAD_REQUEST,
@@ -18,7 +19,7 @@ from src.pagination import PaginatedResponse, PaginationDep
 from src.rate_limit import limiter
 from src.turnstile import require_turnstile
 
-from . import admin_lists, newsletter, pages, service
+from . import admin_lists, list_hooks, newsletter, pages, service
 from .constants import NEWSLETTER_TEST_PERMISSION, SUBSCRIPTIONS_READ_PERMISSION
 from .schemas import (
     AdminListSubscriber,
@@ -47,7 +48,8 @@ router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
         "Deprecated: use `POST /subscriptions/public/{site_key}`. "
         "Starts a double opt-in subscription and emails a confirmation link. "
         "The reply is identical whether or not the address is already known "
-        "or suppressed."
+        "or suppressed. Notify-me lists (`app-open-*`) are refused as an unknown "
+        "list: use `POST /subscriptions/public/apps/{app_id}/notify`."
     ),
     responses={**BAD_REQUEST},
 )
@@ -62,6 +64,10 @@ async def subscribe(
         site.turnstile if site else None,
         session=session,
     )
+    if body.list_key.startswith(list_hooks.OWNED_LIST_PREFIXES):
+        # Notify-me lists have their own route, with its coming-soon check and
+        # per-address cap; refused here exactly like an unknown list (#3215).
+        raise AppValidationError("Unknown mailing list")
     await service.subscribe(
         session=session, list_key=body.list_key, email=str(body.email)
     )

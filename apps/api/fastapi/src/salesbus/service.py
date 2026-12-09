@@ -17,13 +17,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.commerce.exceptions import ClientIdReusedError
 from src.commerce.models import Product, ProductUnit
-from src.commerce.salesbus import schemas
-from src.commerce.salesbus.constants import (
+from src.contacts.models import Contact
+from src.pagination import PaginationParams
+from src.salesbus import schemas
+from src.salesbus.constants import (
     ARRIVAL_SLACK_HOURS,
     MAX_LINE_BASE_QUANTITY,
     VisitOutcome,
 )
-from src.commerce.salesbus.exceptions import (
+from src.salesbus.exceptions import (
     ArrivalOutsideRunError,
     ContactNotFoundError,
     LineItemNotFoundError,
@@ -35,15 +37,13 @@ from src.commerce.salesbus.exceptions import (
     StopAlreadyVisitedError,
     StopNotFoundError,
 )
-from src.commerce.salesbus.models import (
+from src.salesbus.models import (
     SalesbusRoute,
     SalesbusRouteStop,
     SalesbusRun,
     SalesbusVisit,
     SalesbusVisitLine,
 )
-from src.contacts.models import Contact
-from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, local_today
 

@@ -1,12 +1,12 @@
 # Restore drill
 
-**Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/Marcus100/grenmet/issues/926). Runs monthly (see Schedule below); the application check (`api_check`) has not been run.  
+**Status:** Passed against the production backup. Run 41789991594 (2026-11-04) succeeded: the restore step took about 1.5 minutes and the whole run 1 minute 57 seconds. Run 42679143332 (2026-11-09) passed end to end and closed [#926](https://github.com/barrels-grenada/grenmet/issues/926). Runs monthly (see Schedule below); the application check (`api_check`) has not been run.  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-11-29
 
 Proves that the latest off-host backups rebuild every core database and match the
 code, and once a month that the oldest backup set still kept restores too, so the whole
-retention window is usable ([#1416](https://github.com/Marcus100/grenmet/issues/1416)). Decision and rationale: [ADR-0021](../adr/0021-timed-recovery-drill.md). The
+retention window is usable ([#1416](https://github.com/barrels-grenada/grenmet/issues/1416)). Decision and rationale: [ADR-0021](../adr/0021-timed-recovery-drill.md). The
 workflow is `.github/workflows/restore-drill.yml`; the logic is
 `scripts/production/restore-drill.py`.
 

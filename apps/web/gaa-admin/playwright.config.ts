@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { declinedConsent } from "../../../tests/kit";
-import { ORIGIN } from "./e2e/hr-accounts";
+import { ORIGIN } from "./e2e/eregister-accounts";
 
 // Smoke tests for the staff admin app. Start it first (pnpm dev:web:gaa-admin) or
 // let Playwright start it; an already running server on :3001 is reused.
@@ -32,10 +32,10 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },
-  // The signed-in journeys use two accounts, so one worker runs them in turn.
+  // The signed-in journeys share state and accounts, so one worker runs them in turn.
   workers: 1,
   projects: [
-    // Signs the HR journey accounts in through the API once (tests/kit).
+    // Signs the signed-in journeys' accounts (HR and eRegister) in through the API once (tests/kit).
     { name: "setup", testMatch: /.*\.setup\.ts/u },
     {
       name: "chromium",

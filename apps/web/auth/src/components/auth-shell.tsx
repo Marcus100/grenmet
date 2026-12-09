@@ -45,7 +45,7 @@ export function AuthShell({ children, sidebar, wide = false }: AuthShellProps) {
         ) : null}
 
         <main
-          className="flex min-w-0 flex-1 flex-col justify-center py-8 focus:outline-none"
+          className="flex min-w-0 flex-1 flex-col py-8 focus:outline-none sm:py-16"
           id={MAIN_CONTENT_ID}
           tabIndex={-1}
         >
