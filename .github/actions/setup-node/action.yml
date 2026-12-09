@@ -19,10 +19,17 @@ inputs:
   turbo-remote-cache:
     description: >-
       Log in to Vercel Remote Cache with a short-lived OIDC token (ADR-0053).
-      Only on trusted events (never pull_request); the calling job must grant
+      Only on trusted events (pull_request only with turbo-pr-read); the calling job must grant
       id-token: write. Never fails the job: without a token Turborepo uses the
       local cache.
     default: "false"
+
+  turbo-pr-read:
+    description: >-
+      "true" lets a pull_request job log in too, to READ the signed remote
+      cache (#3267). The caller must also set TURBO_CACHE to a `remote:r` mode;
+      Vercel's per-branch policy decides whether a token is issued at all.
+    default: ""
 
 runs:
   using: composite
@@ -55,7 +62,7 @@ runs:
     # Trusted events only: a Vercel policy per branch (dev, staging) decides who
     # may exchange a GitHub OIDC token for a cache-only access token, so a
     # pull-request run cannot obtain one even if its workflow asks.
-    - if: inputs.turbo-remote-cache == 'true' && github.event_name != 'pull_request' && inputs.turbo-team != ''
+    - if: inputs.turbo-remote-cache == 'true' && (github.event_name != 'pull_request' || inputs.turbo-pr-read == 'true') && inputs.turbo-team != ''
       continue-on-error: true
       uses: vercel/setup-turborepo-remote-cache-action@49d7b1b46ba4c9251e1977986bfe18336feabc8f # v1.1.0
       with:

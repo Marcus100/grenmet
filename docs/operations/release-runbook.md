@@ -41,7 +41,8 @@ run the next deploy with `FORCE_MIGRATIONS=1` on the environment, or delete
 
 ## Pull-request check selection
 
-With the repository variable `CI_PATH_SELECTION` set to `on`, a pull request
+With the repository variable `CI_PATH_SELECTION` set to `enforce` (or `on`, the
+same switch), a pull request
 **into `dev`** runs only the expensive checks its changed files can affect. Everything else runs everything: pull requests into `staging` and
 `main`, pushes to `dev`, `staging` and `main`, merge-group, scheduled and manual
 runs. Selection is by job, never by a workflow-level `paths:` filter (a workflow
@@ -82,7 +83,7 @@ and variables, Actions, Variables): `off` runs every check as before; `shadow`
 (the default when the variable is unset, empty or unknown) also runs every check
 and only records what selection would have skipped, in each run's job summary
 and as the `ci-selection` artifact of the Browser journeys run (PR number, head
-sha, per-group decisions); `on` applies the selection. One exception in
+sha, per-group decisions); `enforce` (alias `on`) applies the selection. One exception in
 `shadow` (#2623): a diff that selects nothing (only the docs row above, not an
 empty diff) skips the selected checks already, as the image and suite selection
 in `select-images.mjs` always has; it leaves no shadow record. Roll out in this order:
@@ -92,9 +93,15 @@ in `select-images.mjs` always has; it leaves no shadow record. Roll out in this 
    `node scripts/ci/selection-report.mjs` (needs `gh`; `--limit 200` runs by
    default). It lists every check that selection would have skipped but that
    failed on the same head (a wrong skip) and exits 1 if there is any.
-3. Only if there are no wrong skips, the owner sets `CI_PATH_SELECTION` to `on`.
+3. Only if there are no wrong skips, the owner sets `CI_PATH_SELECTION` to `enforce`.
    Any wrong skip: fix the path map first (`select-checks.mjs`), keep `shadow`,
    and measure another week.
+
+**Pull-request remote cache reads (#3267).** Pull requests never write the signed
+Turbo remote cache. With the repository variable `TURBO_PR_CACHE_READ` set to
+`true`, same-repository pull requests read it (`TURBO_CACHE=local:rw,remote:r`,
+signing key present, OIDC login on). Leave it unset until the Vercel policy for
+pull-request subjects has been decided (ADR-0053, amendment): unset keeps the local cache only.
 
 **Force a full run:** add the `ci:full` label to the pull request, then push a
 new commit (a re-run reuses the old label list). Create the label once with

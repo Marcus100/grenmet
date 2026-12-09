@@ -112,3 +112,12 @@ cache of `.turbo/cache` (ADR-0019) stays as the local layer.
   file); a rotated key invalidates existing artifacts, which only costs one cold run.
 - If the remote cache or the login is unavailable, Turborepo falls back to the local
   cache and runs the tasks; nothing fails.
+
+## Amendment (#3267): optional read-only pull-request reads
+
+Pull requests may read the cache when the repository variable `TURBO_PR_CACHE_READ`
+is `true`: `TURBO_CACHE=local:rw,remote:r`, the signing key, and the OIDC login.
+Writes stay trusted-branch only. A pull-request OIDC token cannot be limited to
+reads by Vercel, so the owner must first decide whether a policy for pull-request
+subjects is acceptable; the signing key is already readable by same-repository
+pull requests (accepted risk above). Unset (default) changes nothing.

@@ -212,6 +212,13 @@ export function selectCoverage(paths, mode = "affected") {
   );
 }
 
+// One vitest run per coverage app (#3267): web-coverage is the only job that
+// runs these apps (the `tests` job in ci-web.yml excludes them), so a diff that
+// selects no web suite must not leave a coverage matrix behind either.
+export function narrowCoverage(coverage, jobs) {
+  return jobs.webtests ? coverage : [];
+}
+
 // Job scope: which test suites a diff needs, beside the image checks above.
 // Only documentation and agent/editor configuration skip suites. The API and
 // web suites read each other's files (API tests read packages/gms and web
@@ -317,6 +324,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     jobs = narrowJobs(selectJobs(paths, mode), paths, event, mode, rollout);
     // Type Check and Peer Dependencies skip only for a docs-only pull request
     // into dev (#3140); the dev push keeps them, as promotion requires.
+    coverage = narrowCoverage(coverage, jobs);
     webchecks = runWebChecks(paths, {
       mode,
       baseRef: event.pull_request?.base?.ref,

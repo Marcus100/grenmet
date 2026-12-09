@@ -21,11 +21,13 @@ export const MAX_PATHS = 2000;
 //   off    every check runs (selection disabled)
 //   shadow every check runs; what selection WOULD skip is recorded (default)
 //   on     pull requests into dev run only the selected checks
+//   enforce  the same as `on` (#3267); the name the owner flips to
 export const ROLLOUTS = ["off", "shadow", "on"];
 export const normalizeRollout = (value) => {
   const text = String(value ?? "")
     .trim()
     .toLowerCase();
+  if (text === "enforce") return "on";
   return ROLLOUTS.includes(text) ? text : "shadow";
 };
 
