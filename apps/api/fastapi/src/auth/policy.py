@@ -246,6 +246,11 @@ async def can(
         raise ValueError(
             "role_source='effective' answers only the plain global question"
         )
+    if organisation is None and scope is not None and scope.target_user_id is None:
+        # A scope that names neither an organisation nor a target is a caller that
+        # meant an organisation question and lost its organisation. Falling through
+        # to the global key check would widen access, so it is refused (fail closed).
+        return False
 
     if organisation is not None:
         if user.is_superuser:
