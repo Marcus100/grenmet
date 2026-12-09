@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-21
+**Last updated:** 2026-12-09 (needs-shaping, idea and tracking added with the backlog refinement)
 
 The skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
 
@@ -29,6 +29,9 @@ returns anything below `write` (`none`, `read` or `triage`). Bot pull requests (
 
 | Label                                    | Meaning                                                                  |
 | ---------------------------------------- | ------------------------------------------------------------------------ |
+| `needs-shaping`                          | Wanted, but not yet meeting the Definition of Ready (`docs/scrum.md`); a comment lists what is missing; agents do not pick it |
+| `idea`                                   | A possibility with no near-term commitment and no milestone; agents do not pick it |
+| `tracking`                               | An epic: its work is in its sub-issues                                   |
 | `friction`                               | Something an agent worked around; filed by the `file-friction` skill     |
 | `agent-claimed`                          | An agent is working on it now; others skip it (see `routines.md`)        |
 | `risk:low`, `risk:standard`, `risk:high` | PR risk tier from `scripts/guardrails/risk-tier.mjs`, set by the Labeler workflow on every PR push (never by hand); high needs a clean `security-reviewer` pass (cross-family review is advisory); an enforcement-file PR goes to the owner to merge |

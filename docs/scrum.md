@@ -119,17 +119,20 @@ bumps the patch number (`v1.18.1`).
 
 ## The backlog
 
-Open issues are the Product Backlog. Milestones are sprints only. Each open
-issue is in exactly one class, shown by its label (first full refinement:
-9 December 2026, all 401 open issues):
+Open issues are the Product Backlog. Milestones are sprints only. Refinement
+puts each open issue in one class, shown by its label (first full refinement:
+9 December 2026, all 401 open issues). Who may apply `ready-for-agent`, and
+what else the factory needs (one allowed `area:` label, no `agent-claimed`, a
+trusted labeler), is in [triage-labels.md](agents/triage-labels.md).
 
 | Class | Label | Meaning | Who picks it |
 | --- | --- | --- | --- |
 | Ready | `ready-for-agent` | Meets the Definition of Ready below | Builders and factory routines |
 | Needs shaping | `needs-shaping` | Wanted, but missing part of the Definition of Ready; a comment lists what | Thursday refinement |
-| Needs the owner | `ready-for-human` | A decision, credential, console action, money or client conversation; a comment names it | The owner |
+| Needs the owner | `ready-for-human` | A decision, credential, console action, money or client conversation, or work an agent could not finish; a comment names it | The owner |
 | Epic | `tracking` | A parent whose work is in its sub-issues | Nobody builds it directly |
 | Idea | `idea` | A possibility with no near-term commitment; no milestone | Nobody until refinement promotes it |
+| Not yet triaged | `needs-triage`, `needs-info` | New from an outsider, or waiting on its reporter | Refinement or the owner |
 
 ### Definition of Ready
 
@@ -145,11 +148,14 @@ guessing:
 
 ### Intake
 
-- New ideas from brainstorming, and follow-ups an agent finds, are filed with
-  `idea` or `needs-shaping`, never straight to `ready-for-agent`.
-- A small finding is fixed in the same pull request, or noted in
-  `docs/exec-plans/` for the work it belongs to, instead of becoming a new
-  issue. File an issue when it needs the owner or is bigger than S.
+- New ideas from brainstorming, and follow-ups an agent finds in planning or
+  review, are filed with `idea` or `needs-shaping`, never straight to
+  `ready-for-agent`.
+- Friction, red CI, alerts and roadmap items an agent hit itself keep their
+  own path: the `file-friction` skill and the trusted sources in
+  [triage-labels.md](agents/triage-labels.md#who-may-apply-ready-for-agent).
+- A tiny finding inside the files the task already touches is fixed in the
+  same pull request when it is in scope; otherwise it is filed.
 - Work that spans several pull requests gets an execution plan in
   `docs/exec-plans/` and an epic with sub-issues, so agents read the plan
   for context.
