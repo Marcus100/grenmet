@@ -1,11 +1,13 @@
 """Idempotent phone clock-in (#3309): a retried punch never records twice."""
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.exceptions import AppException, AuthorizationError
 from src.hr.attendance import clock_router, clock_service
 from src.hr.attendance.clock_schemas import ClockRequest
 from src.hr.attendance.models import ClockPunch
@@ -149,3 +151,131 @@ def test_a_short_or_odd_key_is_refused() -> None:
     for bad in ("short", "has spaces in it", "x" * 101):
         with pytest.raises(ValueError, match="idempotency_key"):
             ClockRequest(token="site-token-01", idempotency_key=bad)
+
+
+async def test_the_same_key_race_returns_the_original_after_a_rollback(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    employee = await _setup(db_async)
+    token = await _site_token(db_async, employee)
+    _, first, *_ = await clock_service.clock(
+        session=db_async,
+        current_user=employee,
+        token=token,
+        now=utc(9, 40),
+        idempotency_key=KEY,
+    )
+    # The pre-check misses (a concurrent request has not committed yet), so the
+    # insert hits the unique key, rolls back, and the fallback finds the winner.
+    real = clock_service.replay
+    calls = {"n": 0}
+
+    async def miss_once(**kwargs: Any) -> Any:
+        calls["n"] += 1
+        return None if calls["n"] == 1 else await real(**kwargs)
+
+    monkeypatch.setattr(clock_service, "replay", miss_once)
+    outcome, duplicate = await clock_service.clock_checked(
+        session=db_async,
+        current_user=employee,
+        token=token,
+        now=utc(12, 0),
+        idempotency_key=KEY,
+    )
+    assert duplicate is True
+    assert outcome[0] == "ARRIVED"
+    assert outcome[1].id == first.id
+    assert await _count(db_async) == 1
+
+
+async def test_a_retry_after_the_double_scan_window_is_a_duplicate_with_no_flip(
+    db_async: AsyncSession,
+) -> None:
+    employee = await _setup(db_async)
+    token = await _site_token(db_async, employee)
+    _, first, *_ = await clock_service.clock(
+        session=db_async, current_user=employee, token=token, now=utc(9, 40)
+    )
+    # Within 60 s the scan is answered with the existing punch; the key is kept.
+    await clock_service.clock(
+        session=db_async,
+        current_user=employee,
+        token=token,
+        now=utc(9, 40).replace(second=30),
+        idempotency_key=KEY,
+    )
+    outcome, duplicate = await clock_service.clock_checked(
+        session=db_async,
+        current_user=employee,
+        token=token,
+        now=utc(12, 0),
+        idempotency_key=KEY,
+    )
+    assert duplicate is True
+    assert (outcome[0], outcome[1].id) == ("ARRIVED", first.id)
+    assert await _count(db_async) == 1
+
+
+async def test_a_reused_key_at_another_clock_point_is_refused(
+    db_async: AsyncSession,
+) -> None:
+    employee = await _setup(db_async)
+    token = await _site_token(db_async, employee)
+    _, other_token = await clock_service.create_site(
+        session=db_async,
+        current_user=employee,
+        department_id="dept_clock",
+        name="Side gate",
+    )
+    await clock_service.clock(
+        session=db_async,
+        current_user=employee,
+        token=token,
+        now=utc(9, 40),
+        idempotency_key=KEY,
+    )
+    with pytest.raises(AppException) as raised:
+        await clock_service.clock_checked(
+            session=db_async,
+            current_user=employee,
+            token=other_token,
+            now=utc(12, 0),
+            idempotency_key=KEY,
+        )
+    assert raised.value.status_code == 409
+    assert await _count(db_async) == 1
+
+
+async def test_a_replay_is_refused_when_the_token_is_bad_or_permission_is_lost(
+    db_async: AsyncSession,
+) -> None:
+    employee = await _setup(db_async)
+    token = await _site_token(db_async, employee)
+    await clock_service.clock(
+        session=db_async,
+        current_user=employee,
+        token=token,
+        now=utc(9, 40),
+        idempotency_key=KEY,
+    )
+    with pytest.raises(AppException) as raised:
+        await clock_service.clock_checked(
+            session=db_async,
+            current_user=employee,
+            token="not-a-real-token",
+            now=utc(12, 0),
+            idempotency_key=KEY,
+        )
+    assert raised.value.status_code == 404
+
+    employee.is_superuser = False
+    await db_async.commit()
+    await db_async.refresh(employee, ["roles"])
+    with pytest.raises(AuthorizationError):
+        await clock_service.clock_checked(
+            session=db_async,
+            current_user=employee,
+            token=token,
+            now=utc(12, 0),
+            idempotency_key=KEY,
+        )
