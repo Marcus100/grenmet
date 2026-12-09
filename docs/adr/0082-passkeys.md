@@ -122,6 +122,14 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
 - Sign-count rule: when either the stored or the new count is above zero and
   the new one is not higher, refuse the sign-in, **disable the credential**, write an audit row and send
   the notice (a possible copy); the person can remove it and make a new one.
+  The check and the update happen in one transaction that locks the credential
+  row (`SELECT ... FOR UPDATE`), so two assertions for one credential are
+  decided one after the other, never together. One exception separates a late
+  arrival from a clone: if the refused assertion's count is lower than the
+  stored one and the stored count was written less than 30 seconds ago (two
+  sign-ins in flight at once), only that sign-in is refused; the credential
+  stays enabled and an audit row is written. Any other non-increasing count
+  disables the credential as above.
   The backup-eligible flag must be the same at sign-in as at make; a change is
   refused and audited like a clone. Many synced passkeys always report zero; that
   is accepted.
@@ -207,9 +215,14 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   - The return address is stored when R is created and never read from the
     query.
   - A failed or abandoned ceremony uses up R; a new one needs a new request.
-  - This stops a stolen admin session from sending the link to the real
-    person and having them approve it, or from completing it in the
-    attacker's own browser. Step-up by passkey applies to privileged staff that
+  - This reduces, but does not remove, the risk of a stolen admin session
+    sending the link to the real person and having them approve it. The
+    action-naming page is what lets the person refuse, and the five-minute
+    single-use request limits the window. No control can fully close this path
+    against someone holding only the admin session, because a secret kept in
+    the browser that created R is also held by that attacker; the residual risk
+    is accepted. Completing it in the attacker's own browser is refused by the
+    user check above. Step-up by passkey applies to privileged staff that
   are not superusers (superusers use the authenticator app).
 - A privileged account cannot remove its last second factor.
 
@@ -225,7 +238,10 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   well as the fresh proof. A fresh code or Google sign-in alone is refused.
   This applies only once the account already has a second factor: a privileged
   person with none enrols the first one on a fresh sign-in, so nobody is locked
-  out. A staff member whose only second factor was a lost passkey recovers with
+  out. The first passkey on a privileged account follows the first-authenticator
+  rules of ADR-0059 (`totp_enrolment`, #952): an emailed code (a Google-only or
+  password-only session is not enough), the person's other sessions ended, and
+  an alert to the owner. A staff member whose only second factor was a lost passkey recovers with
   a recovery code, or an administrator reset that writes an audit entry; the
   email code alone never restores a privileged session.
 - **Removing a passkey takes back what it granted.** The session records
