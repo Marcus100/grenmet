@@ -146,7 +146,9 @@ jobs:
   # requires it. It always compares against the dev branch, not the PR's base:
   # a PR opened against staging and later retargeted to dev (no re-run on
   # edit) would otherwise skip the check. A dev to staging promotion carries
-  # dev's list, so it shows no change.
+  # dev's list, so it shows no change. A release PR (head already on dev or
+  # staging) is also compared with its own base, so a tier raised on dev
+  # after the cut is not a lowering; every other PR is strict against dev.
   tier-list:
     name: Module tier list
     runs-on: ubuntu-latest
@@ -171,9 +173,11 @@ jobs:
           # refs/pull/N/merge lives in the base repo: a branch forked before
           # another PR added a module shows no change unless it edits the file.
           MERGE_SHA: ${{ github.sha }}
-          # The PR's own base (dev, staging or main): a tier raised on dev
-          # after a release was cut is not a lowering by that release PR.
+          # Release PRs only: a tier raised on dev after the cut is not a
+          # lowering by the promotion. Never for any other PR (see below).
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           if [ ! -f apps/api/fastapi/module-tiers.json ]; then
@@ -186,7 +190,20 @@ jobs:
             "repos/$BASE_REPO/contents/apps/api/fastapi/module-tiers.json?ref=$MERGE_SHA" > "$head"
           prbase="$RUNNER_TEMP/pr-base-module-tiers.json"
           extra=()
-          if gh api -H "Accept: application/vnd.github.raw+json" \
+          # The PR's own base list is used only for a PR into staging or main
+          # whose head is already on dev or staging (agents cannot push
+          # there, so an agent branch never qualifies). A PR opened against
+          # staging and retargeted to dev (no re-run on edit) is strict.
+          promotion=false
+          if [ "$PR_BASE_REF" = staging ] || [ "$PR_BASE_REF" = main ]; then
+            for protected in dev staging; do
+              status=$(gh api "repos/$BASE_REPO/compare/$HEAD_SHA...$protected" --jq .status || true)
+              if [ "$status" = identical ] || [ "$status" = behind ]; then
+                promotion=true
+              fi
+            done
+          fi
+          if [ "$promotion" = true ] && gh api -H "Accept: application/vnd.github.raw+json" \
             "repos/$BASE_REPO/contents/apps/api/fastapi/module-tiers.json?ref=$PR_BASE_SHA" > "$prbase"; then
             extra=("$prbase")
           fi

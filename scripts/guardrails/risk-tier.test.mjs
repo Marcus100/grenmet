@@ -488,12 +488,16 @@ test("the module tier list check runs in its own job that never runs PR code", (
   const job = workflow.split("\n  tier-list:")[1]?.split("\n  guardrails:")[0];
   assert.ok(job, "ci-web.yml has no tier-list job");
   assert.ok(job.includes("ref: dev\n"));
-  assert.ok(
-    !job.includes("base.ref"),
-    "the check must not depend on the PR base"
-  );
+  // No step is skipped by the PR's base (a retarget would skip it).
+  for (const line of job.split("\n").filter((l) => l.trim().startsWith("if:")))
+    assert.ok(!line.includes("base.ref"), `a step is skipped by base: ${line}`);
   assert.ok(!job.includes("ref: ${{ github.event.pull_request.base"));
   assert.ok(job.includes("ref=$PR_BASE_SHA"));
+  // The PR-base list gates on a staging or main base and an ancestor head.
+  assert.ok(job.includes('[ "$PR_BASE_REF" = staging ]'));
+  assert.ok(job.includes('[ "$PR_BASE_REF" = main ]'));
+  assert.ok(job.includes("compare/$HEAD_SHA...$protected"));
+  assert.ok(job.includes('[ "$promotion" = true ]'));
   assert.ok(job.includes("--compare-tiers"));
   assert.ok(job.includes("ref=$MERGE_SHA"));
   for (const forbidden of [
