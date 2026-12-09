@@ -13,14 +13,14 @@ import {
 
 test("parses github.com https, ssh and scp forms, with and without .git", () => {
   for (const url of [
-    "https://github.com/barrelsgd/grenmet",
-    "https://github.com/barrelsgd/grenmet.git",
-    "https://github.com/barrelsgd/grenmet/\n",
-    "git@github.com:barrelsgd/grenmet.git",
-    "git@github.com:barrelsgd/grenmet",
-    "ssh://git@github.com/barrelsgd/grenmet.git",
+    "https://github.com/barrels-grenada/grenmet",
+    "https://github.com/barrels-grenada/grenmet.git",
+    "https://github.com/barrels-grenada/grenmet/\n",
+    "git@github.com:barrels-grenada/grenmet.git",
+    "git@github.com:barrels-grenada/grenmet",
+    "ssh://git@github.com/barrels-grenada/grenmet.git",
   ]) {
-    assert.equal(parseRemoteUrl(url), "barrelsgd/grenmet", url);
+    assert.equal(parseRemoteUrl(url), "barrels-grenada/grenmet", url);
   }
 });
 
@@ -60,18 +60,18 @@ test("rejects other hosts, garbage, queries, fragments, traversal, extra segment
 
 test("allowlist is case-insensitive and returns canonical case", () => {
   assert.equal(canonicalRepo("marcus100/GRENMET"), "Marcus100/grenmet");
-  assert.equal(canonicalRepo("BarrelsGD/Grenmet"), "barrelsgd/grenmet");
+  assert.equal(canonicalRepo("Barrels-Grenada/Grenmet"), "barrels-grenada/grenmet");
   assert.equal(canonicalRepo("someone/else"), null);
   assert.ok(isAllowedRepo("MARCUS100/grenmet"));
   assert.ok(ALLOWED_REPOS.includes(DEFAULT_REPO));
 });
 
 test("env overrides the remote; a repo outside the allowlist warns and defaults", () => {
-  const origin = () => "git@github.com:barrelsgd/grenmet.git";
+  const origin = () => "git@github.com:barrels-grenada/grenmet.git";
   const warnings = [];
   const warn = (line) => warnings.push(line);
   assert.equal(resolveRepo({ env: { GRENMET_REPO: "marcus100/GRENMET" }, readOrigin: origin, warn }), "Marcus100/grenmet");
-  assert.equal(resolveRepo({ env: {}, readOrigin: origin, warn }), "barrelsgd/grenmet");
+  assert.equal(resolveRepo({ env: {}, readOrigin: origin, warn }), "barrels-grenada/grenmet");
   assert.equal(warnings.length, 0);
   assert.equal(resolveRepo({ env: { GRENMET_REPO: "evil/fork" }, readOrigin: origin, warn }), DEFAULT_REPO);
   assert.equal(resolveRepo({ env: { GRENMET_REPO: "bad" }, readOrigin: origin, warn }), DEFAULT_REPO);
@@ -83,7 +83,7 @@ test("remote handling: changed remote changes slug; fork, other host and garbage
   const warn = (line) => warnings.push(line);
   const run = (url) => resolveRepo({ env: {}, readOrigin: () => url, warn });
   assert.equal(run("https://github.com/marcus100/grenmet.git"), "Marcus100/grenmet");
-  assert.equal(run("https://github.com/barrelsgd/grenmet.git"), "barrelsgd/grenmet");
+  assert.equal(run("https://github.com/barrels-grenada/grenmet.git"), "barrels-grenada/grenmet");
   assert.equal(run(""), DEFAULT_REPO);
   assert.equal(warnings.length, 0);
   assert.equal(run("https://github.com/fork/grenmet.git"), DEFAULT_REPO);

@@ -5,14 +5,14 @@
 // (compared case-insensitively, returned in canonical case); anything else
 // falls back to DEFAULT_REPO with a one-line warning on stderr, so a fork or
 // a typo never makes a script act on another repository.
-// Changing the remote (the move into the barrelsgd organisation) changes
+// Changing the remote (the move into the barrels-grenada organisation, inside the Barrels Enterprise account) changes
 // every script without an edit. Computed once per process.
 import { execFileSync } from "node:child_process";
 
 export const DEFAULT_REPO = "Marcus100/grenmet";
 export const ALLOWED_REPOS = Object.freeze([
   "Marcus100/grenmet",
-  "barrelsgd/grenmet",
+  "barrels-grenada/grenmet",
 ]);
 
 const PART = "[A-Za-z0-9_][A-Za-z0-9_.-]*";
