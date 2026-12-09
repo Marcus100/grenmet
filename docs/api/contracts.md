@@ -661,10 +661,11 @@ outliers moved, with no aliases (operation IDs unchanged unless noted):
 
 ### App-scoped sign-in (ADR-0016)
 
-**Joining apps (16 October 2026).** Every app with sign-in asks "Join <app>?"
-once: the handoff returns 409 until it is called with `join: true`.
-Self-service apps (Events, weather, mbia, signal, docs, elections) then join
-instantly. GAA Admin (`scope="staff"`): the 409 detail starts "Request access";
+**Joining apps (16 October 2026; amended by #3081, see "Joining a
+self-service app" below).** Self-service apps (Events, weather, mbia, signal,
+docs, elections) no longer ask "Join <app>?": the handoff issues the code and
+the role is granted when the app redeems it. `join: true` still grants at
+once. GAA Admin (`scope="staff"`): the 409 detail starts "Request access";
 `join: true` records `staff_access_requested_at` and returns 403
 `"Your request is waiting for an administrator to approve it."` until an
 administrator approves. CMS cannot be joined (superuser grant). On
@@ -689,7 +690,7 @@ their own host-only cookie. All routes are public and rate-limited:
 | `POST /api/v1/auth/account/apps` | List single sign-on apps with `joined` and `can_leave`; body is the auth.barrels.gd account `session_token` (an app session gets 401) |
 | `POST /api/v1/auth/account/apps/{app}/join` · `/leave` | Join (default role) or leave (remove it and end that app's sessions only) a self sign-up app; `leave` returns `still_has_access` when another role keeps access; staff apps return 403 |
 | `POST /api/v1/auth/apps/{app}/phone/link/start` · `/verify` | Signed-in member links a phone number |
-| `POST /api/v1/auth/apps/{app}/handoff` | Single sign-on (ADR-0017): auth's server swaps the account session plus a `state` for a one-use, 60-second code and the app's `callback_url`. 409 = join required (retry with `join: true`), 403 = no access |
+| `POST /api/v1/auth/apps/{app}/handoff` | Single sign-on (ADR-0017): auth's server swaps the account session plus a `state` for a one-use, 60-second code and the app's `callback_url`. A self-service app gets its code with no join step (the default role is granted at redeem, #3081); a staff app answers 409 "Request access" until `join: true`; 403 = no access |
 | `POST /api/v1/auth/apps/{app}/handoff/redeem` | The app's server swaps `code`, `state` and its `client_secret` for a new session in that app only |
 
 Responses are `SessionLoginResponse`. Access tokens from these sessions carry an
@@ -754,9 +755,11 @@ sends a sign-in code. Its success response changed from 201 UserPublic to 200
 Message (breaking change, #958).
 
 Public sites registered for single sign-on (`weather`, `mbia`, `signal`, `docs`,
-`elections`) have no sign-in routes of their own and `join_prompt=False`: the
-handoff grants their `<key>-member` role (`app.<key>.access`) on first visit
-instead of returning 409. Events keeps the "Join" prompt.
+`elections`) have no sign-in routes of their own. Since #3081 they join like every
+self-service app: the handoff marks the code and grants their `<key>-member` role
+(`app.<key>.access`) at redeem, instead of returning 409 (see "Joining a
+self-service app"). The exception is `account` (`join_prompt=False`), whose role is
+granted at handoff start.
 
 Superuser invitations (ADR-0059 rule 1). `POST /auth/superuser-invitations` (create),
 `GET /auth/superuser-invitations` (open invitations, no tokens) and
@@ -781,6 +784,24 @@ Session login, refresh, and session-token exchange responses return the delibera
 reduced `SessionUserPublic` projection (`id`, `email`, `full_name`, `is_active`, and
 `is_superuser`), not the full `UserPublic` profile. `token_type` is the literal
 `"bearer"`; both shapes are generated into the shared client.
+
+### Authentication audit events (#2916)
+
+Each event is one `audit_entry` under the account (`entity_type` `account`, `record_type`
+`account_security`, readable through the audit routes), written by
+`src/auth/audit_events.py`. `changes` carries `security` (the action), `method`
+(`password`, `email_code`, `authenticator`, `logout`, `account`), `outcome` (`ok` or
+`failed`), `app` when an app's sign-in, and `request_id`. Actions (at most 20 characters):
+`password_sign_in`, `sign_in_failed`, `sign_in_locked`, `factor_failed`, `factor_locked`,
+`password_changed`, `password_reset`, `session_revoked`, `sessions_revoked_all`, plus the
+earlier `code_sign_in`, `totp_enabled`, `totp_disabled`, `recovery_code_used`,
+`recovery_replaced`, `step_up` and `step_up_failed`.
+
+- No password, code, token, hash, address or IP is written. A failed sign-in of an address
+  with no account writes nothing.
+- The write runs in a savepoint: a failure is logged (action and user id only) and the
+  sign-in carries on. Failure paths that end in an error commit their own row.
+- No retention job purges `audit_entry` today.
 
 ## Error Shape
 
@@ -3840,4 +3861,4 @@ Code: `apps/api/fastapi/src/auth/passkeys/` (model, service, router; library `we
 
 ## Joining a self-service app (#3081)
 
-`POST /auth/apps/{app}/handoff` never answers 409 "Join" for a self-service app: it issues the code and marks it. `handoff_redeem`, after the app proves the `state`, grants the default role (audited `role_auto_grant`). A `/continue` link someone else wrote joins nobody. Opening any self-service app's own sign-in link (for example `/auth/start`) while signed in does join you, with that app's default role only, never more, audited as `role_auto_grant`. Leaving a self-service app lasts only until the next sign-in to it. Explicit `join=true` still grants at once; staff apps still answer 409 "Request access".
+`POST /auth/apps/{app}/handoff` never answers 409 "Join" for a self-service app: it issues the code and marks it. `handoff_redeem`, after the app proves the `state`, grants the default role (audited `role_auto_grant`); the one exception is `account`, whose role is granted at handoff start. A `/continue` link someone else wrote joins nobody. Opening any self-service app's own sign-in link (for example `/auth/start`) while signed in does join you, with that app's default role only, never more, audited as `role_auto_grant`. Leaving a self-service app lasts only until the next sign-in to it. Explicit `join=true` still grants at once; staff apps still answer 409 "Request access".

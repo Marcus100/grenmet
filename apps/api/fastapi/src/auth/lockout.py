@@ -182,10 +182,15 @@ async def sign_in_locked(email: str, address: str) -> bool:
     ) or await login_address_lockout.is_locked(_address_key(email, address))
 
 
-async def record_sign_in_failure(email: str, address: str) -> None:
-    """Count one wrong password (or emailed code) on both keys."""
-    await login_address_lockout.record_failure(_address_key(email, address))
-    await login_lockout.record_failure(email)
+async def record_sign_in_failure(email: str, address: str) -> bool:
+    """Count one wrong password (or emailed code) on both keys.
+
+    True when this failure set a lock on either key (the lockout audit row, #2916)."""
+    by_address = await login_address_lockout.record_failure(
+        _address_key(email, address)
+    )
+    by_account = await login_lockout.record_failure(email)
+    return by_address or by_account
 
 
 async def reset_sign_in(email: str, address: str) -> None:
