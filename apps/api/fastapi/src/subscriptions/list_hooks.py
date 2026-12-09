@@ -8,12 +8,21 @@ manifest's ``registrations``, so this module imports no such module.
 With nothing registered every list behaves as a plain site list.
 """
 
+import logging
 from collections.abc import Awaitable, Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .constants import MAILING_LISTS, MailingList
 from .models import ListSubscription
+
+logger = logging.getLogger(__name__)
+
+# Lists and queued mail that a module owns. When that module's hook is not installed
+# (a process that never ran the manifest registrations) the checks fail closed: the
+# mail is not wanted, so nobody is mailed after unsubscribing or erasure.
+OWNED_LIST_PREFIXES = ("app-open-",)
+OWNED_MAIL_KEY_PREFIXES = ("app-open:",)
 
 SiteKeyFor = Callable[[str], str | None]
 StatusQuery = Callable[[str], dict[str, str]]
@@ -88,11 +97,19 @@ def launched_name(list_key: str) -> str | None:
 
 
 async def unsubscribed(session: AsyncSession, row: ListSubscription) -> None:
+    if not _on_unsubscribed and row.list_key.startswith(OWNED_LIST_PREFIXES):
+        # No address or id in the log: only that the release could not run.
+        logger.warning(
+            "Unsubscribe hook missing for an owned list; mail check fails closed"
+        )
     for hook in _on_unsubscribed:
         await hook(session, row)
 
 
 async def mail_still_wanted(session: AsyncSession, dedupe_key: str) -> bool:
+    if not _mail_still_wanted and dedupe_key.startswith(OWNED_MAIL_KEY_PREFIXES):
+        logger.warning("Send-time check missing for an owned mail; not sending")
+        return False
     for hook in _mail_still_wanted:
         if not await hook(session, dedupe_key):
             return False
