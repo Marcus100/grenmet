@@ -34,10 +34,19 @@ const FILE_NAME =
  * values apply (it refuses a database that is not the journeys' own).
  */
 function stackEnvironment(): NodeJS.ProcessEnv {
-  const kept = Object.entries(processEnv).filter(
-    ([name]) => !(name.startsWith("EREGISTER_") || name.startsWith("WIS2BOX_"))
-  );
-  return { ...Object.fromEntries(kept), ENVIRONMENT: "local" };
+  const env: Record<string, string | undefined> = {
+    ...processEnv,
+    ENVIRONMENT: "local",
+  };
+  for (const name of Object.keys(env)) {
+    if (name.startsWith("EREGISTER_") || name.startsWith("WIS2BOX_")) {
+      // child_process leaves out variables whose value is undefined.
+      env[name] = undefined;
+    }
+  }
+  // A plain record: NODE_ENV, which the Next.js types require, comes through
+  // with the rest of processEnv.
+  return env as NodeJS.ProcessEnv;
 }
 
 function stack(command: "reset-wis2" | "drain-wis2"): string[] {
