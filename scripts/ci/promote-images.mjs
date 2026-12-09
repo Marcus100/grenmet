@@ -349,6 +349,35 @@ export function verifyStaging({ sha, tree, docker, owner, repository }) {
 }
 
 /**
+ * The journeys prove the API serves `sha`, but a deploy that started while they
+ * ran can leave the frontends on another commit even when the API replacement
+ * was rejected (CodeRabbit finding on #3099). So the gate also requires that no
+ * newer Staging Pipeline run exists for the staging branch: the newest run must
+ * be for this very commit. A newer run, finished or not, leaves the tree
+ * unverified; the next cut verifies its own tree.
+ */
+export function assertNoNewerDeploy({ sha, gh }) {
+  const runs = JSON.parse(
+    gh([
+      "run",
+      "list",
+      "--workflow",
+      "pipeline-staging.yml",
+      "--branch",
+      "staging",
+      "--limit",
+      "1",
+      "--json",
+      "headSha",
+    ])
+  );
+  if (runs[0]?.headSha !== sha)
+    throw new Error(
+      `A newer staging deploy (${String(runs[0]?.headSha).slice(0, 9)}) started after ${sha.slice(0, 9)}; the journeys cannot be tied to one commit, so the tree stays unverified`
+    );
+}
+
+/**
  * Owner cutover, read-only: the package versions that carry an old
  * `staging-verified-tree-*` tag but never reached production (no
  * `production-sha-*` tag on the same digest). `versions` is
@@ -470,6 +499,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         `Promoted tree ${result.tree} (dev commit ${result.source}) to ${target}:\n\n${result.digests.map(({ repo, digest }) => `- \`${repo}@${digest}\``).join("\n")}`
       );
     } else if (command === "verified") {
+      assertNoNewerDeploy({ sha: env.STAGING_SHA, gh: context.gh });
       const result = verifyStaging({
         ...context,
         sha: env.STAGING_SHA,

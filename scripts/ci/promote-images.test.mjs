@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  assertNoNewerDeploy,
   formatDigests,
   imageRepositories,
   LEGACY_PREFIX,
@@ -43,6 +44,7 @@ const DEV_MISSING = /Dev images missing for tree/u;
 const NOT_VERIFIED = /Staging has not deployed and accepted tree/u;
 const RETAG_MISMATCH = /resolves to sha256:9+, expected/u;
 const NEVER_PROMOTED = /Staging never promoted commit/u;
+const NEWER_DEPLOY = /newer staging deploy/u;
 const SHA_REQUIRED = /STAGING_SHA is required/u;
 const RETAG_NOTHING = /resolves to nothing, expected/u;
 
@@ -716,4 +718,17 @@ test("the cutover list names old-tagged versions that never reached production",
   assert.deepEqual(legacyUnreleased(versions), [
     { id: 1, tags: [`${LEGACY_PREFIX}${TREE}`] },
   ]);
+});
+
+test("a staging deploy that started after the tested commit leaves the tree unverified", () => {
+  const latest = (headSha) => () => JSON.stringify([{ headSha }]);
+  assertNoNewerDeploy({ sha: STAGING, gh: latest(STAGING) });
+  assert.throws(
+    () => assertNoNewerDeploy({ sha: STAGING, gh: latest(DEV) }),
+    NEWER_DEPLOY
+  );
+  assert.throws(
+    () => assertNoNewerDeploy({ sha: STAGING, gh: () => "[]" }),
+    NEWER_DEPLOY
+  );
 });
