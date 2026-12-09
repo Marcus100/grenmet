@@ -16,6 +16,10 @@ export const eventsRemoveConnectionStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const eventsRemoveConnectionStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsRemoveConnectionStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -35,6 +39,7 @@ export const eventsRemoveConnectionResponseSchema =
 
 export const eventsRemoveConnectionErrorSchema = z.union([
   eventsRemoveConnectionStatus401Schema,
+  eventsRemoveConnectionStatus403Schema,
   eventsRemoveConnectionStatus404Schema,
   eventsRemoveConnectionStatus422Schema,
   eventsRemoveConnectionStatus429Schema,

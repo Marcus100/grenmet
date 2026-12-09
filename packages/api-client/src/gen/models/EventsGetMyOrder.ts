@@ -29,6 +29,12 @@ export type EventsGetMyOrderStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsGetMyOrderStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsGetMyOrderStatus404 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type EventsGetMyOrderOptions = {
 export type EventsGetMyOrderResponses = {
   "200": EventsGetMyOrderStatus200;
   "401": EventsGetMyOrderStatus401;
+  "403": EventsGetMyOrderStatus403;
   "404": EventsGetMyOrderStatus404;
   "422": EventsGetMyOrderStatus422;
   "429": EventsGetMyOrderStatus429;

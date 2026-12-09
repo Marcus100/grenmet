@@ -27,6 +27,12 @@ export type RewardsWithdrawFromLeaderboardStatus401 = ApiError;
 export type RewardsWithdrawFromLeaderboardStatus403 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type RewardsWithdrawFromLeaderboardStatus404 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -43,6 +49,7 @@ export type RewardsWithdrawFromLeaderboardResponses = {
   "204": RewardsWithdrawFromLeaderboardStatus204;
   "401": RewardsWithdrawFromLeaderboardStatus401;
   "403": RewardsWithdrawFromLeaderboardStatus403;
+  "404": RewardsWithdrawFromLeaderboardStatus404;
   "422": RewardsWithdrawFromLeaderboardStatus422;
 };
 

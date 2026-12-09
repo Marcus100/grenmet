@@ -24,6 +24,12 @@ export type AuthGetAppIdentityStatus200 = AppIdentityPublic;
 export type AuthGetAppIdentityStatus401 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthGetAppIdentityStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -39,6 +45,7 @@ export type AuthGetAppIdentityOptions = {
 export type AuthGetAppIdentityResponses = {
   "200": AuthGetAppIdentityStatus200;
   "401": AuthGetAppIdentityStatus401;
+  "403": AuthGetAppIdentityStatus403;
   "422": AuthGetAppIdentityStatus422;
 };
 

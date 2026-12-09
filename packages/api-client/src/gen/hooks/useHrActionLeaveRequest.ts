@@ -14,6 +14,7 @@ import { hrActionLeaveRequest } from "../clients/hrActionLeaveRequest.js";
 import type {
   HrActionLeaveRequestOptions,
   HrActionLeaveRequestStatus200,
+  HrActionLeaveRequestStatus401,
   HrActionLeaveRequestStatus403,
   HrActionLeaveRequestStatus404,
   HrActionLeaveRequestStatus409,
@@ -32,6 +33,7 @@ export function hrActionLeaveRequestMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrActionLeaveRequestStatus200,
     ResponseErrorConfig<
+      | HrActionLeaveRequestStatus401
       | HrActionLeaveRequestStatus403
       | HrActionLeaveRequestStatus404
       | HrActionLeaveRequestStatus409
@@ -62,6 +64,7 @@ export function useHrActionLeaveRequest<TContext>(
     mutation?: UseMutationOptions<
       HrActionLeaveRequestStatus200,
       ResponseErrorConfig<
+        | HrActionLeaveRequestStatus401
         | HrActionLeaveRequestStatus403
         | HrActionLeaveRequestStatus404
         | HrActionLeaveRequestStatus409
@@ -85,6 +88,7 @@ export function useHrActionLeaveRequest<TContext>(
   ) as UseMutationOptions<
     HrActionLeaveRequestStatus200,
     ResponseErrorConfig<
+      | HrActionLeaveRequestStatus401
       | HrActionLeaveRequestStatus403
       | HrActionLeaveRequestStatus404
       | HrActionLeaveRequestStatus409
@@ -97,6 +101,7 @@ export function useHrActionLeaveRequest<TContext>(
   return useMutation<
     HrActionLeaveRequestStatus200,
     ResponseErrorConfig<
+      | HrActionLeaveRequestStatus401
       | HrActionLeaveRequestStatus403
       | HrActionLeaveRequestStatus404
       | HrActionLeaveRequestStatus409
@@ -114,6 +119,7 @@ export function useHrActionLeaveRequest<TContext>(
   ) as UseMutationResult<
     HrActionLeaveRequestStatus200,
     ResponseErrorConfig<
+      | HrActionLeaveRequestStatus401
       | HrActionLeaveRequestStatus403
       | HrActionLeaveRequestStatus404
       | HrActionLeaveRequestStatus409

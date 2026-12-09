@@ -22,6 +22,12 @@ export type HrOffboardStaffStatus200 = Message;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrOffboardStaffStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrOffboardStaffStatus403 = ApiError;
 
 /**
@@ -51,6 +57,7 @@ export type HrOffboardStaffOptions = {
 
 export type HrOffboardStaffResponses = {
   "200": HrOffboardStaffStatus200;
+  "401": HrOffboardStaffStatus401;
   "403": HrOffboardStaffStatus403;
   "404": HrOffboardStaffStatus404;
   "409": HrOffboardStaffStatus409;

@@ -15,6 +15,7 @@ import type {
   EventsRsvpListingOptions,
   EventsRsvpListingStatus204,
   EventsRsvpListingStatus401,
+  EventsRsvpListingStatus403,
   EventsRsvpListingStatus404,
   EventsRsvpListingStatus422,
   EventsRsvpListingStatus429,
@@ -33,6 +34,7 @@ export function eventsRsvpListingMutationOptions<TContext = unknown>(
     EventsRsvpListingStatus204,
     ResponseErrorConfig<
       | EventsRsvpListingStatus401
+      | EventsRsvpListingStatus403
       | EventsRsvpListingStatus404
       | EventsRsvpListingStatus422
       | EventsRsvpListingStatus429
@@ -62,6 +64,7 @@ export function useEventsRsvpListing<TContext>(
       EventsRsvpListingStatus204,
       ResponseErrorConfig<
         | EventsRsvpListingStatus401
+        | EventsRsvpListingStatus403
         | EventsRsvpListingStatus404
         | EventsRsvpListingStatus422
         | EventsRsvpListingStatus429
@@ -85,6 +88,7 @@ export function useEventsRsvpListing<TContext>(
     EventsRsvpListingStatus204,
     ResponseErrorConfig<
       | EventsRsvpListingStatus401
+      | EventsRsvpListingStatus403
       | EventsRsvpListingStatus404
       | EventsRsvpListingStatus422
       | EventsRsvpListingStatus429
@@ -97,6 +101,7 @@ export function useEventsRsvpListing<TContext>(
     EventsRsvpListingStatus204,
     ResponseErrorConfig<
       | EventsRsvpListingStatus401
+      | EventsRsvpListingStatus403
       | EventsRsvpListingStatus404
       | EventsRsvpListingStatus422
       | EventsRsvpListingStatus429
@@ -114,6 +119,7 @@ export function useEventsRsvpListing<TContext>(
     EventsRsvpListingStatus204,
     ResponseErrorConfig<
       | EventsRsvpListingStatus401
+      | EventsRsvpListingStatus403
       | EventsRsvpListingStatus404
       | EventsRsvpListingStatus422
       | EventsRsvpListingStatus429

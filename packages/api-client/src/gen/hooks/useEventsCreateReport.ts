@@ -15,6 +15,7 @@ import type {
   EventsCreateReportOptions,
   EventsCreateReportStatus201,
   EventsCreateReportStatus401,
+  EventsCreateReportStatus403,
   EventsCreateReportStatus404,
   EventsCreateReportStatus422,
   EventsCreateReportStatus429,
@@ -33,6 +34,7 @@ export function eventsCreateReportMutationOptions<TContext = unknown>(
     EventsCreateReportStatus201,
     ResponseErrorConfig<
       | EventsCreateReportStatus401
+      | EventsCreateReportStatus403
       | EventsCreateReportStatus404
       | EventsCreateReportStatus422
       | EventsCreateReportStatus429
@@ -62,6 +64,7 @@ export function useEventsCreateReport<TContext>(
       EventsCreateReportStatus201,
       ResponseErrorConfig<
         | EventsCreateReportStatus401
+        | EventsCreateReportStatus403
         | EventsCreateReportStatus404
         | EventsCreateReportStatus422
         | EventsCreateReportStatus429
@@ -85,6 +88,7 @@ export function useEventsCreateReport<TContext>(
     EventsCreateReportStatus201,
     ResponseErrorConfig<
       | EventsCreateReportStatus401
+      | EventsCreateReportStatus403
       | EventsCreateReportStatus404
       | EventsCreateReportStatus422
       | EventsCreateReportStatus429
@@ -97,6 +101,7 @@ export function useEventsCreateReport<TContext>(
     EventsCreateReportStatus201,
     ResponseErrorConfig<
       | EventsCreateReportStatus401
+      | EventsCreateReportStatus403
       | EventsCreateReportStatus404
       | EventsCreateReportStatus422
       | EventsCreateReportStatus429
@@ -114,6 +119,7 @@ export function useEventsCreateReport<TContext>(
     EventsCreateReportStatus201,
     ResponseErrorConfig<
       | EventsCreateReportStatus401
+      | EventsCreateReportStatus403
       | EventsCreateReportStatus404
       | EventsCreateReportStatus422
       | EventsCreateReportStatus429

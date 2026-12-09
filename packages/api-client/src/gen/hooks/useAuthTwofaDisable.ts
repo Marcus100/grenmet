@@ -15,6 +15,8 @@ import type {
   AuthTwofaDisableOptions,
   AuthTwofaDisableStatus200,
   AuthTwofaDisableStatus400,
+  AuthTwofaDisableStatus401,
+  AuthTwofaDisableStatus403,
   AuthTwofaDisableStatus422,
   AuthTwofaDisableStatus429,
 } from "../models/AuthTwofaDisable.js";
@@ -32,6 +34,8 @@ export function authTwofaDisableMutationOptions<TContext = unknown>(
     AuthTwofaDisableStatus200,
     ResponseErrorConfig<
       | AuthTwofaDisableStatus400
+      | AuthTwofaDisableStatus401
+      | AuthTwofaDisableStatus403
       | AuthTwofaDisableStatus422
       | AuthTwofaDisableStatus429
     >,
@@ -56,6 +60,8 @@ export function useAuthTwofaDisable<TContext>(
       AuthTwofaDisableStatus200,
       ResponseErrorConfig<
         | AuthTwofaDisableStatus400
+        | AuthTwofaDisableStatus401
+        | AuthTwofaDisableStatus403
         | AuthTwofaDisableStatus422
         | AuthTwofaDisableStatus429
       >,
@@ -78,6 +84,8 @@ export function useAuthTwofaDisable<TContext>(
     AuthTwofaDisableStatus200,
     ResponseErrorConfig<
       | AuthTwofaDisableStatus400
+      | AuthTwofaDisableStatus401
+      | AuthTwofaDisableStatus403
       | AuthTwofaDisableStatus422
       | AuthTwofaDisableStatus429
     >,
@@ -89,6 +97,8 @@ export function useAuthTwofaDisable<TContext>(
     AuthTwofaDisableStatus200,
     ResponseErrorConfig<
       | AuthTwofaDisableStatus400
+      | AuthTwofaDisableStatus401
+      | AuthTwofaDisableStatus403
       | AuthTwofaDisableStatus422
       | AuthTwofaDisableStatus429
     >,
@@ -105,6 +115,8 @@ export function useAuthTwofaDisable<TContext>(
     AuthTwofaDisableStatus200,
     ResponseErrorConfig<
       | AuthTwofaDisableStatus400
+      | AuthTwofaDisableStatus401
+      | AuthTwofaDisableStatus403
       | AuthTwofaDisableStatus422
       | AuthTwofaDisableStatus429
     >,

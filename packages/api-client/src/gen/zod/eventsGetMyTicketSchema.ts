@@ -17,6 +17,10 @@ export const eventsGetMyTicketStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const eventsGetMyTicketStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsGetMyTicketStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -35,6 +39,7 @@ export const eventsGetMyTicketResponseSchema = eventsGetMyTicketStatus200Schema;
 
 export const eventsGetMyTicketErrorSchema = z.union([
   eventsGetMyTicketStatus401Schema,
+  eventsGetMyTicketStatus403Schema,
   eventsGetMyTicketStatus404Schema,
   eventsGetMyTicketStatus422Schema,
   eventsGetMyTicketStatus429Schema,

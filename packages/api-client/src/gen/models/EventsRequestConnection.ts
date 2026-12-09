@@ -21,6 +21,12 @@ export type EventsRequestConnectionStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsRequestConnectionStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsRequestConnectionStatus404 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type EventsRequestConnectionOptions = {
 export type EventsRequestConnectionResponses = {
   "200": EventsRequestConnectionStatus200;
   "401": EventsRequestConnectionStatus401;
+  "403": EventsRequestConnectionStatus403;
   "404": EventsRequestConnectionStatus404;
   "409": EventsRequestConnectionStatus409;
   "422": EventsRequestConnectionStatus422;

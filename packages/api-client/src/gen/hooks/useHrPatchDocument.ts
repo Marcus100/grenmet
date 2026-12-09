@@ -15,6 +15,7 @@ import type {
   HrPatchDocumentOptions,
   HrPatchDocumentStatus200,
   HrPatchDocumentStatus400,
+  HrPatchDocumentStatus401,
   HrPatchDocumentStatus403,
   HrPatchDocumentStatus404,
   HrPatchDocumentStatus422,
@@ -33,6 +34,7 @@ export function hrPatchDocumentMutationOptions<TContext = unknown>(
     HrPatchDocumentStatus200,
     ResponseErrorConfig<
       | HrPatchDocumentStatus400
+      | HrPatchDocumentStatus401
       | HrPatchDocumentStatus403
       | HrPatchDocumentStatus404
       | HrPatchDocumentStatus422
@@ -63,6 +65,7 @@ export function useHrPatchDocument<TContext>(
       HrPatchDocumentStatus200,
       ResponseErrorConfig<
         | HrPatchDocumentStatus400
+        | HrPatchDocumentStatus401
         | HrPatchDocumentStatus403
         | HrPatchDocumentStatus404
         | HrPatchDocumentStatus422
@@ -86,6 +89,7 @@ export function useHrPatchDocument<TContext>(
     HrPatchDocumentStatus200,
     ResponseErrorConfig<
       | HrPatchDocumentStatus400
+      | HrPatchDocumentStatus401
       | HrPatchDocumentStatus403
       | HrPatchDocumentStatus404
       | HrPatchDocumentStatus422
@@ -98,6 +102,7 @@ export function useHrPatchDocument<TContext>(
     HrPatchDocumentStatus200,
     ResponseErrorConfig<
       | HrPatchDocumentStatus400
+      | HrPatchDocumentStatus401
       | HrPatchDocumentStatus403
       | HrPatchDocumentStatus404
       | HrPatchDocumentStatus422
@@ -115,6 +120,7 @@ export function useHrPatchDocument<TContext>(
     HrPatchDocumentStatus200,
     ResponseErrorConfig<
       | HrPatchDocumentStatus400
+      | HrPatchDocumentStatus401
       | HrPatchDocumentStatus403
       | HrPatchDocumentStatus404
       | HrPatchDocumentStatus422

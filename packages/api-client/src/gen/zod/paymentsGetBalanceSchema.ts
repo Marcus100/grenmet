@@ -17,6 +17,10 @@ export const paymentsGetBalanceHeaderXBarrelsOrganisationSchema = z
 
 export const paymentsGetBalanceStatus200Schema = paymentBalanceListPublicSchema;
 
+export const paymentsGetBalanceStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const paymentsGetBalanceStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const paymentsGetBalanceResponseSchema =
   paymentsGetBalanceStatus200Schema;
 
 export const paymentsGetBalanceErrorSchema = z.union([
+  paymentsGetBalanceStatus400Schema,
   paymentsGetBalanceStatus401Schema,
   paymentsGetBalanceStatus403Schema,
   paymentsGetBalanceStatus422Schema,

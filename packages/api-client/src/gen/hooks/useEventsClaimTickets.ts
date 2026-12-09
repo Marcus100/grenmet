@@ -16,6 +16,7 @@ import type {
   EventsClaimTicketsStatus201,
   EventsClaimTicketsStatus400,
   EventsClaimTicketsStatus401,
+  EventsClaimTicketsStatus403,
   EventsClaimTicketsStatus404,
   EventsClaimTicketsStatus409,
   EventsClaimTicketsStatus422,
@@ -37,6 +38,7 @@ export function eventsClaimTicketsMutationOptions<TContext = unknown>(
     ResponseErrorConfig<
       | EventsClaimTicketsStatus400
       | EventsClaimTicketsStatus401
+      | EventsClaimTicketsStatus403
       | EventsClaimTicketsStatus404
       | EventsClaimTicketsStatus409
       | EventsClaimTicketsStatus422
@@ -71,6 +73,7 @@ export function useEventsClaimTickets<TContext>(
       ResponseErrorConfig<
         | EventsClaimTicketsStatus400
         | EventsClaimTicketsStatus401
+        | EventsClaimTicketsStatus403
         | EventsClaimTicketsStatus404
         | EventsClaimTicketsStatus409
         | EventsClaimTicketsStatus422
@@ -97,6 +100,7 @@ export function useEventsClaimTickets<TContext>(
     ResponseErrorConfig<
       | EventsClaimTicketsStatus400
       | EventsClaimTicketsStatus401
+      | EventsClaimTicketsStatus403
       | EventsClaimTicketsStatus404
       | EventsClaimTicketsStatus409
       | EventsClaimTicketsStatus422
@@ -112,6 +116,7 @@ export function useEventsClaimTickets<TContext>(
     ResponseErrorConfig<
       | EventsClaimTicketsStatus400
       | EventsClaimTicketsStatus401
+      | EventsClaimTicketsStatus403
       | EventsClaimTicketsStatus404
       | EventsClaimTicketsStatus409
       | EventsClaimTicketsStatus422
@@ -132,6 +137,7 @@ export function useEventsClaimTickets<TContext>(
     ResponseErrorConfig<
       | EventsClaimTicketsStatus400
       | EventsClaimTicketsStatus401
+      | EventsClaimTicketsStatus403
       | EventsClaimTicketsStatus404
       | EventsClaimTicketsStatus409
       | EventsClaimTicketsStatus422

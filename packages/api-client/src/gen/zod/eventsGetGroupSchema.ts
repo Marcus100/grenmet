@@ -14,6 +14,14 @@ export const eventsGetGroupPathSlugSchema = z
 
 export const eventsGetGroupStatus200Schema = groupDetailSchema;
 
+export const eventsGetGroupStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
+export const eventsGetGroupStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsGetGroupStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -26,6 +34,8 @@ export const eventsGetGroupStatus422Schema =
 export const eventsGetGroupResponseSchema = eventsGetGroupStatus200Schema;
 
 export const eventsGetGroupErrorSchema = z.union([
+  eventsGetGroupStatus401Schema,
+  eventsGetGroupStatus403Schema,
   eventsGetGroupStatus404Schema,
   eventsGetGroupStatus422Schema,
 ]);

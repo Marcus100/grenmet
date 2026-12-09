@@ -15,6 +15,7 @@ import type {
   EventsSaveListingOptions,
   EventsSaveListingStatus204,
   EventsSaveListingStatus401,
+  EventsSaveListingStatus403,
   EventsSaveListingStatus404,
   EventsSaveListingStatus422,
   EventsSaveListingStatus429,
@@ -33,6 +34,7 @@ export function eventsSaveListingMutationOptions<TContext = unknown>(
     EventsSaveListingStatus204,
     ResponseErrorConfig<
       | EventsSaveListingStatus401
+      | EventsSaveListingStatus403
       | EventsSaveListingStatus404
       | EventsSaveListingStatus422
       | EventsSaveListingStatus429
@@ -62,6 +64,7 @@ export function useEventsSaveListing<TContext>(
       EventsSaveListingStatus204,
       ResponseErrorConfig<
         | EventsSaveListingStatus401
+        | EventsSaveListingStatus403
         | EventsSaveListingStatus404
         | EventsSaveListingStatus422
         | EventsSaveListingStatus429
@@ -85,6 +88,7 @@ export function useEventsSaveListing<TContext>(
     EventsSaveListingStatus204,
     ResponseErrorConfig<
       | EventsSaveListingStatus401
+      | EventsSaveListingStatus403
       | EventsSaveListingStatus404
       | EventsSaveListingStatus422
       | EventsSaveListingStatus429
@@ -97,6 +101,7 @@ export function useEventsSaveListing<TContext>(
     EventsSaveListingStatus204,
     ResponseErrorConfig<
       | EventsSaveListingStatus401
+      | EventsSaveListingStatus403
       | EventsSaveListingStatus404
       | EventsSaveListingStatus422
       | EventsSaveListingStatus429
@@ -114,6 +119,7 @@ export function useEventsSaveListing<TContext>(
     EventsSaveListingStatus204,
     ResponseErrorConfig<
       | EventsSaveListingStatus401
+      | EventsSaveListingStatus403
       | EventsSaveListingStatus404
       | EventsSaveListingStatus422
       | EventsSaveListingStatus429

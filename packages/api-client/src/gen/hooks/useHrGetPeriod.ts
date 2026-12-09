@@ -15,6 +15,7 @@ import { hrGetPeriod } from "../clients/hrGetPeriod.js";
 import type {
   HrGetPeriodOptions,
   HrGetPeriodStatus200,
+  HrGetPeriodStatus401,
   HrGetPeriodStatus403,
   HrGetPeriodStatus404,
   HrGetPeriodStatus422,
@@ -37,7 +38,10 @@ export function hrGetPeriodQueryOptions(
   return queryOptions<
     HrGetPeriodStatus200,
     ResponseErrorConfig<
-      HrGetPeriodStatus403 | HrGetPeriodStatus404 | HrGetPeriodStatus422
+      | HrGetPeriodStatus401
+      | HrGetPeriodStatus403
+      | HrGetPeriodStatus404
+      | HrGetPeriodStatus422
     >,
     HrGetPeriodStatus200,
     typeof queryKey
@@ -72,7 +76,10 @@ export function useHrGetPeriod<
       QueryObserverOptions<
         HrGetPeriodStatus200,
         ResponseErrorConfig<
-          HrGetPeriodStatus403 | HrGetPeriodStatus404 | HrGetPeriodStatus422
+          | HrGetPeriodStatus401
+          | HrGetPeriodStatus403
+          | HrGetPeriodStatus404
+          | HrGetPeriodStatus422
         >,
         TData,
         TQueryData,
@@ -100,7 +107,10 @@ export function useHrGetPeriod<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrGetPeriodStatus403 | HrGetPeriodStatus404 | HrGetPeriodStatus422
+      | HrGetPeriodStatus401
+      | HrGetPeriodStatus403
+      | HrGetPeriodStatus404
+      | HrGetPeriodStatus422
     >
   > & { queryKey: TQueryKey };
 

@@ -27,6 +27,12 @@ export type EventsUnsaveListingStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsUnsaveListingStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsUnsaveListingStatus404 = ApiError;
 
 /**
@@ -47,6 +53,7 @@ export type EventsUnsaveListingOptions = {
 export type EventsUnsaveListingResponses = {
   "204": EventsUnsaveListingStatus204;
   "401": EventsUnsaveListingStatus401;
+  "403": EventsUnsaveListingStatus403;
   "404": EventsUnsaveListingStatus404;
   "422": EventsUnsaveListingStatus422;
   "429": EventsUnsaveListingStatus429;

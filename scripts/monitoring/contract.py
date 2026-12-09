@@ -502,8 +502,15 @@ def sweep_plan(spec, config):
 
 
 def role_checks(planned, config, role):
-    """A role listed in sweep.roleScope only calls its own allowlist."""
-    scope = config.get("sweep", {}).get("roleScope", {}).get(role)
+    """A role listed in sweep.roleScope only calls its own allowlist.
+
+    Paths in sweep.appSession need an app-scoped session, which an account
+    sign-in cannot hold, so every signed-in role leaves them out."""
+    sweep = config.get("sweep", {})
+    if role != "anonymous":
+        app_only = set(sweep.get("appSession", []))
+        planned = [check for check in planned if check["path"] not in app_only]
+    scope = sweep.get("roleScope", {}).get(role)
     if scope is None:
         return planned
     allowed = set(scope)

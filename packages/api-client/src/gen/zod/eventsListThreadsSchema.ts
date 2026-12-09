@@ -15,6 +15,10 @@ export const eventsListThreadsStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const eventsListThreadsStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsListThreadsStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -33,6 +37,7 @@ export const eventsListThreadsResponseSchema = eventsListThreadsStatus200Schema;
 
 export const eventsListThreadsErrorSchema = z.union([
   eventsListThreadsStatus401Schema,
+  eventsListThreadsStatus403Schema,
   eventsListThreadsStatus404Schema,
   eventsListThreadsStatus422Schema,
   eventsListThreadsStatus429Schema,

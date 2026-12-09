@@ -20,6 +20,12 @@ export type EventsGetMyProfileStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsGetMyProfileStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsGetMyProfileStatus404 = ApiError;
 
 /**
@@ -40,6 +46,7 @@ export type EventsGetMyProfileOptions = {
 export type EventsGetMyProfileResponses = {
   "200": EventsGetMyProfileStatus200;
   "401": EventsGetMyProfileStatus401;
+  "403": EventsGetMyProfileStatus403;
   "404": EventsGetMyProfileStatus404;
   "422": EventsGetMyProfileStatus422;
   "429": EventsGetMyProfileStatus429;

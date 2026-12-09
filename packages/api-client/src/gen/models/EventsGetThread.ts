@@ -29,6 +29,12 @@ export type EventsGetThreadStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsGetThreadStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsGetThreadStatus404 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type EventsGetThreadOptions = {
 export type EventsGetThreadResponses = {
   "200": EventsGetThreadStatus200;
   "401": EventsGetThreadStatus401;
+  "403": EventsGetThreadStatus403;
   "404": EventsGetThreadStatus404;
   "422": EventsGetThreadStatus422;
   "429": EventsGetThreadStatus429;

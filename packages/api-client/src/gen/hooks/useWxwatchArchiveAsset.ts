@@ -15,6 +15,8 @@ import { wxwatchArchiveAsset } from "../clients/wxwatchArchiveAsset.js";
 import type {
   WxwatchArchiveAssetOptions,
   WxwatchArchiveAssetStatus200,
+  WxwatchArchiveAssetStatus401,
+  WxwatchArchiveAssetStatus403,
   WxwatchArchiveAssetStatus404,
   WxwatchArchiveAssetStatus422,
   WxwatchArchiveAssetStatus503,
@@ -39,6 +41,8 @@ export function wxwatchArchiveAssetQueryOptions(
   return queryOptions<
     WxwatchArchiveAssetStatus200,
     ResponseErrorConfig<
+      | WxwatchArchiveAssetStatus401
+      | WxwatchArchiveAssetStatus403
       | WxwatchArchiveAssetStatus404
       | WxwatchArchiveAssetStatus422
       | WxwatchArchiveAssetStatus503
@@ -80,6 +84,8 @@ export function useWxwatchArchiveAsset<
       QueryObserverOptions<
         WxwatchArchiveAssetStatus200,
         ResponseErrorConfig<
+          | WxwatchArchiveAssetStatus401
+          | WxwatchArchiveAssetStatus403
           | WxwatchArchiveAssetStatus404
           | WxwatchArchiveAssetStatus422
           | WxwatchArchiveAssetStatus503
@@ -110,6 +116,8 @@ export function useWxwatchArchiveAsset<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | WxwatchArchiveAssetStatus401
+      | WxwatchArchiveAssetStatus403
       | WxwatchArchiveAssetStatus404
       | WxwatchArchiveAssetStatus422
       | WxwatchArchiveAssetStatus503

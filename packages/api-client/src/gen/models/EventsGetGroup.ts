@@ -21,6 +21,18 @@ export type EventsGetGroupStatus200 = GroupDetail;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsGetGroupStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type EventsGetGroupStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsGetGroupStatus404 = ApiError;
 
 /**
@@ -38,6 +50,8 @@ export type EventsGetGroupOptions = {
 
 export type EventsGetGroupResponses = {
   "200": EventsGetGroupStatus200;
+  "401": EventsGetGroupStatus401;
+  "403": EventsGetGroupStatus403;
   "404": EventsGetGroupStatus404;
   "422": EventsGetGroupStatus422;
 };

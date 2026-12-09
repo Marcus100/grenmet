@@ -15,6 +15,7 @@ import type {
   EventsUnfollowOrganiserOptions,
   EventsUnfollowOrganiserStatus204,
   EventsUnfollowOrganiserStatus401,
+  EventsUnfollowOrganiserStatus403,
   EventsUnfollowOrganiserStatus404,
   EventsUnfollowOrganiserStatus422,
   EventsUnfollowOrganiserStatus429,
@@ -33,6 +34,7 @@ export function eventsUnfollowOrganiserMutationOptions<TContext = unknown>(
     EventsUnfollowOrganiserStatus204,
     ResponseErrorConfig<
       | EventsUnfollowOrganiserStatus401
+      | EventsUnfollowOrganiserStatus403
       | EventsUnfollowOrganiserStatus404
       | EventsUnfollowOrganiserStatus422
       | EventsUnfollowOrganiserStatus429
@@ -62,6 +64,7 @@ export function useEventsUnfollowOrganiser<TContext>(
       EventsUnfollowOrganiserStatus204,
       ResponseErrorConfig<
         | EventsUnfollowOrganiserStatus401
+        | EventsUnfollowOrganiserStatus403
         | EventsUnfollowOrganiserStatus404
         | EventsUnfollowOrganiserStatus422
         | EventsUnfollowOrganiserStatus429
@@ -85,6 +88,7 @@ export function useEventsUnfollowOrganiser<TContext>(
     EventsUnfollowOrganiserStatus204,
     ResponseErrorConfig<
       | EventsUnfollowOrganiserStatus401
+      | EventsUnfollowOrganiserStatus403
       | EventsUnfollowOrganiserStatus404
       | EventsUnfollowOrganiserStatus422
       | EventsUnfollowOrganiserStatus429
@@ -97,6 +101,7 @@ export function useEventsUnfollowOrganiser<TContext>(
     EventsUnfollowOrganiserStatus204,
     ResponseErrorConfig<
       | EventsUnfollowOrganiserStatus401
+      | EventsUnfollowOrganiserStatus403
       | EventsUnfollowOrganiserStatus404
       | EventsUnfollowOrganiserStatus422
       | EventsUnfollowOrganiserStatus429
@@ -114,6 +119,7 @@ export function useEventsUnfollowOrganiser<TContext>(
     EventsUnfollowOrganiserStatus204,
     ResponseErrorConfig<
       | EventsUnfollowOrganiserStatus401
+      | EventsUnfollowOrganiserStatus403
       | EventsUnfollowOrganiserStatus404
       | EventsUnfollowOrganiserStatus422
       | EventsUnfollowOrganiserStatus429

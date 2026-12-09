@@ -15,6 +15,7 @@ import type {
   EventsRequestOrganiserOptions,
   EventsRequestOrganiserStatus201,
   EventsRequestOrganiserStatus401,
+  EventsRequestOrganiserStatus403,
   EventsRequestOrganiserStatus404,
   EventsRequestOrganiserStatus409,
   EventsRequestOrganiserStatus422,
@@ -34,6 +35,7 @@ export function eventsRequestOrganiserMutationOptions<TContext = unknown>(
     EventsRequestOrganiserStatus201,
     ResponseErrorConfig<
       | EventsRequestOrganiserStatus401
+      | EventsRequestOrganiserStatus403
       | EventsRequestOrganiserStatus404
       | EventsRequestOrganiserStatus409
       | EventsRequestOrganiserStatus422
@@ -64,6 +66,7 @@ export function useEventsRequestOrganiser<TContext>(
       EventsRequestOrganiserStatus201,
       ResponseErrorConfig<
         | EventsRequestOrganiserStatus401
+        | EventsRequestOrganiserStatus403
         | EventsRequestOrganiserStatus404
         | EventsRequestOrganiserStatus409
         | EventsRequestOrganiserStatus422
@@ -88,6 +91,7 @@ export function useEventsRequestOrganiser<TContext>(
     EventsRequestOrganiserStatus201,
     ResponseErrorConfig<
       | EventsRequestOrganiserStatus401
+      | EventsRequestOrganiserStatus403
       | EventsRequestOrganiserStatus404
       | EventsRequestOrganiserStatus409
       | EventsRequestOrganiserStatus422
@@ -101,6 +105,7 @@ export function useEventsRequestOrganiser<TContext>(
     EventsRequestOrganiserStatus201,
     ResponseErrorConfig<
       | EventsRequestOrganiserStatus401
+      | EventsRequestOrganiserStatus403
       | EventsRequestOrganiserStatus404
       | EventsRequestOrganiserStatus409
       | EventsRequestOrganiserStatus422
@@ -119,6 +124,7 @@ export function useEventsRequestOrganiser<TContext>(
     EventsRequestOrganiserStatus201,
     ResponseErrorConfig<
       | EventsRequestOrganiserStatus401
+      | EventsRequestOrganiserStatus403
       | EventsRequestOrganiserStatus404
       | EventsRequestOrganiserStatus409
       | EventsRequestOrganiserStatus422

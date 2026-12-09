@@ -14,6 +14,8 @@ import { eventsCreateSuggestion } from "../clients/eventsCreateSuggestion.js";
 import type {
   EventsCreateSuggestionOptions,
   EventsCreateSuggestionStatus201,
+  EventsCreateSuggestionStatus401,
+  EventsCreateSuggestionStatus403,
   EventsCreateSuggestionStatus422,
   EventsCreateSuggestionStatus429,
 } from "../models/EventsCreateSuggestion.js";
@@ -30,7 +32,10 @@ export function eventsCreateSuggestionMutationOptions<TContext = unknown>(
   return mutationOptions<
     EventsCreateSuggestionStatus201,
     ResponseErrorConfig<
-      EventsCreateSuggestionStatus422 | EventsCreateSuggestionStatus429
+      | EventsCreateSuggestionStatus401
+      | EventsCreateSuggestionStatus403
+      | EventsCreateSuggestionStatus422
+      | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext
@@ -56,7 +61,10 @@ export function useEventsCreateSuggestion<TContext>(
     mutation?: UseMutationOptions<
       EventsCreateSuggestionStatus201,
       ResponseErrorConfig<
-        EventsCreateSuggestionStatus422 | EventsCreateSuggestionStatus429
+        | EventsCreateSuggestionStatus401
+        | EventsCreateSuggestionStatus403
+        | EventsCreateSuggestionStatus422
+        | EventsCreateSuggestionStatus429
       >,
       EventsCreateSuggestionOptions,
       TContext
@@ -76,7 +84,10 @@ export function useEventsCreateSuggestion<TContext>(
   ) as UseMutationOptions<
     EventsCreateSuggestionStatus201,
     ResponseErrorConfig<
-      EventsCreateSuggestionStatus422 | EventsCreateSuggestionStatus429
+      | EventsCreateSuggestionStatus401
+      | EventsCreateSuggestionStatus403
+      | EventsCreateSuggestionStatus422
+      | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext
@@ -85,7 +96,10 @@ export function useEventsCreateSuggestion<TContext>(
   return useMutation<
     EventsCreateSuggestionStatus201,
     ResponseErrorConfig<
-      EventsCreateSuggestionStatus422 | EventsCreateSuggestionStatus429
+      | EventsCreateSuggestionStatus401
+      | EventsCreateSuggestionStatus403
+      | EventsCreateSuggestionStatus422
+      | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext
@@ -99,7 +113,10 @@ export function useEventsCreateSuggestion<TContext>(
   ) as UseMutationResult<
     EventsCreateSuggestionStatus201,
     ResponseErrorConfig<
-      EventsCreateSuggestionStatus422 | EventsCreateSuggestionStatus429
+      | EventsCreateSuggestionStatus401
+      | EventsCreateSuggestionStatus403
+      | EventsCreateSuggestionStatus422
+      | EventsCreateSuggestionStatus429
     >,
     EventsCreateSuggestionOptions,
     TContext

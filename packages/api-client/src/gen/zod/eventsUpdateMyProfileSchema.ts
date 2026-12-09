@@ -16,6 +16,10 @@ export const eventsUpdateMyProfileStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const eventsUpdateMyProfileStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsUpdateMyProfileStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -39,6 +43,7 @@ export const eventsUpdateMyProfileResponseSchema =
 
 export const eventsUpdateMyProfileErrorSchema = z.union([
   eventsUpdateMyProfileStatus401Schema,
+  eventsUpdateMyProfileStatus403Schema,
   eventsUpdateMyProfileStatus404Schema,
   eventsUpdateMyProfileStatus409Schema,
   eventsUpdateMyProfileStatus422Schema,

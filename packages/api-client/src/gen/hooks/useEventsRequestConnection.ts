@@ -15,6 +15,7 @@ import type {
   EventsRequestConnectionOptions,
   EventsRequestConnectionStatus200,
   EventsRequestConnectionStatus401,
+  EventsRequestConnectionStatus403,
   EventsRequestConnectionStatus404,
   EventsRequestConnectionStatus409,
   EventsRequestConnectionStatus422,
@@ -34,6 +35,7 @@ export function eventsRequestConnectionMutationOptions<TContext = unknown>(
     EventsRequestConnectionStatus200,
     ResponseErrorConfig<
       | EventsRequestConnectionStatus401
+      | EventsRequestConnectionStatus403
       | EventsRequestConnectionStatus404
       | EventsRequestConnectionStatus409
       | EventsRequestConnectionStatus422
@@ -64,6 +66,7 @@ export function useEventsRequestConnection<TContext>(
       EventsRequestConnectionStatus200,
       ResponseErrorConfig<
         | EventsRequestConnectionStatus401
+        | EventsRequestConnectionStatus403
         | EventsRequestConnectionStatus404
         | EventsRequestConnectionStatus409
         | EventsRequestConnectionStatus422
@@ -88,6 +91,7 @@ export function useEventsRequestConnection<TContext>(
     EventsRequestConnectionStatus200,
     ResponseErrorConfig<
       | EventsRequestConnectionStatus401
+      | EventsRequestConnectionStatus403
       | EventsRequestConnectionStatus404
       | EventsRequestConnectionStatus409
       | EventsRequestConnectionStatus422
@@ -101,6 +105,7 @@ export function useEventsRequestConnection<TContext>(
     EventsRequestConnectionStatus200,
     ResponseErrorConfig<
       | EventsRequestConnectionStatus401
+      | EventsRequestConnectionStatus403
       | EventsRequestConnectionStatus404
       | EventsRequestConnectionStatus409
       | EventsRequestConnectionStatus422
@@ -119,6 +124,7 @@ export function useEventsRequestConnection<TContext>(
     EventsRequestConnectionStatus200,
     ResponseErrorConfig<
       | EventsRequestConnectionStatus401
+      | EventsRequestConnectionStatus403
       | EventsRequestConnectionStatus404
       | EventsRequestConnectionStatus409
       | EventsRequestConnectionStatus422

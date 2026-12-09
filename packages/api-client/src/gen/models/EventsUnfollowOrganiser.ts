@@ -27,6 +27,12 @@ export type EventsUnfollowOrganiserStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsUnfollowOrganiserStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsUnfollowOrganiserStatus404 = ApiError;
 
 /**
@@ -47,6 +53,7 @@ export type EventsUnfollowOrganiserOptions = {
 export type EventsUnfollowOrganiserResponses = {
   "204": EventsUnfollowOrganiserStatus204;
   "401": EventsUnfollowOrganiserStatus401;
+  "403": EventsUnfollowOrganiserStatus403;
   "404": EventsUnfollowOrganiserStatus404;
   "422": EventsUnfollowOrganiserStatus422;
   "429": EventsUnfollowOrganiserStatus429;

@@ -20,6 +20,12 @@ export type HrValidateCsvStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrValidateCsvStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrValidateCsvStatus403 = ApiError;
 
 /**
@@ -40,6 +46,7 @@ export type HrValidateCsvOptions = {
 export type HrValidateCsvResponses = {
   "200": HrValidateCsvStatus200;
   "400": HrValidateCsvStatus400;
+  "401": HrValidateCsvStatus401;
   "403": HrValidateCsvStatus403;
   "422": HrValidateCsvStatus422;
 };

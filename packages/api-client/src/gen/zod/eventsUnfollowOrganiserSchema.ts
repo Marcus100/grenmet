@@ -18,6 +18,10 @@ export const eventsUnfollowOrganiserStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const eventsUnfollowOrganiserStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsUnfollowOrganiserStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -37,6 +41,7 @@ export const eventsUnfollowOrganiserResponseSchema =
 
 export const eventsUnfollowOrganiserErrorSchema = z.union([
   eventsUnfollowOrganiserStatus401Schema,
+  eventsUnfollowOrganiserStatus403Schema,
   eventsUnfollowOrganiserStatus404Schema,
   eventsUnfollowOrganiserStatus422Schema,
   eventsUnfollowOrganiserStatus429Schema,

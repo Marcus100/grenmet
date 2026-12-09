@@ -15,6 +15,7 @@ import type {
   EventsCancelMyTicketOptions,
   EventsCancelMyTicketStatus200,
   EventsCancelMyTicketStatus401,
+  EventsCancelMyTicketStatus403,
   EventsCancelMyTicketStatus404,
   EventsCancelMyTicketStatus409,
   EventsCancelMyTicketStatus422,
@@ -34,6 +35,7 @@ export function eventsCancelMyTicketMutationOptions<TContext = unknown>(
     EventsCancelMyTicketStatus200,
     ResponseErrorConfig<
       | EventsCancelMyTicketStatus401
+      | EventsCancelMyTicketStatus403
       | EventsCancelMyTicketStatus404
       | EventsCancelMyTicketStatus409
       | EventsCancelMyTicketStatus422
@@ -64,6 +66,7 @@ export function useEventsCancelMyTicket<TContext>(
       EventsCancelMyTicketStatus200,
       ResponseErrorConfig<
         | EventsCancelMyTicketStatus401
+        | EventsCancelMyTicketStatus403
         | EventsCancelMyTicketStatus404
         | EventsCancelMyTicketStatus409
         | EventsCancelMyTicketStatus422
@@ -88,6 +91,7 @@ export function useEventsCancelMyTicket<TContext>(
     EventsCancelMyTicketStatus200,
     ResponseErrorConfig<
       | EventsCancelMyTicketStatus401
+      | EventsCancelMyTicketStatus403
       | EventsCancelMyTicketStatus404
       | EventsCancelMyTicketStatus409
       | EventsCancelMyTicketStatus422
@@ -101,6 +105,7 @@ export function useEventsCancelMyTicket<TContext>(
     EventsCancelMyTicketStatus200,
     ResponseErrorConfig<
       | EventsCancelMyTicketStatus401
+      | EventsCancelMyTicketStatus403
       | EventsCancelMyTicketStatus404
       | EventsCancelMyTicketStatus409
       | EventsCancelMyTicketStatus422
@@ -119,6 +124,7 @@ export function useEventsCancelMyTicket<TContext>(
     EventsCancelMyTicketStatus200,
     ResponseErrorConfig<
       | EventsCancelMyTicketStatus401
+      | EventsCancelMyTicketStatus403
       | EventsCancelMyTicketStatus404
       | EventsCancelMyTicketStatus409
       | EventsCancelMyTicketStatus422

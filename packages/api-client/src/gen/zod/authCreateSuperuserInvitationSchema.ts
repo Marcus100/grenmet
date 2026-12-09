@@ -14,6 +14,9 @@ export const authCreateSuperuserInvitationStatus201Schema =
 export const authCreateSuperuserInvitationStatus400Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
+export const authCreateSuperuserInvitationStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const authCreateSuperuserInvitationStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -28,6 +31,7 @@ export const authCreateSuperuserInvitationResponseSchema =
 
 export const authCreateSuperuserInvitationErrorSchema = z.union([
   authCreateSuperuserInvitationStatus400Schema,
+  authCreateSuperuserInvitationStatus401Schema,
   authCreateSuperuserInvitationStatus403Schema,
   authCreateSuperuserInvitationStatus422Schema,
   authCreateSuperuserInvitationStatus429Schema,

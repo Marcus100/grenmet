@@ -15,6 +15,7 @@ import type {
   HrDeleteShiftSwapOptions,
   HrDeleteShiftSwapStatus204,
   HrDeleteShiftSwapStatus400,
+  HrDeleteShiftSwapStatus401,
   HrDeleteShiftSwapStatus403,
   HrDeleteShiftSwapStatus404,
   HrDeleteShiftSwapStatus422,
@@ -33,6 +34,7 @@ export function hrDeleteShiftSwapMutationOptions<TContext = unknown>(
     HrDeleteShiftSwapStatus204,
     ResponseErrorConfig<
       | HrDeleteShiftSwapStatus400
+      | HrDeleteShiftSwapStatus401
       | HrDeleteShiftSwapStatus403
       | HrDeleteShiftSwapStatus404
       | HrDeleteShiftSwapStatus422
@@ -62,6 +64,7 @@ export function useHrDeleteShiftSwap<TContext>(
       HrDeleteShiftSwapStatus204,
       ResponseErrorConfig<
         | HrDeleteShiftSwapStatus400
+        | HrDeleteShiftSwapStatus401
         | HrDeleteShiftSwapStatus403
         | HrDeleteShiftSwapStatus404
         | HrDeleteShiftSwapStatus422
@@ -85,6 +88,7 @@ export function useHrDeleteShiftSwap<TContext>(
     HrDeleteShiftSwapStatus204,
     ResponseErrorConfig<
       | HrDeleteShiftSwapStatus400
+      | HrDeleteShiftSwapStatus401
       | HrDeleteShiftSwapStatus403
       | HrDeleteShiftSwapStatus404
       | HrDeleteShiftSwapStatus422
@@ -97,6 +101,7 @@ export function useHrDeleteShiftSwap<TContext>(
     HrDeleteShiftSwapStatus204,
     ResponseErrorConfig<
       | HrDeleteShiftSwapStatus400
+      | HrDeleteShiftSwapStatus401
       | HrDeleteShiftSwapStatus403
       | HrDeleteShiftSwapStatus404
       | HrDeleteShiftSwapStatus422
@@ -114,6 +119,7 @@ export function useHrDeleteShiftSwap<TContext>(
     HrDeleteShiftSwapStatus204,
     ResponseErrorConfig<
       | HrDeleteShiftSwapStatus400
+      | HrDeleteShiftSwapStatus401
       | HrDeleteShiftSwapStatus403
       | HrDeleteShiftSwapStatus404
       | HrDeleteShiftSwapStatus422

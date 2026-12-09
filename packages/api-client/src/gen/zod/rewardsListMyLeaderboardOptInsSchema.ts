@@ -18,6 +18,9 @@ export const rewardsListMyLeaderboardOptInsStatus401Schema =
 export const rewardsListMyLeaderboardOptInsStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
+export const rewardsListMyLeaderboardOptInsStatus404Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const rewardsListMyLeaderboardOptInsStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -29,5 +32,6 @@ export const rewardsListMyLeaderboardOptInsResponseSchema =
 export const rewardsListMyLeaderboardOptInsErrorSchema = z.union([
   rewardsListMyLeaderboardOptInsStatus401Schema,
   rewardsListMyLeaderboardOptInsStatus403Schema,
+  rewardsListMyLeaderboardOptInsStatus404Schema,
   rewardsListMyLeaderboardOptInsStatus422Schema,
 ]);

@@ -12,6 +12,10 @@ export const authDeleteUserPathUserIdSchema = z.uuid();
 
 export const authDeleteUserStatus200Schema = messageSchema;
 
+export const authDeleteUserStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authDeleteUserStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -32,6 +36,7 @@ export const authDeleteUserStatus422Schema =
 export const authDeleteUserResponseSchema = authDeleteUserStatus200Schema;
 
 export const authDeleteUserErrorSchema = z.union([
+  authDeleteUserStatus401Schema,
   authDeleteUserStatus403Schema,
   authDeleteUserStatus404Schema,
   authDeleteUserStatus409Schema,

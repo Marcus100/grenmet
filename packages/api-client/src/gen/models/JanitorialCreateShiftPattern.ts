@@ -13,6 +13,12 @@ export type JanitorialCreateShiftPatternStatus201 = JanitorialShiftPattern;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialCreateShiftPatternStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialCreateShiftPatternStatus403 = ApiError;
 
 /**
@@ -50,6 +56,7 @@ export type JanitorialCreateShiftPatternOptions = {
 
 export type JanitorialCreateShiftPatternResponses = {
   "201": JanitorialCreateShiftPatternStatus201;
+  "401": JanitorialCreateShiftPatternStatus401;
   "403": JanitorialCreateShiftPatternStatus403;
   "404": JanitorialCreateShiftPatternStatus404;
   "409": JanitorialCreateShiftPatternStatus409;

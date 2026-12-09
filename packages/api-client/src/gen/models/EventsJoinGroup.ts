@@ -28,6 +28,12 @@ export type EventsJoinGroupStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsJoinGroupStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsJoinGroupStatus404 = ApiError;
 
 /**
@@ -48,6 +54,7 @@ export type EventsJoinGroupOptions = {
 export type EventsJoinGroupResponses = {
   "200": EventsJoinGroupStatus200;
   "401": EventsJoinGroupStatus401;
+  "403": EventsJoinGroupStatus403;
   "404": EventsJoinGroupStatus404;
   "422": EventsJoinGroupStatus422;
   "429": EventsJoinGroupStatus429;

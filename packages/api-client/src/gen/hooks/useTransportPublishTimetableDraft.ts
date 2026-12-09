@@ -14,6 +14,7 @@ import { transportPublishTimetableDraft } from "../clients/transportPublishTimet
 import type {
   TransportPublishTimetableDraftOptions,
   TransportPublishTimetableDraftStatus200,
+  TransportPublishTimetableDraftStatus401,
   TransportPublishTimetableDraftStatus403,
   TransportPublishTimetableDraftStatus404,
   TransportPublishTimetableDraftStatus409,
@@ -37,6 +38,7 @@ export function transportPublishTimetableDraftMutationOptions<
   return mutationOptions<
     TransportPublishTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportPublishTimetableDraftStatus401
       | TransportPublishTimetableDraftStatus403
       | TransportPublishTimetableDraftStatus404
       | TransportPublishTimetableDraftStatus409
@@ -68,6 +70,7 @@ export function useTransportPublishTimetableDraft<TContext>(
     mutation?: UseMutationOptions<
       TransportPublishTimetableDraftStatus200,
       ResponseErrorConfig<
+        | TransportPublishTimetableDraftStatus401
         | TransportPublishTimetableDraftStatus403
         | TransportPublishTimetableDraftStatus404
         | TransportPublishTimetableDraftStatus409
@@ -92,6 +95,7 @@ export function useTransportPublishTimetableDraft<TContext>(
   ) as UseMutationOptions<
     TransportPublishTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportPublishTimetableDraftStatus401
       | TransportPublishTimetableDraftStatus403
       | TransportPublishTimetableDraftStatus404
       | TransportPublishTimetableDraftStatus409
@@ -105,6 +109,7 @@ export function useTransportPublishTimetableDraft<TContext>(
   return useMutation<
     TransportPublishTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportPublishTimetableDraftStatus401
       | TransportPublishTimetableDraftStatus403
       | TransportPublishTimetableDraftStatus404
       | TransportPublishTimetableDraftStatus409
@@ -123,6 +128,7 @@ export function useTransportPublishTimetableDraft<TContext>(
   ) as UseMutationResult<
     TransportPublishTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportPublishTimetableDraftStatus401
       | TransportPublishTimetableDraftStatus403
       | TransportPublishTimetableDraftStatus404
       | TransportPublishTimetableDraftStatus409

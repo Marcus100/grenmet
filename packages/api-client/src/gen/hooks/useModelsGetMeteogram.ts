@@ -15,6 +15,7 @@ import { modelsGetMeteogram } from "../clients/modelsGetMeteogram.js";
 import type {
   ModelsGetMeteogramOptions,
   ModelsGetMeteogramStatus200,
+  ModelsGetMeteogramStatus400,
   ModelsGetMeteogramStatus401,
   ModelsGetMeteogramStatus403,
   ModelsGetMeteogramStatus404,
@@ -38,6 +39,7 @@ export function modelsGetMeteogramQueryOptions(
   return queryOptions<
     ModelsGetMeteogramStatus200,
     ResponseErrorConfig<
+      | ModelsGetMeteogramStatus400
       | ModelsGetMeteogramStatus401
       | ModelsGetMeteogramStatus403
       | ModelsGetMeteogramStatus404
@@ -85,6 +87,7 @@ export function useModelsGetMeteogram<
       QueryObserverOptions<
         ModelsGetMeteogramStatus200,
         ResponseErrorConfig<
+          | ModelsGetMeteogramStatus400
           | ModelsGetMeteogramStatus401
           | ModelsGetMeteogramStatus403
           | ModelsGetMeteogramStatus404
@@ -119,6 +122,7 @@ export function useModelsGetMeteogram<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | ModelsGetMeteogramStatus400
       | ModelsGetMeteogramStatus401
       | ModelsGetMeteogramStatus403
       | ModelsGetMeteogramStatus404

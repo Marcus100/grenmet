@@ -14,6 +14,7 @@ import { authDeleteUserMe } from "../clients/authDeleteUserMe.js";
 import type {
   AuthDeleteUserMeOptions,
   AuthDeleteUserMeStatus200,
+  AuthDeleteUserMeStatus401,
   AuthDeleteUserMeStatus403,
   AuthDeleteUserMeStatus422,
 } from "../models/AuthDeleteUserMe.js";
@@ -29,7 +30,11 @@ export function authDeleteUserMeMutationOptions<TContext = unknown>(
   const mutationKey = authDeleteUserMeMutationKey();
   return mutationOptions<
     AuthDeleteUserMeStatus200,
-    ResponseErrorConfig<AuthDeleteUserMeStatus403 | AuthDeleteUserMeStatus422>,
+    ResponseErrorConfig<
+      | AuthDeleteUserMeStatus401
+      | AuthDeleteUserMeStatus403
+      | AuthDeleteUserMeStatus422
+    >,
     AuthDeleteUserMeOptions,
     TContext
   >({
@@ -50,7 +55,9 @@ export function useAuthDeleteUserMe<TContext>(
     mutation?: UseMutationOptions<
       AuthDeleteUserMeStatus200,
       ResponseErrorConfig<
-        AuthDeleteUserMeStatus403 | AuthDeleteUserMeStatus422
+        | AuthDeleteUserMeStatus401
+        | AuthDeleteUserMeStatus403
+        | AuthDeleteUserMeStatus422
       >,
       AuthDeleteUserMeOptions,
       TContext
@@ -69,14 +76,22 @@ export function useAuthDeleteUserMe<TContext>(
     config
   ) as UseMutationOptions<
     AuthDeleteUserMeStatus200,
-    ResponseErrorConfig<AuthDeleteUserMeStatus403 | AuthDeleteUserMeStatus422>,
+    ResponseErrorConfig<
+      | AuthDeleteUserMeStatus401
+      | AuthDeleteUserMeStatus403
+      | AuthDeleteUserMeStatus422
+    >,
     AuthDeleteUserMeOptions,
     TContext
   >;
 
   return useMutation<
     AuthDeleteUserMeStatus200,
-    ResponseErrorConfig<AuthDeleteUserMeStatus403 | AuthDeleteUserMeStatus422>,
+    ResponseErrorConfig<
+      | AuthDeleteUserMeStatus401
+      | AuthDeleteUserMeStatus403
+      | AuthDeleteUserMeStatus422
+    >,
     AuthDeleteUserMeOptions,
     TContext
   >(
@@ -88,7 +103,11 @@ export function useAuthDeleteUserMe<TContext>(
     queryClient
   ) as UseMutationResult<
     AuthDeleteUserMeStatus200,
-    ResponseErrorConfig<AuthDeleteUserMeStatus403 | AuthDeleteUserMeStatus422>,
+    ResponseErrorConfig<
+      | AuthDeleteUserMeStatus401
+      | AuthDeleteUserMeStatus403
+      | AuthDeleteUserMeStatus422
+    >,
     AuthDeleteUserMeOptions,
     TContext
   >;

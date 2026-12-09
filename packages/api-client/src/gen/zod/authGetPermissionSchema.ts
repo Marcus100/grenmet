@@ -12,6 +12,14 @@ export const authGetPermissionPathPermissionIdSchema = z.uuid();
 
 export const authGetPermissionStatus200Schema = permissionPublicSchema;
 
+export const authGetPermissionStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
+export const authGetPermissionStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authGetPermissionStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -24,6 +32,8 @@ export const authGetPermissionStatus422Schema =
 export const authGetPermissionResponseSchema = authGetPermissionStatus200Schema;
 
 export const authGetPermissionErrorSchema = z.union([
+  authGetPermissionStatus401Schema,
+  authGetPermissionStatus403Schema,
   authGetPermissionStatus404Schema,
   authGetPermissionStatus422Schema,
 ]);

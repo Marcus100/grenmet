@@ -14,6 +14,10 @@ export const transportGetAccessStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const transportGetAccessStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const transportGetAccessStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -24,5 +28,6 @@ export const transportGetAccessResponseSchema =
 
 export const transportGetAccessErrorSchema = z.union([
   transportGetAccessStatus401Schema,
+  transportGetAccessStatus403Schema,
   transportGetAccessStatus422Schema,
 ]);

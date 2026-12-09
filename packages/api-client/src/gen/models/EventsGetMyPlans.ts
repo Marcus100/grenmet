@@ -20,6 +20,12 @@ export type EventsGetMyPlansStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsGetMyPlansStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsGetMyPlansStatus404 = ApiError;
 
 /**
@@ -40,6 +46,7 @@ export type EventsGetMyPlansOptions = {
 export type EventsGetMyPlansResponses = {
   "200": EventsGetMyPlansStatus200;
   "401": EventsGetMyPlansStatus401;
+  "403": EventsGetMyPlansStatus403;
   "404": EventsGetMyPlansStatus404;
   "422": EventsGetMyPlansStatus422;
   "429": EventsGetMyPlansStatus429;

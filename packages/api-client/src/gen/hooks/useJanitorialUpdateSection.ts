@@ -14,6 +14,7 @@ import { janitorialUpdateSection } from "../clients/janitorialUpdateSection.js";
 import type {
   JanitorialUpdateSectionOptions,
   JanitorialUpdateSectionStatus200,
+  JanitorialUpdateSectionStatus401,
   JanitorialUpdateSectionStatus403,
   JanitorialUpdateSectionStatus404,
   JanitorialUpdateSectionStatus409,
@@ -33,6 +34,7 @@ export function janitorialUpdateSectionMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialUpdateSectionStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateSectionStatus401
       | JanitorialUpdateSectionStatus403
       | JanitorialUpdateSectionStatus404
       | JanitorialUpdateSectionStatus409
@@ -64,6 +66,7 @@ export function useJanitorialUpdateSection<TContext>(
     mutation?: UseMutationOptions<
       JanitorialUpdateSectionStatus200,
       ResponseErrorConfig<
+        | JanitorialUpdateSectionStatus401
         | JanitorialUpdateSectionStatus403
         | JanitorialUpdateSectionStatus404
         | JanitorialUpdateSectionStatus409
@@ -88,6 +91,7 @@ export function useJanitorialUpdateSection<TContext>(
   ) as UseMutationOptions<
     JanitorialUpdateSectionStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateSectionStatus401
       | JanitorialUpdateSectionStatus403
       | JanitorialUpdateSectionStatus404
       | JanitorialUpdateSectionStatus409
@@ -101,6 +105,7 @@ export function useJanitorialUpdateSection<TContext>(
   return useMutation<
     JanitorialUpdateSectionStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateSectionStatus401
       | JanitorialUpdateSectionStatus403
       | JanitorialUpdateSectionStatus404
       | JanitorialUpdateSectionStatus409
@@ -119,6 +124,7 @@ export function useJanitorialUpdateSection<TContext>(
   ) as UseMutationResult<
     JanitorialUpdateSectionStatus200,
     ResponseErrorConfig<
+      | JanitorialUpdateSectionStatus401
       | JanitorialUpdateSectionStatus403
       | JanitorialUpdateSectionStatus404
       | JanitorialUpdateSectionStatus409

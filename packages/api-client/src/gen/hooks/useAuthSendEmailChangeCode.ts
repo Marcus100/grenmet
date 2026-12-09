@@ -14,6 +14,8 @@ import { authSendEmailChangeCode } from "../clients/authSendEmailChangeCode.js";
 import type {
   AuthSendEmailChangeCodeStatus200,
   AuthSendEmailChangeCodeStatus400,
+  AuthSendEmailChangeCodeStatus401,
+  AuthSendEmailChangeCodeStatus403,
   AuthSendEmailChangeCodeStatus422,
   AuthSendEmailChangeCodeStatus429,
 } from "../models/AuthSendEmailChangeCode.js";
@@ -31,6 +33,8 @@ export function authSendEmailChangeCodeMutationOptions<TContext = unknown>(
     AuthSendEmailChangeCodeStatus200,
     ResponseErrorConfig<
       | AuthSendEmailChangeCodeStatus400
+      | AuthSendEmailChangeCodeStatus401
+      | AuthSendEmailChangeCodeStatus403
       | AuthSendEmailChangeCodeStatus422
       | AuthSendEmailChangeCodeStatus429
     >,
@@ -58,6 +62,8 @@ export function useAuthSendEmailChangeCode<TContext>(
       AuthSendEmailChangeCodeStatus200,
       ResponseErrorConfig<
         | AuthSendEmailChangeCodeStatus400
+        | AuthSendEmailChangeCodeStatus401
+        | AuthSendEmailChangeCodeStatus403
         | AuthSendEmailChangeCodeStatus422
         | AuthSendEmailChangeCodeStatus429
       >,
@@ -80,6 +86,8 @@ export function useAuthSendEmailChangeCode<TContext>(
     AuthSendEmailChangeCodeStatus200,
     ResponseErrorConfig<
       | AuthSendEmailChangeCodeStatus400
+      | AuthSendEmailChangeCodeStatus401
+      | AuthSendEmailChangeCodeStatus403
       | AuthSendEmailChangeCodeStatus422
       | AuthSendEmailChangeCodeStatus429
     >,
@@ -91,6 +99,8 @@ export function useAuthSendEmailChangeCode<TContext>(
     AuthSendEmailChangeCodeStatus200,
     ResponseErrorConfig<
       | AuthSendEmailChangeCodeStatus400
+      | AuthSendEmailChangeCodeStatus401
+      | AuthSendEmailChangeCodeStatus403
       | AuthSendEmailChangeCodeStatus422
       | AuthSendEmailChangeCodeStatus429
     >,
@@ -107,6 +117,8 @@ export function useAuthSendEmailChangeCode<TContext>(
     AuthSendEmailChangeCodeStatus200,
     ResponseErrorConfig<
       | AuthSendEmailChangeCodeStatus400
+      | AuthSendEmailChangeCodeStatus401
+      | AuthSendEmailChangeCodeStatus403
       | AuthSendEmailChangeCodeStatus422
       | AuthSendEmailChangeCodeStatus429
     >,

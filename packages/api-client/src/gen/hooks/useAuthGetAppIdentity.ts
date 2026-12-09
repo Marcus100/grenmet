@@ -16,6 +16,7 @@ import type {
   AuthGetAppIdentityOptions,
   AuthGetAppIdentityStatus200,
   AuthGetAppIdentityStatus401,
+  AuthGetAppIdentityStatus403,
   AuthGetAppIdentityStatus422,
 } from "../models/AuthGetAppIdentity.js";
 
@@ -36,7 +37,9 @@ export function authGetAppIdentityQueryOptions(
   return queryOptions<
     AuthGetAppIdentityStatus200,
     ResponseErrorConfig<
-      AuthGetAppIdentityStatus401 | AuthGetAppIdentityStatus422
+      | AuthGetAppIdentityStatus401
+      | AuthGetAppIdentityStatus403
+      | AuthGetAppIdentityStatus422
     >,
     AuthGetAppIdentityStatus200,
     typeof queryKey
@@ -75,7 +78,9 @@ export function useAuthGetAppIdentity<
       QueryObserverOptions<
         AuthGetAppIdentityStatus200,
         ResponseErrorConfig<
-          AuthGetAppIdentityStatus401 | AuthGetAppIdentityStatus422
+          | AuthGetAppIdentityStatus401
+          | AuthGetAppIdentityStatus403
+          | AuthGetAppIdentityStatus422
         >,
         TData,
         TQueryData,
@@ -103,7 +108,9 @@ export function useAuthGetAppIdentity<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      AuthGetAppIdentityStatus401 | AuthGetAppIdentityStatus422
+      | AuthGetAppIdentityStatus401
+      | AuthGetAppIdentityStatus403
+      | AuthGetAppIdentityStatus422
     >
   > & { queryKey: TQueryKey };
 

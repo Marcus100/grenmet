@@ -20,6 +20,12 @@ export type HrUploadDocumentStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrUploadDocumentStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrUploadDocumentStatus403 = ApiError;
 
 /**
@@ -42,6 +48,7 @@ export type HrUploadDocumentOptions = {
 export type HrUploadDocumentResponses = {
   "201": HrUploadDocumentStatus201;
   "400": HrUploadDocumentStatus400;
+  "401": HrUploadDocumentStatus401;
   "403": HrUploadDocumentStatus403;
   "422": HrUploadDocumentStatus422;
   "503": HrUploadDocumentStatus503;

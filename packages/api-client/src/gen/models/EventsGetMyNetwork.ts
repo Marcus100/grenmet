@@ -20,6 +20,12 @@ export type EventsGetMyNetworkStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsGetMyNetworkStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsGetMyNetworkStatus404 = ApiError;
 
 /**
@@ -40,6 +46,7 @@ export type EventsGetMyNetworkOptions = {
 export type EventsGetMyNetworkResponses = {
   "200": EventsGetMyNetworkStatus200;
   "401": EventsGetMyNetworkStatus401;
+  "403": EventsGetMyNetworkStatus403;
   "404": EventsGetMyNetworkStatus404;
   "422": EventsGetMyNetworkStatus422;
   "429": EventsGetMyNetworkStatus429;

@@ -15,6 +15,7 @@ import type {
   EventsAcceptConnectionOptions,
   EventsAcceptConnectionStatus204,
   EventsAcceptConnectionStatus401,
+  EventsAcceptConnectionStatus403,
   EventsAcceptConnectionStatus404,
   EventsAcceptConnectionStatus422,
   EventsAcceptConnectionStatus429,
@@ -33,6 +34,7 @@ export function eventsAcceptConnectionMutationOptions<TContext = unknown>(
     EventsAcceptConnectionStatus204,
     ResponseErrorConfig<
       | EventsAcceptConnectionStatus401
+      | EventsAcceptConnectionStatus403
       | EventsAcceptConnectionStatus404
       | EventsAcceptConnectionStatus422
       | EventsAcceptConnectionStatus429
@@ -62,6 +64,7 @@ export function useEventsAcceptConnection<TContext>(
       EventsAcceptConnectionStatus204,
       ResponseErrorConfig<
         | EventsAcceptConnectionStatus401
+        | EventsAcceptConnectionStatus403
         | EventsAcceptConnectionStatus404
         | EventsAcceptConnectionStatus422
         | EventsAcceptConnectionStatus429
@@ -85,6 +88,7 @@ export function useEventsAcceptConnection<TContext>(
     EventsAcceptConnectionStatus204,
     ResponseErrorConfig<
       | EventsAcceptConnectionStatus401
+      | EventsAcceptConnectionStatus403
       | EventsAcceptConnectionStatus404
       | EventsAcceptConnectionStatus422
       | EventsAcceptConnectionStatus429
@@ -97,6 +101,7 @@ export function useEventsAcceptConnection<TContext>(
     EventsAcceptConnectionStatus204,
     ResponseErrorConfig<
       | EventsAcceptConnectionStatus401
+      | EventsAcceptConnectionStatus403
       | EventsAcceptConnectionStatus404
       | EventsAcceptConnectionStatus422
       | EventsAcceptConnectionStatus429
@@ -114,6 +119,7 @@ export function useEventsAcceptConnection<TContext>(
     EventsAcceptConnectionStatus204,
     ResponseErrorConfig<
       | EventsAcceptConnectionStatus401
+      | EventsAcceptConnectionStatus403
       | EventsAcceptConnectionStatus404
       | EventsAcceptConnectionStatus422
       | EventsAcceptConnectionStatus429

@@ -14,6 +14,7 @@ import { janitorialCreateShiftAssignment } from "../clients/janitorialCreateShif
 import type {
   JanitorialCreateShiftAssignmentOptions,
   JanitorialCreateShiftAssignmentStatus201,
+  JanitorialCreateShiftAssignmentStatus401,
   JanitorialCreateShiftAssignmentStatus403,
   JanitorialCreateShiftAssignmentStatus404,
   JanitorialCreateShiftAssignmentStatus409,
@@ -35,6 +36,7 @@ export function janitorialCreateShiftAssignmentMutationOptions<
   return mutationOptions<
     JanitorialCreateShiftAssignmentStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateShiftAssignmentStatus401
       | JanitorialCreateShiftAssignmentStatus403
       | JanitorialCreateShiftAssignmentStatus404
       | JanitorialCreateShiftAssignmentStatus409
@@ -65,6 +67,7 @@ export function useJanitorialCreateShiftAssignment<TContext>(
     mutation?: UseMutationOptions<
       JanitorialCreateShiftAssignmentStatus201,
       ResponseErrorConfig<
+        | JanitorialCreateShiftAssignmentStatus401
         | JanitorialCreateShiftAssignmentStatus403
         | JanitorialCreateShiftAssignmentStatus404
         | JanitorialCreateShiftAssignmentStatus409
@@ -89,6 +92,7 @@ export function useJanitorialCreateShiftAssignment<TContext>(
   ) as UseMutationOptions<
     JanitorialCreateShiftAssignmentStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateShiftAssignmentStatus401
       | JanitorialCreateShiftAssignmentStatus403
       | JanitorialCreateShiftAssignmentStatus404
       | JanitorialCreateShiftAssignmentStatus409
@@ -102,6 +106,7 @@ export function useJanitorialCreateShiftAssignment<TContext>(
   return useMutation<
     JanitorialCreateShiftAssignmentStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateShiftAssignmentStatus401
       | JanitorialCreateShiftAssignmentStatus403
       | JanitorialCreateShiftAssignmentStatus404
       | JanitorialCreateShiftAssignmentStatus409
@@ -120,6 +125,7 @@ export function useJanitorialCreateShiftAssignment<TContext>(
   ) as UseMutationResult<
     JanitorialCreateShiftAssignmentStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateShiftAssignmentStatus401
       | JanitorialCreateShiftAssignmentStatus403
       | JanitorialCreateShiftAssignmentStatus404
       | JanitorialCreateShiftAssignmentStatus409

@@ -27,6 +27,12 @@ export type EventsLeaveGroupStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsLeaveGroupStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsLeaveGroupStatus404 = ApiError;
 
 /**
@@ -47,6 +53,7 @@ export type EventsLeaveGroupOptions = {
 export type EventsLeaveGroupResponses = {
   "204": EventsLeaveGroupStatus204;
   "401": EventsLeaveGroupStatus401;
+  "403": EventsLeaveGroupStatus403;
   "404": EventsLeaveGroupStatus404;
   "422": EventsLeaveGroupStatus422;
   "429": EventsLeaveGroupStatus429;

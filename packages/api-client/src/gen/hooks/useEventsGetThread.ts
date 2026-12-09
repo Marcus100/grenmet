@@ -16,6 +16,7 @@ import type {
   EventsGetThreadOptions,
   EventsGetThreadStatus200,
   EventsGetThreadStatus401,
+  EventsGetThreadStatus403,
   EventsGetThreadStatus404,
   EventsGetThreadStatus422,
   EventsGetThreadStatus429,
@@ -39,6 +40,7 @@ export function eventsGetThreadQueryOptions(
     EventsGetThreadStatus200,
     ResponseErrorConfig<
       | EventsGetThreadStatus401
+      | EventsGetThreadStatus403
       | EventsGetThreadStatus404
       | EventsGetThreadStatus422
       | EventsGetThreadStatus429
@@ -81,6 +83,7 @@ export function useEventsGetThread<
         EventsGetThreadStatus200,
         ResponseErrorConfig<
           | EventsGetThreadStatus401
+          | EventsGetThreadStatus403
           | EventsGetThreadStatus404
           | EventsGetThreadStatus422
           | EventsGetThreadStatus429
@@ -112,6 +115,7 @@ export function useEventsGetThread<
     TData,
     ResponseErrorConfig<
       | EventsGetThreadStatus401
+      | EventsGetThreadStatus403
       | EventsGetThreadStatus404
       | EventsGetThreadStatus422
       | EventsGetThreadStatus429

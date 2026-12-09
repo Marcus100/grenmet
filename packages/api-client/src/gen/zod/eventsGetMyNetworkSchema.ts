@@ -15,6 +15,10 @@ export const eventsGetMyNetworkStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const eventsGetMyNetworkStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsGetMyNetworkStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const eventsGetMyNetworkResponseSchema =
 
 export const eventsGetMyNetworkErrorSchema = z.union([
   eventsGetMyNetworkStatus401Schema,
+  eventsGetMyNetworkStatus403Schema,
   eventsGetMyNetworkStatus404Schema,
   eventsGetMyNetworkStatus422Schema,
   eventsGetMyNetworkStatus429Schema,

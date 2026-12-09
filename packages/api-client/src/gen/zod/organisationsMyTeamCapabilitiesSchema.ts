@@ -20,6 +20,9 @@ export const organisationsMyTeamCapabilitiesStatus200Schema =
     "What the caller may do on the Team screen."
   );
 
+export const organisationsMyTeamCapabilitiesStatus400Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const organisationsMyTeamCapabilitiesStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -38,6 +41,7 @@ export const organisationsMyTeamCapabilitiesResponseSchema =
   organisationsMyTeamCapabilitiesStatus200Schema;
 
 export const organisationsMyTeamCapabilitiesErrorSchema = z.union([
+  organisationsMyTeamCapabilitiesStatus400Schema,
   organisationsMyTeamCapabilitiesStatus401Schema,
   organisationsMyTeamCapabilitiesStatus403Schema,
   organisationsMyTeamCapabilitiesStatus404Schema,

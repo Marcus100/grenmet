@@ -15,6 +15,8 @@ import { eventsGetPerson } from "../clients/eventsGetPerson.js";
 import type {
   EventsGetPersonOptions,
   EventsGetPersonStatus200,
+  EventsGetPersonStatus401,
+  EventsGetPersonStatus403,
   EventsGetPersonStatus404,
   EventsGetPersonStatus422,
 } from "../models/EventsGetPerson.js";
@@ -35,7 +37,12 @@ export function eventsGetPersonQueryOptions(
   const queryKey = eventsGetPersonQueryKey({ path });
   return queryOptions<
     EventsGetPersonStatus200,
-    ResponseErrorConfig<EventsGetPersonStatus404 | EventsGetPersonStatus422>,
+    ResponseErrorConfig<
+      | EventsGetPersonStatus401
+      | EventsGetPersonStatus403
+      | EventsGetPersonStatus404
+      | EventsGetPersonStatus422
+    >,
     EventsGetPersonStatus200,
     typeof queryKey
   >({
@@ -73,7 +80,10 @@ export function useEventsGetPerson<
       QueryObserverOptions<
         EventsGetPersonStatus200,
         ResponseErrorConfig<
-          EventsGetPersonStatus404 | EventsGetPersonStatus422
+          | EventsGetPersonStatus401
+          | EventsGetPersonStatus403
+          | EventsGetPersonStatus404
+          | EventsGetPersonStatus422
         >,
         TData,
         TQueryData,
@@ -100,7 +110,12 @@ export function useEventsGetPerson<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<EventsGetPersonStatus404 | EventsGetPersonStatus422>
+    ResponseErrorConfig<
+      | EventsGetPersonStatus401
+      | EventsGetPersonStatus403
+      | EventsGetPersonStatus404
+      | EventsGetPersonStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

@@ -16,6 +16,12 @@ export type TransportGetAccessStatus200 = TransportAccess;
 export type TransportGetAccessStatus401 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type TransportGetAccessStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -31,6 +37,7 @@ export type TransportGetAccessOptions = {
 export type TransportGetAccessResponses = {
   "200": TransportGetAccessStatus200;
   "401": TransportGetAccessStatus401;
+  "403": TransportGetAccessStatus403;
   "422": TransportGetAccessStatus422;
 };
 

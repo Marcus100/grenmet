@@ -471,7 +471,15 @@ class ReviewedListTests(unittest.TestCase):
         self.assertEqual(
             sorted(r["path"] for r in roles["admin"]["results"]), sorted(scope)
         )
-        self.assertEqual(len(roles["member"]["results"]), report["planned"])
+        app_only = set(self.sweep["appSession"])
+        self.assertTrue(app_only <= set(self.sweep["approved"]))
+        member_paths = {r["path"] for r in roles["member"]["results"]}
+        anonymous_paths = {r["path"] for r in roles["anonymous"]["results"]}
+        self.assertFalse(member_paths & app_only)
+        self.assertTrue(app_only <= anonymous_paths)
+        self.assertEqual(
+            len(roles["member"]["results"]), report["planned"] - len(app_only)
+        )
 
 
 HOSTILE_PATHS = (
@@ -606,7 +614,8 @@ class SweepTests(unittest.TestCase):
         report = self.run_sweep(api, MEMBER)
         self.assertEqual(sweep_failures(report), [])
         roles = {entry["role"]: entry for entry in report["roles"]}
-        self.assertEqual(len(roles["member"]["results"]), report["planned"])
+        app_only = len(CONFIG["sweep"]["appSession"])
+        self.assertEqual(len(roles["member"]["results"]), report["planned"] - app_only)
         self.assertFalse(roles["staff"]["configured"])
         summary = render_sweep(report, environment="staging", contract_sha="a" * 40)
         self.assertIn("## Live API contract (staging): passed", summary)

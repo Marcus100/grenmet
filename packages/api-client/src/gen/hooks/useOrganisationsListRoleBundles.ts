@@ -15,6 +15,7 @@ import { organisationsListRoleBundles } from "../clients/organisationsListRoleBu
 import type {
   OrganisationsListRoleBundlesOptions,
   OrganisationsListRoleBundlesStatus200,
+  OrganisationsListRoleBundlesStatus400,
   OrganisationsListRoleBundlesStatus401,
   OrganisationsListRoleBundlesStatus403,
   OrganisationsListRoleBundlesStatus404,
@@ -38,6 +39,7 @@ export function organisationsListRoleBundlesQueryOptions(
   return queryOptions<
     OrganisationsListRoleBundlesStatus200,
     ResponseErrorConfig<
+      | OrganisationsListRoleBundlesStatus400
       | OrganisationsListRoleBundlesStatus401
       | OrganisationsListRoleBundlesStatus403
       | OrganisationsListRoleBundlesStatus404
@@ -80,6 +82,7 @@ export function useOrganisationsListRoleBundles<
       QueryObserverOptions<
         OrganisationsListRoleBundlesStatus200,
         ResponseErrorConfig<
+          | OrganisationsListRoleBundlesStatus400
           | OrganisationsListRoleBundlesStatus401
           | OrganisationsListRoleBundlesStatus403
           | OrganisationsListRoleBundlesStatus404
@@ -113,6 +116,7 @@ export function useOrganisationsListRoleBundles<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | OrganisationsListRoleBundlesStatus400
       | OrganisationsListRoleBundlesStatus401
       | OrganisationsListRoleBundlesStatus403
       | OrganisationsListRoleBundlesStatus404

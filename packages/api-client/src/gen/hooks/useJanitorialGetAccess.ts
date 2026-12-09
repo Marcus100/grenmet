@@ -15,6 +15,7 @@ import { janitorialGetAccess } from "../clients/janitorialGetAccess.js";
 import type {
   JanitorialGetAccessStatus200,
   JanitorialGetAccessStatus401,
+  JanitorialGetAccessStatus403,
   JanitorialGetAccessStatus422,
 } from "../models/JanitorialGetAccess.js";
 
@@ -34,7 +35,9 @@ export function janitorialGetAccessQueryOptions(
   return queryOptions<
     JanitorialGetAccessStatus200,
     ResponseErrorConfig<
-      JanitorialGetAccessStatus401 | JanitorialGetAccessStatus422
+      | JanitorialGetAccessStatus401
+      | JanitorialGetAccessStatus403
+      | JanitorialGetAccessStatus422
     >,
     JanitorialGetAccessStatus200,
     typeof queryKey
@@ -65,7 +68,9 @@ export function useJanitorialGetAccess<
       QueryObserverOptions<
         JanitorialGetAccessStatus200,
         ResponseErrorConfig<
-          JanitorialGetAccessStatus401 | JanitorialGetAccessStatus422
+          | JanitorialGetAccessStatus401
+          | JanitorialGetAccessStatus403
+          | JanitorialGetAccessStatus422
         >,
         TData,
         TQueryData,
@@ -91,7 +96,9 @@ export function useJanitorialGetAccess<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      JanitorialGetAccessStatus401 | JanitorialGetAccessStatus422
+      | JanitorialGetAccessStatus401
+      | JanitorialGetAccessStatus403
+      | JanitorialGetAccessStatus422
     >
   > & { queryKey: TQueryKey };
 

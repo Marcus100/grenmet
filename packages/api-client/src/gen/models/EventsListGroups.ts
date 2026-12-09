@@ -16,6 +16,12 @@ export type EventsListGroupsStatus200 = GroupSummary[];
 export type EventsListGroupsStatus401 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type EventsListGroupsStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -31,6 +37,7 @@ export type EventsListGroupsOptions = {
 export type EventsListGroupsResponses = {
   "200": EventsListGroupsStatus200;
   "401": EventsListGroupsStatus401;
+  "403": EventsListGroupsStatus403;
   "422": EventsListGroupsStatus422;
 };
 

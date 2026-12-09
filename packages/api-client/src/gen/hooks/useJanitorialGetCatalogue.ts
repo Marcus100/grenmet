@@ -15,6 +15,7 @@ import { janitorialGetCatalogue } from "../clients/janitorialGetCatalogue.js";
 import type {
   JanitorialGetCatalogueOptions,
   JanitorialGetCatalogueStatus200,
+  JanitorialGetCatalogueStatus401,
   JanitorialGetCatalogueStatus403,
   JanitorialGetCatalogueStatus404,
   JanitorialGetCatalogueStatus422,
@@ -40,6 +41,7 @@ export function janitorialGetCatalogueQueryOptions(
   return queryOptions<
     JanitorialGetCatalogueStatus200,
     ResponseErrorConfig<
+      | JanitorialGetCatalogueStatus401
       | JanitorialGetCatalogueStatus403
       | JanitorialGetCatalogueStatus404
       | JanitorialGetCatalogueStatus422
@@ -82,6 +84,7 @@ export function useJanitorialGetCatalogue<
       QueryObserverOptions<
         JanitorialGetCatalogueStatus200,
         ResponseErrorConfig<
+          | JanitorialGetCatalogueStatus401
           | JanitorialGetCatalogueStatus403
           | JanitorialGetCatalogueStatus404
           | JanitorialGetCatalogueStatus422
@@ -115,6 +118,7 @@ export function useJanitorialGetCatalogue<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | JanitorialGetCatalogueStatus401
       | JanitorialGetCatalogueStatus403
       | JanitorialGetCatalogueStatus404
       | JanitorialGetCatalogueStatus422

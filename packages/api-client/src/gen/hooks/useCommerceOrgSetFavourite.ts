@@ -14,6 +14,7 @@ import { commerceOrgSetFavourite } from "../clients/commerceOrgSetFavourite.js";
 import type {
   CommerceOrgSetFavouriteOptions,
   CommerceOrgSetFavouriteStatus200,
+  CommerceOrgSetFavouriteStatus400,
   CommerceOrgSetFavouriteStatus401,
   CommerceOrgSetFavouriteStatus403,
   CommerceOrgSetFavouriteStatus404,
@@ -32,6 +33,7 @@ export function commerceOrgSetFavouriteMutationOptions<TContext = unknown>(
   return mutationOptions<
     CommerceOrgSetFavouriteStatus200,
     ResponseErrorConfig<
+      | CommerceOrgSetFavouriteStatus400
       | CommerceOrgSetFavouriteStatus401
       | CommerceOrgSetFavouriteStatus403
       | CommerceOrgSetFavouriteStatus404
@@ -63,6 +65,7 @@ export function useCommerceOrgSetFavourite<TContext>(
     mutation?: UseMutationOptions<
       CommerceOrgSetFavouriteStatus200,
       ResponseErrorConfig<
+        | CommerceOrgSetFavouriteStatus400
         | CommerceOrgSetFavouriteStatus401
         | CommerceOrgSetFavouriteStatus403
         | CommerceOrgSetFavouriteStatus404
@@ -86,6 +89,7 @@ export function useCommerceOrgSetFavourite<TContext>(
   ) as UseMutationOptions<
     CommerceOrgSetFavouriteStatus200,
     ResponseErrorConfig<
+      | CommerceOrgSetFavouriteStatus400
       | CommerceOrgSetFavouriteStatus401
       | CommerceOrgSetFavouriteStatus403
       | CommerceOrgSetFavouriteStatus404
@@ -98,6 +102,7 @@ export function useCommerceOrgSetFavourite<TContext>(
   return useMutation<
     CommerceOrgSetFavouriteStatus200,
     ResponseErrorConfig<
+      | CommerceOrgSetFavouriteStatus400
       | CommerceOrgSetFavouriteStatus401
       | CommerceOrgSetFavouriteStatus403
       | CommerceOrgSetFavouriteStatus404
@@ -115,6 +120,7 @@ export function useCommerceOrgSetFavourite<TContext>(
   ) as UseMutationResult<
     CommerceOrgSetFavouriteStatus200,
     ResponseErrorConfig<
+      | CommerceOrgSetFavouriteStatus400
       | CommerceOrgSetFavouriteStatus401
       | CommerceOrgSetFavouriteStatus403
       | CommerceOrgSetFavouriteStatus404

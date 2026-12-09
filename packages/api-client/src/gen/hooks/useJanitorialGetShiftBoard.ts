@@ -15,6 +15,7 @@ import { janitorialGetShiftBoard } from "../clients/janitorialGetShiftBoard.js";
 import type {
   JanitorialGetShiftBoardOptions,
   JanitorialGetShiftBoardStatus200,
+  JanitorialGetShiftBoardStatus401,
   JanitorialGetShiftBoardStatus403,
   JanitorialGetShiftBoardStatus404,
   JanitorialGetShiftBoardStatus422,
@@ -40,6 +41,7 @@ export function janitorialGetShiftBoardQueryOptions(
   return queryOptions<
     JanitorialGetShiftBoardStatus200,
     ResponseErrorConfig<
+      | JanitorialGetShiftBoardStatus401
       | JanitorialGetShiftBoardStatus403
       | JanitorialGetShiftBoardStatus404
       | JanitorialGetShiftBoardStatus422
@@ -82,6 +84,7 @@ export function useJanitorialGetShiftBoard<
       QueryObserverOptions<
         JanitorialGetShiftBoardStatus200,
         ResponseErrorConfig<
+          | JanitorialGetShiftBoardStatus401
           | JanitorialGetShiftBoardStatus403
           | JanitorialGetShiftBoardStatus404
           | JanitorialGetShiftBoardStatus422
@@ -116,6 +119,7 @@ export function useJanitorialGetShiftBoard<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | JanitorialGetShiftBoardStatus401
       | JanitorialGetShiftBoardStatus403
       | JanitorialGetShiftBoardStatus404
       | JanitorialGetShiftBoardStatus422

@@ -15,6 +15,7 @@ import type {
   EventsFollowOrganiserOptions,
   EventsFollowOrganiserStatus204,
   EventsFollowOrganiserStatus401,
+  EventsFollowOrganiserStatus403,
   EventsFollowOrganiserStatus404,
   EventsFollowOrganiserStatus422,
   EventsFollowOrganiserStatus429,
@@ -33,6 +34,7 @@ export function eventsFollowOrganiserMutationOptions<TContext = unknown>(
     EventsFollowOrganiserStatus204,
     ResponseErrorConfig<
       | EventsFollowOrganiserStatus401
+      | EventsFollowOrganiserStatus403
       | EventsFollowOrganiserStatus404
       | EventsFollowOrganiserStatus422
       | EventsFollowOrganiserStatus429
@@ -62,6 +64,7 @@ export function useEventsFollowOrganiser<TContext>(
       EventsFollowOrganiserStatus204,
       ResponseErrorConfig<
         | EventsFollowOrganiserStatus401
+        | EventsFollowOrganiserStatus403
         | EventsFollowOrganiserStatus404
         | EventsFollowOrganiserStatus422
         | EventsFollowOrganiserStatus429
@@ -85,6 +88,7 @@ export function useEventsFollowOrganiser<TContext>(
     EventsFollowOrganiserStatus204,
     ResponseErrorConfig<
       | EventsFollowOrganiserStatus401
+      | EventsFollowOrganiserStatus403
       | EventsFollowOrganiserStatus404
       | EventsFollowOrganiserStatus422
       | EventsFollowOrganiserStatus429
@@ -97,6 +101,7 @@ export function useEventsFollowOrganiser<TContext>(
     EventsFollowOrganiserStatus204,
     ResponseErrorConfig<
       | EventsFollowOrganiserStatus401
+      | EventsFollowOrganiserStatus403
       | EventsFollowOrganiserStatus404
       | EventsFollowOrganiserStatus422
       | EventsFollowOrganiserStatus429
@@ -114,6 +119,7 @@ export function useEventsFollowOrganiser<TContext>(
     EventsFollowOrganiserStatus204,
     ResponseErrorConfig<
       | EventsFollowOrganiserStatus401
+      | EventsFollowOrganiserStatus403
       | EventsFollowOrganiserStatus404
       | EventsFollowOrganiserStatus422
       | EventsFollowOrganiserStatus429

@@ -13,6 +13,18 @@ export type TransportGetCurrentTimetableStatus200 = TimetableVersionDetail;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type TransportGetCurrentTimetableStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type TransportGetCurrentTimetableStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type TransportGetCurrentTimetableStatus404 = ApiError;
 
 /**
@@ -36,6 +48,8 @@ export type TransportGetCurrentTimetableOptions = {
 
 export type TransportGetCurrentTimetableResponses = {
   "200": TransportGetCurrentTimetableStatus200;
+  "401": TransportGetCurrentTimetableStatus401;
+  "403": TransportGetCurrentTimetableStatus403;
   "404": TransportGetCurrentTimetableStatus404;
   "422": TransportGetCurrentTimetableStatus422;
   "503": TransportGetCurrentTimetableStatus503;

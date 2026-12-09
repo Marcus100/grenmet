@@ -21,6 +21,12 @@ export type HrImportGridStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrImportGridStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrImportGridStatus403 = ApiError;
 
 /**
@@ -55,6 +61,7 @@ export type HrImportGridOptions = {
 export type HrImportGridResponses = {
   "200": HrImportGridStatus200;
   "400": HrImportGridStatus400;
+  "401": HrImportGridStatus401;
   "403": HrImportGridStatus403;
   "404": HrImportGridStatus404;
   "409": HrImportGridStatus409;
