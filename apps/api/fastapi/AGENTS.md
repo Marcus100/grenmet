@@ -45,7 +45,7 @@ src/
 └── main.py             — FastAPI app, lifespan, middleware; mounts routers in MOUNT_ORDER
 ```
 
-**Module boundaries (ADR-0077):** every package under `src/` is kernel, platform or product in `src/module_layers.py`. The kernel imports no module; platform modules never import a product; product modules never import another product. Cooperate through a platform hook registered in `register.py`, an integration event, the outbox, or stored IDs, never another module's tables. A new package is classified in the same change, including its tier in `apps/api/fastapi/module-tiers.json` (add it at `high`; an agent merges that, but removing a module, lowering a tier or adding below `high` fails CI and is owner-merge). `tests/test_module_boundaries.py` fails on any new wrong-way import; its allowlist (`tests/snapshots/module_boundaries_allowlist.json`) may only shrink.
+**Module boundaries (ADR-0077):** every package under `src/` is kernel, platform or product in `src/module_layers.py`. The kernel imports no module; platform modules never import a product; product modules never import another product. Cooperate through a platform hook registered in `register.py`, an integration event, the outbox, or stored IDs, never another module's tables. A new package is classified in the same change in `module-tiers.json`. `tests/test_module_boundaries.py` fails on any new wrong-way import; its allowlist (`tests/snapshots/module_boundaries_allowlist.json`) may only shrink.
 
 **Module names:** plural for collections, capability nouns unchanged; a rename keeps URLs, tags and tables (`docs/agents/code-conventions.md`).
 
