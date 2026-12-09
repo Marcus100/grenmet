@@ -92,7 +92,14 @@ header and Sentry delivery. Findings:
   Worker calls to the API, and edge caching of public pages. Runbook:
   `docs/operations/events-on-workers.md`.
 
-### Rollback
+### Phase 4, bookings (9 December 2026, #2654)
+
+bookings builds for Workers like Events. Differences: Workers observability is
+off (private booking links carry a token in the path, and Traefik turns access
+logs off for them). Additive
+and off until the owner deploys it. Runbook:
+`docs/operations/bookings-on-workers.md`.
+
 
 Each moved app keeps its compose service for one release, disabled by a
 Compose profile (for example `profiles: ["legacy-web"]`). Rollback is: point

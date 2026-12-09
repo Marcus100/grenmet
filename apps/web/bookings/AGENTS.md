@@ -73,6 +73,10 @@ Storefront extras (public pages only): `accepting_bookings: false` renders `Paus
 
 Compose service `web-bookings` with its own Traefik router and certificate (`bookings.${BASE_DOMAIN}`), release scope in `scripts/ci/release-scope.mjs`, service-catalogue entry in `packages/ui/src/lib/service-catalogue.json`, monitor `Production · Bookings health` in `scripts/monitoring/betterstack.json` (active entry, created once the owner deletes three old Better Stack monitors; `docs/operations/analytics-monitoring.md`, Swap). `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is passed to the container at run time (`infra/docker/docker-compose.deploy.yml`) and read through `readPublicEnv`. Needs a DNS record for `bookings.*` and the GitHub secret `BOOKINGS_SSO_CLIENT_SECRET` (optional: empty keeps sign-in off).
 
+## Cloudflare Workers (ADR-0073, #2654)
+
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-bookings-workers.yml`; Docker `web-bookings` stays the live service until the owner cuts the domain over. Workers observability stays off because private booking links carry a token in the path. Runbook: `docs/operations/bookings-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
