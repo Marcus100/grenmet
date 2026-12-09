@@ -1311,7 +1311,7 @@ settings. `TAG` and `WEB_TAG` are not in them: the workflow computes both
 | `POSTGRES_DB`, `POSTGRES_SERVER`, `POSTGRES_PORT`, `*_DB_NAME`, `*_DB_USER` | Main database name and per-domain database names and users (`WXWATCH`, `WXPRODUCTS`, `EREGISTER`, `JANITORIAL`, `TRANSPORT`, `CMS`). Passwords are GitHub secrets |
 | `FASTAPI_DB_USER` | Dedicated runtime role (`app_runtime`); render refuses an administrator name |
 | `DB_HEALTH_START_PERIOD` | Database health-check grace period (60s staging, 30s production) |
-| `REGISTRY`, `IMAGE_NAME`, `GHCR_OWNER` | Image coordinates (`ghcr.io`, `marcus100/grenmet`) |
+| `REGISTRY`, `IMAGE_NAME`, `GHCR_OWNER` | Image coordinates (`ghcr.io`, `barrels-grenada/grenmet`) |
 | `PROJECT_NAME`, `EMAILS_FROM_EMAIL`, `FRONTEND_HOST`, `REDIS_URL`, `BACKEND_CORS_ORIGINS` | API settings (see the FastAPI table). `BACKEND_CORS_ORIGINS` lists the browser origins allowed to call the API |
 | `PGDATA_VOLUME`, `REDIS_VOLUME`, `CERTS_VOLUME` | Docker volume names; must match what already exists on the host. `CORE_PGDATA_VOLUME` overrides the first |
 | `CMS_DB_USER`, `CMS_DB_NAME` | The CMS role and database |

@@ -1,4 +1,5 @@
 import type { PostSummary } from "@/lib/posts";
+import { releasePath } from "@/lib/releases";
 
 const XML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
@@ -18,13 +19,15 @@ export function renderFeed(
   posts: readonly PostSummary[]
 ): string {
   const items = posts.map((post) => {
-    const link = `${siteUrl}/#${post.slug}`;
+    const link = `${siteUrl}${releasePath(post.slug)}`;
+    // The guid stays the old anchor URL so readers do not show every post twice.
+    const guid = `${siteUrl}/#${post.slug}`;
     const title = post.release ? `${post.release}: ${post.title}` : post.title;
     return [
       "<item>",
       `<title>${escapeXml(title)}</title>`,
       `<link>${escapeXml(link)}</link>`,
-      `<guid isPermaLink="true">${escapeXml(link)}</guid>`,
+      `<guid isPermaLink="false">${escapeXml(guid)}</guid>`,
       `<pubDate>${new Date(`${post.date}T00:00:00Z`).toUTCString()}</pubDate>`,
       `<description>${escapeXml(post.summary)}</description>`,
       "</item>",

@@ -16,6 +16,10 @@ export const hrImportGridStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const hrImportGridStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrImportGridStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -38,6 +42,7 @@ export const hrImportGridResponseSchema = hrImportGridStatus200Schema;
 
 export const hrImportGridErrorSchema = z.union([
   hrImportGridStatus400Schema,
+  hrImportGridStatus401Schema,
   hrImportGridStatus403Schema,
   hrImportGridStatus404Schema,
   hrImportGridStatus409Schema,

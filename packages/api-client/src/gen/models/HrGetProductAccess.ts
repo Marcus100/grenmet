@@ -13,6 +13,12 @@ export type HrGetProductAccessStatus200 = ProductAccessCurrent;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetProductAccessStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetProductAccessStatus403 = ApiError;
 
 /**
@@ -42,6 +48,7 @@ export type HrGetProductAccessOptions = {
 
 export type HrGetProductAccessResponses = {
   "200": HrGetProductAccessStatus200;
+  "401": HrGetProductAccessStatus401;
   "403": HrGetProductAccessStatus403;
   "404": HrGetProductAccessStatus404;
   "409": HrGetProductAccessStatus409;

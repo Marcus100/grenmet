@@ -10,6 +10,10 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const hrGetStaffCardStatus200Schema = staffCardSchema;
 
+export const hrGetStaffCardStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetStaffCardStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -30,6 +34,7 @@ export const hrGetStaffCardStatus422Schema =
 export const hrGetStaffCardResponseSchema = hrGetStaffCardStatus200Schema;
 
 export const hrGetStaffCardErrorSchema = z.union([
+  hrGetStaffCardStatus401Schema,
   hrGetStaffCardStatus403Schema,
   hrGetStaffCardStatus404Schema,
   hrGetStaffCardStatus409Schema,

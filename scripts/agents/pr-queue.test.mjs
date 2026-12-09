@@ -13,6 +13,7 @@ import {
   statusIssuers,
   TRUSTED_STATUS_LOGIN,
 } from "./pr-queue.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const run_ = (name, conclusion = "SUCCESS", status = "COMPLETED") => ({
   __typename: "CheckRun",
@@ -430,7 +431,7 @@ test("run looks up who created the Factory statuses of each PR", () => {
       ];
     }
   );
-  assert.deepEqual(calls, [["Marcus100/grenmet", "abc123"]]);
+  assert.deepEqual(calls, [[GRENMET_REPO, "abc123"]]);
   assert.equal(JSON.parse(out[0]).rows[0].state, "review not verified");
 });
 

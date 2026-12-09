@@ -13,6 +13,12 @@ export type AuthListSuperuserInvitationsStatus200 = SuperuserInvitationPublic[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthListSuperuserInvitationsStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthListSuperuserInvitationsStatus403 = ApiError;
 
 /**
@@ -30,6 +36,7 @@ export type AuthListSuperuserInvitationsOptions = {
 
 export type AuthListSuperuserInvitationsResponses = {
   "200": AuthListSuperuserInvitationsStatus200;
+  "401": AuthListSuperuserInvitationsStatus401;
   "403": AuthListSuperuserInvitationsStatus403;
   "422": AuthListSuperuserInvitationsStatus422;
 };

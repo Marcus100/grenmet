@@ -1,4 +1,5 @@
 import {
+  createClient,
   eregisterEmailRegisterObservation,
   eregisterListObservationSends,
   eregisterPublishRegisterObservation,
@@ -21,6 +22,18 @@ export interface SendController {
 }
 
 const POLL_MS = 10_000;
+
+// The generated call takes no custom headers, so the timer's poll goes through a client
+// of its own that marks every request as background (#2915). Same-origin /api proxy.
+export const backgroundClient = createClient({
+  baseURL: "",
+  credentials: "same-origin",
+  throwOnError: false,
+});
+backgroundClient.interceptors.request.use((request) => ({
+  ...request,
+  headers: { ...request.headers, "x-background-request": "1" },
+}));
 const RESEND_HINT = "resend=true";
 
 export function utcClock(iso: string): string {
@@ -102,7 +115,7 @@ export function useObservationSends(
   // count as activity for the session's idle timeout (#2915).
   const refresh = useCallback(async (id: string, background = false) => {
     const result = await eregisterListObservationSends({
-      headers: background ? { "x-background-request": "1" } : undefined,
+      ...(background ? { client: backgroundClient } : {}),
       path: { observation_id: id },
       throwOnError: false,
     });

@@ -6,13 +6,24 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
+import { twoFactorActivatedPublicSchema } from "./twoFactorActivatedPublicSchema.js";
 import { twoFactorCodeRequestSchema } from "./twoFactorCodeRequestSchema.js";
-import { twoFactorStatusPublicSchema } from "./twoFactorStatusPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const authTwofaActivateStatus200Schema = twoFactorStatusPublicSchema;
+export const authTwofaActivateStatus200Schema =
+  twoFactorActivatedPublicSchema.describe(
+    "Two-step is on. ``recovery_codes`` are shown once; only hashes are stored."
+  );
 
 export const authTwofaActivateStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
+export const authTwofaActivateStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
+export const authTwofaActivateStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
@@ -30,6 +41,8 @@ export const authTwofaActivateResponseSchema = authTwofaActivateStatus200Schema;
 
 export const authTwofaActivateErrorSchema = z.union([
   authTwofaActivateStatus400Schema,
+  authTwofaActivateStatus401Schema,
+  authTwofaActivateStatus403Schema,
   authTwofaActivateStatus422Schema,
   authTwofaActivateStatus429Schema,
 ]);

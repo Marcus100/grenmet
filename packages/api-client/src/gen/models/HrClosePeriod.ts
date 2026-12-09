@@ -28,6 +28,12 @@ export type HrClosePeriodStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrClosePeriodStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrClosePeriodStatus403 = ApiError;
 
 /**
@@ -52,6 +58,7 @@ export type HrClosePeriodOptions = {
 export type HrClosePeriodResponses = {
   "200": HrClosePeriodStatus200;
   "400": HrClosePeriodStatus400;
+  "401": HrClosePeriodStatus401;
   "403": HrClosePeriodStatus403;
   "404": HrClosePeriodStatus404;
   "422": HrClosePeriodStatus422;

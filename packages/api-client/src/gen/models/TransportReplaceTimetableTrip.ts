@@ -18,6 +18,12 @@ export type TransportReplaceTimetableTripStatus200 = TimetableTripView;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type TransportReplaceTimetableTripStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type TransportReplaceTimetableTripStatus403 = ApiError;
 
 /**
@@ -55,6 +61,7 @@ export type TransportReplaceTimetableTripOptions = {
 
 export type TransportReplaceTimetableTripResponses = {
   "200": TransportReplaceTimetableTripStatus200;
+  "401": TransportReplaceTimetableTripStatus401;
   "403": TransportReplaceTimetableTripStatus403;
   "404": TransportReplaceTimetableTripStatus404;
   "409": TransportReplaceTimetableTripStatus409;

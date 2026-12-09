@@ -1,7 +1,7 @@
 """auth session privileged flag
 
 Revision ID: authsessionprivileged20261209
-Revises: totplaststep20261207
+Revises: scanexport20261209
 
 #2915. Additive: one boolean on ``session`` marking a session whose person holds
 privileged access, so the privileged lifetimes (12 hours, 30 minutes idle) apply to
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "authsessionprivileged20261209"
-down_revision = "totplaststep20261207"
+down_revision = "scanexport20261209"
 branch_labels = None
 depends_on = None
 

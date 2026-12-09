@@ -14,6 +14,7 @@ import { transportAddTimetableTrip } from "../clients/transportAddTimetableTrip.
 import type {
   TransportAddTimetableTripOptions,
   TransportAddTimetableTripStatus201,
+  TransportAddTimetableTripStatus401,
   TransportAddTimetableTripStatus403,
   TransportAddTimetableTripStatus404,
   TransportAddTimetableTripStatus409,
@@ -33,6 +34,7 @@ export function transportAddTimetableTripMutationOptions<TContext = unknown>(
   return mutationOptions<
     TransportAddTimetableTripStatus201,
     ResponseErrorConfig<
+      | TransportAddTimetableTripStatus401
       | TransportAddTimetableTripStatus403
       | TransportAddTimetableTripStatus404
       | TransportAddTimetableTripStatus409
@@ -64,6 +66,7 @@ export function useTransportAddTimetableTrip<TContext>(
     mutation?: UseMutationOptions<
       TransportAddTimetableTripStatus201,
       ResponseErrorConfig<
+        | TransportAddTimetableTripStatus401
         | TransportAddTimetableTripStatus403
         | TransportAddTimetableTripStatus404
         | TransportAddTimetableTripStatus409
@@ -88,6 +91,7 @@ export function useTransportAddTimetableTrip<TContext>(
   ) as UseMutationOptions<
     TransportAddTimetableTripStatus201,
     ResponseErrorConfig<
+      | TransportAddTimetableTripStatus401
       | TransportAddTimetableTripStatus403
       | TransportAddTimetableTripStatus404
       | TransportAddTimetableTripStatus409
@@ -101,6 +105,7 @@ export function useTransportAddTimetableTrip<TContext>(
   return useMutation<
     TransportAddTimetableTripStatus201,
     ResponseErrorConfig<
+      | TransportAddTimetableTripStatus401
       | TransportAddTimetableTripStatus403
       | TransportAddTimetableTripStatus404
       | TransportAddTimetableTripStatus409
@@ -119,6 +124,7 @@ export function useTransportAddTimetableTrip<TContext>(
   ) as UseMutationResult<
     TransportAddTimetableTripStatus201,
     ResponseErrorConfig<
+      | TransportAddTimetableTripStatus401
       | TransportAddTimetableTripStatus403
       | TransportAddTimetableTripStatus404
       | TransportAddTimetableTripStatus409

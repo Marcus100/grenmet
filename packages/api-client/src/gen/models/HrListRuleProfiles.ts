@@ -17,6 +17,12 @@ export type HrListRuleProfilesStatus200 = RosterRuleProfilesPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrListRuleProfilesStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrListRuleProfilesStatus403 = ApiError;
 
 /**
@@ -34,6 +40,7 @@ export type HrListRuleProfilesOptions = {
 
 export type HrListRuleProfilesResponses = {
   "200": HrListRuleProfilesStatus200;
+  "401": HrListRuleProfilesStatus401;
   "403": HrListRuleProfilesStatus403;
   "422": HrListRuleProfilesStatus422;
 };

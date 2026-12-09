@@ -15,6 +15,7 @@ import { hrDownloadDocument } from "../clients/hrDownloadDocument.js";
 import type {
   HrDownloadDocumentOptions,
   HrDownloadDocumentResponse,
+  HrDownloadDocumentStatus401,
   HrDownloadDocumentStatus403,
   HrDownloadDocumentStatus404,
   HrDownloadDocumentStatus422,
@@ -40,6 +41,7 @@ export function hrDownloadDocumentQueryOptions(
   return queryOptions<
     HrDownloadDocumentResponse,
     ResponseErrorConfig<
+      | HrDownloadDocumentStatus401
       | HrDownloadDocumentStatus403
       | HrDownloadDocumentStatus404
       | HrDownloadDocumentStatus422
@@ -82,6 +84,7 @@ export function useHrDownloadDocument<
       QueryObserverOptions<
         HrDownloadDocumentResponse,
         ResponseErrorConfig<
+          | HrDownloadDocumentStatus401
           | HrDownloadDocumentStatus403
           | HrDownloadDocumentStatus404
           | HrDownloadDocumentStatus422
@@ -113,6 +116,7 @@ export function useHrDownloadDocument<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrDownloadDocumentStatus401
       | HrDownloadDocumentStatus403
       | HrDownloadDocumentStatus404
       | HrDownloadDocumentStatus422

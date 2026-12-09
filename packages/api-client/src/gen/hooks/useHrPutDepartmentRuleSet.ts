@@ -14,6 +14,7 @@ import { hrPutDepartmentRuleSet } from "../clients/hrPutDepartmentRuleSet.js";
 import type {
   HrPutDepartmentRuleSetOptions,
   HrPutDepartmentRuleSetStatus200,
+  HrPutDepartmentRuleSetStatus401,
   HrPutDepartmentRuleSetStatus403,
   HrPutDepartmentRuleSetStatus422,
 } from "../models/HrPutDepartmentRuleSet.js";
@@ -30,7 +31,9 @@ export function hrPutDepartmentRuleSetMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrPutDepartmentRuleSetStatus200,
     ResponseErrorConfig<
-      HrPutDepartmentRuleSetStatus403 | HrPutDepartmentRuleSetStatus422
+      | HrPutDepartmentRuleSetStatus401
+      | HrPutDepartmentRuleSetStatus403
+      | HrPutDepartmentRuleSetStatus422
     >,
     HrPutDepartmentRuleSetOptions,
     TContext
@@ -57,7 +60,9 @@ export function useHrPutDepartmentRuleSet<TContext>(
     mutation?: UseMutationOptions<
       HrPutDepartmentRuleSetStatus200,
       ResponseErrorConfig<
-        HrPutDepartmentRuleSetStatus403 | HrPutDepartmentRuleSetStatus422
+        | HrPutDepartmentRuleSetStatus401
+        | HrPutDepartmentRuleSetStatus403
+        | HrPutDepartmentRuleSetStatus422
       >,
       HrPutDepartmentRuleSetOptions,
       TContext
@@ -77,7 +82,9 @@ export function useHrPutDepartmentRuleSet<TContext>(
   ) as UseMutationOptions<
     HrPutDepartmentRuleSetStatus200,
     ResponseErrorConfig<
-      HrPutDepartmentRuleSetStatus403 | HrPutDepartmentRuleSetStatus422
+      | HrPutDepartmentRuleSetStatus401
+      | HrPutDepartmentRuleSetStatus403
+      | HrPutDepartmentRuleSetStatus422
     >,
     HrPutDepartmentRuleSetOptions,
     TContext
@@ -86,7 +93,9 @@ export function useHrPutDepartmentRuleSet<TContext>(
   return useMutation<
     HrPutDepartmentRuleSetStatus200,
     ResponseErrorConfig<
-      HrPutDepartmentRuleSetStatus403 | HrPutDepartmentRuleSetStatus422
+      | HrPutDepartmentRuleSetStatus401
+      | HrPutDepartmentRuleSetStatus403
+      | HrPutDepartmentRuleSetStatus422
     >,
     HrPutDepartmentRuleSetOptions,
     TContext
@@ -100,7 +109,9 @@ export function useHrPutDepartmentRuleSet<TContext>(
   ) as UseMutationResult<
     HrPutDepartmentRuleSetStatus200,
     ResponseErrorConfig<
-      HrPutDepartmentRuleSetStatus403 | HrPutDepartmentRuleSetStatus422
+      | HrPutDepartmentRuleSetStatus401
+      | HrPutDepartmentRuleSetStatus403
+      | HrPutDepartmentRuleSetStatus422
     >,
     HrPutDepartmentRuleSetOptions,
     TContext

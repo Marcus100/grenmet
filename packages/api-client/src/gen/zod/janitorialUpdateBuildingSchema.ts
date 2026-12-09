@@ -12,6 +12,10 @@ export const janitorialUpdateBuildingPathBuildingIdSchema = z.int();
 
 export const janitorialUpdateBuildingStatus200Schema = janitorialBuildingSchema;
 
+export const janitorialUpdateBuildingStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialUpdateBuildingStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -36,6 +40,7 @@ export const janitorialUpdateBuildingResponseSchema =
   janitorialUpdateBuildingStatus200Schema;
 
 export const janitorialUpdateBuildingErrorSchema = z.union([
+  janitorialUpdateBuildingStatus401Schema,
   janitorialUpdateBuildingStatus403Schema,
   janitorialUpdateBuildingStatus404Schema,
   janitorialUpdateBuildingStatus409Schema,

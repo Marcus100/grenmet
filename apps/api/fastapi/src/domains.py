@@ -62,6 +62,7 @@ from src.payments.register import DOMAIN as PAYMENTS
 from src.profile_images.register import DOMAIN as PROFILE_IMAGES
 from src.push.register import DOMAIN as PUSH
 from src.rewards.register import DOMAIN as REWARDS
+from src.salesbus.register import DOMAIN as SALESBUS
 from src.storage.register import DOMAIN as STORAGE
 from src.stores.register import DOMAIN as STORES
 from src.subscriptions.register import DOMAIN as SUBSCRIPTIONS
@@ -87,6 +88,7 @@ DOMAINS: tuple[Domain, ...] = (
     INCIDENTS,
     CASES,
     COMMERCE,
+    SALESBUS,
     ORGANISATIONS,
     UTILS,
     STORAGE,
@@ -216,7 +218,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "cases.org",
     "commerce.org",
     "commerce.me",
-    "commerce.salesbus",
+    "salesbus.org",
 )
 
 

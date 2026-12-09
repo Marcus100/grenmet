@@ -15,6 +15,7 @@ import { hrPreviewCatalogue } from "../clients/hrPreviewCatalogue.js";
 import type {
   HrPreviewCatalogueOptions,
   HrPreviewCatalogueStatus200,
+  HrPreviewCatalogueStatus401,
   HrPreviewCatalogueStatus403,
   HrPreviewCatalogueStatus404,
   HrPreviewCatalogueStatus409,
@@ -38,6 +39,7 @@ export function hrPreviewCatalogueQueryOptions(
   return queryOptions<
     HrPreviewCatalogueStatus200,
     ResponseErrorConfig<
+      | HrPreviewCatalogueStatus401
       | HrPreviewCatalogueStatus403
       | HrPreviewCatalogueStatus404
       | HrPreviewCatalogueStatus409
@@ -80,6 +82,7 @@ export function useHrPreviewCatalogue<
       QueryObserverOptions<
         HrPreviewCatalogueStatus200,
         ResponseErrorConfig<
+          | HrPreviewCatalogueStatus401
           | HrPreviewCatalogueStatus403
           | HrPreviewCatalogueStatus404
           | HrPreviewCatalogueStatus409
@@ -113,6 +116,7 @@ export function useHrPreviewCatalogue<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrPreviewCatalogueStatus401
       | HrPreviewCatalogueStatus403
       | HrPreviewCatalogueStatus404
       | HrPreviewCatalogueStatus409

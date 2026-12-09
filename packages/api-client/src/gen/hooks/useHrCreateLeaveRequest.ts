@@ -15,6 +15,7 @@ import type {
   HrCreateLeaveRequestOptions,
   HrCreateLeaveRequestStatus201,
   HrCreateLeaveRequestStatus400,
+  HrCreateLeaveRequestStatus401,
   HrCreateLeaveRequestStatus403,
   HrCreateLeaveRequestStatus422,
 } from "../models/HrCreateLeaveRequest.js";
@@ -32,6 +33,7 @@ export function hrCreateLeaveRequestMutationOptions<TContext = unknown>(
     HrCreateLeaveRequestStatus201,
     ResponseErrorConfig<
       | HrCreateLeaveRequestStatus400
+      | HrCreateLeaveRequestStatus401
       | HrCreateLeaveRequestStatus403
       | HrCreateLeaveRequestStatus422
     >,
@@ -60,6 +62,7 @@ export function useHrCreateLeaveRequest<TContext>(
       HrCreateLeaveRequestStatus201,
       ResponseErrorConfig<
         | HrCreateLeaveRequestStatus400
+        | HrCreateLeaveRequestStatus401
         | HrCreateLeaveRequestStatus403
         | HrCreateLeaveRequestStatus422
       >,
@@ -82,6 +85,7 @@ export function useHrCreateLeaveRequest<TContext>(
     HrCreateLeaveRequestStatus201,
     ResponseErrorConfig<
       | HrCreateLeaveRequestStatus400
+      | HrCreateLeaveRequestStatus401
       | HrCreateLeaveRequestStatus403
       | HrCreateLeaveRequestStatus422
     >,
@@ -93,6 +97,7 @@ export function useHrCreateLeaveRequest<TContext>(
     HrCreateLeaveRequestStatus201,
     ResponseErrorConfig<
       | HrCreateLeaveRequestStatus400
+      | HrCreateLeaveRequestStatus401
       | HrCreateLeaveRequestStatus403
       | HrCreateLeaveRequestStatus422
     >,
@@ -109,6 +114,7 @@ export function useHrCreateLeaveRequest<TContext>(
     HrCreateLeaveRequestStatus201,
     ResponseErrorConfig<
       | HrCreateLeaveRequestStatus400
+      | HrCreateLeaveRequestStatus401
       | HrCreateLeaveRequestStatus403
       | HrCreateLeaveRequestStatus422
     >,

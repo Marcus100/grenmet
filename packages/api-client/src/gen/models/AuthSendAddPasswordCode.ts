@@ -16,6 +16,18 @@ export type AuthSendAddPasswordCodeStatus200 = Message;
 export type AuthSendAddPasswordCodeStatus400 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthSendAddPasswordCodeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthSendAddPasswordCodeStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -37,6 +49,8 @@ export type AuthSendAddPasswordCodeOptions = {
 export type AuthSendAddPasswordCodeResponses = {
   "200": AuthSendAddPasswordCodeStatus200;
   "400": AuthSendAddPasswordCodeStatus400;
+  "401": AuthSendAddPasswordCodeStatus401;
+  "403": AuthSendAddPasswordCodeStatus403;
   "422": AuthSendAddPasswordCodeStatus422;
   "429": AuthSendAddPasswordCodeStatus429;
 };

@@ -17,6 +17,12 @@ export type NotificationsGetNotificationPreferencesStatus200 =
 export type NotificationsGetNotificationPreferencesStatus401 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type NotificationsGetNotificationPreferencesStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -33,6 +39,7 @@ export type NotificationsGetNotificationPreferencesOptions = {
 export type NotificationsGetNotificationPreferencesResponses = {
   "200": NotificationsGetNotificationPreferencesStatus200;
   "401": NotificationsGetNotificationPreferencesStatus401;
+  "403": NotificationsGetNotificationPreferencesStatus403;
   "422": NotificationsGetNotificationPreferencesStatus422;
 };
 

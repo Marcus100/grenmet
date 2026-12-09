@@ -24,6 +24,12 @@ export type HrActionLeaveRequestStatus200 = LeaveRequestPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrActionLeaveRequestStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrActionLeaveRequestStatus403 = ApiError;
 
 /**
@@ -57,6 +63,7 @@ export type HrActionLeaveRequestOptions = {
 
 export type HrActionLeaveRequestResponses = {
   "200": HrActionLeaveRequestStatus200;
+  "401": HrActionLeaveRequestStatus401;
   "403": HrActionLeaveRequestStatus403;
   "404": HrActionLeaveRequestStatus404;
   "409": HrActionLeaveRequestStatus409;

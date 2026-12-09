@@ -15,6 +15,7 @@ import type {
   HrIssueParkingDecalOptions,
   HrIssueParkingDecalStatus200,
   HrIssueParkingDecalStatus400,
+  HrIssueParkingDecalStatus401,
   HrIssueParkingDecalStatus403,
   HrIssueParkingDecalStatus404,
   HrIssueParkingDecalStatus422,
@@ -33,6 +34,7 @@ export function hrIssueParkingDecalMutationOptions<TContext = unknown>(
     HrIssueParkingDecalStatus200,
     ResponseErrorConfig<
       | HrIssueParkingDecalStatus400
+      | HrIssueParkingDecalStatus401
       | HrIssueParkingDecalStatus403
       | HrIssueParkingDecalStatus404
       | HrIssueParkingDecalStatus422
@@ -63,6 +65,7 @@ export function useHrIssueParkingDecal<TContext>(
       HrIssueParkingDecalStatus200,
       ResponseErrorConfig<
         | HrIssueParkingDecalStatus400
+        | HrIssueParkingDecalStatus401
         | HrIssueParkingDecalStatus403
         | HrIssueParkingDecalStatus404
         | HrIssueParkingDecalStatus422
@@ -86,6 +89,7 @@ export function useHrIssueParkingDecal<TContext>(
     HrIssueParkingDecalStatus200,
     ResponseErrorConfig<
       | HrIssueParkingDecalStatus400
+      | HrIssueParkingDecalStatus401
       | HrIssueParkingDecalStatus403
       | HrIssueParkingDecalStatus404
       | HrIssueParkingDecalStatus422
@@ -98,6 +102,7 @@ export function useHrIssueParkingDecal<TContext>(
     HrIssueParkingDecalStatus200,
     ResponseErrorConfig<
       | HrIssueParkingDecalStatus400
+      | HrIssueParkingDecalStatus401
       | HrIssueParkingDecalStatus403
       | HrIssueParkingDecalStatus404
       | HrIssueParkingDecalStatus422
@@ -115,6 +120,7 @@ export function useHrIssueParkingDecal<TContext>(
     HrIssueParkingDecalStatus200,
     ResponseErrorConfig<
       | HrIssueParkingDecalStatus400
+      | HrIssueParkingDecalStatus401
       | HrIssueParkingDecalStatus403
       | HrIssueParkingDecalStatus404
       | HrIssueParkingDecalStatus422

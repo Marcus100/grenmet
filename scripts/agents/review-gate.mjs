@@ -27,8 +27,9 @@ import {
 import { riskTier } from "../guardrails/risk-tier.mjs";
 import { requiredContextsFrom } from "./pr-queue.mjs";
 import { securityReviewsFor } from "./review-lines.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
-export const REPO = "Marcus100/grenmet";
+export const REPO = GRENMET_REPO;
 export const EXIT_FAIL = 1;
 export const EXIT_OWNER_MERGE = 3;
 const FULL_SHA = /^[0-9a-f]{40}$/iu;

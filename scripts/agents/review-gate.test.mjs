@@ -1,3 +1,4 @@
+import "../lib/pin-repo.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -43,6 +44,8 @@ import {
   stripComments,
   unparsedBodies,
 } from "./review-gate.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
 
 const PENDING = /pending/u;
 const RISK_HIGH = /risk:high/u;
@@ -53,7 +56,7 @@ const FINDING_12 = /comment 12/u;
 const FINDING_3 = /comment 3\)/u;
 const UNREADABLE = /severity unreadable/u;
 const QUERY = /\?.*$/u;
-const REPO_PREFIX = /^repos\/Marcus100\/grenmet\//u;
+const REPO_PREFIX = new RegExp(`^repos/${escapeRegExp(GRENMET_REPO)}/`, "u");
 const GRAPHQL = /graphql/iu;
 const PASS_HEAD = /^PASS {8}head/mu;
 const BLOCKED = /^BLOCKED/mu;
@@ -76,7 +79,7 @@ const OLD = "b".repeat(40);
 const FIX = "c".repeat(40);
 const OTHER = "d".repeat(40);
 const BASE_SHA = "e".repeat(40);
-const PATH = "apps/api/fastapi/src/example/service.py";
+const PATH = "apps/api/fastapi/src/almanac/service.py";
 const OUTSIDE_PATH = "packages/ui/src/lib/sentry-privacy.ts";
 const REQUIRED = new Set(["Biome Check", "CI Success", "Build Web Apps"]);
 const HUMAN = { login: "Marcus100", type: "User" };
@@ -161,7 +164,7 @@ const commitEntry = (sha, message, date = "2026-11-30T09:00:00Z") => ({
   sha,
 });
 
-const REPO_REF = { full_name: "Marcus100/grenmet" };
+const REPO_REF = { full_name: GRENMET_REPO };
 const CODERABBIT_RUN = {
   app: { slug: "coderabbitai" },
   conclusion: "success",
@@ -726,13 +729,13 @@ test("Major findings in CodeRabbit review bodies are read and must be answered",
 test("the safety hook lets agents post answers as PR comments but not thread replies", () => {
   assert.equal(
     findBlockedPattern(
-      "gh api repos/Marcus100/grenmet/issues/7/comments -F body=@answers.md"
+      `gh api repos/${GRENMET_REPO}/issues/7/comments -F body=@answers.md`
     ),
     undefined
   );
   assert.notEqual(
     findBlockedPattern(
-      "gh api -X POST repos/Marcus100/grenmet/pulls/7/comments/11/replies -F body=@reply.md"
+      `gh api -X POST repos/${GRENMET_REPO}/pulls/7/comments/11/replies -F body=@reply.md`
     ),
     undefined
   );
@@ -831,7 +834,7 @@ test("runGate exits 0 when every check passes and prints the merge command", () 
   const outcome = runGate(7, { api: fakeApi(pagesFor(), calls) });
   assert.equal(outcome.exitCode, 0, render(7, outcome));
   assert.ok(
-    calls.every(({ path }) => path.startsWith("repos/Marcus100/grenmet/"))
+    calls.every(({ path }) => path.startsWith(`repos/${GRENMET_REPO}/`))
   );
   assert.ok(calls.every(({ path }) => !GRAPHQL.test(path)));
   assert.ok(calls.some(({ path }) => path.endsWith("branches/dev")));
@@ -937,7 +940,7 @@ test("parseArgs takes a PR number and an optional full sha", () => {
 const FAKE_GH = (fixtures) => `#!/usr/bin/env node
 const pages = JSON.parse(require("node:fs").readFileSync(${JSON.stringify(fixtures)}, "utf8"));
 const [, path, ...flags] = process.argv.slice(2);
-const key = path.split("?")[0].replace("repos/Marcus100/grenmet/", "");
+const key = path.split("?")[0].replace(${JSON.stringify(`repos/${GRENMET_REPO}/`)}, "");
 if (!(key in pages)) { process.stderr.write("no fixture " + key); process.exit(1); }
 const data = pages[key];
 process.stdout.write(JSON.stringify(flags.includes("--slurp") ? [data] : data));

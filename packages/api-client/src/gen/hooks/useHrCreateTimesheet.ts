@@ -15,6 +15,7 @@ import type {
   HrCreateTimesheetOptions,
   HrCreateTimesheetStatus201,
   HrCreateTimesheetStatus400,
+  HrCreateTimesheetStatus401,
   HrCreateTimesheetStatus403,
   HrCreateTimesheetStatus422,
 } from "../models/HrCreateTimesheet.js";
@@ -32,6 +33,7 @@ export function hrCreateTimesheetMutationOptions<TContext = unknown>(
     HrCreateTimesheetStatus201,
     ResponseErrorConfig<
       | HrCreateTimesheetStatus400
+      | HrCreateTimesheetStatus401
       | HrCreateTimesheetStatus403
       | HrCreateTimesheetStatus422
     >,
@@ -60,6 +62,7 @@ export function useHrCreateTimesheet<TContext>(
       HrCreateTimesheetStatus201,
       ResponseErrorConfig<
         | HrCreateTimesheetStatus400
+        | HrCreateTimesheetStatus401
         | HrCreateTimesheetStatus403
         | HrCreateTimesheetStatus422
       >,
@@ -82,6 +85,7 @@ export function useHrCreateTimesheet<TContext>(
     HrCreateTimesheetStatus201,
     ResponseErrorConfig<
       | HrCreateTimesheetStatus400
+      | HrCreateTimesheetStatus401
       | HrCreateTimesheetStatus403
       | HrCreateTimesheetStatus422
     >,
@@ -93,6 +97,7 @@ export function useHrCreateTimesheet<TContext>(
     HrCreateTimesheetStatus201,
     ResponseErrorConfig<
       | HrCreateTimesheetStatus400
+      | HrCreateTimesheetStatus401
       | HrCreateTimesheetStatus403
       | HrCreateTimesheetStatus422
     >,
@@ -109,6 +114,7 @@ export function useHrCreateTimesheet<TContext>(
     HrCreateTimesheetStatus201,
     ResponseErrorConfig<
       | HrCreateTimesheetStatus400
+      | HrCreateTimesheetStatus401
       | HrCreateTimesheetStatus403
       | HrCreateTimesheetStatus422
     >,

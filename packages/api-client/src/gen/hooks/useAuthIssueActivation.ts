@@ -15,6 +15,7 @@ import type {
   AuthIssueActivationOptions,
   AuthIssueActivationStatus201,
   AuthIssueActivationStatus400,
+  AuthIssueActivationStatus401,
   AuthIssueActivationStatus403,
   AuthIssueActivationStatus404,
   AuthIssueActivationStatus409,
@@ -34,6 +35,7 @@ export function authIssueActivationMutationOptions<TContext = unknown>(
     AuthIssueActivationStatus201,
     ResponseErrorConfig<
       | AuthIssueActivationStatus400
+      | AuthIssueActivationStatus401
       | AuthIssueActivationStatus403
       | AuthIssueActivationStatus404
       | AuthIssueActivationStatus409
@@ -65,6 +67,7 @@ export function useAuthIssueActivation<TContext>(
       AuthIssueActivationStatus201,
       ResponseErrorConfig<
         | AuthIssueActivationStatus400
+        | AuthIssueActivationStatus401
         | AuthIssueActivationStatus403
         | AuthIssueActivationStatus404
         | AuthIssueActivationStatus409
@@ -89,6 +92,7 @@ export function useAuthIssueActivation<TContext>(
     AuthIssueActivationStatus201,
     ResponseErrorConfig<
       | AuthIssueActivationStatus400
+      | AuthIssueActivationStatus401
       | AuthIssueActivationStatus403
       | AuthIssueActivationStatus404
       | AuthIssueActivationStatus409
@@ -102,6 +106,7 @@ export function useAuthIssueActivation<TContext>(
     AuthIssueActivationStatus201,
     ResponseErrorConfig<
       | AuthIssueActivationStatus400
+      | AuthIssueActivationStatus401
       | AuthIssueActivationStatus403
       | AuthIssueActivationStatus404
       | AuthIssueActivationStatus409
@@ -120,6 +125,7 @@ export function useAuthIssueActivation<TContext>(
     AuthIssueActivationStatus201,
     ResponseErrorConfig<
       | AuthIssueActivationStatus400
+      | AuthIssueActivationStatus401
       | AuthIssueActivationStatus403
       | AuthIssueActivationStatus404
       | AuthIssueActivationStatus409

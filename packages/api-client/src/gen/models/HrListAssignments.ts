@@ -41,6 +41,12 @@ export type HrListAssignmentsStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrListAssignmentsStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrListAssignmentsStatus403 = ApiError;
 
 /**
@@ -65,6 +71,7 @@ export type HrListAssignmentsOptions = {
 export type HrListAssignmentsResponses = {
   "200": HrListAssignmentsStatus200;
   "400": HrListAssignmentsStatus400;
+  "401": HrListAssignmentsStatus401;
   "403": HrListAssignmentsStatus403;
   "404": HrListAssignmentsStatus404;
   "422": HrListAssignmentsStatus422;

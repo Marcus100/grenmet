@@ -1,12 +1,14 @@
 # mbia (`@barrelsgd/web-mbia`) — agent context
 
-Port **3005**. Public website for the **Grenada Airports Authority** (GAA) —
+Last verified against the code: 2026-12-09.
+
+Port **3005** (`docs/ports.md`), served by the DigitalOcean stack at `mbia.barrels.gd` (staging `mbia.staging.barrels.gd`); health `/api/health`. Public website for the **Grenada Airports Authority** (GAA) —
 Maurice Bishop International Airport (GND) + Lauriston Airport, Carriacou (CRU).
 Modern redesign of the old WordPress site; the scraped original lives in
 `.source/` (gitignored, reference only). MVP: static MDX + sample flight data,
 light mode, no DB. "Sign in" with the Barrels account (ADR-0017) via
 `AccountButton` and `src/app/auth/*` (key `mbia`), off until
-`MBIA_SSO_CLIENT_SECRET` is set. Deployment configured for `mbia.barrels.gd` and staging.
+`MBIA_SSO_CLIENT_SECRET` is set. Analytics: `PostHogProvider app="mbia"` runs only after the visitor's stored privacy choice (`/privacy`). Crawler files: `src/app/llms.txt`, `robots.ts`, `sitemap.ts`. `src/lib/zod-csp.ts` turns off Zod's eval probe so `/contact` needs no `unsafe-eval`.
 
 ## Content pipeline
 

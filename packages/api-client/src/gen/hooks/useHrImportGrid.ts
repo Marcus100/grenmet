@@ -15,6 +15,7 @@ import type {
   HrImportGridOptions,
   HrImportGridStatus200,
   HrImportGridStatus400,
+  HrImportGridStatus401,
   HrImportGridStatus403,
   HrImportGridStatus404,
   HrImportGridStatus409,
@@ -34,6 +35,7 @@ export function hrImportGridMutationOptions<TContext = unknown>(
     HrImportGridStatus200,
     ResponseErrorConfig<
       | HrImportGridStatus400
+      | HrImportGridStatus401
       | HrImportGridStatus403
       | HrImportGridStatus404
       | HrImportGridStatus409
@@ -60,6 +62,7 @@ export function useHrImportGrid<TContext>(
       HrImportGridStatus200,
       ResponseErrorConfig<
         | HrImportGridStatus400
+        | HrImportGridStatus401
         | HrImportGridStatus403
         | HrImportGridStatus404
         | HrImportGridStatus409
@@ -81,6 +84,7 @@ export function useHrImportGrid<TContext>(
     HrImportGridStatus200,
     ResponseErrorConfig<
       | HrImportGridStatus400
+      | HrImportGridStatus401
       | HrImportGridStatus403
       | HrImportGridStatus404
       | HrImportGridStatus409
@@ -94,6 +98,7 @@ export function useHrImportGrid<TContext>(
     HrImportGridStatus200,
     ResponseErrorConfig<
       | HrImportGridStatus400
+      | HrImportGridStatus401
       | HrImportGridStatus403
       | HrImportGridStatus404
       | HrImportGridStatus409
@@ -112,6 +117,7 @@ export function useHrImportGrid<TContext>(
     HrImportGridStatus200,
     ResponseErrorConfig<
       | HrImportGridStatus400
+      | HrImportGridStatus401
       | HrImportGridStatus403
       | HrImportGridStatus404
       | HrImportGridStatus409
