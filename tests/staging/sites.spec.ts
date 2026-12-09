@@ -10,7 +10,10 @@ import { expect, host, test } from "./staging";
 /**
  * Read-only smoke of the maintained public sites (#2903): GET page loads only,
  * nothing is submitted. Each site loads its home page and one inner page and
- * checks status 200, no console errors and the main heading.
+ * checks status 200, no console errors and a stable marker (the main heading
+ * for a staging site, the page title and main landmark for a Pages site).
+ * The production Pages sites are tagged @production-site and run only in the
+ * non-gating job of staging-smoke.yml (#3306).
  */
 function collectConsoleErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -55,21 +58,37 @@ async function check(
   target: SitePage
 ): Promise<void> {
   const response = await page.goto(url(site, stagingDomain, target.path));
-  expect(response?.status(), target.path).toBe(200);
+  const label = `${site.name} ${target.path}`;
+  expect(response?.status(), `${label}: status`).toBe(200);
+  if (target.title) {
+    await expect(page, `${label}: page title`).toHaveTitle(target.title);
+    await expect(
+      page.getByRole("main").first(),
+      `${label}: main landmark`
+    ).toBeVisible();
+  }
   if (target.heading) {
     await expect(
-      page.getByRole("heading", { level: 1, name: target.heading }).first()
+      page.getByRole("heading", { level: 1, name: target.heading }).first(),
+      `${label}: main heading`
     ).toBeVisible();
   }
   if (target.contentType) {
-    expect(response?.headers()["content-type"], target.path).toMatch(
-      target.contentType
-    );
+    expect(
+      response?.headers()["content-type"],
+      `${label}: content type`
+    ).toMatch(target.contentType);
   }
 }
 
 for (const site of SITES) {
-  test.describe(`${site.name} smoke`, { tag: "@journey-site-smoke" }, () => {
+  // The Pages sites are production hosts outside the release gate: the staging
+  // config skips @production-site unless SITE_SMOKE=production (#3306).
+  const tag =
+    site.host.kind === "pages"
+      ? ["@journey-site-smoke", "@production-site"]
+      : "@journey-site-smoke";
+  test.describe(`${site.name} smoke`, { tag }, () => {
     test("the home page and one inner page load with no console errors", async ({
       browser,
       page: stagingPage,
@@ -98,7 +117,7 @@ for (const site of SITES) {
             intervals: [250],
           })
           .toBe(true);
-        expect(errors).toEqual([]);
+        expect(errors, `${site.name}: console errors`).toEqual([]);
       } finally {
         await fresh?.close();
       }

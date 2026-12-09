@@ -6,7 +6,9 @@
  *   run follows the staging pipeline (docs/ports.md, "Served by the
  *   DigitalOcean stack").
  * - "pages": a Cloudflare Pages site with no staging host (docs/ports.md,
- *   "Hosted on Cloudflare Pages"); production is read, GET only.
+ *   "Hosted on Cloudflare Pages"); production is read, GET only. These run
+ *   in the non-gating production-sites job, never in the release gate (#3306),
+ *   and match on the page title and the main landmark, not on copy.
  */
 export interface SitePage {
   /** Required response content type for a non-HTML resource. */
@@ -14,6 +16,11 @@ export interface SitePage {
   /** The level-1 heading; omitted for a non-HTML resource. */
   heading?: RegExp;
   path: string;
+  /**
+   * The page title, for the production Pages sites. A title carries the site
+   * name, not marketing copy, so a copy change does not break the check (#3306).
+   */
+  title?: RegExp;
 }
 
 export type SiteHost =
@@ -31,21 +38,21 @@ export const SITES: Site[] = [
   {
     name: "barrels.gd",
     host: { kind: "pages", origin: "https://barrels.gd" },
-    home: { path: "/", heading: /apps made in grenada/iu },
-    inner: { path: "/services/", heading: /our services/iu },
+    home: { path: "/", title: /barrels/iu },
+    inner: { path: "/services/", title: /barrels grenada/iu },
   },
   {
     name: "Commit",
     host: { kind: "pages", origin: "https://commit.barrels.gd" },
-    home: { path: "/", heading: /how barrels grenada builds/iu },
+    home: { path: "/", title: /commit/iu },
     // Commit is one page; its other public page is the feed.
     inner: { path: "/feed.xml", contentType: /xml/iu },
   },
   {
     name: "Babydoll",
     host: { kind: "pages", origin: "https://babydollbeautybar.com" },
-    home: { path: "/", heading: /every doll is treated like royalty/iu },
-    inner: { path: "/services", heading: /lashes, brows/iu },
+    home: { path: "/", title: /babydoll beauty bar/iu },
+    inner: { path: "/services", title: /babydoll beauty bar/iu },
   },
   {
     name: "docs",
@@ -67,8 +74,8 @@ export const SITES: Site[] = [
   {
     name: "Elections",
     host: { kind: "pages", origin: "https://elections.barrels.gd" },
-    home: { path: "/", heading: /2026 general election/iu },
-    inner: { path: "/learn", heading: /make sense of every vote/iu },
+    home: { path: "/", title: /elections grenada/iu },
+    inner: { path: "/learn", title: /elections grenada/iu },
   },
   {
     name: "MBIA",
