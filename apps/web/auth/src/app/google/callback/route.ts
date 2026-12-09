@@ -7,8 +7,14 @@ import {
   failureForOutcome,
   type GoogleSignInFailure,
 } from "@/lib/google-failure";
-import { googleComplete, modernCookieOptions } from "@/lib/modern-auth";
+import {
+  googleComplete,
+  googleFinish,
+  modernCookieOptions,
+} from "@/lib/modern-auth";
 import { reportError } from "@/lib/report-error";
+import { getSafeReturnTo } from "@/lib/return-to";
+import { writeSessionCookie } from "@/lib/session";
 
 /** The styled page that explains the failure and offers the next steps. */
 const FAILURE_PAGE = "/google/sign-in-failed";
@@ -44,10 +50,23 @@ export async function GET(request: NextRequest) {
       state,
       browser_binding: createHash("sha256").update(binding).digest("hex"),
     });
-    jar.set("google_challenge", result.challenge, modernCookieOptions);
-    const destination = new URL("/google/confirm", env.AUTH_APP_URL);
-    destination.searchParams.set("mfa", result.requires_totp ? "1" : "0");
-    return NextResponse.redirect(destination);
+    if (result.requires_totp) {
+      // Two-step is on: only now does the person see a page, to give the code.
+      jar.set("google_challenge", result.challenge, modernCookieOptions);
+      const destination = new URL("/google/confirm", env.AUTH_APP_URL);
+      destination.searchParams.set("mfa", "1");
+      return NextResponse.redirect(destination);
+    }
+    // No code needed: finish here and go straight back to the app.
+    const returnTo = getSafeReturnTo(jar.get("google_return")?.value);
+    const finished = await googleFinish({ challenge: result.challenge });
+    jar.delete("google_challenge");
+    jar.delete("google_return");
+    await writeSessionCookie(
+      finished.session_token,
+      finished.session_expires_at
+    );
+    return NextResponse.redirect(new URL(returnTo ?? "/", env.AUTH_APP_URL));
   } catch (error) {
     const outcome = classifyGoogleFailure(error);
     if (outcome === "unexpected") {
