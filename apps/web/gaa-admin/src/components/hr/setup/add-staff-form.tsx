@@ -118,7 +118,8 @@ export function AddStaffForm({
       {roles.length > 0 && (
         <fieldset className="grid gap-1">
           <legend className="text-sm font-medium">
-            Roles (the staff role is included)
+            Roles (the staff role is included; other roles apply in the chosen
+            department only)
           </legend>
           {roles.map((role) => (
             <label className="flex items-center gap-2 text-sm" key={role.id}>
