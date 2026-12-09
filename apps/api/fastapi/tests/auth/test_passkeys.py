@@ -133,7 +133,7 @@ async def add_passkey(client, person: Person, device: SoftwareAuthenticator):
     options = await client.post(f"{BASE}/register/options", headers=person.headers)
     assert options.status_code == 200, options.text
     body = options.json()
-    response = await client.post(
+    return await client.post(
         f"{BASE}/register/verify",
         headers=person.headers,
         json={
@@ -141,7 +141,6 @@ async def add_passkey(client, person: Person, device: SoftwareAuthenticator):
             "credential": device.create(body["options"]),
         },
     )
-    return response
 
 
 async def sign_in_with(client, device: SoftwareAuthenticator, **kwargs: Any):

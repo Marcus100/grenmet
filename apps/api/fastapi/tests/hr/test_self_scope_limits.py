@@ -13,7 +13,6 @@ from src.auth.models import RoleAssignmentScope, User
 from src.auth.organisation_scope import permitted_departments
 from src.hr.roster.service import read_roster_calendar
 from src.stores import access
-from tests.hr.test_roster_calendar import _rostered_department
 from tests.factories import (
     assign_role,
     make_department,
@@ -21,6 +20,7 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+from tests.hr.test_roster_calendar import _rostered_department
 
 
 async def _holder(
@@ -41,12 +41,15 @@ async def _holder(
     return user
 
 
-@pytest.mark.parametrize("key", [
+@pytest.mark.parametrize(
+    "key",
+    [
         "roster.view",
         "calendar.view",
         "calendar.event.create",
         "status.report.create",
-    ])
+    ],
+)
 async def test_self_view_key_still_sees_own_department(
     db_async: AsyncSession, key: str
 ) -> None:
