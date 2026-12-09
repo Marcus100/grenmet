@@ -38,7 +38,7 @@ API work goes before web work, because web types come from the generated client.
 
 ## Rules
 
-- After the first full review of a PR, re-reviews cover only the delta since the last reviewed sha.
+- After the first full review of a PR, re-reviews of a standard PR cover only the delta since the last reviewed sha. A `risk:high` PR, or an agent-rules PR that needs the `Security review:` line, gets a full re-review after any merge from dev or any fix; the line names that full head.
 - Repo searches use the Explore agent with `model: haiku`, passed explicitly, never a general-purpose agent.
 - A reviewer is never the session that wrote the change. If the author was Codex, reviewing in Claude Code (or the reverse) is better still.
 - Read-only roles (`planner`, `architect`, both reviewers) edit nothing, whichever tool runs them.

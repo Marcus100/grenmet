@@ -57,7 +57,7 @@ skill (`.claude/skills/team-roles`, which Codex reads as `.agents/skills`):
 | `web-engineer` | Next.js pages and components against the design lane spec and generated client | Yes | haiku | medium |
 | `qa-engineer` | Failing tests first, edge cases, regression and contract tests | Test files only | haiku | medium |
 | `code-reviewer` | Fresh-context review of a diff: correctness, contract, tests, rules | No | sonnet | medium |
-| `security-reviewer` | Auth, permissions, data exposure, supply chain, migrations | No | opus | medium |
+| `security-reviewer` | Auth, permissions, data exposure, supply chain, migrations | No | opus | high |
 | `builder` | One task end to end in its own worktree, from failing test to an open PR, under the shared-machine hard rules | Yes | sonnet | medium |
 
 An orchestrating session hands each builder `.claude/agents/builder.md` as its brief, so the hard rules live in the repository, not in a scratch file.
@@ -74,7 +74,7 @@ Raise the tier, never lower it, by passing `model` or `effort` when the orchestr
 - The orchestrating session runs on Opus at medium effort; Fable is in rotation for the hardest calls.
 - Repository searches use the Explore agent with `model: haiku`, passed explicitly, never a general-purpose agent.
 
-Record the model each run used in its run record ([run-records.md](run-records.md))and the effort. Then the routing is judged by cost per merged PR and first-pass review rate rather than preference.
+Record the model each run used in its run record ([run-records.md](run-records.md)) and the effort. Then the routing is judged by cost per merged PR and first-pass review rate rather than preference.
 
 **Measured rotation.** Every `risk:high` PR gets a Fable security review. One PR in five also gets a Fable second review after Sonnet and Opus pass. Run records capture what each review caught; review the data after 20 samples or 2 weeks.
 
