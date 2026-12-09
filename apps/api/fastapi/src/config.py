@@ -16,7 +16,11 @@ from pydantic_core import MultiHostUrl
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src import db_timeouts
-from src.auth.password_policy import BCRYPT_MAX_BYTES
+
+# bcrypt reads only the first 72 bytes of a password. The kernel owns the number
+# so settings can check FIRST_SUPERUSER_PASSWORD without importing auth;
+# src.auth.password_policy re-exports it for the schemas.
+BCRYPT_MAX_BYTES = 72
 
 
 def parse_cors(v: Any) -> list[str] | str:

@@ -267,7 +267,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `POSTGRES_USER` | api: settings | no | always (api: settings); deploy (render-env.py) | — |
 | `PRINTIX_APP_URL` | api: auth | no | no | `""` |
 | `PROJECT_NAME` | api: email_config, settings | no | always (api: settings) | `"App"` |
-| `REDIS_URL` | api: worker | no | no | unset |
+| `REDIS_URL` | api: redis_config | no | no | unset |
 | `RESEND_API_KEY` | api: email_config; web: cms, gaa-admin | yes | always (web: gaa-admin); deploy (render-env.py) | hidden (secret) |
 | `RESEND_WEBHOOK_SECRET` | api: email_config | yes | no | hidden (secret) |
 | `REWARDS_GIFTING_ENABLED` | api: rewards | no | no | `false` |

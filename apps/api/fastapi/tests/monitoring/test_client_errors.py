@@ -19,9 +19,9 @@ import pytest
 from src.monitoring import forward_budget, service
 from src.monitoring.config import monitoring_settings
 from src.rate_limit import limiter
+from src.redis_config import redis_config
 from src.telemetry import scrub_sentry_event
 from src.utils.datetime import utc_now
-from src.worker.config import worker_settings
 
 ENDPOINT = "/api/v1/monitoring/public/client-errors"
 DIGEST = "9f2c4a7b1e0d"
@@ -383,7 +383,7 @@ async def test_unreachable_redis_forwards_nothing(
 ) -> None:
     monkeypatch.setattr(forward_budget, "admit", _REAL_ADMIT)
     monkeypatch.setattr(forward_budget, "_client", None)
-    monkeypatch.setattr(worker_settings, "REDIS_URL", "redis://127.0.0.1:1/0")
+    monkeypatch.setattr(redis_config, "REDIS_URL", "redis://127.0.0.1:1/0")
 
     response = await async_client.post(ENDPOINT, json=_report())
 
@@ -399,7 +399,7 @@ async def test_no_shared_counter_configured_forwards_nothing(
 ) -> None:
     monkeypatch.setattr(forward_budget, "admit", _REAL_ADMIT)
     monkeypatch.setattr(forward_budget, "_client", None)
-    monkeypatch.setattr(worker_settings, "REDIS_URL", None)
+    monkeypatch.setattr(redis_config, "REDIS_URL", None)
 
     response = await async_client.post(ENDPOINT, json=_report())
 
@@ -415,7 +415,7 @@ async def test_the_hourly_count_is_shared_and_stops_at_the_cap(
     if not url:
         pytest.skip("needs a Redis server (REDIS_URL)")
     monkeypatch.setattr(forward_budget, "_client", None)
-    monkeypatch.setattr(worker_settings, "REDIS_URL", url)
+    monkeypatch.setattr(redis_config, "REDIS_URL", url)
     monkeypatch.setattr(monitoring_settings, "CLIENT_ERROR_FORWARD_PER_HOUR", 2)
     # A test-only hour far from now, so no real counter is touched.
     hour = datetime(2090, 1, 1, 0, tzinfo=UTC) + timedelta(

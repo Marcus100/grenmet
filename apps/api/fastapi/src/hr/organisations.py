@@ -11,11 +11,13 @@ from src.auth.models import RoleAssignmentScope, User
 from src.auth.organisation_scope import active_assignments as active_assignments
 from src.auth.organisation_scope import department_for as department_for
 from src.auth.organisation_scope import (
+    permitted_departments as permitted_departments,
+)
+from src.auth.organisation_scope import (
     require_organisation_permission as require_organisation_permission,
 )
 from src.exceptions import AppException
 from src.hr.models import (
-    Department,
     EmploymentRecord,
     Organisation,
     live_employment_clause,
@@ -143,52 +145,6 @@ async def resolve_organisation(
     if len(choices) != 1:
         raise AppException("Select an organisation; context is not unique", 400)
     return next(iter(choices))
-
-
-async def permitted_departments(
-    session: AsyncSession, actor: User, organisation_id: str, key: str
-) -> set[str]:
-    departments = set(
-        (
-            await session.execute(
-                select(Department.id).where(
-                    Department.organisation_id == organisation_id
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    if actor.is_superuser:
-        return departments
-    roles = {
-        r.id
-        for r in actor.roles
-        if any(p.key.lower() == key.lower() for p in r.permissions)
-    }
-    employment = await session.scalar(
-        select(EmploymentRecord).where(
-            EmploymentRecord.user_id == actor.id,
-            EmploymentRecord.organisation_id == organisation_id,
-        )
-    )
-    permitted: set[str] = set()
-    for assignment in await active_assignments(session, actor.id):
-        if (
-            assignment.organisation_id != organisation_id
-            or assignment.role_id not in roles
-        ):
-            continue
-        if assignment.scope == RoleAssignmentScope.ALL:
-            return departments
-        if (
-            assignment.scope == RoleAssignmentScope.DEPARTMENT
-            and assignment.department_id
-        ):
-            permitted.add(assignment.department_id)
-        elif assignment.scope == RoleAssignmentScope.SELF and employment:
-            permitted.add(employment.department_id)
-    return permitted & departments
 
 
 async def create_organisation(

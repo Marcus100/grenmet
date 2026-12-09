@@ -20,6 +20,7 @@ from arq.connections import RedisSettings
 from src import operational_metrics
 from src.domains import job_schedule, worker_jobs, worker_modules
 from src.logging_config import configure_logging
+from src.redis_config import redis_config
 from src.telemetry import sentry_options
 from src.worker.config import worker_settings
 from src.worker.cron_monitor import monitored
@@ -538,7 +539,7 @@ class WorkerSettings:
     # Bound heartbeat staleness and prevent another worker masking this one.
     health_check_interval = 30
     health_check_key = f"grenmet:worker:{gethostname()}:health"
-    redis_settings = RedisSettings.from_dsn(worker_settings.redis_dsn)
+    redis_settings = RedisSettings.from_dsn(redis_config.redis_dsn)
     on_startup = startup
     functions = [
         send_notification_emails,

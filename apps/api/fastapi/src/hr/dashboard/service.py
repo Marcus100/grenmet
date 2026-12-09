@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.auth.policy import has_permission
-from src.baseline.service import employment_for
 from src.hr import organisations
 from src.hr.absentee.models import AbsenteeReport
 from src.hr.dailystatus.models import StatusReport
@@ -31,6 +30,7 @@ from src.hr.roster.models import (
 )
 from src.hr.timesheet.models import Timesheet
 from src.hr.workflow import service as workflow_service
+from src.staff.service import employment_for
 from src.utils.timezones import GRENADA
 
 

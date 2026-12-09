@@ -22,7 +22,7 @@ lookup filters on the organisation in SQL.
   ``counter``.
 - History (``audit.py``) tracks every table under ``platform_organisation``.
 - Photos (``attachments.py``, purpose ``incident-photo``) hold an upload id only.
-  Other domains link to an incident through ``src/record_links.py``
+  Other domains link to an incident through ``src/organisations/record_links.py``
   (``record_links.py`` here: title only for holders of the read key).
 - Persons involved and witnesses, damage and resources (``details.py``): contact
   details and injury notes need the private key to read and are sensitive in the

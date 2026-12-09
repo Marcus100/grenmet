@@ -41,7 +41,7 @@ superuser bypass.
   investigations keep the factor names of approval. Reopening resets the draft.
   Investigation text is audited as sensitive.
 - A case may name the record it came from (``source``, ``(kind, id)``); the
-  reporter must be able to see it (``src/record_links.py``). ``cases.case`` is
+  reporter must be able to see it (``src/organisations/record_links.py``). ``cases.case`` is
   registered for other domains.
 - Not built yet: confidential cases and reporter protection (grant-only confidential
   keys, ADR-0069 decisions 2 and 9), overdue reminders, the hazard register,

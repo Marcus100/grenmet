@@ -18,10 +18,10 @@ from src.auth.config import (
     SSO_CLIENT_SECRET_FIELDS,
     AuthConfig,
 )
+from src.auth.startup_secrets import StartupSecretsError, check_api_secrets
 from src.billing.config import BillingConfig
 from src.config import Settings
 from src.payments.config import PaymentsConfig
-from src.startup_secrets import StartupSecretsError, check_api_secrets
 
 API_ROOT = Path(__file__).resolve().parents[1]
 REPO = Path(__file__).resolve().parents[4]
@@ -308,7 +308,7 @@ def test_api_env_placeholders_build_valid_local_settings() -> None:
             "../../../scripts/agents/api-env.sh",
             "from src.config import Settings\n"
             "from src.auth.config import AuthConfig\n"
-            "from src.startup_secrets import check_api_secrets\n"
+            "from src.auth.startup_secrets import check_api_secrets\n"
             "settings = Settings(_env_file=None)\n"
             "auth = AuthConfig(_env_file=None)\n"
             "assert settings.ENVIRONMENT == 'local', settings.ENVIRONMENT\n"

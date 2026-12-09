@@ -99,6 +99,9 @@ jobs:
           STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
           STAGING_E2E_EMAIL: ${{ secrets.STAGING_E2E_EMAIL }}
           STAGING_E2E_PASSWORD: ${{ secrets.STAGING_E2E_PASSWORD }}
+          # Base32 authenticator secret of the test account, which keeps two-step
+          # verification on so the code step is tested too (#2899).
+          STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
         run: pnpm e2e:staging
       - name: Keep the report and traces of a failed run
         if: failure()

@@ -7,16 +7,21 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import SetupAudit
+from src.auth.access import require_admin
 from src.auth.models import User
-from src.baseline import service
-from src.baseline.department import GMS_DEPARTMENT_IDS
-from src.baseline.models import OrganisationPosition, OrganisationUnit
 from src.baseline.schemas import OrganisationCatalogue as OrganisationCatalogue
 from src.baseline.schemas import OrganisationPreview as OrganisationPreview
 from src.baseline.schemas import PositionSpec as PositionSpec
 from src.baseline.schemas import UnitSpec as UnitSpec
 from src.exceptions import AppException
-from src.staff.models import Department, EmploymentRecord, Grade
+from src.staff.departments import GMS_DEPARTMENT_IDS
+from src.staff.models import (
+    Department,
+    EmploymentRecord,
+    Grade,
+    OrganisationPosition,
+    OrganisationUnit,
+)
 
 CATALOGUE = OrganisationCatalogue.model_validate_json(
     Path(__file__).with_name("gaa-organisation.json").read_text()
@@ -50,7 +55,7 @@ async def department_mapping(session: AsyncSession) -> dict[str, str]:
 
 
 async def preview(session: AsyncSession, actor: User) -> OrganisationPreview:
-    service.require_admin(actor)
+    require_admin(actor)
     mapping = await department_mapping(session)
     result = OrganisationPreview(catalogue=CATALOGUE)
     for spec in CATALOGUE.units:
@@ -97,7 +102,7 @@ async def preview(session: AsyncSession, actor: User) -> OrganisationPreview:
 
 
 async def apply(session: AsyncSession, actor: User) -> OrganisationPreview:
-    service.require_admin(actor)
+    require_admin(actor)
     await session.execute(text("SELECT pg_advisory_xact_lock(73190506)"))
     before = await preview(session, actor)
     if before.conflicts:

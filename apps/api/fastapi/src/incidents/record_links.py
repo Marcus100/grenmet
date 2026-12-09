@@ -1,4 +1,4 @@
-"""The ``incidents.incident`` record kind for other domains' links (src/record_links.py).
+"""The ``incidents.incident`` record kind for other domains' links (src/organisations/record_links.py).
 
 A viewer sees an incident's reference and title only when they hold
 ``incidents.incidents.read`` in the same organisation (which also needs the
@@ -8,8 +8,7 @@ organisation's ``incidents`` entitlement); otherwise the link is "not available"
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import record_links
-from src.organisations import grants
+from src.organisations import grants, record_links
 from src.organisations.models import Membership
 
 from .models import Incident

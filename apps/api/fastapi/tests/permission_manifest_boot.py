@@ -58,9 +58,8 @@ def report(switched_off: Sequence[str], org_key: str) -> dict[str, object]:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from src.auth import access, permissions, policy, roles
+    from src.auth import access, permissions, policy, role_configuration, roles
     from src.auth.models import Permission, Role, User
-    from src.baseline import service as baseline_service
     from src.main import app
 
     declared = {p.key for p in permissions.DECLARED_PERMISSIONS}
@@ -119,7 +118,7 @@ def report(switched_off: Sequence[str], org_key: str) -> dict[str, object]:
         "staff_role": asyncio.run(role_checks()),
         # The sets the staff role editor and the role guard read.
         "editor_hides": org_key in vars(roles)["ORGANISATION_BOUND_KEYS"],
-        "guard_blocks": org_key in vars(baseline_service)["ORGANISATION_BOUND_KEYS"],
+        "guard_blocks": org_key in vars(role_configuration)["ORGANISATION_BOUND_KEYS"],
     }
 
 

@@ -1,4 +1,4 @@
-"""The ``cases.case`` record kind for other domains' links (src/record_links.py).
+"""The ``cases.case`` record kind for other domains' links (src/organisations/record_links.py).
 
 A viewer sees a case's reference and title only when they hold the read key of
 that case's own programme in the same organisation.
@@ -7,8 +7,7 @@ that case's own programme in the same organisation.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import record_links
-from src.organisations import grants
+from src.organisations import grants, record_links
 from src.organisations.models import Membership
 
 from .models import Case

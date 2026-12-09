@@ -173,8 +173,8 @@ match the database URLs in `apps/api/fastapi/.env.local` (and `DATABASE_URL` in
 |---|---|
 | `POSTGRES_USER` | Root Postgres superuser (the example sets `postgres`; compose default `app`) |
 | `POSTGRES_PASSWORD` | Root Postgres password |
-| `POSTGRES_DB` | Optional. Database Postgres creates first (compose default `app`) |
-| `APP_DB_NAME` | Database name for FastAPI app (must match `POSTGRES_DB` in FastAPI file) |
+| `POSTGRES_DB` | Bootstrap database Postgres creates first; keep `postgres` (the compose default). Never an application database: `init-databases.sh` refuses one the entrypoint created (#2969) |
+| `APP_DB_NAME` | Database name for FastAPI app (must match `POSTGRES_DB` in `apps/api/fastapi/.env.local`) |
 | `APP_DB_USER` | Database user for FastAPI app (must match `POSTGRES_USER` in FastAPI file) |
 | `APP_DB_PASSWORD` | Password for the FastAPI app DB user |
 | `WXWATCH_DB_NAME` | Database name for wxwatch app |
@@ -355,7 +355,7 @@ see "Deploy and GitHub settings" below.
 
 ### Startup secret checks
 
-Outside `ENVIRONMENT=local` the API process refuses to start (`src/startup_secrets.py`,
+Outside `ENVIRONMENT=local` the API process refuses to start (`src/auth/startup_secrets.py`,
 called from `src/main.py`; issue #2369) and names every setting at fault, never a value, when:
 
 - `EMAIL_HASH_PEPPER` is empty;
@@ -1275,7 +1275,8 @@ Where a setting lives:
 | `PROBE_ACCESS_CLIENT_ID`, `PROBE_ACCESS_CLIENT_SECRET` | secrets | Cloudflare Access service token for the probe runner (#2162). Sent only to hosts listed in `ACCESS_PROTECTED` in `scripts/monitoring/probe.py` (admin.barrels.gd); `deploy.yml` passes them to `scripts/monitoring/install.sh`. Create it in Zero Trust (Access controls, Service credentials) and add a Service Auth policy for it on the "Barrels admin" application | Optional; unset records admin as `access-gated` (not checked, not down) | production |
 | `STAGING_CONTRACT_{MEMBER,STAFF,ADMIN}_{EMAIL,PASSWORD}`, `STAGING_CONTRACT_STAFF_ORGANISATION` | repository secrets (the organisation is a variable) | Role accounts for the nightly staging contract sweep (`live-contract.yml`) | Optional; a role without both values is skipped | repository |
 | `WORKER_HEARTBEAT_URL` | secret | Better Stack heartbeat the worker pings; deployment passes it to the API container's `TELEMETRY_WORKER_HEARTBEAT_URL` after checking it is a Better Stack heartbeat address | Optional | staging, production |
-| `BACKUP_HEARTBEAT_URL` | secret | Heartbeat pinged by a verified core backup (`backup-database.yml`) and required by `monitoring-maintenance.yml`. Read from the `production-backup`, `staging-backup` and `production` environments, not by `deploy.yml` | Required for scheduled backups and maintenance | those environments |
+| `BACKUP_HEARTBEAT_URL` | secret | Heartbeat pinged by a verified core backup (`backup-database.yml`, `production-backup`) and by staging maintenance (`monitoring-maintenance.yml`, `staging-backup`). Not read by `deploy.yml` | Required for scheduled backups and staging maintenance | those environments |
+| `MAINTENANCE_HEARTBEAT_URL` | secret | Production maintenance heartbeat (`monitoring-maintenance.yml`, "Production · maintenance" in Better Stack). A separate secret because production maintenance shares `production-backup` with `backup-database.yml`; it never falls back to `BACKUP_HEARTBEAT_URL` | Required for production maintenance | production-backup |
 | `TELEMETRY_ENABLED` | variable | `true` or `false` (anything else fails the deploy); turns on the Redis request and job counters in the API, worker and nhc-worker | Optional, default `false` | staging, production |
 | `SENTRY_CRONS_ENABLED` | variable | `true` makes the worker send Sentry Cron check-ins (default `false`; each monitor may be billable) | Optional | staging, production |
 | `SENTRY_ORG` | variable | Sentry organisation slug for the post-deploy release marker | Optional, default `grenmet` | staging, production |
@@ -1388,7 +1389,7 @@ another workflow or script, or is a leftover that can be deleted by the owner:
 
 | Name | Verdict |
 |---|---|
-| `BACKUP_HEARTBEAT_URL` | In use, from other environments: `backup-database.yml` (`production-backup`) and `monitoring-maintenance.yml` (`production`, `staging-backup`). The copy stored in the `staging` environment is read by nothing |
+| `BACKUP_HEARTBEAT_URL` | In use, from other environments: `backup-database.yml` (`production-backup`) and staging maintenance in `monitoring-maintenance.yml` (`staging-backup`). The copy in `production` is read by nothing since #1582 moved production maintenance to `production-backup` (it uses `MAINTENANCE_HEARTBEAT_URL`). The copy stored in the `staging` environment is read by nothing |
 | `BOOTSTRAP_CMS` | Leftover. Only `scripts/production/backup-core.py` reads it from the host shell, and no workflow sets it |
 | `EVENTS_DB_PASSWORD` | Leftover: the owner deletes it from both environments. Events lives in the main database; no code, compose file or script uses it. The environment settings manifest no longer lists it (#2375), so the drift check names it until it is deleted |
 | `SESSION_COOKIE_NAME` | Leftover: the owner deletes it from both environments. Each app has its own cookie name. Removed from the manifest like `EVENTS_DB_PASSWORD` |

@@ -61,9 +61,9 @@ from src.auth.schemas import (
     StepUpRequest,
     UserPublic,
 )
+from src.auth.utils import generate_password_reset_token
 from src.dependencies import CurrentUser, SessionDep, TokenDep
 from src.email import (
-    generate_password_reset_token,
     generate_reset_password_email,
     run_send,
     send_email,

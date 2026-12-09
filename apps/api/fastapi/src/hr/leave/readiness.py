@@ -1,19 +1,19 @@
 """Whether a staff member may submit leave of a given type (#2873).
 
 Moved from ``src/baseline/service.py``: the opening balance check reads HR's
-leave ledger, so it is HR's; baseline keeps ``require_ready`` (employment set up
-and active in the department).
+leave ledger, so it is HR's. ``require_ready`` (employment set up and active in
+the department) is the staff directory's, in ``src/staff/service.py``.
 """
 
 import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.baseline.models import StaffCredential
-from src.baseline.service import require_ready
 from src.exceptions import AppException
 from src.hr.leave import ledger
 from src.hr.leave.models import UNTRACKED_LEAVE_TYPES
+from src.staff.models import StaffCredential
+from src.staff.service import require_ready
 
 
 async def require_leave_ready(

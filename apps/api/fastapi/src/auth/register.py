@@ -23,6 +23,8 @@ DOMAIN = Domain(
         Mount("auth.modern", "src.auth.modern:router"),
         Mount("auth.app", "src.auth.app_router:router"),
         Mount("auth.account_apps", "src.auth.app_router:account_router"),
+        Mount("auth.role_configuration", "src.auth.routers.governance:roles_router"),
+        Mount("auth.governance", "src.auth.routers.governance:router"),
     ),
     permissions=(
         # Accounts — delegated administration (superuser-only actions are enforced
