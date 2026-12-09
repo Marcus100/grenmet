@@ -134,14 +134,14 @@ async def _needs_confirming(client: httpx.AsyncClient, studio: Studio) -> list[d
 def test_the_whole_booking_status_table() -> None:
     # Every legal move, so a change to the table is a deliberate change here too.
     s = BookingStatus
-    assert transitions.TRANSITIONS == {
+    assert {
         s.PENDING_PAYMENT: {s.PENDING, s.CONFIRMED, s.CANCELLED},
         s.PENDING: {s.PENDING_PAYMENT, s.CONFIRMED, s.CANCELLED},
         s.CONFIRMED: {s.CANCELLED, s.NO_SHOW, s.COMPLETED},
         s.CANCELLED: set(),
         s.NO_SHOW: set(),
         s.COMPLETED: set(),
-    }
+    } == transitions.TRANSITIONS
 
 
 def test_only_a_request_can_move_to_awaiting_payment() -> None:

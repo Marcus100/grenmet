@@ -180,16 +180,14 @@ __all__ = [
     "_to_public",
     "_to_public_from_loaded",
     "create_predefined_area",
+    "create_webhook",
     "delete_predefined_area",
-    "update_predefined_area",
     "get_catalogs",
     "get_gms_catalogue",
     "get_or_create_settings",
     "latest_snapshot_for_identifier",
     "list_audit_events",
     "list_integrations",
-    "create_webhook",
-    "update_webhook",
     "list_predefined_areas",
     "public_alert_by_identifier",
     "public_all_alerts",
@@ -199,7 +197,9 @@ __all__ = [
     "public_warnings",
     "read_settings",
     "select_public_warnings",
+    "update_predefined_area",
     "update_settings",
+    "update_webhook",
 ]
 
 
@@ -1738,7 +1738,7 @@ async def ingest_all_active_feeds(
                     system_user=system_user,
                     http_client=client,
                 )
-            except Exception as exc:  # noqa: BLE001 - record + continue to next feed
+            except Exception as exc:
                 feed.last_error = FEED_ERROR_INGEST
                 feed.last_checked_at = utc_now()
                 session.add(feed)

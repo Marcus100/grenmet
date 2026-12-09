@@ -229,9 +229,9 @@ __all__ = [
     "AUDIT_STEP_UP",
     "AUDIT_STEP_UP_FAILED",
     "STEP_UP_REQUIRED_CODE",
+    "StepUpRequiredError",
     "is_fresh",
     "require_step_up",
     "require_step_up_on_console",
-    "StepUpRequiredError",
     "verify_step_up",
 ]
