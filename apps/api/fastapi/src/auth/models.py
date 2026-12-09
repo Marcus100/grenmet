@@ -256,6 +256,21 @@ class Session(Base):
     step_up_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # How the two-step stamp was given ("totp" or "passkey") and which passkey gave each
+    # stamp (ADR-0082 decision 7), so removing or disabling a passkey takes back exactly
+    # the stamps it gave. Carried through rotation like the stamps themselves.
+    mfa_method: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    mfa_credential_id: Mapped[uuid.UUID | None] = mapped_column(
+        nullable=True, index=True
+    )
+    step_up_credential_id: Mapped[uuid.UUID | None] = mapped_column(
+        nullable=True, index=True
+    )
+    # The passkey whose sign-in opened this session, whether or not it gave a stamp, so
+    # removing or disabling that passkey ends the session.
+    sign_in_credential_id: Mapped[uuid.UUID | None] = mapped_column(
+        nullable=True, index=True
+    )
     # When an emailed code opened this session (ADR-0059 rule 2). Naive UTC like
     # expires_at and revoked_at (src.utils.datetime.utc_now). Set only by the
     # email-code sign-in paths and copied unchanged to the app session a handoff opens;

@@ -989,6 +989,15 @@ export {
   authListAccountAppsStatus422Schema,
 } from "./authListAccountAppsSchema.js";
 export {
+  authListPasskeysErrorSchema,
+  authListPasskeysResponseSchema,
+  authListPasskeysStatus200Schema,
+  authListPasskeysStatus401Schema,
+  authListPasskeysStatus403Schema,
+  authListPasskeysStatus404Schema,
+  authListPasskeysStatus422Schema,
+} from "./authListPasskeysSchema.js";
+export {
   authListSuperuserInvitationsErrorSchema,
   authListSuperuserInvitationsResponseSchema,
   authListSuperuserInvitationsStatus200Schema,
@@ -1068,6 +1077,17 @@ export {
   authRefreshSessionStatus422Schema,
 } from "./authRefreshSessionSchema.js";
 export {
+  authRegisterOptionsErrorSchema,
+  authRegisterOptionsResponseSchema,
+  authRegisterOptionsStatus200Schema,
+  authRegisterOptionsStatus400Schema,
+  authRegisterOptionsStatus401Schema,
+  authRegisterOptionsStatus403Schema,
+  authRegisterOptionsStatus404Schema,
+  authRegisterOptionsStatus422Schema,
+  authRegisterOptionsStatus429Schema,
+} from "./authRegisterOptionsSchema.js";
+export {
   authRegisterUserBodySchema,
   authRegisterUserErrorSchema,
   authRegisterUserResponseSchema,
@@ -1076,6 +1096,42 @@ export {
   authRegisterUserStatus422Schema,
   authRegisterUserStatus429Schema,
 } from "./authRegisterUserSchema.js";
+export {
+  authRegisterVerifyBodySchema,
+  authRegisterVerifyErrorSchema,
+  authRegisterVerifyResponseSchema,
+  authRegisterVerifyStatus201Schema,
+  authRegisterVerifyStatus400Schema,
+  authRegisterVerifyStatus401Schema,
+  authRegisterVerifyStatus403Schema,
+  authRegisterVerifyStatus404Schema,
+  authRegisterVerifyStatus422Schema,
+  authRegisterVerifyStatus429Schema,
+} from "./authRegisterVerifySchema.js";
+export {
+  authRemovePasskeyErrorSchema,
+  authRemovePasskeyPathPasskeyIdSchema,
+  authRemovePasskeyPathSchema,
+  authRemovePasskeyResponseSchema,
+  authRemovePasskeyStatus200Schema,
+  authRemovePasskeyStatus401Schema,
+  authRemovePasskeyStatus403Schema,
+  authRemovePasskeyStatus404Schema,
+  authRemovePasskeyStatus409Schema,
+  authRemovePasskeyStatus422Schema,
+} from "./authRemovePasskeySchema.js";
+export {
+  authRenamePasskeyBodySchema,
+  authRenamePasskeyErrorSchema,
+  authRenamePasskeyPathPasskeyIdSchema,
+  authRenamePasskeyPathSchema,
+  authRenamePasskeyResponseSchema,
+  authRenamePasskeyStatus200Schema,
+  authRenamePasskeyStatus401Schema,
+  authRenamePasskeyStatus403Schema,
+  authRenamePasskeyStatus404Schema,
+  authRenamePasskeyStatus422Schema,
+} from "./authRenamePasskeySchema.js";
 export {
   authReplaceRecoveryCodesBodySchema,
   authReplaceRecoveryCodesErrorSchema,
@@ -1177,6 +1233,24 @@ export {
   authSendEmailChangeCodeStatus422Schema,
   authSendEmailChangeCodeStatus429Schema,
 } from "./authSendEmailChangeCodeSchema.js";
+export {
+  authSignInOptionsErrorSchema,
+  authSignInOptionsResponseSchema,
+  authSignInOptionsStatus200Schema,
+  authSignInOptionsStatus404Schema,
+  authSignInOptionsStatus422Schema,
+  authSignInOptionsStatus429Schema,
+} from "./authSignInOptionsSchema.js";
+export {
+  authSignInVerifyBodySchema,
+  authSignInVerifyErrorSchema,
+  authSignInVerifyResponseSchema,
+  authSignInVerifyStatus200Schema,
+  authSignInVerifyStatus400Schema,
+  authSignInVerifyStatus404Schema,
+  authSignInVerifyStatus422Schema,
+  authSignInVerifyStatus429Schema,
+} from "./authSignInVerifySchema.js";
 export {
   authStepUpSessionBodySchema,
   authStepUpSessionErrorSchema,
@@ -10390,6 +10464,12 @@ export { parkingPermitIssueSchema } from "./parkingPermitIssueSchema.js";
 export { parkingPermitListPublicSchema } from "./parkingPermitListPublicSchema.js";
 export { parkingPermitPublicSchema } from "./parkingPermitPublicSchema.js";
 export { parkingPermitSubmitSchema } from "./parkingPermitSubmitSchema.js";
+export { passkeyOptionsPublicSchema } from "./passkeyOptionsPublicSchema.js";
+export { passkeyPublicSchema } from "./passkeyPublicSchema.js";
+export { passkeyRegisteredSchema } from "./passkeyRegisteredSchema.js";
+export { passkeyRegisterVerifySchema } from "./passkeyRegisterVerifySchema.js";
+export { passkeyRenameSchema } from "./passkeyRenameSchema.js";
+export { passkeySignInVerifySchema } from "./passkeySignInVerifySchema.js";
 export { passportStopPublicSchema } from "./passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./passportTrailPublicSchema.js";
 export { passwordResetSignInResponseSchema } from "./passwordResetSignInResponseSchema.js";
