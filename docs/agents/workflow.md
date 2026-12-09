@@ -20,7 +20,12 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   worktree. The main checkout
   (`~/grenmet`) tracks `dev` and runs the local stack; build in a worktree.
   Dev servers stay on the host in the main checkout.
-- A new worktree needs `pnpm install --frozen-lockfile`; API work also needs
+- A new worktree has no `node_modules`. When the diff touches `.ts` or `.tsx`, install
+  before pushing with `heavy pnpm install --offline --frozen-lockfile` (warm shared
+  store; measured 9 Dec 2026 on the new laptop: 14 s, 8 cores) and run that package's
+  tests (`turbo run test --filter=@barrelsgd/<package>`). CI finding a failure a round
+  later is the cost of skipping it (#3128, #3134). Drop `--offline` if the store is cold.
+- API work also needs
   `uv sync --frozen --package fast-back --package gms-ingest`, web type-checks
   `pnpm turbo run build --filter=@barrelsgd/api-client`. Installs share pnpm's
   user store (no `storeDir`); never edit files under `node_modules` (use `pnpm

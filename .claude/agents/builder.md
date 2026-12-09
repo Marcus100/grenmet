@@ -12,6 +12,7 @@ Workflow:
 - One task, one worktree: `git -C <main checkout> fetch -q origin dev`, then `git -C <main checkout> worktree add -b <branch> ~/worktrees/grenmet/<slug> origin/dev`. Never build in the main checkout: it tracks `dev` and runs the local stack.
 - Claim the issue with a short comment before you build, if nobody has (`scripts/agents/claim-issue.mjs` for unattended runs).
 - Install only what the task needs (`pnpm install --frozen-lockfile`, `uv sync --frozen --package fast-back`), through the heavy wrapper.
+- If the diff touches `.ts` or `.tsx`, install (`heavy pnpm install --offline --frozen-lockfile`, about 15 s from the warm store) and run that package's tests before pushing; do not leave TypeScript to CI.
 - Test database: `scripts/agents/test-db.sh up` (127.0.0.1:5433); run pytest through `scripts/agents/api-env.sh`.
 - Write tests that fail before the change and pass after it. Run the targeted suites, lint (`apps/api/fastapi/scripts/lint.sh`, or ruff and mypy on touched files; `pnpm exec ultracite fix <touched files>` for web) and the relevant guardrail tests.
 - API contract changes follow `.claude/skills/api-change/SKILL.md`: regenerate `openapi.json` with the env block of "Generate OpenAPI schema" in `.github/workflows/ci-api.yml`, then `pnpm generate:api-client` and `pnpm generate:api-routes`. Never hand-edit `openapi.json` or `packages/api-client/src/gen/`.
