@@ -15,6 +15,25 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class MaintenanceFailure(ValueError):
+    """A failure with a fixed, safe category chosen in code, never from exception text."""
+
+    def __init__(self, category):
+        super().__init__(category)
+        self.category = category
+
+
+def failure_category(error):
+    """Fixed category for the log and the report; unknown errors get a generic one."""
+    if isinstance(error, MaintenanceFailure):
+        return error.category
+    if isinstance(error, subprocess.CalledProcessError):
+        return "docker"
+    if isinstance(error, OSError):
+        return "filesystem"
+    return "configuration"
+
+
 def run(args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
@@ -51,7 +70,7 @@ def data_mounts(image):
         or {}
     )
     if not declared:
-        raise ValueError("The database image declares no data volume")
+        raise MaintenanceFailure("docker: image")
     mounts = []
     for path in sorted(declared):
         mounts += ["--tmpfs", f"{path}:rw,size=1073741824"]
@@ -84,29 +103,35 @@ def validate_manifest(manifest, environment, now):
     if manifest.get("environment") != environment or manifest.get(
         "absent_before_provisioning"
     ):
-        raise ValueError("Incomplete or wrong-environment backup")
-    completed = datetime.fromisoformat(manifest["completed_at"])
+        raise MaintenanceFailure("manifest: environment")
+    try:
+        completed = datetime.fromisoformat(manifest["completed_at"])
+        rows = manifest["databases"]
+        databases = sorted(row["database"] for row in rows)
+    except (KeyError, TypeError, ValueError):  # fmt: skip
+        raise MaintenanceFailure("manifest: invalid") from None
+    if completed.tzinfo is None:
+        raise MaintenanceFailure("manifest: invalid")
     if completed > now or now - completed > timedelta(hours=26):
-        raise ValueError("Backup is stale or timestamp is invalid")
-    rows = manifest["databases"]
-    if sorted(row["database"] for row in rows) != sorted(inventory(environment)):
-        raise ValueError("Backup inventory mismatch")
+        raise MaintenanceFailure("manifest: stale")
+    if databases != sorted(inventory(environment)):
+        raise MaintenanceFailure("manifest: inventory")
     batches = set()
     for row in rows:
         match = re.fullmatch(
             rf"{environment}/core/([0-9]{{8}}T[0-9]{{6}}Z-[0-9a-f]{{8}})/([a-zA-Z_][a-zA-Z0-9_]*)\.dump",
-            row["key"],
+            str(row.get("key")),
         )
         if (
             not match
             or match[2] != row["database"]
-            or type(row["bytes"]) is not int
+            or type(row.get("bytes")) is not int
             or row["bytes"] <= 0
         ):
-            raise ValueError("Invalid backup object")
+            raise MaintenanceFailure("manifest: object")
         batches.add(match[1])
     if len(batches) != 1:
-        raise ValueError("Mixed backup batches")
+        raise MaintenanceFailure("manifest: batch")
     return rows
 
 
@@ -114,40 +139,44 @@ def restore(environment, project):
     bucket, endpoint = os.environ["DO_SPACES_BUCKET"], os.environ["DO_SPACES_ENDPOINT"]
 
     def download(key, path):
-        run(
-            [
-                "aws",
-                "s3",
-                "cp",
-                f"s3://{bucket}/{key}",
-                str(path),
-                "--endpoint-url",
-                endpoint,
-                "--only-show-errors",
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-        )
+        try:
+            run(
+                [
+                    "aws",
+                    "s3",
+                    "cp",
+                    f"s3://{bucket}/{key}",
+                    str(path),
+                    "--endpoint-url",
+                    endpoint,
+                    "--only-show-errors",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+        except subprocess.CalledProcessError:
+            raise MaintenanceFailure("download") from None
 
     with tempfile.TemporaryDirectory(prefix="grenmet-restore-") as temporary:
         directory = Path(temporary)
         marker = directory / "manifest.json"
         download(f"{environment}/core/latest-success.json", marker)
-        rows = validate_manifest(
-            json.loads(marker.read_text()), environment, datetime.now(timezone.utc)
-        )
+        try:
+            manifest = json.loads(marker.read_text())
+        except ValueError:
+            raise MaintenanceFailure("manifest: invalid") from None
+        if not isinstance(manifest, dict):
+            raise MaintenanceFailure("manifest: invalid")
+        rows = validate_manifest(manifest, environment, datetime.now(timezone.utc))
         required = max(5 * 1024**3, sum(row["bytes"] for row in rows) * 10)
         memory = dict(
             line.split(":", 1)
             for line in Path("/proc/meminfo").read_text().splitlines()
         )
-        if (
-            shutil.disk_usage(directory).free < required
-            or int(memory["MemAvailable"].split()[0]) < 2 * 1024**2
-        ):
-            raise ValueError(
-                "Insufficient restore capacity: require 2 GiB available memory and max(5 GiB, 10x dump bytes) disk"
-            )
+        if int(memory["MemAvailable"].split()[0]) < 2 * 1024**2:
+            raise MaintenanceFailure("capacity: memory")
+        if shutil.disk_usage(directory).free < required:
+            raise MaintenanceFailure("capacity: disk")
         containers = run(
             [
                 "docker",
@@ -162,19 +191,19 @@ def restore(environment, project):
             text=True,
         ).stdout.split()
         if len(containers) != 1:
-            raise ValueError("Expected one source database container")
+            raise MaintenanceFailure("docker: source container")
         image = run(
             ["docker", "inspect", "-f", "{{.Image}}", containers[0]],
             capture_output=True,
             text=True,
         ).stdout.strip()
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
-            raise ValueError("Restore requires an immutable local database image")
+            raise MaintenanceFailure("docker: image")
         for row in rows:
             target = directory / f"{row['database']}.dump"
             download(row["key"], target)
             if target.stat().st_size != row["bytes"]:
-                raise ValueError("Downloaded dump size mismatch")
+                raise MaintenanceFailure("download: size")
         password_file = directory / "container.conf"
         password_file.write_text(f"POSTGRES_PASSWORD={secrets.token_hex(32)}\n")
         password_file.chmod(0o600)
@@ -230,7 +259,7 @@ def restore(environment, project):
                     break
                 time.sleep(2)
             else:
-                raise ValueError("Restore database did not become ready")
+                raise MaintenanceFailure("docker: not ready")
             for index, row in enumerate(rows):
                 database = f"restore_{index}"
                 run(
@@ -275,7 +304,7 @@ def restore(environment, project):
                     text=True,
                 )
                 if int(count.stdout.strip()) == 0:
-                    raise ValueError("Restored database has no application tables")
+                    raise MaintenanceFailure("restore: empty database")
         finally:
             run(
                 ["docker", "rm", "-fv", name],
@@ -307,31 +336,40 @@ def main():
         if args.operation == "backup":
             child_environment = dict(os.environ)
             child_environment.pop("BACKUP_HEARTBEAT_URL", None)
-            run(
-                [
-                    "python3",
-                    str(ROOT / "scripts/production/backup-core.py"),
-                    args.environment,
-                    project,
-                    str(ROOT / f"infra/docker/{args.environment}.env"),
-                ],
-                env=child_environment,
-            )
+            try:
+                run(
+                    [
+                        "python3",
+                        str(ROOT / "scripts/production/backup-core.py"),
+                        args.environment,
+                        project,
+                        str(ROOT / f"infra/docker/{args.environment}.env"),
+                    ],
+                    env=child_environment,
+                )
+            except subprocess.CalledProcessError:
+                raise MaintenanceFailure("backup") from None
             report["backupStatus"] = "verified"
             report["heartbeatDelivery"] = "failed"
             if not os.environ.get("BACKUP_HEARTBEAT_URL"):
-                raise ValueError("Missing backup heartbeat")
-            run(
-                [
-                    "python3",
-                    str(ROOT / "scripts/production/heartbeat.py"),
-                    "BACKUP_HEARTBEAT_URL",
-                ]
-            )
+                raise MaintenanceFailure("backup: heartbeat")
+            try:
+                run(
+                    [
+                        "python3",
+                        str(ROOT / "scripts/production/heartbeat.py"),
+                        "BACKUP_HEARTBEAT_URL",
+                    ]
+                )
+            except subprocess.CalledProcessError:
+                raise MaintenanceFailure("backup: heartbeat") from None
             report["heartbeatDelivery"] = "accepted-by-provider"
         else:
             report.update(restore(args.environment, project))
         report["status"] = "verified"
+    except Exception as error:
+        report["failureCategory"] = failure_category(error)
+        raise
     finally:
         report["completedAt"] = datetime.now(timezone.utc).isoformat()
         args.report.parent.mkdir(parents=True, exist_ok=True)
@@ -341,10 +379,14 @@ def main():
         )
 
 
-if __name__ == "__main__":
+def entry():
     try:
         main()
-    except (ValueError, KeyError, OSError, subprocess.CalledProcessError):  # fmt: skip
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:  # fmt: skip
         raise SystemExit(
-            "Maintenance failed; inspect configuration and capacity. No credentials or database contents are included in this report."
+            f"Maintenance failed: {failure_category(error)}. No credentials or database contents are included in this report."
         ) from None
+
+
+if __name__ == "__main__":
+    entry()

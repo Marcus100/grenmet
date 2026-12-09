@@ -6,7 +6,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@barrelsgd/ui/components/ui/dialog";
-import { cn } from "@barrelsgd/ui/lib/utils";
 import { type ReactNode, useState } from "react";
 import { CodeField } from "@/components/code-field";
 import { errorBoxClass, primaryButtonClass } from "@/components/form-styles";
@@ -120,7 +119,6 @@ type SetupStep =
       /** A privileged account also confirms with a code emailed to it. */
       emailCodeRequired: boolean;
     }
-  | { kind: "codes" }
   | { kind: "done"; codes: string[] };
 
 function SaveCodesWarning() {
@@ -136,13 +134,11 @@ function SaveCodesWarning() {
 }
 
 function SetupDialog({
-  hasPassword,
   onEnabled,
   onOpenChange,
   step,
   setStep,
 }: {
-  hasPassword: boolean;
   onEnabled: (codes: number) => void;
   onOpenChange: (open: boolean) => void;
   setStep: (step: SetupStep) => void;
@@ -184,17 +180,17 @@ function SetupDialog({
                 ? readForm(event.currentTarget, "email_code")
                 : undefined;
               run(async () => {
-                await activateMfa(code, emailCode);
-                onEnabled(0);
-                setStep({ kind: "codes" });
+                const result = await activateMfa(code, emailCode);
+                onEnabled(result.recovery_codes.length);
+                setStep({ kind: "done", codes: result.recovery_codes });
               }, "That code was not accepted. Try the current code from your app. After five wrong codes, set up two-step verification again.");
             }}
           >
             <DialogHeader>
               <DialogTitle>Set up your authenticator</DialogTitle>
               <DialogDescription>
-                Step 1 of 2. Scan this with Google Authenticator, Microsoft
-                Authenticator, 1Password or a similar app.
+                Scan this with Google Authenticator, Microsoft Authenticator,
+                1Password or a similar app, then type the 6-digit code it shows.
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-center">
@@ -236,67 +232,14 @@ function SetupDialog({
           </form>
         )}
 
-        {step?.kind === "codes" && (
-          <form
-            className="space-y-5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = event.currentTarget;
-              run(async () => {
-                const result = await replaceRecoveryCodes(
-                  hasPassword ? readForm(form, "password") : undefined,
-                  readForm(form, "code")
-                );
-                onEnabled(result.codes.length);
-                setStep({ kind: "done", codes: result.codes });
-              }, "Check your password and use a new code from your app.");
-            }}
-          >
-            <DialogHeader>
-              <DialogTitle>Two-step verification is on</DialogTitle>
-              <DialogDescription>
-                Step 2 of 2. Create recovery codes so you can still sign in if
-                you lose your phone. Wait for your app to show a new code.
-              </DialogDescription>
-            </DialogHeader>
-            {error && (
-              <div className={errorBoxClass} role="alert">
-                {error}
-              </div>
-            )}
-            {hasPassword && (
-              <PasswordField
-                autoComplete="current-password"
-                id="codes_password"
-                label="Account password"
-                name="password"
-              />
-            )}
-            <CodeField id="codes_code" label="New 6-digit code" name="code" />
-            <div className="flex flex-col gap-2 sm:flex-row-reverse">
-              <button
-                className={primaryButtonClass}
-                disabled={busy}
-                type="submit"
-              >
-                {busy ? "Creating…" : "Create recovery codes"}
-              </button>
-              <button
-                className={cn(outlineButton, "w-full py-3")}
-                onClick={() => onOpenChange(false)}
-                type="button"
-              >
-                Skip for now
-              </button>
-            </div>
-          </form>
-        )}
-
         {step?.kind === "done" && (
           <div className="space-y-5">
             <DialogHeader>
-              <DialogTitle>Save your recovery codes</DialogTitle>
-              <DialogDescription>You won't see these again.</DialogDescription>
+              <DialogTitle>Two-step verification is on</DialogTitle>
+              <DialogDescription>
+                Save your recovery codes. You can use one if you lose your
+                phone.
+              </DialogDescription>
             </DialogHeader>
             <SaveCodesWarning />
             <RecoveryCodes codes={step.codes} />
@@ -428,7 +371,6 @@ export function TwoStepSettings({
 
   const setupDialog = (
     <SetupDialog
-      hasPassword={hasPassword}
       onEnabled={(codes) => {
         setEnabled(true);
         setRemaining(codes);

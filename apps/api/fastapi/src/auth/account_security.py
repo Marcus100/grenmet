@@ -161,6 +161,14 @@ def has_usable_password(user: User) -> bool:
     return not user.password_setup_pending
 
 
+def make_recovery_codes(user: User) -> list[str]:
+    """Eight new recovery codes. Only their hashes are stored; the caller shows the
+    plain codes once and commits."""
+    codes = [secrets.token_hex(12).upper() for _ in range(8)]
+    user.mfa_recovery_hashes = [recovery_hash(item) for item in codes]
+    return codes
+
+
 async def new_recovery_codes(
     session: AsyncSession, user: User, password: str | None, code: str
 ) -> list[str]:
@@ -189,8 +197,7 @@ async def new_recovery_codes(
         raise AppException("Authenticator or recovery code was not accepted", 400)
     await reset_sign_in(user.email, SIGNED_IN)
     await factor_lockout.reset(str(user.id))
-    codes = [secrets.token_hex(12).upper() for _ in range(8)]
-    user.mfa_recovery_hashes = [recovery_hash(item) for item in codes]
+    codes = make_recovery_codes(user)
     await record_security(session, user, "recovery_replaced")
     session.add(user)
     account_notices.notify(

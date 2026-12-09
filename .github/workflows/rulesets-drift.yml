@@ -30,6 +30,7 @@ jobs:
         with:
           sparse-checkout: |
             scripts/guardrails/github-rulesets.mjs
+            scripts/lib/repo.mjs
             infra/github/rulesets.json
       - name: Compare live rulesets with infra/github/rulesets.json
         env:

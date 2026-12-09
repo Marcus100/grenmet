@@ -49,8 +49,9 @@ import {
   runGate,
   stripComments,
 } from "./review-gate.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
-export const DEFAULT_REPO = "Marcus100/grenmet";
+export const DEFAULT_REPO = GRENMET_REPO;
 export const EXIT = {
   BLOCKED: 1,
   MERGE_UNCONFIRMED: 5,

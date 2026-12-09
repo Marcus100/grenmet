@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ComponentPropsWithoutRef } from "react";
 import { IconLink } from "@/components/icon-link";
 import { Logo } from "@/components/logo";
+import { RELEASES_URL } from "@/lib/github";
 
 function BookIcon(props: ComponentPropsWithoutRef<"svg">) {
   return (
@@ -58,11 +59,7 @@ export function Intro() {
         >
           Documentation
         </IconLink>
-        <IconLink
-          className="flex-none"
-          href="https://github.com/Marcus100/grenmet/releases"
-          icon={GitHubIcon}
-        >
+        <IconLink className="flex-none" href={RELEASES_URL} icon={GitHubIcon}>
           Releases
         </IconLink>
         <IconLink className="flex-none" href="/feed.xml" icon={FeedIcon}>
