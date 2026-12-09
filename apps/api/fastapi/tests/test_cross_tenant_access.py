@@ -67,12 +67,13 @@ from src.organisations.models import (
 from src.orm import Base
 from src.profile_images import service as photo_service
 from src.rate_limit import limiter
-from src.rewards import gamification, social
+from src.rewards import gamification
 from src.rewards import service as rewards_service
 from src.rewards.config import rewards_settings
 from src.rewards.models_gamification import CheckIn, Trail
-from src.rewards.models_social import Challenge, ChallengeMetric, Gift
 from src.rewards.schemas import ProgramCreate
+from src.rewards_social import service as social
+from src.rewards_social.models import Challenge, ChallengeMetric, Gift
 from src.storage import service as storage
 from src.storage.models import OrgUpload, UploadStatus
 from src.ticketing.models import TicketingScanExport
@@ -224,7 +225,7 @@ ALLOWED: dict[tuple[str, str], str] = {
         "GET",
         "/rewards/me/leaderboards/{scope_kind}/{scope_id}",
     ): "a board scope (an organisation or trail) is open to anyone; it lists only "
-    "people who opted in, under aliases (tests/rewards/test_social.py)",
+    "people who opted in, under aliases (tests/rewards_social/test_social.py)",
     (
         "PUT",
         "/rewards/me/leaderboard-opt-ins/{scope_kind}/{scope_id}",

@@ -14,6 +14,7 @@ import { transportDeleteTimetableTrip } from "../clients/transportDeleteTimetabl
 import type {
   TransportDeleteTimetableTripOptions,
   TransportDeleteTimetableTripStatus204,
+  TransportDeleteTimetableTripStatus401,
   TransportDeleteTimetableTripStatus403,
   TransportDeleteTimetableTripStatus404,
   TransportDeleteTimetableTripStatus409,
@@ -35,6 +36,7 @@ export function transportDeleteTimetableTripMutationOptions<TContext = unknown>(
   return mutationOptions<
     TransportDeleteTimetableTripStatus204,
     ResponseErrorConfig<
+      | TransportDeleteTimetableTripStatus401
       | TransportDeleteTimetableTripStatus403
       | TransportDeleteTimetableTripStatus404
       | TransportDeleteTimetableTripStatus409
@@ -65,6 +67,7 @@ export function useTransportDeleteTimetableTrip<TContext>(
     mutation?: UseMutationOptions<
       TransportDeleteTimetableTripStatus204,
       ResponseErrorConfig<
+        | TransportDeleteTimetableTripStatus401
         | TransportDeleteTimetableTripStatus403
         | TransportDeleteTimetableTripStatus404
         | TransportDeleteTimetableTripStatus409
@@ -89,6 +92,7 @@ export function useTransportDeleteTimetableTrip<TContext>(
   ) as UseMutationOptions<
     TransportDeleteTimetableTripStatus204,
     ResponseErrorConfig<
+      | TransportDeleteTimetableTripStatus401
       | TransportDeleteTimetableTripStatus403
       | TransportDeleteTimetableTripStatus404
       | TransportDeleteTimetableTripStatus409
@@ -102,6 +106,7 @@ export function useTransportDeleteTimetableTrip<TContext>(
   return useMutation<
     TransportDeleteTimetableTripStatus204,
     ResponseErrorConfig<
+      | TransportDeleteTimetableTripStatus401
       | TransportDeleteTimetableTripStatus403
       | TransportDeleteTimetableTripStatus404
       | TransportDeleteTimetableTripStatus409
@@ -120,6 +125,7 @@ export function useTransportDeleteTimetableTrip<TContext>(
   ) as UseMutationResult<
     TransportDeleteTimetableTripStatus204,
     ResponseErrorConfig<
+      | TransportDeleteTimetableTripStatus401
       | TransportDeleteTimetableTripStatus403
       | TransportDeleteTimetableTripStatus404
       | TransportDeleteTimetableTripStatus409

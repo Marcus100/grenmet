@@ -17,6 +17,12 @@ export type JanitorialListMyShiftsStatus200 = CleanerShift[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialListMyShiftsStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialListMyShiftsStatus403 = ApiError;
 
 /**
@@ -40,6 +46,7 @@ export type JanitorialListMyShiftsOptions = {
 
 export type JanitorialListMyShiftsResponses = {
   "200": JanitorialListMyShiftsStatus200;
+  "401": JanitorialListMyShiftsStatus401;
   "403": JanitorialListMyShiftsStatus403;
   "422": JanitorialListMyShiftsStatus422;
   "503": JanitorialListMyShiftsStatus503;

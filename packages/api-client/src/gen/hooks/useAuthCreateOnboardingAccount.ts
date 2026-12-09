@@ -14,6 +14,7 @@ import { authCreateOnboardingAccount } from "../clients/authCreateOnboardingAcco
 import type {
   AuthCreateOnboardingAccountOptions,
   AuthCreateOnboardingAccountStatus201,
+  AuthCreateOnboardingAccountStatus401,
   AuthCreateOnboardingAccountStatus403,
   AuthCreateOnboardingAccountStatus409,
   AuthCreateOnboardingAccountStatus422,
@@ -31,6 +32,7 @@ export function authCreateOnboardingAccountMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthCreateOnboardingAccountStatus201,
     ResponseErrorConfig<
+      | AuthCreateOnboardingAccountStatus401
       | AuthCreateOnboardingAccountStatus403
       | AuthCreateOnboardingAccountStatus409
       | AuthCreateOnboardingAccountStatus422
@@ -59,6 +61,7 @@ export function useAuthCreateOnboardingAccount<TContext>(
     mutation?: UseMutationOptions<
       AuthCreateOnboardingAccountStatus201,
       ResponseErrorConfig<
+        | AuthCreateOnboardingAccountStatus401
         | AuthCreateOnboardingAccountStatus403
         | AuthCreateOnboardingAccountStatus409
         | AuthCreateOnboardingAccountStatus422
@@ -81,6 +84,7 @@ export function useAuthCreateOnboardingAccount<TContext>(
   ) as UseMutationOptions<
     AuthCreateOnboardingAccountStatus201,
     ResponseErrorConfig<
+      | AuthCreateOnboardingAccountStatus401
       | AuthCreateOnboardingAccountStatus403
       | AuthCreateOnboardingAccountStatus409
       | AuthCreateOnboardingAccountStatus422
@@ -92,6 +96,7 @@ export function useAuthCreateOnboardingAccount<TContext>(
   return useMutation<
     AuthCreateOnboardingAccountStatus201,
     ResponseErrorConfig<
+      | AuthCreateOnboardingAccountStatus401
       | AuthCreateOnboardingAccountStatus403
       | AuthCreateOnboardingAccountStatus409
       | AuthCreateOnboardingAccountStatus422
@@ -108,6 +113,7 @@ export function useAuthCreateOnboardingAccount<TContext>(
   ) as UseMutationResult<
     AuthCreateOnboardingAccountStatus201,
     ResponseErrorConfig<
+      | AuthCreateOnboardingAccountStatus401
       | AuthCreateOnboardingAccountStatus403
       | AuthCreateOnboardingAccountStatus409
       | AuthCreateOnboardingAccountStatus422

@@ -16,6 +16,7 @@ import type {
   HrGetAttendanceReviewOptions,
   HrGetAttendanceReviewStatus200,
   HrGetAttendanceReviewStatus400,
+  HrGetAttendanceReviewStatus401,
   HrGetAttendanceReviewStatus403,
   HrGetAttendanceReviewStatus404,
   HrGetAttendanceReviewStatus409,
@@ -42,6 +43,7 @@ export function hrGetAttendanceReviewQueryOptions(
     HrGetAttendanceReviewStatus200,
     ResponseErrorConfig<
       | HrGetAttendanceReviewStatus400
+      | HrGetAttendanceReviewStatus401
       | HrGetAttendanceReviewStatus403
       | HrGetAttendanceReviewStatus404
       | HrGetAttendanceReviewStatus409
@@ -85,6 +87,7 @@ export function useHrGetAttendanceReview<
         HrGetAttendanceReviewStatus200,
         ResponseErrorConfig<
           | HrGetAttendanceReviewStatus400
+          | HrGetAttendanceReviewStatus401
           | HrGetAttendanceReviewStatus403
           | HrGetAttendanceReviewStatus404
           | HrGetAttendanceReviewStatus409
@@ -119,6 +122,7 @@ export function useHrGetAttendanceReview<
     TData,
     ResponseErrorConfig<
       | HrGetAttendanceReviewStatus400
+      | HrGetAttendanceReviewStatus401
       | HrGetAttendanceReviewStatus403
       | HrGetAttendanceReviewStatus404
       | HrGetAttendanceReviewStatus409

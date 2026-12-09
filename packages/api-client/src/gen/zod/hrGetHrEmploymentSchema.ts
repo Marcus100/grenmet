@@ -12,6 +12,10 @@ export const hrGetHrEmploymentPathUserIdSchema = z.uuid();
 
 export const hrGetHrEmploymentStatus200Schema = employmentRecordPublicSchema;
 
+export const hrGetHrEmploymentStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetHrEmploymentStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +32,7 @@ export const hrGetHrEmploymentStatus422Schema =
 export const hrGetHrEmploymentResponseSchema = hrGetHrEmploymentStatus200Schema;
 
 export const hrGetHrEmploymentErrorSchema = z.union([
+  hrGetHrEmploymentStatus401Schema,
   hrGetHrEmploymentStatus403Schema,
   hrGetHrEmploymentStatus404Schema,
   hrGetHrEmploymentStatus422Schema,

@@ -15,6 +15,7 @@ import { janitorialListMyShifts } from "../clients/janitorialListMyShifts.js";
 import type {
   JanitorialListMyShiftsOptions,
   JanitorialListMyShiftsStatus200,
+  JanitorialListMyShiftsStatus401,
   JanitorialListMyShiftsStatus403,
   JanitorialListMyShiftsStatus422,
   JanitorialListMyShiftsStatus503,
@@ -42,6 +43,7 @@ export function janitorialListMyShiftsQueryOptions(
   return queryOptions<
     JanitorialListMyShiftsStatus200,
     ResponseErrorConfig<
+      | JanitorialListMyShiftsStatus401
       | JanitorialListMyShiftsStatus403
       | JanitorialListMyShiftsStatus422
       | JanitorialListMyShiftsStatus503
@@ -83,6 +85,7 @@ export function useJanitorialListMyShifts<
       QueryObserverOptions<
         JanitorialListMyShiftsStatus200,
         ResponseErrorConfig<
+          | JanitorialListMyShiftsStatus401
           | JanitorialListMyShiftsStatus403
           | JanitorialListMyShiftsStatus422
           | JanitorialListMyShiftsStatus503
@@ -115,6 +118,7 @@ export function useJanitorialListMyShifts<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | JanitorialListMyShiftsStatus401
       | JanitorialListMyShiftsStatus403
       | JanitorialListMyShiftsStatus422
       | JanitorialListMyShiftsStatus503

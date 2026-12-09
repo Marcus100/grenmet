@@ -41,6 +41,10 @@ export const hrGetMySignedDocumentsStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const hrGetMySignedDocumentsStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetMySignedDocumentsStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -52,6 +56,7 @@ export const hrGetMySignedDocumentsResponseSchema =
 export const hrGetMySignedDocumentsErrorSchema = z.union([
   hrGetMySignedDocumentsStatus400Schema,
   hrGetMySignedDocumentsStatus401Schema,
+  hrGetMySignedDocumentsStatus403Schema,
   hrGetMySignedDocumentsStatus422Schema,
 ]);
 

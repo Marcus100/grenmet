@@ -21,6 +21,12 @@ export type AuthRevokeSignInSetupStatus204 = unknown;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthRevokeSignInSetupStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthRevokeSignInSetupStatus403 = ApiError;
 
 /**
@@ -44,6 +50,7 @@ export type AuthRevokeSignInSetupOptions = {
 
 export type AuthRevokeSignInSetupResponses = {
   "204": AuthRevokeSignInSetupStatus204;
+  "401": AuthRevokeSignInSetupStatus401;
   "403": AuthRevokeSignInSetupStatus403;
   "404": AuthRevokeSignInSetupStatus404;
   "422": AuthRevokeSignInSetupStatus422;

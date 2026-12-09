@@ -14,6 +14,7 @@ import { commerceOrgUpdateProduct } from "../clients/commerceOrgUpdateProduct.js
 import type {
   CommerceOrgUpdateProductOptions,
   CommerceOrgUpdateProductStatus200,
+  CommerceOrgUpdateProductStatus400,
   CommerceOrgUpdateProductStatus401,
   CommerceOrgUpdateProductStatus403,
   CommerceOrgUpdateProductStatus404,
@@ -32,6 +33,7 @@ export function commerceOrgUpdateProductMutationOptions<TContext = unknown>(
   return mutationOptions<
     CommerceOrgUpdateProductStatus200,
     ResponseErrorConfig<
+      | CommerceOrgUpdateProductStatus400
       | CommerceOrgUpdateProductStatus401
       | CommerceOrgUpdateProductStatus403
       | CommerceOrgUpdateProductStatus404
@@ -63,6 +65,7 @@ export function useCommerceOrgUpdateProduct<TContext>(
     mutation?: UseMutationOptions<
       CommerceOrgUpdateProductStatus200,
       ResponseErrorConfig<
+        | CommerceOrgUpdateProductStatus400
         | CommerceOrgUpdateProductStatus401
         | CommerceOrgUpdateProductStatus403
         | CommerceOrgUpdateProductStatus404
@@ -86,6 +89,7 @@ export function useCommerceOrgUpdateProduct<TContext>(
   ) as UseMutationOptions<
     CommerceOrgUpdateProductStatus200,
     ResponseErrorConfig<
+      | CommerceOrgUpdateProductStatus400
       | CommerceOrgUpdateProductStatus401
       | CommerceOrgUpdateProductStatus403
       | CommerceOrgUpdateProductStatus404
@@ -98,6 +102,7 @@ export function useCommerceOrgUpdateProduct<TContext>(
   return useMutation<
     CommerceOrgUpdateProductStatus200,
     ResponseErrorConfig<
+      | CommerceOrgUpdateProductStatus400
       | CommerceOrgUpdateProductStatus401
       | CommerceOrgUpdateProductStatus403
       | CommerceOrgUpdateProductStatus404
@@ -115,6 +120,7 @@ export function useCommerceOrgUpdateProduct<TContext>(
   ) as UseMutationResult<
     CommerceOrgUpdateProductStatus200,
     ResponseErrorConfig<
+      | CommerceOrgUpdateProductStatus400
       | CommerceOrgUpdateProductStatus401
       | CommerceOrgUpdateProductStatus403
       | CommerceOrgUpdateProductStatus404

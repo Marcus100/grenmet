@@ -12,11 +12,11 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.contacts import social
 from src.email_layout import render_fallback
 from src.events import emails
 from src.events.schemas import OrganiserProfileUpdate
 from src.organisations.models import MembershipRole
-from src.utils import social
 from tests.events.support import BASE, SessionFactory, client_with_real_roles
 from tests.events.test_organiser_profile import (
     PROFILE,

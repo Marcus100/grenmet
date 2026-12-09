@@ -12,6 +12,10 @@ export const hrGetPeriodPathPeriodIdSchema = z.uuid();
 
 export const hrGetPeriodStatus200Schema = rosterPeriodDetailsSchema;
 
+export const hrGetPeriodStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetPeriodStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +32,7 @@ export const hrGetPeriodStatus422Schema =
 export const hrGetPeriodResponseSchema = hrGetPeriodStatus200Schema;
 
 export const hrGetPeriodErrorSchema = z.union([
+  hrGetPeriodStatus401Schema,
   hrGetPeriodStatus403Schema,
   hrGetPeriodStatus404Schema,
   hrGetPeriodStatus422Schema,

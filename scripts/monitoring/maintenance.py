@@ -10,6 +10,7 @@ import re
 import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,6 +40,28 @@ def run(args, **kwargs):
 
 
 LEGACY_DATA = "/var/lib/postgresql/data"
+
+# The restore container gets a fixed memory cap and no swap. Postgres is told to
+# stay well inside it. The defaults (128 MB shared_buffers, 64 MB
+# maintenance_work_mem) are too generous for a pg_restore of a few hundred MB:
+# one session, sequential index builds, no concurrent readers. The values below
+# are smaller than the defaults and leave room for the in-memory data directory. The host must have the cap
+# plus a margin available so the check never squeezes the live services (#1582).
+RESTORE_MEMORY_MIB = 768
+RESTORE_MARGIN_MIB = 256
+RESTORE_POSTGRES_ARGS = [
+    "postgres",
+    "-c",
+    "shared_buffers=64MB",
+    "-c",
+    "maintenance_work_mem=32MB",
+    "-c",
+    "max_connections=5",
+    "-c",
+    "work_mem=4MB",
+    "-c",
+    "wal_buffers=1MB",
+]
 
 
 def data_mounts(image):
@@ -173,7 +196,15 @@ def restore(environment, project):
             line.split(":", 1)
             for line in Path("/proc/meminfo").read_text().splitlines()
         )
-        if int(memory["MemAvailable"].split()[0]) < 2 * 1024**2:
+        needed_mib = RESTORE_MEMORY_MIB + RESTORE_MARGIN_MIB
+        available_mib = int(memory["MemAvailable"].split()[0]) // 1024
+        if available_mib < needed_mib:
+            # The report is a public artifact: the category stays fixed and the
+            # numbers go to stderr (the server log) only.
+            print(
+                f"capacity: memory: need {needed_mib} MiB available, have {available_mib} MiB",
+                file=sys.stderr,
+            )
             raise MaintenanceFailure("capacity: memory")
         if shutil.disk_usage(directory).free < required:
             raise MaintenanceFailure("capacity: disk")
@@ -227,9 +258,11 @@ def restore(environment, project):
                     "--network",
                     "none",
                     "--memory",
-                    "1g",
+                    f"{RESTORE_MEMORY_MIB}m",
                     "--memory-swap",
-                    "1g",
+                    f"{RESTORE_MEMORY_MIB}m",
+                    "--oom-score-adj",
+                    "1000",
                     "--cpus",
                     "1",
                     "--env-file",
@@ -242,6 +275,7 @@ def restore(environment, project):
                     "--health-retries",
                     "30",
                     image,
+                    *RESTORE_POSTGRES_ARGS,
                 ],
                 stdout=subprocess.DEVNULL,
             )

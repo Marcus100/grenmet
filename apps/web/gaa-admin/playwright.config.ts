@@ -16,13 +16,24 @@ export default defineConfig({
   // The first request to a cold Next dev server compiles the page.
   timeout: 120_000,
   expect: { timeout: 15_000 },
+  // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests"): CI retries
+  // twice and keeps a trace of the first retry; a test that passes only after a
+  // retry fails the run (failOnFlakyTests) and gets an issue. Quarantined tests are skipped in CI.
+  retries: process.env.CI ? 2 : 0,
+  // A run where a test passed only after a retry fails: the retry keeps the
+  // trace, it must not hide an intermittent real failure.
+  failOnFlakyTests: Boolean(process.env.CI),
+  // Only the full tag form skips a test (check-browser-tests.mjs enforces it).
+  grepInvert: process.env.CI
+    ? /(?<=^|\s)@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}(?=\s|$)/u
+    : undefined,
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
   use: {
     baseURL: ORIGIN,
     // The privacy prompt (#2703) has its own tests: start with the choice made.
     storageState: { cookies: [], origins: [declinedConsent(ORIGIN)] },
-    trace: process.env.CI ? "retain-on-failure" : "off",
+    trace: process.env.CI ? "on-first-retry" : "off",
   },
   webServer: {
     command: production ? "pnpm start" : "pnpm dev",
@@ -32,10 +43,11 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },
-  // The signed-in journeys share state and accounts, so one worker runs them in turn.
+  // The signed-in journeys use several accounts, share state and withdraw earlier
+  // attempts' warnings, so one worker runs them in turn.
   workers: 1,
   projects: [
-    // Signs the signed-in journeys' accounts (HR and eRegister) in through the API once (tests/kit).
+    // Signs the signed-in journeys' accounts (HR, eRegister and CAP) in through the API once (tests/kit).
     { name: "setup", testMatch: /.*\.setup\.ts/u },
     {
       name: "chromium",

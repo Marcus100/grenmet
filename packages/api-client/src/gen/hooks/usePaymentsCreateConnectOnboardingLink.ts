@@ -14,6 +14,7 @@ import { paymentsCreateConnectOnboardingLink } from "../clients/paymentsCreateCo
 import type {
   PaymentsCreateConnectOnboardingLinkOptions,
   PaymentsCreateConnectOnboardingLinkStatus200,
+  PaymentsCreateConnectOnboardingLinkStatus400,
   PaymentsCreateConnectOnboardingLinkStatus401,
   PaymentsCreateConnectOnboardingLinkStatus403,
   PaymentsCreateConnectOnboardingLinkStatus422,
@@ -36,6 +37,7 @@ export function paymentsCreateConnectOnboardingLinkMutationOptions<
   return mutationOptions<
     PaymentsCreateConnectOnboardingLinkStatus200,
     ResponseErrorConfig<
+      | PaymentsCreateConnectOnboardingLinkStatus400
       | PaymentsCreateConnectOnboardingLinkStatus401
       | PaymentsCreateConnectOnboardingLinkStatus403
       | PaymentsCreateConnectOnboardingLinkStatus422
@@ -67,6 +69,7 @@ export function usePaymentsCreateConnectOnboardingLink<TContext>(
     mutation?: UseMutationOptions<
       PaymentsCreateConnectOnboardingLinkStatus200,
       ResponseErrorConfig<
+        | PaymentsCreateConnectOnboardingLinkStatus400
         | PaymentsCreateConnectOnboardingLinkStatus401
         | PaymentsCreateConnectOnboardingLinkStatus403
         | PaymentsCreateConnectOnboardingLinkStatus422
@@ -93,6 +96,7 @@ export function usePaymentsCreateConnectOnboardingLink<TContext>(
   ) as UseMutationOptions<
     PaymentsCreateConnectOnboardingLinkStatus200,
     ResponseErrorConfig<
+      | PaymentsCreateConnectOnboardingLinkStatus400
       | PaymentsCreateConnectOnboardingLinkStatus401
       | PaymentsCreateConnectOnboardingLinkStatus403
       | PaymentsCreateConnectOnboardingLinkStatus422
@@ -107,6 +111,7 @@ export function usePaymentsCreateConnectOnboardingLink<TContext>(
   return useMutation<
     PaymentsCreateConnectOnboardingLinkStatus200,
     ResponseErrorConfig<
+      | PaymentsCreateConnectOnboardingLinkStatus400
       | PaymentsCreateConnectOnboardingLinkStatus401
       | PaymentsCreateConnectOnboardingLinkStatus403
       | PaymentsCreateConnectOnboardingLinkStatus422
@@ -126,6 +131,7 @@ export function usePaymentsCreateConnectOnboardingLink<TContext>(
   ) as UseMutationResult<
     PaymentsCreateConnectOnboardingLinkStatus200,
     ResponseErrorConfig<
+      | PaymentsCreateConnectOnboardingLinkStatus400
       | PaymentsCreateConnectOnboardingLinkStatus401
       | PaymentsCreateConnectOnboardingLinkStatus403
       | PaymentsCreateConnectOnboardingLinkStatus422

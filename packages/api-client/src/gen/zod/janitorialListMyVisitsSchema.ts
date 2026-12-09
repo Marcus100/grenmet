@@ -11,6 +11,10 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const janitorialListMyVisitsStatus200Schema =
   z.array(cleanerVisitSchema);
 
+export const janitorialListMyVisitsStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialListMyVisitsStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +32,7 @@ export const janitorialListMyVisitsResponseSchema =
   janitorialListMyVisitsStatus200Schema;
 
 export const janitorialListMyVisitsErrorSchema = z.union([
+  janitorialListMyVisitsStatus401Schema,
   janitorialListMyVisitsStatus403Schema,
   janitorialListMyVisitsStatus422Schema,
   janitorialListMyVisitsStatus503Schema,

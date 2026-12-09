@@ -15,6 +15,7 @@ import type {
   HrCreateHrEmploymentOptions,
   HrCreateHrEmploymentStatus201,
   HrCreateHrEmploymentStatus400,
+  HrCreateHrEmploymentStatus401,
   HrCreateHrEmploymentStatus403,
   HrCreateHrEmploymentStatus404,
   HrCreateHrEmploymentStatus422,
@@ -33,6 +34,7 @@ export function hrCreateHrEmploymentMutationOptions<TContext = unknown>(
     HrCreateHrEmploymentStatus201,
     ResponseErrorConfig<
       | HrCreateHrEmploymentStatus400
+      | HrCreateHrEmploymentStatus401
       | HrCreateHrEmploymentStatus403
       | HrCreateHrEmploymentStatus404
       | HrCreateHrEmploymentStatus422
@@ -63,6 +65,7 @@ export function useHrCreateHrEmployment<TContext>(
       HrCreateHrEmploymentStatus201,
       ResponseErrorConfig<
         | HrCreateHrEmploymentStatus400
+        | HrCreateHrEmploymentStatus401
         | HrCreateHrEmploymentStatus403
         | HrCreateHrEmploymentStatus404
         | HrCreateHrEmploymentStatus422
@@ -86,6 +89,7 @@ export function useHrCreateHrEmployment<TContext>(
     HrCreateHrEmploymentStatus201,
     ResponseErrorConfig<
       | HrCreateHrEmploymentStatus400
+      | HrCreateHrEmploymentStatus401
       | HrCreateHrEmploymentStatus403
       | HrCreateHrEmploymentStatus404
       | HrCreateHrEmploymentStatus422
@@ -98,6 +102,7 @@ export function useHrCreateHrEmployment<TContext>(
     HrCreateHrEmploymentStatus201,
     ResponseErrorConfig<
       | HrCreateHrEmploymentStatus400
+      | HrCreateHrEmploymentStatus401
       | HrCreateHrEmploymentStatus403
       | HrCreateHrEmploymentStatus404
       | HrCreateHrEmploymentStatus422
@@ -115,6 +120,7 @@ export function useHrCreateHrEmployment<TContext>(
     HrCreateHrEmploymentStatus201,
     ResponseErrorConfig<
       | HrCreateHrEmploymentStatus400
+      | HrCreateHrEmploymentStatus401
       | HrCreateHrEmploymentStatus403
       | HrCreateHrEmploymentStatus404
       | HrCreateHrEmploymentStatus422

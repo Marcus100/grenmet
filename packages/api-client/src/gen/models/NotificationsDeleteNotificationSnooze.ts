@@ -25,6 +25,12 @@ export type NotificationsDeleteNotificationSnoozeStatus204 = unknown;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type NotificationsDeleteNotificationSnoozeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type NotificationsDeleteNotificationSnoozeStatus403 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type NotificationsDeleteNotificationSnoozeOptions = {
 
 export type NotificationsDeleteNotificationSnoozeResponses = {
   "204": NotificationsDeleteNotificationSnoozeStatus204;
+  "401": NotificationsDeleteNotificationSnoozeStatus401;
   "403": NotificationsDeleteNotificationSnoozeStatus403;
   "404": NotificationsDeleteNotificationSnoozeStatus404;
   "422": NotificationsDeleteNotificationSnoozeStatus422;

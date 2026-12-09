@@ -17,6 +17,12 @@ export type TransportDeleteTimetableTripStatus204 = unknown;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type TransportDeleteTimetableTripStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type TransportDeleteTimetableTripStatus403 = ApiError;
 
 /**
@@ -52,6 +58,7 @@ export type TransportDeleteTimetableTripOptions = {
 
 export type TransportDeleteTimetableTripResponses = {
   "204": TransportDeleteTimetableTripStatus204;
+  "401": TransportDeleteTimetableTripStatus401;
   "403": TransportDeleteTimetableTripStatus403;
   "404": TransportDeleteTimetableTripStatus404;
   "409": TransportDeleteTimetableTripStatus409;

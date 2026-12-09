@@ -39,6 +39,12 @@ export type PaymentsListDisputesStatus200 = DisputeListPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type PaymentsListDisputesStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type PaymentsListDisputesStatus401 = ApiError;
 
 /**
@@ -62,6 +68,7 @@ export type PaymentsListDisputesOptions = {
 
 export type PaymentsListDisputesResponses = {
   "200": PaymentsListDisputesStatus200;
+  "400": PaymentsListDisputesStatus400;
   "401": PaymentsListDisputesStatus401;
   "403": PaymentsListDisputesStatus403;
   "422": PaymentsListDisputesStatus422;

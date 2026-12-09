@@ -11,6 +11,10 @@ export const hrDeleteDepartmentRuleSetPathDepartmentIdSchema = z.string();
 
 export const hrDeleteDepartmentRuleSetStatus204Schema = z.unknown();
 
+export const hrDeleteDepartmentRuleSetStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrDeleteDepartmentRuleSetStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -24,6 +28,7 @@ export const hrDeleteDepartmentRuleSetResponseSchema =
   hrDeleteDepartmentRuleSetStatus204Schema;
 
 export const hrDeleteDepartmentRuleSetErrorSchema = z.union([
+  hrDeleteDepartmentRuleSetStatus401Schema,
   hrDeleteDepartmentRuleSetStatus403Schema,
   hrDeleteDepartmentRuleSetStatus422Schema,
 ]);

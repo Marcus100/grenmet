@@ -14,6 +14,7 @@ import { hrSetClockSiteActive } from "../clients/hrSetClockSiteActive.js";
 import type {
   HrSetClockSiteActiveOptions,
   HrSetClockSiteActiveStatus200,
+  HrSetClockSiteActiveStatus401,
   HrSetClockSiteActiveStatus403,
   HrSetClockSiteActiveStatus404,
   HrSetClockSiteActiveStatus422,
@@ -31,6 +32,7 @@ export function hrSetClockSiteActiveMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrSetClockSiteActiveStatus200,
     ResponseErrorConfig<
+      | HrSetClockSiteActiveStatus401
       | HrSetClockSiteActiveStatus403
       | HrSetClockSiteActiveStatus404
       | HrSetClockSiteActiveStatus422
@@ -60,6 +62,7 @@ export function useHrSetClockSiteActive<TContext>(
     mutation?: UseMutationOptions<
       HrSetClockSiteActiveStatus200,
       ResponseErrorConfig<
+        | HrSetClockSiteActiveStatus401
         | HrSetClockSiteActiveStatus403
         | HrSetClockSiteActiveStatus404
         | HrSetClockSiteActiveStatus422
@@ -82,6 +85,7 @@ export function useHrSetClockSiteActive<TContext>(
   ) as UseMutationOptions<
     HrSetClockSiteActiveStatus200,
     ResponseErrorConfig<
+      | HrSetClockSiteActiveStatus401
       | HrSetClockSiteActiveStatus403
       | HrSetClockSiteActiveStatus404
       | HrSetClockSiteActiveStatus422
@@ -93,6 +97,7 @@ export function useHrSetClockSiteActive<TContext>(
   return useMutation<
     HrSetClockSiteActiveStatus200,
     ResponseErrorConfig<
+      | HrSetClockSiteActiveStatus401
       | HrSetClockSiteActiveStatus403
       | HrSetClockSiteActiveStatus404
       | HrSetClockSiteActiveStatus422
@@ -109,6 +114,7 @@ export function useHrSetClockSiteActive<TContext>(
   ) as UseMutationResult<
     HrSetClockSiteActiveStatus200,
     ResponseErrorConfig<
+      | HrSetClockSiteActiveStatus401
       | HrSetClockSiteActiveStatus403
       | HrSetClockSiteActiveStatus404
       | HrSetClockSiteActiveStatus422

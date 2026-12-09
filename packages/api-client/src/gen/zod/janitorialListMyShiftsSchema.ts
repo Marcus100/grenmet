@@ -18,6 +18,10 @@ export const janitorialListMyShiftsQueryToSchema = z
 export const janitorialListMyShiftsStatus200Schema =
   z.array(cleanerShiftSchema);
 
+export const janitorialListMyShiftsStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialListMyShiftsStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const janitorialListMyShiftsResponseSchema =
   janitorialListMyShiftsStatus200Schema;
 
 export const janitorialListMyShiftsErrorSchema = z.union([
+  janitorialListMyShiftsStatus401Schema,
   janitorialListMyShiftsStatus403Schema,
   janitorialListMyShiftsStatus422Schema,
   janitorialListMyShiftsStatus503Schema,

@@ -15,6 +15,10 @@ export const hrListShiftCatalogQueryIncludeInactiveSchema = z
 
 export const hrListShiftCatalogStatus200Schema = shiftCatalogsPublicSchema;
 
+export const hrListShiftCatalogStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrListShiftCatalogStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +32,7 @@ export const hrListShiftCatalogResponseSchema =
   hrListShiftCatalogStatus200Schema;
 
 export const hrListShiftCatalogErrorSchema = z.union([
+  hrListShiftCatalogStatus401Schema,
   hrListShiftCatalogStatus403Schema,
   hrListShiftCatalogStatus422Schema,
 ]);

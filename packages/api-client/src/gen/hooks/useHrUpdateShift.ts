@@ -14,6 +14,7 @@ import { hrUpdateShift } from "../clients/hrUpdateShift.js";
 import type {
   HrUpdateShiftOptions,
   HrUpdateShiftStatus200,
+  HrUpdateShiftStatus401,
   HrUpdateShiftStatus403,
   HrUpdateShiftStatus404,
   HrUpdateShiftStatus422,
@@ -31,7 +32,10 @@ export function hrUpdateShiftMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrUpdateShiftStatus200,
     ResponseErrorConfig<
-      HrUpdateShiftStatus403 | HrUpdateShiftStatus404 | HrUpdateShiftStatus422
+      | HrUpdateShiftStatus401
+      | HrUpdateShiftStatus403
+      | HrUpdateShiftStatus404
+      | HrUpdateShiftStatus422
     >,
     HrUpdateShiftOptions,
     TContext
@@ -58,7 +62,10 @@ export function useHrUpdateShift<TContext>(
     mutation?: UseMutationOptions<
       HrUpdateShiftStatus200,
       ResponseErrorConfig<
-        HrUpdateShiftStatus403 | HrUpdateShiftStatus404 | HrUpdateShiftStatus422
+        | HrUpdateShiftStatus401
+        | HrUpdateShiftStatus403
+        | HrUpdateShiftStatus404
+        | HrUpdateShiftStatus422
       >,
       HrUpdateShiftOptions,
       TContext
@@ -77,7 +84,10 @@ export function useHrUpdateShift<TContext>(
   ) as UseMutationOptions<
     HrUpdateShiftStatus200,
     ResponseErrorConfig<
-      HrUpdateShiftStatus403 | HrUpdateShiftStatus404 | HrUpdateShiftStatus422
+      | HrUpdateShiftStatus401
+      | HrUpdateShiftStatus403
+      | HrUpdateShiftStatus404
+      | HrUpdateShiftStatus422
     >,
     HrUpdateShiftOptions,
     TContext
@@ -86,7 +96,10 @@ export function useHrUpdateShift<TContext>(
   return useMutation<
     HrUpdateShiftStatus200,
     ResponseErrorConfig<
-      HrUpdateShiftStatus403 | HrUpdateShiftStatus404 | HrUpdateShiftStatus422
+      | HrUpdateShiftStatus401
+      | HrUpdateShiftStatus403
+      | HrUpdateShiftStatus404
+      | HrUpdateShiftStatus422
     >,
     HrUpdateShiftOptions,
     TContext
@@ -100,7 +113,10 @@ export function useHrUpdateShift<TContext>(
   ) as UseMutationResult<
     HrUpdateShiftStatus200,
     ResponseErrorConfig<
-      HrUpdateShiftStatus403 | HrUpdateShiftStatus404 | HrUpdateShiftStatus422
+      | HrUpdateShiftStatus401
+      | HrUpdateShiftStatus403
+      | HrUpdateShiftStatus404
+      | HrUpdateShiftStatus422
     >,
     HrUpdateShiftOptions,
     TContext

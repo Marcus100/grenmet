@@ -15,6 +15,7 @@ import type {
   AuthAddPasswordMeOptions,
   AuthAddPasswordMeStatus200,
   AuthAddPasswordMeStatus400,
+  AuthAddPasswordMeStatus401,
   AuthAddPasswordMeStatus403,
   AuthAddPasswordMeStatus422,
   AuthAddPasswordMeStatus429,
@@ -33,6 +34,7 @@ export function authAddPasswordMeMutationOptions<TContext = unknown>(
     AuthAddPasswordMeStatus200,
     ResponseErrorConfig<
       | AuthAddPasswordMeStatus400
+      | AuthAddPasswordMeStatus401
       | AuthAddPasswordMeStatus403
       | AuthAddPasswordMeStatus422
       | AuthAddPasswordMeStatus429
@@ -62,6 +64,7 @@ export function useAuthAddPasswordMe<TContext>(
       AuthAddPasswordMeStatus200,
       ResponseErrorConfig<
         | AuthAddPasswordMeStatus400
+        | AuthAddPasswordMeStatus401
         | AuthAddPasswordMeStatus403
         | AuthAddPasswordMeStatus422
         | AuthAddPasswordMeStatus429
@@ -85,6 +88,7 @@ export function useAuthAddPasswordMe<TContext>(
     AuthAddPasswordMeStatus200,
     ResponseErrorConfig<
       | AuthAddPasswordMeStatus400
+      | AuthAddPasswordMeStatus401
       | AuthAddPasswordMeStatus403
       | AuthAddPasswordMeStatus422
       | AuthAddPasswordMeStatus429
@@ -97,6 +101,7 @@ export function useAuthAddPasswordMe<TContext>(
     AuthAddPasswordMeStatus200,
     ResponseErrorConfig<
       | AuthAddPasswordMeStatus400
+      | AuthAddPasswordMeStatus401
       | AuthAddPasswordMeStatus403
       | AuthAddPasswordMeStatus422
       | AuthAddPasswordMeStatus429
@@ -114,6 +119,7 @@ export function useAuthAddPasswordMe<TContext>(
     AuthAddPasswordMeStatus200,
     ResponseErrorConfig<
       | AuthAddPasswordMeStatus400
+      | AuthAddPasswordMeStatus401
       | AuthAddPasswordMeStatus403
       | AuthAddPasswordMeStatus422
       | AuthAddPasswordMeStatus429

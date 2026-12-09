@@ -15,6 +15,7 @@ import { hrGetDocument } from "../clients/hrGetDocument.js";
 import type {
   HrGetDocumentOptions,
   HrGetDocumentStatus200,
+  HrGetDocumentStatus401,
   HrGetDocumentStatus403,
   HrGetDocumentStatus404,
   HrGetDocumentStatus422,
@@ -37,7 +38,10 @@ export function hrGetDocumentQueryOptions(
   return queryOptions<
     HrGetDocumentStatus200,
     ResponseErrorConfig<
-      HrGetDocumentStatus403 | HrGetDocumentStatus404 | HrGetDocumentStatus422
+      | HrGetDocumentStatus401
+      | HrGetDocumentStatus403
+      | HrGetDocumentStatus404
+      | HrGetDocumentStatus422
     >,
     HrGetDocumentStatus200,
     typeof queryKey
@@ -74,6 +78,7 @@ export function useHrGetDocument<
       QueryObserverOptions<
         HrGetDocumentStatus200,
         ResponseErrorConfig<
+          | HrGetDocumentStatus401
           | HrGetDocumentStatus403
           | HrGetDocumentStatus404
           | HrGetDocumentStatus422
@@ -104,7 +109,10 @@ export function useHrGetDocument<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrGetDocumentStatus403 | HrGetDocumentStatus404 | HrGetDocumentStatus422
+      | HrGetDocumentStatus401
+      | HrGetDocumentStatus403
+      | HrGetDocumentStatus404
+      | HrGetDocumentStatus422
     >
   > & { queryKey: TQueryKey };
 
