@@ -97,7 +97,7 @@ async def test_links_an_existing_account_and_approves_a_pending_one(
     async_client: AsyncClient, db_async: AsyncSession
 ) -> None:
     await _seed(db_async)
-    admin = await _admin(db_async, *ALL_KEYS)
+    admin = await make_user(db_async, superuser=True)
     pending = await make_user(db_async)
     pending.registration_pending = True
     pending.staff_access_requested_at = utc_now()
@@ -304,6 +304,35 @@ async def test_org_admin_cannot_claim_an_account_that_did_not_ask(
         == 0
     )
     assert await _emails(db_async, victim.email) == 0
+
+
+@pytest.mark.asyncio
+async def test_org_admin_cannot_claim_an_account_even_with_a_request(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    admin = await _admin(db_async, *ALL_KEYS)
+    asked = await make_user(db_async)
+    asked.registration_pending = True
+    asked.staff_access_requested_at = utc_now()
+    db_async.add(asked)
+    await db_async.commit()
+
+    response = await async_client.post(
+        URL, json=_body(asked.email), headers=_headers(admin)
+    )
+
+    assert response.status_code == 409
+    assert (
+        await db_async.scalar(
+            select(func.count())
+            .select_from(EmploymentRecord)
+            .where(EmploymentRecord.user_id == asked.id)
+        )
+        == 0
+    )
+    await db_async.refresh(asked)
+    assert asked.registration_pending is True
 
 
 @pytest.mark.asyncio

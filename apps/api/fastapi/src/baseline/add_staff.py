@@ -81,11 +81,10 @@ async def _find_or_create(
         )
     if (
         not actor.is_superuser
-        and user.staff_access_requested_at is None
         and await service.staff_organisation_id(session, user.id) is None
     ):
-        # Another organisation's administrator must not pull an ordinary
-        # Barrels account into their organisation by email.
+        # Placing an account that has no organisation stays superuser-only: the
+        # staff-access request names no organisation, so it cannot vouch for this one.
         raise AppException(
             "This person already has a Barrels account. Ask them to request "
             "staff access, then approve them here.",
