@@ -146,7 +146,8 @@ Where each floor is enforced:
   app in `coverageApps` (`scripts/ci/select-images.mjs`: `admin`, `auth`, `bookings`, `cap`, `events`, `gms`, `gmsdash`, `mbia`,
   `signal`), each running `pnpm -C <app> run test:coverage` and then
   `node scripts/guardrails/check-coverage.mjs --only web`. It runs beside the
-  TypeScript Tests job and is part of the `build` aggregate gate. Dev PRs and dev
+  TypeScript Tests job, which excludes these apps: `web-coverage` is their only
+  vitest run (#3267). It is part of the `build` aggregate gate. Dev PRs and dev
   pushes run only the apps whose files changed (shared packages and root files
   select all, as in image selection); promotion PRs and pushes run all of them. A
   skipped matrix leaves the gate green only when selection succeeded.
