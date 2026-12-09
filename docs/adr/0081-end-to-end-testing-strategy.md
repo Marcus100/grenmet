@@ -157,13 +157,27 @@ tag is no longer written once the move is made.
 
 Nothing changes before #3064 lands, and #3064 should be merged right after a
 production release so no staged tree loses its verification. The release runs
-`promote-images.mjs` from the tagged commit, so a `v*` tag cut on a commit that
-predates #3064 would still accept the old tag. After #3064 lands, a release tag
-must therefore be on a commit that contains the #3064 merge: the release
-workflow refuses a tag whose commit does not (a merge-base check before any
-image is promoted), so no release can reach an unpromoted tree through the old
-rule. Rollbacks and retries of an already-released tree go through the Deploy
-workflow and are unaffected.
+`pipeline-prod.yml` and `promote-images.mjs` from the tagged commit, so a `v*`
+tag cut on a commit that predates #3064 would run the old workflow, which still
+accepts the old tag. A check inside that workflow cannot close this, because the
+tag chooses which workflow runs. The control therefore sits where a tag cannot
+choose it:
+
+- At cutover the owner deletes or retires every `staging-verified-tree-*` tag
+  of a tree never released to production. This is an owner action: agents never
+  delete tags. Trees already released keep their tags and stay released.
+- A tag ruleset restricts who can create `v*` tags, so a release tag is cut only
+  by the owner or the release path.
+- As defence in depth for new commits, the release workflow also refuses a tag
+  whose commit does not contain the #3064 merge (a merge-base check before any
+  image is promoted). A tag on a pre-#3064 commit runs the old workflow and
+  never meets this check.
+
+Residual risk: until the owner has retired the old tags, and for anyone allowed
+to create `v*` tags, a release from a pre-#3064 commit can still promote a tree
+that has no journeys record. The ruleset narrows who can do this; it does not
+make it impossible. Rollbacks and retries of an already-released tree go
+through the Deploy workflow and are unaffected.
 
 ### The owner's manual escape
 
@@ -176,8 +190,8 @@ visible in the run history. This is the only override.
 
 ### How a red night shows
 
-`pipeline-prod.yml` refuses and names the missing `staging-verified-tree-<tree>`
-tag, so the release skill and the scrum master see exactly why. A red run does
+`pipeline-prod.yml` refuses and names the missing
+`staging-journeys-verified-tree-<tree>` tag, so the release skill and the scrum master see exactly why. A red run does
 not stop the next 09:00 or 17:00 staging cut; it only keeps that tree
 unverified, and a later green tree carries the fix (staging takes whole dev
 trees, so a later verified tree includes the earlier commits).
