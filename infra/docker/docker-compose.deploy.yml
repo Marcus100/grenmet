@@ -375,6 +375,20 @@ services:
       - "traefik.http.routers.grenmet-api-intake${ROUTER_SUFFIX}.middlewares=edge-api-intake${ROUTER_SUFFIX}"
       - "traefik.http.routers.grenmet-api-intake${ROUTER_SUFFIX}.tls.certresolver=letsencrypt"
       - "traefik.http.routers.grenmet-api-intake${ROUTER_SUFFIX}.service=grenmet-api${ROUTER_SUFFIX}"
+      # The Events scans export streams a CSV that can run for minutes. Any
+      # response through `edge-api` is held by its buffering middleware, so this
+      # router takes exactly that GET path with the same host, entrypoint, TLS and
+      # service but no buffering (#3045). The only middleware `edge-api` carries
+      # besides buffering is the staging noindex, kept here; the in-flight cap,
+      # secure headers and origin gate sit on the entrypoint and still apply. A GET
+      # has no body, so the request-body limit has nothing to cap; other methods on
+      # the path fall through to the main router. Explicit priority: it must win.
+      - "traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.rule=(Host(`api.${BASE_DOMAIN}`)${API_EXTRA_HOSTS_RULE:-}) && Method(`GET`) && PathRegexp(`^/api/v1/ticketing/org/events/[^/]+/scans/export$`)"
+      - "traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.priority=10000"
+      - "traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.entrypoints=websecure"
+      - "${STAGING_API_MIDDLEWARES:+traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.middlewares=}${STAGING_API_MIDDLEWARES:-gd.barrels.api-stream-gate=off}"
+      - "traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.grenmet-api-stream${ROUTER_SUFFIX}.service=grenmet-api${ROUTER_SUFFIX}"
       - "traefik.http.services.grenmet-api${ROUTER_SUFFIX}.loadbalancer.server.port=8000"
       # One slow probe takes the only server out of rotation (Traefik answers 503)
       # until the next probe. Defaults (5 s timeout, 30 s re-probe) turned a busy
