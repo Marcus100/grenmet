@@ -72,8 +72,15 @@ fi
 # no other SMTP host is accepted, so no mail leaves the runner.
 unset RESEND_API_KEY
 # The settings are not case-sensitive: a lowercase or mixed-case variable would
-# load a key too. Refuse without printing the value.
-if env | grep -iq '^resend_api_key=.'; then
+# load a key too. Refuse without printing the value. No pipeline: under
+# pipefail `env | grep -q` can fail open when env gets SIGPIPE.
+resend_key_set=0
+while IFS= read -r name; do
+  if [[ ${name,,} == resend_api_key && -n ${!name-} ]]; then
+    resend_key_set=1
+  fi
+done < <(compgen -e)
+if ((resend_key_set)); then
   echo "e2e-api.sh: a RESEND_API_KEY variable (in some letter case) is set in the environment, so the journeys could send real email. Unset it and run again." >&2
   exit 2
 fi
