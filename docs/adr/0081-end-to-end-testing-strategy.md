@@ -105,7 +105,7 @@ Today the `mark-verified` job in `pipeline-staging.yml` adds that tag right
 after the deploy, before the journeys run, so the tag means "deployed", not
 "tested".
 
-**Decision: the gate is the `staging-verified` tag.** It is applied only after
+**Decision: the gate is the `staging-journeys-verified-tree-<tree>` tag.** It is applied only after
 the smoke and journeys jobs pass on that SHA (a final job in
 `staging-smoke.yml` that needs both). Reasons:
 
@@ -154,6 +154,16 @@ and `promote-images.mjs` requires it from the day #3064 lands. Existing
 `staging-verified-tree-*` tags are then ignored: trees already released stay
 released, and any tree not yet promoted must pass the journeys first. The old
 tag is no longer written once the move is made.
+
+Nothing changes before #3064 lands, and #3064 should be merged right after a
+production release so no staged tree loses its verification. The release runs
+`promote-images.mjs` from the tagged commit, so a `v*` tag cut on a commit that
+predates #3064 would still accept the old tag. After #3064 lands, a release tag
+must therefore be on a commit that contains the #3064 merge: the release
+workflow refuses a tag whose commit does not (a merge-base check before any
+image is promoted), so no release can reach an unpromoted tree through the old
+rule. Rollbacks and retries of an already-released tree go through the Deploy
+workflow and are unaffected.
 
 ### The owner's manual escape
 
