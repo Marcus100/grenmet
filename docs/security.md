@@ -40,7 +40,7 @@ This guide records the current Barrels Grenada security posture and the rules th
 - Keep public endpoints documented in `docs/api/contracts.md`.
 - Add rate limiting to new password, login, token, webhook, or public write endpoints.
 - If a webhook has a signing secret available, rejecting unsigned payloads must be the default.
-- Fetch a URL a user, customer or organisation can influence only through `webhooks_out.ssrf.check_url` (or `cap.validation.ensure_public_host`) plus a pinned, no-redirect request (`utils.pinned_post`, `utils.pinned_fetch`; CAP calls the latter through `cap.safe_fetch`); list the module in `tests/test_outbound_http_inventory.py`.
+- Fetch a URL a user, customer or organisation can influence only through `webhooks_out.ssrf.check_url` (or `cap.validation.ensure_public_host`) plus a pinned, no-redirect request (`webhooks_out.pinned_post`, `webhooks_out.pinned_fetch`; CAP calls the latter through `cap.safe_fetch`); list the module in `tests/test_outbound_http_inventory.py`.
 
 ## Authorization Model
 

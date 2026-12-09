@@ -22,6 +22,7 @@
   "models_guidance": "high",
   "monitoring": "high",
   "notifications": "high",
+  "operations": "high",
   "opslog": "high",
   "organisations": "high",
   "payments": "high",

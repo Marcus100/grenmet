@@ -17,7 +17,7 @@ tooling. Start with `docs/technical-overview.md`.
 | Path | Covers |
 | --- | --- |
 | `apps/api/fastapi/AGENTS.md` | FastAPI conventions, testing, OpenAPI contract |
-| `apps/api/fastapi/src/<domain>/AGENTS.md` | Domain owners, invariants, tests (auth, hr, cap, wxproducts, wxwatch, audit, notifications, subscriptions, contact_forms, feedback, organisations, flights, models_guidance, storage, billing, worker, eregister, janitorial, transport, events, stores, baseline, environmental, almanac, push, rewards, rewards_social, bookings, webhooks_out, contacts, payments, feature_flags, content_distribution, ticketing (was printix, ADR-0076), commerce, staff) |
+| `apps/api/fastapi/src/<domain>/AGENTS.md` | Domain owners, invariants, tests (auth, hr, cap, wxproducts, wxwatch, audit, notifications, operations, subscriptions, contact_forms, feedback, organisations, flights, models_guidance, storage, billing, worker, eregister, janitorial, transport, events, stores, baseline, environmental, almanac, push, rewards, rewards_social, bookings, webhooks_out, contacts, payments, feature_flags, content_distribution, ticketing (was printix, ADR-0076), commerce, staff) |
 | `apps/api/fastapi/src/ticketing/AGENTS.md` | Ticketing: the Barrels Events Scanner (formerly printix; ADR-0076, #2851) |
 | `apps/web/<app>/AGENTS.md` | account, admin, auth, bookings, cap, cms, docs, elections, events, gaa-admin, gms, gmsdash, hr, mbia, signal |
 | `apps/web/barrels/AGENTS.md` | barrels.gd, becoming Grenada's app store (#2475) |
