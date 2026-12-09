@@ -1,4 +1,3 @@
-# ruff: noqa: ARG001  (pytest fixtures requested for their side effects)
 """The daily refund reconciliation job against Stripe's full refund list (#869).
 
 A ``charge.refunded`` webhook lists at most ten refunds (``has_more`` marks the

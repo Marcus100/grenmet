@@ -215,7 +215,7 @@ async def test_expired_confirm_token_says_expired_and_confirms_nothing(
     await _subscribe(async_client, address)
     row = await _row(db_async, address)
     assert row is not None
-    expired = service._make_token(  # noqa: SLF001 - building a stale token
+    expired = service._make_token(
         subscription_id=row.id, purpose=CONFIRM_PURPOSE, ttl=timedelta(seconds=-5)
     )
     resp = await async_client.get(
