@@ -222,6 +222,9 @@ the API image and the local source mount contain the same migration assets.
 | `SESSION_PRIVILEGED_ABSOLUTE_HOURS` | Absolute lifetime of a staff, admin or CMS session (default: `12`) |
 | `SESSION_PRIVILEGED_IDLE_MINUTES` | Idle timeout of a staff, admin or CMS session (default: `30`) |
 | `SESSION_REUSE_GRACE_SECONDS` | A rotated session secret replayed within this many seconds is treated as a retry (two tabs, a lost response) and gets a plain 401; a later replay ends the whole session chain (default: `30`, #2193) |
+| `PASSKEY_RP_ID` | Passkey relying party ID: the registrable domain the auth site runs on (`barrels.gd`; `localhost` locally). Empty (default) turns passkeys off. A passkey only works for this domain (#3092) |
+| `PASSKEY_ORIGIN` | The one origin allowed to register and use passkeys: the auth site, such as `https://auth.barrels.gd`. Matched exactly, never widened. Empty (default) turns passkeys off |
+| `PASSKEY_RP_NAME` | Relying party name shown by the browser or device when it asks for a passkey (default `Barrels`) |
 | `BROWSER_SESSION_COOKIE_NAME` | GAA Admin's session cookie, read by the cookie-authenticated routes (default `admin_session`); must match gaa-admin's `ADMIN_SESSION_COOKIE_NAME` |
 | `GAA_ADMIN_APP_URL` / `CMS_APP_URL` | Public URLs of the staff apps for single sign-on callbacks (ADR-0017). Defaults `http://localhost:3001` / `http://localhost:3006` |
 | `CAP_APP_URL` / `CAP_SSO_CLIENT_SECRET` | CAP warning desk (`apps/web/cap`, pages under `/desk`, registry key `cap`, staff scope: ordinary staff tokens, so `/api/v1/cap/*` permissions apply). Default URL `http://localhost:3010`. Empty secret (the default) keeps the desk's sign-in off; the public alert pages are unaffected. Deployment sets the URL to `https://cap.${BASE_DOMAIN}` and passes the GitHub environment secret `CAP_SSO_CLIENT_SECRET` |
