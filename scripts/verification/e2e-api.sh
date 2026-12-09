@@ -52,6 +52,12 @@ fi
 # placeholder key some web apps need at build time must not reach the API) and
 # no other SMTP host is accepted, so no mail leaves the runner.
 unset RESEND_API_KEY
+# The settings are not case-sensitive: a lowercase or mixed-case variable would
+# load a key too. Refuse without printing the value.
+if env | grep -iq '^resend_api_key=.'; then
+  echo "e2e-api.sh: a RESEND_API_KEY variable (in some letter case) is set in the environment, so the journeys could send real email. Unset it and run again." >&2
+  exit 2
+fi
 case "$SMTP_HOST" in
   127.0.0.1 | localhost | ::1) ;;
   *)
@@ -64,9 +70,9 @@ cd "$(dirname "$0")/../../apps/api/fastapi"
 
 # The API also reads RESEND_API_KEY from .env.local (src/email_config.py), and an
 # empty value is ignored there, so unsetting it above is not enough: with a key
-# in that file the journeys would send real email through Resend. Refuse instead.
+# in that file the journeys would send real email through Resend (any letter case). Refuse instead.
 # Only the key name is searched; the value is never printed.
-if [[ -f .env.local ]] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?RESEND_API_KEY[[:space:]]*=[[:space:]]*[\"']?[^[:space:]\"'#]" .env.local; then
+if [[ -f .env.local ]] && grep -Eiq "^[[:space:]]*(export[[:space:]]+)?RESEND_API_KEY[[:space:]]*=[[:space:]]*[\"']?[^[:space:]\"'#]" .env.local; then
   echo "e2e-api.sh: apps/api/fastapi/.env.local sets RESEND_API_KEY, so the journeys would send real email. Move that file aside (or remove the line) and run again with a clean env file." >&2
   exit 2
 fi
