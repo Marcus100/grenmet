@@ -117,12 +117,11 @@ Isolated parallel work         -> subagent
 ├── docs/playbooks/      # end-to-end recipes linked from AGENTS.md
 ├── .agents/
 │   ├── skills/          # symlink -> ../.claude/skills (canonical)
-│   ├── rules/           # project.md (pointer) + ultracite.mdc (TS style)
-│   └── commands/
+│   └── rules/           # project.md (pointer) + ultracite.mdc (TS style)
 ├── .claude/
 │   ├── skills/          # canonical playbooks — edit here
+│   ├── agents/          # role briefs (planner, architect, builder, reviewers)
 │   ├── hooks/           # shared .mjs scripts, invoked by both tools
-│   ├── commands/
 │   └── settings.json    # Claude Code hooks + permissions
 └── .codex/
     └── config.toml      # project_doc_max_bytes + Codex hooks (same scripts)

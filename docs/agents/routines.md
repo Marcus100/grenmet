@@ -143,7 +143,7 @@ without one, and never takes a human-only area.
 | Label | Work | Runner | Notes |
 | --- | --- | --- | --- |
 | `area:web` | JavaScript/TypeScript in `apps/web` and `packages/*` | Claude Haiku (cheap tier) | Owner preference. Run `pnpm e2e` for gms or gaa-admin changes |
-| `area:api` | Python in `apps/api/fastapi` | Codex Luna (cheap tier) | Owner preference on record. Claude builds and Codex reviews, so the Claude routine takes `area:api` until the owner assigns Codex a build task |
+| `area:api` | Python in `apps/api/fastapi` | Claude Sonnet | Owner decision, 9 Dec 2026: Claude builds, Codex only reviews |
 | `area:docs` | Docs, journal, tests only | either, cheapest first | Lowest risk |
 | `area:ci` | `.github/workflows`, release and verification scripts | Claude via existing subscription (owner preference, unmeasured) | Independent code and security review required |
 | `area:infra` | Dockerfiles, compose, deploy and host config | **human only** | Touches staging and production |

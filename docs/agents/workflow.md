@@ -201,7 +201,9 @@ pinned to the PR head.
 - **Cross-family reviewer** (Codex for a Claude-authored PR, Claude for a
   Codex-authored one): advisory since 3 Dec 2026, never blocks (the Codex GitHub
   app is not connected, #1991). Run `node scripts/agents/codex-pr-review.mjs
-  <num>`; its header documents the sandbox, model, effort and exit codes. Exit 0
+  <num> --model gpt-6-luna` (owner, 9 Dec 2026: Luna at high effort, only
+  `risk:high` and agent-rules PRs, one at a time; the script default is still
+  `gpt-6-sol`); its header documents the sandbox, model, effort and exit codes. Exit 0
   is evidence, not a gate. Scan its output for secrets and never paste it raw
   into this public repo. A directory kept with `--keep` holds the copied Codex
   login (`codex-home/auth.json`): delete it when done; redaction catches exact

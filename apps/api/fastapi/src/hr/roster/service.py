@@ -98,6 +98,32 @@ async def require_roster_manage_scope(
     )
 
 
+async def can_manage_roster_drafts(
+    session: AsyncSession, actor: User, department_id: str
+) -> bool:
+    """Drafts are visible only where ``roster.manage`` covers the department (#3278)."""
+    if not has_permission(current_user=actor, permission_key="roster.manage"):
+        return False
+    try:
+        await require_roster_manage_scope(session, actor, department_id)
+    except AppException:
+        return False
+    return True
+
+
+async def require_draft_visible(
+    session: AsyncSession, actor: User, period: RosterPeriod
+) -> None:
+    """Refuse a draft period (its revisions, assignments, rule check) to a viewer
+    whose ``roster.manage`` does not cover the department (#3278)."""
+    if period.status == RosterPeriodStatus.DRAFT and not await can_manage_roster_drafts(
+        session, actor, period.department_id
+    ):
+        raise HRPermissionDeniedError(
+            "Draft roster periods need roster management in this department"
+        )
+
+
 async def require_global_roster_manage(session: AsyncSession, actor: User) -> None:
     """Shared catalogues require live global or preserved legacy authority."""
     require_permission(current_user=actor, permission_key="roster.manage")
@@ -390,6 +416,7 @@ async def list_roster_revisions(
     require_permission(current_user=current_user, permission_key="roster.view")
     period = await get_roster_period_or_404(session=session, period_id=period_id)
     await require_roster_read_scope(session, current_user, period.department_id)
+    await require_draft_visible(session, current_user, period)
     result = await session.execute(
         select(RosterRevision)
         .where(RosterRevision.roster_period_id == period_id)
@@ -634,6 +661,8 @@ async def list_roster_periods(
         .order_by(RosterPeriod.period_start.desc())
         .limit(100)
     )
+    if not await can_manage_roster_drafts(session, current_user, department_id):
+        statement = statement.where(RosterPeriod.status != RosterPeriodStatus.DRAFT)
     if period_status is not None:
         statement = statement.where(RosterPeriod.status == period_status)
     result = await session.execute(statement)
@@ -859,6 +888,7 @@ async def read_roster_period_details(
     require_permission(current_user=current_user, permission_key="roster.view")
     period = await get_roster_period_or_404(session=session, period_id=period_id)
     await require_roster_read_scope(session, current_user, period.department_id)
+    await require_draft_visible(session, current_user, period)
     result = await session.execute(
         select(RosterAssignment)
         .where(RosterAssignment.roster_period_id == period_id)
@@ -960,14 +990,7 @@ async def read_roster_calendar(
         if department is None:
             raise DepartmentNotFoundError()
 
-    include_draft = has_permission(
-        current_user=current_user, permission_key="roster.manage"
-    )
-    if include_draft:
-        try:
-            await require_roster_manage_scope(session, current_user, department_id)
-        except AppException:
-            include_draft = False
+    include_draft = await can_manage_roster_drafts(session, current_user, department_id)
     if department_scope:
         await require_roster_read_scope(session, current_user, department_id)
     visible_statuses = list(ROSTER_VISIBLE_PERIOD_STATUSES)
