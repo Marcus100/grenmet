@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 import contract
 from contract import (
     CHECKS,
+    APP_SIGN_IN_PATH,
     CONTRACT,
     REFRESH_PATH,
     SIGN_IN_PATH,
@@ -36,6 +37,8 @@ STAGING = "https://api.staging.barrels.gd"
 EMAIL = "contract-member@example.test"
 PASSWORD = "contract-test-password-01"
 TOKEN = "contract-test-access-token-01"
+APP_TOKEN = "contract-test-events-token-01"
+EVENTS_LOGIN = APP_SIGN_IN_PATH.format(app="events")
 SECRET = "contract-test-session-secret-0000000000000001"
 MEMBER = {"CONTRACT_MEMBER_EMAIL": EMAIL, "CONTRACT_MEMBER_PASSWORD": PASSWORD}
 
@@ -103,7 +106,16 @@ def reply_for(operation, status, *, spec=SPEC, broken=False):
 class FakeApi:
     """Answers every GET in the contract with a valid example; can break one."""
 
-    def __init__(self, spec=SPEC, broken=(), down=False, password=PASSWORD):
+    def __init__(
+        self,
+        spec=SPEC,
+        broken=(),
+        down=False,
+        password=PASSWORD,
+        events_login_status=200,
+        organiser=False,
+    ):
+        self.events_login_status, self.organiser = events_login_status, organiser
         self.spec, self.broken, self.down, self.password = (
             spec,
             set(broken),
@@ -125,6 +137,18 @@ class FakeApi:
             body = json.loads(reply.body)
             body.update(access_token=TOKEN, session_token=SECRET)
             return Reply(200, "application/json", json.dumps(body).encode(), 40)
+        if method == "POST" and path == EVENTS_LOGIN:
+            operation = self.spec["paths"][APP_SIGN_IN_PATH]["post"]
+            fields = json.loads(data)
+            assert set(fields) == {"email", "password"}, fields
+            if fields["password"] != self.password or self.events_login_status != 200:
+                return reply_for(
+                    operation, self.events_login_status or 400, spec=self.spec
+                )
+            reply = reply_for(operation, 200, spec=self.spec)
+            body = json.loads(reply.body)
+            body.update(access_token=APP_TOKEN, session_token=SECRET)
+            return Reply(200, "application/json", json.dumps(body).encode(), 40)
         if method == "POST" and path == REFRESH_PATH:
             return Reply(
                 200, "application/json", json.dumps({"access_token": TOKEN}).encode(), 5
@@ -133,7 +157,16 @@ class FakeApi:
             return Reply(200, "application/json", b'{"message": "ok"}', 5)
         assert method == "GET", method
         operation = self.spec["paths"][path]["get"]
-        signed_in = headers.get("Authorization") == f"Bearer {TOKEN}"
+        bearer = headers.get("Authorization")
+        signed_in = bearer in {f"Bearer {TOKEN}", f"Bearer {APP_TOKEN}"}
+        app_route = path in CONFIG["sweep"]["appSessions"]["events"]["paths"]
+        if signed_in and app_route:
+            if bearer == f"Bearer {TOKEN}":
+                # ADR-0016: an account token is refused by an Events route.
+                return reply_for(operation, 401, spec=self.spec)
+            expect = CONFIG["sweep"]["appSessions"]["events"]["paths"][path][0]
+            if expect == 403 and not self.organiser:
+                return reply_for(operation, 403, spec=self.spec)
         if contract.uses_bearer(operation) and not signed_in:
             status = 401 if "401" in operation["responses"] else 403
             return reply_for(operation, status, spec=self.spec)
@@ -471,7 +504,7 @@ class ReviewedListTests(unittest.TestCase):
         self.assertEqual(
             sorted(r["path"] for r in roles["admin"]["results"]), sorted(scope)
         )
-        self.assertEqual(len(roles["member"]["results"]), report["planned"])
+        self.assertEqual(len(roles["member"]["results"]), report["planned"] + 1)
 
 
 HOSTILE_PATHS = (
@@ -606,7 +639,8 @@ class SweepTests(unittest.TestCase):
         report = self.run_sweep(api, MEMBER)
         self.assertEqual(sweep_failures(report), [])
         roles = {entry["role"]: entry for entry in report["roles"]}
-        self.assertEqual(len(roles["member"]["results"]), report["planned"])
+        # One more than planned: the account-token refusal check for Events.
+        self.assertEqual(len(roles["member"]["results"]), report["planned"] + 1)
         self.assertFalse(roles["staff"]["configured"])
         summary = render_sweep(report, environment="staging", contract_sha="a" * 40)
         self.assertIn("## Live API contract (staging): passed", summary)
@@ -678,6 +712,126 @@ class SweepTests(unittest.TestCase):
         self.assertIn("status 400, expected 200", failures[0][2])
         self.assertFalse(any(c[2].get("Authorization") for c in api.gets()))
 
+    def events_results(self, report, role="member"):
+        entry = next(e for e in report["roles"] if e["role"] == role)
+        found = {}
+        for r in entry["results"]:
+            if (
+                r["path"] in CONFIG["sweep"]["appSessions"]["events"]["paths"]
+                and not r.get("accountToken")
+            ):
+                found[r["path"]] = r
+        return found
+
+    def test_events_routes_are_checked_with_an_events_app_session(self):
+        api = FakeApi()
+        report = self.run_sweep(api, MEMBER)
+        self.assertEqual(sweep_failures(report), [])
+        paths = CONFIG["sweep"]["appSessions"]["events"]["paths"]
+        member = self.events_results(report)
+        self.assertEqual(set(member), set(paths))
+        for path, expect in paths.items():
+            self.assertEqual(member[path]["status"], expect[0], path)
+        # Each path is called with the app token, never the account token.
+        for _method, url, headers, _data in api.gets():
+            refusal = urlsplit(url).path == CONFIG["sweep"]["appSessions"]["events"][
+                "accountTokenRefused"
+            ]
+            if urlsplit(url).path in paths and headers.get("Authorization") and not (
+                refusal and headers["Authorization"] == f"Bearer {TOKEN}"
+            ):
+                self.assertEqual(headers["Authorization"], f"Bearer {APP_TOKEN}")
+        # Sign-in is read-only and sends only the email and password.
+        login = [c for c in api.calls if c[1].endswith(EVENTS_LOGIN)]
+        self.assertEqual(len(login), 1)
+        self.assertEqual(
+            json.loads(login[0][3]), {"email": EMAIL, "password": PASSWORD}
+        )
+        # Anonymous is judged as before and both sessions are revoked.
+        anonymous = self.events_results(report, "anonymous")
+        self.assertEqual(set(anonymous), set(paths))
+        logouts = [c for c in api.calls if c[1].endswith(SIGN_OUT_PATH)]
+        self.assertEqual(len(logouts), 2)
+
+    def test_a_member_who_became_an_organiser_fails_the_403_checks(self):
+        report = self.run_sweep(FakeApi(organiser=True), MEMBER)
+        failed = {name for role, name, _ in sweep_failures(report) if role == "member"}
+        forbidden = {
+            f"GET {p}"
+            for p, expect in CONFIG["sweep"]["appSessions"]["events"]["paths"].items()
+            if expect == [403]
+        }
+        self.assertEqual(failed, forbidden)
+
+    def test_a_failed_events_sign_in_is_named_and_skips_those_routes_only(self):
+        report = self.run_sweep(FakeApi(events_login_status=403), MEMBER)
+        failures = [f for f in sweep_failures(report) if f[0] == "member"]
+        self.assertEqual([f[1] for f in failures], [f"POST {EVENTS_LOGIN}"])
+        self.assertEqual(self.events_results(report), {})
+        self.assertNotIn(MEMBER["CONTRACT_MEMBER_PASSWORD"], repr(failures))
+
+    def test_a_role_not_listed_never_calls_events_routes_with_its_account_token(self):
+        paths = CONFIG["sweep"]["appSessions"]["events"]["paths"]
+        config = copy.deepcopy(CONFIG)
+        config["sweep"]["appSessions"]["events"]["roles"] = []
+        api = FakeApi()
+        report = run_sweep(SPEC, config, STAGING, api, MEMBER, sleep=lambda _: None)
+        self.assertEqual(sweep_failures(report), [])
+        self.assertEqual(self.events_results(report), {})
+        self.assertFalse(any(c[1].endswith(EVENTS_LOGIN) for c in api.calls))
+        for _method, url, headers, _data in api.gets():
+            if urlsplit(url).path in paths:
+                self.assertFalse(headers.get("Authorization"))
+
+    def test_a_crashing_app_sign_in_still_revokes_the_account_session(self):
+        api = FakeApi()
+        real = contract.sign_in
+
+        def crashing(spec, origin, creds, transport, app=""):
+            if app:
+                raise KeyError(app)
+            return real(spec, origin, creds, transport)
+
+        with patch.object(contract, "sign_in", crashing):
+            with self.assertRaises(KeyError):
+                self.run_sweep(api, MEMBER)
+        logouts = [c for c in api.calls if c[1].endswith(SIGN_OUT_PATH)]
+        self.assertEqual(len(logouts), 1)
+        self.assertEqual(json.loads(logouts[0][3]), {"session_token": SECRET})
+
+    def test_the_account_token_must_still_be_refused_by_events(self):
+        api = FakeApi()
+        report = self.run_sweep(api, MEMBER)
+        path = CONFIG["sweep"]["appSessions"]["events"]["accountTokenRefused"]
+        member = next(e for e in report["roles"] if e["role"] == "member")
+        refused = [r for r in member["results"] if r["path"] == path]
+        self.assertEqual([r["status"] for r in refused], [200, 401])
+        self.assertEqual([r["accountToken"] for r in refused], [False, True])
+        self.assertEqual(sweep_failures(report), [])
+        account_calls = [
+            c
+            for c in api.gets()
+            if urlsplit(c[1]).path == path
+            and c[2].get("Authorization") == f"Bearer {TOKEN}"
+        ]
+        self.assertEqual(len(account_calls), 1)
+
+    def test_events_accepting_an_account_token_fails_the_run(self):
+        class Open(FakeApi):
+            def __call__(self, method, url, headers, data=None):
+                if (
+                    method == "GET"
+                    and headers.get("Authorization") == f"Bearer {TOKEN}"
+                    and urlsplit(url).path.startswith("/api/v1/events/me/tickets")
+                ):
+                    operation = self.spec["paths"][urlsplit(url).path]["get"]
+                    return reply_for(operation, 200, spec=self.spec)
+                return super().__call__(method, url, headers, data)
+
+        failed = sweep_failures(self.run_sweep(Open(), MEMBER))
+        self.assertEqual(len(failed), 1)
+        self.assertIn("expected 401", failed[0][2][0])
+
     def test_an_unreachable_api_stops_after_three_requests(self):
         api = FakeApi(down=True)
         report = self.run_sweep(api, {})
@@ -742,6 +896,23 @@ class SubsetTests(unittest.TestCase):
             results, environment="production", targets=CONFIG["targets"]
         )
         self.assertIn("passed", summary)
+
+    def test_the_events_check_uses_an_events_app_session(self):
+        api = FakeApi()
+        results = run_subset(SPEC, CONFIG, STAGING, api, MEMBER, sleep=lambda _: None)
+        self.assertTrue(all(r["ok"] for r in results), results)
+        tickets = [c for c in api.gets() if c[1].endswith("/events/me/tickets")]
+        self.assertEqual(tickets[0][2]["Authorization"], f"Bearer {APP_TOKEN}")
+        self.assertEqual(
+            len([c for c in api.calls if c[1].endswith(SIGN_OUT_PATH)]), 2
+        )
+
+    def test_a_failed_events_sign_in_fails_only_the_events_check(self):
+        api = FakeApi(events_login_status=403)
+        results = run_subset(SPEC, CONFIG, STAGING, api, MEMBER, sleep=lambda _: None)
+        bad = {r["id"]: r for r in results if not r["ok"]}
+        self.assertEqual(set(bad), {"sign-in-events", "events"})
+        self.assertEqual(bad["events"]["problems"], ["not run"])
 
     def test_a_failed_sign_in_reports_the_rest_as_not_run(self):
         results = run_subset(

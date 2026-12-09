@@ -664,8 +664,8 @@ async def test_the_app_list_never_shows_a_plain_person_the_console_as_joined(
 async def test_a_console_holder_gets_no_other_app(
     async_client: Any, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The access key opens the console and no other app: Events still asks the
-    holder to Join, CMS and Printix refuse, and no session is created for them."""
+    """The access key opens the console and no other app: Events grants nothing
+    before the app redeems its code, CMS and Printix refuse, and no session is created for them."""
     for name in ("EVENTS_SSO_CLIENT_SECRET", "CMS_SSO_CLIENT_SECRET"):
         monkeypatch.setattr(auth_settings, name, SecretStr(CLIENT_SECRET))
     await flag_on(db_async)
@@ -673,7 +673,7 @@ async def test_a_console_holder_gets_no_other_app(
     secret = await account_session(db_async, holder)
     state = secrets.token_urlsafe(24)
     events = await start(async_client, secret, state, base="/api/v1/auth/apps/events")
-    assert events.status_code == 409  # "Join Barrels Events to continue"
+    assert events.status_code == 200  # no Join page; nothing granted until redeem
     cms = await start(async_client, secret, state, base="/api/v1/auth/apps/cms")
     assert cms.status_code == 403
     listed = await _list_apps(async_client, secret)

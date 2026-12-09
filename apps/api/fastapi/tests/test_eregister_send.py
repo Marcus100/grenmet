@@ -1889,6 +1889,7 @@ async def test_a_refused_hand_off_survives_the_rollback_that_expires_the_user(
     # Neither WIS2 nor recipients are configured here: a fault, not a refusal by
     # design, so the failed-send duty alert still counts both (#2789).
     assert [log.detail for log in logs] == [{"refused": True, "policy": False}] * 2
+    assert [log.refused_by_policy for log in logs] == [False, False]
 
 
 @pytest.mark.usefixtures("incoming")
@@ -1914,6 +1915,11 @@ async def test_a_hand_off_the_gate_refuses_is_marked_as_by_design(
     assert {log.target: log.detail.get("policy") for log in logs} == {
         "wis2": True,
         # No recipients here: still a fault duty hears about.
+        "email": False,
+    }
+    # The column the monitoring role reads says the same (#3030).
+    assert {log.target: log.refused_by_policy for log in logs} == {
+        "wis2": True,
         "email": False,
     }
 
