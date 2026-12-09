@@ -16,6 +16,9 @@ class NotificationConfig(BaseSettings):
     NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS: str = ""
     # Base URL of the staff portal; email links are this plus the in-app path.
     NOTIFICATIONS_WEB_BASE_URL: str = "http://localhost:3001"
+    # Organisation whose notification settings and role grants choose who hears
+    # GMS staff events (src/notifications/gms.py).
+    NOTIFICATIONS_GMS_ORGANISATION_ID: str = "gaa"
     NOTIFICATIONS_BATCH_SIZE: int = 50
     NOTIFICATIONS_MAX_ATTEMPTS: int = 5
 

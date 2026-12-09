@@ -20,16 +20,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.app_dependencies import user_for_app
 from src.auth.config import auth_settings
-from src.auth.utils import ACCESS_TOKEN_TYPE, ALGORITHM
+from src.auth.utils import (
+    ACCESS_TOKEN_TYPE,
+    ALGORITHM,
+    generate_password_reset_token,
+)
 from src.exceptions import AuthenticationError
 from src.organisations.dependencies import decode_bearer
 from tests.auth.test_token_session_revocation import _account, _me, _sign_in
 
 SRC = Path(__file__).resolve().parents[2] / "src"
 #: Modules allowed to verify a JWT signed with ``SECRET_KEY`` themselves: the
-#: access-token decoder, and the two issuers of other token types, which check
-#: their own claims.
-DECODERS = {"auth/utils.py", "email.py", "subscriptions/service.py"}
+#: access-token decoder, and the subscription-link issuer, which checks its own
+#: claims. (Nothing verifies the password-reset preview token.)
+DECODERS = {"auth/utils.py", "subscriptions/service.py"}
 
 
 def _claims(token: str) -> dict[str, object]:
@@ -167,3 +171,11 @@ def test_every_secret_key_token_names_its_type() -> None:
         if "jwt.encode(" in text and "SECRET_KEY" in text and '"typ"' not in text:
             missing.append(path.relative_to(SRC).as_posix())
     assert not missing, f"Add a typ claim to the tokens signed in: {missing}"
+
+
+def test_password_reset_preview_token_is_not_an_access_token() -> None:
+    """The recovery-email preview token names its own type and its email subject."""
+    claims = _claims(generate_password_reset_token("someone@example.com"))
+    assert claims["typ"] == "password-reset"
+    assert claims["sub"] == "someone@example.com"
+    assert claims["typ"] != ACCESS_TOKEN_TYPE

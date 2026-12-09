@@ -1,4 +1,4 @@
-"""The cross-domain record link registry (src/record_links.py)."""
+"""The cross-domain record link registry (src/organisations/record_links.py)."""
 
 import random
 import string
@@ -6,7 +6,7 @@ import string
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import record_links
+from src.organisations import record_links
 from src.organisations.models import Membership
 
 

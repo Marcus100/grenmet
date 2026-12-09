@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.main import app
-from src.printix.export_slots import ScansExport
+from src.ticketing.export_slots import ScansExport
 
 SPEC = app.openapi()
 PATHS = list(SPEC["paths"])
@@ -432,7 +432,7 @@ def test_streaming_guard_sees_the_known_streaming_routes() -> None:
         "/api/v1/wxwatch/assets/{asset_id}",
         "/api/v1/wxwatch/images/{storage_path}",
         "/api/v1/wxwatch/public/images/{image_id}",
-        "/api/v1/printix/org/events/{event_id}/scans/export",
+        "/api/v1/ticketing/org/events/{event_id}/scans/export",
     } <= found
 
 

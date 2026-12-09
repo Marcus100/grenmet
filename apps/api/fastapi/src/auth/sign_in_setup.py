@@ -176,8 +176,8 @@ async def _privilege_ceiling(session: AsyncSession, actor: User, target: User) -
 
 async def _check_eligible(session: AsyncSession, actor: User, target: User) -> None:
     """Gates for issuing or confirming a link. Raises AppException on refusal."""
-    from src.hr.models import EmploymentRecord, live_employment_clause
     from src.organisations.models import Membership, MembershipRole, MembershipStatus
+    from src.staff.models import EmploymentRecord, live_employment_clause
     from src.utils.timezones import local_today
 
     if not actor.is_superuser:

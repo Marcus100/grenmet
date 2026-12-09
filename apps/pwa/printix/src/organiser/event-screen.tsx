@@ -1,6 +1,6 @@
 import type {
-  PrintixEventPublic,
-  PrintixOrganiserOrganisation,
+  TicketingEventPublic,
+  TicketingOrganiserOrganisation,
 } from "@barrelsgd/api-client";
 import { useCallback, useState } from "react";
 import { CountBar } from "@/components/count-bar";
@@ -29,9 +29,9 @@ function linkOf(problem: Problem | null): Link {
 }
 
 interface EventScreenProps {
-  readonly event: PrintixEventPublic;
+  readonly event: TicketingEventPublic;
   readonly onBack: () => void;
-  readonly organisation: PrintixOrganiserOrganisation;
+  readonly organisation: TicketingOrganiserOrganisation;
   readonly session: OrganiserSession;
 }
 

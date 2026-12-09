@@ -6,6 +6,7 @@
 // discarded.
 //
 //   node scripts/ci/check-environment-settings.mjs [--repo owner/name] [--json]
+//     [--require-token]  fail (exit 2) when GH_TOKEN is empty
 //
 // Exit codes:
 //   0  every environment matches the manifest
@@ -220,8 +221,14 @@ export function run(
       repo: { type: "string" },
       manifest: { type: "string" },
       json: { type: "boolean" },
+      "require-token": { type: "boolean" },
     },
   });
+  if (values["require-token"] && !env.GH_TOKEN?.trim()) {
+    throw new Error(
+      "GH_TOKEN is empty: set the repository secret ENVIRONMENT_SETTINGS_TOKEN (docs/operations/environment-settings.md). The drift check does not pass without it."
+    );
+  }
   const repository =
     values.repo ?? env.GITHUB_REPOSITORY ?? "Marcus100/grenmet";
   if (!REPOSITORY.test(repository)) {

@@ -22,10 +22,10 @@ from src.auth.config import auth_settings
 from src.auth.exceptions import LastSuperuserError
 from src.auth.models import RoleAssignmentScope, User
 from src.auth.schemas import UserUpdate
-from src.baseline.models import StaffCredential
 from src.config import settings
 from src.database import async_session_factory
 from src.hr.models import Grade
+from src.staff.models import StaffCredential
 from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,

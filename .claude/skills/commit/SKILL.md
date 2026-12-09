@@ -1,6 +1,6 @@
 ---
 name: commit
-description: "Reviews, validates and commits authorized changes, opens the task branch's PR into dev and merges it once CI is green and the review is clean, and sends the owner a phone alert. Use when a task is ready to land, when the user says commit, ship or push it, or when a routine reaches its commit gates."
+description: "Reviews, validates and commits authorized changes, opens the task branch's PR into dev, merges it once CI is green and the review is clean, then sends the owner a phone alert. Use when a task is ready to land, the user says commit, ship or push it, or a routine reaches its commit gates."
 allowed-tools: Bash(git *), Bash(pnpm *), Bash(gh *)
 ---
 
@@ -122,6 +122,13 @@ Claude Code fills these in; in Codex, run the commands.
    (`/release`).
    Main merges and production publication or deployment still require separate
    authorization.
+
+   Closing an issue by hand (not the `close-issues-on-dev` bot or a linked
+   merged PR): first check the evidence in this session, then write
+   `Evidence: <run url | sha | endpoint | screenshot>` in the closing comment.
+   A scheduled job counts as fixed only by a run with event `schedule`, not a
+   manual dispatch. `node scripts/agents/close-evidence.mjs` flags closes
+   without it (`--reopen` reopens them).
 
 6. Run the `file-friction` skill for anything you worked around during this task.
 

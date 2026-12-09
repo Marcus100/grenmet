@@ -25,7 +25,8 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, SessionTransaction
 
-from src import rls, rls_audit
+from src import rls
+from src.audit import rls_bypass
 from src.bookings import reminders
 from src.bookings.models import Booking, Customer
 from src.config import settings
@@ -520,7 +521,7 @@ async def test_flag_off_writes_no_audit_row_and_issues_no_extra_statement(
             await rls.set_tenant(session, "any")
             async with rls.bypass(session, rls.BypassReason.WORKER):
                 await session.execute(text("SELECT 1"))
-            await rls_audit.record_bypass(session, rls.BypassReason.WORKER, job="x")
+            await rls_bypass.record_bypass(session, rls.BypassReason.WORKER, job="x")
             await session.commit()
     finally:
         event.remove(async_engine.sync_engine, "before_cursor_execute", count)

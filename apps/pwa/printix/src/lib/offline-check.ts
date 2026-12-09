@@ -1,4 +1,4 @@
-import { printixScanOutcome } from "@barrelsgd/api-client";
+import { ticketingScanOutcome } from "@barrelsgd/api-client";
 import type { ListMeta, StoredTicket } from "@/lib/offline-store";
 import { REFUSED_OUTCOME } from "@/lib/offline-sync";
 import {
@@ -74,7 +74,7 @@ export function decideOffline(
       verdictFor(
         {
           kind: "checked",
-          result: { outcome: printixScanOutcome.event_closed },
+          result: { outcome: ticketingScanOutcome.event_closed },
         },
         source
       )
@@ -97,7 +97,7 @@ export function decideOffline(
         {
           kind: "checked",
           result: {
-            outcome: printixScanOutcome.void,
+            outcome: ticketingScanOutcome.void,
             printed_number: ticket.printedNumber,
           },
         },
@@ -113,7 +113,7 @@ export function decideOffline(
             {
               kind: "checked",
               result: {
-                outcome: printixScanOutcome.already_admitted,
+                outcome: ticketingScanOutcome.already_admitted,
                 printed_number: ticket.printedNumber,
                 admitted_at: ticket.admittedAt,
                 admitted_gate: ticket.admittedGate,
@@ -145,7 +145,7 @@ export function conflictText(conflict: {
 }): string {
   const ticket = `Ticket ${conflict.printedNumber}`;
   switch (conflict.outcome) {
-    case printixScanOutcome.already_admitted: {
+    case ticketingScanOutcome.already_admitted: {
       const time = conflict.admittedAt ? formatTime(conflict.admittedAt) : null;
       const gate = conflict.admittedGate?.trim();
       if (time && gate) {
@@ -155,11 +155,11 @@ export function conflictText(conflict: {
         ? `${ticket}: also admitted elsewhere at ${time}.`
         : `${ticket}: also admitted elsewhere.`;
     }
-    case printixScanOutcome.void:
+    case ticketingScanOutcome.void:
       return `${ticket}: the ticket is void.`;
-    case printixScanOutcome.event_closed:
+    case ticketingScanOutcome.event_closed:
       return `${ticket}: scanned after the event closed.`;
-    case printixScanOutcome.unknown:
+    case ticketingScanOutcome.unknown:
       return `${ticket}: not recognised by the server.`;
     case REFUSED_OUTCOME:
       return `${ticket}: the server would not take this admission.`;

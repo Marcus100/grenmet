@@ -47,9 +47,11 @@ import sentry_sdk
 from fastapi import Request, status
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import provider_health
 from src.config import settings
+from src.db_io import end_transaction
 from src.exceptions import AppException
 from src.rate_limit import visitor_ip
 
@@ -370,28 +372,43 @@ def _secret_for(policy: SitePolicy | None) -> str | None:
 
 
 async def check_turnstile(
-    request: Request, token: str | None, policy: SitePolicy | None = None
+    request: Request,
+    token: str | None,
+    policy: SitePolicy | None = None,
+    *,
+    session: AsyncSession | None = None,
 ) -> TurnstileOutcome:
     """Ask Cloudflare about the token and classify the outcome (see ``_siteverify``).
 
     PASSED when the check is off. A missing token is REJECTED without a network
     call. Raises ``VerificationUnavailableError`` when the check is on but has no
-    secret (fail closed)."""
+    secret (fail closed). ``session`` is the request's session when it has only read
+    so far: its transaction is ended before Cloudflare is asked, so no connection is
+    held while it answers (#2842). Leave it out inside a transaction the caller must
+    keep whole (``run_idempotent``)."""
     secret = _secret_for(policy)
     if secret is None:
         return TurnstileOutcome.PASSED
     if not token:
         return TurnstileOutcome.REJECTED
     hostnames = policy.hostnames if isinstance(policy, FixedPolicy) else None
+    if session is not None:
+        await end_transaction(session)
     return await _siteverify(token, visitor_ip(request), secret, hostnames)
 
 
 async def require_turnstile(
-    request: Request, token: str | None, policy: SitePolicy | None = None
+    request: Request,
+    token: str | None,
+    policy: SitePolicy | None = None,
+    *,
+    session: AsyncSession | None = None,
 ) -> None:
     """Raise unless the request passes Turnstile (no-op when disabled).
 
     ``policy`` is the public site's override; None or ``inherit`` uses the
-    global settings. An unreachable Cloudflare is refused like a rejected token."""
-    if await check_turnstile(request, token, policy) is not TurnstileOutcome.PASSED:
+    global settings. An unreachable Cloudflare is refused like a rejected token.
+    ``session``: as for ``check_turnstile``."""
+    outcome = await check_turnstile(request, token, policy, session=session)
+    if outcome is not TurnstileOutcome.PASSED:
         raise VerificationFailedError

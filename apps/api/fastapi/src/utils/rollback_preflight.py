@@ -24,6 +24,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, column, create_engine, select, table, text
 from sqlalchemy.engine import make_url
 
+from src import db_timeouts
 from src.config import settings
 from src.utils import schema_release
 
@@ -181,7 +182,9 @@ def main() -> int:
         url = make_url(raw_url)
         if url.get_backend_name() == "postgresql":
             url = url.set(drivername="postgresql+psycopg")
-        engine = create_engine(url)
+        engine = create_engine(
+            url, connect_args=db_timeouts.sync_connect_args("script")
+        )
         try:
             with engine.connect() as connection:
                 observed.append(observe(connection, history))

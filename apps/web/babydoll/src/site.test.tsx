@@ -90,12 +90,12 @@ describe("pages", () => {
     render(<ContactPage />);
     expect(
       screen.getByRole("link", {
-        name: "Message on WhatsApp +1 473 420 7747 (opens in a new tab)",
+        name: "Message on WhatsApp +1 473 538 2569 (opens in a new tab)",
       })
-    ).toHaveAttribute("href", "https://wa.me/14734207747");
+    ).toHaveAttribute("href", "https://wa.me/14735382569");
     expect(
-      screen.getByRole("link", { name: "Call +1 473 420 7747" })
-    ).toHaveAttribute("href", "tel:+14734207747");
+      screen.getByRole("link", { name: "Call +1 473 538 2569" })
+    ).toHaveAttribute("href", "tel:+14735382569");
     expect(
       screen.getByRole("link", { name: "Email us hello@babydollbeautybar.com" })
     ).toHaveAttribute("href", "mailto:hello@babydollbeautybar.com");
@@ -273,8 +273,8 @@ describe("training contact channels", () => {
   it("offers the four channels as compact links with exact hrefs", () => {
     render(<TrainingPage />);
     const links = [
-      ["WhatsApp +1 473 420 7747 (opens in a new tab)", WHATSAPP_URL],
-      ["Call +1 473 420 7747", PHONE.href],
+      ["WhatsApp +1 473 538 2569 (opens in a new tab)", WHATSAPP_URL],
+      ["Call +1 473 538 2569", PHONE.href],
       [`Instagram ${INSTAGRAM_HANDLE} (opens in a new tab)`, INSTAGRAM_DM_URL],
       [`Email ${EMAIL.address}`, EMAIL.href],
     ] as const;

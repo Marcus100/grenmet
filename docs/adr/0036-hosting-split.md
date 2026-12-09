@@ -4,6 +4,9 @@
 
 Accepted (owner decision, 2026-10-20). Amended 2026-10-27 (Cloudflare Pages)
 and by ADR-0061 (browser-only apps that sign in; see the last amendment).
+Amended 4 Dec 2026 by ADR-0073: Next.js front ends move to Cloudflare in
+phases, so rule 2 (apps that sign in run on the droplets) no longer holds for
+the phases ADR-0073 has delivered.
 
 ## Amendment (owner decision, 2026-10-27)
 

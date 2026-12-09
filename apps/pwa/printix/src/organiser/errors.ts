@@ -37,6 +37,7 @@ export type Problem =
   | { readonly kind: "conflict" }
   | { readonly kind: "too-large" }
   | { readonly kind: "download-stopped" }
+  | { readonly kind: "download-too-slow" }
   | { readonly kind: "export-too-large" }
   | { readonly kind: "typed-numbers-refused" }
   | { readonly kind: "email-code-wrong" }
@@ -240,6 +241,9 @@ export function problemOf(error: unknown): Problem {
   if (hasName(error, ["SessionEndedError"])) {
     return { kind: "session-ended" };
   }
+  if (hasName(error, ["DownloadTimeoutError"])) {
+    return { kind: "download-too-slow" };
+  }
   if (hasName(error, ["TimeoutError", "AbortError"])) {
     return { kind: "no-signal" };
   }
@@ -273,6 +277,8 @@ export function problemMessage(problem: Problem): string {
       return "That file is larger than 2 MB. Remove rows that are not needed and try again.";
     case "download-stopped":
       return "The download stopped early, so the file is not complete and was not saved. Try again.";
+    case "download-too-slow":
+      return "The scan list is taking too long. Try again on a faster connection.";
     case "export-too-large":
       return "This event has more scans than one download can hold. Ask Barrels for a full export.";
     case "typed-numbers-refused":

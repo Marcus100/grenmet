@@ -8,10 +8,10 @@ from src.auth import service as auth_service
 from src.auth.models import Role
 from src.auth.onboarding_schemas import ActivationConfirm
 from src.baseline import service
-from src.baseline.models import StaffCredential
 from src.baseline.schemas import StaffInput
 from src.exceptions import AppException
 from src.hr.models import Grade
+from src.staff.models import StaffCredential
 from tests.factories import make_department, make_user
 
 

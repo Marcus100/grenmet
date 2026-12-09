@@ -43,6 +43,11 @@ export function CancelSummary({ counts }: { counts: CancelCounts }) {
           released
         </li>
         <li>{plural(counts.ordersKept, "order", "orders")} kept the money</li>
+        <li>
+          {counts.ordersPending === 0
+            ? "No refunds waiting on the payment provider"
+            : `${plural(counts.ordersPending, "refund", "refunds")} still waiting on the payment provider`}
+        </li>
         <li className={counts.refundsFailed > 0 ? "text-destructive" : ""}>
           {plural(counts.refundsFailed, "refund", "refunds")} failed
           {counts.refundsFailed > 0

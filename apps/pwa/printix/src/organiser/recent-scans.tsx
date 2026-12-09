@@ -1,4 +1,4 @@
-import type { PrintixScanPage } from "@barrelsgd/api-client";
+import type { TicketingScanPage } from "@barrelsgd/api-client";
 import {
   count,
   entryWords,
@@ -8,7 +8,7 @@ import {
 } from "@/organiser/analytics-format";
 
 interface RecentScansProps {
-  readonly scans: PrintixScanPage;
+  readonly scans: TicketingScanPage;
 }
 
 /** The latest scans, newest first: when, where, which printed number, and what happened. */

@@ -36,7 +36,7 @@ def assignment_in_effect_clause() -> ColumnElement[bool]:
     """SQL predicate: the employment and account gate for a role assignment.
     Shared by ``active_assignments_of`` and the role-holder listing (#2335)."""
     from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
-    from src.hr.models import EmploymentRecord, live_employment_clause
+    from src.staff.models import EmploymentRecord, live_employment_clause
 
     # An employment record past its end date counts as ended, like a non-ACTIVE
     # status, so access stops on that date before the daily job runs (#797).
@@ -303,7 +303,7 @@ async def _assignment_allows_target(
         return False
 
     # Local import to avoid hard coupling auth package import graph.
-    from src.hr.models import EmploymentRecord
+    from src.staff.models import EmploymentRecord
 
     target_result = await session.execute(
         select(EmploymentRecord).where(EmploymentRecord.user_id == target_user_id)

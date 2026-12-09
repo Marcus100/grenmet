@@ -29,7 +29,7 @@ is allocated by category.
 | `3000–3019` | Legacy, frozen | Arrival-ordered. 3008 shop, 3016 hr, 3017 business, 3018 account, 3019 commit; **3011 was never used and is never assigned** |
 | `3020–3029` | Platform surfaces | 3020 developers, 3021 status |
 | `3030–3059` | Barrels products | 3030 salesbus POS, 3031 tickets, 3032 passport, 3033 pay, 3034 media, 3035-3041 sector products (education, automotive, delivery, bus, park, taxi, homegrown), 3042 health (ADR-0062), 3043 shopkeeper (ADR-0063) |
-| `3060–3089` | Client-dedicated apps | 3060 gaa corporate, 3061 janitor PWA, 3062 bus PWA, 3063 gms PWA, 3064 Printix scanner PWA (now a Barrels collaboration; kept here, ports are never renumbered) |
+| `3060–3089` | Client-dedicated apps | 3060 gaa corporate, 3061 Janitor PWA and 3062 Bus PWA (Barrels products since ADR-0079, numbers kept), 3063 gms PWA, 3064 Printix scanner PWA (now a Barrels collaboration; kept here, ports are never renumbered) |
 | `3090–3099` | Dev tools | 3090 UI gallery, 3091 email preview |
 | `4000–4099` | Retired (Hono API) | Never reuse |
 | `8000–8019` | Barrels Python services | 8000 FastAPI, 8010 ai-gateway |
@@ -68,7 +68,6 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3008 | `@barrelsgd/web-shop` (`shop.barrels.gd`) | Reserved; see `docs/exec-plans/barrelsgd-migration-plan.md` |
 | 3017 | `@barrelsgd/web-business` | Reserved |
 | 3020 | `@barrelsgd/web-developers` (`developers.barrels.gd`) | Reserved (platform) |
-| 3021 | `@barrelsgd/web-status` (`status.barrels.gd`) | Reserved (platform) |
 | 3030 | `@barrelsgd/pwa-salesbus` (Salesbus PWA, `apps/pwa/salesbus`) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3031 | `@barrelsgd/web-tickets` | Reserved (product) |
 | 3032 | `@barrelsgd/web-passport` | Reserved (product) |
@@ -77,15 +76,15 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3035 | `@barrelsgd/web-education` (`education.barrels.gd`) | Reserved (sector product, not built) |
 | 3036 | `@barrelsgd/web-automotive` (`automotive.barrels.gd`) | Reserved (sector product, not built) |
 | 3037 | `@barrelsgd/web-delivery` (`delivery.barrels.gd`) | Reserved (sector product, not built) |
-| 3038 | `@barrelsgd/web-bus` (`bus.barrels.gd`) | Reserved (sector product, not built) |
+| 3038 | `@barrelsgd/web-bus` (`bus.barrels.gd`) | Reserved (sector product, not built); ADR-0079 gives the host to the Bus PWA (3062) |
 | 3039 | `@barrelsgd/web-park` (`park.barrels.gd`) | Reserved (sector product, not built) |
 | 3040 | `@barrelsgd/web-taxi` (`taxi.barrels.gd`) | Reserved (sector product, not built) |
 | 3041 | `@barrelsgd/web-homegrown` (`homegrown.barrels.gd`) | Reserved (sector product, not built) |
 | 3042 | `@barrelsgd/web-health` (Barrels Health, ADR-0062) | Reserved (product, not built; the host and reserved-name move land with ADR-0062 build step 1) |
 | 3043 | `@barrelsgd/pwa-shopkeeper` (Shop Keeper PWA, `apps/pwa/shopkeeper`) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3060 | `@barrelsgd/web-gaa` (GAA corporate site) | Reserved (client) |
-| 3061 | `@barrelsgd/web-janitor` (janitor PWA) | Reserved (client) |
-| 3062 | `@barrelsgd/web-gaa-bus` (bus PWA) | Reserved (client) |
+| 3061 | `@barrelsgd/pwa-janitor` (Janitor PWA, `apps/pwa/janitor`, `janitor.barrels.gd/<org>`, ADR-0079) | Reserved (Barrels product) |
+| 3062 | `@barrelsgd/pwa-bus` (Bus PWA, `apps/pwa/bus`, `bus.barrels.gd/<org>`, ADR-0079) | Reserved (Barrels product) |
 | 3063 | `@barrelsgd/web-gms-pwa` (GMS PWA) | Reserved (client) |
 | 3064 | `@barrelsgd/pwa-printix` (Printix ticket scanner PWA, `apps/pwa/printix`) | Live at `scan.barrels.gd`. Filed as a client app; Printix is now a Barrels collaboration (ADR-0064), but the port stays because ports are never renumbered |
 | 3090 | `ui-gallery` (UI gallery, dev only) | Reserved (dev tool) |
@@ -146,7 +145,7 @@ entry there or its image build fails.
 | account (Barrels account) | `localhost:3018` | 3018 | `account.staging.barrels.gd` | `account.barrels.gd` | `/api/health` |
 | FastAPI | `localhost:8000` | 8000 | `api.staging.barrels.gd` | `api.barrels.gd` | `/api/v1/utils/health-check/` |
 | Adminer (password) | `localhost:8080` | 8080 | `adminer.staging.barrels.gd` | `adminer.barrels.gd` (reserved; the Adminer service runs under the staging profile only and is never deployed to production) | — |
-| Hosts with no app yet (Traefik's `unused-planned` router: temporary redirect to `https://barrels.gd/`, issue #1657) | — | built in (`noop@internal`) | `shop.staging.barrels.gd`, `bus.staging.barrels.gd`, `mail.staging.barrels.gd`, `status.staging.barrels.gd` | `shop.barrels.gd`, `bus.barrels.gd`, `mail.barrels.gd`, `status.barrels.gd` | — |
+| Hosts with no app yet (Traefik's `unused-planned` router: temporary redirect to `https://barrels.gd/`, issue #1657) | — | built in (`noop@internal`) | `shop.staging.barrels.gd`, `bus.staging.barrels.gd`, `mail.staging.barrels.gd` | `shop.barrels.gd`, `bus.barrels.gd`, `mail.barrels.gd` | — |
 | Traefik dashboard (password) | `localhost:8090` | built in (`api@internal`) | SSH tunnel to port 8080 on the droplet (loopback only) | SSH tunnel to port 8080 on the droplet (loopback only) | — |
 
 Internal only (no hostname): Postgres 5432 (also on the private IP, above),
@@ -208,12 +207,12 @@ the Status says so.
 | `education.barrels.gd` | Sector product (Education cluster) | 3035 | Reserved; building is gated on validated demand |
 | `automotive.barrels.gd` | Sector product (Automotive cluster) | 3036 | Reserved; building is gated on validated demand |
 | `delivery.barrels.gd` | Sector product (Mobility cluster) | 3037 | Reserved; building is gated on validated demand |
-| `bus.barrels.gd` | Sector product (Mobility cluster); the GAA bus PWA (3062) may take the host instead (#1656) | 3038 | Reserved; building is gated on validated demand; redirects to the homepage until built (#1657) |
+| `bus.barrels.gd` | Bus PWA (3062, `bus.barrels.gd/<org>`, ADR-0079); was the Mobility sector product (3038) | 3062 | Reserved; building is gated on validated demand; redirects to the homepage until built (#1657) |
 | `park.barrels.gd` | Sector product (Mobility cluster) | 3039 | Reserved; building is gated on validated demand |
 | `taxi.barrels.gd` | Sector product (Mobility cluster) | 3040 | Reserved; building is gated on validated demand |
 | `homegrown.barrels.gd` | Sector product (Commerce cluster) | 3041 | Reserved; building is gated on validated demand |
 | `developers.barrels.gd` | Developer portal | 3020 | Reserved; redirects to the homepage at the Cloudflare edge (302) |
-| `status.barrels.gd` | Status page | 3021 | Reserved; redirects to the homepage until built (#1657) |
+| `status.barrels.gd` | Status page | — | Live 8 Dec 2026, hosted by Better Stack (DNS-only CNAME, not on the droplet); `docs/operations/status-page.md` |
 | `mail.barrels.gd` | Reserved mail name, no app | — | Reserved; redirects to the homepage (#1657) |
 | `janitor.barrels.gd` | GAA janitor PWA (owner decision 22 Nov 2026, #1656) | 3061 | Planned, not built; redirects to the homepage at the Cloudflare edge (302) until it launches and joins the redirect rule's allowlist (#1657) |
 

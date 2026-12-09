@@ -7,8 +7,9 @@
  * Reporting-Endpoints header when a report URL exists). Apps in
  * `ENFORCED_APPS` also send an enforcing Content-Security-Policy.
  *
- * The apps are statically rendered, so per-request nonces are impossible and
- * the policy uses `'unsafe-inline'` for scripts (Next inlines flight data).
+ * Most apps are statically rendered, so per-request nonces are impossible and
+ * their policy uses `'unsafe-inline'` for scripts (Next inlines flight data).
+ * Apps in `NONCE_APPS` set a nonce policy per request in their proxy instead.
  * The Report-Only header never blocks anything; an enforcing header is sent
  * only for apps in `ENFORCED_APPS`, after their report window is clean.
  *
@@ -302,12 +303,34 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "auth",
 ]);
 
+/**
+ * Apps whose proxy sets the policy per request with a fresh nonce
+ * (`contentSecurityPolicyNonceHeaders`): `script-src` has `'nonce-<n>'` and
+ * `'strict-dynamic'` and no `'unsafe-inline'`. `contentSecurityPolicyHeaders`
+ * sends no CSP header for them, because a static header could not carry the
+ * nonce. Nonces make every page of the app dynamically rendered (#2348):
+ * admin from slice 2, account and auth from slice 3. An inline `<script>` the
+ * app renders itself (next-themes' theme script) must carry the nonce, read
+ * with `scriptNonceFromHeaders`.
+ */
+export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
+  "admin",
+  "account",
+  "auth",
+]);
+
 export interface CspOptions {
   app: CspApp;
   /** Raw `NEXT_PUBLIC_SENTRY_DSN`; optional. */
   dsn?: string;
   /** `NEXT_PUBLIC_SENTRY_ENVIRONMENT`; optional. */
   environment?: string;
+  /**
+   * Per-request nonce. When set, `script-src` is `'self' 'nonce-<n>'
+   * 'strict-dynamic'` plus the host list (which strict-dynamic browsers
+   * ignore) and has no `'unsafe-inline'`.
+   */
+  nonce?: string;
   /**
    * Default true. When false the policy has no `report-uri` or `report-to`.
    * Only the enforcing header uses it: the Report-Only header of the same
@@ -323,17 +346,26 @@ export function buildContentSecurityPolicy({
   dsn,
   environment,
   reporting = true,
+  nonce,
 }: CspOptions): string {
   const extra = APP_SOURCES[app];
   const sentry = sentryReporting(dsn, environment);
   const directives: Record<string, readonly string[]> = {
     "default-src": ["'self'"],
-    "script-src": [
-      "'self'",
-      "'unsafe-inline'",
-      CLOUDFLARE_INSIGHTS_SCRIPT,
-      ...extra.script,
-    ],
+    "script-src": nonce
+      ? [
+          "'self'",
+          `'nonce-${nonce}'`,
+          "'strict-dynamic'",
+          CLOUDFLARE_INSIGHTS_SCRIPT,
+          ...extra.script,
+        ]
+      : [
+          "'self'",
+          "'unsafe-inline'",
+          CLOUDFLARE_INSIGHTS_SCRIPT,
+          ...extra.script,
+        ],
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", ...extra.img],
     "font-src": ["'self'"],
@@ -378,16 +410,18 @@ export function contentSecurityPolicyHeaders(
     return [];
   }
   const headers: HeaderEntry[] = [];
-  if (ENFORCED_APPS.has(options.app)) {
+  if (ENFORCED_APPS.has(options.app) && !NONCE_APPS.has(options.app)) {
     headers.push({
       key: "Content-Security-Policy",
       value: buildContentSecurityPolicy({ ...options, reporting: false }),
     });
   }
-  headers.push({
-    key: "Content-Security-Policy-Report-Only",
-    value: buildContentSecurityPolicy(options),
-  });
+  if (!NONCE_APPS.has(options.app)) {
+    headers.push({
+      key: "Content-Security-Policy-Report-Only",
+      value: buildContentSecurityPolicy(options),
+    });
+  }
   const sentry = sentryReporting(options.dsn, options.environment);
   if (sentry) {
     headers.push({
@@ -396,4 +430,93 @@ export function contentSecurityPolicyHeaders(
     });
   }
   return headers;
+}
+
+/** A fresh nonce: 128 random bits, base64. Call once per request. */
+export function generateNonce(): string {
+  return btoa(
+    String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))
+  );
+}
+
+/**
+ * CSP headers for an app in `NONCE_APPS`, built in its proxy for one request.
+ * Set the enforcing value on the forwarded request headers too: Next reads the
+ * nonce from the request's `Content-Security-Policy` header and puts it on its
+ * own scripts. An app not in `ENFORCED_APPS` gets only the Report-Only
+ * header (the rollback path). Empty outside production (Next dev needs `'unsafe-eval'`).
+ */
+export function contentSecurityPolicyNonceHeaders(
+  options: CspOptions & { isProduction: boolean; nonce: string }
+): HeaderEntry[] {
+  if (!options.isProduction) {
+    return [];
+  }
+  const reportOnly: HeaderEntry = {
+    key: "Content-Security-Policy-Report-Only",
+    value: buildContentSecurityPolicy(options),
+  };
+  // Rollback: an app removed from ENFORCED_APPS is report-only, still nonced.
+  if (!ENFORCED_APPS.has(options.app)) {
+    return [reportOnly];
+  }
+  const headers: HeaderEntry[] = [
+    {
+      key: "Content-Security-Policy",
+      value: buildContentSecurityPolicy({ ...options, reporting: false }),
+    },
+  ];
+  if (sentryReporting(options.dsn, options.environment)) {
+    headers.push(reportOnly);
+  }
+  return headers;
+}
+
+/**
+ * What Next sends for a page rendered per request, plus `no-transform`.
+ * Next keeps a Cache-Control the proxy has already set.
+ */
+const DYNAMIC_PAGE_CACHE_CONTROL =
+  "private, no-cache, no-store, max-age=0, must-revalidate";
+
+/**
+ * The Cache-Control for a response that carries a nonce policy: the existing
+ * value (or Next's dynamic-page value) with `no-transform` added. Cloudflare
+ * skips its HTML rewrites (Email Obfuscation, which injects
+ * `/cdn-cgi/.../email-decode.min.js` without the nonce) when a response has
+ * `no-transform`; under `'strict-dynamic'` that script is blocked and visitors
+ * see "[email protected]" instead of the address (#2348).
+ */
+export function noTransformCacheControl(existing: string | null): string {
+  const value = existing?.trim() || DYNAMIC_PAGE_CACHE_CONTROL;
+  const directives = value.split(",").map((part) => part.trim().toLowerCase());
+  return directives.includes("no-transform") ? value : `${value}, no-transform`;
+}
+
+const NONCE_SOURCE = /^'nonce-([A-Za-z0-9+/_-]+={0,2})'$/u;
+const WHITESPACE = /\s+/u;
+
+/**
+ * The script nonce of this request, read from the CSP request header the proxy
+ * forwards (enforcing first, then Report-Only on the rollback path), the same
+ * way Next reads it for its own scripts. Undefined outside production, where
+ * the proxy sends no policy. Pass it to an inline `<script>` the app renders.
+ */
+export function scriptNonceFromHeaders(headers: {
+  get: (name: string) => string | null;
+}): string | undefined {
+  const policy =
+    headers.get("content-security-policy") ??
+    headers.get("content-security-policy-report-only");
+  const directive = policy
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("script-src "));
+  for (const source of directive?.split(WHITESPACE).slice(1) ?? []) {
+    const match = NONCE_SOURCE.exec(source);
+    if (match) {
+      return match[1];
+    }
+  }
+  return undefined;
 }

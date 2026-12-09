@@ -5,11 +5,13 @@ import {
   assertStagingOnly,
   buildBody,
   ciProblem,
+  ciWaitMs,
   deps,
   gate,
   main,
   migrationsFromDiff,
   missingSecurityReview,
+  onlyPending,
   pullNumbers,
   safeTitle,
 } from "../ops/promote-staging.mjs";
@@ -98,8 +100,11 @@ test("promotion is off by default and the hold switch stops it", () => {
   );
   assert.ok(promote.includes("vars.PROMOTE_STAGING_ENABLED"));
   assert.ok(promote.includes("concurrency:"));
-  // Two cuts a day: 09:00 and 17:00 Grenada time (UTC-4).
+  // Morning cut 09:17 Grenada time (UTC-4) plus two backup slots in case
+  // GitHub drops the first (#2537), and the evening cut at 17:17.
   assert.ok(promote.includes('cron: "17 13 * * *"'));
+  assert.ok(promote.includes('cron: "47 13 * * *"'));
+  assert.ok(promote.includes('cron: "17 14 * * *"'));
   assert.ok(promote.includes('cron: "17 21 * * *"'));
 });
 
@@ -497,12 +502,22 @@ function fakeGh({
   failEdit = false,
   securityMissing = false,
   redAfterArm = false,
+  ahead = "3",
+  openPr = true,
+  runningPolls = 0,
 } = {}) {
   const calls = [];
+  let clock = 0;
+  deps.now = () => clock;
+  deps.sleep = (ms) => {
+    calls.push(`sleep ${ms}`);
+    clock += ms;
+  };
+  let runListCalls = 0;
   let revParse = 0;
   let isArmed = false;
   deps.git = (args) => {
-    if (args[0] === "rev-list") return "3";
+    if (args[0] === "rev-list") return ahead;
     if (args[0] === "rev-parse")
       return `sha${++revParse > 1 && redAfterArm ? 2 : 1}`;
     if (args[0] === "log") return "Merge pull request #5 from x/y";
@@ -513,6 +528,14 @@ function fakeGh({
     const line = args.join(" ");
     calls.push(line);
     if (line.startsWith("run list")) {
+      runListCalls += 1;
+      // Each plan() polls three workflows; the first runningPolls rounds are
+      // still running.
+      if (Math.ceil(runListCalls / 3) <= runningPolls) {
+        return JSON.stringify([
+          { databaseId: 1, status: "in_progress", conclusion: "" },
+        ]);
+      }
       ciCalls += 1;
       const red = redAfterArm && ciCalls > 3;
       return JSON.stringify([
@@ -536,7 +559,8 @@ function fakeGh({
       return JSON.stringify({
         autoMergeRequest: isArmed || armed ? { x: 1 } : null,
       });
-    if (line.startsWith("pr list")) return '[{"number":9}]';
+    if (line.startsWith("pr list")) return openPr ? '[{"number":9}]' : "[]";
+    if (line.startsWith("pr create")) return "https://github.com/x/y/pull/9";
     if (line.includes("--disable-auto")) {
       isArmed = false;
       return "";
@@ -598,4 +622,87 @@ test("any failure after arming disables auto-merge", () => {
 test("a still-armed PR after disabling fails loudly", () => {
   fakeGh({ armed: true, securityMissing: true });
   assert.throws(() => withEnv(() => main()), STILL_ARMED);
+});
+
+test("a backup slot after the PR merged does nothing (dev not ahead)", () => {
+  const calls = fakeGh({ ahead: "0" });
+  withEnv(() => main());
+  assert.deepEqual(
+    calls.filter((c) => /^pr (list|create|edit|merge)/u.test(c)),
+    []
+  );
+});
+
+test("a backup slot reuses the open promotion PR and never opens a second", () => {
+  const calls = fakeGh({ openPr: true });
+  withEnv(() => main());
+  assert.equal(
+    calls.some((c) => c.startsWith("pr create")),
+    false
+  );
+  assert.ok(calls.some((c) => c.startsWith("pr edit 9")));
+  // Arming is idempotent and always pinned to the head it was planned for.
+  assert.ok(
+    calls
+      .filter((c) => c.includes("--auto"))
+      .every((c) => c.includes("--match-head-commit sha1"))
+  );
+});
+
+test("the first slot opens exactly one PR when none exists", () => {
+  const calls = fakeGh({ openPr: false });
+  withEnv(() => main());
+  assert.equal(calls.filter((c) => c.startsWith("pr create")).length, 1);
+});
+
+test("a slot waits only for dev CI that is still running, never for a failure", () => {
+  assert.equal(onlyPending(["ci-api.yml: latest run still running"]), true);
+  assert.equal(onlyPending(["ci-web.yml: no run for this commit yet"]), true);
+  assert.equal(
+    onlyPending([
+      "ci-api.yml: latest run still running",
+      "ci-web.yml: latest run is failure",
+    ]),
+    false
+  );
+  assert.equal(onlyPending([]), false);
+  assert.equal(ciWaitMs({}), 25 * 60_000);
+  assert.equal(ciWaitMs({ PROMOTE_CI_WAIT_MINUTES: "0" }), 0);
+  assert.equal(ciWaitMs({ PROMOTE_CI_WAIT_MINUTES: "90" }), 35 * 60_000);
+  assert.equal(ciWaitMs({ PROMOTE_CI_WAIT_MINUTES: "x" }), 25 * 60_000);
+});
+
+test("running dev CI delays the slot until green, then it arms (#2849)", () => {
+  const calls = fakeGh({ runningPolls: 2 });
+  withEnv(() => main());
+  assert.equal(calls.filter((c) => c.startsWith("sleep")).length, 2);
+  assert.ok(calls.some((c) => c.includes("--auto")));
+});
+
+test("dev CI still running at the deadline skips the slot without a PR", () => {
+  const calls = fakeGh({ runningPolls: 1000 });
+  withEnv(() => main());
+  assert.equal(calls.filter((c) => c.startsWith("sleep")).length, 25);
+  assert.deepEqual(
+    calls.filter((c) => /^pr (list|create|edit|merge)/u.test(c)),
+    []
+  );
+});
+
+test("a red dev CI never waits", () => {
+  const calls = fakeGh({ redAfterArm: false });
+  deps.gh = ((inner) => (args) => {
+    if (args.join(" ").startsWith("run list")) {
+      return JSON.stringify([
+        { databaseId: 1, status: "completed", conclusion: "failure" },
+      ]);
+    }
+    return inner(args);
+  })(deps.gh);
+  withEnv(() => main());
+  assert.equal(calls.filter((c) => c.startsWith("sleep")).length, 0);
+  assert.equal(
+    calls.some((c) => c.includes("--auto")),
+    false
+  );
 });

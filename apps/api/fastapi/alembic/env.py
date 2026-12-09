@@ -83,6 +83,8 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        # The Alembic URL uses the async psycopg driver, so psycopg connect args.
+        connect_args=db_timeouts.sync_connect_args("migrations"),
     )
 
     async with connectable.connect() as connection:

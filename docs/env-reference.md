@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-325 variables.
+329 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -60,7 +60,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `BARRELS_ADMIN_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3012"`; web auth: unset |
 | `BARRELS_ADMIN_SESSION_COOKIE_NAME` | web: admin | no | no | `"barrels_admin_session"` |
 | `BARRELS_ADMIN_SSO_CLIENT_SECRET` | api: auth; web: admin | yes | no | hidden (secret) |
-| `BARRELS_CONTACT_RECIPIENT` | api: contact | no | no | unset |
+| `BARRELS_CONTACT_RECIPIENT` | api: contact_forms | no | no | unset |
 | `BCRYPT_ROUNDS` | api: auth | no | no | `12` |
 | `BILLING_CHECKOUT_CANCEL_URL` | api: billing | no | no | computed |
 | `BILLING_CHECKOUT_SUCCESS_URL` | api: billing | no | no | computed |
@@ -122,6 +122,8 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `DB_POOL_SIZE` | api: settings | no | no | `5` |
 | `DB_POOL_TIMEOUT` | api: settings | no | no | `10` |
 | `DB_RLS_TENANT_CONTEXT_ENABLED` | api: settings | no | no | `false` |
+| `DB_STATEMENT_TIMEOUT_SECONDS` | api: settings | no | no | `30` |
+| `DB_WORKER_STATEMENT_TIMEOUT_SECONDS` | api: settings | no | no | `300` |
 | `DEFAULT_RATE_LIMIT_MODE` | api: settings | no | no | `"log"` |
 | `DEFAULT_RATE_LIMIT_PER_MINUTE` | api: settings | no | no | `1000` |
 | `DOCS_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3002"`; web auth: unset |
@@ -161,7 +163,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `GMSDASH_SESSION_COOKIE_NAME` | web: gmsdash | no | no | `"gmsdash_session"` |
 | `GMSDASH_SSO_CLIENT_SECRET` | api: auth; web: gmsdash | yes | no | hidden (secret) |
 | `GMS_APP_URL` | web: auth | no | no | unset |
-| `GMS_DATA_REQUEST_RECIPIENT` | api: contact | no | no | unset |
+| `GMS_DATA_REQUEST_RECIPIENT` | api: contact_forms | no | no | unset |
 | `GMS_PREVIEW_URL` | web: cms | no | no | unset |
 | `GMS_SITE_URL` | web: cap, cms | no | no | web cap: `"https://weather.barrels.gd"`; web cms: unset |
 | `GOOGLE_CLIENT_ID` | api: auth | no | no | `""` |
@@ -182,7 +184,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `LOG_FORMAT` | api: logging_config | no | no | `"json"` |
 | `LOG_LEVEL` | api: logging_config | no | no | computed |
 | `MBIA_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3005"`; web auth: unset |
-| `MBIA_CONTACT_RECIPIENT` | api: contact | no | no | unset |
+| `MBIA_CONTACT_RECIPIENT` | api: contact_forms | no | no | unset |
 | `MBIA_SESSION_COOKIE_NAME` | web: mbia | no | no | `"mbia_session"` |
 | `MBIA_SSO_CLIENT_SECRET` | api: auth; web: mbia | yes | no | hidden (secret) |
 | `META_GRAPH_API_VERSION` | api: content_distribution | no | no | `"v24.0"` |
@@ -218,9 +220,10 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEXT_PUBLIC_SITE_URL` | web: bookings, cap, docs, elections, events, gms, mbia, signal | no | no | web bookings: unset; web cap: `"http://localhost:3010"`; web docs: `"http://localhost:3002"`; web elections: `"http://localhost:3007"`; web events: `"http://localhost:3009"`; web gms: `"http://localhost:3003"`; web mbia: `"http://localhost:3005"`; web signal: `"http://localhost:3004"` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web: bookings, docs, events, gms, mbia, signal | no | no | `""` |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | web: gaa-admin | no | no | `"false"` |
-| `NODE_ENV` | web: auth | no | no | `"development"` |
+| `NODE_ENV` | web: account, admin, auth | no | no | `"development"` |
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | api: notifications | no | no | `""` |
+| `NOTIFICATIONS_GMS_ORGANISATION_ID` | api: notifications | no | no | `"gaa"` |
 | `NOTIFICATIONS_MAX_ATTEMPTS` | api: notifications | no | no | `5` |
 | `NOTIFICATIONS_WEB_BASE_URL` | api: notifications | no | no | `"http://localhost:3001"` |
 | `OPENSKY_API_URL` | api: flights | no | no | `"https://opensky-network.org/api"` |
@@ -262,9 +265,9 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `POSTGRES_PORT` | api: settings | no | no | `5432` |
 | `POSTGRES_SERVER` | api: settings | no | always (api: settings) | — |
 | `POSTGRES_USER` | api: settings | no | always (api: settings); deploy (render-env.py) | — |
-| `PRINTIX_APP_URL` | api: auth | no | no | `"https://scan.barrels.gd"` |
+| `PRINTIX_APP_URL` | api: auth | no | no | `""` |
 | `PROJECT_NAME` | api: email_config, settings | no | always (api: settings) | `"App"` |
-| `REDIS_URL` | api: worker | no | no | unset |
+| `REDIS_URL` | api: redis_config | no | no | unset |
 | `RESEND_API_KEY` | api: email_config; web: cms, gaa-admin | yes | always (web: gaa-admin); deploy (render-env.py) | hidden (secret) |
 | `RESEND_WEBHOOK_SECRET` | api: email_config | yes | no | hidden (secret) |
 | `REWARDS_GIFTING_ENABLED` | api: rewards | no | no | `false` |
@@ -314,6 +317,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TELEMETRY_ENVIRONMENT` | api: operational_metrics | no | no | `"development"` |
 | `TELEMETRY_REDIS_URL` | api: operational_metrics | no | no | `"redis://localhost:6379/0"` |
 | `TELEMETRY_WORKER_HEARTBEAT_URL` | api: operational_metrics | yes | no | hidden (secret) |
+| `TICKETING_APP_URL` | api: auth | no | no | `""` |
 | `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
 | `TRUSTED_WEB_SECRET` | api: settings; web: auth, bookings, events, gms, mbia | yes | deploy (render-env.py) | hidden (secret) |

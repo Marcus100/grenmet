@@ -7,6 +7,7 @@ from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.pool import NullPool
 
 from alembic import context
+from src import db_timeouts
 from src.wxwatch.config import wxwatch_settings
 
 weather_metadata = MetaData()
@@ -58,7 +59,11 @@ else:
     url = make_url(wxwatch_settings.DATABASE_URL)
     if url.get_backend_name() != "postgresql":
         raise RuntimeError("Weather migrations require PostgreSQL")
-    engine = create_engine(url.set(drivername="postgresql+psycopg"), poolclass=NullPool)
+    engine = create_engine(
+        url.set(drivername="postgresql+psycopg"),
+        poolclass=NullPool,
+        connect_args=db_timeouts.sync_connect_args("migrations"),
+    )
     try:
         with engine.begin() as connection:
             migrate(connection)

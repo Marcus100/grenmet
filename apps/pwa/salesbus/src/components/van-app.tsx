@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BusinessPicker } from "@/components/business-picker";
 import { SignInScreen } from "@/components/sign-in-screen";
 import { Workspace } from "@/components/workspace";
@@ -57,6 +57,7 @@ export function VanApp() {
   // is read only after mount.
   const [screen, setScreen] = useState<Screen>({ name: "checking" });
   const [session, setSession] = useState<VanSession | null>(null);
+  const sessionRef = useRef<VanSession | null>(null);
   const online = useOnline();
 
   useEffect(() => {
@@ -65,7 +66,14 @@ export function VanApp() {
       setScreen({ name: "not-connected" });
       return;
     }
-    const next = new VanSession({ origin, storage: browserSessionStorage() });
+    // One session per mount: React runs this effect twice in development, and a
+    // second session would refresh the same token at once, which the server
+    // treats as a replay and ends (#3047).
+    sessionRef.current ??= new VanSession({
+      origin,
+      storage: browserSessionStorage(),
+    });
+    const next = sessionRef.current;
     setSession(next);
     const stop = next.onEnded((reason) =>
       setScreen({ name: "sign-in", notice: ENDED_NOTICE[reason] })

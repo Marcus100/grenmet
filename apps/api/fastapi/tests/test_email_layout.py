@@ -70,6 +70,7 @@ def test_unsafe_urls_are_dropped_not_rendered() -> None:
         "data:text/html,<b>x</b>",
         "/relative/path",
         "https://",
+        "https://[",
         "https://ok.example/x y",
         "https://ok.example/\r\nBcc: a@b.c",
         "",
@@ -307,7 +308,14 @@ def test_layout_module_imports_no_domain_code() -> None:
     from pathlib import Path
 
     source = Path(layout.__file__).read_text()
-    for domain in ("bookings", "events", "auth", "billing", "contact"):
+    for domain in (
+        "bookings",
+        "events",
+        "auth",
+        "billing",
+        "contact_forms",
+        "contacts",
+    ):
         assert f"from src.{domain}" not in source
 
 
@@ -376,6 +384,7 @@ def test_render_card_uses_the_render_service_html_and_text(
     async def remote(
         template: str, props: dict[str, object], *, timeout_seconds: float = 10.0
     ) -> EmailData:
+        del timeout_seconds  # keeps the real renderer's keyword; unused here
         seen.append((template, props))
         return EmailData(
             html_content="<p>react</p>", subject="Hello", text_content="react text"

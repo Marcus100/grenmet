@@ -41,7 +41,7 @@ def build_reports(catalogue, samples, now, monthly=()):
                             and sample["status"] in {"up", "down"}
                         ):
                             valid.append((stamp, sample["status"]))
-                    except (KeyError, ValueError, TypeError):
+                    except (KeyError, ValueError, TypeError):  # fmt: skip
                         continue
                 valid = list(set(valid))
                 fresh = bool(valid) and max(s[0] for s in valid) >= now - timedelta(

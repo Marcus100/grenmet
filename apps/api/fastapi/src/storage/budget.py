@@ -23,9 +23,9 @@ from redis.asyncio import Redis
 from redis.exceptions import WatchError
 
 from src.rate_limit import report_store_unavailable, store_recovered
+from src.redis_config import REQUEST_REDIS_TIMEOUT_SECONDS, redis_config
 from src.storage.config import storage_settings
 from src.utils.datetime import utc_now
-from src.worker.config import REQUEST_REDIS_TIMEOUT_SECONDS, worker_settings
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +143,6 @@ class DailyByteBudget:
 
 
 upload_budget = DailyByteBudget(
-    redis_url=worker_settings.REDIS_URL,
+    redis_url=redis_config.REDIS_URL,
     daily_bytes=storage_settings.STORAGE_UPLOAD_DAILY_BYTES_PER_ACCOUNT,
 )

@@ -87,7 +87,7 @@ params. Delegate to `service`; never put business logic in the route.
 
 ## 6. Wire it up
 
-- `src/main.py`: import the router and add it to `_LEGACY_MOUNTS` as `"hr.<form>": Mount("hr.<form>", hr_<form>_router)`; add the same key to `MOUNT_ORDER` in `src/domains.py` where the route should appear in `openapi.json` (ADR-0031; `hr` moves to its own manifest later).
+- `src/hr/register.py`: add `Mount("hr.<form>", "src.hr.<form>.router:router")` to `mounts`; add the same key to `MOUNT_ORDER` in `src/domains.py` where the route should appear in `openapi.json` (ADR-0031).
 - `src/hr/workflow/models.py`: add `WorkflowType.<FORM>`.
 - `src/hr/models.py` `ApprovalAuthority`: add `can_approve_<form>: bool = False` if it needs an approval gate.
 - `src/hr/constants.py`: add `ERROR_<FORM>_NOT_FOUND` (+ any rule messages).
@@ -129,10 +129,11 @@ docker compose exec api uv run --frozen --package fast-back alembic upgrade head
 
 ## 8. Register the permission keys
 
-Every `permission_key="..."` used in `src/` MUST appear in the catalog at
-`src/auth/permissions.py` (`PERMISSIONS`), or `tests/auth/test_permission_registry.py`
-fails. Add a `PermissionDef` per key, then add the key to whichever `DEFAULT_ROLES`
-bundles should hold it. Grant to real roles via the roles API, and in tests via
+Every `permission_key="..."` used in `src/` MUST be declared in a module
+manifest, or `tests/test_permission_manifests.py` fails. Add a `PermissionDef` per
+key to `src/hr/register.py` (`src/auth/permissions.py` collects it into
+`PERMISSIONS`), then add the key to whichever `DEFAULT_ROLES` bundles should hold
+it and refresh the snapshot with `PERMISSION_CATALOGUE_UPDATE=1`. Grant to real roles via the roles API, and in tests via
 `make_role_with_permission(db_async, "<form>.<entity>.create")`.
 (`tests/factories.py`). Superusers bypass all checks.
 

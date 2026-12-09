@@ -30,6 +30,11 @@ const VOLUME_NEXT = /^apps\/pwa\/trial\/\.next$/mu;
 const CAMERA_OFF = /camera=\(\)/u;
 const WASM_ALLOWED = /wasm-unsafe-eval/u;
 const COPIES_ZXING = /copy-zxing/u;
+const SCANNER_BUILD =
+  "pwa-kit-copy-zxing && next build && pwa-kit-pages-headers";
+const PLAIN_BUILD = "next build && pwa-kit-pages-headers";
+const SCRIPT_SRC_INLINE =
+  /Content-Security-Policy:.*script-src[^;]*'unsafe-inline'/u;
 const DEV_SCRIPT = /^pwa-kit-copy-zxing && next dev .*--port 3099$/u;
 const PORT_HEADER = /^Port \*\*3099\*\*/mu;
 const ROOT_SCRIPT =
@@ -142,10 +147,20 @@ test("creates the app and registers it everywhere workspaces are listed", (t) =>
   const manifest = JSON.parse(readFileSync(join(app, "package.json"), "utf8"));
   assert.equal(manifest.name, "@barrelsgd/pwa-trial");
   assert.match(manifest.scripts.dev, DEV_SCRIPT);
+  assert.equal(
+    manifest.scripts.build,
+    SCANNER_BUILD,
+    "the build finishes the export for Cloudflare Pages"
+  );
   assert.match(readFileSync(join(app, "AGENTS.md"), "utf8"), PORT_HEADER);
   const headers = readFileSync(join(app, "public/_headers"), "utf8");
   assert.match(headers, CAMERA_ALLOWED);
   assert.match(headers, WASM_ALLOWED_QUOTED);
+  assert.doesNotMatch(
+    headers,
+    SCRIPT_SRC_INLINE,
+    "the build step hashes inline scripts instead"
+  );
   assert.doesNotMatch(
     readFileSync(join(app, "src/app/layout.tsx"), "utf8"),
     PLACEHOLDER,
@@ -193,6 +208,7 @@ test("a non-scanning app keeps the camera and WebAssembly switched off", (t) => 
   assert.doesNotMatch(headers, WASM_ALLOWED);
   const manifest = JSON.parse(readFileSync(join(app, "package.json"), "utf8"));
   assert.doesNotMatch(manifest.scripts.build, COPIES_ZXING);
+  assert.equal(manifest.scripts.build, PLAIN_BUILD);
 });
 
 test("takes over a Reserved port row and refuses a port already built", () => {

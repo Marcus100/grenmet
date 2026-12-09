@@ -5,7 +5,7 @@ fails this test. Before listing it, decide whether a user, customer or organisat
 influence the URL. If they can, the request must go through the shared address rule
 after DNS resolution (``src.utils.safe_url``, through ``src.webhooks_out.ssrf.check_url``
 or ``src.cap.validation.ensure_public_host``), connect to the checked address
-(``src.utils.pinned_post`` or ``src.cap.safe_fetch``) and never follow a redirect.
+(``src.utils.pinned_post`` or ``src.utils.pinned_fetch``) and never follow a redirect.
 ``tests/test_outbound_ssrf.py`` tests those fetchers.
 
 Detection reads each module's syntax tree. Import aliases are resolved, so
@@ -98,7 +98,7 @@ CONFIG = "fixed or operator-configured URL; no user input in the host"
 INVENTORY: dict[str, str] = {
     # User or customer chosen URLs.
     "webhooks_out/delivery.py": GUARDED,
-    "worker/publishers.py": GUARDED,  # CAP webhooks
+    "cap/publish/publishers.py": GUARDED,  # CAP webhooks
     "cap/service.py": GUARDED,  # CAP import from URL and registered feeds
     "bookings/external_calendar.py": GUARDED,
     "push/service.py": (
@@ -127,7 +127,7 @@ INVENTORY: dict[str, str] = {
     ),
     "subscriptions/newsletter.py": CONFIG,  # NEWSLETTER_POSTS_FEED_URL
     "storage/service.py": CONFIG,  # S3 client: STORAGE_ENDPOINT_URL, server-chosen keys
-    "worker/dispatch.py": (
+    "cap/publish/dispatch.py": (
         "shared client handed to job handlers; no handler sends it a user URL "
         "(CAP webhooks build their own pinned client)"
     ),

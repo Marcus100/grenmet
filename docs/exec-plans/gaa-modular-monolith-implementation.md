@@ -26,7 +26,7 @@ This guide implements the [client programme](../portfolio/gaa-gms-client-program
 - PWAs support reading previously loaded permitted data. All mutations require connectivity. Cache only essential private work information, with expiry and logout clearing; passenger manifests stay online initially.
 - Conflicting source rules require confirmation by the responsible GAA owner before activation. Unaffected work continues.
 
-The user clarified that the transport memo's prohibition on reserving seats means holding seats for others; official app bookings are authorised in the intended workflow. Record this as user-confirmed interpretation, not as an independently verified amended institutional document.
+The user clarified that the transport memo's prohibition on reserving seats means holding seats for others; official app bookings are authorised in the intended workflow. Record this as user-confirmed interpretation, not as an independently verified amended institutional document. **Superseded 2026-09-25:** the product owner decided check-in only, no seat booking (`docs/products/janitorial-and-transport-data-model.md`, Transport decisions); the booking rows below are not built.
 
 ## Product surfaces
 

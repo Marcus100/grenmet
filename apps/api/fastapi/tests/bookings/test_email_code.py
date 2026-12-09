@@ -666,9 +666,9 @@ async def test_an_inactive_bookings_account_is_treated_as_a_guest(
 async def test_redis_counter_always_has_a_ttl() -> None:
     from redis.asyncio import Redis
 
-    from src.worker.config import worker_settings
+    from src.redis_config import redis_config
 
-    url = worker_settings.REDIS_URL
+    url = redis_config.REDIS_URL
     if not url:
         pytest.skip("no Redis configured")
     client = Redis.from_url(url, decode_responses=True)
@@ -728,7 +728,7 @@ def test_code_store_client_uses_the_longer_timeout() -> None:
 
 
 def test_code_store_timeout_is_longer_than_fail_open_clients() -> None:
-    from src.worker.config import REQUEST_REDIS_TIMEOUT_SECONDS
+    from src.redis_config import REQUEST_REDIS_TIMEOUT_SECONDS
 
     assert email_code.CODE_STORE_TIMEOUT_SECONDS > REQUEST_REDIS_TIMEOUT_SECONDS
 
