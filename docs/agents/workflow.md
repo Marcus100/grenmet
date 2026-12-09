@@ -100,12 +100,9 @@ Every PR, in this order:
    `security-reviewer` pass named in the PR body. A cross-family review is
    advisory and never gates a merge.
 3. Run `node scripts/agents/review-gate.mjs <num>` (`pnpm agents:review-gate`)
-   and continue only on exit 0. The review gate (`scripts/agents/review-gate.mjs`)
-   decides; see #3269. Until #3282 lands, only the two known results are excused
-   (`land.mjs` applies exactly these: a missing cross-family review, advisory since
-   3 Dec 2026, and the agent-rules exit 3 when the Security review line is present
-   for the head; the gate: check CI and the Security review line, then merge); any
-   other FAIL or WAIT blocks the merge. Merge pinned to the reviewed head, alone in its command:
+   and continue only on exit 0. The script is the only rule: it reads the
+   cross-family review as advisory and CodeRabbit as set in `review-gate.json`
+   (required), and no prose overrides it (#3269, #3282). Merge pinned to the reviewed head, alone in its command:
    `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`
    (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`;
    other REST forms: [tool-usage.md](tool-usage.md) → Cloud sessions).

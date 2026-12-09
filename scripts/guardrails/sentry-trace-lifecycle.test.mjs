@@ -13,7 +13,14 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const WEB = join(root, "apps", "web");
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/u;
-const SKIP_DIRS = new Set(["node_modules", ".next", "dist", "build", "out"]);
+const SKIP_DIRS = new Set([
+  "node_modules",
+  ".next",
+  ".open-next",
+  "dist",
+  "build",
+  "out",
+]);
 const SHARED_LIFECYCLE =
   /traceLifecycle:\s*(?:privacy\.)?sentryTraceLifecycle\b/u;
 const STREAM_LIFECYCLE = /traceLifecycle:\s*["'`]stream["'`]/u;
