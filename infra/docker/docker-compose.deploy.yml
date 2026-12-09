@@ -1428,16 +1428,16 @@ services:
       #    until ADR-0063's app) is left out: scripts/ci/check-ports.mjs
       #    refuses to route it. janitor and hr are not here yet: adding either
       #    needs PRIVATE_HOSTS first (owner-merge; docs/deployment.md, #1657).
-      - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.rule=Host(`shop.${BASE_DOMAIN}`) || Host(`bus.${BASE_DOMAIN}`) || Host(`mail.${BASE_DOMAIN}`) || Host(`status.${BASE_DOMAIN}`)"
+      - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.rule=Host(`shop.${BASE_DOMAIN}`) || Host(`bus.${BASE_DOMAIN}`) || Host(`mail.${BASE_DOMAIN}`)"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.entrypoints=websecure"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.priority=2"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.tls.certresolver=letsencrypt"
-      # One certificate per host: a later DNS change for one of them (status
-      # moving to a hosted status page, say) cannot break the others' renewals.
+      # One certificate per host: a later DNS change for one of them cannot
+      # break the others' renewals. status left on 8 Dec 2026 for the hosted
+      # Better Stack page (docs/operations/status-page.md).
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.tls.domains[0].main=shop.${BASE_DOMAIN}"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.tls.domains[1].main=bus.${BASE_DOMAIN}"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.tls.domains[2].main=mail.${BASE_DOMAIN}"
-      - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.tls.domains[3].main=status.${BASE_DOMAIN}"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.middlewares=edge-unused${ROUTER_SUFFIX}"
       - "traefik.http.routers.unused-planned${ROUTER_SUFFIX}.service=noop@internal"
       # 2. Any other host: lowest priority and NO certificate resolver (Traefik's
