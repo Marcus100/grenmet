@@ -82,7 +82,8 @@ Owner decisions, 21 Nov 2026:
 - Work in a fresh branch `agent/<issue-number>-<slug>` from current `origin/dev`.
   Run the full `/commit` gates, push **that branch**, open the PR into `dev` with
   the `/commit` step 7 recap, then follow [workflow.md](workflow.md) → Merging
-  into dev (run `gh pr ready <num>` first: a draft can never merge) for
+  into dev (run `gh pr ready <num>` first: a draft can never merge; in a cloud sandbox read
+  `.draft` through `gh api` and stop only when it is `true`) for
   the review gate, the pinned merge, the phone alert
   and the `not merged` alert (a cloud sandbox uses the REST forms in
   [tool-usage.md](tool-usage.md)). Never push `dev`, `staging` or `main`, push

@@ -170,8 +170,10 @@ unresolved goes to the owner.
    the owner says so.
 2. **Integration.** Both tools land work the same way (workflow.md → Merging
    into dev). The author never counts its own review as the fresh-context one.
-3. **Promotion.** `promote-staging.yml` cuts `dev → staging` daily; agents never
-   open or merge the staging PR by hand nor arm auto-merge, and `staging → main`
+3. **Promotion.** `promote-staging.yml` cuts `dev → staging` daily; while that
+   automation is on, agents never open or merge the staging PR by hand nor arm
+   auto-merge (only when the owner turns it off or holds it and asks for a manual
+   promotion does the release skill apply), and `staging → main`
    and production need the owner's explicit authorization each time.
 4. **Review handoff.** Every request includes the block `pnpm agents:handoff`
    prints (`scripts/agents/review-handoff.mjs`), completed by the author:

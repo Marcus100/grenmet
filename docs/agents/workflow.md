@@ -26,7 +26,9 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 - Never hand-merge `openapi.json` or `packages/api-client/src/gen/`. `node
   scripts/agents/merge-dev.mjs` merges `origin/dev`, takes dev's side of the
   generated files (`openapi.json`, `src/gen/`, `docs/api/routes.md`,
-  `docs/env-reference.md`), regenerates and commits; a conflict in a hand-written
+  `docs/env-reference.md`), regenerates and commits only when those files
+  conflict (a clean merge is not regenerated: run the regeneration commands
+  yourself when it changed their inputs); a conflict in a hand-written
   file leaves the merge open and exits 1, and two Alembic heads are printed.
 - Read `alembic heads` just before pushing a migration; re-point `down_revision`
   and bump the head-pinning tests when another branch landed.
@@ -46,7 +48,8 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   API routes, portfolio map, AGENTS.md chain and Codex byte budget, blast radius).
 - The pre-push hook (`.husky/pre-push`) runs Biome on the files you push;
   `PRE_PUSH_FULL=1` adds `check:ci`, type-check and the tests of changed
-  packages. CI runs everything and is the gate that counts. A Stop hook asks once
+  packages. CI is the gate that counts: on PRs into `dev` its type-check and
+  tests run `--affected` (promotion PRs and pushes run in full). A Stop hook asks once
   if changes are neither pushed nor verified.
 - Keep CI load low (a push starts about 60 jobs): push when ready, batch review
   fixes, do not push "update with dev" merges, land PRs that touch the same
@@ -107,7 +110,9 @@ Every PR, in this order:
    (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`;
    other REST forms: [tool-usage.md](tool-usage.md) → Cloud sessions).
    Read the sha from `gh pr view <num> --json headRefOid --jq .headRefOid`;
-   never retype, extend or infer one.
+   never retype, extend or infer one. Merge only the head the gate just passed:
+   if it differs, a push landed, so rerun steps 1 to 3 (`land.mjs --merge`
+   enforces this).
 4. Send the owner a phone alert (PR number, title, link). Use the session's push
    tool (Claude Code: `PushNotification`); without one, comment the same text on
    the `factory-landed` issue (#2663) with
@@ -133,7 +138,9 @@ Unattended routines do the same from their own `agent/<n>-<slug>` branch
 
 `promote-staging.yml` cuts `dev → staging` at 09:00 and 17:00 Grenada
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
-Agents never open, update or merge that PR by hand and never arm auto-merge.
+While it is on, agents never open, update or merge that PR by hand and never arm
+auto-merge; only when the owner has turned it off or held it and asks for a
+manual promotion does the `release` skill (section 2) apply.
 Production ships nightly with the owner's approval; `staging → main`, releases
 and deploys need separate explicit authorization (`docs/scrum.md`).
 

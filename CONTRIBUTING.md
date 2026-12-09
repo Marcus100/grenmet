@@ -134,7 +134,7 @@ This does not bypass Biome or Ruff. It has no effect on CI range checks.
 
 The pre-push hook (`.husky/pre-push`) runs Biome on the files you push. Set
 `PRE_PUSH_FULL=1` to add `pnpm check:ci`, `pnpm type-check` and the tests of
-the changed packages. GitHub CI runs the full lint, type check and tests on every pull request.
+the changed packages. GitHub CI runs lint, type check and tests on every pull request; for PRs into `dev` the type check and tests cover affected packages only (`--affected`).
 If the hook fails, fix it and push again.
 
 ### Blast-radius checker
