@@ -3,47 +3,36 @@ title: One privacy prompt, a store front for barrels.gd and faster pages
 summary: Version 1.22.0 asks about analytics once across Bookings, Account and sign-in, turns barrels.gd into a store front, makes the Apps page a grid and speeds up several sites.
 date: 2026-12-06
 release: 1.22.0
+apps: [account, barrels, bookings, commit, events, api]
+highlights:
+  - "One privacy prompt for Bookings, Account and sign-in."
+  - "barrels.gd is now a store front with shelves by category."
+  - "The Account Apps page is a grid of logos."
+  - "Several sites load faster, and this blog sends a smaller display font."
 ---
 
 Version 1.22.0 carries the work merged after v1.21.0. It asks one privacy
 question for all of Barrels, gives barrels.gd a proper store front and trims
 what several sites send to your browser.
 
-### Privacy
+<New>
+<Entry app="bookings">Added one privacy prompt to Bookings, Account and sign-in, with Accept and Decline after your first tap or scroll; one answer counts on every Barrels app, and "Privacy choices" in the footer changes it (#2747).</Entry>
+<Entry app="barrels">Turned barrels.gd into a store front with a featured strip, shelves by category and a store menu, on phones, tablets and desktops (#2746).</Entry>
+<Entry app="account">Showed your apps on the Apps page as a grid of logos, with a sheet for each one (#2748).</Entry>
+<Entry app="api">Added a read-only summary of a person's Barrels-wide level and points; the Account Rewards page that shows it comes later (#2758).</Entry>
+</New>
 
-Bookings, Account and sign-in now ask once, with Accept and Decline, after
-your first tap or scroll. One answer counts on every Barrels app, and
-"Privacy choices" in the footer lets you change it. barrels.gd keeps its own
-prompt for now.
+<Improved>
+<Entry app="bookings">Loaded error monitoring after the page is ready to use on Bookings and sign-in (#2751, #2743).</Entry>
+<Entry>Dropped the animation library from the weather site and loaded its search only on first use (#2738).</Entry>
+<Entry app="commit">Sent a much smaller cut of this blog's display font (#2735).</Entry>
+<Entry app="events">Recorded cash sales in Events with the buyer as a walk-in contact instead of in two older columns; the columns are dropped in a later release (#2782).</Entry>
+<Entry app="events">Streamed the ticket scan export in batches so it no longer holds a database connection while the file downloads (#2715).</Entry>
+<Entry>Failed an email the provider refuses once instead of retrying it every few minutes (#2741).</Entry>
+<Entry status="coming-soon">Made Shop Keeper and Salesbus ready for their own addresses; they are not on their hosts yet (#2707).</Entry>
+</Improved>
 
-### The Barrels store
-
-barrels.gd is now a store front: a featured strip, shelves by category and a
-store menu, on phones, tablets and desktops.
-
-### Your account
-
-- The Apps page shows your apps as a grid of logos, with a sheet for each one.
-- An old admin note is gone from Personal info.
-
-### Faster pages
-
-- Bookings and sign-in load error monitoring after the page is ready to use.
-- The weather site no longer ships an animation library and loads search only
-  when you open it.
-- This blog sends a much smaller cut of its display font.
-
-### Behind the scenes
-
-- An email the provider refuses now fails once instead of being retried again
-  and again.
-- Cash sales in Events record the buyer as a contact instead of in two older
-  order fields, which a later release removes.
-- The ticket scanner's export streams in small batches.
-- The bot check on the weather site's data request form works again.
-- Shop Keeper and Salesbus are ready for their own addresses. They are not
-  open yet.
-
-### A rollback note
-
-This release has no database changes.
+<Fixed>
+<Entry app="account">Removed an old admin note from Personal info (#2734).</Entry>
+<Entry>Stopped the site's security policy from blocking the bot check on the weather site's climate data request form (#2750).</Entry>
+</Fixed>

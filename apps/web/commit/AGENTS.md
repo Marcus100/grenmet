@@ -18,9 +18,20 @@ detail, personal data or internal hostnames.
 - One MDX file per post in `content/posts/`, compiled by Content Collections
   (`content-collections.ts`, like `apps/web/signal`). Front matter: `title`,
   `summary` (also the RSS description), `date` (ISO), optional `release`
-  (`x.y.z`, unique) and `draft`.
+  (`x.y.z`, unique) and `draft`, plus the optional structured fields below.
 - The file name is the post's anchor (`/#v1-0-0`) and RSS link: never rename a
   published post. Name release posts `v<major>-<minor>-<patch>.mdx`.
+- Writing a post (#3183): front matter may add `apps` (slugs from
+  `src/lib/apps.ts`), `highlights` (3 to 6 one-line strings, shown on the
+  release page) and `breaking: true` (shows a Breaking badge). Write the body
+  as `<New>`, `<Improved>`, `<Fixed>` and `<Breaking>` ("Breaking changes and
+  notices") sections of `<Entry app="bookings" status="live">` lines (status
+  `live`, `preview` or `coming-soon`; both attributes optional). Each entry is
+  one past-tense line ending in its pull request, `#1234`, which links to
+  GitHub at build time (`src/lib/pull-links.ts`). A `<Notice action="...">`
+  in `<Breaking>` must say what the reader needs to do. Posts written as
+  free `###` prose still render. The repository slug lives only in
+  `src/lib/github.ts`.
 - Copy is draft until the owner edits it. Do not invent features; summarise the
   GitHub release notes for the tag.
 
