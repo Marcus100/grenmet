@@ -199,17 +199,22 @@ digests; `verify` tags the digests in the `staging-sha-<commit>` tags that only
 tree that contains the gate, main's `staging-smoke.yml` still has no `verify`
 job and nothing writes the new tag. To let that release through:
 
-1. `pipeline-staging.yml` keeps `mark-verified` for one release, writing the old
-   `staging-verified-tree-<tree>` tag, and `promote-images.mjs` accepts the old
-   tag when the new one is absent (`LEGACY_VERIFIED_TAG = true`).
-2. After that release is published, a follow-up PR sets the switch to `false`,
-   deletes `mark-verified` and the old-tag code, and adds the merge-base guard
-   below. From then on only `staging-journeys-verified-tree-<tree>` verifies a
-   tree.
-3. **Owner cutover step** (a release tag cut on a commit from before the gate
-   runs that commit's own old workflows and scripts, which still accept the old
-   tag, so the old tags must go): after the first release that contains the
-   gate, list the old tags on trees that never reached production (read-only):
+1. **The transition release ships.** `pipeline-staging.yml` keeps `mark-verified`
+   for it, writing the old `staging-verified-tree-<tree>` tag, and
+   `promote-images.mjs` accepts the old tag when the new one is absent
+   (`LEGACY_VERIFIED_TAG = true`). That release is gated by the old tag, for that
+   one release only.
+2. **Merge the follow-up (#3114) and wait until it is on staging.** It sets the
+   switch to `false`, deletes `mark-verified` and the old-tag code, and adds the
+   merge-base guard below. From then on only
+   `staging-journeys-verified-tree-<tree>` verifies a tree. Until it is on
+   staging, the old job can still write old tags, so do not clean up yet.
+3. **Owner cutover.** Hold staging cuts (pause `promote-staging`; see
+   `docs/operations/staging-promotion-automation.md`).
+4. **Drain or cancel every staging run that started before #3114**, so no old job
+   can write an old tag afterwards.
+5. **List, then retire.** List the old tags on trees that never reached production
+   (read-only):
 
    ```bash
    GITHUB_REPOSITORY_OWNER=Marcus100 GITHUB_REPOSITORY=Marcus100/grenmet \
@@ -218,9 +223,16 @@ job and nothing writes the new tag. To let that release through:
 
    It prints each package version that carries `staging-verified-tree-*` and no
    `production-sha-*`, `staging` or `staging-journeys-verified-tree-*` tag (so
-   current digests are never listed). Deleting those tags (or versions) is the owner's
-   decision and the owner's command; this runbook does not give one.
-4. Also recommended: a `v*` tag ruleset limiting who can create release tags,
+   current digests are never listed). Retire only the versions it lists. On GHCR
+   deleting a tag deletes the whole package version and every tag on that
+   digest, so never delete one that is not listed. Retiring is the owner's
+   decision and the owner's command; this runbook does not give one. Then resume
+   staging cuts.
+
+   Why: a release tag cut on a commit from before the gate runs that commit's own
+   old workflow and scripts, which still accept the old tag, and a check inside
+   that workflow cannot close it (the tag chooses which workflow runs).
+6. Also recommended: a `v*` tag ruleset limiting who can create release tags,
    so a release cannot be cut on a pre-gate commit. The merge-base guard in
    `pipeline-prod.yml` (the release commit must contain the gate merge) is
    defence in depth only: a pre-gate commit runs its own old copy.
