@@ -150,10 +150,15 @@ def read_send_counts(
         )
 
     result = query(True)
-    # The owner grants refused_by_policy to the monitoring role by hand (#3030).
-    # Until that is done the column is refused: count every failed send, as before,
-    # rather than losing the whole source (the v1.23.0 break, #3029).
+    # Migration eregsendpolicy20261208 grants refused_by_policy to the monitoring
+    # role; the hand GRANT in launch-monitoring-inputs.md is only the fallback (#3030).
+    # If the column is still refused, count every failed send, as before, rather
+    # than losing the whole source (the v1.23.0 break, #3029), and say so.
     if result.returncode != 0 and "permission denied" in (result.stderr or "").lower():
+        sys.stderr.write(
+            "refused_by_policy not readable; counting all failed sends "
+            "(grant it to the monitoring role).\n"
+        )
         result = query(False)
     return parse_send_counts(result)
 

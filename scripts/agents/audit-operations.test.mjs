@@ -160,6 +160,10 @@ test("without the refused_by_policy grant the send query falls back to counting 
   assert.equal(result.status, 0, result.stderr);
   const receipt = JSON.parse(readFileSync(output, "utf8"));
   assert.equal(receipt.complete, true);
+  assert.match(
+    result.stderr,
+    /refused_by_policy not readable; counting all failed sends/u
+  );
   assert.deepEqual(receipt.environments, {
     staging: { failures: 5 },
     production: { failures: 5 },
