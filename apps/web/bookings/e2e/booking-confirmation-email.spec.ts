@@ -83,10 +83,9 @@ const test = base.extend<object, { mailbox: ReturnType<typeof createMailbox> }>(
   }
 );
 
-test("a guest books and the confirmation email carries a working manage link", async ({
-  page,
-  mailbox,
-}) => {
+test("a guest books and the confirmation email carries a working manage link", {
+  tag: "@journey-booking-email",
+}, async ({ page, mailbox }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   // A hyphen, not "+tag": see book-manage-cancel.spec.ts (#1982).
