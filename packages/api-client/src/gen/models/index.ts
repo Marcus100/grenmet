@@ -12618,6 +12618,7 @@ export { tropicalSystemReadPropertiesClosedReasonAnyOfEnum } from "./TropicalSys
 export type { TropicalSystemUpdate } from "./TropicalSystemUpdate.js";
 export type { TurnstileMode } from "./TurnstileMode.js";
 export { turnstileMode } from "./TurnstileMode.js";
+export type { TwoFactorActivatedPublic } from "./TwoFactorActivatedPublic.js";
 export type { TwoFactorCodeRequest } from "./TwoFactorCodeRequest.js";
 export type { TwoFactorDisableRequest } from "./TwoFactorDisableRequest.js";
 export type { TwoFactorSetupResponse } from "./TwoFactorSetupResponse.js";
