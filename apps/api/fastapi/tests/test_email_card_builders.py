@@ -101,6 +101,10 @@ def _cases() -> dict[str, list[layout.EmailCard]]:
         "auth_cards.account_deleted": [auth_cards.account_deleted()],
         "auth_cards.link_issued": [auth_cards.link_issued()],
         "auth_cards.setup_completed": [auth_cards.setup_completed()],
+        "auth_cards.staff_added": [
+            auth_cards.staff_added(department="Airport ops", roles=()),
+            auth_cards.staff_added(department="Airport ops", roles=("reader",)),
+        ],
     }
 
 
