@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 
 from src.auth.exceptions import SignInAgainError
+from src.auth.session_policy import is_background_request
 from src.config import settings
 from src.dependencies import SessionDep, get_authenticated_user, get_current_user
 from src.exceptions import AuthenticationError, AuthorizationError
@@ -44,7 +45,7 @@ async def get_cookie_user(
     if not secret:
         raise SignInAgainError()
     stored = await service.get_active_session_by_secret(
-        session=session, session_secret=secret
+        session=session, session_secret=secret, raise_on_lifetime=True
     )
     # App-scoped sessions (ADR-0016) only work on their own app's routes,
     # mirroring get_current_user's refusal of app-claim tokens.
@@ -58,9 +59,14 @@ async def get_cookie_user(
         if origin is not None and origin not in settings.all_cors_origins:
             raise AuthorizationError("Untrusted request origin")
     user = await get_authenticated_user(session, stored.user_id)
+    await service.sync_privilege(session=session, db_session=stored, user=user)
+    await service.end_session_past_lifetime(session=session, db_session=stored)
     from src.auth.privileged_mfa import require_privileged_mfa
 
     await require_privileged_mfa(session, user, login_session=stored)
+    await service.record_activity(
+        session=session, db_session=stored, background=is_background_request(request)
+    )
     return user
 
 
