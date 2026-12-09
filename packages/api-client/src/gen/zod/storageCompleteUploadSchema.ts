@@ -17,6 +17,10 @@ export const storageCompleteUploadHeaderXBarrelsOrganisationSchema = z
 
 export const storageCompleteUploadStatus200Schema = storedFileSchema;
 
+export const storageCompleteUploadStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const storageCompleteUploadStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -46,6 +50,7 @@ export const storageCompleteUploadResponseSchema =
   storageCompleteUploadStatus200Schema;
 
 export const storageCompleteUploadErrorSchema = z.union([
+  storageCompleteUploadStatus400Schema,
   storageCompleteUploadStatus401Schema,
   storageCompleteUploadStatus403Schema,
   storageCompleteUploadStatus404Schema,

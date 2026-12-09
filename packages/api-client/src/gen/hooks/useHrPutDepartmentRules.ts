@@ -14,6 +14,7 @@ import { hrPutDepartmentRules } from "../clients/hrPutDepartmentRules.js";
 import type {
   HrPutDepartmentRulesOptions,
   HrPutDepartmentRulesStatus200,
+  HrPutDepartmentRulesStatus401,
   HrPutDepartmentRulesStatus403,
   HrPutDepartmentRulesStatus422,
 } from "../models/HrPutDepartmentRules.js";
@@ -30,7 +31,9 @@ export function hrPutDepartmentRulesMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrPutDepartmentRulesStatus200,
     ResponseErrorConfig<
-      HrPutDepartmentRulesStatus403 | HrPutDepartmentRulesStatus422
+      | HrPutDepartmentRulesStatus401
+      | HrPutDepartmentRulesStatus403
+      | HrPutDepartmentRulesStatus422
     >,
     HrPutDepartmentRulesOptions,
     TContext
@@ -58,7 +61,9 @@ export function useHrPutDepartmentRules<TContext>(
     mutation?: UseMutationOptions<
       HrPutDepartmentRulesStatus200,
       ResponseErrorConfig<
-        HrPutDepartmentRulesStatus403 | HrPutDepartmentRulesStatus422
+        | HrPutDepartmentRulesStatus401
+        | HrPutDepartmentRulesStatus403
+        | HrPutDepartmentRulesStatus422
       >,
       HrPutDepartmentRulesOptions,
       TContext
@@ -78,7 +83,9 @@ export function useHrPutDepartmentRules<TContext>(
   ) as UseMutationOptions<
     HrPutDepartmentRulesStatus200,
     ResponseErrorConfig<
-      HrPutDepartmentRulesStatus403 | HrPutDepartmentRulesStatus422
+      | HrPutDepartmentRulesStatus401
+      | HrPutDepartmentRulesStatus403
+      | HrPutDepartmentRulesStatus422
     >,
     HrPutDepartmentRulesOptions,
     TContext
@@ -87,7 +94,9 @@ export function useHrPutDepartmentRules<TContext>(
   return useMutation<
     HrPutDepartmentRulesStatus200,
     ResponseErrorConfig<
-      HrPutDepartmentRulesStatus403 | HrPutDepartmentRulesStatus422
+      | HrPutDepartmentRulesStatus401
+      | HrPutDepartmentRulesStatus403
+      | HrPutDepartmentRulesStatus422
     >,
     HrPutDepartmentRulesOptions,
     TContext
@@ -101,7 +110,9 @@ export function useHrPutDepartmentRules<TContext>(
   ) as UseMutationResult<
     HrPutDepartmentRulesStatus200,
     ResponseErrorConfig<
-      HrPutDepartmentRulesStatus403 | HrPutDepartmentRulesStatus422
+      | HrPutDepartmentRulesStatus401
+      | HrPutDepartmentRulesStatus403
+      | HrPutDepartmentRulesStatus422
     >,
     HrPutDepartmentRulesOptions,
     TContext

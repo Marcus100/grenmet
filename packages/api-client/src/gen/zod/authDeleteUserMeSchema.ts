@@ -11,6 +11,10 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const authDeleteUserMeStatus200Schema = messageSchema;
 
+export const authDeleteUserMeStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authDeleteUserMeStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -23,6 +27,7 @@ export const authDeleteUserMeStatus422Schema =
 export const authDeleteUserMeResponseSchema = authDeleteUserMeStatus200Schema;
 
 export const authDeleteUserMeErrorSchema = z.union([
+  authDeleteUserMeStatus401Schema,
   authDeleteUserMeStatus403Schema,
   authDeleteUserMeStatus422Schema,
 ]);

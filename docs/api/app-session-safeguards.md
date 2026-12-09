@@ -154,3 +154,35 @@ app. Own-account routes admit it; every other app's token gets 401.
 Tests: `tests/auth/test_account_app_session.py` refuses a bookings token and admits the
 account token on every route above, and runs memberships, rewards reads and writes and the
 venue code end to end with a real account-app token and an organisation header.
+
+## Session lifetimes (#2915)
+
+Owner decision, 9 Dec 2026: staff and admin sessions last 12 hours absolute with a
+30-minute idle timeout; ordinary account sessions 30 days absolute with a 14-day idle
+timeout. `src/auth/session_policy.py` is the one place that applies them; the values
+are `SESSION_PRIVILEGED_ABSOLUTE_HOURS`, `SESSION_PRIVILEGED_IDLE_MINUTES`,
+`SESSION_EXPIRE_DAYS` and `SESSION_IDLE_DAYS`. An app's `max_session_hours` still
+shortens the absolute lifetime.
+
+- Privileged: the person (`privileged_mfa.is_privileged`: a superuser or a holder of a
+  privileged permission) in any app, the auth.barrels.gd account session included, and
+  staff-scope apps, apps with `privileged_members` and CMS for everyone. Stamped on
+  `session.privileged` at creation and raised by `sessions.sync_privilege` at the next
+  exchange, refresh, cookie request or handoff after a role is gained. A refresh or
+  handoff keeps the stamp of the session it replaces, so losing a role never lengthens it. An idle-expired
+  privileged account session can no longer start a handoff or mint a token.
+- Absolute: counted from `signed_in_at`, carried through refresh and handoff, so
+  refreshing never extends it. Applied to rows issued earlier too (computed live).
+- Idle: `last_used_at`, written by the server on each access-token exchange, refresh and
+  (at most once a minute) cookie request. A client cannot move it.
+- Polling: on the exchange and cookie routes (refresh always counts as activity), a request sent with `X-Background-Request: 1` (the gaa-admin proxy sets it for the
+  notification bell's unread count, from a server-side list) is checked but does not move
+  the idle clock. The header can only shorten a session, so it cannot be abused.
+- Bounds: absolute hours 1 to 24, idle minutes 1 to 240, days 1 to 90.
+- Refusal: `is_session_active` is false; exchange, refresh, cookie routes and bearer
+  tokens answer 401 with `code` `session_expired` or `session_idle`, and the session is
+  revoked. A handoff into an app past its lifetime also ends the account session, so
+  the person signs in again instead of looping.
+- Gap: an account session (no app) used directly as a bearer on staff routes is
+  bounded by the ordinary lifetime; staff web apps always use a handoff session.
+Tests: `tests/auth/test_session_lifetimes.py`.

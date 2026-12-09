@@ -14,6 +14,7 @@ import { hrImportStaffBalances } from "../clients/hrImportStaffBalances.js";
 import type {
   HrImportStaffBalancesOptions,
   HrImportStaffBalancesStatus200,
+  HrImportStaffBalancesStatus401,
   HrImportStaffBalancesStatus403,
   HrImportStaffBalancesStatus404,
   HrImportStaffBalancesStatus409,
@@ -32,6 +33,7 @@ export function hrImportStaffBalancesMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrImportStaffBalancesStatus200,
     ResponseErrorConfig<
+      | HrImportStaffBalancesStatus401
       | HrImportStaffBalancesStatus403
       | HrImportStaffBalancesStatus404
       | HrImportStaffBalancesStatus409
@@ -61,6 +63,7 @@ export function useHrImportStaffBalances<TContext>(
     mutation?: UseMutationOptions<
       HrImportStaffBalancesStatus200,
       ResponseErrorConfig<
+        | HrImportStaffBalancesStatus401
         | HrImportStaffBalancesStatus403
         | HrImportStaffBalancesStatus404
         | HrImportStaffBalancesStatus409
@@ -84,6 +87,7 @@ export function useHrImportStaffBalances<TContext>(
   ) as UseMutationOptions<
     HrImportStaffBalancesStatus200,
     ResponseErrorConfig<
+      | HrImportStaffBalancesStatus401
       | HrImportStaffBalancesStatus403
       | HrImportStaffBalancesStatus404
       | HrImportStaffBalancesStatus409
@@ -96,6 +100,7 @@ export function useHrImportStaffBalances<TContext>(
   return useMutation<
     HrImportStaffBalancesStatus200,
     ResponseErrorConfig<
+      | HrImportStaffBalancesStatus401
       | HrImportStaffBalancesStatus403
       | HrImportStaffBalancesStatus404
       | HrImportStaffBalancesStatus409
@@ -113,6 +118,7 @@ export function useHrImportStaffBalances<TContext>(
   ) as UseMutationResult<
     HrImportStaffBalancesStatus200,
     ResponseErrorConfig<
+      | HrImportStaffBalancesStatus401
       | HrImportStaffBalancesStatus403
       | HrImportStaffBalancesStatus404
       | HrImportStaffBalancesStatus409

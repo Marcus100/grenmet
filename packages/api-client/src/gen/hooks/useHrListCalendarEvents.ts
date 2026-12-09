@@ -16,6 +16,7 @@ import type {
   HrListCalendarEventsOptions,
   HrListCalendarEventsStatus200,
   HrListCalendarEventsStatus400,
+  HrListCalendarEventsStatus401,
   HrListCalendarEventsStatus403,
   HrListCalendarEventsStatus404,
   HrListCalendarEventsStatus422,
@@ -41,6 +42,7 @@ export function hrListCalendarEventsQueryOptions(
     HrListCalendarEventsStatus200,
     ResponseErrorConfig<
       | HrListCalendarEventsStatus400
+      | HrListCalendarEventsStatus401
       | HrListCalendarEventsStatus403
       | HrListCalendarEventsStatus404
       | HrListCalendarEventsStatus422
@@ -83,6 +85,7 @@ export function useHrListCalendarEvents<
         HrListCalendarEventsStatus200,
         ResponseErrorConfig<
           | HrListCalendarEventsStatus400
+          | HrListCalendarEventsStatus401
           | HrListCalendarEventsStatus403
           | HrListCalendarEventsStatus404
           | HrListCalendarEventsStatus422
@@ -116,6 +119,7 @@ export function useHrListCalendarEvents<
     TData,
     ResponseErrorConfig<
       | HrListCalendarEventsStatus400
+      | HrListCalendarEventsStatus401
       | HrListCalendarEventsStatus403
       | HrListCalendarEventsStatus404
       | HrListCalendarEventsStatus422

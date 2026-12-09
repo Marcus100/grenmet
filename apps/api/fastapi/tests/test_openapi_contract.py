@@ -353,3 +353,69 @@ def test_model_guard_visits_every_openapi_operation() -> None:
     }
     assert visited
     assert visited == {(path, method) for path, method, _ in _operations()}
+
+
+def test_every_organisation_route_declares_the_missing_header_400() -> None:
+    """The organisation dependency answers 400 once, so every `/org` route lists it (#3090)."""
+    org_operations = [
+        (path, method, operation)
+        for path, method, operation in _operations()
+        if any(
+            parameter.get("name") == "X-Barrels-Organisation"
+            for parameter in operation.get("parameters", [])
+        )
+    ]
+    assert org_operations
+    missing = [
+        f"{method.upper()} {path}"
+        for path, method, operation in org_operations
+        if "400" not in operation["responses"]
+    ]
+    assert not missing, missing
+    # A route that spelled its own 400 keeps its text.
+    schema = app.openapi()["paths"]["/api/v1/commerce/org/settings"]["put"]
+    assert schema["responses"]["400"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ApiError"
+    }
+
+
+def test_every_bearer_route_declares_401_and_account_routes_403() -> None:
+    """The shared auth dependencies answer 401 and 403, so no signed-in route omits them (#3090)."""
+    missing = []
+    for path, method, operation in _operations():
+        schemes = {name for item in operation.get("security", []) for name in item}
+        if not schemes:
+            continue
+        if "401" not in operation["responses"]:
+            missing.append(f"{method.upper()} {path} 401")
+        if "OAuth2PasswordBearer" in schemes and ("403" not in operation["responses"]):
+            missing.append(f"{method.upper()} {path} 403")
+    assert not missing, missing
+
+
+def test_declared_shared_errors_have_the_error_body() -> None:
+    from src.openapi_responses import declare_shared_errors
+
+    document: dict[str, Any] = {
+        "paths": {
+            "/x": {
+                "get": {
+                    "parameters": [
+                        {"name": "X-Barrels-Organisation", "in": "header"},
+                    ],
+                    "security": [{"OAuth2PasswordBearer": []}],
+                    "responses": {"200": {"description": "ok"}},
+                },
+                "post": {
+                    "security": [{"TicketingPairing": []}],
+                    "responses": {"403": {"description": "own"}},
+                },
+            }
+        }
+    }
+    declare_shared_errors(document)
+    get = document["paths"]["/x"]["get"]["responses"]
+    assert set(get) == {"200", "400", "401", "403"}
+    post = document["paths"]["/x"]["post"]["responses"]
+    assert set(post) == {"401", "403"}
+    assert post["403"] == {"description": "own"}

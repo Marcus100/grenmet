@@ -16,6 +16,14 @@ export const authUpdatePasswordMeStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const authUpdatePasswordMeStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
+export const authUpdatePasswordMeStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authUpdatePasswordMeStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -31,6 +39,8 @@ export const authUpdatePasswordMeResponseSchema =
 
 export const authUpdatePasswordMeErrorSchema = z.union([
   authUpdatePasswordMeStatus400Schema,
+  authUpdatePasswordMeStatus401Schema,
+  authUpdatePasswordMeStatus403Schema,
   authUpdatePasswordMeStatus422Schema,
   authUpdatePasswordMeStatus429Schema,
 ]);

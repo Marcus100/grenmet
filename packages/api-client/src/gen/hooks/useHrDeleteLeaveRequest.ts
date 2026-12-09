@@ -15,6 +15,7 @@ import type {
   HrDeleteLeaveRequestOptions,
   HrDeleteLeaveRequestStatus204,
   HrDeleteLeaveRequestStatus400,
+  HrDeleteLeaveRequestStatus401,
   HrDeleteLeaveRequestStatus403,
   HrDeleteLeaveRequestStatus404,
   HrDeleteLeaveRequestStatus422,
@@ -33,6 +34,7 @@ export function hrDeleteLeaveRequestMutationOptions<TContext = unknown>(
     HrDeleteLeaveRequestStatus204,
     ResponseErrorConfig<
       | HrDeleteLeaveRequestStatus400
+      | HrDeleteLeaveRequestStatus401
       | HrDeleteLeaveRequestStatus403
       | HrDeleteLeaveRequestStatus404
       | HrDeleteLeaveRequestStatus422
@@ -62,6 +64,7 @@ export function useHrDeleteLeaveRequest<TContext>(
       HrDeleteLeaveRequestStatus204,
       ResponseErrorConfig<
         | HrDeleteLeaveRequestStatus400
+        | HrDeleteLeaveRequestStatus401
         | HrDeleteLeaveRequestStatus403
         | HrDeleteLeaveRequestStatus404
         | HrDeleteLeaveRequestStatus422
@@ -85,6 +88,7 @@ export function useHrDeleteLeaveRequest<TContext>(
     HrDeleteLeaveRequestStatus204,
     ResponseErrorConfig<
       | HrDeleteLeaveRequestStatus400
+      | HrDeleteLeaveRequestStatus401
       | HrDeleteLeaveRequestStatus403
       | HrDeleteLeaveRequestStatus404
       | HrDeleteLeaveRequestStatus422
@@ -97,6 +101,7 @@ export function useHrDeleteLeaveRequest<TContext>(
     HrDeleteLeaveRequestStatus204,
     ResponseErrorConfig<
       | HrDeleteLeaveRequestStatus400
+      | HrDeleteLeaveRequestStatus401
       | HrDeleteLeaveRequestStatus403
       | HrDeleteLeaveRequestStatus404
       | HrDeleteLeaveRequestStatus422
@@ -114,6 +119,7 @@ export function useHrDeleteLeaveRequest<TContext>(
     HrDeleteLeaveRequestStatus204,
     ResponseErrorConfig<
       | HrDeleteLeaveRequestStatus400
+      | HrDeleteLeaveRequestStatus401
       | HrDeleteLeaveRequestStatus403
       | HrDeleteLeaveRequestStatus404
       | HrDeleteLeaveRequestStatus422

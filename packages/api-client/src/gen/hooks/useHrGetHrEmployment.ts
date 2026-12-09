@@ -15,6 +15,7 @@ import { hrGetHrEmployment } from "../clients/hrGetHrEmployment.js";
 import type {
   HrGetHrEmploymentOptions,
   HrGetHrEmploymentStatus200,
+  HrGetHrEmploymentStatus401,
   HrGetHrEmploymentStatus403,
   HrGetHrEmploymentStatus404,
   HrGetHrEmploymentStatus422,
@@ -37,6 +38,7 @@ export function hrGetHrEmploymentQueryOptions(
   return queryOptions<
     HrGetHrEmploymentStatus200,
     ResponseErrorConfig<
+      | HrGetHrEmploymentStatus401
       | HrGetHrEmploymentStatus403
       | HrGetHrEmploymentStatus404
       | HrGetHrEmploymentStatus422
@@ -78,6 +80,7 @@ export function useHrGetHrEmployment<
       QueryObserverOptions<
         HrGetHrEmploymentStatus200,
         ResponseErrorConfig<
+          | HrGetHrEmploymentStatus401
           | HrGetHrEmploymentStatus403
           | HrGetHrEmploymentStatus404
           | HrGetHrEmploymentStatus422
@@ -108,6 +111,7 @@ export function useHrGetHrEmployment<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetHrEmploymentStatus401
       | HrGetHrEmploymentStatus403
       | HrGetHrEmploymentStatus404
       | HrGetHrEmploymentStatus422

@@ -13,6 +13,12 @@ export type JanitorialCreateContractorStatus201 = JanitorialContractor;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialCreateContractorStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialCreateContractorStatus403 = ApiError;
 
 /**
@@ -50,6 +56,7 @@ export type JanitorialCreateContractorOptions = {
 
 export type JanitorialCreateContractorResponses = {
   "201": JanitorialCreateContractorStatus201;
+  "401": JanitorialCreateContractorStatus401;
   "403": JanitorialCreateContractorStatus403;
   "404": JanitorialCreateContractorStatus404;
   "409": JanitorialCreateContractorStatus409;

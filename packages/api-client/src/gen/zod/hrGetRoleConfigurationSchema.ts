@@ -12,6 +12,10 @@ export const hrGetRoleConfigurationStatus200Schema = z.array(
   roleConfigurationSchema
 );
 
+export const hrGetRoleConfigurationStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetRoleConfigurationStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -33,6 +37,7 @@ export const hrGetRoleConfigurationResponseSchema =
   hrGetRoleConfigurationStatus200Schema;
 
 export const hrGetRoleConfigurationErrorSchema = z.union([
+  hrGetRoleConfigurationStatus401Schema,
   hrGetRoleConfigurationStatus403Schema,
   hrGetRoleConfigurationStatus404Schema,
   hrGetRoleConfigurationStatus409Schema,

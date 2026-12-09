@@ -11,6 +11,9 @@ import { janitorialContractorSchema } from "./janitorialContractorSchema.js";
 export const janitorialCreateContractorStatus201Schema =
   janitorialContractorSchema;
 
+export const janitorialCreateContractorStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const janitorialCreateContractorStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -30,6 +33,7 @@ export const janitorialCreateContractorResponseSchema =
   janitorialCreateContractorStatus201Schema;
 
 export const janitorialCreateContractorErrorSchema = z.union([
+  janitorialCreateContractorStatus401Schema,
   janitorialCreateContractorStatus403Schema,
   janitorialCreateContractorStatus404Schema,
   janitorialCreateContractorStatus409Schema,

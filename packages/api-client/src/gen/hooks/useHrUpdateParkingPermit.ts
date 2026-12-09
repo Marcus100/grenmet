@@ -15,6 +15,7 @@ import type {
   HrUpdateParkingPermitOptions,
   HrUpdateParkingPermitStatus200,
   HrUpdateParkingPermitStatus400,
+  HrUpdateParkingPermitStatus401,
   HrUpdateParkingPermitStatus403,
   HrUpdateParkingPermitStatus404,
   HrUpdateParkingPermitStatus422,
@@ -33,6 +34,7 @@ export function hrUpdateParkingPermitMutationOptions<TContext = unknown>(
     HrUpdateParkingPermitStatus200,
     ResponseErrorConfig<
       | HrUpdateParkingPermitStatus400
+      | HrUpdateParkingPermitStatus401
       | HrUpdateParkingPermitStatus403
       | HrUpdateParkingPermitStatus404
       | HrUpdateParkingPermitStatus422
@@ -63,6 +65,7 @@ export function useHrUpdateParkingPermit<TContext>(
       HrUpdateParkingPermitStatus200,
       ResponseErrorConfig<
         | HrUpdateParkingPermitStatus400
+        | HrUpdateParkingPermitStatus401
         | HrUpdateParkingPermitStatus403
         | HrUpdateParkingPermitStatus404
         | HrUpdateParkingPermitStatus422
@@ -86,6 +89,7 @@ export function useHrUpdateParkingPermit<TContext>(
     HrUpdateParkingPermitStatus200,
     ResponseErrorConfig<
       | HrUpdateParkingPermitStatus400
+      | HrUpdateParkingPermitStatus401
       | HrUpdateParkingPermitStatus403
       | HrUpdateParkingPermitStatus404
       | HrUpdateParkingPermitStatus422
@@ -98,6 +102,7 @@ export function useHrUpdateParkingPermit<TContext>(
     HrUpdateParkingPermitStatus200,
     ResponseErrorConfig<
       | HrUpdateParkingPermitStatus400
+      | HrUpdateParkingPermitStatus401
       | HrUpdateParkingPermitStatus403
       | HrUpdateParkingPermitStatus404
       | HrUpdateParkingPermitStatus422
@@ -115,6 +120,7 @@ export function useHrUpdateParkingPermit<TContext>(
     HrUpdateParkingPermitStatus200,
     ResponseErrorConfig<
       | HrUpdateParkingPermitStatus400
+      | HrUpdateParkingPermitStatus401
       | HrUpdateParkingPermitStatus403
       | HrUpdateParkingPermitStatus404
       | HrUpdateParkingPermitStatus422

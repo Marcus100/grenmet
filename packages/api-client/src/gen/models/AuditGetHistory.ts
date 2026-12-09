@@ -37,6 +37,12 @@ export type AuditGetHistoryStatus200 = PaginatedResponseAuditEntryPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuditGetHistoryStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuditGetHistoryStatus403 = ApiError;
 
 /**
@@ -60,6 +66,7 @@ export type AuditGetHistoryOptions = {
 
 export type AuditGetHistoryResponses = {
   "200": AuditGetHistoryStatus200;
+  "401": AuditGetHistoryStatus401;
   "403": AuditGetHistoryStatus403;
   "404": AuditGetHistoryStatus404;
   "422": AuditGetHistoryStatus422;

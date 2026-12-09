@@ -15,6 +15,7 @@ import type {
   HrLoadProvisionalHolidaysOptions,
   HrLoadProvisionalHolidaysStatus201,
   HrLoadProvisionalHolidaysStatus400,
+  HrLoadProvisionalHolidaysStatus401,
   HrLoadProvisionalHolidaysStatus403,
   HrLoadProvisionalHolidaysStatus422,
 } from "../models/HrLoadProvisionalHolidays.js";
@@ -32,6 +33,7 @@ export function hrLoadProvisionalHolidaysMutationOptions<TContext = unknown>(
     HrLoadProvisionalHolidaysStatus201,
     ResponseErrorConfig<
       | HrLoadProvisionalHolidaysStatus400
+      | HrLoadProvisionalHolidaysStatus401
       | HrLoadProvisionalHolidaysStatus403
       | HrLoadProvisionalHolidaysStatus422
     >,
@@ -60,6 +62,7 @@ export function useHrLoadProvisionalHolidays<TContext>(
       HrLoadProvisionalHolidaysStatus201,
       ResponseErrorConfig<
         | HrLoadProvisionalHolidaysStatus400
+        | HrLoadProvisionalHolidaysStatus401
         | HrLoadProvisionalHolidaysStatus403
         | HrLoadProvisionalHolidaysStatus422
       >,
@@ -82,6 +85,7 @@ export function useHrLoadProvisionalHolidays<TContext>(
     HrLoadProvisionalHolidaysStatus201,
     ResponseErrorConfig<
       | HrLoadProvisionalHolidaysStatus400
+      | HrLoadProvisionalHolidaysStatus401
       | HrLoadProvisionalHolidaysStatus403
       | HrLoadProvisionalHolidaysStatus422
     >,
@@ -93,6 +97,7 @@ export function useHrLoadProvisionalHolidays<TContext>(
     HrLoadProvisionalHolidaysStatus201,
     ResponseErrorConfig<
       | HrLoadProvisionalHolidaysStatus400
+      | HrLoadProvisionalHolidaysStatus401
       | HrLoadProvisionalHolidaysStatus403
       | HrLoadProvisionalHolidaysStatus422
     >,
@@ -109,6 +114,7 @@ export function useHrLoadProvisionalHolidays<TContext>(
     HrLoadProvisionalHolidaysStatus201,
     ResponseErrorConfig<
       | HrLoadProvisionalHolidaysStatus400
+      | HrLoadProvisionalHolidaysStatus401
       | HrLoadProvisionalHolidaysStatus403
       | HrLoadProvisionalHolidaysStatus422
     >,

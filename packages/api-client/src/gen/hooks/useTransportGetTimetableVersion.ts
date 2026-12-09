@@ -15,6 +15,7 @@ import { transportGetTimetableVersion } from "../clients/transportGetTimetableVe
 import type {
   TransportGetTimetableVersionOptions,
   TransportGetTimetableVersionStatus200,
+  TransportGetTimetableVersionStatus401,
   TransportGetTimetableVersionStatus403,
   TransportGetTimetableVersionStatus404,
   TransportGetTimetableVersionStatus422,
@@ -42,6 +43,7 @@ export function transportGetTimetableVersionQueryOptions(
   return queryOptions<
     TransportGetTimetableVersionStatus200,
     ResponseErrorConfig<
+      | TransportGetTimetableVersionStatus401
       | TransportGetTimetableVersionStatus403
       | TransportGetTimetableVersionStatus404
       | TransportGetTimetableVersionStatus422
@@ -84,6 +86,7 @@ export function useTransportGetTimetableVersion<
       QueryObserverOptions<
         TransportGetTimetableVersionStatus200,
         ResponseErrorConfig<
+          | TransportGetTimetableVersionStatus401
           | TransportGetTimetableVersionStatus403
           | TransportGetTimetableVersionStatus404
           | TransportGetTimetableVersionStatus422
@@ -116,6 +119,7 @@ export function useTransportGetTimetableVersion<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | TransportGetTimetableVersionStatus401
       | TransportGetTimetableVersionStatus403
       | TransportGetTimetableVersionStatus404
       | TransportGetTimetableVersionStatus422

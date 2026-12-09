@@ -111,7 +111,7 @@ which `pnpm test:guardrails` runs.
 
 Existing violations are listed in `scripts/testing/browser-test-baseline.json`. The
 list may only shrink: a new hit fails, and so does a fixed hit still listed (run
-`node scripts/testing/check-browser-tests.mjs --update` after fixing one). The guard also compares the list with the one on the merge-base with `origin/dev`: a count or entry that rose fails, so `--update` cannot be used to add hits. It reads code, not values: a selector held in a variable (`const card = ".card"; page.locator(card)`) is not seen, so reviewers still look for it. Every app's Playwright config sets `forbidOnly: Boolean(process.env.CI)`, so a stray `.only` also fails the CI run.
+`node scripts/testing/check-browser-tests.mjs --update` after fixing one). The guard also compares the list with the one on the merge-base with `origin/dev`: a count or entry that rose fails, so `--update` cannot be used to add hits. It reads code, not values: a selector held in a variable (`const card = ".card"; page.locator(card)`) is not seen, so reviewers still look for it. Every app's Playwright config sets `forbidOnly: Boolean(process.env.CI)`, so a stray `.only` also fails the CI run. Retries and quarantine: "Flaky tests" below.
 
 ## Coverage floors
 
@@ -352,3 +352,41 @@ A quarantined test still runs and is reported, but its failure no longer fails
 the run. `tests/test_quarantine.py` refuses an entry without an issue number
 and a list longer than 10, so quarantine cannot become a place to park
 failures. A test that fails every time is a bug, not a flaky test: fix it.
+
+### Browser journeys (ADR-0081 step 7)
+
+- **Retries.** In CI every Playwright config retries a failing test twice and
+  records a trace on the first retry (`retries: 2`, `trace: "on-first-retry"`).
+  Locally there are no retries. Every CI config also sets
+  `failOnFlakyTests: true`, so a test that passes only after a retry
+  (**flaky**) fails the run: the retry still gives the trace, but an
+  intermittent failure of a security journey cannot pass unseen. File an issue
+  for it, as above.
+- **Flaky report.** `node scripts/testing/flaky-report.mjs <report.json>`
+  reads a Playwright JSON report (`--reporter=json`) and lists the tests that
+  passed only after a retry, one `file > title [project]` line each (exit 0;
+  `--fail` exits 1 when there are any). File one `flaky` issue per test. A CI
+  step that does this automatically is tracked separately.
+- **Quarantine tag.** Tag the test `{ tag: "@quarantine-issue-<number>-until-<YYYY-MM-DD>" }`
+  (alongside its `@journey-` tag). The date is at most 14 days from the day you
+  add it. A bare `@quarantine` is malformed. Unlike the pytest quarantine above
+  (the test still runs and is reported, only its failure is tolerated), a
+  quarantined browser test does **not run in CI at all** (`grepInvert` in each
+  config), so its signal is lost until it is fixed; run it by hand to fix it.
+- **Expiry.** `check-browser-tests.mjs` reads every source file in the e2e
+  folders, `tests/staging` and `scripts/ci/ui-smoke` (not only specs), and any
+  `@quarantine` text that is not the full dated tag fails; the configs'
+  `grepInvert` is anchored to that same full form. It also fails a tag whose
+  date moved later than on the merge-base with `origin/dev` (no renewing).
+  It fails a malformed tag, one without an
+  issue number, one dated more than 14 days ahead, and any tag whose date has
+  passed. This guard is the backstop that stops a skipped test from being
+  forgotten: fix the test and remove the tag, or delete the test, before the
+  date. The guard cannot be baselined to hide an expired tag (the baseline may
+  only shrink). Dates compare in UTC, so in Grenada (UTC-4) a tag expires at
+  8 pm local time on the evening before its date.
+- **Required check.** The browser journeys become a required pull request
+  check after 2 consecutive green weeks on `dev` (no failed run that was not a
+  real regression, no test flaky in the report). The owner adds the check to the
+  branch ruleset; until then it is advisory. Nothing in the repository flips
+  this by itself.

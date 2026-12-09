@@ -15,6 +15,7 @@ import { notificationsGetNotificationSnoozes } from "../clients/notificationsGet
 import type {
   NotificationsGetNotificationSnoozesOptions,
   NotificationsGetNotificationSnoozesStatus200,
+  NotificationsGetNotificationSnoozesStatus401,
   NotificationsGetNotificationSnoozesStatus403,
   NotificationsGetNotificationSnoozesStatus422,
 } from "../models/NotificationsGetNotificationSnoozes.js";
@@ -41,6 +42,7 @@ export function notificationsGetNotificationSnoozesQueryOptions(
   return queryOptions<
     NotificationsGetNotificationSnoozesStatus200,
     ResponseErrorConfig<
+      | NotificationsGetNotificationSnoozesStatus401
       | NotificationsGetNotificationSnoozesStatus403
       | NotificationsGetNotificationSnoozesStatus422
     >,
@@ -81,6 +83,7 @@ export function useNotificationsGetNotificationSnoozes<
       QueryObserverOptions<
         NotificationsGetNotificationSnoozesStatus200,
         ResponseErrorConfig<
+          | NotificationsGetNotificationSnoozesStatus401
           | NotificationsGetNotificationSnoozesStatus403
           | NotificationsGetNotificationSnoozesStatus422
         >,
@@ -116,6 +119,7 @@ export function useNotificationsGetNotificationSnoozes<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | NotificationsGetNotificationSnoozesStatus401
       | NotificationsGetNotificationSnoozesStatus403
       | NotificationsGetNotificationSnoozesStatus422
     >

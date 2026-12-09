@@ -14,6 +14,7 @@ import { hrUpdateRoleConfiguration } from "../clients/hrUpdateRoleConfiguration.
 import type {
   HrUpdateRoleConfigurationOptions,
   HrUpdateRoleConfigurationStatus200,
+  HrUpdateRoleConfigurationStatus401,
   HrUpdateRoleConfigurationStatus403,
   HrUpdateRoleConfigurationStatus404,
   HrUpdateRoleConfigurationStatus409,
@@ -32,6 +33,7 @@ export function hrUpdateRoleConfigurationMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrUpdateRoleConfigurationStatus200,
     ResponseErrorConfig<
+      | HrUpdateRoleConfigurationStatus401
       | HrUpdateRoleConfigurationStatus403
       | HrUpdateRoleConfigurationStatus404
       | HrUpdateRoleConfigurationStatus409
@@ -62,6 +64,7 @@ export function useHrUpdateRoleConfiguration<TContext>(
     mutation?: UseMutationOptions<
       HrUpdateRoleConfigurationStatus200,
       ResponseErrorConfig<
+        | HrUpdateRoleConfigurationStatus401
         | HrUpdateRoleConfigurationStatus403
         | HrUpdateRoleConfigurationStatus404
         | HrUpdateRoleConfigurationStatus409
@@ -85,6 +88,7 @@ export function useHrUpdateRoleConfiguration<TContext>(
   ) as UseMutationOptions<
     HrUpdateRoleConfigurationStatus200,
     ResponseErrorConfig<
+      | HrUpdateRoleConfigurationStatus401
       | HrUpdateRoleConfigurationStatus403
       | HrUpdateRoleConfigurationStatus404
       | HrUpdateRoleConfigurationStatus409
@@ -97,6 +101,7 @@ export function useHrUpdateRoleConfiguration<TContext>(
   return useMutation<
     HrUpdateRoleConfigurationStatus200,
     ResponseErrorConfig<
+      | HrUpdateRoleConfigurationStatus401
       | HrUpdateRoleConfigurationStatus403
       | HrUpdateRoleConfigurationStatus404
       | HrUpdateRoleConfigurationStatus409
@@ -114,6 +119,7 @@ export function useHrUpdateRoleConfiguration<TContext>(
   ) as UseMutationResult<
     HrUpdateRoleConfigurationStatus200,
     ResponseErrorConfig<
+      | HrUpdateRoleConfigurationStatus401
       | HrUpdateRoleConfigurationStatus403
       | HrUpdateRoleConfigurationStatus404
       | HrUpdateRoleConfigurationStatus409

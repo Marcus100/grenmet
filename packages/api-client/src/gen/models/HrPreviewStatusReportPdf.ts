@@ -19,6 +19,12 @@ export type HrPreviewStatusReportPdfStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrPreviewStatusReportPdfStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrPreviewStatusReportPdfStatus403 = ApiError;
 
 /**
@@ -45,6 +51,7 @@ export type HrPreviewStatusReportPdfOptions = {
 export type HrPreviewStatusReportPdfResponses = {
   "200": HrPreviewStatusReportPdfStatus200;
   "400": HrPreviewStatusReportPdfStatus400;
+  "401": HrPreviewStatusReportPdfStatus401;
   "403": HrPreviewStatusReportPdfStatus403;
   "404": HrPreviewStatusReportPdfStatus404;
   "422": HrPreviewStatusReportPdfStatus422;

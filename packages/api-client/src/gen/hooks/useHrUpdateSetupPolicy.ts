@@ -14,6 +14,7 @@ import { hrUpdateSetupPolicy } from "../clients/hrUpdateSetupPolicy.js";
 import type {
   HrUpdateSetupPolicyOptions,
   HrUpdateSetupPolicyStatus200,
+  HrUpdateSetupPolicyStatus401,
   HrUpdateSetupPolicyStatus403,
   HrUpdateSetupPolicyStatus404,
   HrUpdateSetupPolicyStatus409,
@@ -32,6 +33,7 @@ export function hrUpdateSetupPolicyMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrUpdateSetupPolicyStatus200,
     ResponseErrorConfig<
+      | HrUpdateSetupPolicyStatus401
       | HrUpdateSetupPolicyStatus403
       | HrUpdateSetupPolicyStatus404
       | HrUpdateSetupPolicyStatus409
@@ -62,6 +64,7 @@ export function useHrUpdateSetupPolicy<TContext>(
     mutation?: UseMutationOptions<
       HrUpdateSetupPolicyStatus200,
       ResponseErrorConfig<
+        | HrUpdateSetupPolicyStatus401
         | HrUpdateSetupPolicyStatus403
         | HrUpdateSetupPolicyStatus404
         | HrUpdateSetupPolicyStatus409
@@ -85,6 +88,7 @@ export function useHrUpdateSetupPolicy<TContext>(
   ) as UseMutationOptions<
     HrUpdateSetupPolicyStatus200,
     ResponseErrorConfig<
+      | HrUpdateSetupPolicyStatus401
       | HrUpdateSetupPolicyStatus403
       | HrUpdateSetupPolicyStatus404
       | HrUpdateSetupPolicyStatus409
@@ -97,6 +101,7 @@ export function useHrUpdateSetupPolicy<TContext>(
   return useMutation<
     HrUpdateSetupPolicyStatus200,
     ResponseErrorConfig<
+      | HrUpdateSetupPolicyStatus401
       | HrUpdateSetupPolicyStatus403
       | HrUpdateSetupPolicyStatus404
       | HrUpdateSetupPolicyStatus409
@@ -114,6 +119,7 @@ export function useHrUpdateSetupPolicy<TContext>(
   ) as UseMutationResult<
     HrUpdateSetupPolicyStatus200,
     ResponseErrorConfig<
+      | HrUpdateSetupPolicyStatus401
       | HrUpdateSetupPolicyStatus403
       | HrUpdateSetupPolicyStatus404
       | HrUpdateSetupPolicyStatus409

@@ -19,6 +19,10 @@ export const commerceOrgGetSalesbusRunHeaderXBarrelsOrganisationSchema = z
 
 export const commerceOrgGetSalesbusRunStatus200Schema = salesbusRunPublicSchema;
 
+export const commerceOrgGetSalesbusRunStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const commerceOrgGetSalesbusRunStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -40,6 +44,7 @@ export const commerceOrgGetSalesbusRunResponseSchema =
   commerceOrgGetSalesbusRunStatus200Schema;
 
 export const commerceOrgGetSalesbusRunErrorSchema = z.union([
+  commerceOrgGetSalesbusRunStatus400Schema,
   commerceOrgGetSalesbusRunStatus401Schema,
   commerceOrgGetSalesbusRunStatus403Schema,
   commerceOrgGetSalesbusRunStatus404Schema,

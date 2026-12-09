@@ -15,6 +15,7 @@ import { hrListDepartmentMembers } from "../clients/hrListDepartmentMembers.js";
 import type {
   HrListDepartmentMembersOptions,
   HrListDepartmentMembersStatus200,
+  HrListDepartmentMembersStatus401,
   HrListDepartmentMembersStatus403,
   HrListDepartmentMembersStatus404,
   HrListDepartmentMembersStatus422,
@@ -41,6 +42,7 @@ export function hrListDepartmentMembersQueryOptions(
   return queryOptions<
     HrListDepartmentMembersStatus200,
     ResponseErrorConfig<
+      | HrListDepartmentMembersStatus401
       | HrListDepartmentMembersStatus403
       | HrListDepartmentMembersStatus404
       | HrListDepartmentMembersStatus422
@@ -82,6 +84,7 @@ export function useHrListDepartmentMembers<
       QueryObserverOptions<
         HrListDepartmentMembersStatus200,
         ResponseErrorConfig<
+          | HrListDepartmentMembersStatus401
           | HrListDepartmentMembersStatus403
           | HrListDepartmentMembersStatus404
           | HrListDepartmentMembersStatus422
@@ -113,6 +116,7 @@ export function useHrListDepartmentMembers<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrListDepartmentMembersStatus401
       | HrListDepartmentMembersStatus403
       | HrListDepartmentMembersStatus404
       | HrListDepartmentMembersStatus422

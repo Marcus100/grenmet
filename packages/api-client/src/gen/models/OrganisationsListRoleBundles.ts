@@ -20,6 +20,12 @@ export type OrganisationsListRoleBundlesStatus200 = RoleBundlePublic[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type OrganisationsListRoleBundlesStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type OrganisationsListRoleBundlesStatus401 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type OrganisationsListRoleBundlesOptions = {
 
 export type OrganisationsListRoleBundlesResponses = {
   "200": OrganisationsListRoleBundlesStatus200;
+  "400": OrganisationsListRoleBundlesStatus400;
   "401": OrganisationsListRoleBundlesStatus401;
   "403": OrganisationsListRoleBundlesStatus403;
   "404": OrganisationsListRoleBundlesStatus404;

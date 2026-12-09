@@ -36,6 +36,12 @@ export type WxwatchArchiveAssetStatus200 =
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type WxwatchArchiveAssetStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type WxwatchArchiveAssetStatus404 = ApiError;
 
 /**
@@ -75,6 +81,7 @@ export type WxwatchArchiveAssetResponses = {
         contentType: "application/octet-stream";
         data: WxwatchArchiveAssetStatus200OctetStream;
       };
+  "401": WxwatchArchiveAssetStatus401;
   "404": WxwatchArchiveAssetStatus404;
   "422": WxwatchArchiveAssetStatus422;
   "503": WxwatchArchiveAssetStatus503;

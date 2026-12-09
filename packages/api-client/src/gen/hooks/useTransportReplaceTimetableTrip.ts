@@ -14,6 +14,7 @@ import { transportReplaceTimetableTrip } from "../clients/transportReplaceTimeta
 import type {
   TransportReplaceTimetableTripOptions,
   TransportReplaceTimetableTripStatus200,
+  TransportReplaceTimetableTripStatus401,
   TransportReplaceTimetableTripStatus403,
   TransportReplaceTimetableTripStatus404,
   TransportReplaceTimetableTripStatus409,
@@ -37,6 +38,7 @@ export function transportReplaceTimetableTripMutationOptions<
   return mutationOptions<
     TransportReplaceTimetableTripStatus200,
     ResponseErrorConfig<
+      | TransportReplaceTimetableTripStatus401
       | TransportReplaceTimetableTripStatus403
       | TransportReplaceTimetableTripStatus404
       | TransportReplaceTimetableTripStatus409
@@ -68,6 +70,7 @@ export function useTransportReplaceTimetableTrip<TContext>(
     mutation?: UseMutationOptions<
       TransportReplaceTimetableTripStatus200,
       ResponseErrorConfig<
+        | TransportReplaceTimetableTripStatus401
         | TransportReplaceTimetableTripStatus403
         | TransportReplaceTimetableTripStatus404
         | TransportReplaceTimetableTripStatus409
@@ -92,6 +95,7 @@ export function useTransportReplaceTimetableTrip<TContext>(
   ) as UseMutationOptions<
     TransportReplaceTimetableTripStatus200,
     ResponseErrorConfig<
+      | TransportReplaceTimetableTripStatus401
       | TransportReplaceTimetableTripStatus403
       | TransportReplaceTimetableTripStatus404
       | TransportReplaceTimetableTripStatus409
@@ -105,6 +109,7 @@ export function useTransportReplaceTimetableTrip<TContext>(
   return useMutation<
     TransportReplaceTimetableTripStatus200,
     ResponseErrorConfig<
+      | TransportReplaceTimetableTripStatus401
       | TransportReplaceTimetableTripStatus403
       | TransportReplaceTimetableTripStatus404
       | TransportReplaceTimetableTripStatus409
@@ -123,6 +128,7 @@ export function useTransportReplaceTimetableTrip<TContext>(
   ) as UseMutationResult<
     TransportReplaceTimetableTripStatus200,
     ResponseErrorConfig<
+      | TransportReplaceTimetableTripStatus401
       | TransportReplaceTimetableTripStatus403
       | TransportReplaceTimetableTripStatus404
       | TransportReplaceTimetableTripStatus409
