@@ -8,6 +8,9 @@
 //   css-locator       .locator("css or xpath") and the $ / waitForSelector
 //                     forms: use getByRole, getByLabel or getByText, or a
 //                     data-testid contract through getByTestId
+//   quarantine        a @quarantine tag that is malformed, has no issue number,
+//                     is past its date, or is dated more than 14 days ahead
+//                     (flake policy, ADR-0081 step 7, #3075)
 //   journey-tag       a *.spec.ts without a journey tag such as
 //                     { tag: "@journey-sign-in" } (one journey per file)
 //
@@ -44,6 +47,44 @@ const SOURCE = /\.(?:ts|tsx|mts|js|jsx|mjs|cjs)$/u;
 const SPEC = /\.spec\.(?:ts|tsx|mts|js|jsx|mjs|cjs)$/u;
 const JOURNEY_TAG = /@journey-[a-z0-9]+(?:-[a-z0-9]+)*/u;
 
+// A quarantined test carries { tag: "@quarantine-issue-<number>-until-<date>" }
+// with the date as YYYY-MM-DD, at most 14 days from today: fix or delete it by then.
+export const QUARANTINE_DAYS = 14;
+const QUARANTINE_TOKEN = /@quarantine[\w-]*/gu;
+const QUARANTINE_FORM =
+  /^@quarantine-issue-(\d+)-until-(\d{4})-(\d{2})-(\d{2})$/u;
+const DAY_MS = 86_400_000;
+
+/** Why a quarantine tag is not allowed on `today`, or null when it is. */
+export function quarantineProblem(tag, today = new Date()) {
+  const form = QUARANTINE_FORM.exec(tag);
+  if (!form) {
+    return 'use the form "@quarantine-issue-<number>-until-<YYYY-MM-DD>"';
+  }
+  const [, , year, month, day] = form;
+  const until = Date.UTC(Number(year), Number(month) - 1, Number(day));
+  const valid = new Date(until);
+  if (
+    valid.getUTCFullYear() !== Number(year) ||
+    valid.getUTCMonth() !== Number(month) - 1 ||
+    valid.getUTCDate() !== Number(day)
+  ) {
+    return "the date is not a real date";
+  }
+  const now = Date.UTC(
+    today.getUTCFullYear(),
+    today.getUTCMonth(),
+    today.getUTCDate()
+  );
+  if (until < now) {
+    return "the quarantine has expired: fix the test or delete it";
+  }
+  if (until - now > QUARANTINE_DAYS * DAY_MS) {
+    return `a quarantine lasts at most ${QUARANTINE_DAYS} days: pick an earlier date`;
+  }
+  return null;
+}
+
 export const RULES = {
   "wait-for-timeout": {
     pattern: /\bwaitForTimeout\s*\(/gu,
@@ -57,6 +98,9 @@ export const RULES = {
     pattern:
       /\.(?:locator|waitForSelector|\$\$?|\$\$?eval)\s*\(\s*["'`]|\.frameLocator\s*\(\s*["'`]/gu,
     hint: "use getByRole, getByLabel or getByText; getByTestId only for a stated data-testid contract",
+  },
+  quarantine: {
+    hint: "quarantine tag as @quarantine-issue-<number>-until-<YYYY-MM-DD>, at most 14 days ahead; expired ones must be fixed or deleted",
   },
   "journey-tag": {
     hint: 'tag the file with its journey, for example test.describe("...", { tag: "@journey-sign-in" }, ...)',
@@ -118,9 +162,21 @@ export function stripComments(text) {
 }
 
 /** Every hit in one file: [{ rule, line }]. `name` decides whether it is a spec. */
-export function scanText(name, text) {
+export function scanText(name, text, today = new Date()) {
   const code = stripComments(text);
   const hits = [];
+  // Only specs carry tags; a config may name the tag to skip it.
+  const quarantineTokens = SPEC.test(name)
+    ? code.matchAll(QUARANTINE_TOKEN)
+    : [];
+  for (const match of quarantineTokens) {
+    if (quarantineProblem(match[0], today)) {
+      hits.push({
+        rule: "quarantine",
+        line: code.slice(0, match.index).split("\n").length,
+      });
+    }
+  }
   for (const [rule, { pattern }] of Object.entries(RULES)) {
     if (!pattern) continue;
     for (const match of code.matchAll(pattern)) {

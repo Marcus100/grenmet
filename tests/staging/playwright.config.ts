@@ -42,8 +42,11 @@ export default defineConfig<StagingOptions>({
   testDir: ".",
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  // One retry in CI only, for a cold staging container; a second failure is real.
-  retries: process.env.CI ? 1 : 0,
+  // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests"): CI retries
+  // twice and keeps a trace of the first retry; a test that passes only after a
+  // retry is reported flaky and gets an issue. Quarantined tests are skipped in CI.
+  retries: process.env.CI ? 2 : 0,
+  grepInvert: process.env.CI ? /@quarantine/u : undefined,
   workers: 2,
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
@@ -81,7 +84,7 @@ export default defineConfig<StagingOptions>({
       origins: [],
     },
     httpCredentials: basicAuth(),
-    trace: "retain-on-failure",
+    trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
   projects: [

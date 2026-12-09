@@ -2,7 +2,13 @@
 // #1259 step 8) and the repository check that runs it in `test:guardrails`.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -10,6 +16,7 @@ import {
   baseBaseline,
   compare,
   formatBaseline,
+  quarantineProblem,
   raised,
   readBaseline,
   scanRepo,
@@ -17,6 +24,13 @@ import {
   stripComments,
 } from "../testing/check-browser-tests.mjs";
 
+const REPO = join(import.meta.dirname, "..", "..");
+const CONFIG_RETRIES = /retries:\s*process\.env\.CI \? 2 : 0/u;
+const CONFIG_GREP = /grepInvert:\s*process\.env\.CI/u;
+const FIRST_RETRY = /"on-first-retry"/u;
+const RETAIN = /retain-on-failure/u;
+const EXPIRED = /expired/u;
+const TOO_FAR = /at most 14 days/u;
 const BASELINE_ENTRY = /"wait-for-timeout": 1/u;
 const TAGGED_JS = 'test("x", { tag: "@journey-a" }, () => {});';
 const TAGGED = 'test("x", { tag: "@journey-sign-in" }, async () => {});\n';
@@ -202,4 +216,71 @@ test("the baseline has not risen compared with the merge-base with origin/dev", 
   }
   const rises = base.baseline ? raised(readBaseline(), base.baseline) : [];
   assert.deepEqual(rises, [], "the baseline may only shrink: fix the hit");
+});
+
+const TODAY = new Date("2026-12-09T12:00:00Z");
+const quarantined = (tag) =>
+  scanText(
+    "a.spec.ts",
+    `test("x", { tag: ["@journey-a", "${tag}"] }, () => {});`,
+    TODAY
+  ).map((hit) => hit.rule);
+
+test("a quarantine tag needs an issue number and a date within 14 days", () => {
+  assert.deepEqual(quarantined("@quarantine-issue-3075-until-2026-12-23"), []);
+  assert.deepEqual(quarantined("@quarantine-issue-3075-until-2026-12-09"), []);
+  for (const bad of [
+    "@quarantine",
+    "@quarantine-until-2026-12-20",
+    "@quarantine-issue-3075",
+    "@quarantine-issue-x-until-2026-12-20",
+    "@quarantine-issue-3075-until-2026-02-30",
+  ]) {
+    assert.deepEqual(quarantined(bad), ["quarantine"], bad);
+  }
+});
+
+test("a quarantine tag fails once its date has passed or is more than 14 days away", () => {
+  assert.match(
+    quarantineProblem("@quarantine-issue-3075-until-2026-12-08", TODAY),
+    EXPIRED
+  );
+  assert.match(
+    quarantineProblem("@quarantine-issue-3075-until-2026-12-24", TODAY),
+    TOO_FAR
+  );
+  assert.equal(
+    quarantineProblem("@quarantine-issue-3075-until-2026-12-23", TODAY),
+    null
+  );
+});
+
+test("a quarantine tag in a comment is ignored", () => {
+  assert.deepEqual(
+    scanText("a.spec.ts", `${TAGGED}// @quarantine soon\n`, TODAY),
+    []
+  );
+});
+
+test("every Playwright config retries twice in CI, keeps first-retry traces and skips quarantined tests", () => {
+  const configs = ["tests/staging/playwright.config.ts"];
+  for (const group of ["web", "pwa"]) {
+    for (const app of readdirSync(join(REPO, "apps", group))) {
+      const file = `apps/${group}/${app}/playwright.config.ts`;
+      try {
+        readFileSync(join(REPO, file));
+        configs.push(file);
+      } catch {
+        // The app has no Playwright config.
+      }
+    }
+  }
+  assert.ok(configs.length > 1);
+  for (const file of configs) {
+    const text = readFileSync(join(REPO, file), "utf8");
+    assert.match(text, CONFIG_RETRIES, file);
+    assert.match(text, FIRST_RETRY, file);
+    assert.match(text, CONFIG_GREP, file);
+    assert.doesNotMatch(text, RETAIN, file);
+  }
 });

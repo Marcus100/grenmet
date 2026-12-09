@@ -10,9 +10,17 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 120_000,
   expect: { timeout: 15_000 },
+  // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests"): CI retries
+  // twice and keeps a trace of the first retry; a test that passes only after a
+  // retry is reported flaky and gets an issue. Quarantined tests are skipped in CI.
+  retries: process.env.CI ? 2 : 0,
+  grepInvert: process.env.CI ? /@quarantine/u : undefined,
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
-  use: { baseURL: "http://localhost:3030", trace: "off" },
+  use: {
+    baseURL: "http://localhost:3030",
+    trace: process.env.CI ? "on-first-retry" : "off",
+  },
   webServer: {
     command: "pnpm dev",
     url: "http://localhost:3030",

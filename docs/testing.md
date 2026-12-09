@@ -111,7 +111,7 @@ which `pnpm test:guardrails` runs.
 
 Existing violations are listed in `scripts/testing/browser-test-baseline.json`. The
 list may only shrink: a new hit fails, and so does a fixed hit still listed (run
-`node scripts/testing/check-browser-tests.mjs --update` after fixing one). The guard also compares the list with the one on the merge-base with `origin/dev`: a count or entry that rose fails, so `--update` cannot be used to add hits. It reads code, not values: a selector held in a variable (`const card = ".card"; page.locator(card)`) is not seen, so reviewers still look for it. Every app's Playwright config sets `forbidOnly: Boolean(process.env.CI)`, so a stray `.only` also fails the CI run.
+`node scripts/testing/check-browser-tests.mjs --update` after fixing one). The guard also compares the list with the one on the merge-base with `origin/dev`: a count or entry that rose fails, so `--update` cannot be used to add hits. It reads code, not values: a selector held in a variable (`const card = ".card"; page.locator(card)`) is not seen, so reviewers still look for it. Every app's Playwright config sets `forbidOnly: Boolean(process.env.CI)`, so a stray `.only` also fails the CI run. Retries and quarantine: "Flaky tests" below.
 
 ## Coverage floors
 
@@ -352,3 +352,24 @@ A quarantined test still runs and is reported, but its failure no longer fails
 the run. `tests/test_quarantine.py` refuses an entry without an issue number
 and a list longer than 10, so quarantine cannot become a place to park
 failures. A test that fails every time is a bug, not a flaky test: fix it.
+
+### Browser journeys (ADR-0081 step 7)
+
+- **Retries.** In CI every Playwright config retries a failing test twice and
+  records a trace on the first retry (`retries: 2`, `trace: "on-first-retry"`).
+  Locally there are no retries. A test the report marks **flaky** (passed only
+  after a retry) is not green: file an issue for it, as above.
+- **Quarantine tag.** Tag the test `{ tag: "@quarantine-issue-<number>-until-<YYYY-MM-DD>" }`
+  (alongside its `@journey-` tag). The date is at most 14 days from the day you
+  add it. CI skips `@quarantine` tests (`grepInvert` in each config); run them
+  locally by hand to fix them.
+- **Expiry.** `check-browser-tests.mjs` fails a malformed tag, one without an
+  issue number, one dated more than 14 days ahead, and any tag whose date has
+  passed. Fix the test and remove the tag, or delete the test, before the date.
+  The guard cannot be baselined to hide an expired tag (the baseline may only
+  shrink).
+- **Required check.** The browser journeys become a required pull request
+  check after 2 consecutive green weeks on `dev` (no failed run that was not a
+  real regression, no test flaky in the report). The owner adds the check to the
+  branch ruleset; until then it is advisory. Nothing in the repository flips
+  this by itself.
