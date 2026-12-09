@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import test, { before } from "node:test";
+import {
+  apiOriginFor,
+  cspForApi,
+  PRODUCTION_API_ORIGIN,
+  STAGING_API_ORIGIN,
+} from "./api-origin.mjs";
 import { NOINDEX_ROBOTS } from "./build.mjs";
 import {
   awaitingToken,
@@ -298,14 +304,52 @@ test("contact form targets the per-site barrels route, not the deprecated one", 
     !forms.includes('site: "barrels"'),
     "contact body has no site field"
   );
-  // Production API origin is parsed exactly.
-  const origins = [...forms.matchAll(/"(https?:\/\/[^"]+)"/gu)].map(
-    ([, candidate]) => new URL(candidate)
-  );
-  assert.ok(
-    origins.some((url) => url.origin === "https://api.barrels.gd"),
-    "production API origin is present"
-  );
+  // The API origin comes from the build (#2183); forms.mjs never names production.
+  assert.ok(forms.includes('from "./api-config.mjs"'));
+  assert.ok(!forms.includes("https://api.barrels.gd"));
+});
+
+const buildEnv = (env) =>
+  execFileSync("node", [BUILD, TEST_SITE_KEY], {
+    env: { ...process.env, CF_PAGES_BRANCH: "", VERCEL_ENV: "", ...env },
+  });
+
+test("apiOriginFor: production only for the main branch (#2183)", () => {
+  assert.equal(apiOriginFor({ CF_PAGES_BRANCH: "main" }), PRODUCTION_API_ORIGIN);
+  assert.equal(apiOriginFor({ VERCEL_ENV: "production" }), PRODUCTION_API_ORIGIN);
+  for (const env of [
+    {},
+    { CF_PAGES_BRANCH: "dev" },
+    { CF_PAGES_BRANCH: "main-fix" },
+    { CF_PAGES_BRANCH: "" },
+    { VERCEL_ENV: "preview" },
+  ])
+    assert.equal(apiOriginFor(env), STAGING_API_ORIGIN, JSON.stringify(env));
+});
+
+test("a preview build calls staging; the main build calls production (#2183)", () => {
+  try {
+    for (const [env, origin] of [
+      [{ CF_PAGES_BRANCH: "dev" }, STAGING_API_ORIGIN],
+      [{}, STAGING_API_ORIGIN],
+      [{ CF_PAGES_BRANCH: "main" }, PRODUCTION_API_ORIGIN],
+    ]) {
+      buildEnv(env);
+      assert.equal(
+        read("api-config.mjs"),
+        `export const API_ORIGIN = ${JSON.stringify(origin)};\n`
+      );
+      const connect = read("_headers")
+        .match(/connect-src ([^;]*);/u)[1]
+        .split(" ");
+      assert.ok(connect.includes(origin), "CSP allows the build's API");
+      const other =
+        origin === STAGING_API_ORIGIN ? PRODUCTION_API_ORIGIN : STAGING_API_ORIGIN;
+      assert.ok(!connect.includes(other), "CSP does not allow the other API");
+    }
+  } finally {
+    buildEnv({});
+  }
 });
 
 test("forms post JSON to FastAPI with the barrels list, never a native submit", () => {
@@ -510,9 +554,15 @@ test("Cloudflare Pages serves the same response headers as vercel.json", () => {
   );
   const lines = read("_headers").split("\n");
   assert.equal(lines[0], "/*");
+  // Only the API origin in the CSP differs by build (#2183).
+  const origin = read("api-config.mjs").match(/"([^"]+)"/u)[1];
   for (const header of config.headers[0].headers) {
+    const value =
+      header.key === "Content-Security-Policy"
+        ? cspForApi(header.value, origin)
+        : header.value;
     assert.ok(
-      lines.includes(`  ${header.key}: ${header.value}`),
+      lines.includes(`  ${header.key}: ${value}`),
       `${header.key} is missing from _headers`
     );
   }
