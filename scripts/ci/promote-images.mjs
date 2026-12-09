@@ -5,12 +5,15 @@
 // tree as the dev commit it came from; promotion finds the images by tree,
 // checks that the dev commit passed the required checks, and retags the exact
 // digests. Production promotes only digests that staging deployed and accepted
-// (`staging-verified-tree-<tree>`).
+// (`staging-journeys-verified-tree-<tree>`; the old `staging-verified-tree-<tree>` only during the transition release).
 //
 //   promote-images.mjs plan              dev: which images to build, which to reuse
 //   promote-images.mjs reuse             dev: retag unchanged images to this tree
 //   promote-images.mjs promote <target>  staging | production: verify and retag
-//   promote-images.mjs verified          staging: record the deployed digests
+//   promote-images.mjs verified          staging: after smoke and journeys passed,
+//                                        record the digests of STAGING_SHA (ADR-0081)
+//   promote-images.mjs verified-legacy   transition only: the old tag, right after the deploy
+//   promote-images.mjs list-legacy-verified  read-only: old tags on trees never released
 //   promote-images.mjs publish-release   production: move latest and the release tag
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
@@ -25,6 +28,21 @@ import { webImages } from "./release-scope.mjs";
 import { changedPaths, selectImages } from "./select-images.mjs";
 
 const TREE = /^[0-9a-f]{40}$/u;
+
+/** Written only after the staging smoke AND journeys passed (ADR-0081, #3064). */
+export const VERIFIED_PREFIX = "staging-journeys-verified-tree-";
+/** Written by the old staging pipeline right after the deploy, before any test. */
+export const LEGACY_PREFIX = "staging-verified-tree-";
+/**
+ * Rollout switch. `workflow_run` workflows run the default branch's copy, so
+ * until the release carrying the gate is on main, main's staging-smoke has no
+ * `verify` job and nothing writes the new tag: that first release can only be
+ * verified by the old tag. While true, production accepts the old tag when the
+ * new one is absent and pipeline-staging keeps its `mark-verified` job. The
+ * follow-up PR after that release sets this to false and deletes the job;
+ * from then on the old tag never verifies a tree.
+ */
+export const LEGACY_VERIFIED_TAG = true;
 const COMMIT = /^[0-9a-f]{40}$/u;
 const DIGEST = /^sha256:[0-9a-f]{64}$/u;
 const WHITESPACE = /\s+/u;
@@ -198,6 +216,33 @@ export function plan({ event, git, docker, owner, repository }) {
   };
 }
 
+/**
+ * Transition release only (LEGACY_VERIFIED_TAG): a tree the old pipeline marked
+ * verified right after the deploy. Used only when the whole old set exists.
+ */
+function legacyFallback(current, resolve, tree) {
+  const legacy = resolve(`${LEGACY_PREFIX}${tree}`);
+  if (legacy.absent.length) return current;
+  console.log(
+    `Tree ${tree} has only the legacy staging-verified tag (transition release).`
+  );
+  return legacy;
+}
+
+/**
+ * staging-sha-<commit> is what the release gate reads back, so it never moves
+ * to another digest (CodeRabbit finding on #3104).
+ */
+function refuseMovedStagingTags(digests, sha, docker) {
+  for (const { repo, digest } of digests) {
+    const existing = digestOf(`${repo}:staging-sha-${sha}`, docker);
+    if (existing && existing !== digest)
+      throw new Error(
+        `${repo}:staging-sha-${sha} already points at ${existing}, not ${digest}; refusing to move it`
+      );
+  }
+}
+
 /** staging | production: verified digests for this commit's tree, retagged. */
 export function promote({
   target,
@@ -208,6 +253,7 @@ export function promote({
   owner,
   repository,
   rulesetsAt,
+  legacyTag = LEGACY_VERIFIED_TAG,
   waitSeconds = 0,
   sleep = () => undefined,
   now = () => Date.now(),
@@ -222,22 +268,28 @@ export function promote({
   verifyChecks(source, checks, gh, repository);
   const passed = new Set([source]);
   const sourceTag =
-    target === "staging" ? `tree-${tree}` : `staging-verified-tree-${tree}`;
+    target === "staging" ? `tree-${tree}` : `${VERIFIED_PREFIX}${tree}`;
   const tags =
     target === "staging"
       ? [`staging-sha-${sha}`, "staging"]
       : [`production-sha-${sha}`];
-  const resolve = () => {
+  const resolve = (tag = sourceTag) => {
     const found = [];
     const absent = [];
     for (const { repo } of imageRepositories(owner, repository)) {
-      const digest = digestOf(`${repo}:${sourceTag}`, docker);
+      const digest = digestOf(`${repo}:${tag}`, docker);
       if (digest) found.push({ repo, digest });
-      else absent.push(`${repo}:${sourceTag}`);
+      else absent.push(`${repo}:${tag}`);
     }
     return { found, absent };
   };
   let { found: digests, absent: missing } = resolve();
+  if (target === "production" && legacyTag && missing.length)
+    ({ found: digests, absent: missing } = legacyFallback(
+      { found: digests, absent: missing },
+      resolve,
+      tree
+    ));
   if (missing.length && target === "staging") {
     // The dev build for this commit never ran or was dropped: start it, wait.
     const running = gh([
@@ -288,8 +340,93 @@ export function promote({
       { git, gh, repository, checks, source, passed },
       docker
     );
+  if (target === "staging") refuseMovedStagingTags(digests, sha, docker);
   for (const { repo, digest } of digests) retag(repo, digest, tags, docker);
   return { tree, source, digests };
+}
+
+/**
+ * staging: records the digests staging deployed for `sha` as the ones
+ * production may promote (`staging-journeys-verified-tree-<tree>`). Run only after the
+ * staging smoke and journeys passed on that commit (ADR-0081, #3064), so it
+ * reads the digests back from the `staging-sha-<sha>` tags the staging
+ * promotion wrote instead of taking them from the pipeline run.
+ */
+export function verifyStaging({ sha, tree, docker, owner, repository }) {
+  if (!COMMIT.test(sha ?? "")) throw new Error("STAGING_SHA is required");
+  if (!TREE.test(tree ?? "")) throw new Error("TREE is required");
+  const digests = [];
+  const absent = [];
+  for (const { repo } of imageRepositories(owner, repository)) {
+    const digest = digestOf(`${repo}:staging-sha-${sha}`, docker);
+    if (digest) digests.push({ repo, digest });
+    else absent.push(`${repo}:staging-sha-${sha}`);
+  }
+  if (absent.length)
+    throw new Error(
+      `Staging never promoted commit ${sha}; nothing to verify: ${absent.join(", ")}`
+    );
+  for (const { repo, digest } of digests)
+    retag(repo, digest, [`${VERIFIED_PREFIX}${tree}`], docker);
+  return digests;
+}
+
+/**
+ * The journeys prove the API serves `sha`, but a deploy that started while they
+ * ran can leave the frontends on another commit even when the API replacement
+ * was rejected (CodeRabbit finding on #3099). So the gate also requires that no
+ * newer Staging Pipeline run exists for the staging branch: the newest run must
+ * be for this very commit. A newer run, finished or not, leaves the tree
+ * unverified; the next cut verifies its own tree.
+ */
+export function assertNoNewerDeploy({ sha, gh }) {
+  const runs = JSON.parse(
+    gh([
+      "run",
+      "list",
+      "--workflow",
+      "pipeline-staging.yml",
+      "--branch",
+      "staging",
+      "--limit",
+      "1",
+      "--json",
+      "headSha",
+    ])
+  );
+  if (runs[0]?.headSha !== sha)
+    throw new Error(
+      `A newer staging deploy (${String(runs[0]?.headSha).slice(0, 9)}) started after ${sha.slice(0, 9)}; the journeys cannot be tied to one commit, so the tree stays unverified`
+    );
+}
+
+/**
+ * Owner cutover, read-only: the package versions that carry an old
+ * `staging-verified-tree-*` tag but never reached production (no
+ * `production-sha-*`, `staging` or `staging-journeys-verified-tree-*` tag on the same digest). `versions` is
+ * [{ id, tags: [string] }]. After the first release that contains the gate,
+ * the owner deletes these tags so a tree verified only "by deploy" cannot be
+ * promoted by an older release commit that still accepts the old tag.
+ */
+export function legacyUnreleased(versions) {
+  return versions
+    .map(({ id, tags }) => ({ id, tags: tags ?? [] }))
+    .filter(
+      ({ tags }) =>
+        tags.some((tag) => tag.startsWith(LEGACY_PREFIX)) &&
+        // Never a digest that is current: released, the live staging one, or
+        // verified by the journeys (retiring old tags must not touch those).
+        !tags.some(
+          (tag) =>
+            tag.startsWith("production-sha-") ||
+            tag === "staging" ||
+            tag.startsWith(VERIFIED_PREFIX)
+        )
+    )
+    .map(({ id, tags }) => ({
+      id,
+      tags: tags.filter((tag) => tag.startsWith(LEGACY_PREFIX)),
+    }));
 }
 
 /** Parses `repo@sha256:…` lines, the deploy manifest format. */
@@ -392,16 +529,45 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         `Promoted tree ${result.tree} (dev commit ${result.source}) to ${target}:\n\n${result.digests.map(({ repo, digest }) => `- \`${repo}@${digest}\``).join("\n")}`
       );
     } else if (command === "verified") {
+      assertNoNewerDeploy({ sha: env.STAGING_SHA, gh: context.gh });
+      const result = verifyStaging({
+        ...context,
+        sha: env.STAGING_SHA,
+        tree: env.TREE,
+      });
+      summary(
+        `Staging-verified tree ${env.TREE} (staging commit ${env.STAGING_SHA}):\n\n${result.map(({ repo, digest }) => `- \`${repo}@${digest}\``).join("\n")}`
+      );
+    } else if (command === "verified-legacy") {
+      // Transition release only (LEGACY_VERIFIED_TAG): the old pipeline-staging
+      // job, which tags the digests right after the deploy.
+      if (!LEGACY_VERIFIED_TAG) throw new Error("The legacy tag is retired");
       if (!TREE.test(env.TREE ?? "")) throw new Error("TREE is required");
       for (const { repo, digest } of parseDigests(
         env.DEPLOY_IMAGE_DIGESTS ?? ""
       ))
-        retag(
-          repo,
-          digest,
-          [`staging-verified-tree-${env.TREE}`],
-          context.docker
-        );
+        retag(repo, digest, [`${LEGACY_PREFIX}${env.TREE}`], context.docker);
+    } else if (command === "list-legacy-verified") {
+      // Read-only: needs a token that can read packages (the owner's gh login).
+      for (const { repo } of imageRepositories(
+        env.GITHUB_REPOSITORY_OWNER,
+        env.GITHUB_REPOSITORY
+      )) {
+        const [, owner, name] = repo.split("/");
+        const lines = context
+          .gh([
+            "api",
+            "--paginate",
+            `/users/${owner}/packages/container/${name}/versions`,
+            "--jq",
+            ".[] | {id, tags: .metadata.container.tags}",
+          ])
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => JSON.parse(line));
+        for (const { id, tags } of legacyUnreleased(lines))
+          console.log(`${name} version ${id}: ${tags.join(" ")}`);
+      }
     } else if (command === "publish-release") {
       if (!env.RELEASE_TAG) throw new Error("RELEASE_TAG is required");
       for (const { repo, digest } of parseDigests(
