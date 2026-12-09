@@ -1,6 +1,6 @@
 """Refuse up front when a newer release migrated a database this image does not know (#2073).
 
-``src.utils.rollback_preflight`` runs at the top of ``scripts/prestart.sh``. A known
+``src.operations.rollback_preflight`` runs at the top of ``scripts/prestart.sh``. A known
 revision passes, an unknown one refuses and names the database, and a database with
 no version table (new or empty) passes. The prestart test checks that a refusal stops
 prestart before any migration runs.
@@ -20,8 +20,8 @@ import pytest
 from sqlalchemy import Connection
 
 from src import db_timeouts
-from src.utils import rollback_preflight as preflight
-from src.utils import schema_release
+from src.operations import rollback_preflight as preflight
+from src.operations import schema_release
 
 PRESTART = Path(__file__).resolve().parents[2] / "scripts" / "prestart.sh"
 WXWATCH = next(h for h in preflight.OTHERS if h.name == "wxwatch")
@@ -308,9 +308,9 @@ async def _run_prestart(tmp_path: Path, *, refused: bool) -> tuple[int, str]:
         bin_dir,
         "python",
         f'echo "python $*" >> "{log}"\n'
-        'if [ "$*" = "-m src.utils.rollback_preflight" ]; then '
+        'if [ "$*" = "-m src.operations.rollback_preflight" ]; then '
         f"echo 'refused' >&2; exit {preflight_code}; fi\n"
-        'if [ "$*" = "-m src.utils.schema_release ahead" ]; then exit 1; fi\n'
+        'if [ "$*" = "-m src.operations.schema_release ahead" ]; then exit 1; fi\n'
         "exit 0\n",
     )
     _stub(bin_dir, "alembic", f'echo "alembic $*" >> "{log}"\nexit 0\n')
@@ -346,6 +346,6 @@ async def test_prestart_runs_the_preflight_before_the_migrations(
     code, output = await _run_prestart(tmp_path, refused=False)
     assert code == 0, output
     lines = output.splitlines()
-    preflight_at = lines.index("python -m src.utils.rollback_preflight")
+    preflight_at = lines.index("python -m src.operations.rollback_preflight")
     assert preflight_at < lines.index("alembic upgrade head")
-    assert preflight_at < lines.index("python -m src.utils.schema_release ahead")
+    assert preflight_at < lines.index("python -m src.operations.schema_release ahead")

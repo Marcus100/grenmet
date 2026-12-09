@@ -48,27 +48,16 @@ async def require_organisation_permission(
     An organisation-wide assignment always counts; a department assignment
     counts only for ``department_id``. Superusers pass.
     """
-    if actor.is_superuser:
+    from src.auth.policy import AccessScope, can
+
+    if await can(
+        session,
+        actor,
+        key,
+        organisation=organisation_id,
+        scope=AccessScope(department_id=department_id),
+    ):
         return
-    roles = {
-        role.id
-        for role in actor.roles
-        if any(p.key.lower() == key.lower() for p in role.permissions)
-    }
-    for assignment in await active_assignments(session, actor.id):
-        if (
-            assignment.organisation_id != organisation_id
-            or assignment.role_id not in roles
-        ):
-            continue
-        if assignment.scope == RoleAssignmentScope.ALL:
-            return
-        if (
-            department_id
-            and assignment.scope == RoleAssignmentScope.DEPARTMENT
-            and assignment.department_id == department_id
-        ):
-            return
     raise AppException("Insufficient scope for this organisation", 403)
 
 

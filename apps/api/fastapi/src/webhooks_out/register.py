@@ -19,11 +19,13 @@ DOMAIN = Domain(
             "webhooks.read",
             "API key: read Barrels Webhooks data",
             binding="organisation",
+            entitlement="webhooks",
         ),
         PermissionDef(
             "webhooks.write",
             "API key: change Barrels Webhooks data",
             binding="organisation",
+            entitlement="webhooks",
         ),
     ),
 )
