@@ -76,6 +76,7 @@ from src.auth.sessions import (
     revoke_session,
     revoke_user_sessions,
     rotate_session,
+    sync_privilege,
     touch_session,
 )
 from src.auth.totp_enrolment import (
@@ -145,6 +146,7 @@ __all__ = [
     "require_user_management",
     "record_activity",
     "revoke_session",
+    "sync_privilege",
     "end_refused_session",
     "end_reused_session_chain",
     "end_reused_session_chain_with_retry",

@@ -144,13 +144,14 @@ async def create_session(
         require_approved_account(user)
     now = utc_now()
     session_secret = create_session_token()
+    privileged = await person_is_privileged(session, user)
     user.last_login_at = now
     session.add(user)
     original_sign_in = signed_in_at or now
     expires_at = now + (expires_delta or get_session_expires_delta())
     # Absolute lifetime (#2915): never later than the original sign-in plus the app's
     # lifetime, so a refresh (which passes ``signed_in_at`` through) cannot extend it.
-    expires_at = min(expires_at, absolute_end(app_name, original_sign_in))
+    expires_at = min(expires_at, absolute_end(app_name, original_sign_in, privileged))
     cap = session_cap(app_name)
     if cap is not None:
         expires_at = min(expires_at, original_sign_in + cap)
@@ -160,6 +161,7 @@ async def create_session(
             step_up_verified_at=step_up_verified_at,
             email_code_verified_at=email_code_verified_at,
             signed_in_at=original_sign_in,
+            privileged=privileged,
             user_id=user.id,
             session_token=hash_session_token(session_secret),
             expires_at=expires_at,
@@ -222,6 +224,31 @@ async def get_active_session_by_secret(
     return db_session
 
 
+async def person_is_privileged(session: AsyncSession, user: User) -> bool:
+    """Whether the person holds privileged access (superuser or privileged permission)."""
+    from src.auth.privileged_mfa import is_privileged
+
+    return await is_privileged(session, user)
+
+
+async def sync_privilege(
+    *, session: AsyncSession, db_session: AuthSession, user: User
+) -> None:
+    """Raise a session to the privileged lifetimes when its person now holds access.
+
+    Sessions are stamped at creation. A role gained later is picked up here, at the
+    next access-token exchange, refresh, cookie request or handoff, so the person's
+    older sessions (account session included) follow the privileged policy too. Only
+    ever raises: a demotion shortens nothing and lengthens nothing."""
+    if db_session.privileged or db_session.revoked_at is not None:
+        return
+    if await person_is_privileged(session, user):
+        db_session.privileged = True
+        db_session.updated_at = utc_now()
+        session.add(db_session)
+        await session.commit()
+
+
 async def end_session_past_lifetime(
     *, session: AsyncSession, db_session: AuthSession
 ) -> None:
@@ -263,11 +290,16 @@ async def touch_session(
 ACTIVITY_WRITE_INTERVAL = timedelta(seconds=60)
 
 
-async def record_activity(*, session: AsyncSession, db_session: AuthSession) -> None:
+async def record_activity(
+    *, session: AsyncSession, db_session: AuthSession, background: bool = False
+) -> None:
     """Move the idle clock of a session used through its cookie (#2915).
 
     Bearer clients move it on every access-token exchange; the cookie routes
-    (``browser.get_cookie_user``) never exchange, so they record it here."""
+    (``browser.get_cookie_user``) never exchange, so they record it here. A
+    ``background`` poll records nothing."""
+    if background:
+        return
     now = utc_now()
     if now - db_session.last_used_at < ACTIVITY_WRITE_INTERVAL:
         return
@@ -390,8 +422,13 @@ async def exchange_session_for_access_token(
     session_secret: str,
     user_agent: str | None = None,
     ip_address: str | None = None,
+    background: bool = False,
 ) -> tuple[AuthSession, User, str, Any] | None:
-    """Validate a session, refresh its activity metadata, and mint a short-lived access token."""
+    """Validate a session, refresh its activity metadata, and mint a short-lived access token.
+
+    ``background`` is a poll nobody is looking at (the notification bell): the session
+    is checked and a token minted, but the idle clock does not move, so polling cannot
+    keep a session alive. A caller can only ever shorten a session by sending it."""
     db_session = await get_active_session_by_secret(
         session=session, session_secret=session_secret, raise_on_lifetime=True
     )
@@ -399,6 +436,9 @@ async def exchange_session_for_access_token(
         return None
 
     user = await get_user_by_id(session=session, user_id=db_session.user_id)
+    if user is not None:
+        await sync_privilege(session=session, db_session=db_session, user=user)
+        await end_session_past_lifetime(session=session, db_session=db_session)
     if await end_refused_session(session=session, db_session=db_session, user=user):
         return None
     scoped_app = db_session.app_name if is_app_scoped(db_session.app_name) else None
@@ -433,12 +473,13 @@ async def exchange_session_for_access_token(
             login_session=db_session,
             app_key="cms" if db_session.app_name == "cms" else None,
         )
-    db_session = await touch_session(
-        session=session,
-        db_session=db_session,
-        user_agent=user_agent,
-        ip_address=ip_address,
-    )
+    if not background:
+        db_session = await touch_session(
+            session=session,
+            db_session=db_session,
+            user_agent=user_agent,
+            ip_address=ip_address,
+        )
     access_token, access_token_expires_at = issue_access_token_for_user(
         user=user,
         expires_delta=get_session_access_token_expires_delta(),
@@ -469,6 +510,7 @@ async def rotate_session(
     await session.refresh(db_session, with_for_update=True)
     if await end_refused_session(session=session, db_session=db_session, user=user):
         raise AppException("Sign in again", 401)
+    await sync_privilege(session=session, db_session=db_session, user=user)
     if db_session.revoked_at is None:
         await end_session_past_lifetime(session=session, db_session=db_session)
     if not is_session_active(db_session):

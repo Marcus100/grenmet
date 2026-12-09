@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { buildApiProxyUrl } from "@/lib/api-proxy-target";
+import { isBackgroundRequest } from "@/lib/background-request";
 import { getAuthApiBaseUrl } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 import { isSameOrigin, isWriteMethod } from "@/lib/request-guards";
@@ -113,7 +114,11 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
 
   let accessToken: string;
   try {
-    const session = await exchangeSessionForAccessToken(sessionToken);
+    // A poll nobody made (the notification bell) must not keep the session alive.
+    const session = await exchangeSessionForAccessToken(
+      sessionToken,
+      isBackgroundRequest(request)
+    );
     accessToken = session.access_token;
   } catch (error) {
     if (isAuthApiError(error) && error.status === 401) {

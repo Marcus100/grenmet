@@ -27,6 +27,8 @@ from src.exceptions import AuthenticationError
 from src.utils.datetime import utc_now
 
 if TYPE_CHECKING:
+    from fastapi import Request
+
     from src.auth.models import Session as AuthSession
 
 EndReason = Literal["expired", "idle"]
@@ -50,13 +52,18 @@ class SessionPolicy:
     idle: timedelta
 
 
-def session_policy(app_name: str | None) -> SessionPolicy:
-    """The lifetimes for a session of this app (None or unknown: an account session)."""
+def session_policy(app_name: str | None, privileged: bool = False) -> SessionPolicy:
+    """The lifetimes for a session of this app and person.
+
+    Privileged when the person is (``privileged``, stamped on the session from
+    ``privileged_mfa.is_privileged``: a superuser or a holder of a privileged
+    permission, in any app including the auth.barrels.gd account session), or the app
+    is a staff-scope, ``privileged_members`` or CMS app. Otherwise ordinary."""
     app = find_app(app_name)
-    privileged = app is not None and (
-        app.scope == "staff" or app.privileged_members or app.key == "cms"
-    )
-    if privileged:
+    if privileged or (
+        app is not None
+        and (app.scope == "staff" or app.privileged_members or app.key == "cms")
+    ):
         absolute = timedelta(hours=auth_settings.SESSION_PRIVILEGED_ABSOLUTE_HOURS)
         idle = timedelta(minutes=auth_settings.SESSION_PRIVILEGED_IDLE_MINUTES)
     else:
@@ -67,9 +74,11 @@ def session_policy(app_name: str | None) -> SessionPolicy:
     return SessionPolicy(absolute=absolute, idle=idle)
 
 
-def absolute_end(app_name: str | None, signed_in_at: datetime) -> datetime:
+def absolute_end(
+    app_name: str | None, signed_in_at: datetime, privileged: bool = False
+) -> datetime:
     """When a session that began at ``signed_in_at`` must end, however often refreshed."""
-    return signed_in_at + session_policy(app_name).absolute
+    return signed_in_at + session_policy(app_name, privileged).absolute
 
 
 def end_reason(
@@ -79,7 +88,7 @@ def end_reason(
     current = now or utc_now()
     if db_session.expires_at <= current:
         return "expired"
-    policy = session_policy(db_session.app_name)
+    policy = session_policy(db_session.app_name, db_session.privileged)
     started = db_session.signed_in_at or db_session.created_at
     if current >= started + policy.absolute:
         return "expired"
@@ -96,3 +105,12 @@ class SessionLifetimeError(AuthenticationError):
         super().__init__(message, headers={"WWW-Authenticate": "Bearer"})
         self.extra = {"code": code}
         self.reason = reason
+
+
+#: Sent by pollers (the notification bell) so a request nobody made does not count as
+#: activity. Honouring it can only shorten a session: the idle clock stays where it was.
+BACKGROUND_HEADER: Final = "x-background-request"
+
+
+def is_background_request(request: Request) -> bool:
+    return request.headers.get(BACKGROUND_HEADER) == "1"

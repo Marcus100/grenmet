@@ -9,9 +9,10 @@ ended session is refused with a stable ``code``.
 from datetime import timedelta
 
 import pytest
+from pydantic import SecretStr, ValidationError
 
 from src.auth import service, session_policy, sessions
-from src.auth.config import auth_settings
+from src.auth.config import AuthConfig, auth_settings
 from src.auth.models import Session as LoginSession
 from src.dependencies import require_live_token_session
 from src.exceptions import AuthenticationError
@@ -36,8 +37,8 @@ def advance(clock, **delta) -> None:
     clock["at"] = clock["at"] + timedelta(**delta)
 
 
-async def open_session(db, *, app_name: str | None, user=None):
-    user = user or await make_user(db, superuser=True)
+async def open_session(db, *, app_name: str | None, user=None, superuser: bool = False):
+    user = user or await make_user(db, superuser=superuser)
     row, secret = await sessions.create_session(
         session=db, user=user, app_name=app_name, enforce_approval=False
     )
@@ -252,3 +253,151 @@ async def test_cookie_use_records_activity_at_most_once_a_minute(db_async, clock
     advance(clock, seconds=40)
     await sessions.record_activity(session=db_async, db_session=row)
     assert row.last_used_at == clock["at"]
+
+
+# --- Privileged people, in any app (#2915 review) -------------------------------
+
+
+async def test_a_privileged_persons_account_session_gets_the_privileged_lifetimes(
+    db_async, clock
+):
+    _, row, _ = await open_session(db_async, app_name=None, superuser=True)
+    assert row.privileged is True
+    assert row.expires_at == clock["at"] + timedelta(hours=12)
+    _, ordinary, _ = await open_session(db_async, app_name=None)
+    assert ordinary.privileged is False
+
+
+async def test_a_privileged_account_session_ends_after_thirty_idle_minutes(
+    async_client, db_async, clock
+):
+    _, _, secret = await open_session(db_async, app_name=None, superuser=True)
+    advance(clock, minutes=29)
+    assert (
+        await async_client.post(EXCHANGE, json={"session_token": secret})
+    ).status_code == 200
+    advance(clock, minutes=31)
+
+    refused = await async_client.post(EXCHANGE, json={"session_token": secret})
+
+    assert refused.status_code == 401
+    assert refused.json()["code"] == "session_idle"
+
+
+async def test_a_privileged_account_sessions_token_is_refused_after_twelve_hours_and_idle(
+    db_async, clock
+):
+    user, row, _ = await open_session(db_async, app_name=None, superuser=True)
+    token, _ = sessions.issue_access_token_for_user(user=user, db_session=row)
+    await require_live_token_session(db_async, token)
+
+    advance(clock, minutes=31)
+    with pytest.raises(AuthenticationError) as idle:
+        await require_live_token_session(db_async, token)
+    assert idle.value.extra == {"code": "session_idle"}
+
+    row.last_used_at = clock["at"]
+    await db_async.commit()
+    advance(clock, hours=12)
+    row.last_used_at = clock["at"]
+    await db_async.commit()
+    with pytest.raises(AuthenticationError) as expired:
+        await require_live_token_session(db_async, token)
+    assert expired.value.extra == {"code": "session_expired"}
+
+
+async def test_a_role_gained_later_moves_older_sessions_to_the_privileged_policy(
+    async_client, db_async, clock
+):
+    user, row, secret = await open_session(db_async, app_name=None)
+    assert row.privileged is False
+    advance(clock, hours=13)
+    user.is_superuser = True
+    db_async.add(user)
+    await db_async.commit()
+
+    refused = await async_client.post(EXCHANGE, json={"session_token": secret})
+
+    assert refused.status_code == 401
+    assert refused.json()["code"] == "session_expired"
+    assert (await stored(db_async, secret)).privileged is True
+
+
+async def test_an_idle_privileged_account_session_cannot_start_a_handoff(
+    async_client, db_async, clock, monkeypatch
+):
+    monkeypatch.setattr(
+        auth_settings,
+        "EVENTS_SSO_CLIENT_SECRET",
+        SecretStr("events-test-client-secret"),
+    )
+    _, _, secret = await open_session(db_async, app_name=None, superuser=True)
+    start = {"session_token": secret, "state": "s" * 24, "join": False}
+    handoff = "/api/v1/auth/apps/events/handoff"
+    assert (await async_client.post(handoff, json=start)).status_code == 200
+
+    advance(clock, minutes=31)
+
+    refused = await async_client.post(handoff, json=start)
+    assert refused.status_code == 401
+
+
+# --- Background polling ---------------------------------------------------------
+
+
+async def test_a_background_exchange_does_not_move_the_idle_clock(
+    async_client, db_async, clock
+):
+    _, row, secret = await open_session(db_async, app_name=STAFF_APP)
+    opened = row.last_used_at
+    headers = {"X-Background-Request": "1"}
+    for _ in range(3):
+        advance(clock, minutes=9)
+        ok = await async_client.post(
+            EXCHANGE, json={"session_token": secret}, headers=headers
+        )
+        assert ok.status_code == 200, ok.text
+    assert (await stored(db_async, secret)).last_used_at == opened
+
+    # Polling alone cannot keep it alive: 30 minutes after the last real use it ends.
+    advance(clock, minutes=4)
+    refused = await async_client.post(
+        EXCHANGE, json={"session_token": secret}, headers=headers
+    )
+    assert refused.status_code == 401
+    assert refused.json()["code"] == "session_idle"
+
+
+async def test_the_header_can_only_shorten_a_session(async_client, db_async, clock):
+    _, _, secret = await open_session(db_async, app_name=STAFF_APP)
+    advance(clock, minutes=29)
+    # Any other value is an ordinary request: it counts as activity.
+    ok = await async_client.post(
+        EXCHANGE, json={"session_token": secret}, headers={"X-Background-Request": "0"}
+    )
+    assert ok.status_code == 200
+    advance(clock, minutes=29)
+    assert (
+        await async_client.post(EXCHANGE, json={"session_token": secret})
+    ).status_code == 200
+
+
+# --- Settings bounds ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"SESSION_PRIVILEGED_ABSOLUTE_HOURS": 0},
+        {"SESSION_PRIVILEGED_ABSOLUTE_HOURS": 25},
+        {"SESSION_PRIVILEGED_IDLE_MINUTES": 0},
+        {"SESSION_PRIVILEGED_IDLE_MINUTES": 241},
+        {"SESSION_EXPIRE_DAYS": 0},
+        {"SESSION_EXPIRE_DAYS": 91},
+        {"SESSION_IDLE_DAYS": 0},
+        {"SESSION_IDLE_DAYS": 91},
+    ],
+)
+def test_lifetime_settings_are_bounded(overrides):
+    with pytest.raises(ValidationError):
+        AuthConfig.model_validate(overrides)

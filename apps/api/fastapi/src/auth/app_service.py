@@ -1030,6 +1030,8 @@ async def handoff_redeem(
     except ValueError:
         raise AppException(HANDOFF_EXPIRED, 400) from None
     source = await session.get(LoginSession, source_id)
+    if source is not None and source.user_id == user.id:
+        await service.sync_privilege(session=session, db_session=source, user=user)
     if (
         source is None
         or source.user_id != user.id
@@ -1044,7 +1046,7 @@ async def handoff_redeem(
         raise authenticator_required_error(app, verify_again=True)
     # The app's absolute lifetime counts from the account sign-in (#2915). Past it the
     # account session is ended too, so the person signs in again rather than looping.
-    if utc_now() >= absolute_end(app.key, original_sign_in):
+    if utc_now() >= absolute_end(app.key, original_sign_in, source.privileged):
         await service.revoke_session(session=session, db_session=source)
         raise SessionLifetimeError("expired")
     return await _session_response(

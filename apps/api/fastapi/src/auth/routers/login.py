@@ -61,6 +61,7 @@ from src.auth.schemas import (
     StepUpRequest,
     UserPublic,
 )
+from src.auth.session_policy import is_background_request
 from src.auth.utils import generate_password_reset_token
 from src.dependencies import CurrentUser, SessionDep, TokenDep
 from src.email import (
@@ -320,6 +321,7 @@ async def exchange_session_for_access_token(
         session_secret=body.session_token,
         user_agent=user_agent,
         ip_address=ip_address,
+        background=is_background_request(request),
     )
     if not exchange:
         raise AuthenticationError(

@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { isBackgroundRequest } from "./background-request";
+
+function request(pathname: string, method = "GET", headers = {}) {
+  return { headers: new Headers(headers), method, nextUrl: { pathname } };
+}
+
+describe("isBackgroundRequest", () => {
+  it("treats the bell's unread count as a poll", () => {
+    expect(
+      isBackgroundRequest(request("/api/v1/notifications/unread-count"))
+    ).toBe(true);
+  });
+
+  it("counts every other request as activity", () => {
+    expect(isBackgroundRequest(request("/api/v1/hr/employees"))).toBe(false);
+    expect(
+      isBackgroundRequest(
+        request("/api/v1/notifications/unread-count", "POST")
+      )
+    ).toBe(false);
+  });
+
+  it("honours the header, which can only shorten a session", () => {
+    expect(
+      isBackgroundRequest(
+        request("/api/v1/hr/employees", "GET", { "x-background-request": "1" })
+      )
+    ).toBe(true);
+  });
+});

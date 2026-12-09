@@ -347,6 +347,7 @@ class SessionCreate(BaseModel):
     step_up_verified_at: UtcDateTime | None = None
     email_code_verified_at: UtcDateTime | None = None
     signed_in_at: UtcDateTime | None = None
+    privileged: bool = False
     user_id: uuid.UUID
     session_token: str
     expires_at: UtcDateTime

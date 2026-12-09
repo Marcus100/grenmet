@@ -42,8 +42,9 @@ export function authApiFetch<T>(
   return _authApiFetch<T>(getAuthConfig(), path, parser, init);
 }
 
-export const exchangeSessionForAccessToken = cache((sessionToken: string) =>
-  _exchangeSessionForAccessToken(getAuthConfig(), sessionToken)
+export const exchangeSessionForAccessToken = cache(
+  (sessionToken: string, background = false) =>
+    _exchangeSessionForAccessToken(getAuthConfig(), sessionToken, { background })
 );
 
 export function logoutSession(sessionToken: string): Promise<void> {

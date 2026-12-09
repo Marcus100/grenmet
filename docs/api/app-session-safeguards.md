@@ -164,12 +164,20 @@ are `SESSION_PRIVILEGED_ABSOLUTE_HOURS`, `SESSION_PRIVILEGED_IDLE_MINUTES`,
 `SESSION_EXPIRE_DAYS` and `SESSION_IDLE_DAYS`. An app's `max_session_hours` still
 shortens the absolute lifetime.
 
-- Privileged: staff-scope apps, apps with `privileged_members`, and CMS. Everything
-  else (account, self-service apps, unknown names) is ordinary.
+- Privileged: the person (`privileged_mfa.is_privileged`: a superuser or a holder of a
+  privileged permission) in any app, the auth.barrels.gd account session included, and
+  staff-scope apps, apps with `privileged_members` and CMS for everyone. Stamped on
+  `session.privileged` at creation and raised by `sessions.sync_privilege` at the next
+  exchange, refresh, cookie request or handoff after a role is gained. An idle-expired
+  privileged account session can no longer start a handoff or mint a token.
 - Absolute: counted from `signed_in_at`, carried through refresh and handoff, so
   refreshing never extends it. Applied to rows issued earlier too (computed live).
 - Idle: `last_used_at`, written by the server on each access-token exchange, refresh and
   (at most once a minute) cookie request. A client cannot move it.
+- Polling: a request sent with `X-Background-Request: 1` (the gaa-admin proxy sets it for the
+  notification bell's unread count, from a server-side list) is checked but does not move
+  the idle clock. The header can only shorten a session, so it cannot be abused.
+- Bounds: absolute hours 1 to 24, idle minutes 1 to 240, days 1 to 90.
 - Refusal: `is_session_active` is false; exchange, refresh, cookie routes and bearer
   tokens answer 401 with `code` `session_expired` or `session_idle`, and the session is
   revoked. A handoff into an app past its lifetime also ends the account session, so
