@@ -3,6 +3,7 @@
 from collections.abc import AsyncGenerator, Callable
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import httpx
@@ -411,3 +412,274 @@ def test_seeding_a_fresh_database_fills_the_first_version(
     assert awaiting > 0
     assert uncoded == 0
     assert again == (trips,)
+
+
+# --- Tier 2 (#2909): permissions per route, version states, scoping of trips ---
+
+
+async def test_signed_out_callers_are_refused() -> None:
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        for path in ("access", "catalogue", "timetable/current", "timetable/versions"):
+            assert (await client.get(f"{BASE}/{path}")).status_code == 401, path
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("POST", "routes", {"number": 9, "name": "Nine"}),
+        ("PUT", "routes/1", {"number": 1, "name": "Renamed"}),
+        ("POST", "stops", {"code": "NEW", "name": "New stop"}),
+        ("PUT", "stops/1", {"code": "AIRPORT", "name": "Airport"}),
+        ("POST", "timetable/versions", {"label": "Draft"}),
+    ],
+)
+async def test_registry_and_draft_creation_need_the_manage_key(
+    api: Callable[..., httpx.AsyncClient],
+    method: str,
+    path: str,
+    body: dict[str, Any],
+) -> None:
+    # Viewing and publishing are not managing.
+    async with api("transport.view", "transport.timetable.publish") as client:
+        denied = await client.request(method, f"{BASE}/{path}", json=body)
+    assert denied.status_code == 403, denied.text
+    async with api(*MANAGER) as client:
+        catalogue = (await client.get(f"{BASE}/catalogue")).json()
+    assert [r["number"] for r in catalogue["routes"]] == [1, 6]
+    assert "NEW" not in {s["code"] for s in catalogue["stops"]}
+
+
+async def test_draft_edits_need_manage_and_leave_the_draft_unchanged(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    async with api(*MANAGER) as client:
+        draft = (
+            await client.post(f"{BASE}/timetable/versions", json={"label": "Draft"})
+        ).json()
+        draft_id = draft["version"]["id"]
+        trip_id = draft["trips"][0]["id"]
+        trip_count = len(draft["trips"])
+    async with api("transport.view", "transport.timetable.publish") as client:
+        base = f"{BASE}/timetable/versions/{draft_id}"
+        responses = [
+            await client.put(base, json={"label": "Hijacked"}),
+            await client.post(f"{base}/discard"),
+            await client.post(f"{base}/trips", json=_trip()),
+            await client.put(f"{base}/trips/{trip_id}", json=_trip()),
+            await client.delete(f"{base}/trips/{trip_id}"),
+        ]
+    assert [r.status_code for r in responses] == [403] * 5
+    async with api(*MANAGER) as client:
+        after = (await client.get(f"{BASE}/timetable/versions/{draft_id}")).json()
+    assert after["version"]["label"] == "Draft"
+    assert after["version"]["state"] == "draft"
+    assert len(after["trips"]) == trip_count
+
+
+async def test_reading_a_version_needs_view_but_the_current_one_is_open(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    async with api(*MANAGER) as client:
+        draft_id = (
+            await client.post(f"{BASE}/timetable/versions", json={"label": "Draft"})
+        ).json()["version"]["id"]
+    async with api() as client:
+        assert (
+            await client.get(f"{BASE}/timetable/versions/{draft_id}")
+        ).status_code == 403
+        current = await client.get(f"{BASE}/timetable/current")
+    # Riders never see the unpublished draft.
+    assert current.status_code == 200
+    assert current.json()["version"]["id"] != draft_id
+    assert current.json()["version"]["state"] == "current"
+
+
+async def test_a_published_or_discarded_version_cannot_be_changed_again(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    today = service.today().isoformat()
+    async with api(*MANAGER) as client:
+        published_id = (
+            await client.post(f"{BASE}/timetable/versions", json={"label": "Live"})
+        ).json()["version"]["id"]
+        await client.post(
+            f"{BASE}/timetable/versions/{published_id}/publish",
+            json={"effectiveDate": today},
+        )
+        discarded_id = (
+            await client.post(f"{BASE}/timetable/versions", json={"label": "Dropped"})
+        ).json()["version"]["id"]
+        await client.post(f"{BASE}/timetable/versions/{discarded_id}/discard")
+
+        for version_id in (published_id, discarded_id):
+            base = f"{BASE}/timetable/versions/{version_id}"
+            refused = [
+                await client.put(base, json={"label": "Edit"}),
+                await client.post(f"{base}/discard"),
+                await client.post(f"{base}/publish", json={"effectiveDate": today}),
+                await client.post(f"{base}/trips", json=_trip()),
+            ]
+            assert [r.status_code for r in refused] == [409] * 4, version_id
+        live = (await client.get(f"{BASE}/timetable/versions/{published_id}")).json()
+        dropped = (await client.get(f"{BASE}/timetable/versions/{discarded_id}")).json()
+    assert live["version"]["label"] == "Live"
+    assert live["version"]["state"] == "current"
+    assert dropped["version"]["state"] == "discarded"
+
+
+async def test_allowed_actions_follow_the_version_state(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    async with api(*MANAGER) as client:
+        draft = (
+            await client.post(f"{BASE}/timetable/versions", json={"label": "Draft"})
+        ).json()["version"]
+        versions = (await client.get(f"{BASE}/timetable/versions")).json()
+    assert draft["allowedActions"] == ["edit", "publish", "discard"]
+    live = next(v for v in versions if v["state"] == "current")
+    assert live["allowedActions"] == []
+
+
+async def test_a_draft_with_no_trips_cannot_be_published_but_warnings_do_not_block(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    today = service.today().isoformat()
+    async with api(*MANAGER) as client:
+        draft = (
+            await client.post(f"{BASE}/timetable/versions", json={"label": "Empty"})
+        ).json()
+        draft_id = draft["version"]["id"]
+        for trip in draft["trips"]:
+            removed = await client.delete(
+                f"{BASE}/timetable/versions/{draft_id}/trips/{trip['id']}"
+            )
+            assert removed.status_code == 204
+        empty = (await client.get(f"{BASE}/timetable/versions/{draft_id}")).json()
+        assert empty["trips"] == []
+        assert {i["code"]: i["severity"] for i in empty["issues"]} == {
+            "no_trips": "error"
+        }
+        blocked = await client.post(
+            f"{BASE}/timetable/versions/{draft_id}/publish",
+            json={"effectiveDate": today},
+        )
+        assert blocked.status_code == 422
+
+        # A trip with no stops is only a warning: the draft can go live.
+        added = await client.post(
+            f"{BASE}/timetable/versions/{draft_id}/trips", json=_trip(stops=[])
+        )
+        assert added.status_code == 201
+        issues = (await client.get(f"{BASE}/timetable/versions/{draft_id}")).json()[
+            "issues"
+        ]
+        assert {i["severity"] for i in issues} == {"warning"}
+        published = await client.post(
+            f"{BASE}/timetable/versions/{draft_id}/publish",
+            json={"effectiveDate": today},
+        )
+    assert published.status_code == 200
+
+
+async def test_trips_are_only_reachable_through_their_own_version(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    async with api(*MANAGER) as client:
+        versions = (await client.get(f"{BASE}/timetable/versions")).json()
+        v1_id = versions[0]["id"]
+        draft = (
+            await client.post(f"{BASE}/timetable/versions", json={"label": "Draft"})
+        ).json()
+        draft_id = draft["version"]["id"]
+        v1_trip = (await client.get(f"{BASE}/timetable/versions/{v1_id}")).json()[
+            "trips"
+        ][0]["id"]
+        draft_trip = draft["trips"][0]["id"]
+        # A trip id from the published version, addressed through the draft.
+        wrong_replace = await client.put(
+            f"{BASE}/timetable/versions/{draft_id}/trips/{v1_trip}", json=_trip()
+        )
+        wrong_delete = await client.delete(
+            f"{BASE}/timetable/versions/{draft_id}/trips/{v1_trip}"
+        )
+        missing = await client.delete(
+            f"{BASE}/timetable/versions/{draft_id}/trips/999999"
+        )
+        no_version = await client.get(f"{BASE}/timetable/versions/999999")
+        no_version_publish = await client.post(
+            f"{BASE}/timetable/versions/999999/publish",
+            json={"effectiveDate": service.today().isoformat()},
+        )
+        still = (await client.get(f"{BASE}/timetable/versions/{v1_id}")).json()
+    assert wrong_replace.status_code == 404
+    assert wrong_delete.status_code == 404
+    assert missing.status_code == 404
+    assert no_version.status_code == 404
+    assert no_version_publish.status_code == 404
+    assert v1_trip in {t["id"] for t in still["trips"]}
+    assert draft_trip != v1_trip
+
+
+async def test_editing_a_draft_does_not_touch_the_published_timetable(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    async with api(*MANAGER) as client:
+        before = (await client.get(f"{BASE}/timetable/current")).json()
+        draft = (
+            await client.post(f"{BASE}/timetable/versions", json={"label": "Draft"})
+        ).json()
+        draft_id = draft["version"]["id"]
+        for trip in draft["trips"]:
+            await client.delete(
+                f"{BASE}/timetable/versions/{draft_id}/trips/{trip['id']}"
+            )
+        renamed = await client.put(
+            f"{BASE}/timetable/versions/{draft_id}",
+            json={"label": "Renamed", "notes": "n", "sourceRef": "memo-1"},
+        )
+        after = (await client.get(f"{BASE}/timetable/current")).json()
+    assert renamed.json()["version"]["label"] == "Renamed"
+    assert renamed.json()["version"]["sourceRef"] == "memo-1"
+    assert len(after["trips"]) == len(before["trips"]) > 0
+    assert after["version"]["id"] == before["version"]["id"]
+
+
+async def test_registry_updates_are_validated_and_scoped(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    async with api(*MANAGER) as client:
+        duplicate_number = await client.put(
+            f"{BASE}/routes/6", json={"number": 1, "name": "Mardigras"}
+        )
+        renamed = await client.put(
+            f"{BASE}/routes/6",
+            json={"number": 6, "name": "Mardi Gras", "active": False},
+        )
+        missing_route = await client.put(
+            f"{BASE}/routes/999", json={"number": 50, "name": "Ghost"}
+        )
+        missing_stop = await client.put(
+            f"{BASE}/stops/999", json={"code": "GHOST", "name": "Ghost"}
+        )
+        taken_code = await client.put(
+            f"{BASE}/stops/2", json={"code": "AIRPORT", "name": "Market Square"}
+        )
+        bad_number = await client.post(
+            f"{BASE}/routes", json={"number": 0, "name": "Zero"}
+        )
+        blank_name = await client.post(f"{BASE}/routes", json={"number": 8, "name": ""})
+        catalogue = (await client.get(f"{BASE}/catalogue")).json()
+    assert duplicate_number.status_code == 409
+    assert renamed.status_code == 200
+    assert renamed.json()["active"] is False
+    assert missing_route.status_code == 404
+    assert missing_stop.status_code == 404
+    assert taken_code.status_code == 409
+    assert bad_number.status_code == 422
+    assert blank_name.status_code == 422
+    assert {r["number"]: r["name"] for r in catalogue["routes"]} == {
+        1: "St. Patrick",
+        6: "Mardi Gras",
+    }
