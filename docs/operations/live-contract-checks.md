@@ -50,6 +50,7 @@ contract gains one that is neither approved nor in `sweep.skip`. Exports and
 downloads (`/api/v1/cap/statistics/export.csv`, the profile photo) and routes
 that call out and store the answer (`/api/v1/payments/org/connect`) are skipped.
 The `admin` role only calls its own short allowlist, `sweep.roleScope.admin`.
+Events routes take an Events app session, and Events refuses an account token with `401` on purpose (ADR-0016). `sweep.appSessions.events` lists them: the `member` role also signs in to the app (`POST /api/v1/auth/apps/events/login`, same account, no extra secret) and calls them with that token; roles not listed do not call them. Each path names the statuses it must answer: `200` for member routes and `403` for the organiser and moderator routes, because the contract member is neither (a `200` there means the member gained privileges). The scheduled subset's `events` journey uses the same session (`appSession` on the check). If #3106's `sweep.appSession` list and `expectStatusSignedIn` are on dev, remove them: this replaces them.
 
 Contract paths are data from the commit under test, so only plain API paths
 are ever called: a path must start with `/api/` and may hold only letters,
