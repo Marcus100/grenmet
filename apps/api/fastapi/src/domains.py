@@ -28,6 +28,7 @@ from src.almanac.register import DOMAIN as ALMANAC
 from src.app_waitlists.register import DOMAIN as APP_WAITLISTS
 from src.audit.register import DOMAIN as AUDIT
 from src.auth.register import DOMAIN as AUTH
+from src.aviationmet.register import DOMAIN as AVIATIONMET
 from src.baseline.register import DOMAIN as BASELINE
 from src.billing.register import DOMAIN as BILLING
 from src.bookings.register import DOMAIN as BOOKINGS
@@ -88,6 +89,7 @@ DOMAINS: tuple[Domain, ...] = (
     MONITORING,
     OPSLOG,
     INCIDENTS,
+    AVIATIONMET,
     CASES,
     COMMERCE,
     SALESBUS,
@@ -226,6 +228,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "commerce.org",
     "commerce.me",
     "salesbus.org",
+    "aviationmet.org",
 )
 
 

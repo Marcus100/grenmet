@@ -23,7 +23,7 @@ entry. Never allowlist a route to make the matrix pass.
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 import httpx
@@ -114,6 +114,7 @@ APPS = (
     "opslog",
     "incidents",
     "safety",
+    "aviationmet",
 )
 #: Domains with ``me``/``org`` routes the matrix does not walk, and why. Empty since
 #: #2381: every domain is walked, so a new domain fails ``test_every_route_is_covered``
@@ -132,6 +133,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "auth": (Base.metadata.tables[LoginSession.__tablename__],),
     "cases": _tables("cases"),
     "incidents": _tables("incidents"),
+    "aviationmet": _tables("aviationmet"),
     "opslog": _tables("opslog"),
     "ticketing": _tables("printix"),
     "profile-images": (Base.metadata.tables[UserImage.__tablename__],),
@@ -974,6 +976,45 @@ async def opslog_entry(w: World) -> Params:
     }
 
 
+def _warning_body() -> dict[str, Any]:
+    start = datetime.now(UTC) - timedelta(minutes=5)
+    return {
+        "kind": "aerodrome",
+        "aerodrome": "TGPY",
+        "phenomenon": "thunderstorm",
+        "valid_from": start.isoformat(),
+        "valid_to": (start + timedelta(hours=2)).isoformat(),
+    }
+
+
+async def aviationmet_draft(w: World) -> Params:
+    """A draft warning of A, drafted by a forecaster (not the owner who acts on it)."""
+    forecaster = await _member_with(w, w.a, "aviationmet-forecaster")
+    warning = await _made(
+        w, "/aviationmet/org/warnings", _warning_body(), by=forecaster
+    )
+    return {"warning_id": warning["id"]}
+
+
+async def aviationmet_issued(w: World) -> Params:
+    """An issued warning of A: drafted by a forecaster, checked by a checker."""
+    params = await aviationmet_draft(w)
+    checker = await _member_with(w, w.a, "aviationmet-checker")
+    base = f"/aviationmet/org/warnings/{params['warning_id']}"
+    await _made(w, f"{base}/check", by=checker)
+    await _made(w, f"{base}/issue")
+    return params
+
+
+async def aviationmet_checked(w: World) -> Params:
+    params = await aviationmet_draft(w)
+    checker = await _member_with(w, w.a, "aviationmet-checker")
+    await _made(
+        w, f"/aviationmet/org/warnings/{params['warning_id']}/check", by=checker
+    )
+    return params
+
+
 async def incidents_draft(w: World) -> Params:
     """A category of A with one checklist item, and a draft incident in it."""
     category_id = (
@@ -1133,6 +1174,7 @@ SR = "/commerce/org/salesbus/runs/{run_id}"
 CS = "/commerce/org/sales/{sale_id}"
 PE = "/ticketing/org/events/{event_id}"
 IN = "/incidents/org/incidents/{incident_id}"
+AW = "/aviationmet/org/warnings/{warning_id}"
 OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
@@ -1434,6 +1476,12 @@ CASES: list[Case] = [
         auth_session,
         auth="account",
     ),
+    # aviationmet
+    Case("GET", AW, aviationmet_draft),
+    Case("PUT", AW, aviationmet_draft, _warning_body()),
+    Case("POST", f"{AW}/check", aviationmet_draft),
+    Case("POST", f"{AW}/issue", aviationmet_checked),
+    Case("POST", f"{AW}/cancel", aviationmet_issued),
     # incidents
     Case(
         "PATCH",

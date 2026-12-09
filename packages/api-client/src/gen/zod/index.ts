@@ -1416,6 +1416,114 @@ export { aviationDraftWriteSchema } from "./aviationDraftWriteSchema.js";
 export { aviationHistorySchema } from "./aviationHistorySchema.js";
 export { aviationIssuePropertiesSeverityEnumSchema } from "./aviationIssuePropertiesSeverityEnumSchema.js";
 export { aviationIssueSchema } from "./aviationIssueSchema.js";
+export {
+  aviationmetCancelWarningBodySchema,
+  aviationmetCancelWarningErrorSchema,
+  aviationmetCancelWarningHeadersSchema,
+  aviationmetCancelWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetCancelWarningPathSchema,
+  aviationmetCancelWarningPathWarningIdSchema,
+  aviationmetCancelWarningResponseSchema,
+  aviationmetCancelWarningStatus200Schema,
+  aviationmetCancelWarningStatus400Schema,
+  aviationmetCancelWarningStatus401Schema,
+  aviationmetCancelWarningStatus403Schema,
+  aviationmetCancelWarningStatus404Schema,
+  aviationmetCancelWarningStatus409Schema,
+  aviationmetCancelWarningStatus422Schema,
+} from "./aviationmetCancelWarningSchema.js";
+export {
+  aviationmetCheckWarningErrorSchema,
+  aviationmetCheckWarningHeadersSchema,
+  aviationmetCheckWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetCheckWarningPathSchema,
+  aviationmetCheckWarningPathWarningIdSchema,
+  aviationmetCheckWarningResponseSchema,
+  aviationmetCheckWarningStatus200Schema,
+  aviationmetCheckWarningStatus400Schema,
+  aviationmetCheckWarningStatus401Schema,
+  aviationmetCheckWarningStatus403Schema,
+  aviationmetCheckWarningStatus404Schema,
+  aviationmetCheckWarningStatus409Schema,
+  aviationmetCheckWarningStatus422Schema,
+} from "./aviationmetCheckWarningSchema.js";
+export {
+  aviationmetCreateWarningBodySchema,
+  aviationmetCreateWarningErrorSchema,
+  aviationmetCreateWarningHeadersSchema,
+  aviationmetCreateWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetCreateWarningResponseSchema,
+  aviationmetCreateWarningStatus201Schema,
+  aviationmetCreateWarningStatus400Schema,
+  aviationmetCreateWarningStatus401Schema,
+  aviationmetCreateWarningStatus403Schema,
+  aviationmetCreateWarningStatus404Schema,
+  aviationmetCreateWarningStatus422Schema,
+} from "./aviationmetCreateWarningSchema.js";
+export {
+  aviationmetGetWarningErrorSchema,
+  aviationmetGetWarningHeadersSchema,
+  aviationmetGetWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetGetWarningPathSchema,
+  aviationmetGetWarningPathWarningIdSchema,
+  aviationmetGetWarningResponseSchema,
+  aviationmetGetWarningStatus200Schema,
+  aviationmetGetWarningStatus400Schema,
+  aviationmetGetWarningStatus401Schema,
+  aviationmetGetWarningStatus403Schema,
+  aviationmetGetWarningStatus404Schema,
+  aviationmetGetWarningStatus422Schema,
+} from "./aviationmetGetWarningSchema.js";
+export {
+  aviationmetIssueWarningErrorSchema,
+  aviationmetIssueWarningHeadersSchema,
+  aviationmetIssueWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetIssueWarningPathSchema,
+  aviationmetIssueWarningPathWarningIdSchema,
+  aviationmetIssueWarningResponseSchema,
+  aviationmetIssueWarningStatus200Schema,
+  aviationmetIssueWarningStatus400Schema,
+  aviationmetIssueWarningStatus401Schema,
+  aviationmetIssueWarningStatus403Schema,
+  aviationmetIssueWarningStatus404Schema,
+  aviationmetIssueWarningStatus409Schema,
+  aviationmetIssueWarningStatus422Schema,
+} from "./aviationmetIssueWarningSchema.js";
+export {
+  aviationmetListWarningsErrorSchema,
+  aviationmetListWarningsHeadersSchema,
+  aviationmetListWarningsHeaderXBarrelsOrganisationSchema,
+  aviationmetListWarningsQueryActiveSchema,
+  aviationmetListWarningsQueryAerodromeSchema,
+  aviationmetListWarningsQueryKindSchema,
+  aviationmetListWarningsQueryPageSchema,
+  aviationmetListWarningsQuerySchema,
+  aviationmetListWarningsQuerySizeSchema,
+  aviationmetListWarningsQueryStatusSchema,
+  aviationmetListWarningsResponseSchema,
+  aviationmetListWarningsStatus200Schema,
+  aviationmetListWarningsStatus400Schema,
+  aviationmetListWarningsStatus401Schema,
+  aviationmetListWarningsStatus403Schema,
+  aviationmetListWarningsStatus404Schema,
+  aviationmetListWarningsStatus422Schema,
+} from "./aviationmetListWarningsSchema.js";
+export {
+  aviationmetUpdateWarningBodySchema,
+  aviationmetUpdateWarningErrorSchema,
+  aviationmetUpdateWarningHeadersSchema,
+  aviationmetUpdateWarningHeaderXBarrelsOrganisationSchema,
+  aviationmetUpdateWarningPathSchema,
+  aviationmetUpdateWarningPathWarningIdSchema,
+  aviationmetUpdateWarningResponseSchema,
+  aviationmetUpdateWarningStatus200Schema,
+  aviationmetUpdateWarningStatus400Schema,
+  aviationmetUpdateWarningStatus401Schema,
+  aviationmetUpdateWarningStatus403Schema,
+  aviationmetUpdateWarningStatus404Schema,
+  aviationmetUpdateWarningStatus409Schema,
+  aviationmetUpdateWarningStatus422Schema,
+} from "./aviationmetUpdateWarningSchema.js";
 export { aviationRevisionReadSchema } from "./aviationRevisionReadSchema.js";
 export { aviationValidationRequestSchema } from "./aviationValidationRequestSchema.js";
 export { aviationValidationResponseSchema } from "./aviationValidationResponseSchema.js";
@@ -10796,6 +10904,7 @@ export { permissionPublicSchema } from "./permissionPublicSchema.js";
 export { personChipSchema } from "./personChipSchema.js";
 export { personnelStatusSchema } from "./personnelStatusSchema.js";
 export { personSuggestionSchema } from "./personSuggestionSchema.js";
+export { phenomenonSchema } from "./phenomenonSchema.js";
 export { plansPublicSchema } from "./plansPublicSchema.js";
 export { platformMemberAddSchema } from "./platformMemberAddSchema.js";
 export { platformMemberRemoveSchema } from "./platformMemberRemoveSchema.js";
@@ -12856,6 +12965,10 @@ export { trainingRecordInputPropertiesResultEnumSchema } from "./trainingRecordI
 export { trainingRecordInputSchema } from "./trainingRecordInputSchema.js";
 export { trainingRecordListSchema } from "./trainingRecordListSchema.js";
 export { trainingRecordPublicSchema } from "./trainingRecordPublicSchema.js";
+export { transmissionActionSchema } from "./transmissionActionSchema.js";
+export { transmissionChannelSchema } from "./transmissionChannelSchema.js";
+export { transmissionPublicSchema } from "./transmissionPublicSchema.js";
+export { transmissionResultSchema } from "./transmissionResultSchema.js";
 export { transportAccessSchema } from "./transportAccessSchema.js";
 export {
   transportAddTimetableTripBodySchema,
@@ -13065,6 +13178,7 @@ export {
   transportUpdateTimetableDraftStatus503Schema,
 } from "./transportUpdateTimetableDraftSchema.js";
 export { transportWeekdaySchema } from "./transportWeekdaySchema.js";
+export { trendSchema } from "./trendSchema.js";
 export { tripViewSchema } from "./tripViewSchema.js";
 export { tropicalSystemCreateSchema } from "./tropicalSystemCreateSchema.js";
 export { tropicalSystemEntryReadPropertiesActionEnumSchema } from "./tropicalSystemEntryReadPropertiesActionEnumSchema.js";
@@ -13147,6 +13261,14 @@ export { verificationRejectionSchema } from "./verificationRejectionSchema.js";
 export { verificationResendSchema } from "./verificationResendSchema.js";
 export { verificationStatusSchema } from "./verificationStatusSchema.js";
 export { visitOutcomeSchema } from "./visitOutcomeSchema.js";
+export { warningCancelSchema } from "./warningCancelSchema.js";
+export { warningCreateSchema } from "./warningCreateSchema.js";
+export { warningDetailSchema } from "./warningDetailSchema.js";
+export { warningKindSchema } from "./warningKindSchema.js";
+export { warningPageSchema } from "./warningPageSchema.js";
+export { warningPublicSchema } from "./warningPublicSchema.js";
+export { warningStatusSchema } from "./warningStatusSchema.js";
+export { warningUpdateSchema } from "./warningUpdateSchema.js";
 export { weatherImageSchema } from "./weatherImageSchema.js";
 export { webhookAdminDisableSchema } from "./webhookAdminDisableSchema.js";
 export { webhookDeliveryListSchema } from "./webhookDeliveryListSchema.js";

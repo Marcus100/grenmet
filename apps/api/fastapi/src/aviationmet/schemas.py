@@ -1,0 +1,130 @@
+"""Request and response bodies of the aviationmet module (ADR-0025 schema names)."""
+
+import re
+import uuid
+from datetime import timedelta
+
+from pydantic import Field, field_validator, model_validator
+
+from src.models import BaseModel, UtcDateTime
+
+from .models import (
+    Phenomenon,
+    TransmissionAction,
+    TransmissionChannel,
+    TransmissionResult,
+    Trend,
+    WarningKind,
+    WarningStatus,
+)
+
+#: Annex 3: a warning is valid for at most the period the local agreement sets;
+#: 24 hours is the outer limit this module accepts.
+MAX_VALIDITY = timedelta(hours=24)
+_ICAO = re.compile(r"^[A-Z]{4}$")
+
+
+class WarningFields(BaseModel):
+    """What a person writes into a warning; the same fields on create."""
+
+    kind: WarningKind
+    aerodrome: str = Field(min_length=4, max_length=4, description="ICAO indicator")
+    phenomenon: Phenomenon
+    observed: bool = False
+    trend: Trend = Trend.NO_CHANGE
+    wind_speed_kt: int | None = Field(default=None, ge=0, le=250)
+    gust_kt: int | None = Field(default=None, ge=0, le=250)
+    wind_direction_deg: int | None = Field(default=None, ge=0, le=360)
+    runway: str | None = Field(default=None, min_length=1, max_length=10)
+    remarks: str | None = Field(default=None, max_length=300)
+    valid_from: UtcDateTime
+    valid_to: UtcDateTime
+
+    @field_validator("aerodrome")
+    @classmethod
+    def _icao(cls, value: str) -> str:
+        value = value.strip().upper()
+        if not _ICAO.match(value):
+            raise ValueError("The aerodrome is a four-letter ICAO indicator")
+        return value
+
+    @model_validator(mode="after")
+    def _consistent(self) -> WarningFields:
+        if (self.kind is WarningKind.WIND_SHEAR) != (
+            self.phenomenon is Phenomenon.WIND_SHEAR
+        ):
+            raise ValueError("Only a wind-shear warning is about wind shear")
+        if self.valid_to <= self.valid_from:
+            raise ValueError("valid_to must be after valid_from")
+        if self.valid_to - self.valid_from > MAX_VALIDITY:
+            raise ValueError("A warning is valid for at most 24 hours")
+        if (
+            self.gust_kt is not None
+            and self.wind_speed_kt is not None
+            and self.gust_kt < self.wind_speed_kt
+        ):
+            raise ValueError("A gust cannot be lighter than the mean wind")
+        return self
+
+
+class WarningCreate(WarningFields):
+    pass
+
+
+class WarningUpdate(WarningFields):
+    """A draft is edited by sending it whole again."""
+
+
+class WarningCancel(BaseModel):
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class TransmissionPublic(BaseModel):
+    id: str
+    action: TransmissionAction
+    channel: TransmissionChannel
+    sent_at: UtcDateTime
+    result: TransmissionResult
+    detail: str | None
+
+
+class WarningPublic(BaseModel):
+    id: str
+    kind: WarningKind
+    aerodrome: str
+    phenomenon: Phenomenon
+    observed: bool
+    trend: Trend
+    wind_speed_kt: int | None
+    gust_kt: int | None
+    wind_direction_deg: int | None
+    runway: str | None
+    remarks: str | None
+    valid_from: UtcDateTime
+    valid_to: UtcDateTime
+    status: WarningStatus
+    sequence: int | None
+    #: The text form: as issued once issued, otherwise how it would read now.
+    text: str
+    cancel_text: str | None
+    drafted_by: uuid.UUID
+    checked_by: uuid.UUID | None
+    checked_at: UtcDateTime | None
+    issued_by: uuid.UUID | None
+    issued_at: UtcDateTime | None
+    cancelled_by: uuid.UUID | None
+    cancelled_at: UtcDateTime | None
+    cancel_reason: str | None
+    created_at: UtcDateTime
+
+
+class WarningDetail(WarningPublic):
+    transmissions: list[TransmissionPublic]
+
+
+class WarningPage(BaseModel):
+    data: list[WarningPublic]
+    count: int
+    page: int
+    size: int
+    total_pages: int

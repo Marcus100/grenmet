@@ -62,7 +62,11 @@ async def test_one_head_and_the_migration_reverses_and_reapplies(db_async) -> No
     await db_async.rollback()
     require_owned_database(settings.POSTGRES_DB, os.environ)
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert scripts.get_heads() == [REVISION]
+    heads = scripts.get_heads()
+    assert len(heads) == 1
+    assert REVISION in {
+        rev.revision for rev in scripts.iterate_revisions(heads, "base")
+    }
     migration = scripts.get_revision(REVISION).module
     with engine.connect() as raw:
         connection = raw.execution_options(isolation_level="AUTOCOMMIT")

@@ -1,0 +1,242 @@
+"""Aviation met routes (ADR-0079, ADR-0025 zone ``org``).
+
+Acts for the organisation named in ``X-Barrels-Organisation``; the organisation
+needs the ``aviationmet`` entitlement and the caller the key each route names:
+
+- ``aviationmet.warnings.read``: list and read warnings and their transmissions;
+- ``aviationmet.warnings.write``: draft and edit warnings;
+- ``aviationmet.warnings.check``: the second-person check;
+- ``aviationmet.warnings.issue``: issue and cancel.
+
+Owners and admins hold every key. No superuser bypass. Routers commit; service
+functions flush.
+"""
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, status
+
+from src.dependencies import SessionDep
+from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations.dependencies import OrgContext, require_org_permission
+from src.pagination import PaginationDep
+
+from . import rendering, service
+from .models import AviationWarning, Transmission, WarningKind, WarningStatus
+from .schemas import (
+    TransmissionPublic,
+    WarningCancel,
+    WarningCreate,
+    WarningDetail,
+    WarningPage,
+    WarningPublic,
+    WarningUpdate,
+)
+
+router = APIRouter(prefix="/aviationmet", tags=["aviationmet"])
+
+Reader = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.warnings.read"))
+]
+Writer = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.warnings.write"))
+]
+Checker = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.warnings.check"))
+]
+Issuer = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.warnings.issue"))
+]
+
+READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
+WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
+
+
+def _public(warning: AviationWarning) -> WarningPublic:
+    return WarningPublic.model_validate(
+        {
+            **{
+                name: getattr(warning, name)
+                for name in WarningPublic.model_fields
+                if name not in {"text"}
+            },
+            "text": warning.issued_text or rendering.render_warning(warning),
+        }
+    )
+
+
+def _detail(warning: AviationWarning, rows: list[Transmission]) -> WarningDetail:
+    return WarningDetail(
+        **_public(warning).model_dump(),
+        transmissions=[
+            TransmissionPublic.model_validate(r, from_attributes=True) for r in rows
+        ],
+    )
+
+
+async def _detailed(session: SessionDep, warning: AviationWarning) -> WarningDetail:
+    found = await service.transmissions_of(session, [warning.id])
+    return _detail(warning, found.get(warning.id, []))
+
+
+@router.get(
+    "/org/warnings",
+    response_model=WarningPage,
+    summary="List warnings",
+    description=(
+        "Newest first. `active=true` lists only issued warnings valid now and "
+        "ignores `status`."
+    ),
+    operation_id="aviationmetListWarnings",
+    responses=READ_ERRORS,
+)
+async def list_warnings(
+    *,
+    session: SessionDep,
+    org: Reader,
+    pagination: PaginationDep,
+    status_filter: Annotated[WarningStatus | None, Query(alias="status")] = None,
+    kind: WarningKind | None = None,
+    aerodrome: Annotated[str | None, Query(min_length=4, max_length=4)] = None,
+    active: bool = False,
+) -> Any:
+    rows, count = await service.list_warnings(
+        session,
+        organisation_id=org.organisation_id,
+        status=status_filter,
+        kind=kind,
+        aerodrome=aerodrome,
+        active_only=active,
+        pagination=pagination,
+    )
+    size = pagination.size
+    return WarningPage(
+        data=[_public(r) for r in rows],
+        count=count,
+        page=pagination.page,
+        size=size,
+        total_pages=(count + size - 1) // size if count > 0 else 1,
+    )
+
+
+@router.post(
+    "/org/warnings",
+    response_model=WarningDetail,
+    status_code=status.HTTP_201_CREATED,
+    summary="Draft a warning",
+    operation_id="aviationmetCreateWarning",
+    responses=READ_ERRORS,
+)
+async def create_warning(
+    *, session: SessionDep, org: Writer, payload: WarningCreate
+) -> Any:
+    warning = await service.create_warning(
+        session,
+        organisation_id=org.organisation_id,
+        author=org.user,
+        payload=payload,
+    )
+    await session.commit()
+    return await _detailed(session, warning)
+
+
+@router.get(
+    "/org/warnings/{warning_id}",
+    response_model=WarningDetail,
+    summary="Read a warning",
+    operation_id="aviationmetGetWarning",
+    responses=READ_ERRORS,
+)
+async def get_warning(*, session: SessionDep, org: Reader, warning_id: str) -> Any:
+    warning = await service.get_warning(
+        session, organisation_id=org.organisation_id, warning_id=warning_id
+    )
+    return await _detailed(session, warning)
+
+
+@router.put(
+    "/org/warnings/{warning_id}",
+    response_model=WarningDetail,
+    summary="Edit a draft",
+    description="Only a draft is edited; send the whole warning again.",
+    operation_id="aviationmetUpdateWarning",
+    responses=WRITE_ERRORS,
+)
+async def update_warning(
+    *, session: SessionDep, org: Writer, warning_id: str, payload: WarningUpdate
+) -> Any:
+    warning = await service.update_warning(
+        session,
+        organisation_id=org.organisation_id,
+        warning_id=warning_id,
+        payload=payload,
+    )
+    await session.commit()
+    return await _detailed(session, warning)
+
+
+@router.post(
+    "/org/warnings/{warning_id}/check",
+    response_model=WarningDetail,
+    summary="Check a draft (second person)",
+    description="The drafter cannot check their own warning (403).",
+    operation_id="aviationmetCheckWarning",
+    responses=WRITE_ERRORS,
+)
+async def check_warning(*, session: SessionDep, org: Checker, warning_id: str) -> Any:
+    warning = await service.check_warning(
+        session,
+        organisation_id=org.organisation_id,
+        warning_id=warning_id,
+        actor=org.user,
+    )
+    await session.commit()
+    return await _detailed(session, warning)
+
+
+@router.post(
+    "/org/warnings/{warning_id}/issue",
+    response_model=WarningDetail,
+    summary="Issue a checked warning",
+    description=(
+        "Needs a check by a different person (403 when the issuer is the checker). "
+        "Writes one transmission-log row and one outbox event."
+    ),
+    operation_id="aviationmetIssueWarning",
+    responses=WRITE_ERRORS,
+)
+async def issue_warning(*, session: SessionDep, org: Issuer, warning_id: str) -> Any:
+    warning = await service.issue_warning(
+        session,
+        organisation_id=org.organisation_id,
+        warning_id=warning_id,
+        actor=org.user,
+    )
+    await session.commit()
+    return await _detailed(session, warning)
+
+
+@router.post(
+    "/org/warnings/{warning_id}/cancel",
+    response_model=WarningDetail,
+    summary="Cancel an issued warning",
+    description="Writes one transmission-log row and one outbox event.",
+    operation_id="aviationmetCancelWarning",
+    responses=WRITE_ERRORS,
+)
+async def cancel_warning(
+    *,
+    session: SessionDep,
+    org: Issuer,
+    warning_id: str,
+    payload: WarningCancel | None = None,
+) -> Any:
+    warning = await service.cancel_warning(
+        session,
+        organisation_id=org.organisation_id,
+        warning_id=warning_id,
+        actor=org.user,
+        reason=payload.reason if payload else None,
+    )
+    await session.commit()
+    return await _detailed(session, warning)
