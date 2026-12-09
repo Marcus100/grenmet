@@ -553,3 +553,36 @@ class TicketingScanPage(BaseModel):
     total: int
     page: int
     size: int
+
+
+class TicketingScanExportPublic(BaseModel):
+    """A scans export built in the background (#3061)."""
+
+    id: uuid.UUID
+    event_id: uuid.UUID
+    status: constants.TicketingScanExportStatus = Field(
+        description=(
+            "queued and building: wait and ask again. ready: download_url is set. "
+            "failed: see failure, then ask for a new export. expired: the file is gone."
+        )
+    )
+    failure: constants.TicketingScanExportFailure | None = Field(
+        default=None, description="Why a failed export failed."
+    )
+    requested_at: UtcDateTime
+    row_count: int | None = Field(
+        default=None, description="Scans in the file, once it is ready."
+    )
+    expires_at: UtcDateTime | None = Field(
+        default=None, description="When the stored file stops being offered."
+    )
+    download_url: str | None = Field(
+        default=None,
+        description=(
+            "A link to the CSV, only while the export is ready. It stops working "
+            "after download_url_expires_in seconds: ask again for a new one."
+        ),
+    )
+    download_url_expires_in: int | None = Field(
+        default=None, description="Seconds the link works for."
+    )

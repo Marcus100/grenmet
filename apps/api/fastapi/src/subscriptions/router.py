@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.auth.policy import require_permission
 from src.dependencies import CurrentUser, SessionDep, StepUpAdminUser
+from src.exceptions import AppValidationError
 from src.openapi_responses import (
     AUTHENTICATED,
     BAD_REQUEST,
@@ -53,7 +54,8 @@ router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
         "Deprecated: use `POST /subscriptions/public/{site_key}`. "
         "Starts a double opt-in subscription and emails a confirmation link. "
         "The reply is identical whether or not the address is already known "
-        "or suppressed."
+        "or suppressed. Notify-me lists (`app-open-*`) are refused as an unknown "
+        "list: use `POST /subscriptions/public/apps/{app_id}/notify`."
     ),
     responses={**BAD_REQUEST},
 )
@@ -68,6 +70,10 @@ async def subscribe(
         site.turnstile if site else None,
         session=session,
     )
+    if app_waitlist.app_id_for(body.list_key) is not None:
+        # Notify-me lists have their own route, with its coming-soon check and
+        # per-address cap; refused here exactly like an unknown list (#3215).
+        raise AppValidationError("Unknown mailing list")
     await service.subscribe(
         session=session, list_key=body.list_key, email=str(body.email)
     )

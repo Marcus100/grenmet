@@ -109,7 +109,7 @@ backup workflows requiring reviewed host configuration and credentials.
 
 ## Staging evidence
 
-[Staging pipeline 37131928180](https://github.com/Marcus100/grenmet/actions/runs/37131928180)
+[Staging pipeline 37131928180](https://github.com/barrels-grenada/grenmet/actions/runs/37131928180)
 completed successfully at revision `337b35e49f82211098d69012b365b6da4ef9703c`.
 Its deployment logs report healthy database, Redis, API, worker, proxy and all
 eight core web containers. External functional smoke passed at 15:19 UTC,

@@ -1,3 +1,4 @@
+import type { TicketingScanExportFailure } from "@barrelsgd/api-client";
 import { reportError } from "@/lib/report-error";
 
 // What a failed organiser call means, in plain words. Pure, so every mapping is
@@ -39,6 +40,13 @@ export type Problem =
   | { readonly kind: "download-stopped" }
   | { readonly kind: "download-too-slow" }
   | { readonly kind: "export-too-large" }
+  | {
+      readonly kind: "export-failed";
+      readonly reason: TicketingScanExportFailure;
+    }
+  | { readonly kind: "export-expired" }
+  | { readonly kind: "export-timed-out" }
+  | { readonly kind: "export-unavailable" }
   | { readonly kind: "typed-numbers-refused" }
   | { readonly kind: "email-code-wrong" }
   | { readonly kind: "authenticator-wrong" }
@@ -256,6 +264,16 @@ export function problemOf(error: unknown): Problem {
   return { kind: "failed" };
 }
 
+/** Why a background scan list failed, in plain words. Keys are the API's codes. */
+const EXPORT_FAILURE_WORDS: Record<TicketingScanExportFailure, string> = {
+  incomplete:
+    "The scan list was cut short while the server built it, so nothing was saved. Try again.",
+  storage: "The server could not store the scan list. Try again.",
+  interrupted:
+    "The server stopped building the scan list before it finished. Try again.",
+  unexpected: "Something went wrong while the scan list was built. Try again.",
+};
+
 /** The words a person reads. Plain, with no codes and no abbreviations. */
 export function problemMessage(problem: Problem): string {
   switch (problem.kind) {
@@ -281,6 +299,14 @@ export function problemMessage(problem: Problem): string {
       return "The scan list is taking too long. Try again on a faster connection.";
     case "export-too-large":
       return "This event has more scans than one download can hold. Ask Barrels for a full export.";
+    case "export-failed":
+      return EXPORT_FAILURE_WORDS[problem.reason];
+    case "export-expired":
+      return "The scan list expired before it was saved. Save it again to make a new one.";
+    case "export-timed-out":
+      return "The scan list is taking too long to build. Try again in a few minutes.";
+    case "export-unavailable":
+      return "Scan lists for very large events are not available right now. Try again later.";
     case "typed-numbers-refused":
       return "Only an organiser can allow typed numbers on a gate code. Turn that off and try again.";
     case "rejected":

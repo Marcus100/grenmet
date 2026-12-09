@@ -18,7 +18,8 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.commerce.constants import MAX_AMOUNT_MINOR
-from src.commerce.salesbus.constants import (
+from src.orm import Base
+from src.salesbus.constants import (
     MAX_LINE_QUANTITY,
     NOTE_MAX_LENGTH,
     ROUTE_NAME_MAX_LENGTH,
@@ -26,7 +27,6 @@ from src.commerce.salesbus.constants import (
     STOP_LABEL_MAX_LENGTH,
     VisitOutcome,
 )
-from src.orm import Base
 from src.utils.datetime import utc_now
 
 _OUTCOMES = ", ".join(f"'{outcome.value}'" for outcome in VisitOutcome)

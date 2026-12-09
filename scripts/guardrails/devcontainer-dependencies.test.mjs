@@ -95,16 +95,6 @@ test("editor waits for Node and Python setup and uses declared SDKs", () => {
     config.postCreateCommand.indexOf("check-dependency-isolation.mjs") <
       config.postCreateCommand.indexOf("uv sync")
   );
-  const settings = JSON.parse(read(".vscode/settings.json"));
-  assert.equal(
-    settings["python.defaultInterpreterPath"],
-    "${workspaceFolder}/.venv"
-  );
-  assert.equal(
-    settings["js/ts.tsdk.path"],
-    "./apps/web/gaa-admin/node_modules/typescript"
-  );
-  assert.equal(settings["js/ts.experimental.useTsgo"], true);
   assert.ok(
     config.customizations.vscode.extensions.includes(
       "TypeScriptTeam.native-preview"
@@ -115,10 +105,35 @@ test("editor waits for Node and Python setup and uses declared SDKs", () => {
       .typescript,
     "catalog:"
   );
-  assert.ok(!("typescript.tsdk" in settings));
   assert.ok(
     read(".devcontainer/Dockerfile").includes(
       "UV_PYTHON_INSTALL_DIR=/opt/uv/python"
     )
+  );
+});
+
+const CATALOG_TYPESCRIPT = /^ {2}typescript: "\^?(\d[\d.]*)"$/mu;
+
+test("Zed formats with the repository's tools and the catalog TypeScript", () => {
+  const zed = JSON.parse(
+    read(".zed/settings.json")
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("//"))
+      .join("\n")
+  );
+  for (const language of ["JavaScript", "TypeScript", "TSX"]) {
+    const settings = zed.languages[language];
+    assert.equal(settings.formatter.language_server.name, "biome", language);
+    assert.equal(settings.prettier.allowed, false, language);
+    assert.ok(settings.language_servers.includes("!eslint"), language);
+    assert.equal(settings.language_servers[0], "typescript-ls", language);
+  }
+  assert.equal(zed.languages.Python.formatter.language_server.name, "ruff");
+  const catalog = read("pnpm-workspace.yaml").match(CATALOG_TYPESCRIPT);
+  assert.ok(catalog, "default catalog pins typescript");
+  assert.equal(
+    zed.lsp["typescript-ls"].settings.package_version,
+    catalog[1],
+    "Zed's TypeScript matches the pnpm catalog"
   );
 });

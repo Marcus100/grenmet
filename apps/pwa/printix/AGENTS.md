@@ -234,7 +234,13 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
   no-shows, busiest 15 minutes, gate shares, the scan list download). It reads analytics and
   scans together through `use-polled-read.ts` every 10 seconds (the same hook runs the summary).
   The download is a bearer-authenticated read saved as a Blob, so no barcode and no token is in
-  a link. "Now" is always the server's `generated_at`. Wording lives in `analytics-format.ts`.
+  a link. "Now" is always the server's `generated_at`. **Large events (#3204):** an event with
+  at least `LARGE_EVENT_TICKETS` (5,000) tickets, or a one-request download that stalls
+  (`download-too-slow`), builds the list in the background (`scan-export.ts`, `scan-export-api.ts`):
+  start it, read it every `EXPORT_POLL_MS` (15 s: the start and each read share the organiser's
+  six-a-minute export bucket; a 429 waits for Retry-After), then open its link, which the server
+  marks as a download. The screen gives up after 30 minutes. Failures, expiry, the 413 cap and
+  503 each have their own sentence (`errors.ts`). Tests: `scan-export.test.ts`, `report-panel.test.tsx`. Wording lives in `analytics-format.ts`.
 - **Not connected:** with an empty `VITE_API_URL` the organiser shows "not
   connected" and calls nothing.
 - **Offline:** the page itself opens from the phone's cache, but every organiser

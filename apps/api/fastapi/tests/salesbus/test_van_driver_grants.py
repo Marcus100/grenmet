@@ -6,10 +6,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.organisations import service as org_service
 from src.organisations.models import Membership, MembershipRole
-from tests.commerce.salesbus_support import ROUTES_URL
 from tests.commerce.support import entitled_org, org_headers
 from tests.factories import make_user
 from tests.organisations.support import headers_for
+from tests.salesbus.salesbus_support import ROUTES_URL
 
 TEAM = "/api/v1/organisations/org"
 ROLE = "commerce-van-driver"
