@@ -142,7 +142,19 @@ class MaintenanceTests(unittest.TestCase):
         )
         self.assertIn("PGDATA=/var/lib/postgresql/data/pgdata", start)
         self.assertEqual(start[start.index("--network") + 1], "none")
-        self.assertEqual(start[start.index("--memory") + 1], "1g")
+        self.assertEqual(start[start.index("--memory") + 1], "768m")
+        self.assertEqual(start[start.index("--memory-swap") + 1], "768m")
+        image_at = start.index("sha256:" + "a" * 64)
+        self.assertEqual(
+            start[image_at + 1 :],
+            [
+                "postgres",
+                "-c",
+                "shared_buffers=128MB",
+                "-c",
+                "maintenance_work_mem=64MB",
+            ],
+        )
         self.assertTrue(calls[-1][3].startswith("grenmet-restore-staging-"))
         self.assertEqual(calls[-1][:3], ["docker", "rm", "-fv"])
 
@@ -537,7 +549,15 @@ class FailureCategoryTests(unittest.TestCase):
         return maintenance.failure_category(caught.exception)
 
     def test_capacity_memory(self):
-        self.assertEqual(self.restore(memory_kb=1024), "capacity: memory")
+        self.assertEqual(
+            self.restore(memory_kb=900 * 1024),
+            "capacity: memory (need 1024 MiB available, have 900 MiB)",
+        )
+
+    def test_capacity_memory_passes_at_1_1_gib(self):
+        # 1.1 GiB available clears the memory rule, so the run goes on to start
+        # the container and fails later (health never turns "healthy").
+        self.assertEqual(self.restore(memory_kb=1126 * 1024), "docker: not ready")
 
     def test_capacity_disk(self):
         self.assertEqual(self.restore(free=1024), "capacity: disk")

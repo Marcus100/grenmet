@@ -40,6 +40,21 @@ def run(args, **kwargs):
 
 LEGACY_DATA = "/var/lib/postgresql/data"
 
+# The restore container gets a fixed memory cap and no swap. Postgres is told to
+# stay well inside it: pg_restore needs only shared_buffers plus one session's
+# maintenance_work_mem (index builds), so 128 + 64 MiB leaves room for the
+# server processes and the in-memory data directory. The host must have the cap
+# plus a margin available so the check never squeezes the live services (#1582).
+RESTORE_MEMORY_MIB = 768
+RESTORE_MARGIN_MIB = 256
+RESTORE_POSTGRES_ARGS = [
+    "postgres",
+    "-c",
+    "shared_buffers=128MB",
+    "-c",
+    "maintenance_work_mem=64MB",
+]
+
 
 def data_mounts(image):
     """Memory-only data storage for the restore container, whatever the major.
@@ -173,8 +188,12 @@ def restore(environment, project):
             line.split(":", 1)
             for line in Path("/proc/meminfo").read_text().splitlines()
         )
-        if int(memory["MemAvailable"].split()[0]) < 2 * 1024**2:
-            raise MaintenanceFailure("capacity: memory")
+        needed_mib = RESTORE_MEMORY_MIB + RESTORE_MARGIN_MIB
+        available_mib = int(memory["MemAvailable"].split()[0]) // 1024
+        if available_mib < needed_mib:
+            raise MaintenanceFailure(
+                f"capacity: memory (need {needed_mib} MiB available, have {available_mib} MiB)"
+            )
         if shutil.disk_usage(directory).free < required:
             raise MaintenanceFailure("capacity: disk")
         containers = run(
@@ -227,9 +246,9 @@ def restore(environment, project):
                     "--network",
                     "none",
                     "--memory",
-                    "1g",
+                    f"{RESTORE_MEMORY_MIB}m",
                     "--memory-swap",
-                    "1g",
+                    f"{RESTORE_MEMORY_MIB}m",
                     "--cpus",
                     "1",
                     "--env-file",
@@ -242,6 +261,7 @@ def restore(environment, project):
                     "--health-retries",
                     "30",
                     image,
+                    *RESTORE_POSTGRES_ARGS,
                 ],
                 stdout=subprocess.DEVNULL,
             )
