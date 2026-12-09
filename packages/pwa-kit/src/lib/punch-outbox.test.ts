@@ -314,4 +314,56 @@ describe("punch outbox", () => {
     await tabTwo.enqueue({ token: "site-token-01", accuracyMeters: 2 });
     expect(store.saved).toHaveLength(2);
   });
+
+  it("sends a punch queued while an earlier send is in flight", async () => {
+    const sent: string[] = [];
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    let first = true;
+    const { state, outbox } = setup(async (p) => {
+      if (first) {
+        first = false;
+        await gate;
+      }
+      sent.push(p.key);
+      return { outcome: "sent" };
+    }, true);
+    const a = outbox.enqueue({ token: "site-token-01", accuracyMeters: 1 });
+    const b = outbox.enqueue({ token: "site-token-01", accuracyMeters: 2 });
+    release();
+    await Promise.all([a, b]);
+    expect(state.online).toBe(true);
+    expect(sent).toEqual(["punch-key-1", "punch-key-2"]);
+    expect(outbox.list()).toHaveLength(0);
+  });
+
+  it("keeps the queue in memory, and sends it, when storage refuses writes", async () => {
+    const storage = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("quota");
+      },
+    };
+    const sent: string[] = [];
+    let online = false;
+    let n = 0;
+    const outbox = createPunchOutbox({
+      ownerId: "user-a",
+      store: localStorageOutboxStore("user-a", storage),
+      send: (p) => {
+        sent.push(p.key);
+        return Promise.resolve({ outcome: "sent" });
+      },
+      newKey: () => `mem-key-${++n}`,
+      isOnline: () => online,
+    });
+    await outbox.enqueue({ token: "site-token-01", accuracyMeters: 1 });
+    await outbox.enqueue({ token: "site-token-01", accuracyMeters: 2 });
+    expect(outbox.list()).toHaveLength(2);
+    online = true;
+    await outbox.flush();
+    expect(sent).toEqual(["mem-key-1", "mem-key-2"]);
+  });
 });

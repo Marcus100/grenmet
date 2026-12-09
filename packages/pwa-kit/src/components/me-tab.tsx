@@ -102,22 +102,24 @@ type Load<T> =
 
 function useLoad<T>(loader: (() => Promise<T>) | undefined) {
   const [result, setResult] = useState<Load<T>>({ state: "loading" });
-  const live = useRef(true);
+  // Each request gets a number; a replaced or unmounted request is ignored.
+  const latest = useRef(0);
   const load = useCallback(() => {
     if (!loader) {
       return;
     }
+    latest.current += 1;
+    const id = latest.current;
     setResult({ state: "loading" });
     loader().then(
-      (data) => live.current && setResult({ state: "ready", data }),
-      () => live.current && setResult({ state: "error" })
+      (data) => id === latest.current && setResult({ state: "ready", data }),
+      () => id === latest.current && setResult({ state: "error" })
     );
   }, [loader]);
   useEffect(() => {
-    live.current = true;
     load();
     return () => {
-      live.current = false;
+      latest.current += 1;
     };
   }, [load]);
   return { result, retry: load };

@@ -114,4 +114,33 @@ describe("MeTab", () => {
     window.dispatchEvent(new Event("online"));
     expect(send).toHaveBeenCalledTimes(1);
   });
+
+  it("ignores a slow result from a replaced loader", async () => {
+    let resolveSlow: (
+      v: { id: string; title: string; body: string }[]
+    ) => void = () => undefined;
+    const slow = () =>
+      new Promise<{ id: string; title: string; body: string }[]>((r) => {
+        resolveSlow = r;
+      });
+    const fast = () =>
+      Promise.resolve([{ id: "n2", title: "Fast notice", body: "b" }]);
+    const { outbox } = makeOutbox(false);
+    const view = render(
+      <MeTab
+        outbox={outbox}
+        source={{ workerKind: "contractor", loadNotices: slow }}
+      />
+    );
+    view.rerender(
+      <MeTab
+        outbox={outbox}
+        source={{ workerKind: "contractor", loadNotices: fast }}
+      />
+    );
+    expect(await screen.findByText("Fast notice")).toBeInTheDocument();
+    resolveSlow([{ id: "n1", title: "Slow notice", body: "b" }]);
+    await Promise.resolve();
+    expect(screen.queryByText("Slow notice")).toBeNull();
+  });
 });

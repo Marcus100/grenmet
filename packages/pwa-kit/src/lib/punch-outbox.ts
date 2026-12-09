@@ -87,24 +87,33 @@ export function localStorageOutboxStore(
   storage: Pick<Storage, "getItem" | "setItem"> | null = safeLocalStorage()
 ): OutboxStore {
   const storageKey = `${STORAGE_PREFIX}${ownerId}`;
+  // Once storage fails, the queue lives here so load and save agree and a
+  // punch shown on screen is still sent.
+  let memory: QueuedPunch[] | null = storage ? null : [];
   return {
     load() {
-      if (!storage) {
-        return [];
+      if (memory) {
+        return memory;
       }
       try {
-        const raw = storage.getItem(storageKey);
+        const raw = storage?.getItem(storageKey);
         const parsed: unknown = raw ? JSON.parse(raw) : [];
         return Array.isArray(parsed) ? parsed.filter(isQueuedPunch) : [];
       } catch {
-        return [];
+        memory = [];
+        return memory;
       }
     },
     save(punches) {
+      if (memory) {
+        memory = punches;
+        return;
+      }
       try {
         storage?.setItem(storageKey, JSON.stringify(punches));
       } catch {
-        // A phone that refuses storage keeps the punch in memory only.
+        // A phone that refuses storage keeps the queue in memory only.
+        memory = punches;
       }
     },
   };
@@ -171,6 +180,7 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   const listeners = new Set<() => void>();
   const { ownerId } = options;
   let running: Promise<void> | null = null;
+  let rerun = false;
 
   function expired(p: QueuedPunch): boolean {
     const age = now().getTime() - Date.parse(p.deviceTime);
@@ -203,20 +213,22 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
     }
   }
 
-  async function run(): Promise<void> {
+  async function run(): Promise<boolean> {
+    let progressed = false;
     for (const queued of fresh().filter((p) => p.status === "pending")) {
       if (!isOnline()) {
-        return;
+        return progressed;
       }
       let result: SendResult;
       try {
         result = await options.send(queued);
       } catch {
-        return;
+        return progressed;
       }
       if (result.outcome === "retry") {
-        return;
+        return progressed;
       }
+      progressed = true;
       if (result.outcome === "rejected") {
         commit((cur) =>
           cur.map((p) =>
@@ -229,11 +241,23 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
         commit((cur) => cur.filter((p) => p.key !== queued.key));
       }
     }
+    return progressed;
+  }
+
+  // Punches queued during a run are sent after it, as long as it made progress.
+  async function drain(): Promise<void> {
+    let progressed: boolean;
+    do {
+      rerun = false;
+      progressed = await run();
+    } while (rerun && progressed);
   }
 
   function flush(): Promise<void> {
-    if (!running) {
-      running = run().finally(() => {
+    if (running) {
+      rerun = true;
+    } else {
+      running = drain().finally(() => {
         running = null;
       });
     }
