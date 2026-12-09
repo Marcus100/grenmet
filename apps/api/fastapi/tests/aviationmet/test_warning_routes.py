@@ -5,7 +5,8 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
@@ -382,3 +383,60 @@ async def test_organisation_without_the_entitlement_is_refused(
         f"{API}/warnings", headers=headers_for(user, org.id)
     )
     assert refused.status_code == 403
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"remarks": "line one\nNNNN"},
+        {"remarks": "carriage\rreturn"},
+        {"remarks": "nul\x00byte"},
+        {"remarks": "ends the message NNNN"},
+        {"remarks": "starts one zczc"},
+        {"remarks": "tab\there"},
+        {"remarks": "semi; colon"},
+        {"runway": "10\nCNL AD WRNG 9"},
+        {"runway": "NNNN"},
+        {"runway": "\x00"},
+    ],
+)
+async def test_free_text_outside_the_aftn_character_set_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, changes: dict[str, str]
+) -> None:
+    world = await _world(db_async)
+    refused = await async_client.post(
+        f"{API}/warnings", headers=world.h(world.forecaster), json=_body(**changes)
+    )
+    assert refused.status_code == 422, refused.text
+
+
+async def test_permitted_free_text_and_runway_are_kept(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    made = await async_client.post(
+        f"{API}/warnings",
+        headers=world.h(world.forecaster),
+        json=_body(remarks="Mov NE (slow), 20/30 KM.", runway="10/28L"),
+    )
+    assert made.status_code == 201, made.text
+    assert made.json()["runway"] == "10/28L"
+
+
+async def test_transmission_log_is_append_only_in_the_database(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    url = f"{API}/warnings/{draft['id']}"
+    await async_client.post(f"{url}/check", headers=world.h(world.checker))
+    await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
+    for statement in (
+        "UPDATE aviationmet.transmission SET result = 'failed' WHERE warning_id = :id",
+        "DELETE FROM aviationmet.transmission WHERE warning_id = :id",
+        "DELETE FROM aviationmet.warning WHERE id = :id",
+    ):
+        with pytest.raises(DBAPIError):
+            await db_async.execute(text(statement), {"id": draft["id"]})
+        await db_async.rollback()
+    assert await _counts(db_async, str(draft["id"])) == (1, 1)

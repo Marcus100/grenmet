@@ -22,6 +22,12 @@ from .models import (
 #: 24 hours is the outer limit this module accepts.
 MAX_VALIDITY = timedelta(hours=24)
 _ICAO = re.compile(r"^[A-Z]{4}$")
+#: Free text goes into the message sent over AFTN: letters, digits, space and the
+#: punctuation Annex 10 permits. No line breaks or control characters.
+_AFTN_TEXT = re.compile(r"^[A-Za-z0-9 \-?:().,'=/+]*$")
+_RUNWAY = re.compile(r"^[0-9]{2}[LRClrc]?(/[0-9]{2}[LRClrc]?)?$")
+#: AFTN message start and end codes, which would end or open a message early.
+_AFTN_CODES = ("NNNN", "ZCZC")
 
 
 class WarningFields(BaseModel):
@@ -39,6 +45,26 @@ class WarningFields(BaseModel):
     remarks: str | None = Field(default=None, max_length=300)
     valid_from: UtcDateTime
     valid_to: UtcDateTime
+
+    @field_validator("remarks")
+    @classmethod
+    def _remarks(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not _AFTN_TEXT.match(value):
+            raise ValueError(
+                "Remarks use letters, digits, spaces and - ? : ( ) . , ' = / + only"
+            )
+        if any(code in value.upper() for code in _AFTN_CODES):
+            raise ValueError("Remarks cannot contain NNNN or ZCZC")
+        return value
+
+    @field_validator("runway")
+    @classmethod
+    def _runway(cls, value: str | None) -> str | None:
+        if value is not None and not _RUNWAY.match(value):
+            raise ValueError("A runway is a designator such as 10, 28L or 10/28")
+        return value
 
     @field_validator("aerodrome")
     @classmethod

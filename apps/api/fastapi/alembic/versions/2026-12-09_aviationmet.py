@@ -69,7 +69,7 @@ def upgrade() -> None:
             ["organisation_id"],
             [_ORG],
             name=op.f("warning_organisation_id_fkey"),
-            ondelete="CASCADE",
+            ondelete="RESTRICT",
         ),
         sa.UniqueConstraint(
             "organisation_id",
@@ -128,13 +128,13 @@ def upgrade() -> None:
             ["warning_id"],
             [f"{SCHEMA}.warning.id"],
             name=op.f("transmission_warning_id_fkey"),
-            ondelete="CASCADE",
+            ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
             ["organisation_id"],
             [_ORG],
             name=op.f("transmission_organisation_id_fkey"),
-            ondelete="CASCADE",
+            ondelete="RESTRICT",
         ),
         sa.CheckConstraint(
             f"channel IN ({_CHANNELS})", name=op.f("transmission_channel_check")
@@ -159,9 +159,25 @@ def upgrade() -> None:
         ["organisation_id"],
         schema=SCHEMA,
     )
+    # The transmission log is a regulated record: no UPDATE or DELETE, even by
+    # the application role (same pattern as payments.ledger_entry).
+    op.execute(
+        """
+        CREATE FUNCTION aviationmet.transmission_is_append_only() RETURNS trigger AS $$
+        BEGIN
+          RAISE EXCEPTION 'aviationmet.transmission is append-only';
+        END;
+        $$ LANGUAGE plpgsql;
+        CREATE TRIGGER transmission_append_only
+          BEFORE UPDATE OR DELETE ON aviationmet.transmission
+          FOR EACH ROW EXECUTE FUNCTION aviationmet.transmission_is_append_only();
+        """
+    )
 
 
 def downgrade() -> None:
+    op.execute("DROP TRIGGER transmission_append_only ON aviationmet.transmission")
+    op.execute("DROP FUNCTION aviationmet.transmission_is_append_only()")
     op.drop_table("transmission", schema=SCHEMA)
     op.drop_table("warning", schema=SCHEMA)
     op.execute(f"DROP SCHEMA IF EXISTS {SCHEMA}")

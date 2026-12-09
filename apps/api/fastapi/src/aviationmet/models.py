@@ -123,7 +123,7 @@ class AviationWarning(Base):
         String(100), primary_key=True, default=new_warning_id
     )
     organisation_id: Mapped[str] = mapped_column(
-        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE")
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT")
     )
     kind: Mapped[str] = mapped_column(String(20))
     #: ICAO location indicator, upper case (``TGPY``).
@@ -161,7 +161,9 @@ class AviationWarning(Base):
 
 
 class Transmission(Base):
-    """One send of a warning. Insert only: a result changes by a new row."""
+    """One send of a warning. Insert only: a result changes by a new row. The database
+    refuses UPDATE and DELETE (trigger in the migration), and the foreign keys
+    restrict, so deleting a warning or organisation cannot erase the log."""
 
     __tablename__ = "transmission"
     __table_args__ = (
@@ -177,10 +179,10 @@ class Transmission(Base):
         String(100), primary_key=True, default=new_transmission_id
     )
     warning_id: Mapped[str] = mapped_column(
-        String(100), ForeignKey(f"{SCHEMA}.warning.id", ondelete="CASCADE"), index=True
+        String(100), ForeignKey(f"{SCHEMA}.warning.id", ondelete="RESTRICT"), index=True
     )
     organisation_id: Mapped[str] = mapped_column(
-        String(100), ForeignKey("org.organisation.id", ondelete="CASCADE"), index=True
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT"), index=True
     )
     action: Mapped[str] = mapped_column(String(20))
     channel: Mapped[str] = mapped_column(String(20))
