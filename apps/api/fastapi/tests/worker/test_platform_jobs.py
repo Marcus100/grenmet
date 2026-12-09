@@ -10,8 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 from src.bookings import reminders
-from src.bookings.models import Booking, Customer, Provider, Service
-from src.contacts import service as contacts_service
 from src.idempotency import IdempotencyKey, hash_request
 from src.outbox import Outbox, OutboxStatus
 from src.worker import main, retention
@@ -125,34 +123,6 @@ async def test_event_reminder_job_records_metrics(
     assert recorded == [("enqueue_event_reminders", True)]
 
 
-async def _booking(db: AsyncSession, org_id: str, ends_at: datetime) -> Booking:
-    service = Service(organisation_id=org_id, name="S", duration_min=60)
-    provider = Provider(organisation_id=org_id, name="P")
-    contact = await contacts_service.create_without_email(
-        db, org_id, name="C", source="test"
-    )
-    customer = Customer(organisation_id=org_id, contact_id=contact.id)
-    db.add_all([service, provider, customer])
-    await db.flush()
-    booking = Booking(
-        organisation_id=org_id,
-        provider_id=provider.id,
-        service_id=service.id,
-        customer_id=customer.id,
-        starts_at=ends_at - timedelta(hours=1),
-        ends_at=ends_at,
-        blocked_from=ends_at - timedelta(hours=1),
-        blocked_until=ends_at,
-        status="completed",
-        currency="XCD",
-        manage_token_hash=uuid.uuid4().hex + uuid.uuid4().hex,
-        manage_secret_hash=uuid.uuid4().hex + uuid.uuid4().hex,
-    )
-    db.add(booking)
-    await db.flush()
-    return booking
-
-
 def _outbox(org_id: str, status: OutboxStatus, updated_at: datetime) -> Outbox:
     return Outbox(
         organisation_id=org_id,
@@ -177,7 +147,7 @@ def _key(org_id: str, expires_at: datetime) -> IdempotencyKey:
     )
 
 
-async def test_purge_removes_expired_keys_old_outbox_rows_and_old_tokens(
+async def test_purge_removes_expired_keys_and_old_outbox_rows(
     db_async: AsyncSession,
 ) -> None:
     org = (await make_org(db_async, f"Purge {uuid.uuid4().hex[:6]}")).id
@@ -189,8 +159,6 @@ async def test_purge_removes_expired_keys_old_outbox_rows_and_old_tokens(
     old_dead = _outbox(org, OutboxStatus.DEAD, NOW - timedelta(days=31))
     new_done = _outbox(org, OutboxStatus.DONE, NOW - timedelta(days=29))
     old_pending = _outbox(org, OutboxStatus.PENDING, NOW - timedelta(days=60))
-    stale = await _booking(db_async, org, NOW - timedelta(days=91))
-    recent = await _booking(db_async, org, NOW - timedelta(days=89))
     db_async.add_all([expired, live, old_done, old_dead, new_done, old_pending])
     await db_async.commit()
     ids = {
@@ -201,13 +169,11 @@ async def test_purge_removes_expired_keys_old_outbox_rows_and_old_tokens(
         "new_done": new_done.id,
         "old_pending": old_pending.id,
     }
-    stale_id, recent_id = stale.id, recent.id
 
     result = await retention.purge_expired(session=db_async, now=NOW)
     assert result.idempotency_keys >= 1
     assert result.outbox_rows >= 2
-    assert result.booking_tokens >= 1
-    assert result.total >= 4
+    assert result.total >= 3
 
     db_async.expire_all()
     keys = set(
@@ -220,23 +186,11 @@ async def test_purge_removes_expired_keys_old_outbox_rows_and_old_tokens(
         await db_async.scalars(select(Outbox.id).where(Outbox.organisation_id == org))
     )
     assert rows == {ids["new_done"], ids["old_pending"]}
-    tokens = {
-        row.id: (row.manage_token_hash, row.manage_secret_hash)
-        for row in await db_async.execute(
-            select(
-                Booking.id, Booking.manage_token_hash, Booking.manage_secret_hash
-            ).where(Booking.organisation_id == org)
-        )
-    }
-    # Both hashes go: the readable link stops working with the legacy one.
-    assert tokens[stale_id] == (None, None)
-    assert None not in tokens[recent_id]
 
     again = await retention.purge_expired(session=db_async, now=NOW)
     assert again.idempotency_keys == again.outbox_rows == 0
-    assert again.booking_tokens == 0
 
 
 def test_purge_result_total_includes_the_new_counters() -> None:
-    result = retention.PurgeResult(idempotency_keys=1, outbox_rows=2, booking_tokens=3)
+    result = retention.PurgeResult(idempotency_keys=1, outbox_rows=2, username_holds=3)
     assert result.total == 6

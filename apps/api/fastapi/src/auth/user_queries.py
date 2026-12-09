@@ -47,7 +47,7 @@ async def get_users(
     statement = select(User)
     if current_user is not None and not current_user.is_superuser:
         from src.auth.policy import _active_assignments
-        from src.hr.models import EmploymentRecord
+        from src.staff.models import EmploymentRecord
 
         role_ids = {
             r.id

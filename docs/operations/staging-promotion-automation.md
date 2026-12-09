@@ -19,7 +19,10 @@ only reviews the result on staging. This covers `staging` only. `staging` to
    updated, never duplicated. It does nothing unless `PROMOTE_STAGING_ENABLED` is `true` and
    `PROMOTE_STAGING_HOLD` is not `true`. It then checks that `dev` is ahead of
    `staging`, that CI is green at the `dev` head (workflows `ci-api.yml`,
-   `ci-web.yml`, `ci-api-client.yml`), creates or updates the one open
+   `ci-web.yml`, `ci-api-client.yml`). If CI there is still running, the slot
+   waits, checking every minute and following `dev` as merges land, for up to
+   25 minutes (repository variable `PROMOTE_CI_WAIT_MINUTES`, at most 35, `0`
+   turns waiting off; #2849). A failed run is never waited for. It then creates or updates the one open
    `dev` to `staging` PR with a generated body (merged PRs by area and risk,
    added migrations, `risk:high` PRs and whether each has a Security review
    section, an "After merge" checklist) and turns on auto-merge.
@@ -113,8 +116,8 @@ enough there.
   `-f dry_run=true` to only print the body). `dry_run` is the workflow's only
   input: a manual run still needs the switch on and no hold.
 - **It skipped:** read the run summary. Usual reasons: switch off, hold on,
-  `dev` not ahead, or dev CI not green or still running (the next day, or a
-  manual run, retries).
+  `dev` not ahead, dev CI red, or dev CI still running after the wait (the next
+  backup slot, the next day, or a manual run, retries).
 - **The staging deploy failed:** open the "Staging deploy failed" issue and the
   linked run, fix on a task branch through `dev`, and set
   `PROMOTE_STAGING_HOLD=true` meanwhile. The workflows never set variables.

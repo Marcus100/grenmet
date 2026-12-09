@@ -12,7 +12,9 @@ function basicAuth(): { username: string; password: string } | undefined {
 function account(): StagingOptions["account"] {
   const email = process.env.STAGING_E2E_EMAIL;
   const password = process.env.STAGING_E2E_PASSWORD;
-  return email && password ? { email, password } : undefined;
+  // Set when the test account has two-step verification on (#2899).
+  const totpSecret = process.env.STAGING_E2E_TOTP_SECRET || undefined;
+  return email && password ? { email, password, totpSecret } : undefined;
 }
 
 function printixRehearsal(): StagingOptions["printixRehearsal"] {

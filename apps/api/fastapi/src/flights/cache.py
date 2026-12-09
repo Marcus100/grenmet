@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 from redis.asyncio import Redis
 
-from src.worker.config import REQUEST_REDIS_TIMEOUT_SECONDS, worker_settings
+from src.redis_config import REQUEST_REDIS_TIMEOUT_SECONDS, redis_config
 
 from .schemas import FlightRow
 
@@ -19,11 +19,11 @@ _client: Redis | None = None
 
 def _get_client() -> Redis | None:
     global _client
-    if not worker_settings.REDIS_URL:
+    if not redis_config.REDIS_URL:
         return None
     if _client is None:
         _client = Redis.from_url(
-            worker_settings.REDIS_URL,
+            redis_config.REDIS_URL,
             decode_responses=True,
             socket_timeout=REQUEST_REDIS_TIMEOUT_SECONDS,
             socket_connect_timeout=REQUEST_REDIS_TIMEOUT_SECONDS,

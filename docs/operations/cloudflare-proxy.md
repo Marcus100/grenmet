@@ -1,8 +1,8 @@
 # Cloudflare proxy runbook (public sites behind Cloudflare, free plan plus Advanced Certificate Manager)
 
-**Status:** Staging has had the `CLOUDFLARE_PROXY_ENABLED` switch on since 1 Nov 2026; production has had it on since 17 Nov 2026; the origin firewall step (4) was applied on 18 Nov 2026. External acceptance checks of 6 Dec 2026 (#2223): 9 pass, 1 not run. Every public host is proxied, origin ports 80 and 443 time out from outside Cloudflare, HTTP redirects to HTTPS, and cache rules are applied. HSTS is present on the app hosts but not on `admin.barrels.gd` (behind Cloudflare Access). The TLS mode is inferred, not read (the agent token cannot read zone SSL settings). The forged `X-Forwarded-For` check from a second network was not run. Both are owner steps on #2223.  
+**Status:** Staging has had the `CLOUDFLARE_PROXY_ENABLED` switch on since 1 Nov 2026; production has had it on since 17 Nov 2026; the origin firewall step (4) was applied on 18 Nov 2026. External acceptance checks of 6 Dec 2026 (#2223): 9 pass, 1 not run on 6 Dec 2026 and run since (see below). Every public host is proxied, origin ports 80 and 443 time out from outside Cloudflare, HTTP redirects to HTTPS, and cache rules are applied. HSTS is present on the app hosts but not on `admin.barrels.gd` (behind Cloudflare Access). The TLS mode was read in the dashboard on 7 Dec 2026: Full (strict). The forged `X-Forwarded-For` check from a second network was run by the owner on 9 Dec 2026 (about 01:20 UTC) against `POST /api/v1/auth/token` in production: from the home line the answers were `400` five times, then `429`; with forged `X-Forwarded-For`, `X-Real-IP` and `X-Visitor-IP` headers the home line still got `429`; a second network (the staging server's public address) got `400` seconds later. The limit is counted per visitor and forged headers change nothing (#2223). The 7 Dec 2026 review found the live rules that differ from the scripts (#2941).  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-06 (status line brought up to date; #2223)  
+**Last updated:** 2026-12-07 (Cloudflare review: TLS mode read, Always Use HTTPS stays on; #2223, #2941)  
 **Issue:** #859 (the pairing documented in #544)
 
 Before the proxy was switched on (staging 1 Nov 2026, production 17 Nov 2026), every `*.barrels.gd` and `*.staging.barrels.gd` hostname resolved straight to
@@ -127,13 +127,16 @@ changes nothing for visitors.
 1. **SSL/TLS → Overview:** encryption mode **Full (strict)** (already set on
    2026-10-05 according to `docs/operations/domain-configuration.md`; confirm).
    Never Flexible: Traefik redirects HTTP to HTTPS, so Flexible loops forever.
-2. **SSL/TLS → Edge Certificates → Always Use HTTPS: Off.** It is on today.
-   With it on, Cloudflare also redirects Let's Encrypt's
-   `/.well-known/acme-challenge/` check to HTTPS, where Traefik does not answer
-   it, and certificates stop renewing. Traefik already redirects every other
-   HTTP request to HTTPS at the droplet (permanent redirect), so visitors still
-   end on HTTPS. Minimum TLS version 1.2 stays. Leave Cloudflare's HSTS setting
-   off: Traefik sends HSTS.
+2. **SSL/TLS → Edge Certificates → Always Use HTTPS: On** (live setting,
+   checked 7 Dec 2026). Cloudflare does not redirect Let's Encrypt's
+   `/.well-known/acme-challenge/` path: over plain HTTP that path reaches
+   Traefik (404 for an unknown token), while any other path is redirected to
+   HTTPS (301 from Cloudflare, or 308 from Traefik if the request reaches the
+   droplet; both are healthy). The HTTP challenge therefore keeps renewing
+   origin certificates. After any zone change, the check that matters is
+   `curl -sI http://<host>/.well-known/acme-challenge/x`: 404 with no
+   `Location` header. Minimum TLS version 1.2 stays. Leave
+   Cloudflare's HSTS setting off: Traefik sends HSTS.
 3. **Security → Bots:** Bot Fight Mode **Off** (decision 3 above).
 4. **Browser Integrity Check: exempt the machine clients.** It is on by default
    on every plan and challenges requests whose `User-Agent` is missing or looks
@@ -513,8 +516,8 @@ change to the last, so do steps 1 to 3 back to back.
    on and records are orange would make every request 403):
    `python3 scripts/production/cloudflare-origin-header.py --environment staging --remove --apply`,
    `python3 scripts/production/cloudflare-cache-rules.py --environment staging --remove --apply`.
-5. Turn **Always Use HTTPS** back on only after every record is grey again and
-   the switch is off (the TLS challenge is back).
+5. **Always Use HTTPS** can stay on: it does nothing for grey records, and
+   the TLS challenge is back once the switch is off.
 6. Keep the advanced certificate and its subscription unless the proxy is
    abandoned for good; cancel only after every staging record is grey.
 
@@ -528,10 +531,16 @@ The free plan also caps request bodies at 100 MB.
 
 The origin already cuts every request shorter than either: Traefik's `websecure`
 entrypoint allows 60 seconds to read a request and 120 seconds to write the whole
-response (`docker-compose.deploy.yml`), and server-side calls from the web hosts
-give up after at most 30 seconds (`AbortSignal.timeout`). The longest outbound
-call inside an API request waits 15 seconds (Google sign-in, CAP area lookups).
-There are no WebSockets and no server-sent event streams in the codebase.
+response (`docker-compose.deploy.yml`). Most server-side calls from the web hosts
+give up after at most 30 seconds (`AbortSignal.timeout`), but the catch-all
+`/api/[...path]` proxies of the account and gaa-admin apps set no timeout of
+their own and wait for Traefik. Outbound calls inside an API request use a
+15-second limit per read, not in total: a server that sends a byte at a time can
+take longer. CAP imports from a URL and the bookings calendar refresh have a
+total deadline (30 seconds with the host lookup, and 20 seconds), and object
+storage calls stop after 5 seconds to connect, 20 seconds without data and 3
+attempts in all; a slow but steady transfer is not cut (#3045). There are no
+WebSockets and no server-sent event streams in the codebase.
 
 | Kind | Where | Expected time | How it is handled |
 | --- | --- | --- | --- |
@@ -539,9 +548,9 @@ There are no WebSockets and no server-sent event streams in the codebase.
 | CSV exports | `GET /events/manage/{id}/settlement.csv`, `GET /payments/admin/reconciliation.csv` | under a few seconds | Filtered and paged in SQL; staff only, never cached (staff host or `/api/` path rules). |
 | Imports and bulk writes | HR roster `import-csv`, `import-grid`, `assignments/bulk`; baseline staff balances import; CAP alert import | seconds | Small files, synchronous. |
 | Uploads | HR documents (25 MiB limit; Traefik body limit 30 MiB), CMS media | depends on the visitor's link | Cloudflare receives the whole body first, then sends it to the droplet quickly, which helps against Traefik's 60-second read limit. Event images go straight to object storage (presigned upload), not through Cloudflare. |
-| File and image streams | `GET /storage/assets/{id}`, wxwatch archive assets | first byte quickly | Streamed; the timeout counts time without data, not the total. |
+| File and image streams | `GET /storage/assets/{id}`, wxwatch archive assets, the Events scans export | first byte quickly | The API streams them, the general `edge-api` chain's buffering middleware would hold a whole response before sending it, so the scans export has its own Traefik router (`grenmet-api-stream`, GET on exactly `/api/v1/ticketing/org/events/{id}/scans/export`) with the same middlewares minus buffering (#3045). It streams, so rows reach Cloudflare as they are produced; an export that stays silent for 100 s (a very large event) can still be cut by Cloudflare, so the long-term fix is building the file in the worker. |
 | Publishing and sending | CAP publish, eRegister publish (WIS2, email), notifications | under a second in the request | Side effects are queued to the worker, not done in the request. |
-| Next.js pages | every web host | seconds | Streamed; server-side API calls time out at 5-30 seconds. |
+| Next.js pages | every web host | seconds | Streamed; server-side API calls time out at 5-30 seconds, except the account and gaa-admin `/api/[...path]` proxies, which have no timeout of their own. |
 | Machine clients | weather collectors (`POST /wxwatch/ingest`), Stripe and Resend webhooks, uptime probes, deploy smoke test | seconds | Not user-facing. Keep Bot Fight Mode off and exempt their paths from Browser Integrity Check (zone settings, step 4) so they are not challenged. |
 
 None is user-facing and long-running. Long work belongs in the worker.

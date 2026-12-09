@@ -4,12 +4,14 @@ import pytest
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 
+from src.audit.models import SetupAudit
 from src.auth.models import User
 from src.auth.permissions import seed_permissions_and_roles_async
-from src.baseline import product_access, service
-from src.baseline.models import BaselineAudit, StaffCredential
+from src.baseline import product_access
 from src.baseline.schemas import ProductAccessInput
 from src.hr.models import EmploymentStatus, Grade
+from src.staff import service as staff_service
+from src.staff.models import StaffCredential
 from src.utils import timezones
 from src.utils.datetime import utc_now
 from tests.baseline.test_baseline import seed
@@ -29,7 +31,7 @@ async def test_grade_policy_changes_apply_immediately_and_stay_product_specific(
     admin = next(u for u in users if u.is_superuser)
     staff = next(u for u in users if not u.is_superuser)
     staff.is_active = True
-    employment = await service.employment_for(db_async, staff.id)
+    employment = await staff_service.employment_for(db_async, staff.id)
     for code, allowed in [
         ("MANAGER", True),
         ("ASSISTANT_MANAGER", True),
@@ -59,7 +61,7 @@ async def test_grade_policy_changes_apply_immediately_and_stay_product_specific(
     assert (
         (
             await db_async.execute(
-                select(BaselineAudit).where(BaselineAudit.action == "product.access")
+                select(SetupAudit).where(SetupAudit.action == "product.access")
             )
         )
         .scalars()
@@ -165,7 +167,7 @@ async def test_authoring_follows_the_employment_end_date(
         .first()
     )
     staff.is_active = True
-    employment = await service.employment_for(db_async, staff.id)
+    employment = await staff_service.employment_for(db_async, staff.id)
     employment.grade_id = "GMS_MANAGER"
     employment.status = EmploymentStatus.ACTIVE
     employment.end_date = (

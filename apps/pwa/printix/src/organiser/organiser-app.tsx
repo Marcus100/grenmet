@@ -1,6 +1,6 @@
 import type {
-  PrintixEventPublic,
-  PrintixOrganiserOrganisation,
+  TicketingEventPublic,
+  TicketingOrganiserOrganisation,
 } from "@barrelsgd/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChooseOrganisation } from "@/organiser/choose-organisation";
@@ -21,19 +21,19 @@ import { ALERT, PAGE } from "@/organiser/styles";
 type View =
   | { readonly kind: "events" }
   | { readonly kind: "create" }
-  | { readonly kind: "event"; readonly event: PrintixEventPublic };
+  | { readonly kind: "event"; readonly event: TicketingEventPublic };
 
 type Phase =
   | { readonly kind: "signed-out"; readonly notice: string | null }
   | {
       readonly kind: "choosing";
-      readonly organisations: PrintixOrganiserOrganisation[] | null;
+      readonly organisations: TicketingOrganiserOrganisation[] | null;
       readonly problem: Problem | null;
     }
   | {
       readonly kind: "working";
-      readonly organisation: PrintixOrganiserOrganisation;
-      readonly organisations: PrintixOrganiserOrganisation[];
+      readonly organisation: TicketingOrganiserOrganisation;
+      readonly organisations: TicketingOrganiserOrganisation[];
       readonly view: View;
     };
 
@@ -77,7 +77,7 @@ export function OrganiserApp({ apiOrigin }: OrganiserAppProps) {
  */
 function startingPhase(
   session: OrganiserSession,
-  organisations: PrintixOrganiserOrganisation[]
+  organisations: TicketingOrganiserOrganisation[]
 ): Phase {
   const remembered = organisations.find(
     (organisation) => organisation.id === session.chosenOrganisation()
@@ -159,8 +159,8 @@ function ConnectedOrganiser({ apiOrigin }: { readonly apiOrigin: string }) {
 
   const pick = useCallback(
     (
-      organisation: PrintixOrganiserOrganisation,
-      organisations: PrintixOrganiserOrganisation[]
+      organisation: TicketingOrganiserOrganisation,
+      organisations: TicketingOrganiserOrganisation[]
     ) => {
       session.chooseOrganisation(organisation.id);
       setPhase({

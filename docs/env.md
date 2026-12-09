@@ -173,8 +173,8 @@ match the database URLs in `apps/api/fastapi/.env.local` (and `DATABASE_URL` in
 |---|---|
 | `POSTGRES_USER` | Root Postgres superuser (the example sets `postgres`; compose default `app`) |
 | `POSTGRES_PASSWORD` | Root Postgres password |
-| `POSTGRES_DB` | Optional. Database Postgres creates first (compose default `app`) |
-| `APP_DB_NAME` | Database name for FastAPI app (must match `POSTGRES_DB` in FastAPI file) |
+| `POSTGRES_DB` | Bootstrap database Postgres creates first; keep `postgres` (the compose default). Never an application database: `init-databases.sh` refuses one the entrypoint created (#2969) |
+| `APP_DB_NAME` | Database name for FastAPI app (must match `POSTGRES_DB` in `apps/api/fastapi/.env.local`) |
 | `APP_DB_USER` | Database user for FastAPI app (must match `POSTGRES_USER` in FastAPI file) |
 | `APP_DB_PASSWORD` | Password for the FastAPI app DB user |
 | `WXWATCH_DB_NAME` | Database name for wxwatch app |
@@ -256,7 +256,8 @@ the API image and the local source mount contain the same migration assets.
 | `BOOKINGS_APP_URL` | Public URL of the Barrels Bookings web app (app-scoped sign-in). Also read by the account app (`web-account`) to link each business on the My bookings page, by the admin console (`web-admin`) to link each business on the listing review page, and by the Babydoll seed for the manage link. Default `http://localhost:3015`. |
 | `BOOKINGS_SSO_CLIENT_SECRET` | Secret the Bookings web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Empty (the default) keeps sign-in off. Set the same value for the API and `apps/web/bookings`. |
 | `ACCOUNT_APP_URL` | Public URL of the Barrels account web app (`account.barrels.gd`, ADR-0057; app-scoped sign-in). Default `http://localhost:3018`. `apps/web/bookings` (server env only) also reads it: the account menu's "Manage your Barrels account" link. |
-| `PRINTIX_APP_URL` | Public URL of the Printix scanner and organiser app (`scan.barrels.gd`, ADR-0061; browser-only app with no client secret, sign-in by emailed code). Default `https://scan.barrels.gd`; `docker-compose.deploy.yml` sets `https://scan.${BASE_DOMAIN}` (so `https://scan.staging.barrels.gd` on staging). Its origin must also be on `BACKEND_CORS_ORIGINS`. |
+| `TICKETING_APP_URL` | Public URL of the Barrels Events Scanner (formerly Printix; `scan.barrels.gd`, ADR-0061, ADR-0076; browser-only app with no client secret, sign-in by emailed code). Read first. Default `https://scan.barrels.gd`, or the value of `PRINTIX_APP_URL` when this is blank (#2851). |
+| `PRINTIX_APP_URL` | Retired name, read only while `TICKETING_APP_URL` is blank: public URL of the Printix scanner and organiser app (#2851) (`scan.barrels.gd`, ADR-0061; browser-only app with no client secret, sign-in by emailed code). Default `https://scan.barrels.gd`; `docker-compose.deploy.yml` sets `https://scan.${BASE_DOMAIN}` (so `https://scan.staging.barrels.gd` on staging). Its origin must also be on `BACKEND_CORS_ORIGINS`. |
 | `SHOPKEEPER_APP_URL` | Public URL of the Shop Keeper till app (`shopkeeper.barrels.gd`, ADR-0063; browser-only, sign-in by emailed code, 12-hour session cap, no client secret). Default `https://shopkeeper.barrels.gd`; `docker-compose.deploy.yml` sets `https://shopkeeper.${BASE_DOMAIN}` (so `https://shopkeeper.staging.barrels.gd` on staging). Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. |
 | `SALESBUS_APP_URL` | Public URL of the Salesbus van-sales app (`salesbus.barrels.gd`, ADR-0063, #2670; browser-only, sign-in by emailed code, 12-hour session cap, no client secret). Default `https://salesbus.barrels.gd`; `docker-compose.deploy.yml` sets `https://salesbus.${BASE_DOMAIN}`. Its origin must also be on `BACKEND_CORS_ORIGINS` and in `AUTH_ALLOWED_RETURN_HOSTS`. |
 | `ACCOUNT_SSO_CLIENT_SECRET` | Secret the account web server presents to redeem single sign-on codes (ADR-0017); at least 32 characters. Empty (the default) keeps sign-in off. Set the same value for the API and `apps/web/account`. |
@@ -281,6 +282,7 @@ the API image and the local source mount contain the same migration assets.
 | `RESEND_WEBHOOK_SECRET` | Optional Svix signing secret for Resend webhook verification |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | Comma-separated domains notification email may go to. Deployment reads the GitHub environment variable of this name; missing/blank staging values default to `barrels.gd`, while missing/blank production values allow all domains. Explicit values must be domain names (no wildcards, URLs or email addresses). Local development must configure its own restriction. |
 | `NOTIFICATIONS_WEB_BASE_URL` | Staff portal base URL used for links in notification emails (local default `http://localhost:3001`). Deployment sets `https://gms.${BASE_DOMAIN}` for both API and worker. |
+| `NOTIFICATIONS_GMS_ORGANISATION_ID` | Organisation whose notification settings and role grants choose who hears GMS staff events (`src/notifications/gms.py`; default `gaa`). Separate from `WXWATCH_ALERT_ORGANISATION_ID`, which only chooses who hears WxWatch collector and NHC failures. |
 | `NOTIFICATIONS_BATCH_SIZE`, `NOTIFICATIONS_MAX_ATTEMPTS` | Worker email outbox batch size (50) and retry limit (5); also used for the public-flow outbox (subscriptions, contact) |
 | `MBIA_CONTACT_RECIPIENT` | Inbox that receives MBIA website contact messages (`site: "mbia"`). Unset: messages are stored and logged only, nothing is emailed. Sent through the worker outbox as transactional mail |
 | `BARRELS_CONTACT_RECIPIENT` | Inbox that receives Barrels Grenada website contact messages (`site: "barrels"`). Same behaviour as `MBIA_CONTACT_RECIPIENT`; each site has its own inbox and a message is never sent to another site's inbox |
@@ -353,7 +355,7 @@ see "Deploy and GitHub settings" below.
 
 ### Startup secret checks
 
-Outside `ENVIRONMENT=local` the API process refuses to start (`src/startup_secrets.py`,
+Outside `ENVIRONMENT=local` the API process refuses to start (`src/auth/startup_secrets.py`,
 called from `src/main.py`; issue #2369) and names every setting at fault, never a value, when:
 
 - `EMAIL_HASH_PEPPER` is empty;
@@ -1269,8 +1271,12 @@ Where a setting lives:
 | `PROBE_MAINTENANCE` | variable | JSON of maintenance windows the probe respects; empty is none | Optional | staging, production |
 | `BETTERSTACK_API_TOKEN` | secret | Better Stack API token for incidents and the provider sync (`monitoring-provider.yml`) | Required when `PROBE_INCIDENTS_ENABLED` is `true` | staging, production |
 | `STAGING_PROBE_CREDENTIALS` | secret | `user:password` of one `STAGING_BASIC_AUTH_USERS` entry, so the smoke check and probes pass the staging gate | Staging only; never exported on production | staging |
+| `CONTRACT_MEMBER_EMAIL`, `CONTRACT_MEMBER_PASSWORD` | secrets | The synthetic member account the probe runner signs in as for the live API contract subset; `deploy.yml` passes them to `scripts/monitoring/install.sh` ([live contract checks](operations/live-contract-checks.md)) | Optional; unset leaves the signed-in checks off | staging, production |
+| `PROBE_ACCESS_CLIENT_ID`, `PROBE_ACCESS_CLIENT_SECRET` | secrets | Cloudflare Access service token for the probe runner (#2162). Sent only to hosts listed in `ACCESS_PROTECTED` in `scripts/monitoring/probe.py` (admin.barrels.gd); `deploy.yml` passes them to `scripts/monitoring/install.sh`. Create it in Zero Trust (Access controls, Service credentials) and add a Service Auth policy for it on the "Barrels admin" application | Optional; unset records admin as `access-gated` (not checked, not down) | production |
+| `STAGING_CONTRACT_{MEMBER,STAFF,ADMIN}_{EMAIL,PASSWORD}`, `STAGING_CONTRACT_STAFF_ORGANISATION` | repository secrets (the organisation is a variable) | Role accounts for the nightly staging contract sweep (`live-contract.yml`) | Optional; a role without both values is skipped | repository |
 | `WORKER_HEARTBEAT_URL` | secret | Better Stack heartbeat the worker pings; deployment passes it to the API container's `TELEMETRY_WORKER_HEARTBEAT_URL` after checking it is a Better Stack heartbeat address | Optional | staging, production |
-| `BACKUP_HEARTBEAT_URL` | secret | Heartbeat pinged by a verified core backup (`backup-database.yml`) and required by `monitoring-maintenance.yml`. Read from the `production-backup`, `staging-backup` and `production` environments, not by `deploy.yml` | Required for scheduled backups and maintenance | those environments |
+| `BACKUP_HEARTBEAT_URL` | secret | Heartbeat pinged by a verified core backup (`backup-database.yml`, `production-backup`) and by staging maintenance (`monitoring-maintenance.yml`, `staging-backup`). Not read by `deploy.yml` | Required for scheduled backups and staging maintenance | those environments |
+| `MAINTENANCE_HEARTBEAT_URL` | secret | Production maintenance heartbeat (`monitoring-maintenance.yml`, "Production · maintenance" in Better Stack). A separate secret because production maintenance shares `production-backup` with `backup-database.yml`; it never falls back to `BACKUP_HEARTBEAT_URL` | Required for production maintenance | production-backup |
 | `TELEMETRY_ENABLED` | variable | `true` or `false` (anything else fails the deploy); turns on the Redis request and job counters in the API, worker and nhc-worker | Optional, default `false` | staging, production |
 | `SENTRY_CRONS_ENABLED` | variable | `true` makes the worker send Sentry Cron check-ins (default `false`; each monitor may be billable) | Optional | staging, production |
 | `SENTRY_ORG` | variable | Sentry organisation slug for the post-deploy release marker | Optional, default `grenmet` | staging, production |
@@ -1383,7 +1389,7 @@ another workflow or script, or is a leftover that can be deleted by the owner:
 
 | Name | Verdict |
 |---|---|
-| `BACKUP_HEARTBEAT_URL` | In use, from other environments: `backup-database.yml` (`production-backup`) and `monitoring-maintenance.yml` (`production`, `staging-backup`). The copy stored in the `staging` environment is read by nothing |
+| `BACKUP_HEARTBEAT_URL` | In use, from other environments: `backup-database.yml` (`production-backup`) and staging maintenance in `monitoring-maintenance.yml` (`staging-backup`). The copy in `production` is read by nothing since #1582 moved production maintenance to `production-backup` (it uses `MAINTENANCE_HEARTBEAT_URL`). The copy stored in the `staging` environment is read by nothing |
 | `BOOTSTRAP_CMS` | Leftover. Only `scripts/production/backup-core.py` reads it from the host shell, and no workflow sets it |
 | `EVENTS_DB_PASSWORD` | Leftover: the owner deletes it from both environments. Events lives in the main database; no code, compose file or script uses it. The environment settings manifest no longer lists it (#2375), so the drift check names it until it is deleted |
 | `SESSION_COOKIE_NAME` | Leftover: the owner deletes it from both environments. Each app has its own cookie name. Removed from the manifest like `EVENTS_DB_PASSWORD` |

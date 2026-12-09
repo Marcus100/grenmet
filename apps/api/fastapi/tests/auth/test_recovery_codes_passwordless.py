@@ -134,6 +134,7 @@ async def test_password_account_still_needs_its_password(
     assert len(codes) == 8
 
 
+@pytest.mark.usefixtures("reusable_authenticator_codes")
 async def test_replacing_codes_cancels_the_old_set(db_async: AsyncSession) -> None:
     user, secret = await make_email_only_user(db_async)
     first = await account_security.new_recovery_codes(

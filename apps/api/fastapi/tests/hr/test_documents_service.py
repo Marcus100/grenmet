@@ -555,3 +555,55 @@ async def test_document_is_stored_with_no_transaction_open(
     listed, total = await list_documents(session=db_async, current_user=user)
     assert total == 1
     assert [row.id for row in listed] == [document.id]
+
+
+@pytest.mark.parametrize("commit_lands", [False, True])
+async def test_failed_commit_removes_the_stored_object(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, commit_lands: bool
+) -> None:
+    """#2862: a failed commit leaves stored bytes with no row, and they are removed.
+    If the commit reached the database before the failure, a row points at the
+    bytes, so they are kept."""
+    stored: list[tuple[str, str]] = []
+    deleted: list[str] = []
+
+    async def recording_store(*, key: str, upload: DocumentUpload) -> None:
+        stored.append((key, upload.filename))
+
+    def recording_delete(key: str) -> None:
+        deleted.append(key)
+
+    from src.hr.documents.models import EmployeeDocument
+
+    user = await _uploader(db_async)
+    original_commit = db_async.commit
+
+    async def failing_commit() -> None:
+        # end_transaction also commits before the put: only the document's own
+        # commit is made to fail.
+        if not any(isinstance(obj, EmployeeDocument) for obj in db_async.new):
+            await original_commit()
+            return
+        if commit_lands:
+            await original_commit()
+        raise RuntimeError("database connection lost")
+
+    monkeypatch.setattr(documents_service, "_store_object", recording_store)
+    monkeypatch.setattr(
+        documents_service.storage_service, "delete_object", recording_delete
+    )
+    monkeypatch.setattr(documents_service, "ORPHAN_RECHECK_DELAY_SECONDS", 0)
+    monkeypatch.setattr(db_async, "commit", failing_commit)
+
+    with pytest.raises(RuntimeError):
+        await create_document(
+            session=db_async,
+            current_user=user,
+            payload=_payload(user_id=user.id),
+            upload=_upload(),
+        )
+    await documents_service.wait_for_orphan_cleanups()
+
+    stored_keys = [key for key, _filename in stored]
+    assert len(stored_keys) == 1
+    assert deleted == ([] if commit_lands else stored_keys)

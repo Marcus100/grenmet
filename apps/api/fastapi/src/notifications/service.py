@@ -481,8 +481,8 @@ async def receivable_events(
     if user.is_superuser:
         return catalogue
     from src.auth.access import effective_roles
-    from src.hr.models import EmploymentRecord, live_employment_clause
     from src.organisations.models import Membership, MembershipStatus
+    from src.staff.models import EmploymentRecord, live_employment_clause
     from src.utils.timezones import local_today
 
     departments = set(
@@ -628,12 +628,12 @@ async def update_preferences(
 async def _require_manage(
     session: AsyncSession, actor: User, organisation_id: str | None
 ) -> str:
-    from src.hr import organisations
+    from src.auth import organisation_scope
 
-    organisation_id = await organisations.resolve_organisation(
+    organisation_id = await organisation_scope.resolve_organisation(
         session, actor, organisation_id
     )
-    await organisations.require_organisation_permission(
+    await organisation_scope.require_organisation_permission(
         session, actor, organisation_id, MANAGE_PERMISSION
     )
     return organisation_id
@@ -642,7 +642,7 @@ async def _require_manage(
 async def _unreachable(
     session: AsyncSession, organisation_id: str
 ) -> list[UnreachableRecipientPublic]:
-    from src.hr.models import EmploymentRecord
+    from src.staff.models import EmploymentRecord
 
     if not notification_settings.allowed_domains:
         return []

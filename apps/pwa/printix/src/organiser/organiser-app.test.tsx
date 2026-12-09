@@ -36,12 +36,12 @@ const START = "POST /api/v1/auth/apps/printix/email-code/start";
 const VERIFY = "POST /api/v1/auth/apps/printix/email-code/verify";
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
 const LOGOUT = "POST /api/v1/auth/sessions/logout";
-const ORGS = "GET /api/v1/printix/me/organisations";
-const EVENTS = "GET /api/v1/printix/org/events";
+const ORGS = "GET /api/v1/ticketing/me/organisations";
+const EVENTS = "GET /api/v1/ticketing/org/events";
 const EVENT_ID = SUMMARY.event.id;
-const SUMMARY_ROUTE = `GET /api/v1/printix/org/events/${EVENT_ID}/summary`;
-const ANALYTICS_ROUTE = `GET /api/v1/printix/org/events/${EVENT_ID}/analytics`;
-const SCANS_ROUTE = `GET /api/v1/printix/org/events/${EVENT_ID}/scans`;
+const SUMMARY_ROUTE = `GET /api/v1/ticketing/org/events/${EVENT_ID}/summary`;
+const ANALYTICS_ROUTE = `GET /api/v1/ticketing/org/events/${EVENT_ID}/analytics`;
+const SCANS_ROUTE = `GET /api/v1/ticketing/org/events/${EVENT_ID}/scans`;
 
 const EMAIL = "organiser@example.test";
 const SESSION_TOKEN = "u".repeat(43);
@@ -365,7 +365,7 @@ describe("choosing an organisation", () => {
 
     await screen.findByText(ROLE_GATE_LEAD);
     const eventsCall = spy.mock.calls.find(([request]) =>
-      request.url.includes("/printix/org/events?")
+      request.url.includes("/ticketing/org/events?")
     )?.[0];
     expect(eventsCall?.headers.get("X-Barrels-Organisation")).toBe(NORTHERN.id);
     expect(eventsCall?.headers.get("Authorization")).toBe("Bearer access-ui");

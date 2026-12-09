@@ -95,7 +95,7 @@ these would move it to the droplets).
   existing `/janitorial/shift-assignments` is the supervisor list and stays as
   it is).
 - Regenerate OpenAPI and the client.
-- New app `apps/web/janitor`: a "Today" screen, a manifest, and a hand-written
+- New app `apps/pwa/janitor` on `packages/pwa-kit` (ADR-0079; was `apps/web/janitor`): a "Today" screen, a manifest, and a hand-written
   service worker caching only the last loaded day. `apps/web/gms/public/sw.js`
   is only a precedent for writing a worker by hand without a library: it
   handles push notifications and has no caching, so the offline logic is new.
@@ -127,9 +127,9 @@ trips are flagged, and the timetable is cached offline.
 
 **Open questions**
 1. Check-in only or seat booking? The 2026-09-25 decision says check-in only;
-   an older exec plan says booking. *Default:* check-in only.
-2. Host. `bus.barrels.gd` is reserved for the Barrels sector product.
-   *Default:* `gaa-bus.barrels.gd`.
+   an older exec plan says booking. *Decided:* check-in only (the later decision).
+2. Host. *Decided 7 Dec 2026 (ADR-0079):* the Bus app is the Barrels product on
+   `bus.barrels.gd/<org>`; `gaa-bus.barrels.gd` is not used.
 3. Rider access: all staff, or Transport approval? *Default:* all staff can
    view; riding needs approval.
 

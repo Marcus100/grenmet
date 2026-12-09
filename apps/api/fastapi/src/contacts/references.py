@@ -14,6 +14,12 @@ A domain that keeps a *copy* of a contact's personal data beside its role row
 ``erase``: an async function ``(session, contact_id)`` that clears those copies.
 ``erase_contact`` calls it, because blanking the contact alone would leave the
 copy readable. Keeping no copy at all needs no hook.
+
+A domain with an ``erase`` hook also registers a ``CopyCheck`` per table that
+holds such a copy (``register_copy_check``): an SQL condition saying a contact
+still has one, and a count of those rows. The one-off erasure backfill
+(``erasure_backfill.py``) selects and verifies with them, so contacts imports no
+product models (#2873). Keep each check in step with its ``erase`` hook.
 """
 
 from collections.abc import Awaitable, Callable
@@ -77,3 +83,36 @@ async def erase_all(session: AsyncSession, *, contact_id: str) -> None:
     for ref in _REFERENCES:
         if ref.erase is not None:
             await ref.erase(session, contact_id)
+
+
+HoldsCopy = Callable[[sa.ColumnElement[str]], sa.ColumnElement[bool]]
+CountCopies = Callable[[AsyncSession, list[str]], Awaitable[int]]
+
+
+@dataclass(frozen=True)
+class CopyCheck:
+    """Rows of one table that still copy a contact's personal data.
+
+    ``holds(contact_id)`` is an SQL condition, true while the contact whose id is in
+    ``contact_id`` (a column) still has such a row; ``count(session, ids)`` counts
+    those rows for some contacts. ``name`` is the count's key in the backfill result.
+    """
+
+    name: str
+    holds: HoldsCopy
+    count: CountCopies
+
+
+_COPY_CHECKS: dict[str, CopyCheck] = {}
+
+
+def register_copy_check(check: CopyCheck) -> None:
+    """Add a copy check; registering the same check again is a no-op."""
+    existing = _COPY_CHECKS.get(check.name)
+    if existing is not None and existing is not check:
+        raise ValueError(f"copy check {check.name!r} is already registered")
+    _COPY_CHECKS[check.name] = check
+
+
+def copy_checks() -> tuple[CopyCheck, ...]:
+    return tuple(_COPY_CHECKS.values())

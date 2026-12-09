@@ -6,7 +6,7 @@ steer the request. The hostname still travels as ``Host`` and as the TLS server
 name, so the receiver sees the name it expects.
 
 The client must be built with ``follow_redirects=False`` and ``trust_env=False``
-(see ``webhooks_out.delivery`` and ``worker.publishers``): a redirect is a failure,
+(see ``webhooks_out.delivery`` and ``cap.publish.publishers``): a redirect is a failure,
 and proxy or netrc settings from the environment are never used.
 """
 

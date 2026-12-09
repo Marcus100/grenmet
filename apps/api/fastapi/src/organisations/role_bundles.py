@@ -1,9 +1,10 @@
 """Product-owned role bundles for organisation membership grants (ADR-0044).
 
 A bundle maps a ``role_key`` (stored in ``org.membership_grant``) to
-organisation-bound permission keys from ``src/auth/permissions.py``. Keys stay
-central and owner-reviewed; the bundles below are the product's to edit. A
-registry test requires every key to exist with ``binding="organisation"``.
+organisation-bound permission keys, which each product declares in its manifest
+(``src/<module>/register.py``, collected in ``src/auth/permissions.py``); the
+bundles below are the product's to edit. A registry test requires every key to
+exist with ``binding="organisation"``.
 
 ``owner`` and ``admin`` need no grant: they hold every organisation key of every
 entitled product (``grants.effective_keys``). Add Bookings bundles in ADR-0044
@@ -30,10 +31,10 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         "events-team": frozenset({"events.team.manage"}),
         # Printix (ADR-0060 organiser amendment). The organiser sets up events; the
         # gate lead only makes and cancels gate codes on event night.
-        "printix-organiser": frozenset(
-            {"printix.events.manage", "printix.gates.manage"}
+        "ticketing-organiser": frozenset(
+            {"ticketing.events.manage", "ticketing.gates.manage"}
         ),
-        "printix-gate-lead": frozenset({"printix.gates.manage"}),
+        "ticketing-gate-lead": frozenset({"ticketing.gates.manage"}),
         # Operations log (ADR-0067). Writers keep the log; supervisors also see
         # private entries and set up logs and categories.
         "opslog-writer": frozenset({"opslog.entries.read", "opslog.entries.write"}),
@@ -91,11 +92,11 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "events-refunds": ("Refunds", "Issue refunds on ticket sales."),
         "events-team": ("Team manager", "Give and remove Events roles for others."),
-        "printix-organiser": (
+        "ticketing-organiser": (
             "Organiser",
             "Set up events, import tickets and make gate codes.",
         ),
-        "printix-gate-lead": (
+        "ticketing-gate-lead": (
             "Gate lead",
             "Make and cancel gate QR codes on event night.",
         ),

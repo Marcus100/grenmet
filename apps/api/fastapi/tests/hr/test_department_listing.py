@@ -36,7 +36,9 @@ async def _member(db_async: AsyncSession, first: str, last: str):
         session=db_async,
         user_create=UserCreate(
             email=random_email(),
-            username=f"m_{random_lower_string()[:12]}",
+            # Not "m_": "m_e" + twelve digits reads as the reserved name "me"
+            # (trailing digits are ignored), about once in 2,700 runs.
+            username=f"member_{random_lower_string()[:12]}",
             password="password123",
             first_name=first,
             last_name=last,

@@ -20,7 +20,7 @@ uv run --frozen --package fast-back alembic [-c src/<domain>/alembic.ini] upgrad
 there is no docker CLI and Compose hostnames do not resolve; see Testing below for
 the `POSTGRES_SERVER=host.docker.internal` environment.
 
-Hard rules (also in `docs/agents/code-conventions.md`): every `org`/`admin` route uses `require_permission(current_user=…, permission_key=…)` with a key in `src/auth/permissions.py`, in the ADR-0025 zones (`public`/`me`/`org`/`admin`); no sync network calls in `async def` (background work goes to the ARQ worker); never `uv sync --package geonetcast` on the host (devcontainer-first).
+Hard rules (also in `docs/agents/code-conventions.md`): every `org`/`admin` route uses `require_permission(current_user=…, permission_key=…)` with a key declared in its module's manifest (`src/<module>/register.py`, collected in `src/auth/permissions.py`), in the ADR-0025 zones (`public`/`me`/`org`/`admin`); no sync network calls in `async def` (background work goes to the ARQ worker); never `uv sync --package geonetcast` on the host (devcontainer-first).
 
 ## Project Layout
 
@@ -41,8 +41,15 @@ src/
 ├── database.py         — async_engine, async_session_factory
 ├── domain_manifest.py  — Domain and Mount types for <domain>/register.py (ADR-0031)
 ├── domains.py          — registered domains and MOUNT_ORDER, the one ordered router list
+├── integration_events.py — typed events between modules: publish, consume once (#2886)
 └── main.py             — FastAPI app, lifespan, middleware; mounts routers in MOUNT_ORDER
 ```
+
+**Module boundaries (ADR-0077):** every package under `src/` is kernel, platform or product in `src/module_layers.py`. The kernel imports no module; platform modules never import a product; product modules never import another product. Cooperate through a platform hook registered in `register.py`, an integration event, the outbox, or stored IDs, never another module's tables. A new package is classified in the same change. `tests/test_module_boundaries.py` fails on any new wrong-way import; its allowlist (`tests/snapshots/module_boundaries_allowlist.json`) may only shrink.
+
+**Module names:** plural for collections, capability nouns unchanged; a rename keeps URLs, tags and tables (`docs/agents/code-conventions.md`).
+
+**Integration events (#2886, ADR-0079 decision 6):** when one module reacts to what another did, the publisher declares an `EventDef` and the consumer an `EventConsumer` in their manifests; `integration_events.publish()` refuses undeclared events, validates the payload and writes one outbox row per consumer, and a consumer handles each event once. Rules and examples: `docs/api/integration-events.md`.
 
 Imports use the module name, not individual symbols, for both cross-domain and intra-domain service imports. This avoids name collisions between route functions and service functions:
 ```python

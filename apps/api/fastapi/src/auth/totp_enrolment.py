@@ -29,6 +29,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import account_notices
 from src.auth.exceptions import AccountLockedError
 from src.auth.lockout import factor_lockout
 from src.auth.models import Session as AuthSession
@@ -105,6 +106,7 @@ async def begin_totp_setup(
     secret = totp.generate_secret()
     user.totp_secret = totp.encrypt_secret(secret)
     user.totp_enabled = False
+    user.totp_last_step = None
     session.add(user)
     if not code_needed:
         await session.commit()
@@ -270,6 +272,7 @@ async def activate_totp(
     if await factor_lockout.is_locked(str(user.id)):
         raise AccountLockedError()
     await session.refresh(user, with_for_update=True)
+    was_enabled = user.totp_enabled
     # A privileged first authenticator needs the mailbox proven in this visit: either the
     # request's session was opened by an emailed code less than 10 minutes ago (rule 2),
     # or the emailed code is checked here (issue #625).
@@ -286,9 +289,7 @@ async def activate_totp(
             # sign-in has aged out since. Nothing was sent, so start again (not counted).
             raise AppException(ENROLMENT_RESTART_MESSAGE, 400)
         await _check_enrolment_code(session, user, email_code)
-    if not user.totp_secret or not totp.verify_code(
-        secret=totp.decrypt_secret(user.totp_secret), code=code
-    ):
+    if not user.totp_secret or not await totp.accept_code(session, user, code):
         await record_factor_failure(session, user)
         return False
     await factor_lockout.reset(str(user.id))
@@ -322,6 +323,12 @@ async def activate_totp(
         privileged = True
     else:
         privileged = False
+        # A privileged account gets the authenticator-added alert below instead, and an
+        # account that already had two-step on is not told it was turned on again.
+        if not was_enabled:
+            account_notices.notify(
+                session, email=user.email, change=account_notices.Change.TWO_STEP_ON
+            )
     await session.commit()
     await session.refresh(user)
     if privileged:
@@ -496,5 +503,8 @@ async def disable_totp(*, session: AsyncSession, user: User) -> None:
         .values(mfa_verified_at=None)
     )
     session.add(user)
+    account_notices.notify(
+        session, email=user.email, change=account_notices.Change.TWO_STEP_OFF
+    )
     await session.commit()
     await session.refresh(user)

@@ -50,6 +50,7 @@
       "WXWATCH_DB_PASSWORD"
     ],
     "variables": [
+      "CAP_DESK_CUTOVER",
       "CLOUDFLARE_PROXY_ENABLED",
       "CORE_POSTGRES_IMAGE",
       "CORE_PRIVATE_IP",
@@ -94,6 +95,8 @@
     "staging": {
       "secrets": {
         "BACKUP_HEARTBEAT_URL": "Staging only here: production's backup heartbeat is a secret of the production-backup environment, read by backup-database.yml.",
+        "CONTRACT_MEMBER_EMAIL": "Live API contract subset (#2927): the environment's synthetic member account, passed by deploy.yml to scripts/monitoring/install.sh. Optional; move to shared once both environments have it.",
+        "CONTRACT_MEMBER_PASSWORD": "Live API contract subset (#2927): the environment's synthetic member account, passed by deploy.yml to scripts/monitoring/install.sh. Optional; move to shared once both environments have it.",
         "DO_SPACES_ACCESS_KEY_ID": "Staging application-storage fallback (deploy.yml LEGACY_DO_SPACES_*) until STORAGE_* is set there; deploy-weather.yml also reads it on staging as the backup write key, so check that before deleting it.",
         "DO_SPACES_READ_ACCESS_KEY_ID": "Backup-gate list-only key (deploy.yml BACKUP_GATE_*; docs/env.md expects it in staging and production). Staging lacks it; move to shared once staging has it.",
         "DO_SPACES_READ_SECRET_ACCESS_KEY": "Backup-gate list-only key (deploy.yml BACKUP_GATE_*; docs/env.md expects it in staging and production). Staging lacks it; move to shared once staging has it.",
@@ -128,8 +131,15 @@
     "production": {
       "secrets": {
         "AUTH_TURNSTILE_SECRET_KEY": "Sign-in bot check (#959): the owner decided on 21 Nov to turn it on in production too. Move to shared once production has it.",
+        "BILLING_STRIPE_PRICES": "App subscriptions through Stripe (ADR-0065, docs/env.md): render-env.py needs BILLING_STRIPE_SECRET_KEY, BILLING_STRIPE_WEBHOOK_SECRET and BILLING_STRIPE_PRICES together; while BILLING_STRIPE_LIVE_ENABLED is off the API starts no new live Stripe operation (existing live subscriptions can still renew in Stripe). Production only for now; move to shared once staging has test-mode values.",
+        "BILLING_STRIPE_SECRET_KEY": "App subscriptions through Stripe (ADR-0065, docs/env.md): render-env.py needs BILLING_STRIPE_SECRET_KEY, BILLING_STRIPE_WEBHOOK_SECRET and BILLING_STRIPE_PRICES together; while BILLING_STRIPE_LIVE_ENABLED is off the API starts no new live Stripe operation (existing live subscriptions can still renew in Stripe). Production only for now; move to shared once staging has test-mode values.",
+        "BILLING_STRIPE_WEBHOOK_SECRET": "App subscriptions through Stripe (ADR-0065, docs/env.md): render-env.py needs BILLING_STRIPE_SECRET_KEY, BILLING_STRIPE_WEBHOOK_SECRET and BILLING_STRIPE_PRICES together; while BILLING_STRIPE_LIVE_ENABLED is off the API starts no new live Stripe operation (existing live subscriptions can still renew in Stripe). Production only for now; move to shared once staging has test-mode values.",
+        "CONTRACT_MEMBER_EMAIL": "Live API contract subset (#2927): the environment's synthetic member account, passed by deploy.yml to scripts/monitoring/install.sh. Optional; move to shared once both environments have it.",
+        "CONTRACT_MEMBER_PASSWORD": "Live API contract subset (#2927): the environment's synthetic member account, passed by deploy.yml to scripts/monitoring/install.sh. Optional; move to shared once both environments have it.",
         "GMSDASH_SSO_CLIENT_SECRET": "GMS dashboard SSO client exists on production only (issue #1146).",
         "NEXT_PUBLIC_POSTHOG_KEY": "Wired by deploy.yml: the render step passes it to render-env.py, and bookings, events, account and Signal read it at run time (#2637; docs/env.md, PostHog note). A public key stored as a secret in both environments; staging hosts never send.",
+        "PROBE_ACCESS_CLIENT_ID": "Cloudflare Access service token for the probe runner (#2162): admin.barrels.gd is behind Access on production. deploy.yml passes it to scripts/monitoring/install.sh. Optional; unset records admin as access-gated. Move to only.production once it is set.",
+        "PROBE_ACCESS_CLIENT_SECRET": "Cloudflare Access service token for the probe runner (#2162): admin.barrels.gd is behind Access on production. deploy.yml passes it to scripts/monitoring/install.sh. Optional; unset records admin as access-gated. Move to only.production once it is set.",
         "RESEND_WEBHOOK_SECRET": "Resend webhook verification on production only (issue #1146).",
         "WEBPUSH_VAPID_PRIVATE_KEY": "Web push keys on production only (issue #1146).",
         "WEBPUSH_VAPID_PUBLIC_KEY": "Web push keys on production only, and also set as a variable there (issue #1146)."

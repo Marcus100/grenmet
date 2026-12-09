@@ -285,9 +285,59 @@ async def test_cms_is_granted_not_joined(async_client, db_async, seeded, monkeyp
         auth_settings, "CMS_SSO_CLIENT_SECRET", SecretStr(CLIENT_SECRET)
     )
     _, secret = await _public_account(db_async)
-    cms = _by_key(await _list(async_client, secret))["cms"]
-    assert cms["can_join"] is False and cms["joined"] is False
+    # Not offered on the account page at all: it is granted, never joined.
+    assert "cms" not in _by_key(await _list(async_client, secret))
     refused = await async_client.post(
         f"{BASE}/cms/join", json={"session_token": secret}
     )
     assert refused.status_code == 403
+
+
+def _register_staff_tools(monkeypatch) -> None:
+    """Configure CMS and the Barrels admin console so the registry lists them."""
+    for name in ("CMS_SSO_CLIENT_SECRET", "BARRELS_ADMIN_SSO_CLIENT_SECRET"):
+        monkeypatch.setattr(auth_settings, name, SecretStr(CLIENT_SECRET))
+
+
+async def test_list_offers_only_apps_a_person_can_use_or_join(
+    async_client, db_async, seeded, monkeypatch
+):
+    """More apps shows only what a person can join themselves (owner, 7 Dec 2026).
+
+    Staff and admin tools stay off the list until an administrator gives
+    access, or while the person's own access request waits; then they appear.
+    """
+    _ = seeded
+    _register_staff_tools(monkeypatch)
+    assert {"cms", "barrels-admin"} <= {
+        app.key for app in app_service.registered_apps()
+    }
+    _, secret = await _public_account(db_async)
+    apps = _by_key(await _list(async_client, secret))
+    assert "events" in apps and apps["events"]["can_join"] is True
+    for staff_key in ("gaa-admin", "barrels-admin", "cms"):
+        assert staff_key not in apps
+    assert all(
+        app["joined"] or app["pending"] or app["can_leave"] for app in apps.values()
+    )
+
+    requested = await _start(async_client, secret, _state(), join=True, base=ADMIN)
+    assert requested.status_code == 403
+    waiting = _by_key(await _list(async_client, secret))
+    assert waiting["gaa-admin"]["pending"] is True
+    assert waiting["gaa-admin"]["joined"] is False
+    # The request covers GAA Admin only: admin-only tools stay hidden.
+    assert "barrels-admin" not in waiting
+    assert "cms" not in waiting
+
+
+async def test_staff_see_the_staff_tools_they_use(
+    async_client, db_async, seeded, monkeypatch
+):
+    _ = seeded
+    _register_staff_tools(monkeypatch)
+    secret = await _account_session(db_async)
+    apps = _by_key(await _list(async_client, secret))
+    assert apps["gaa-admin"]["joined"] is True
+    # A superuser-only tool stays hidden from staff who are not admitted.
+    assert "barrels-admin" not in apps

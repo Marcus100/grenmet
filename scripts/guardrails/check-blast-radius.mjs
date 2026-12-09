@@ -417,6 +417,43 @@ const openApiResponseHeaderDocsOnlyChange = (comparison) => {
   }
 };
 
+// Moving a route between modules can change only where its path sits in the
+// document (#2989). Kubb output does not depend on object key order, so a
+// document that equals the base once object keys are sorted needs no client
+// regeneration. Array order still counts; an unreadable document fails closed.
+const sortedKeys = (value) => {
+  if (Array.isArray(value)) return value.map(sortedKeys);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, sortedKeys(value[key])])
+  );
+};
+const openApiKeyOrderOnlyChange = (comparison) => {
+  const file = "apps/api/fastapi/openapi.json";
+  const refs =
+    comparison.mode === "staged"
+      ? [`HEAD:${file}`, `:${file}`]
+      : [`${comparison.base}:${file}`, `${comparison.head}:${file}`];
+  try {
+    const [before, after] = refs.map((ref) => {
+      const result = spawnSync("git", ["show", ref], {
+        encoding: "utf8",
+        maxBuffer: OPENAPI_MAX_BYTES,
+      });
+      if (result.error || result.status !== 0)
+        throw new Error("Missing schema");
+      return JSON.parse(result.stdout);
+    });
+    return (
+      JSON.stringify(sortedKeys(before)) === JSON.stringify(sortedKeys(after))
+    );
+  } catch {
+    return false;
+  }
+};
+
 // The API's descriptive metadata in main.py's module-level `app_configs`
 // (`description`, `contact`) only feeds OpenAPI info text. Permit edits to
 // those two values when both stay plain literals; anything else in main.py,
@@ -766,7 +803,15 @@ const evaluateChanges = (changes, comparison) => {
   const headerDocsOnly =
     files.has("apps/api/fastapi/openapi.json") &&
     openApiResponseHeaderDocsOnlyChange(comparison);
-  if (triggers.length > 0 && !generatedClientChanged && !headerDocsOnly) {
+  const keyOrderOnly =
+    files.has("apps/api/fastapi/openapi.json") &&
+    openApiKeyOrderOnlyChange(comparison);
+  if (
+    triggers.length > 0 &&
+    !generatedClientChanged &&
+    !headerDocsOnly &&
+    !keyOrderOnly
+  ) {
     missingContractCompanions.push("packages/api-client/src/gen/");
   }
   // The route list is generated (docs/api/routes.md); the contract document is
@@ -795,6 +840,7 @@ const evaluateChanges = (changes, comparison) => {
     files.has("apps/api/fastapi/openapi.json") &&
     !generatedClientChanged &&
     !headerDocsOnly &&
+    !keyOrderOnly &&
     !openApiInfoTextOnlyChange(comparison)
   ) {
     violations.push({

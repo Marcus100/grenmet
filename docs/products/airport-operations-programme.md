@@ -4,9 +4,16 @@
 and `cases` are merged on `dev` (API only, no screens yet, not in a production
 release); everything else below is planned  
 **Owner:** Barrels Grenada  
-**Last updated:** 2026-11-26
+**Last updated:** 2026-12-07
 
 Architecture: ADR-0067.
+
+**7 Dec 2026 update:** the Janitor and Bus phone apps are Barrels crew apps
+whose first customers are contractors (a janitorial contractor and a taxi and
+tour operator), not airport departments. Each contractor is its own
+organisation, owns its staff's work accounts and serves the airport as a client
+site, so the organisation in the app path is the contractor's. See the 7 Dec
+amendment to ADR-0079 and the owner decisions in ADR-0080.
 
 ## Why
 

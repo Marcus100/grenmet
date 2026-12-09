@@ -21,16 +21,15 @@ from src.auth.models import (
     UserImage,
 )
 from src.auth.policy import can_act_on_user, require_permission
+from src.baseline.employment_status import set_employment_status
+from src.baseline.staff_validation import validate_service_facts, validate_supervisor
 from src.config import settings
-from src.hr.employment_status import set_employment_status
 from src.hr.leave import ledger
 from src.hr.organisations import (
     department_for,
     permitted_departments,
     require_organisation_permission,
     resolve_organisation,
-    validate_service_facts,
-    validate_supervisor,
 )
 from src.utils.datetime import utc_now
 from src.utils.phone import grenada_local_phone, normalise_phone
@@ -510,7 +509,7 @@ async def _build_profile_response(
         else None
     )
 
-    from src.baseline.service import employment_complete
+    from src.staff.service import employment_complete
 
     supervisor = (
         await session.get(User, employment_record.supervisor_id)

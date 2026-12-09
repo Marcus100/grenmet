@@ -130,7 +130,10 @@ def safe_url(value: str | None) -> str | None:
     characters, else None."""
     if not value or _UNSAFE_URL_CHARS.search(value):
         return None
-    parts = urlsplit(value)
+    try:
+        parts = urlsplit(value)
+    except ValueError:  # for example "https://[": a malformed host is not a link
+        return None
     if parts.scheme not in ("http", "https") or not parts.netloc:
         return None
     return value

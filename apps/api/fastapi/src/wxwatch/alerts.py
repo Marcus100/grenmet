@@ -12,10 +12,10 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.baseline.department import GMS_DEPARTMENT_IDS
 from src.notifications import events
 from src.notifications import service as notification_service
 from src.notifications.events import Audience, EventDef
+from src.staff.departments import GMS_DEPARTMENT_IDS
 
 from .config import wxwatch_settings
 

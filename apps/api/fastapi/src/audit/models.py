@@ -44,3 +44,23 @@ class AuditEntry(Base):
     actor_app: Mapped[str | None] = mapped_column(String(40), nullable=True)
     changes: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class SetupAudit(Base):
+    """One administrator change to staff, access or HR setup (who, whom, what).
+
+    Written by staff setup, role permission edits, product access, HR workflow
+    settings and leave balance setup. The table keeps its first name,
+    ``baseline_audit`` (#2873).
+    """
+
+    __tablename__ = "baseline_audit"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    actor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
+    subject_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id"), nullable=True
+    )
+    action: Mapped[str] = mapped_column(String(100))
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)

@@ -210,7 +210,7 @@ expressive, unlike GMS.
 | Lead | `text-base sm:text-lg leading-relaxed` |
 | Body | `text-base` (16px); prose via `@tailwindcss/typography` |
 | Small / meta | `text-sm text-gaa-muted` |
-| Eyebrow | `font-semibold text-xs uppercase tracking-[0.2em]` — gold on navy, sea on white |
+| Eyebrow | `font-semibold text-xs uppercase tracking-[0.2em]` — gold on navy, sea on white, navy on mist bands (sea is 4.23:1 there) |
 | Flight data | `.tabular` (tabular numerals), `text-sm` |
 
 - Two families, clearly distinct roles: Manrope never for body, Inter never for heroes.
@@ -262,6 +262,7 @@ States: flight board empty ("No departures scheduled for the rest of today"), st
 **Don't**
 
 - Use sea-bright or gold as text on white, or sea/muted text on tinted bands below AA.
+- Use sea for eyebrows or "view all" links on mist bands: use navy (`hover:underline` for links).
 - Use `gm-*` tokens or the GMS logo — different organisation.
 - Add raw Tailwind palette colours; the board's `emerald/amber/red-300` status text is existing debt to replace with `gaa` tokens when touched.
 - Autoplay video or carousels without pause; animate beyond hover lift.

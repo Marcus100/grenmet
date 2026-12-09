@@ -11,7 +11,9 @@ rewritten).** ADR-0062 (18 Nov 2026) adds the `health` product host and
 allocates port 3042. ADR-0063 (21 Nov 2026) adds the `shopkeeper` host on port
 3043 and, by owner exception to decision 7 ("retired hosts are never reassigned"), brings
 back the retired `salesbus` host for the Salesbus app on port 3030; `sales`
-stays retired. `docs/ports.md` reserves the two ports; the hosts and reserved
+stays retired. [ADR-0079](0079-airport-and-met-ecosystem.md) (7 Dec 2026) adds
+`ops`, `janitor` and `bus` as Barrels product hosts with the organisation in the
+path, and makes an organisation's own domain a paid add-on. `docs/ports.md` reserves the two ports; the hosts and reserved
 names move there when each app is built. Built in dev (3 Dec 2026, #2522): the
 `shopkeeper` host on port 3043, browser-only, not deployed.
 
