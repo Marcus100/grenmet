@@ -130,13 +130,23 @@ def recent_sign_in_required_error() -> AppException:
     return error
 
 
-async def require_recent_sign_in(session: AsyncSession, user: User, token: str) -> None:
+async def require_recent_sign_in(
+    session: AsyncSession,
+    user: User,
+    token: str,
+    *,
+    accept_confirmation: bool = True,
+) -> None:
     """Refuse (403, ``recent_sign_in_required``) unless the token's session belongs
     to ``user`` and was first signed in to no more than ``RECENT_SIGN_IN_WINDOW`` ago,
     or confirmed it's you (``confirm_identity``) within ``AUTH_STEP_UP_MAX_AGE_MINUTES``.
 
     A token with no session id (``POST /auth/token``) cannot prove when the person
-    signed in, so it is refused too."""
+    signed in, so it is refused too.
+
+    ``accept_confirmation=False`` ignores the confirm stamp: that proof can be earned
+    without a second factor (password or emailed code only), so changes to the second
+    factor itself (passkeys, ADR-0082 decision 7) need a real recent sign-in."""
     try:
         sid = decode_access_token(token).get("sid")
         session_id = uuid.UUID(str(sid)) if sid is not None else None
@@ -154,7 +164,7 @@ async def require_recent_sign_in(session: AsyncSession, user: User, token: str) 
     # counts like a recent sign-in, so no one has to sign in again.
     from src.auth import step_up
 
-    if step_up.is_fresh(login_session.step_up_verified_at):
+    if accept_confirmation and step_up.is_fresh(login_session.step_up_verified_at):
         return
     raise recent_sign_in_required_error()
 

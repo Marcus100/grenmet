@@ -304,3 +304,23 @@ async def test_repeated_wrong_passwords_lock_the_confirmation(async_client, db_a
     )
     assert right.status_code == 429
     assert await _stamp(db_async, db_session) is None
+
+
+async def test_a_confirmation_still_opens_account_deletion_but_not_passkey_changes(
+    db_async,
+):
+    """The confirm stamp counts for deletion, and only there: passkey changes ask
+    ``require_recent_sign_in`` to ignore it (a stamp can rest on an emailed code)."""
+    user = await make_user(db_async)
+    db_session, headers = await _old_session(db_async, user)
+    token = headers["Authorization"].removeprefix("Bearer ")
+    db_session.step_up_verified_at = utc_now()
+    db_async.add(db_session)
+    await db_async.commit()
+
+    await account_security.require_recent_sign_in(db_async, user, token)
+    with pytest.raises(Exception) as refused:
+        await account_security.require_recent_sign_in(
+            db_async, user, token, accept_confirmation=False
+        )
+    assert getattr(refused.value, "extra", {}).get("code") == "recent_sign_in_required"
