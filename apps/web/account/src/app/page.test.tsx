@@ -173,7 +173,7 @@ describe("AccountHomePage", () => {
     ).toHaveLength(1);
     for (const chip of [
       "Password",
-      "Sessions",
+      "Your devices",
       "Two-step sign-in",
       "Bookings",
       "Rewards",

@@ -39,7 +39,7 @@ export function RoleHolders({
           />
           <p className="text-muted-foreground text-xs">
             The address must match a person exactly. Granting needs a fresh
-            authenticator code once step-up is live.
+            authenticator code.
           </p>
         </div>
         <Button type="submit" variant="outline">

@@ -17,6 +17,7 @@ import {
   beginMfa,
   disableMfa,
   replaceRecoveryCodes,
+  sendTwoStepCode,
 } from "./actions";
 import { QrCode } from "./qr-code";
 import { RecoveryCodes } from "./recovery-codes";
@@ -36,8 +37,13 @@ function readForm(form: HTMLFormElement, key: string): string {
  */
 function ConfirmIdentityFields({
   withPassword = true,
+  emailCodeProof = false,
+  onError,
 }: {
   withPassword?: boolean;
+  /** An email-code account proves it is them with a code we email. */
+  emailCodeProof?: boolean;
+  onError: (message: string) => void;
 }) {
   return (
     <>
@@ -49,6 +55,7 @@ function ConfirmIdentityFields({
           name="password"
         />
       )}
+      {emailCodeProof && <EmailCodeProof onError={onError} />}
       <CodeField
         allowRecovery
         id="confirm_code"
@@ -56,6 +63,51 @@ function ConfirmIdentityFields({
         name="code"
       />
     </>
+  );
+}
+
+/** Email a 6-digit code, then ask for it. Used where there is no password to type. */
+function EmailCodeProof({ onError }: { onError: (message: string) => void }) {
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  async function send() {
+    setSending(true);
+    onError("");
+    try {
+      await sendTwoStepCode();
+      setSent(true);
+    } catch (error) {
+      reportError(error, "auth-two-step-code");
+      onError("We could not send a code. Wait a minute and try again.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {sent && (
+        <p className="text-muted-foreground text-sm" role="status">
+          We sent a 6-digit code to your email address. Enter it below.
+        </p>
+      )}
+      <button
+        className={outlineButton}
+        disabled={sending}
+        onClick={send}
+        type="button"
+      >
+        {sent ? "Send a new code" : "Email me a code"}
+      </button>
+      {sent && (
+        <CodeField
+          id="confirm_email_code"
+          label="Code we emailed you"
+          name="email_code"
+        />
+      )}
+    </div>
   );
 }
 
@@ -215,11 +267,17 @@ function ConfirmDialog({
   title,
   destructive = false,
   withPassword = true,
+  emailCodeProof = false,
 }: {
   children?: ReactNode;
   description: string;
   destructive?: boolean;
-  onConfirm: (password: string, code: string) => Promise<void>;
+  emailCodeProof?: boolean;
+  onConfirm: (
+    password: string,
+    code: string,
+    emailCode: string
+  ) => Promise<void>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   submitLabel: string;
@@ -243,11 +301,14 @@ function ConfirmDialog({
               try {
                 await onConfirm(
                   readForm(form, "password"),
-                  readForm(form, "code")
+                  readForm(form, "code"),
+                  readForm(form, "email_code")
                 );
               } catch {
                 setError(
-                  "Check your password and your authenticator or recovery code."
+                  emailCodeProof
+                    ? "Check the emailed code and your authenticator or recovery code."
+                    : "Check your password and your authenticator or recovery code."
                 );
               } finally {
                 setBusy(false);
@@ -263,7 +324,11 @@ function ConfirmDialog({
                 {error}
               </div>
             )}
-            <ConfirmIdentityFields withPassword={withPassword} />
+            <ConfirmIdentityFields
+              emailCodeProof={emailCodeProof}
+              onError={setError}
+              withPassword={withPassword}
+            />
             <button
               className={
                 destructive
@@ -453,10 +518,19 @@ export function TwoStepSettings({
       </ConfirmDialog>
 
       <ConfirmDialog
-        description="Your account will be protected by your password only, and your recovery codes stop working."
+        description={
+          hasPassword
+            ? "Your account will be protected by your password only, and your recovery codes stop working."
+            : "Your account will be protected by your email codes only, and your recovery codes stop working."
+        }
         destructive
-        onConfirm={async (password, code) => {
-          await disableMfa(password, code);
+        emailCodeProof={!hasPassword}
+        onConfirm={async (password, code, emailCode) => {
+          await disableMfa(
+            hasPassword ? password : undefined,
+            code,
+            hasPassword ? undefined : emailCode
+          );
           setEnabled(false);
           setRemaining(0);
           setDialog(null);
@@ -465,6 +539,7 @@ export function TwoStepSettings({
         open={dialog === "disable"}
         submitLabel="Turn off two-step verification"
         title="Turn off two-step verification?"
+        withPassword={hasPassword}
       />
     </>
   );
