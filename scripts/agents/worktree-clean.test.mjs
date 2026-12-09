@@ -282,3 +282,150 @@ test("a manual root cannot be relative, a symlink, or overlap the main checkout"
     { message: EMPTY }
   );
 });
+
+// ---- --merged cleanup (#2402) ----
+import {
+  cleanOne,
+  cleanupAfterMerge,
+  judgeMerged,
+  sweepMerged,
+} from "./worktree-clean.mjs";
+
+function mergedFixture(t, { pulls } = {}) {
+  const parent = mkdtempSync(join(tmpdir(), "merged-cleanup-"));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const root = join(parent, "repo");
+  mkdirSync(root);
+  git(root, "init", "--quiet", "--initial-branch=main");
+  git(root, "config", "user.name", "Cleanup Tests");
+  git(root, "config", "user.email", "cleanup@example.com");
+  writeFileSync(join(root, ".gitignore"), "node_modules/\n.env*\nprivate/\n");
+  writeFileSync(join(root, "readme.md"), "base\n");
+  git(root, "add", ".");
+  git(root, "commit", "--quiet", "-m", "base");
+  const path = join(parent, "task");
+  git(root, "worktree", "add", "--quiet", "-b", "task", path);
+  writeFileSync(join(path, "work.md"), "work\n");
+  git(path, "add", "work.md");
+  git(path, "commit", "--quiet", "-m", "work");
+  const head = git(path, "rev-parse", "HEAD");
+  // Merge into main and origin/dev as GitHub would.
+  git(root, "merge", "--quiet", "--no-ff", "-m", "merge", "task");
+  git(root, "update-ref", "refs/remotes/origin/dev", "HEAD");
+  const list = pulls ?? [{ number: 1, state: "MERGED", headRefOid: head }];
+  const gh = () => ({ status: 0, stdout: JSON.stringify(list) });
+  const entry = () => worktrees(root).find((item) => item.path === path);
+  const options = { gh, directories: () => [], repo: "o/r" };
+  return { root, path, entry, options, head };
+}
+
+test("merged and clean: worktree and branch are removed", (t) => {
+  const f = mergedFixture(t);
+  assert.equal(judgeMerged(f.root, f.entry(), f.options).remove, true);
+  const result = cleanOne(f.root, f.entry(), f.options);
+  assert.equal(result.removed, true);
+  assert.ok(result.line.startsWith("removed "));
+  assert.ok(result.line.endsWith(" and branch task"));
+  assert.ok(!existsSync(f.path));
+  assert.equal(git(f.root, "branch", "--list", "task"), "");
+});
+
+test("preview (apply false) removes nothing", (t) => {
+  const f = mergedFixture(t);
+  const lines = [];
+  sweepMerged(f.root, (l) => lines.push(l), { ...f.options, apply: false });
+  assert.ok(existsSync(f.path));
+  assert.ok(lines.some((l) => l.startsWith("would remove")));
+  assert.ok(lines.some((l) => l.includes("main checkout is never removed")));
+});
+
+test("unmerged branch is kept", (t) => {
+  const f = mergedFixture(t);
+  writeFileSync(join(f.path, "more.md"), "x\n");
+  git(f.path, "add", "more.md");
+  git(f.path, "commit", "--quiet", "-m", "more");
+  const verdict = judgeMerged(f.root, f.entry(), f.options);
+  assert.equal(verdict.remove, false);
+  assert.ok(String(verdict.reason).includes("not in origin/dev"));
+});
+
+test("dirty worktree is kept", (t) => {
+  const f = mergedFixture(t);
+  writeFileSync(join(f.path, "scratch.txt"), "x\n");
+  const verdict = judgeMerged(f.root, f.entry(), f.options);
+  assert.equal(verdict.remove, false);
+  assert.ok(existsSync(f.path));
+});
+
+test(".env present is kept", (t) => {
+  const f = mergedFixture(t);
+  writeFileSync(join(f.path, ".env.local"), "TOKEN=x\n");
+  const verdict = judgeMerged(f.root, f.entry(), f.options);
+  assert.equal(verdict.remove, false);
+  assert.ok(String(verdict.reason).includes("credential-looking"));
+});
+
+test("main checkout is never removed", (t) => {
+  const f = mergedFixture(t);
+  const main = worktrees(f.root).find((item) => item.path === f.root);
+  const verdict = judgeMerged(f.root, main, f.options);
+  assert.equal(verdict.remove, false);
+  assert.ok(String(verdict.reason).includes("main checkout"));
+});
+
+test("open pull request, unmerged PR tip or GitHub failure keeps it", (t) => {
+  const open = mergedFixture(t, {
+    pulls: [{ number: 2, state: "OPEN", headRefOid: "x" }],
+  });
+  assert.ok(
+    String(judgeMerged(open.root, open.entry(), open.options).reason).includes(
+      "open pull request"
+    )
+  );
+  const none = mergedFixture(t, { pulls: [] });
+  assert.ok(
+    String(judgeMerged(none.root, none.entry(), none.options).reason).includes(
+      "no merged pull request"
+    )
+  );
+  const down = mergedFixture(t);
+  const reason = judgeMerged(down.root, down.entry(), {
+    ...down.options,
+    gh: () => ({ status: 1, stdout: "" }),
+  }).reason;
+  assert.ok(String(reason).includes("could not read pull requests"));
+});
+
+test("a stash on the branch or a process in the worktree keeps it", (t) => {
+  const f = mergedFixture(t);
+  assert.ok(
+    String(
+      judgeMerged(f.root, f.entry(), {
+        ...f.options,
+        directories: () => [join(f.path, "sub")],
+      }).reason
+    ).includes("running process")
+  );
+  writeFileSync(join(f.path, "work.md"), "changed\n");
+  git(f.path, "stash", "push", "--quiet");
+  assert.ok(
+    String(judgeMerged(f.root, f.entry(), f.options).reason).includes("stash")
+  );
+});
+
+test("cleanupAfterMerge finds the PR branch and never throws", (t) => {
+  const f = mergedFixture(t);
+  const gh = (args) =>
+    args[1] === "view"
+      ? { status: 0, stdout: JSON.stringify({ headRefName: "task" }) }
+      : f.options.gh(args);
+  const line = cleanupAfterMerge(1, { ...f.options, gh, checkout: f.root });
+  assert.ok(line.startsWith("worktree cleanup: removed "));
+  assert.ok(line.endsWith(" and branch task"));
+  const failed = cleanupAfterMerge(1, {
+    ...f.options,
+    gh,
+    checkout: "/nonexistent-dir",
+  });
+  assert.ok(failed.startsWith("worktree cleanup: kept, "));
+});

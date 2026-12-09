@@ -41,6 +41,7 @@ import {
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import {
   checkRiskTier,
@@ -49,7 +50,7 @@ import {
   runGate,
   stripComments,
 } from "./review-gate.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
+import { cleanupAfterMerge } from "./worktree-clean.mjs";
 
 export const DEFAULT_REPO = GRENMET_REPO;
 export const EXIT = {
@@ -928,6 +929,7 @@ export function run(
     wait = pause,
     find = findBlockedPattern,
     gate = defaultGate,
+    cleanup = cleanupAfterMerge,
   } = {}
 ) {
   const options = parseArgs(argv);
@@ -941,6 +943,15 @@ export function run(
       ? gateFor(report, gate)
       : GATE_NOT_RUN;
   const outcome = options.merge ? mergeOutcome(report, gateResult, gh) : null;
+  // Tidy the merged PR's local worktree; a failure here never changes the exit.
+  let cleanupLine = null;
+  if (outcome?.line.startsWith("MERGED ")) {
+    try {
+      cleanupLine = cleanup(options.number, { repo: options.repo });
+    } catch (error) {
+      cleanupLine = `worktree cleanup: kept, ${clean(error.message)}`;
+    }
+  }
   if (options.json)
     log(
       JSON.stringify(
@@ -953,6 +964,7 @@ export function run(
             ran: gateResult.ran,
           },
           merge: outcome?.line ?? null,
+          cleanup: cleanupLine,
         },
         null,
         2
@@ -964,6 +976,7 @@ export function run(
         render(report),
         gateResult.line,
         ...(outcome ? [outcome.line] : []),
+        ...(cleanupLine ? [cleanupLine] : []),
       ].join("\n")
     );
   if (outcome) return outcome.exitCode;

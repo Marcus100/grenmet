@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Preview finished Claude worktrees; remove one explicitly selected safe target.
+// `--merged [--apply]` sweeps every merged worktree (preview unless --apply).
 // The default scope is <main>/.claude/worktrees; --root selects one verified
 // manual worktree directory (for example ~/worktrees/grenmet) instead.
 import { spawnSync } from "node:child_process";
@@ -7,6 +8,7 @@ import { readdirSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const DIGITS = /^\d+$/u;
@@ -69,7 +71,7 @@ function inside(root, path) {
   );
 }
 
-export function processDirectories(procRoot = "/proc") {
+export function processDirectories(procRoot = "/proc", tolerant = false) {
   if (!process.getuid) throw new Error("Process inspection requires Linux");
   const directories = [];
   for (const name of readdirSync(procRoot)) {
@@ -79,7 +81,11 @@ export function processDirectories(procRoot = "/proc") {
       if (statSync(processPath).uid !== process.getuid()) continue;
       directories.push(readlinkSync(join(processPath, "cwd")));
     } catch (error) {
-      if (error.code !== "ENOENT" && error.code !== "ESRCH")
+      const gone = error.code === "ENOENT" || error.code === "ESRCH";
+      // A process we may not inspect (kernel thread, other privilege) cannot be
+      // ours; the merged cleanup tolerates it, the explicit --remove does not.
+      const denied = error.code === "EACCES" || error.code === "EPERM";
+      if (!(gone || (tolerant && denied)))
         throw new Error(
           `Cannot verify whether process ${name} owns a worktree`
         );
@@ -197,16 +203,249 @@ export function removeWorktree(
   return { path, removed: true, branchRetained: entry.branch ?? null };
 }
 
+// ---- Merged-worktree cleanup (#2402) -------------------------------------
+// Used by `land.mjs --merge` right after a merge and by `--merged` below. A
+// worktree is removed only when every check passes; any doubt keeps it. Git is
+// never forced (`worktree remove` and `branch -d`, never --force or -D), and
+// remote branches are never touched.
+const PROTECTED_BRANCHES = new Set(["dev", "staging", "main"]);
+const CREDENTIAL_NAME =
+  /^(\.env.*|\.netrc|\.npmrc|\.pypirc|id_(rsa|dsa|ecdsa|ed25519)|credentials.*|.*\.(pem|key|p12|pfx|keystore)|.*service[-_]?account.*\.json|.*secret.*)$/iu;
+
+export function defaultGh(args) {
+  const result = spawnSync("gh", args, {
+    encoding: "utf8",
+    timeout: 60_000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return { status: result.status ?? 1, stdout: result.stdout ?? "" };
+}
+
+function branchName(entry) {
+  return entry.branch?.startsWith("refs/heads/")
+    ? entry.branch.slice("refs/heads/".length)
+    : null;
+}
+
+// Pull requests for a branch: null when GitHub cannot be asked.
+function pullsFor(gh, repo, branch) {
+  const result = gh([
+    "pr",
+    "list",
+    "--repo",
+    repo,
+    "--head",
+    branch,
+    "--state",
+    "all",
+    "--json",
+    "number,state,headRefOid",
+    "--limit",
+    "50",
+  ]);
+  if (result.status !== 0) return null;
+  try {
+    const pulls = JSON.parse(result.stdout);
+    return Array.isArray(pulls) ? pulls : null;
+  } catch {
+    return null;
+  }
+}
+
+// Why uncommitted or ignored data blocks removal, or null when only generated
+// directories remain.
+function dirtyReason(path) {
+  const items = git(path, [
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--untracked-files=all",
+    "--ignored=matching",
+  ])
+    .split("\0")
+    .filter(Boolean);
+  for (const item of items) {
+    if (!item.startsWith("!! "))
+      return "uncommitted or untracked files need preservation";
+    const ignored = item.slice(3);
+    const parts = ignored.split("/").filter(Boolean);
+    if (parts.some((part) => CREDENTIAL_NAME.test(part)))
+      return `credential-looking ignored file: ${ignored}`;
+    // Build output and the hooks pnpm install generates are recreated by install.
+    const generated =
+      ignored.startsWith(".husky/_") ||
+      parts.some((part) => GENERATED.has(part) || part === "dist");
+    if (!generated) return `ignored data needs preservation: ${ignored}`;
+  }
+  return null;
+}
+
+/** Decide one worktree: { remove: true, branch } or { remove: false, reason }. */
+export function judgeMerged(
+  root,
+  entry,
+  {
+    gh = defaultGh,
+    repo = GRENMET_REPO,
+    directories = () => processDirectories("/proc", true),
+  } = {}
+) {
+  const keep = (reason) => ({ remove: false, reason });
+  try {
+    const main = realpathSync(root);
+    const path = realpathSync(entry.path);
+    if (path === main) return keep("main checkout is never removed");
+    const branch = branchName(entry);
+    if (!branch) return keep("detached HEAD, no branch to verify");
+    if (PROTECTED_BRANCHES.has(branch))
+      return keep(`${branch} is a shared branch`);
+    if (entry.locked) return keep("worktree is locked");
+    if (entry.prunable) return keep("registration needs repair first");
+    const head = git(path, ["rev-parse", "HEAD"]).trim();
+    if (head !== entry.head) return keep("revision changed during inspection");
+    const merged = spawnSync(
+      "git",
+      ["merge-base", "--is-ancestor", head, BASE],
+      { cwd: root, encoding: "utf8", timeout: 60_000 }
+    );
+    if (merged.status !== 0) return keep("branch tip is not in origin/dev");
+    const pulls = pullsFor(gh, repo, branch);
+    if (!pulls) return keep("could not read pull requests from GitHub");
+    if (pulls.some((pull) => pull.state === "OPEN"))
+      return keep("has an open pull request");
+    // A new branch is trivially "merged"; require a merged PR for this tip.
+    if (
+      !pulls.some((pull) => pull.state === "MERGED" && pull.headRefOid === head)
+    )
+      return keep("no merged pull request for this branch tip");
+    const dirty = dirtyReason(path);
+    if (dirty) return keep(dirty);
+    const stashes = git(root, ["stash", "list", "--format=%gs"]).split("\n");
+    if (stashes.some((line) => line.includes(`on ${branch}:`)))
+      return keep("a stash references this branch");
+    for (const cwd of directories())
+      if (cwd === path || inside(path, cwd))
+        return keep("a running process is using this worktree");
+    return { remove: true, branch };
+  } catch (error) {
+    return keep(`could not verify safety (${error.message})`);
+  }
+}
+
+/** Judge then remove one worktree and its branch. Returns one report line. */
+export function cleanOne(root, entry, options = {}) {
+  const verdict = judgeMerged(root, entry, options);
+  const name = entry.path;
+  if (!verdict.remove)
+    return { removed: false, line: `kept ${name}: ${verdict.reason}` };
+  if (options.apply === false)
+    return {
+      removed: false,
+      line: `would remove ${name} and branch ${verdict.branch}`,
+    };
+  try {
+    git(root, ["worktree", "remove", "--", entry.path]);
+  } catch {
+    return {
+      removed: false,
+      line: `kept ${name}: git refused removal, not forced`,
+    };
+  }
+  const branch = spawnSync("git", ["branch", "-d", "--", verdict.branch], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  return {
+    removed: true,
+    line:
+      branch.status === 0
+        ? `removed ${name} and branch ${verdict.branch}`
+        : `removed ${name}; kept branch ${verdict.branch} (git branch -d refused, not forced)`,
+  };
+}
+
+function mainRoot(checkout) {
+  return dirname(
+    git(checkout, [
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir",
+    ]).trim()
+  );
+}
+
+function refreshBase(root) {
+  spawnSync("git", ["fetch", "-q", "origin", "dev"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+}
+
+/** After `land --merge`: clean this PR's own worktree. Never throws. */
+export function cleanupAfterMerge(number, options = {}) {
+  const {
+    gh = defaultGh,
+    repo = GRENMET_REPO,
+    checkout = process.cwd(),
+  } = options;
+  try {
+    const root = mainRoot(checkout);
+    const view = gh([
+      "pr",
+      "view",
+      String(number),
+      "--repo",
+      repo,
+      "--json",
+      "headRefName",
+    ]);
+    const branch =
+      view.status === 0 ? JSON.parse(view.stdout).headRefName : null;
+    if (!branch) return "worktree cleanup: kept, could not read the PR branch";
+    refreshBase(root);
+    const entry = worktrees(root).find((item) => branchName(item) === branch);
+    if (!entry)
+      return `worktree cleanup: kept, no local worktree for ${branch}`;
+    return `worktree cleanup: ${cleanOne(root, entry, { ...options, gh, repo }).line}`;
+  } catch (error) {
+    return `worktree cleanup: kept, ${String(error.message).split("\n")[0]}`;
+  }
+}
+
+/** The `--merged` sweep over every registered worktree. */
+export function sweepMerged(checkout, log, options = {}) {
+  const root = mainRoot(checkout);
+  refreshBase(root);
+  for (const entry of worktrees(root)) log(cleanOne(root, entry, options).line);
+  if (options.apply === false) log("preview: pass --apply to remove");
+}
+
 export function run(
   argv,
   checkout = ROOT,
   log = console.log,
-  directories = processDirectories
+  directories = processDirectories,
+  sweepGh = defaultGh
 ) {
   const { values } = parseArgs({
     args: argv,
-    options: { remove: { type: "string" }, root: { type: "string" } },
+    options: {
+      remove: { type: "string" },
+      root: { type: "string" },
+      merged: { type: "boolean" },
+      apply: { type: "boolean" },
+      repo: { type: "string" },
+    },
   });
+  if (values.merged) {
+    sweepMerged(checkout, log, {
+      apply: Boolean(values.apply),
+      gh: sweepGh,
+      repo: values.repo ?? GRENMET_REPO,
+    });
+    return 0;
+  }
   const common = git(checkout, [
     "rev-parse",
     "--path-format=absolute",
