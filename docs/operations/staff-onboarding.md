@@ -19,7 +19,7 @@ Closing the panel hides the link. **Replace activation link** invalidates the ol
 
 ## Set up sign-in for someone who cannot receive email codes
 
-Use this when a person cannot get sign-in codes by email: their work mailbox is not live yet, or the address on their account is wrong or unverified. Sign-in is passwordless by default, so they need a password for this route.
+Use this when a person cannot get sign-in codes by email: their work mailbox is not live yet, or the address on their account is wrong. A manager can set this up only after the person's email has been verified (they sign in once with the emailed code, which verifies it); for an address nobody has verified, only a superuser can. Otherwise the refusal reads "This person hasn't confirmed their email yet." Sign-in is passwordless by default, so they need a password for this route.
 
 1. Open **Users**, select **Manage** on the person's row, and expand **Set up sign-in for this person**. You need the `user.manage` permission over them (their department or organisation) and an authenticator on your account, verified at sign-in. Owners can be set up only by a superuser. You cannot set up your own account.
 2. Confirm the person's identity in person or through a trusted direct channel, tick the box, enter a reason (kept in the audit trail; required unless the person's email is unverified or their password setup is pending; at least 10 characters when the email is verified), and select **Create setup link**.

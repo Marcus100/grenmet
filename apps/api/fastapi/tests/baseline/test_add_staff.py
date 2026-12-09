@@ -407,3 +407,35 @@ async def test_unknown_and_foreign_departments_answer_alike(
 
     assert foreign.status_code == missing.status_code == 404
     assert foreign.json() == missing.json()
+
+
+@pytest.mark.asyncio
+async def test_refuses_an_account_employed_in_another_organisation(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    from src.hr.models import Organisation
+    from tests.factories import make_employee
+
+    await _seed(db_async)
+    if not await db_async.get(Organisation, "add_staff_other"):
+        db_async.add(Organisation(id="add_staff_other", code="aso", name="Other"))
+        await db_async.flush()
+    await make_department(
+        db_async, "dept_add_staff_other", organisation_id="add_staff_other"
+    )
+    admin = await _admin(db_async, *ALL_KEYS)
+    person = await make_user(db_async)
+    await make_employee(db_async, user=person, department_id="dept_add_staff_other")
+
+    response = await async_client.post(
+        URL, json=_body(person.email), headers=_headers(admin)
+    )
+
+    assert response.status_code == 404
+    records = (
+        await db_async.scalars(
+            select(EmploymentRecord).where(EmploymentRecord.user_id == person.id)
+        )
+    ).all()
+    assert [r.department_id for r in records] == ["dept_add_staff_other"]
+    assert await _emails(db_async, person.email) == 0
