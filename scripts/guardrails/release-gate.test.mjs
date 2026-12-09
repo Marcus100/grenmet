@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = (name) =>
@@ -7,9 +7,12 @@ const read = (name) =>
     new URL(`../../.github/workflows/${name}`, import.meta.url),
     "utf8"
   );
+const OVERRIDE_WORKFLOW = new URL(
+  "../../.github/workflows/staging-verify-override.yml",
+  import.meta.url
+);
 const smoke = read("staging-smoke.yml");
 const pipeline = read("pipeline-staging.yml");
-const override = read("staging-verify-override.yml");
 const ACTION_REF = /uses: ([^\s#]+)/gu;
 const PINNED = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/u;
 const NEEDS_BOTH = /needs: \[smoke, journeys\]/u;
@@ -22,14 +25,7 @@ const DEFAULT_WRITES = /pull-requests: write/u;
 const NEXT_JOB = /\n {2}[\w-]+:\n/u;
 const VERIFIED_CMD = /promote-images\.mjs verified(?!-)/u;
 const NEW_TAG = /staging-journeys-verified-tree-/u;
-const ENVIRONMENT = /environment: staging-verify-override/u;
-const OVERRIDE_CMD = /promote-images\.mjs verified-override/u;
-const DEFAULT_BRANCH = /default_branch/u;
 const STAGING_SECRET = /secrets\.STAGING/u;
-const DISPATCH_ONLY = /on:\n {2}workflow_dispatch:\n/u;
-const REASON_INPUT = /reason:\n {8}description:[^\n]*\n {8}required: true/u;
-const RECORDS_COMMIT =
-  /run-name: Staging Smoke \$\{\{ github\.event\.workflow_run\.head_sha \}\}/u;
 
 function job(source, name) {
   const start = source.indexOf(`\n  ${name}:\n`);
@@ -50,7 +46,6 @@ test("only the final staging-smoke job tags digests verified, after smoke and jo
   assert.doesNotMatch(job(smoke, "journeys"), PACKAGES_WRITE);
   assert.doesNotMatch(job(smoke, "smoke"), PACKAGES_WRITE);
   assert.doesNotMatch(smoke.split("\njobs:")[0], PACKAGES_WRITE);
-  assert.match(smoke, RECORDS_COMMIT);
 });
 
 test("the staging pipeline keeps only the transition marker, with the old tag", () => {
@@ -71,17 +66,11 @@ test("the journeys job runs staging code with read-only repository access", () =
   assert.match(smoke.split("\njobs:")[0], DEFAULT_WRITES);
 });
 
-test("the override is a gated manual dispatch that records its reason", () => {
-  assert.match(override, DISPATCH_ONLY);
-  assert.match(override, REASON_INPUT);
-  assert.match(override, ENVIRONMENT);
-  assert.match(override, OVERRIDE_CMD);
-  assert.match(override, DEFAULT_BRANCH);
-  assert.doesNotMatch(override, STAGING_SECRET);
-});
-
-test("the gate workflows pin every action by full SHA", () => {
-  for (const source of [smoke, override])
-    for (const [, ref] of source.matchAll(ACTION_REF))
-      assert.match(ref, PINNED, ref);
+test("the gate workflow pins every action by full SHA and the override stays off", () => {
+  for (const [, ref] of smoke.matchAll(ACTION_REF))
+    assert.match(ref, PINNED, ref);
+  // Owner decision, 9 Dec 2026: no override while agents use the owner's
+  // login, so nobody can independently approve it. Revisit with a second
+  // trusted reviewer (it would create its environment unprotected otherwise).
+  assert.equal(existsSync(OVERRIDE_WORKFLOW), false);
 });

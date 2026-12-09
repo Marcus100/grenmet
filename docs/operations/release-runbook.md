@@ -184,20 +184,12 @@ digests; `verify` tags the digests in the `staging-sha-<commit>` tags that only
 - **A journey failed:** a real failure rides the next cut (`docs/scrum.md`). A
   green re-run of a flaky journey on the same commit verifies it; the flake
   needs an issue.
-- **Owner escape (not for a red product):** when the smoke passed and the
-  journeys are wrong (for example a changed selector, with the fix already on
-  `dev`), the owner runs `Staging Verify Override` (`staging-verify-override.yml`,
-  Actions, Run workflow from the default branch) with the full staging commit
-  SHA and a reason of at least 10 characters. The environment
-  `staging-verify-override` needs the owner's approval as required reviewer; the
-  script refuses a commit whose smoke job did not pass or that staging never
-  promoted. The reason, the person and the tree are recorded before anything is
-  tagged, in an annotated tag `staging-override/<sha12>-<run>` and as a comment
-  on the open issue labelled `staging-override` (the run summary expires).
-  Before the workflow is merged the owner creates the environment with the
-  owner as required reviewer **and "Prevent self-review"**; otherwise GitHub
-  creates it unprotected on the first run. Agents use the owner's GitHub login,
-  so only a hook can stop an agent dispatching or approving the override.
+- **No override (owner decision, 9 Dec 2026):** a red staging night means fix and
+  re-run. A wrong journey is fixed on `dev` and rides the next cut. An override
+  workflow was left out on purpose: agents use the owner's GitHub login, so
+  nobody could independently approve it, and GitHub would create its environment
+  unprotected on the first dispatch. It is revisited when there is a second
+  trusted reviewer (a Later issue tracks it).
 
 #### Rollout: the transition release and the owner cutover
 
@@ -493,7 +485,7 @@ a settings change reaches browsers within a minute.
 | No dev commit with this tree | Something was pushed to `staging` or `main` that did not come from `dev` | Merge the change into `dev` first. Do not push around it. |
 | Required checks not green on the dev commit | CI failed or is still running on `dev` | Fix on `dev`, then promote again. Do not re-run blindly. |
 | Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
-| Production: no `staging-journeys-verified-tree` digests | Staging never deployed that tree, or its smoke or journeys were red or aborted on that commit (a deploy mid-run aborts them) | Open the `Staging Smoke` run for that commit. After a flaky or aborted run, re-run it on the same commit (`gh run rerun <run-id> --failed`); when green its `verify` job tags the tree and `promote production` works. A real failure rides the next cut: there is no override for a red product. The owner alone may mark a tree whose smoke passed and journeys are wrong with the `Staging Verify Override` workflow (below). |
+| Production: no `staging-journeys-verified-tree` digests | Staging never deployed that tree, or its smoke or journeys were red or aborted on that commit (a deploy mid-run aborts them) | Open the `Staging Smoke` run for that commit. After a flaky or aborted run, re-run it on the same commit (`gh run rerun <run-id> --failed`); when green its `verify` job tags the tree and `promote production` works. A real failure, or a wrong journey, is fixed on `dev` and rides the next cut: there is no override. |
 
 ## Rollback / redeploy
 

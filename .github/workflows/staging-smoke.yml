@@ -12,10 +12,7 @@ name: Staging Smoke
 # this commit; a red or aborted run leaves the tree unverified (production then
 # refuses it) and never blocks the next
 # 09:00/17:00 cut. Re-run on the same commit: `gh run rerun <run> --failed`.
-# The owner's only manual escape is staging-verify-override.yml.
-
-# The commit is in the title so staging-verify-override.yml can find this run.
-run-name: Staging Smoke ${{ github.event.workflow_run.head_sha }}
+# There is no override: a red night means fix and re-run (owner decision, 9 Dec 2026).
 
 on:
   workflow_run:

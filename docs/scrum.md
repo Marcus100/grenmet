@@ -78,8 +78,8 @@ the owner is at the keyboard.
    tree is never tagged staging-verified (the end-to-end testing decision (#3077)), so `promote production`
    refuses it. Re-run the journeys on the same commit if the run was aborted or
    flaky (`docs/operations/release-runbook.md`); a real fix rides the next cut,
-   which the red night does not block. There is no override for a red product
-   (the owner-only exception for a wrong journey is in the runbook).
+   which the red night does not block. There is no override (owner decision,
+   9 Dec 2026): fix and re-run.
    A skipped night needs no meeting, only a line in the stand-up report.
 4. **Data-changing migrations** (a contract migration that deletes or renames
    data, flagged in the promotion pull request) go out only on a night the

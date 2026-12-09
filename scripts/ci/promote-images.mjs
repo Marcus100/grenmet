@@ -14,8 +14,6 @@
 //                                        record the digests of STAGING_SHA (ADR-0081)
 //   promote-images.mjs verified-legacy   transition only: the old tag, right after the deploy
 //   promote-images.mjs list-legacy-verified  read-only: old tags on trees never released
-//   promote-images.mjs override-check    owner escape: reason valid and smoke passed
-//   promote-images.mjs verified-override owner escape: same, smoke passed, journeys did not
 //   promote-images.mjs publish-release   production: move latest and the release tag
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
@@ -350,53 +348,6 @@ export function verifyStaging({ sha, tree, docker, owner, repository }) {
   return digests;
 }
 
-const SMOKE_JOB = "Smoke test staging";
-const MIN_REASON = 10;
-const ANY_SPACE = /\s+/gu;
-
-/** One line of text, so a reason cannot add lines to the run summary. */
-export function cleanReason(reason) {
-  const text = String(reason ?? "")
-    .replace(ANY_SPACE, " ")
-    .trim();
-  if (text.length < MIN_REASON)
-    throw new Error(
-      `A reason of at least ${MIN_REASON} characters is required for an override`
-    );
-  return text.slice(0, 500);
-}
-
-/**
- * The owner's override tags only a commit whose smoke job passed (the journeys
- * did not): finds the newest Staging Smoke run for `sha` (staging-smoke.yml puts
- * the commit in its run name) and requires that job to have succeeded.
- */
-export function smokePassed({ sha, gh }) {
-  if (!COMMIT.test(sha ?? "")) throw new Error("STAGING_SHA is required");
-  const runs = JSON.parse(
-    gh([
-      "run",
-      "list",
-      "--workflow",
-      "staging-smoke.yml",
-      "--limit",
-      "200",
-      "--json",
-      "databaseId,displayTitle",
-    ])
-  ).filter((run) => run.displayTitle.includes(sha));
-  if (!runs.length) throw new Error(`No Staging Smoke run found for ${sha}`);
-  const { jobs } = JSON.parse(
-    gh(["run", "view", String(runs[0].databaseId), "--json", "jobs"])
-  );
-  const smoke = jobs.find((job) => job.name === SMOKE_JOB);
-  if (smoke?.conclusion !== "success")
-    throw new Error(
-      `The smoke job did not pass for ${sha} (${smoke?.conclusion ?? "not run"}); an override covers failed journeys only`
-    );
-  return true;
-}
-
 /**
  * Owner cutover, read-only: the package versions that carry an old
  * `staging-verified-tree-*` tag but never reached production (no
@@ -557,22 +508,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         for (const { id, tags } of legacyUnreleased(lines))
           console.log(`${name} version ${id}: ${tags.join(" ")}`);
       }
-    } else if (command === "override-check") {
-      cleanReason(env.OVERRIDE_REASON);
-      smokePassed({ sha: env.STAGING_SHA, gh: context.gh });
-    } else if (command === "verified-override") {
-      // Owner escape (staging-verify-override.yml): the smoke passed, the
-      // journeys did not, and the owner approved the environment gate.
-      const reason = cleanReason(env.OVERRIDE_REASON);
-      smokePassed({ sha: env.STAGING_SHA, gh: context.gh });
-      const result = verifyStaging({
-        ...context,
-        sha: env.STAGING_SHA,
-        tree: env.TREE,
-      });
-      summary(
-        `OVERRIDE: tree ${env.TREE} (staging commit ${env.STAGING_SHA}) marked staging-verified without green journeys.\n\nReason: ${reason}\n\nRun by: ${env.GITHUB_ACTOR}\n\n${result.map(({ repo, digest }) => `- \`${repo}@${digest}\``).join("\n")}`
-      );
     } else if (command === "publish-release") {
       if (!env.RELEASE_TAG) throw new Error("RELEASE_TAG is required");
       for (const { repo, digest } of parseDigests(

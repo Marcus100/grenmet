@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  cleanReason,
   formatDigests,
   imageRepositories,
   LEGACY_PREFIX,
@@ -13,7 +12,6 @@ import {
   promote,
   RETAG_READS,
   retag,
-  smokePassed,
   VERIFIED_PREFIX,
   verifyStaging,
 } from "./promote-images.mjs";
@@ -45,9 +43,6 @@ const DEV_MISSING = /Dev images missing for tree/u;
 const NOT_VERIFIED = /Staging has not deployed and accepted tree/u;
 const RETAG_MISMATCH = /resolves to sha256:9+, expected/u;
 const NEVER_PROMOTED = /Staging never promoted commit/u;
-const SMOKE_NOT_PASSED = /smoke job did not pass/u;
-const NO_SMOKE_RUN = /No Staging Smoke run found/u;
-const REASON_REQUIRED = /reason of at least/u;
 const SHA_REQUIRED = /STAGING_SHA is required/u;
 const RETAG_NOTHING = /resolves to nothing, expected/u;
 
@@ -662,55 +657,6 @@ test("verifying refuses a commit staging never promoted and tags nothing", () =>
       }),
     SHA_REQUIRED
   );
-});
-
-function fakeSmokeGh({ runs, jobs }) {
-  return (args) => {
-    if (args[0] === "run" && args[1] === "list") return JSON.stringify(runs);
-    if (args[0] === "run" && args[1] === "view")
-      return JSON.stringify({ jobs });
-    throw new Error(`unexpected gh ${args.join(" ")}`);
-  };
-}
-
-test("the owner override needs a passed smoke job on that commit", () => {
-  const runs = [
-    { databaseId: 9, displayTitle: `Staging Smoke ${STAGING}` },
-    { databaseId: 8, displayTitle: `Staging Smoke ${DEV}` },
-  ];
-  const passed = [
-    { name: "Smoke test staging", conclusion: "success" },
-    { name: "Staging journeys", conclusion: "failure" },
-  ];
-  assert.equal(
-    smokePassed({ sha: STAGING, gh: fakeSmokeGh({ runs, jobs: passed }) }),
-    true
-  );
-  assert.throws(
-    () =>
-      smokePassed({
-        sha: STAGING,
-        gh: fakeSmokeGh({
-          runs,
-          jobs: [{ name: "Smoke test staging", conclusion: "failure" }],
-        }),
-      }),
-    SMOKE_NOT_PASSED
-  );
-  assert.throws(
-    () =>
-      smokePassed({ sha: STAGING, gh: fakeSmokeGh({ runs: [], jobs: [] }) }),
-    NO_SMOKE_RUN
-  );
-});
-
-test("an override reason must be a real sentence, kept on one line", () => {
-  assert.equal(
-    cleanReason("selector drift\nin the sign-in journey"),
-    "selector drift in the sign-in journey"
-  );
-  assert.throws(() => cleanReason("flaky"), REASON_REQUIRED);
-  assert.throws(() => cleanReason(undefined), REASON_REQUIRED);
 });
 
 function promoteProduction(registry, extra = {}) {
