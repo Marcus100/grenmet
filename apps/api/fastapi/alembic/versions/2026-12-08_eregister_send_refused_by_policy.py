@@ -36,6 +36,21 @@ def upgrade() -> None:
         "WHERE status = 'failed' AND (detail::jsonb ->> 'policy') = 'true'"
     )
 
+    # The monitoring role (docs/operations/launch-monitoring-inputs.md) may read
+    # only granted columns. Grant the new one here when the role exists, so a deploy
+    # does not break the daily send audit (#3029); local and test databases have no role.
+    op.execute(
+        """
+        DO $$
+        BEGIN
+          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'grenmet_monitor') THEN
+            GRANT SELECT (refused_by_policy) ON public.eregister_send TO grenmet_monitor;
+          END IF;
+        END
+        $$
+        """
+    )
+
 
 def downgrade() -> None:
     op.drop_column("eregister_send", "refused_by_policy")

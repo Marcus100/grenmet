@@ -176,6 +176,8 @@ GRANT SELECT (status, target, next_retry_at, created_at, refused_by_policy)
   ON public.eregister_send TO grenmet_monitor;
 ```
 
+  Migration `eregsendpolicy20261208` also grants `refused_by_policy` to the role when it exists, so a deploy applies it. If that grant is missing, the audit's send query falls back to counting every failed send (refusals included) instead of reporting the source unavailable.
+
   `CONNECT` on the app database comes from PostgreSQL's default grant to
   `PUBLIC`, so there is no `GRANT CONNECT` line.
 

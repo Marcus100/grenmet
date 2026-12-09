@@ -100,7 +100,7 @@ def environment_config(config: dict[str, Any], name: str) -> dict[str, Any]:
     return value
 
 
-def send_sql(target: str) -> str:
+def send_sql(target: str, *, skip_refusals: bool = True) -> str:
     if target not in {"email", "wis2"}:
         raise Unavailable("unsupported send target")
     return f"""BEGIN READ ONLY;
@@ -109,7 +109,7 @@ SELECT
   COUNT(*) FILTER (
     WHERE status = 'failed'
       AND created_at >= CURRENT_TIMESTAMP - INTERVAL '{FAILED_WITHIN}'
-      AND NOT refused_by_policy
+      {"AND NOT refused_by_policy" if skip_refusals else ""}
   )::bigint,
   COUNT(*) FILTER (
     WHERE status = 'queued'
@@ -131,21 +131,30 @@ def read_send_counts(
         raise Unavailable("database URL unavailable")
     env = os.environ.copy()
     env["PGDATABASE"] = database_url
-    result = runner(
-        [
-            "psql",
-            "--quiet",
-            "--no-psqlrc",
-            "--set",
-            "ON_ERROR_STOP=1",
-            "--no-align",
-            "--tuples-only",
-            "--field-separator=,",
-        ],
-        input_text=send_sql(target),
-        env=env,
-        timeout=COMMAND_TIMEOUT_SECONDS,
-    )
+
+    def query(skip_refusals: bool) -> subprocess.CompletedProcess[str]:
+        return runner(
+            [
+                "psql",
+                "--quiet",
+                "--no-psqlrc",
+                "--set",
+                "ON_ERROR_STOP=1",
+                "--no-align",
+                "--tuples-only",
+                "--field-separator=,",
+            ],
+            input_text=send_sql(target, skip_refusals=skip_refusals),
+            env=env,
+            timeout=COMMAND_TIMEOUT_SECONDS,
+        )
+
+    result = query(True)
+    # The owner grants refused_by_policy to the monitoring role by hand (#3030).
+    # Until that is done the column is refused: count every failed send, as before,
+    # rather than losing the whole source (the v1.23.0 break, #3029).
+    if result.returncode != 0 and "permission denied" in (result.stderr or "").lower():
+        result = query(False)
     return parse_send_counts(result)
 
 

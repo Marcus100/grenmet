@@ -140,6 +140,32 @@ test("eRegister and WIS2 use fixed read-only aggregate SQL and write a private r
   assert.ok(sql.includes("WHERE target = 'wis2'"));
 });
 
+test("without the refused_by_policy grant the send query falls back to counting every failure (#3030)", (t) => {
+  const { config, dir } = fixture(t, {
+    staging: { databaseUrl: "postgresql://readonly:fake@db/staging" },
+    production: { databaseUrl: "postgresql://readonly:fake@db/production" },
+  });
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  const sqlLog = join(dir, "sql.log");
+  makeExecutable(
+    join(bin, "psql"),
+    `#!/bin/sh\nq=$(cat)\nprintf '%s\\n' "$q" >> '${sqlLog}'\ncase "$q" in *refused_by_policy*) echo 'ERROR: permission denied for table eregister_send' >&2; exit 1 ;; esac\nprintf '2,3\\n'\n`
+  );
+  const output = join(dir, "receipt.json");
+  const result = run(
+    ["--source", "eregister-sends", "--config", config, "--output", output],
+    { PATH: `${bin}:${process.env.PATH}` }
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const receipt = JSON.parse(readFileSync(output, "utf8"));
+  assert.equal(receipt.complete, true);
+  assert.deepEqual(receipt.environments, {
+    staging: { failures: 5 },
+    production: { failures: 5 },
+  });
+});
+
 test("database failure publishes no receipt and does not leak command output", (t) => {
   const { config, dir } = fixture(t, {
     staging: { databaseUrl: "postgresql://readonly:fake@db/staging" },
