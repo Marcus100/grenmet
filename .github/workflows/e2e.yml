@@ -170,6 +170,9 @@ jobs:
         run: bash scripts/verification/e2e-api.sh prepare
 
       - name: Start the API
+        env:
+          # The gate scanner app (served on :3064, below) calls the API from the browser.
+          BACKEND_CORS_ORIGINS: http://localhost:3064
         run: |
           nohup bash scripts/verification/e2e-api.sh serve > "$RUNNER_TEMP/api.log" 2>&1 &
           for attempt in $(seq 1 60); do
@@ -198,6 +201,12 @@ jobs:
           --filter=@barrelsgd/web-cap
           --filter=@barrelsgd/web-gaa-admin
           --filter=@barrelsgd/web-gms
+
+      - name: Build the gate scanner app under test
+        # Vite bakes the API address into the files at build time (apps/pwa/printix).
+        env:
+          VITE_API_URL: http://127.0.0.1:8000
+        run: pnpm --filter @barrelsgd/pwa-printix run build
 
       - name: Read the Playwright version
         id: playwright
@@ -243,6 +252,10 @@ jobs:
       - name: Journeys - gms (public pages)
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: pnpm --filter @barrelsgd/web-gms run test:e2e
+
+      - name: Journeys - events scanner (scan twice)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm --filter @barrelsgd/pwa-printix run test:e2e
 
       # UI smoke (#2760): the pages a pull request touches, opened in a real
       # browser at phone and desktop width, light and dark, against the build

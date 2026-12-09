@@ -52,6 +52,8 @@ case "${1:-}" in
   prepare)
     "${run[@]}" bash scripts/prestart.sh
     "${run[@]}" python -m src.bookings.seed
+    # The gate scanner journey's event, ticket and pairing (#3073).
+    "${run[@]}" python -m src.ticketing.e2e_seed
     ;;
   serve)
     exec "${run[@]}" uvicorn src.main:app --host 127.0.0.1 --port "${E2E_API_PORT:-8000}"

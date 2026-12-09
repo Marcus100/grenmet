@@ -154,6 +154,7 @@ in production mode (`next start`) and runs its Playwright suite:
 | bookings | `e2e/accessibility.spec.ts`, `e2e/phone-a11y.spec.ts` | The storefront and manage page at 375 px: no sideways scroll, 44 px controls, no axe violations, focus moves with each step. |
 | bookings | `e2e/error-monitoring.spec.ts`, `e2e/service-choice.ts` | Error monitoring loads after the page is interactive; `service-choice.ts` and `phone-checks.ts` are shared helpers, not specs. |
 | salesbus | `apps/pwa/salesbus/e2e/driver-day.spec.ts` | Written but not run by any workflow yet (ADR-0081, step 5). |
+| events scanner | `apps/pwa/printix/e2e/scan-twice.spec.ts` | Built with the API address and served by `vite preview` on :3064 (the API allows that origin through `BACKEND_CORS_ORIGINS`). Pairs with the seeded gate (`src/ticketing/e2e_seed.py`), types the printed number of the seeded ticket: admitted, then refused as already admitted. No camera. Run: `pnpm --filter @barrelsgd/pwa-printix run test:e2e`. |
 | cap | `e2e/desk-cache.spec.ts` | Desk and sign-in responses are never cached; the desk proxy refuses what is outside its allow-list. |
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |
 | gms | `e2e/smoke.spec.ts` | The public pages render; missing pages answer 404 from the server. |
