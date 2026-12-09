@@ -445,6 +445,7 @@ export { feedbackSendPageFeedback } from "./feedbackSendPageFeedback.js";
 export { flightsGetFlightBoard } from "./flightsGetFlightBoard.js";
 export { hrActionLeaveRequest } from "./hrActionLeaveRequest.js";
 export { hrActionShiftSwap } from "./hrActionShiftSwap.js";
+export { hrAddStaffMember } from "./hrAddStaffMember.js";
 export { hrAddTerminalUser } from "./hrAddTerminalUser.js";
 export { hrApproveClockPunch } from "./hrApproveClockPunch.js";
 export { hrApprovePayPeriod } from "./hrApprovePayPeriod.js";
