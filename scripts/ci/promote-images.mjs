@@ -243,6 +243,61 @@ function refuseMovedStagingTags(digests, sha, docker) {
   }
 }
 
+const STAGING_HISTORY_DEPTH = "500";
+const SMOKE_RUNS_LIMIT = "100";
+
+/**
+ * Production only, a no-op for staging (ADR-0081, #3129): the newest Staging Smoke run across every
+ * staging commit with this tree must have concluded `success`. A tag is never
+ * removed on failure, so a red rerun after a pass is only visible here; a later
+ * green rerun unblocks the tree. Newest means last updated, because a rerun
+ * keeps its run's creation time.
+ */
+export function assertNewestSmokeGreen({ target, tree, git, gh }) {
+  if (target !== "production") return;
+  const commits = new Set(
+    git([
+      "log",
+      "--format=%H %T",
+      "-n",
+      STAGING_HISTORY_DEPTH,
+      "origin/staging",
+    ])
+      .split("\n")
+      .map((line) => line.trim().split(" "))
+      .filter(([, commitTree]) => commitTree === tree)
+      .map(([commit]) => commit)
+  );
+  const runs = JSON.parse(
+    gh([
+      "run",
+      "list",
+      "--workflow",
+      "staging-smoke.yml",
+      "--branch",
+      "staging",
+      "--limit",
+      SMOKE_RUNS_LIMIT,
+      "--json",
+      "databaseId,headSha,conclusion,updatedAt,url",
+    ])
+  ).filter((entry) => commits.has(entry.headSha));
+  if (!runs.length)
+    throw new Error(
+      `No Staging Smoke run found for tree ${tree}; staging has not accepted it`
+    );
+  const newest = runs.reduce((best, entry) =>
+    Date.parse(entry.updatedAt) > Date.parse(best.updatedAt) ||
+    (entry.updatedAt === best.updatedAt && entry.databaseId > best.databaseId)
+      ? entry
+      : best
+  );
+  if (newest.conclusion !== "success")
+    throw new Error(
+      `The newest Staging Smoke run for tree ${tree} (run ${newest.databaseId}, commit ${newest.headSha.slice(0, 9)}, ${newest.url ?? "no url"}) is ${newest.conclusion || "not finished"}, not success; fix and re-run it`
+    );
+}
+
 /** staging | production: verified digests for this commit's tree, retagged. */
 export function promote({
   target,
@@ -284,12 +339,15 @@ export function promote({
     return { found, absent };
   };
   let { found: digests, absent: missing } = resolve();
-  if (target === "production" && legacyTag && missing.length)
+  let legacyUsed = false;
+  if (target === "production" && legacyTag && missing.length) {
     ({ found: digests, absent: missing } = legacyFallback(
       { found: digests, absent: missing },
       resolve,
       tree
     ));
+    legacyUsed = !missing.length;
+  }
   if (missing.length && target === "staging") {
     // The dev build for this commit never ran or was dropped: start it, wait.
     const running = gh([
@@ -333,6 +391,9 @@ export function promote({
         ? `Dev images missing for tree ${tree} after waiting (dev commit ${source}); check the Dev Images runs: ${missing.join(", ")}`
         : `Staging has not deployed and accepted tree ${tree}: ${missing.join(", ")}`
     );
+  // The transition release's old tag predates the journeys gate; every other
+  // production promotion also needs the newest smoke run green.
+  if (!legacyUsed) assertNewestSmokeGreen({ target, tree, git, gh });
   for (const { repo, digest } of digests)
     verifyLabels(
       repo,

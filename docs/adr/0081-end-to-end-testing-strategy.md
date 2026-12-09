@@ -124,15 +124,15 @@ per tree, and an identical tree is identical content, so a release commit with
 a different SHA but the same tree runs the same code the journeys tested.
 Decision 3 reads "that exact commit" as "that exact tree".
 
-**A later red run supersedes an earlier pass (not built yet).** The tag alone
+**A later red run supersedes an earlier pass (built in #3129).** The tag alone
 is never the whole answer: a tag is not removed on failure (on GHCR, deleting a
 tag deletes the whole package version, which images of other trees can share).
 The rule: production also reads the newest `staging-smoke.yml` run across every
 staging commit with this tree, and refuses unless that run concluded `success`.
 A rerun that fails then blocks the tree even though an earlier pass left its
-tag; a later green rerun unblocks it. #3064 does not build this: `promote()`
-resolves image tags only. It is a follow-up slice, #3129. Until it lands, a
-red rerun after a pass does not block the tree.
+tag; a later green rerun unblocks it. `promote()` does this for production in
+`assertNewestSmokeGreen` (`scripts/ci/promote-images.mjs`, #3129); the
+transition release's old tag is exempt.
 
 ### How the tagging job gets the digests
 

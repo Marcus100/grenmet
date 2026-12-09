@@ -47,13 +47,25 @@ const NEVER_PROMOTED = /Staging never promoted commit/u;
 const NEWER_DEPLOY = /newer staging deploy/u;
 const TAG_MOVE = /refusing to move it/u;
 const SHA_REQUIRED = /STAGING_SHA is required/u;
+const NEWEST_OTHER_RED = /run 2, commit 666666666/u;
+const NOT_FINISHED = /not finished/u;
+const ACTIONS_READ = /^ {6}actions: read/mu;
 const RETAG_NOTHING = /resolves to nothing, expected/u;
+
+const SMOKE_PASS = {
+  databaseId: 1,
+  headSha: STAGING,
+  conclusion: "success",
+  updatedAt: "2026-12-09T10:00:00Z",
+  url: "https://example.test/run/1",
+};
 
 function fakeGit({
   trees = {},
   devLog = `${DEV} ${TREE}\n`,
   diff = "",
   notAncestors = [],
+  stagingLog = `${STAGING} ${TREE}\n`,
 } = {}) {
   return (args) => {
     if (args[0] === "merge-base") {
@@ -62,7 +74,8 @@ function fakeGit({
     }
     if (args[0] === "rev-parse")
       return `${trees[args[1].replace("^{tree}", "")] ?? TREE}\n`;
-    if (args[0] === "log") return devLog;
+    if (args[0] === "log")
+      return args.includes("origin/staging") ? stagingLog : devLog;
     if (args[0] === "diff") return diff;
     throw new Error(`unexpected git ${args.join(" ")}`);
   };
@@ -71,9 +84,17 @@ function fakeGit({
 /** check-runs as GitHub returns them, plus the workflow-run commands. */
 function fakeGh(
   conclusions = {},
-  { app = APP_ID, running = "1", dispatches, failFor = [] } = {}
+  {
+    app = APP_ID,
+    running = "1",
+    dispatches,
+    failFor = [],
+    smokeRuns = [SMOKE_PASS],
+  } = {}
 ) {
   return (args) => {
+    if (args[0] === "run" && args.includes("staging-smoke.yml"))
+      return JSON.stringify(smokeRuns);
     if (args[0] === "run") return `${running}\n`;
     if (args[0] === "workflow") {
       dispatches?.push(args.join(" "));
@@ -693,6 +714,110 @@ test("production takes the journeys-verified tag, and the old tag only in the tr
     () => promoteProduction(old(), { legacyTag: false }),
     NOT_VERIFIED
   );
+});
+
+const smokeRun = (databaseId, conclusion, updatedAt, headSha = STAGING) => ({
+  databaseId,
+  headSha,
+  conclusion,
+  updatedAt,
+  url: `https://example.test/run/${databaseId}`,
+});
+const verifiedRegistry = () =>
+  fakeDocker(allTagged(`${VERIFIED_PREFIX}${TREE}`));
+const promoteWithSmoke = (smokeRuns, git = fakeGit()) =>
+  promoteProduction(verifiedRegistry(), {
+    legacyTag: false,
+    gh: fakeGh({}, { smokeRuns }),
+    git,
+  });
+const NEWEST_RED =
+  /newest Staging Smoke run for tree .* \(run 2, commit 555555555.*failure/u;
+const NO_SMOKE = /No Staging Smoke run found for tree/u;
+
+test("production refuses a tree whose newest smoke run failed after a pass (#3129)", () => {
+  assert.throws(
+    () =>
+      promoteWithSmoke([
+        smokeRun(1, "success", "2026-12-09T10:00:00Z"),
+        smokeRun(2, "failure", "2026-12-09T11:00:00Z"),
+      ]),
+    NEWEST_RED
+  );
+});
+
+test("production accepts a tree whose newest smoke run passed after a fail (#3129)", () => {
+  const result = promoteWithSmoke([
+    smokeRun(1, "failure", "2026-12-09T10:00:00Z"),
+    smokeRun(2, "success", "2026-12-09T11:00:00Z"),
+  ]);
+  assert.equal(result.digests.length, repos.length);
+});
+
+test("two staging commits with one tree use the newest run (#3129)", () => {
+  const other = "6".repeat(40);
+  const git = fakeGit({
+    stagingLog: `${STAGING} ${TREE}\n${other} ${TREE}\n`,
+  });
+  // The newer run is on the other commit and red; the older pass does not count.
+  assert.throws(
+    () =>
+      promoteWithSmoke(
+        [
+          smokeRun(1, "success", "2026-12-09T10:00:00Z"),
+          smokeRun(2, "failure", "2026-12-09T11:00:00Z", other),
+        ],
+        git
+      ),
+    NEWEST_OTHER_RED
+  );
+  assert.equal(
+    promoteWithSmoke(
+      [
+        smokeRun(1, "failure", "2026-12-09T10:00:00Z"),
+        smokeRun(2, "success", "2026-12-09T11:00:00Z", other),
+      ],
+      git
+    ).digests.length,
+    repos.length
+  );
+});
+
+test("runs for other trees are ignored, and no run for this tree refuses (#3129)", () => {
+  assert.throws(
+    () =>
+      promoteWithSmoke([
+        smokeRun(1, "success", "2026-12-09T10:00:00Z", BEFORE),
+      ]),
+    NO_SMOKE
+  );
+  assert.throws(() => promoteWithSmoke([]), NO_SMOKE);
+});
+
+test("a smoke run still in progress is not a pass (#3129)", () => {
+  assert.throws(
+    () => promoteWithSmoke([smokeRun(1, "", "2026-12-09T10:00:00Z")]),
+    NOT_FINISHED
+  );
+});
+
+test("the old tag of the transition release does not need a smoke run (#3129)", () => {
+  const old = fakeDocker(allTagged(`${LEGACY_PREFIX}${TREE}`));
+  assert.equal(
+    promoteProduction(old, {
+      legacyTag: true,
+      gh: fakeGh({}, { smokeRuns: [] }),
+    }).digests.length,
+    repos.length
+  );
+});
+
+test("the production pipeline can read workflow runs (#3129)", () => {
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/pipeline-prod.yml", import.meta.url),
+    "utf8"
+  );
+  assert.match(workflow, ACTIONS_READ);
 });
 
 test("the old tag cannot fill in for missing journeys-verified images, and a mixed set is refused", () => {
