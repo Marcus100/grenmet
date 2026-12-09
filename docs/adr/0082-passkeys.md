@@ -66,8 +66,8 @@ only signs for the real website address.
   sign-in of their own; a person who needs to sign in is redirected to
   `auth.barrels.gd`, which is the rule already. Related Origin Requests
   (`/.well-known/webauthn` on `barrels.gd` listing other origins) would add a
-  second place that decides who may use our passkeys, uneven browser support
-  Firefox does not support it (to verify), and a limit on distinct labels, for no gain while sign-in is central.
+  second place that decides who may use our passkeys, uneven browser support (Firefox lacks it, to verify), and a limit on
+  distinct labels, for no gain while sign-in is central.
   Revisit only if an app on a foreign domain must show the passkey sheet in
   its own page.
 - The ID and origin come from settings: `barrels.gd` and
@@ -198,7 +198,18 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   auth site runs the ceremony, the API verifies it and attaches a stamp to that
   request id; the admin app redeems the id once (bound to that session and
   user) and the API sets `step_up_verified_at` on the admin session. Recovery
-  codes still never count. Step-up by passkey applies to privileged staff that
+  codes still never count. The ceremony side is bound too:
+  - The asserted passkey must belong to the user of request R.
+  - The auth-site session completing the ceremony must be that same user,
+    ideally the account session the admin session was handed off from. A
+    different signed-in user, or a signed-out browser, is refused.
+  - The step-up page names the app and the action being approved.
+  - The return address is stored when R is created and never read from the
+    query.
+  - A failed or abandoned ceremony uses up R; a new one needs a new request.
+  - This stops a stolen admin session from sending the link to the real
+    person and having them approve it, or from completing it in the
+    attacker's own browser. Step-up by passkey applies to privileged staff that
   are not superusers (superusers use the authenticator app).
 - A privileged account cannot remove its last second factor.
 
@@ -212,9 +223,16 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   Adding or removing a passkey, and enrolling or removing an authenticator app,
   needs a session that has already passed two-step (`mfa_verified_at` set) as
   well as the fresh proof. A fresh code or Google sign-in alone is refused.
-- **Removing a passkey takes back what it granted.** Sessions it verified lose
-  their two-step and step-up stamps (as `disable_totp` clears
-  `mfa_verified_at`), including `mfa_method="passkey"`. Passkeys join
+  This applies only once the account already has a second factor: a privileged
+  person with none enrols the first one on a fresh sign-in, so nobody is locked
+  out. A staff member whose only second factor was a lost passkey recovers with
+  a recovery code, or an administrator reset that writes an audit entry; the
+  email code alone never restores a privileged session.
+- **Removing a passkey takes back what it granted.** The session records
+  the credential that verified it (`session.mfa_credential_id`), so "sessions it
+  verified" is exact: those sessions lose their two-step and step-up stamps
+  (as `disable_totp` clears `mfa_verified_at`), including
+  `mfa_method="passkey"`. Passkeys join
   `app_service.revoke_access_material` and `_retire_unverified_password`
   (the account-squatter cleanup), which delete them.
 - Each add and each remove queues a notice email through `account_notices`
