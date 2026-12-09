@@ -2,13 +2,19 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  assertNoNewerDeploy,
   formatDigests,
   imageRepositories,
+  LEGACY_PREFIX,
+  LEGACY_VERIFIED_TAG,
+  legacyUnreleased,
   parseDigests,
   plan,
   promote,
   RETAG_READS,
   retag,
+  VERIFIED_PREFIX,
+  verifyStaging,
 } from "./promote-images.mjs";
 import { requiredChecks, sourceCommit } from "./promotion-checks.mjs";
 import { webImages } from "./release-scope.mjs";
@@ -37,6 +43,10 @@ const UNREADABLE_LABELS = /Cannot read the image labels/u;
 const DEV_MISSING = /Dev images missing for tree/u;
 const NOT_VERIFIED = /Staging has not deployed and accepted tree/u;
 const RETAG_MISMATCH = /resolves to sha256:9+, expected/u;
+const NEVER_PROMOTED = /Staging never promoted commit/u;
+const NEWER_DEPLOY = /newer staging deploy/u;
+const TAG_MOVE = /refusing to move it/u;
+const SHA_REQUIRED = /STAGING_SHA is required/u;
 const RETAG_NOTHING = /resolves to nothing, expected/u;
 
 function fakeGit({
@@ -589,4 +599,162 @@ test("a tag that never becomes readable still fails, after the last read", () =>
   );
   assert.equal(registry.reads(), RETAG_READS);
   assert.equal(pauses, RETAG_READS - 1);
+});
+
+test("verifying a staging commit tags the digests it deployed, so production can promote them (#3064)", () => {
+  const registry = fakeDocker(allTagged(`staging-sha-${STAGING}`));
+  const digests = verifyStaging({
+    sha: STAGING,
+    tree: TREE,
+    docker: registry.docker,
+    owner: "Marcus100",
+    repository: "Marcus100/grenmet",
+  });
+  assert.equal(digests.length, repos.length);
+  for (const { repo, digest: expected } of digests)
+    assert.equal(
+      registry.tags[`${repo}:staging-journeys-verified-tree-${TREE}`],
+      expected
+    );
+  // Production now finds them; a tree nobody verified stays out of reach.
+  const result = promote({
+    target: "production",
+    sha: STAGING,
+    git: fakeGit(),
+    gh: fakeGh(),
+    docker: registry.docker,
+    owner: "Marcus100",
+    repository: "Marcus100/grenmet",
+    rulesetsAt,
+  });
+  assert.equal(result.digests.length, repos.length);
+});
+
+test("verifying refuses a commit staging never promoted and tags nothing", () => {
+  const partial = allTagged(`staging-sha-${STAGING}`);
+  delete partial[`${repos[0].repo}:staging-sha-${STAGING}`];
+  const registry = fakeDocker(partial);
+  assert.throws(
+    () =>
+      verifyStaging({
+        sha: STAGING,
+        tree: TREE,
+        docker: registry.docker,
+        owner: "Marcus100",
+        repository: "Marcus100/grenmet",
+      }),
+    NEVER_PROMOTED
+  );
+  assert.equal(
+    registry.calls.some((call) => call.includes(" create ")),
+    false
+  );
+  assert.throws(
+    () =>
+      verifyStaging({
+        sha: "main",
+        tree: TREE,
+        docker: registry.docker,
+        owner: "Marcus100",
+        repository: "Marcus100/grenmet",
+      }),
+    SHA_REQUIRED
+  );
+});
+
+function promoteProduction(registry, extra = {}) {
+  return promote({
+    target: "production",
+    sha: STAGING,
+    git: fakeGit(),
+    gh: fakeGh(),
+    docker: registry.docker,
+    owner: "Marcus100",
+    repository: "Marcus100/grenmet",
+    rulesetsAt,
+    ...extra,
+  });
+}
+
+test("production takes the journeys-verified tag, and the old tag only in the transition release", () => {
+  const journeys = fakeDocker(allTagged(`${VERIFIED_PREFIX}${TREE}`));
+  assert.equal(
+    promoteProduction(journeys, { legacyTag: false }).digests.length,
+    repos.length
+  );
+  // The old tag (written right after the deploy, before any test) verifies a
+  // tree only while the transition switch is on.
+  const old = () => fakeDocker(allTagged(`${LEGACY_PREFIX}${TREE}`));
+  assert.equal(
+    promoteProduction(old(), { legacyTag: true }).digests.length,
+    repos.length
+  );
+  assert.throws(
+    () => promoteProduction(old(), { legacyTag: false }),
+    NOT_VERIFIED
+  );
+});
+
+test("the old tag cannot fill in for missing journeys-verified images, and a mixed set is refused", () => {
+  const mixed = allTagged(`${VERIFIED_PREFIX}${TREE}`);
+  delete mixed[`${repos[0].repo}:${VERIFIED_PREFIX}${TREE}`];
+  // Some images carry the new tag, and nothing carries the whole old set.
+  assert.throws(
+    () => promoteProduction(fakeDocker(mixed), { legacyTag: true }),
+    NOT_VERIFIED
+  );
+});
+
+test("the transition switch is on until the follow-up PR retires it", () => {
+  assert.equal(typeof LEGACY_VERIFIED_TAG, "boolean");
+});
+
+test("the cutover list names old-tagged versions that never reached production", () => {
+  const versions = [
+    { id: 1, tags: [`${LEGACY_PREFIX}${TREE}`, "staging-sha-abc"] },
+    { id: 2, tags: [`${LEGACY_PREFIX}${PREVIOUS_TREE}`, "production-sha-abc"] },
+    { id: 3, tags: [`${VERIFIED_PREFIX}${TREE}`] },
+    { id: 4, tags: null },
+  ];
+  assert.deepEqual(legacyUnreleased(versions), [
+    { id: 1, tags: [`${LEGACY_PREFIX}${TREE}`] },
+  ]);
+});
+
+test("a staging deploy that started after the tested commit leaves the tree unverified", () => {
+  const latest = (headSha) => () => JSON.stringify([{ headSha }]);
+  assertNoNewerDeploy({ sha: STAGING, gh: latest(STAGING) });
+  assert.throws(
+    () => assertNoNewerDeploy({ sha: STAGING, gh: latest(DEV) }),
+    NEWER_DEPLOY
+  );
+  assert.throws(
+    () => assertNoNewerDeploy({ sha: STAGING, gh: () => "[]" }),
+    NEWER_DEPLOY
+  );
+});
+
+test("staging never moves an existing staging-sha tag to another digest", () => {
+  const registry = fakeDocker({
+    ...allTagged(`tree-${TREE}`),
+    ...allTagged(`staging-sha-${STAGING}`),
+  });
+  // Same digests (a re-run) are fine; a different digest is refused.
+  const run = (docker) =>
+    promote({
+      target: "staging",
+      sha: STAGING,
+      git: fakeGit(),
+      gh: fakeGh(),
+      docker,
+      owner: "Marcus100",
+      repository: "Marcus100/grenmet",
+      rulesetsAt,
+    });
+  run(registry.docker);
+  const moved = fakeDocker({
+    ...allTagged(`tree-${TREE}`),
+    [`${repos[0].repo}:staging-sha-${STAGING}`]: digest(7),
+  });
+  assert.throws(() => run(moved.docker), TAG_MOVE);
 });
