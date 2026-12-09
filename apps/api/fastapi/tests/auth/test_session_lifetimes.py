@@ -401,3 +401,25 @@ async def test_the_header_can_only_shorten_a_session(async_client, db_async, clo
 def test_lifetime_settings_are_bounded(overrides):
     with pytest.raises(ValidationError):
         AuthConfig.model_validate(overrides)
+
+
+async def test_sync_privilege_in_a_rotation_does_not_release_the_row_locks(db_async):
+    """``rotate_session`` holds locks on the user and session rows: raising the stamp
+    there must only flush, never commit (#2193)."""
+    user, row, _ = await open_session(db_async, app_name=None)
+    user.is_superuser = True
+    db_async.add(user)
+    await db_async.commit()
+
+    await sessions.sync_privilege(
+        session=db_async, db_session=row, user=user, commit=False
+    )
+    assert row.privileged is True
+    await db_async.rollback()
+
+    await db_async.refresh(row)
+    assert row.privileged is False
+    await db_async.refresh(user)
+    await sessions.sync_privilege(session=db_async, db_session=row, user=user)
+    await db_async.refresh(row)
+    assert row.privileged is True

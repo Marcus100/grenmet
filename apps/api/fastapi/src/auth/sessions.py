@@ -232,21 +232,31 @@ async def person_is_privileged(session: AsyncSession, user: User) -> bool:
 
 
 async def sync_privilege(
-    *, session: AsyncSession, db_session: AuthSession, user: User
+    *,
+    session: AsyncSession,
+    db_session: AuthSession,
+    user: User,
+    commit: bool = True,
 ) -> None:
     """Raise a session to the privileged lifetimes when its person now holds access.
 
     Sessions are stamped at creation. A role gained later is picked up here, at the
     next access-token exchange, refresh, cookie request or handoff, so the person's
     older sessions (account session included) follow the privileged policy too. Only
-    ever raises: a demotion shortens nothing and lengthens nothing."""
+    ever raises: a demotion shortens nothing and lengthens nothing.
+
+    ``commit=False`` only flushes, for ``rotate_session``: a commit would release the
+    row locks it holds and let a concurrent refresh fork the chain (#2193)."""
     if db_session.privileged or db_session.revoked_at is not None:
         return
     if await person_is_privileged(session, user):
         db_session.privileged = True
         db_session.updated_at = utc_now()
         session.add(db_session)
-        await session.commit()
+        if commit:
+            await session.commit()
+        else:
+            await session.flush()
 
 
 async def end_session_past_lifetime(
@@ -510,7 +520,9 @@ async def rotate_session(
     await session.refresh(db_session, with_for_update=True)
     if await end_refused_session(session=session, db_session=db_session, user=user):
         raise AppException("Sign in again", 401)
-    await sync_privilege(session=session, db_session=db_session, user=user)
+    await sync_privilege(
+        session=session, db_session=db_session, user=user, commit=False
+    )
     if db_session.revoked_at is None:
         await end_session_past_lifetime(session=session, db_session=db_session)
     if not is_session_active(db_session):
