@@ -1916,7 +1916,10 @@ separate as-of column yet.
 `POST .../clock` takes an optional `idempotency_key` (8 to 100 characters), `device_time`
 and `location_accuracy_m` (#3309). A repeat of the same key by the same user answers the
 original result with `duplicate: true` and records nothing; another user's identical key
-is independent, and a key is forgotten after 48 hours. `device_time` and the accuracy are
+is independent, and a key is forgotten after 48 hours. A punch keeps only the first key
+that reached it: a second key sent within the 60-second double-scan window answers that
+punch but is not retained, so retrying the second key after the window is treated as a
+new scan. Retrying a key at a different clock point answers 409. `device_time` and the accuracy are
 stored as evidence only: the punch time is always the server's receipt time. A request
 with no key behaves as before.
 
