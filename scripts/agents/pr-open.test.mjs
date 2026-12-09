@@ -57,6 +57,7 @@ test("extra labels are added and a risk label cannot be passed", () => {
   const create = h.ghCalls.find((c) => c.args[1] === "create").args;
   assert.ok(create.includes("area:ci"));
   assert.throws(() => parseArgs(["--title", "t", "--label", "risk:low"]));
+  assert.throws(() => parseArgs(["--title", "t", "--label", "Risk:High"]));
 });
 
 test("the created body passes the gate's author-family check", () => {
@@ -78,12 +79,20 @@ test("finishBody is idempotent and rejects a conflicting author", () => {
 test("an empty or missing test plan is refused", () => {
   assert.equal(testPlanProblem(PLAN), "");
   assert.equal(testPlanProblem("- **Gates:** lint ok, tests pass"), "");
+  assert.equal(testPlanProblem("## Test plan\n- **pytest:** 4 pass\n"), "");
+  assert.equal(
+    testPlanProblem("## Tests\n- none\n\n## Test plan\n- ran it\n"),
+    ""
+  );
   for (const body of [
     "## Summary\nx",
     "## Test plan\n\n## Notes\nx",
     "## Test plan\nTBD\n",
     "## Test plan\n<!-- fill in -->\n",
     "## Test plan\n- [ ]\n",
+    "## Summary\n- **Tests** none were run\n",
+    "## Tests\n- [ ] run later\n",
+    "## Test plan\n- **pytest:** n/a\n",
   ])
     assert.notEqual(testPlanProblem(body), "", body);
   const h = harness({ body: "## Summary\nx" });
@@ -111,7 +120,7 @@ test("--update swaps a stale risk label for the computed one", () => {
   const h = harness({ files: FILE_SETS.standard, labels: ["risk:low", "area:ci"] });
   assert.equal(run(["--update", "5"], h.io), 0);
   const edit = h.ghCalls.find((c) => c.args[1] === "edit").args;
-  assert.deepEqual(edit, ["pr", "edit", "5", "--add-label", "risk:standard", "--remove-label", "risk:low"]);
+  assert.deepEqual(edit, ["pr", "edit", "5", "--repo", "Marcus100/grenmet", "--add-label", "risk:standard", "--remove-label", "risk:low"]);
 });
 
 test("--update does nothing when the label is already right", () => {
@@ -123,4 +132,13 @@ test("--update does nothing when the label is already right", () => {
 test("bad arguments exit 2", () => {
   assert.equal(run([], harness().io), 2);
   assert.equal(run(["--title", "t", "--author", "gpt"], harness().io), 2);
+});
+
+test("a PR URL that cannot be read exits 1 and warns", () => {
+  const h = harness();
+  const gh = h.io.gh;
+  h.io.gh = (args, opts) =>
+    args[1] === "create" ? { status: 0, stdout: "created\n", stderr: "" } : gh(args, opts);
+  assert.equal(run(["--title", "t"], h.io), 1);
+  assert.ok(!h.ghCalls.some((c) => c.args[1] === "ready"));
 });

@@ -33,11 +33,26 @@ const NEWLINES = /\r?\n/u;
 const TRAILING_BLANKS = /\s+$/u;
 const DIGITS = /^\d+$/u;
 const PR_URL = /\/pull\/(\d+)\s*$/mu;
-const RISK_NAME = /^risk:(?:low|standard|high)$/u;
+const RISK_NAME = /^risk:(?:low|standard|high)$/iu;
 const PLAN_HEADING =
   /^\s{0,3}(?:#{1,6}\s*|[-*]?\s*\*\*)(test plan|tests?|testing|gates)\b[\s*:]*(.*)$/iu;
-const ANY_HEADING = /^\s{0,3}(?:#{1,6}\s|[-*]?\s*\*\*[^*]+:?\*\*)/u;
-const PLACEHOLDER = /^[\s\-*_>`.:]*(?:tbd|todo|n\/a|none|-|\[ \])?[\s.]*$/iu;
+// A section ends at a "#" heading or a bold label on its own line; a bold label
+// inside a bullet ("- **pytest:** 4 pass") is content.
+const ANY_HEADING = /^\s{0,3}(?:#{1,6}\s|\*\*[^*]+\*\*:?\s*$)/u;
+const BULLET_PREFIX = /^(?:[\s>+-]|\*(?!\*))*/u;
+const BOLD_LABEL = /^\*\*[^*]*\*\*:?\s*/u;
+// Nothing was run: empty, none, TBD, TODO, N/A or an unticked checkbox.
+const PLACEHOLDER = /^(?:(?:none|tbd|todo|n\/a)(?!\w)|\[ \])/iu;
+
+/** True when the line, minus bullet markers and a bold label, says nothing. */
+function isEmptyLine(line) {
+  const text = line
+    .replace(BULLET_PREFIX, "")
+    .replace(BOLD_LABEL, "")
+    .replace(BULLET_PREFIX, "")
+    .replace(TRAILING_BLANKS, "");
+  return text === "" || PLACEHOLDER.test(text);
+}
 
 export function usageError(message) {
   return Object.assign(new Error(message), { exit: EXIT_USAGE });
@@ -88,16 +103,20 @@ export function parseArgs(argv) {
  */
 export function testPlanProblem(body) {
   const lines = stripComments(body).split(NEWLINES);
-  const start = lines.findIndex((line) => PLAN_HEADING.test(line));
-  if (start === -1)
+  const starts = lines.flatMap((line, index) =>
+    PLAN_HEADING.test(line) ? [index] : []
+  );
+  if (starts.length === 0)
     return 'no test plan: add a "## Test plan" section (or a "Gates:" line) saying what was run';
-  const inline = PLAN_HEADING.exec(lines[start])[2];
-  const content = [inline];
-  for (const line of lines.slice(start + 1)) {
-    if (ANY_HEADING.test(line)) break;
-    content.push(line);
-  }
-  return content.some((line) => !PLACEHOLDER.test(line))
+  const hasContent = starts.some((start) => {
+    const content = [PLAN_HEADING.exec(lines[start])[2]];
+    for (const line of lines.slice(start + 1)) {
+      if (ANY_HEADING.test(line)) break;
+      content.push(line);
+    }
+    return content.some((line) => !isEmptyLine(line));
+  });
+  return hasContent
     ? ""
     : "the test plan is empty: say what was run and its result";
 }
@@ -190,8 +209,14 @@ export function create(opts, io) {
   const url = must(io.gh(args, { input: body }), "gh pr create");
   io.out(url.trim());
   const number = PR_URL.exec(url)?.[1];
+  if (!number) {
+    console.error(
+      "pr-open: could not read the PR number from gh output; run `gh pr ready <num>` yourself"
+    );
+    return EXIT_FAIL;
+  }
   // A default can open the PR as a draft and a draft cannot merge.
-  if (number) must(io.gh(["pr", "ready", number]), "gh pr ready");
+  must(io.gh(["pr", "ready", number]), "gh pr ready");
   return 0;
 }
 
@@ -204,7 +229,7 @@ export function update(opts, io) {
   }
   const tier = pullTier(opts.update, io);
   const view = JSON.parse(
-    must(io.gh(["pr", "view", opts.update, "--json", "labels"]), "gh pr view")
+    must(io.gh(["pr", "view", opts.update, "--repo", REPO, "--json", "labels"]), "gh pr view")
   );
   const names = (view.labels ?? []).map((label) => label.name);
   const wanted = `risk:${tier}`;
@@ -213,7 +238,7 @@ export function update(opts, io) {
     io.out(`pr-open: PR #${opts.update} already has ${wanted}`);
     return 0;
   }
-  const args = ["pr", "edit", opts.update, "--add-label", wanted];
+  const args = ["pr", "edit", opts.update, "--repo", REPO, "--add-label", wanted];
   for (const name of stale) args.push("--remove-label", name);
   must(io.gh(args), "gh pr edit");
   io.out(`pr-open: PR #${opts.update} relabelled ${stale.join(",") || "none"} -> ${wanted}`);

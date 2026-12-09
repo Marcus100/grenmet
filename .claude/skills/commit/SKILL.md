@@ -54,7 +54,7 @@ Claude Code fills these in; in Codex, run the commands.
       PR as a draft, and a draft can never be merged; `gh pr ready <num>` clears it
       (a cloud sandbox cannot, so read
       `gh api repos/Marcus100/grenmet/pulls/<num> --jq .draft` there instead and
-      treat `true` as merge-blocked under step 6.
+      treat `true` as merge-blocked under step 6).
    2. Wait for CI: `gh pr checks <num> --watch --fail-fast` until it exits 0 on
       the PR head.
    3. Get the fresh-context review of that head, write it to a file and post it:
