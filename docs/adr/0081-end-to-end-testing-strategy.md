@@ -119,6 +119,19 @@ the smoke and journeys jobs pass on that SHA (a final job in
 - The release skill and `docs/scrum.md` only need wording: a red journey run is
   a hard stop, and re-running journeys on the same SHA is how to unblock.
 
+**The gate is keyed by tree, on purpose.** Staging images are built and tagged
+per tree, and an identical tree is identical content, so a release commit with
+a different SHA but the same tree runs the same code the journeys tested.
+Decision 3 reads "that exact commit" as "that exact tree".
+
+**A later red run supersedes an earlier pass.** The tag alone is never the
+whole answer: a tag is not removed on failure (on GHCR, deleting a tag deletes
+the whole package version, which images of other trees can share). Production
+also reads the newest `staging-smoke.yml` run for the tree's staging SHA and
+refuses unless that run concluded `success`. A rerun that fails therefore
+blocks the tree even though the earlier pass left its tag; a later green rerun
+unblocks it.
+
 ### How the tagging job gets the digests
 
 `mark-verified` reads `needs.promote.outputs.digests` and `tree`, which exist
@@ -163,9 +176,17 @@ accepts the old tag. A check inside that workflow cannot close this, because the
 tag chooses which workflow runs. The control therefore sits where a tag cannot
 choose it:
 
-- At cutover the owner deletes or retires every `staging-verified-tree-*` tag
-  of a tree never released to production. This is an owner action: agents never
-  delete tags. Trees already released keep their tags and stay released.
+- At cutover the owner first holds new staging cuts (pauses `promote-staging`)
+  and cancels or waits out every staging run started before #3064, so no old
+  `mark-verified` job can write an old tag afterwards. Then the owner retires
+  `staging-verified-tree-*` tags of trees never released to production. This is
+  an owner action: agents never delete tags. On GHCR a tag cannot be removed
+  alone: deleting it deletes the whole package version and every tag on that
+  digest, and an unchanged image shares its digest with the previous tree. So
+  the owner retires only versions that no released tree references (including
+  its `latest` and release tags), and leaves any shared version alone, so
+  rollbacks can still pull every released digest. Trees already released keep
+  their tags and stay released.
 - A tag ruleset restricts who can create `v*` tags, so a release tag is cut only
   by the owner or the release path.
 - As defence in depth for new commits, the release workflow also refuses a tag
@@ -173,7 +194,7 @@ choose it:
   image is promoted). A tag on a pre-#3064 commit runs the old workflow and
   never meets this check.
 
-Residual risk: until the owner has retired the old tags, and for anyone allowed
+Residual risk: until the owner has retired the old tags (shared versions stay), and for anyone allowed
 to create `v*` tags, a release from a pre-#3064 commit can still promote a tree
 that has no journeys record. The ruleset narrows who can do this; it does not
 make it impossible. Rollbacks and retries of an already-released tree go
