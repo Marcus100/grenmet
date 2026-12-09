@@ -15,6 +15,7 @@ import { modelsGetAccessStatus } from "../clients/modelsGetAccessStatus.js";
 import type {
   ModelsGetAccessStatusOptions,
   ModelsGetAccessStatusStatus200,
+  ModelsGetAccessStatusStatus400,
   ModelsGetAccessStatusStatus401,
   ModelsGetAccessStatusStatus403,
   ModelsGetAccessStatusStatus404,
@@ -38,6 +39,7 @@ export function modelsGetAccessStatusQueryOptions(
   return queryOptions<
     ModelsGetAccessStatusStatus200,
     ResponseErrorConfig<
+      | ModelsGetAccessStatusStatus400
       | ModelsGetAccessStatusStatus401
       | ModelsGetAccessStatusStatus403
       | ModelsGetAccessStatusStatus404
@@ -80,6 +82,7 @@ export function useModelsGetAccessStatus<
       QueryObserverOptions<
         ModelsGetAccessStatusStatus200,
         ResponseErrorConfig<
+          | ModelsGetAccessStatusStatus400
           | ModelsGetAccessStatusStatus401
           | ModelsGetAccessStatusStatus403
           | ModelsGetAccessStatusStatus404
@@ -112,6 +115,7 @@ export function useModelsGetAccessStatus<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | ModelsGetAccessStatusStatus400
       | ModelsGetAccessStatusStatus401
       | ModelsGetAccessStatusStatus403
       | ModelsGetAccessStatusStatus404

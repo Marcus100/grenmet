@@ -4,9 +4,10 @@ import { createPrivateKey, sign } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 export const API = "https://api.github.com";
-export const REPOSITORY = "Marcus100/grenmet";
+export const REPOSITORY = GRENMET_REPO;
 export const STATUS_CONTEXTS = new Set([
   "Factory review",
   "Factory security review",

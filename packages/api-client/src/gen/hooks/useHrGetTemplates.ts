@@ -15,6 +15,7 @@ import { hrGetTemplates } from "../clients/hrGetTemplates.js";
 import type {
   HrGetTemplatesOptions,
   HrGetTemplatesStatus200,
+  HrGetTemplatesStatus401,
   HrGetTemplatesStatus403,
   HrGetTemplatesStatus422,
 } from "../models/HrGetTemplates.js";
@@ -38,7 +39,11 @@ export function hrGetTemplatesQueryOptions(
   const queryKey = hrGetTemplatesQueryKey({ query });
   return queryOptions<
     HrGetTemplatesStatus200,
-    ResponseErrorConfig<HrGetTemplatesStatus403 | HrGetTemplatesStatus422>,
+    ResponseErrorConfig<
+      | HrGetTemplatesStatus401
+      | HrGetTemplatesStatus403
+      | HrGetTemplatesStatus422
+    >,
     HrGetTemplatesStatus200,
     typeof queryKey
   >({
@@ -75,7 +80,11 @@ export function useHrGetTemplates<
     query?: Partial<
       QueryObserverOptions<
         HrGetTemplatesStatus200,
-        ResponseErrorConfig<HrGetTemplatesStatus403 | HrGetTemplatesStatus422>,
+        ResponseErrorConfig<
+          | HrGetTemplatesStatus401
+          | HrGetTemplatesStatus403
+          | HrGetTemplatesStatus422
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -103,7 +112,11 @@ export function useHrGetTemplates<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<HrGetTemplatesStatus403 | HrGetTemplatesStatus422>
+    ResponseErrorConfig<
+      | HrGetTemplatesStatus401
+      | HrGetTemplatesStatus403
+      | HrGetTemplatesStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

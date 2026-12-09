@@ -1,3 +1,4 @@
+import "../lib/pin-repo.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -21,12 +22,13 @@ import {
   summariseChecks,
   summariseComments,
 } from "./land.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./land.mjs", import.meta.url));
 const HOOK = fileURLToPath(
   new URL("../../.claude/hooks/block-dangerous-git.mjs", import.meta.url)
 );
-const REPO = "Marcus100/grenmet";
+const REPO = GRENMET_REPO;
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
 const MERGED_AT = "2026-12-05T18:00:00Z";

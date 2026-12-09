@@ -15,6 +15,7 @@ import type {
   HrUpdateStaffSetupOptions,
   HrUpdateStaffSetupStatus200,
   HrUpdateStaffSetupStatus400,
+  HrUpdateStaffSetupStatus401,
   HrUpdateStaffSetupStatus403,
   HrUpdateStaffSetupStatus404,
   HrUpdateStaffSetupStatus409,
@@ -34,6 +35,7 @@ export function hrUpdateStaffSetupMutationOptions<TContext = unknown>(
     HrUpdateStaffSetupStatus200,
     ResponseErrorConfig<
       | HrUpdateStaffSetupStatus400
+      | HrUpdateStaffSetupStatus401
       | HrUpdateStaffSetupStatus403
       | HrUpdateStaffSetupStatus404
       | HrUpdateStaffSetupStatus409
@@ -65,6 +67,7 @@ export function useHrUpdateStaffSetup<TContext>(
       HrUpdateStaffSetupStatus200,
       ResponseErrorConfig<
         | HrUpdateStaffSetupStatus400
+        | HrUpdateStaffSetupStatus401
         | HrUpdateStaffSetupStatus403
         | HrUpdateStaffSetupStatus404
         | HrUpdateStaffSetupStatus409
@@ -89,6 +92,7 @@ export function useHrUpdateStaffSetup<TContext>(
     HrUpdateStaffSetupStatus200,
     ResponseErrorConfig<
       | HrUpdateStaffSetupStatus400
+      | HrUpdateStaffSetupStatus401
       | HrUpdateStaffSetupStatus403
       | HrUpdateStaffSetupStatus404
       | HrUpdateStaffSetupStatus409
@@ -102,6 +106,7 @@ export function useHrUpdateStaffSetup<TContext>(
     HrUpdateStaffSetupStatus200,
     ResponseErrorConfig<
       | HrUpdateStaffSetupStatus400
+      | HrUpdateStaffSetupStatus401
       | HrUpdateStaffSetupStatus403
       | HrUpdateStaffSetupStatus404
       | HrUpdateStaffSetupStatus409
@@ -120,6 +125,7 @@ export function useHrUpdateStaffSetup<TContext>(
     HrUpdateStaffSetupStatus200,
     ResponseErrorConfig<
       | HrUpdateStaffSetupStatus400
+      | HrUpdateStaffSetupStatus401
       | HrUpdateStaffSetupStatus403
       | HrUpdateStaffSetupStatus404
       | HrUpdateStaffSetupStatus409

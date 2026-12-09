@@ -2,7 +2,7 @@ name: Production Pipeline
 
 # Build once, promote by digest (issue #1019). Publishing a vN.M release deploys
 # the exact image digests staging deployed and accepted for the same git tree
-# (`staging-verified-tree-<tree>`, set by pipeline-staging.yml). Nothing is
+# (`staging-journeys-verified-tree-<tree>`, set by staging-smoke.yml). Nothing is
 # rebuilt or re-tested: the required checks already ran on the dev commit
 # (verified again here) and on the staging → main pull request. Release events
 # execute the workflow file from the TAGGED commit.

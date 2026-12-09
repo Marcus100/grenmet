@@ -15,6 +15,7 @@ import { hrGetSetupDepartments } from "../clients/hrGetSetupDepartments.js";
 import type {
   HrGetSetupDepartmentsOptions,
   HrGetSetupDepartmentsStatus200,
+  HrGetSetupDepartmentsStatus401,
   HrGetSetupDepartmentsStatus403,
   HrGetSetupDepartmentsStatus404,
   HrGetSetupDepartmentsStatus409,
@@ -40,6 +41,7 @@ export function hrGetSetupDepartmentsQueryOptions(
   return queryOptions<
     HrGetSetupDepartmentsStatus200,
     ResponseErrorConfig<
+      | HrGetSetupDepartmentsStatus401
       | HrGetSetupDepartmentsStatus403
       | HrGetSetupDepartmentsStatus404
       | HrGetSetupDepartmentsStatus409
@@ -82,6 +84,7 @@ export function useHrGetSetupDepartments<
       QueryObserverOptions<
         HrGetSetupDepartmentsStatus200,
         ResponseErrorConfig<
+          | HrGetSetupDepartmentsStatus401
           | HrGetSetupDepartmentsStatus403
           | HrGetSetupDepartmentsStatus404
           | HrGetSetupDepartmentsStatus409
@@ -115,6 +118,7 @@ export function useHrGetSetupDepartments<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetSetupDepartmentsStatus401
       | HrGetSetupDepartmentsStatus403
       | HrGetSetupDepartmentsStatus404
       | HrGetSetupDepartmentsStatus409

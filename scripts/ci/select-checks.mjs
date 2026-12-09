@@ -209,6 +209,23 @@ export const nothingSelected = (decision) =>
   decision.codeql.length === 0;
 
 /**
+ * Whether the web type check and the peer dependency audit must run (#3140).
+ * Both are required checks that promotion reads from the dev push, so only a
+ * pull request into dev whose diff selects nothing (documentation, agent
+ * rules Markdown, SURFACE) skips them; every other event, `ci:full` and any
+ * diff selection cannot classify keeps them. Guardrails, Drift, Biome and
+ * Gitleaks do not depend on this and always run.
+ */
+export function runWebChecks(paths, options = {}) {
+  const selection = selectChecks(paths, options);
+  if (selection.full || !Array.isArray(paths) || paths.length === 0)
+    return true;
+  return !(
+    GROUPS.every((group) => !selection[group]) && selection.codeql.length === 0
+  );
+}
+
+/**
  * Checks a diff needs.
  *
  * `paths` are the changed files; `mode` is the image-selection mode (only

@@ -15,6 +15,7 @@ import { eventsGetOrganiser } from "../clients/eventsGetOrganiser.js";
 import type {
   EventsGetOrganiserOptions,
   EventsGetOrganiserStatus200,
+  EventsGetOrganiserStatus401,
   EventsGetOrganiserStatus404,
   EventsGetOrganiserStatus422,
 } from "../models/EventsGetOrganiser.js";
@@ -36,7 +37,9 @@ export function eventsGetOrganiserQueryOptions(
   return queryOptions<
     EventsGetOrganiserStatus200,
     ResponseErrorConfig<
-      EventsGetOrganiserStatus404 | EventsGetOrganiserStatus422
+      | EventsGetOrganiserStatus401
+      | EventsGetOrganiserStatus404
+      | EventsGetOrganiserStatus422
     >,
     EventsGetOrganiserStatus200,
     typeof queryKey
@@ -75,7 +78,9 @@ export function useEventsGetOrganiser<
       QueryObserverOptions<
         EventsGetOrganiserStatus200,
         ResponseErrorConfig<
-          EventsGetOrganiserStatus404 | EventsGetOrganiserStatus422
+          | EventsGetOrganiserStatus401
+          | EventsGetOrganiserStatus404
+          | EventsGetOrganiserStatus422
         >,
         TData,
         TQueryData,
@@ -103,7 +108,9 @@ export function useEventsGetOrganiser<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      EventsGetOrganiserStatus404 | EventsGetOrganiserStatus422
+      | EventsGetOrganiserStatus401
+      | EventsGetOrganiserStatus404
+      | EventsGetOrganiserStatus422
     >
   > & { queryKey: TQueryKey };
 

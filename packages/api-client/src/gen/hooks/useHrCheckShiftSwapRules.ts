@@ -15,6 +15,7 @@ import { hrCheckShiftSwapRules } from "../clients/hrCheckShiftSwapRules.js";
 import type {
   HrCheckShiftSwapRulesOptions,
   HrCheckShiftSwapRulesStatus200,
+  HrCheckShiftSwapRulesStatus401,
   HrCheckShiftSwapRulesStatus403,
   HrCheckShiftSwapRulesStatus404,
   HrCheckShiftSwapRulesStatus422,
@@ -41,6 +42,7 @@ export function hrCheckShiftSwapRulesQueryOptions(
   return queryOptions<
     HrCheckShiftSwapRulesStatus200,
     ResponseErrorConfig<
+      | HrCheckShiftSwapRulesStatus401
       | HrCheckShiftSwapRulesStatus403
       | HrCheckShiftSwapRulesStatus404
       | HrCheckShiftSwapRulesStatus422
@@ -82,6 +84,7 @@ export function useHrCheckShiftSwapRules<
       QueryObserverOptions<
         HrCheckShiftSwapRulesStatus200,
         ResponseErrorConfig<
+          | HrCheckShiftSwapRulesStatus401
           | HrCheckShiftSwapRulesStatus403
           | HrCheckShiftSwapRulesStatus404
           | HrCheckShiftSwapRulesStatus422
@@ -112,6 +115,7 @@ export function useHrCheckShiftSwapRules<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrCheckShiftSwapRulesStatus401
       | HrCheckShiftSwapRulesStatus403
       | HrCheckShiftSwapRulesStatus404
       | HrCheckShiftSwapRulesStatus422

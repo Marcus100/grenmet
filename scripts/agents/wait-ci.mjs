@@ -11,10 +11,11 @@ import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { checkResult } from "./pr-queue.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const GH_TIMEOUT_MS = 60_000;
 const MAX_MINUTES = 120;
-const DEFAULT_REPO = "Marcus100/grenmet";
+const DEFAULT_REPO = GRENMET_REPO;
 const MS = 1000;
 const MINUTE = 60;
 const PR_NUMBER = /^#?\d{1,6}$/u;

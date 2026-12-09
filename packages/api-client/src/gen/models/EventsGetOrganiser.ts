@@ -21,6 +21,12 @@ export type EventsGetOrganiserStatus200 = OrganiserPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type EventsGetOrganiserStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type EventsGetOrganiserStatus404 = ApiError;
 
 /**
@@ -38,6 +44,7 @@ export type EventsGetOrganiserOptions = {
 
 export type EventsGetOrganiserResponses = {
   "200": EventsGetOrganiserStatus200;
+  "401": EventsGetOrganiserStatus401;
   "404": EventsGetOrganiserStatus404;
   "422": EventsGetOrganiserStatus422;
 };

@@ -15,6 +15,7 @@ import { hrGetStatusReport } from "../clients/hrGetStatusReport.js";
 import type {
   HrGetStatusReportOptions,
   HrGetStatusReportStatus200,
+  HrGetStatusReportStatus401,
   HrGetStatusReportStatus403,
   HrGetStatusReportStatus404,
   HrGetStatusReportStatus422,
@@ -37,6 +38,7 @@ export function hrGetStatusReportQueryOptions(
   return queryOptions<
     HrGetStatusReportStatus200,
     ResponseErrorConfig<
+      | HrGetStatusReportStatus401
       | HrGetStatusReportStatus403
       | HrGetStatusReportStatus404
       | HrGetStatusReportStatus422
@@ -78,6 +80,7 @@ export function useHrGetStatusReport<
       QueryObserverOptions<
         HrGetStatusReportStatus200,
         ResponseErrorConfig<
+          | HrGetStatusReportStatus401
           | HrGetStatusReportStatus403
           | HrGetStatusReportStatus404
           | HrGetStatusReportStatus422
@@ -108,6 +111,7 @@ export function useHrGetStatusReport<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetStatusReportStatus401
       | HrGetStatusReportStatus403
       | HrGetStatusReportStatus404
       | HrGetStatusReportStatus422

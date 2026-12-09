@@ -20,6 +20,18 @@ export type AuthUpdateUserMeStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthUpdateUserMeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthUpdateUserMeStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthUpdateUserMeStatus409 = ApiError;
 
 /**
@@ -46,6 +58,8 @@ export type AuthUpdateUserMeOptions = {
 export type AuthUpdateUserMeResponses = {
   "200": AuthUpdateUserMeStatus200;
   "400": AuthUpdateUserMeStatus400;
+  "401": AuthUpdateUserMeStatus401;
+  "403": AuthUpdateUserMeStatus403;
   "409": AuthUpdateUserMeStatus409;
   "422": AuthUpdateUserMeStatus422;
   "429": AuthUpdateUserMeStatus429;

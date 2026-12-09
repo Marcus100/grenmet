@@ -19,6 +19,9 @@ export const billingCreateAppSubscriptionCheckoutHeaderXBarrelsOrganisationSchem
 export const billingCreateAppSubscriptionCheckoutStatus201Schema =
   appSubscriptionCheckoutPublicSchema;
 
+export const billingCreateAppSubscriptionCheckoutStatus400Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const billingCreateAppSubscriptionCheckoutStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -42,6 +45,7 @@ export const billingCreateAppSubscriptionCheckoutResponseSchema =
   billingCreateAppSubscriptionCheckoutStatus201Schema;
 
 export const billingCreateAppSubscriptionCheckoutErrorSchema = z.union([
+  billingCreateAppSubscriptionCheckoutStatus400Schema,
   billingCreateAppSubscriptionCheckoutStatus401Schema,
   billingCreateAppSubscriptionCheckoutStatus403Schema,
   billingCreateAppSubscriptionCheckoutStatus404Schema,

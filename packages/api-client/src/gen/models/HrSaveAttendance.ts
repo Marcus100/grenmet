@@ -20,6 +20,12 @@ export type HrSaveAttendanceStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrSaveAttendanceStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrSaveAttendanceStatus403 = ApiError;
 
 /**
@@ -52,6 +58,7 @@ export type HrSaveAttendanceOptions = {
 export type HrSaveAttendanceResponses = {
   "200": HrSaveAttendanceStatus200;
   "400": HrSaveAttendanceStatus400;
+  "401": HrSaveAttendanceStatus401;
   "403": HrSaveAttendanceStatus403;
   "404": HrSaveAttendanceStatus404;
   "409": HrSaveAttendanceStatus409;

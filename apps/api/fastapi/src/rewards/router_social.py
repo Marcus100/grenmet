@@ -76,7 +76,7 @@ def _opt_in(row: Any) -> RewardsLeaderboardOptInPublic:
     summary="My leaderboard opt-ins",
     description="Boards I have joined or left. Always available, so I can withdraw.",
     operation_id="rewardsListMyLeaderboardOptIns",
-    responses={**AUTHENTICATED},
+    responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def list_my_opt_ins(*, session: SessionDep, current_user: AccountUser) -> Any:
     return [_opt_in(row) for row in await social.my_opt_ins(session, current_user)]
@@ -129,7 +129,7 @@ async def opt_in_to_leaderboard(
         "feature flag, so consent can always be withdrawn."
     ),
     operation_id="rewardsWithdrawFromLeaderboard",
-    responses={**AUTHENTICATED},
+    responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def withdraw_from_leaderboard(
     *,
@@ -333,7 +333,7 @@ async def org_resume_challenge(
         f"no individual identities. {FLAGGED}"
     ),
     operation_id="rewardsListActiveChallenges",
-    responses={**AUTHENTICATED},
+    responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def list_active_challenges(
     *, session: SessionDep, current_user: AccountUser
@@ -386,7 +386,7 @@ async def create_gift(
     summary="Gifts I sent",
     description=f"Including reversed ones, newest first. {FLAGGED}",
     operation_id="rewardsListSentGifts",
-    responses={**AUTHENTICATED},
+    responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def list_sent_gifts(*, session: SessionDep, current_user: AccountUser) -> Any:
     await social.require_gifting(session, current_user.id)
@@ -399,7 +399,7 @@ async def list_sent_gifts(*, session: SessionDep, current_user: AccountUser) -> 
     summary="Gifts I received",
     description=f"Reversed gifts are hidden, newest first. {FLAGGED}",
     operation_id="rewardsListReceivedGifts",
-    responses={**AUTHENTICATED},
+    responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def list_received_gifts(*, session: SessionDep, current_user: AccountUser) -> Any:
     await social.require_gifting(session, current_user.id)

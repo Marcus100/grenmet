@@ -14,6 +14,9 @@ export const notificationsGetUnreadCountStatus200Schema =
 export const notificationsGetUnreadCountStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
+export const notificationsGetUnreadCountStatus403Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const notificationsGetUnreadCountStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -24,5 +27,6 @@ export const notificationsGetUnreadCountResponseSchema =
 
 export const notificationsGetUnreadCountErrorSchema = z.union([
   notificationsGetUnreadCountStatus401Schema,
+  notificationsGetUnreadCountStatus403Schema,
   notificationsGetUnreadCountStatus422Schema,
 ]);

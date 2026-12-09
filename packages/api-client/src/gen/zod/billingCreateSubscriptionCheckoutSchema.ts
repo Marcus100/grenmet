@@ -14,6 +14,9 @@ export const billingCreateSubscriptionCheckoutStatus201Schema =
 export const billingCreateSubscriptionCheckoutStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
+export const billingCreateSubscriptionCheckoutStatus403Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const billingCreateSubscriptionCheckoutStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -28,6 +31,7 @@ export const billingCreateSubscriptionCheckoutResponseSchema =
 
 export const billingCreateSubscriptionCheckoutErrorSchema = z.union([
   billingCreateSubscriptionCheckoutStatus401Schema,
+  billingCreateSubscriptionCheckoutStatus403Schema,
   billingCreateSubscriptionCheckoutStatus422Schema,
   billingCreateSubscriptionCheckoutStatus502Schema,
   billingCreateSubscriptionCheckoutStatus503Schema,

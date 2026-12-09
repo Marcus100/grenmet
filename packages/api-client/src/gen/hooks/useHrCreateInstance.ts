@@ -15,6 +15,7 @@ import type {
   HrCreateInstanceOptions,
   HrCreateInstanceStatus200,
   HrCreateInstanceStatus201,
+  HrCreateInstanceStatus401,
   HrCreateInstanceStatus403,
   HrCreateInstanceStatus404,
   HrCreateInstanceStatus422,
@@ -32,6 +33,7 @@ export function hrCreateInstanceMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrCreateInstanceStatus200 | HrCreateInstanceStatus201,
     ResponseErrorConfig<
+      | HrCreateInstanceStatus401
       | HrCreateInstanceStatus403
       | HrCreateInstanceStatus404
       | HrCreateInstanceStatus422
@@ -56,6 +58,7 @@ export function useHrCreateInstance<TContext>(
     mutation?: UseMutationOptions<
       HrCreateInstanceStatus200 | HrCreateInstanceStatus201,
       ResponseErrorConfig<
+        | HrCreateInstanceStatus401
         | HrCreateInstanceStatus403
         | HrCreateInstanceStatus404
         | HrCreateInstanceStatus422
@@ -78,6 +81,7 @@ export function useHrCreateInstance<TContext>(
   ) as UseMutationOptions<
     HrCreateInstanceStatus200 | HrCreateInstanceStatus201,
     ResponseErrorConfig<
+      | HrCreateInstanceStatus401
       | HrCreateInstanceStatus403
       | HrCreateInstanceStatus404
       | HrCreateInstanceStatus422
@@ -89,6 +93,7 @@ export function useHrCreateInstance<TContext>(
   return useMutation<
     HrCreateInstanceStatus200 | HrCreateInstanceStatus201,
     ResponseErrorConfig<
+      | HrCreateInstanceStatus401
       | HrCreateInstanceStatus403
       | HrCreateInstanceStatus404
       | HrCreateInstanceStatus422
@@ -105,6 +110,7 @@ export function useHrCreateInstance<TContext>(
   ) as UseMutationResult<
     HrCreateInstanceStatus200 | HrCreateInstanceStatus201,
     ResponseErrorConfig<
+      | HrCreateInstanceStatus401
       | HrCreateInstanceStatus403
       | HrCreateInstanceStatus404
       | HrCreateInstanceStatus422

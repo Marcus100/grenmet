@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { publishObservations as publish } from "./audit-report.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
 
 const commit = "0123456789abcdef0123456789abcdef01234567";
 const FIXED_NOW = new Date("2026-10-25T12:00:00.000Z");
@@ -13,7 +15,10 @@ const SANITIZED_LEAK_PATTERN =
   /ghp_abcdefghijklmnopqrstuvwxyz1234567890|secret=abc|Bearer abcdefghijklmnop|\/home\/eugine/u;
 const REPO_RELATIVE_COMMAND_PATTERN = /pnpm --dir apps\/web\/gms test/u;
 const PUBLIC_GITHUB_RUN_PATTERN =
-  /https:\/\/github\.com\/Marcus100\/grenmet\/actions\/runs\/77/u;
+  new RegExp(
+    `https://github\\.com/${escapeRegExp(GRENMET_REPO)}/actions/runs/77`,
+    "u"
+  );
 const EMAIL_AND_SECRET_LEAK_PATTERN =
   /private\.user@example\.test|visible-secret-value|hunter2|token=abc123/u;
 const REDACTED_EMAIL_PATTERN = /\[redacted email\]/u;
@@ -56,7 +61,7 @@ function githubMock(initial = []) {
         body: args[args.indexOf("--body") + 1],
       };
       issues.push(issue);
-      return "https://github.com/Marcus100/grenmet/issues/1";
+      return `https://github.com/${GRENMET_REPO}/issues/1`;
     }
     if (args[0] === "issue" && args[1] === "edit") {
       const issue = issues.find((item) => item.number === Number(args[2]));
@@ -88,7 +93,7 @@ test("creates one labeled, safe issue for a failing observation", async () => {
   const { calls, issues, runGh } = githubMock();
   const result = await publishObservations({
     observations: [observation()],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
     now: new Date("2026-10-25T00:00:00Z"),
@@ -112,7 +117,7 @@ test("updates a matching issue in place instead of duplicating it", async () => 
   const { issues, runGh } = githubMock();
   await publishObservations({
     observations: [observation()],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -137,7 +142,7 @@ test("updates a matching issue in place instead of duplicating it", async () => 
         summary: "Still stale.",
       }),
     ],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh: updateGh,
   });
@@ -154,7 +159,7 @@ test("reopens a closed matching issue when the failure recurs", async () => {
   const { issues: seeded, runGh: seedGh } = githubMock();
   await publishObservations({
     observations: [observation()],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh: seedGh,
   });
@@ -170,7 +175,7 @@ test("reopens a closed matching issue when the failure recurs", async () => {
   ]);
   await publishObservations({
     observations: [observation()],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -182,7 +187,7 @@ test("closes only a previously tracked issue whose observation passes", async ()
   const { issues: seeded, runGh: seedGh } = githubMock();
   await publishObservations({
     observations: [observation()],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh: seedGh,
   });
@@ -199,7 +204,7 @@ test("closes only a previously tracked issue whose observation passes", async ()
   ]);
   await publishObservations({
     observations: [observation({ status: "pass" })],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -217,7 +222,7 @@ test("unknown observations never close tracked findings", async () => {
   const { issues: seeded, runGh: seedGh } = githubMock();
   await publishObservations({
     observations: [observation()],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh: seedGh,
   });
@@ -233,7 +238,7 @@ test("unknown observations never close tracked findings", async () => {
   ]);
   const result = await publishObservations({
     observations: [observation({ status: "unknown" })],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -249,7 +254,7 @@ test("unknown observations without a prior finding do not create issues", async 
   const { calls, issues, runGh } = githubMock();
   const result = await publishObservations({
     observations: [observation({ status: "unknown" })],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -265,7 +270,7 @@ test("forged public markers from another author are never updated or closed", as
   const seeded = githubMock();
   await publishObservations({
     observations: [observation({ key: "security:forged" })],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh: seeded.runGh,
   });
@@ -291,7 +296,7 @@ test("forged public markers from another author are never updated or closed", as
   });
   const created = await publishObservations({
     observations: [failure],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -311,7 +316,7 @@ test("forged public markers from another author are never updated or closed", as
 
   const passed = await publishObservations({
     observations: [observation({ key: "security:forged", status: "pass" })],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -340,7 +345,7 @@ test("does not inspect or mutate issues if the authenticated GitHub user is unkn
     () =>
       publishObservations({
         observations: [observation()],
-        repo: "Marcus100/grenmet",
+        repo: GRENMET_REPO,
         commit,
         runGh,
       }),
@@ -353,7 +358,7 @@ test("older reports cannot overwrite or close a newer finding", async () => {
   const { calls, issues, runGh } = githubMock();
   await publishObservations({
     observations: [observation({ key: "check:timestamp-order" })],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -366,7 +371,7 @@ test("older reports cannot overwrite or close a newer finding", async () => {
         summary: "Newer scheduled result.",
       }),
     ],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
     nowISO: newerNow.toISOString(),
@@ -382,7 +387,7 @@ test("older reports cannot overwrite or close a newer finding", async () => {
         summary: "An older run completed later.",
       }),
     ],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
     now: FIXED_NOW,
@@ -391,7 +396,7 @@ test("older reports cannot overwrite or close a newer finding", async () => {
     observations: [
       observation({ key: "check:timestamp-order", status: "pass" }),
     ],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
     now: FIXED_NOW,
@@ -417,7 +422,7 @@ test("unchanged evidence causes no issue mutation", async () => {
   const { issues, runGh } = githubMock();
   await publishObservations({
     observations: [observation()],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -425,7 +430,7 @@ test("unchanged evidence causes no issue mutation", async () => {
   const { calls, runGh: secondGh } = githubMock(stored);
   const result = await publishObservations({
     observations: [observation()],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh: secondGh,
   });
@@ -440,7 +445,7 @@ test("dry run reports planned changes without creating labels or issues", async 
   const { calls, issues, runGh } = githubMock();
   const result = await publishObservations({
     observations: [observation()],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
     dryRun: true,
@@ -457,13 +462,13 @@ test("caps new issues by severity while processing existing updates and closures
   const seeded = githubMock();
   await publishObservations({
     observations: [observation({ key: "existing:update" })],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh: seeded.runGh,
   });
   await publishObservations({
     observations: [observation({ key: "existing:resolved" })],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh: seeded.runGh,
   });
@@ -481,7 +486,7 @@ test("caps new issues by severity while processing existing updates and closures
       observation({ key: "new:high", severity: "high" }),
       observation({ key: "new:blocker", severity: "blocker" }),
     ],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
     maxNewIssues: 2,
@@ -519,7 +524,7 @@ test("dry-run applies the same new-issue cap and returns safe deferred observati
       observation({ key: "deferred:low", severity: "low" }),
       observation({ key: "selected:blocker", severity: "blocker" }),
     ],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
     dryRun: true,
@@ -555,7 +560,7 @@ test("sanitizes suspicious command and summary content before publication", asyn
           "Bearer abcdefghijklmnop /home/eugine/private/input.txt?key=secret",
       }),
     ],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -569,10 +574,10 @@ test("preserves safe repository-relative commands and public audit run links", a
       observation({
         command: "pnpm --dir apps/web/gms test",
         summary:
-          "Evidence: https://github.com/Marcus100/grenmet/actions/runs/77",
+          `Evidence: https://github.com/${GRENMET_REPO}/actions/runs/77`,
       }),
     ],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -590,7 +595,7 @@ test("redacts email addresses and secret assignments", async () => {
           "Contact private.user@example.test; password=hunter2 and token=abc123.",
       }),
     ],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh,
   });
@@ -615,7 +620,7 @@ test("rejects invalid repository, commit, and observation values before GitHub a
     () =>
       publishObservations({
         observations: [observation()],
-        repo: "Marcus100/grenmet",
+        repo: GRENMET_REPO,
         commit: "not-a-sha",
         runGh,
       }),
@@ -625,7 +630,7 @@ test("rejects invalid repository, commit, and observation values before GitHub a
     () =>
       publishObservations({
         observations: [observation({ status: "maybe" })],
-        repo: "Marcus100/grenmet",
+        repo: GRENMET_REPO,
         commit,
         runGh,
       }),
@@ -635,7 +640,7 @@ test("rejects invalid repository, commit, and observation values before GitHub a
     () =>
       publishObservations({
         observations: [],
-        repo: "Marcus100/grenmet",
+        repo: GRENMET_REPO,
         commit,
         runGh,
         maxNewIssues: 51,
@@ -660,7 +665,7 @@ test("a closed tracker falls back to per-group issues and records a coverage blo
         openAlertNumbers: [1],
       }),
     ],
-    repo: "Marcus100/grenmet",
+    repo: GRENMET_REPO,
     commit,
     runGh: closedTracker,
   });

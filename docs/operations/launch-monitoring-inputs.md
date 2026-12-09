@@ -2,14 +2,14 @@
 
 **Status:** Active checklist, partly done (checked 8 Dec 2026 by names only). Steps 1, 4 and 8 are done, step 5 is mostly done (`MONITORING_SECRET_EXPIRY_DATES` is not set), and #644 and #645 are closed. #646, #647 and #648 are still open  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-05 (backups are not checked on staging, [#648](https://github.com/Marcus100/grenmet/issues/648); provider settings table last re-checked 2026-11-14)
+**Last updated:** 2026-12-05 (backups are not checked on staging, [#648](https://github.com/barrels-grenada/grenmet/issues/648); provider settings table last re-checked 2026-11-14)
 
 Planned launch was about 10 November 2026 (that date has passed; the launch plan itself is in the [launch checklist](launch-checklist.md)). The five daily monitoring issues
-([#644](https://github.com/Marcus100/grenmet/issues/644) sentry,
-[#645](https://github.com/Marcus100/grenmet/issues/645) eregister-sends,
-[#646](https://github.com/Marcus100/grenmet/issues/646) worker-jobs,
-[#647](https://github.com/Marcus100/grenmet/issues/647) secrets,
-[#648](https://github.com/Marcus100/grenmet/issues/648) backups) all say the same
+([#644](https://github.com/barrels-grenada/grenmet/issues/644) sentry,
+[#645](https://github.com/barrels-grenada/grenmet/issues/645) eregister-sends,
+[#646](https://github.com/barrels-grenada/grenmet/issues/646) worker-jobs,
+[#647](https://github.com/barrels-grenada/grenmet/issues/647) secrets,
+[#648](https://github.com/barrels-grenada/grenmet/issues/648) backups) all say the same
 thing: no fresh, complete aggregate observation exists, so configure a read-only
 collector. This page lists exactly what only the owner can supply.
 
@@ -121,18 +121,18 @@ workflow first runs.
 The same from a terminal (repeat with `production-monitoring`):
 
 ```bash
-gh api -X PUT repos/Marcus100/grenmet/environments/staging-monitoring \
+gh api -X PUT repos/barrels-grenada/grenmet/environments/staging-monitoring \
   -F 'deployment_branch_policy[protected_branches]=false' \
   -F 'deployment_branch_policy[custom_branch_policies]=true'
-gh api -X POST repos/Marcus100/grenmet/environments/staging-monitoring/deployment-branch-policies \
+gh api -X POST repos/barrels-grenada/grenmet/environments/staging-monitoring/deployment-branch-policies \
   -f name=main
 ```
 
 - [ ] Verify each environment allows `main` and nothing else:
 
 ```bash
-gh api repos/Marcus100/grenmet/environments/staging-monitoring/deployment-branch-policies --jq '[.branch_policies[].name]'     # ["main"]
-gh api repos/Marcus100/grenmet/environments/production-monitoring/deployment-branch-policies --jq '[.branch_policies[].name]'  # ["main"]
+gh api repos/barrels-grenada/grenmet/environments/staging-monitoring/deployment-branch-policies --jq '[.branch_policies[].name]'     # ["main"]
+gh api repos/barrels-grenada/grenmet/environments/production-monitoring/deployment-branch-policies --jq '[.branch_policies[].name]'  # ["main"]
 ```
 
 - [ ] Confirm workflows from fork pull requests need approval before they run
@@ -143,7 +143,7 @@ gh api repos/Marcus100/grenmet/environments/production-monitoring/deployment-bra
 
 ### Step 2: create the read-only database role (once per droplet)
 
-The eRegister and WIS2 send checks read four columns of one table,
+The eRegister and WIS2 send checks read five columns of one table,
 `public.eregister_send`, through `docker exec` into the database container, as a
 role that has no password. With no password it cannot sign in over the network;
 it is reachable only from the droplet itself. The collector still wraps its
@@ -172,9 +172,11 @@ ALTER ROLE grenmet_monitor SET default_transaction_read_only = on;
 ALTER ROLE grenmet_monitor SET statement_timeout = '5s';
 -- Run in the app database (app_staging; production: app_prod).
 GRANT USAGE ON SCHEMA public TO grenmet_monitor;
-GRANT SELECT (status, target, next_retry_at, created_at)
+GRANT SELECT (status, target, next_retry_at, created_at, refused_by_policy)
   ON public.eregister_send TO grenmet_monitor;
 ```
+
+  Migration `eregsendpolicy20261208` also grants `refused_by_policy` to the role when it exists, so a deploy applies it. If that grant is missing, the audit's send query falls back to counting every failed send (refusals included) instead of reporting the source unavailable.
 
   `CONNECT` on the app database comes from PostgreSQL's default grant to
   `PUBLIC`, so there is no `GRANT CONNECT` line.
@@ -192,7 +194,7 @@ docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT COUNT(*) 
 docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT COUNT(*) FROM public.alembic_version"  # permission denied
 ```
 
-  A column other than the four is denied:
+  A column other than the five is denied:
 
 ```bash
 docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT last_error FROM public.eregister_send LIMIT 1"  # permission denied
@@ -269,7 +271,7 @@ unless the table says otherwise. Use `gh variable set <name> --env <environment>
   cuts the list off before `SENTRY_*` and `TELEMETRY_*` and reads as absent.
 
   ```bash
-  gh api 'repos/Marcus100/grenmet/environments/<env>/variables?per_page=100' \
+  gh api 'repos/barrels-grenada/grenmet/environments/<env>/variables?per_page=100' \
     --jq '.total_count, [.variables[] | "\(.name)=\(.value)"]'
   ```
 - [ ] Wait one full UTC day. The worker-jobs check reads the previous, fully
@@ -338,7 +340,7 @@ read from the `eregister_send` table in the app database (`POSTGRES_DB`:
 | Field | Detail |
 | --- | --- |
 | Inputs | The read-only role (step 2); optional `MONITORING_DB_ROLE`. |
-| What is counted | `failed` sends created in the last 7 days (including refusals, by design or for a missing configuration; the query reads only the four granted columns, so it cannot tell them apart) plus `queued` sends older than 15 minutes, per target and environment. Non-zero is a real delivery problem: follow [WIS2 publishing runbook](wis2-publishing-runbook.md). |
+| What is counted | `failed` sends created in the last 7 days (refusals by design, `refused_by_policy`, are left out; a refusal for a missing configuration still counts; the query reads only the five granted columns) plus `queued` sends older than 15 minutes, per target and environment. Non-zero is a real delivery problem: follow [WIS2 publishing runbook](wis2-publishing-runbook.md). |
 | Alert to owner | #645 as a GitHub issue. There is no live email alert for a stuck send; eRegister staff see failed sends in the app. |
 
 ### #646 worker-jobs

@@ -15,6 +15,7 @@ import { hrListHolidays } from "../clients/hrListHolidays.js";
 import type {
   HrListHolidaysOptions,
   HrListHolidaysStatus200,
+  HrListHolidaysStatus401,
   HrListHolidaysStatus403,
   HrListHolidaysStatus422,
 } from "../models/HrListHolidays.js";
@@ -38,7 +39,11 @@ export function hrListHolidaysQueryOptions(
   const queryKey = hrListHolidaysQueryKey({ query });
   return queryOptions<
     HrListHolidaysStatus200,
-    ResponseErrorConfig<HrListHolidaysStatus403 | HrListHolidaysStatus422>,
+    ResponseErrorConfig<
+      | HrListHolidaysStatus401
+      | HrListHolidaysStatus403
+      | HrListHolidaysStatus422
+    >,
     HrListHolidaysStatus200,
     typeof queryKey
   >({
@@ -75,7 +80,11 @@ export function useHrListHolidays<
     query?: Partial<
       QueryObserverOptions<
         HrListHolidaysStatus200,
-        ResponseErrorConfig<HrListHolidaysStatus403 | HrListHolidaysStatus422>,
+        ResponseErrorConfig<
+          | HrListHolidaysStatus401
+          | HrListHolidaysStatus403
+          | HrListHolidaysStatus422
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -103,7 +112,11 @@ export function useHrListHolidays<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<HrListHolidaysStatus403 | HrListHolidaysStatus422>
+    ResponseErrorConfig<
+      | HrListHolidaysStatus401
+      | HrListHolidaysStatus403
+      | HrListHolidaysStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

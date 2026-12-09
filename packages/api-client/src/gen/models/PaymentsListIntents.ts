@@ -43,6 +43,12 @@ export type PaymentsListIntentsStatus200 = PaymentIntentListPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type PaymentsListIntentsStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type PaymentsListIntentsStatus401 = ApiError;
 
 /**
@@ -66,6 +72,7 @@ export type PaymentsListIntentsOptions = {
 
 export type PaymentsListIntentsResponses = {
   "200": PaymentsListIntentsStatus200;
+  "400": PaymentsListIntentsStatus400;
   "401": PaymentsListIntentsStatus401;
   "403": PaymentsListIntentsStatus403;
   "422": PaymentsListIntentsStatus422;

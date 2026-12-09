@@ -11,6 +11,9 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const authCreateOnboardingAccountStatus201Schema = userPublicSchema;
 
+export const authCreateOnboardingAccountStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const authCreateOnboardingAccountStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -26,6 +29,7 @@ export const authCreateOnboardingAccountResponseSchema =
   authCreateOnboardingAccountStatus201Schema;
 
 export const authCreateOnboardingAccountErrorSchema = z.union([
+  authCreateOnboardingAccountStatus401Schema,
   authCreateOnboardingAccountStatus403Schema,
   authCreateOnboardingAccountStatus409Schema,
   authCreateOnboardingAccountStatus422Schema,

@@ -14,6 +14,7 @@ import { authRevokeSignInSetup } from "../clients/authRevokeSignInSetup.js";
 import type {
   AuthRevokeSignInSetupOptions,
   AuthRevokeSignInSetupStatus204,
+  AuthRevokeSignInSetupStatus401,
   AuthRevokeSignInSetupStatus403,
   AuthRevokeSignInSetupStatus404,
   AuthRevokeSignInSetupStatus422,
@@ -31,6 +32,7 @@ export function authRevokeSignInSetupMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthRevokeSignInSetupStatus204,
     ResponseErrorConfig<
+      | AuthRevokeSignInSetupStatus401
       | AuthRevokeSignInSetupStatus403
       | AuthRevokeSignInSetupStatus404
       | AuthRevokeSignInSetupStatus422
@@ -59,6 +61,7 @@ export function useAuthRevokeSignInSetup<TContext>(
     mutation?: UseMutationOptions<
       AuthRevokeSignInSetupStatus204,
       ResponseErrorConfig<
+        | AuthRevokeSignInSetupStatus401
         | AuthRevokeSignInSetupStatus403
         | AuthRevokeSignInSetupStatus404
         | AuthRevokeSignInSetupStatus422
@@ -81,6 +84,7 @@ export function useAuthRevokeSignInSetup<TContext>(
   ) as UseMutationOptions<
     AuthRevokeSignInSetupStatus204,
     ResponseErrorConfig<
+      | AuthRevokeSignInSetupStatus401
       | AuthRevokeSignInSetupStatus403
       | AuthRevokeSignInSetupStatus404
       | AuthRevokeSignInSetupStatus422
@@ -92,6 +96,7 @@ export function useAuthRevokeSignInSetup<TContext>(
   return useMutation<
     AuthRevokeSignInSetupStatus204,
     ResponseErrorConfig<
+      | AuthRevokeSignInSetupStatus401
       | AuthRevokeSignInSetupStatus403
       | AuthRevokeSignInSetupStatus404
       | AuthRevokeSignInSetupStatus422
@@ -108,6 +113,7 @@ export function useAuthRevokeSignInSetup<TContext>(
   ) as UseMutationResult<
     AuthRevokeSignInSetupStatus204,
     ResponseErrorConfig<
+      | AuthRevokeSignInSetupStatus401
       | AuthRevokeSignInSetupStatus403
       | AuthRevokeSignInSetupStatus404
       | AuthRevokeSignInSetupStatus422

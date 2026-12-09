@@ -22,6 +22,12 @@ export type AuthGetUserByIdStatus200 = UserPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthGetUserByIdStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthGetUserByIdStatus403 = ApiError;
 
 /**
@@ -39,6 +45,7 @@ export type AuthGetUserByIdOptions = {
 
 export type AuthGetUserByIdResponses = {
   "200": AuthGetUserByIdStatus200;
+  "401": AuthGetUserByIdStatus401;
   "403": AuthGetUserByIdStatus403;
   "422": AuthGetUserByIdStatus422;
 };

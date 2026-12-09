@@ -27,6 +27,12 @@ export type HrDeleteLeaveRequestStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrDeleteLeaveRequestStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrDeleteLeaveRequestStatus403 = ApiError;
 
 /**
@@ -51,6 +57,7 @@ export type HrDeleteLeaveRequestOptions = {
 export type HrDeleteLeaveRequestResponses = {
   "204": HrDeleteLeaveRequestStatus204;
   "400": HrDeleteLeaveRequestStatus400;
+  "401": HrDeleteLeaveRequestStatus401;
   "403": HrDeleteLeaveRequestStatus403;
   "404": HrDeleteLeaveRequestStatus404;
   "422": HrDeleteLeaveRequestStatus422;

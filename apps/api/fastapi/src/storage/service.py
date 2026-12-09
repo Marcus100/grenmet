@@ -110,13 +110,31 @@ class StorageService:
             ),
         )
 
-    def presigned_download_url(self, key: str, *, expires_in: int | None = None) -> str:
-        """Presigned GET URL for a client to download a private object (local signing)."""
+    def presigned_download_url(
+        self,
+        key: str,
+        *,
+        expires_in: int | None = None,
+        filename: str | None = None,
+        content_type: str | None = None,
+    ) -> str:
+        """Presigned GET URL for a client to download a private object (local signing).
+
+        ``filename`` makes the browser save the file under that name, and
+        ``content_type`` overrides the stored type; both are part of the signature."""
+        params: dict[str, Any] = {"Bucket": self.bucket, "Key": key}
+        if filename:
+            safe = "".join(
+                ch for ch in filename if ch.isprintable() and ch not in '"\\;'
+            )
+            params["ResponseContentDisposition"] = f'attachment; filename="{safe}"'
+        if content_type:
+            params["ResponseContentType"] = content_type
         return cast(
             str,
             self.client.generate_presigned_url(
                 "get_object",
-                Params={"Bucket": self.bucket, "Key": key},
+                Params=params,
                 ExpiresIn=self._expiry(expires_in),
             ),
         )

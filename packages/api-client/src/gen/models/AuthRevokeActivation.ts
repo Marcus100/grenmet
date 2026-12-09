@@ -21,6 +21,12 @@ export type AuthRevokeActivationStatus204 = unknown;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthRevokeActivationStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthRevokeActivationStatus403 = ApiError;
 
 /**
@@ -44,6 +50,7 @@ export type AuthRevokeActivationOptions = {
 
 export type AuthRevokeActivationResponses = {
   "204": AuthRevokeActivationStatus204;
+  "401": AuthRevokeActivationStatus401;
   "403": AuthRevokeActivationStatus403;
   "404": AuthRevokeActivationStatus404;
   "422": AuthRevokeActivationStatus422;
