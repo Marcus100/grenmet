@@ -192,7 +192,7 @@ export function accountGroups(
           href: "/security/sessions",
           icon: MonitorSmartphone,
           summary: "Devices signed in to your account",
-          title: "Sessions",
+          title: "Your devices",
           tone: "info",
         },
         {
@@ -339,7 +339,7 @@ export const SEARCH_INDEX: readonly SearchEntry[] = [
   {
     href: "/security/sessions",
     keywords: "sessions devices signed in sign out everywhere",
-    title: "Sessions",
+    title: "Your devices",
   },
   {
     href: "/apps",

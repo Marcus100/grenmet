@@ -1,4 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
+import { accountPool, declinedConsent } from "../../../tests/kit";
+
+const ORIGIN = "http://localhost:3000";
 
 // E2E_WEB_SERVER=start serves the production build (`next build` first), which
 // is what the "Browser journeys" workflow does; the default stays `pnpm dev`.
@@ -6,34 +9,22 @@ const production = process.env.E2E_WEB_SERVER === "start";
 
 export default defineConfig({
   testDir: "./e2e",
+  // One seeded account per worker (tests/kit): never more workers than accounts.
+  workers: accountPool(process.env).length,
   // The first request to a cold Next dev server compiles the page.
   timeout: 120_000,
   expect: { timeout: 15_000 },
   ...(process.env.CI && {
     reporter: [["list"], ["html", { open: "never" }]],
   }),
+  // A committed .only must fail the CI run, not skip the other tests.
+  forbidOnly: Boolean(process.env.CI),
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: ORIGIN,
     // The privacy prompt (#2703) has its own tests. These journeys start with
     // the choice already made (the local key of packages/ui/src/lib/consent.ts),
     // so the prompt never sits over a control they use.
-    storageState: {
-      cookies: [],
-      origins: [
-        {
-          origin: "http://localhost:3000",
-          localStorage: [
-            {
-              name: "barrels-analytics-consent-v1",
-              value: JSON.stringify({
-                value: "declined",
-                expires: Date.now() + 24 * 60 * 60 * 1000,
-              }),
-            },
-          ],
-        },
-      ],
-    },
+    storageState: { cookies: [], origins: [declinedConsent(ORIGIN)] },
     trace: process.env.CI ? "retain-on-failure" : "off",
   },
   webServer: {
@@ -51,5 +42,20 @@ export default defineConfig({
       AUTH_ALLOWED_RETURN_HOSTS: "return.e2e.test",
     },
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    // Signs each worker's account in through the API once (tests/kit).
+    { name: "setup", testMatch: /.*\.setup\.ts/u },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: [/.*\.setup\.ts/u, /.*\.signed-in\.spec\.ts/u],
+    },
+    // Journeys that start signed in, from the setup project's storage state.
+    {
+      name: "signed-in",
+      use: { ...devices["Desktop Chrome"] },
+      dependencies: ["setup"],
+      testMatch: /.*\.signed-in\.spec\.ts/u,
+    },
+  ],
 });

@@ -50,7 +50,7 @@ describe("AccountSearch", () => {
     expect(screen.queryByRole("link")).toBeNull();
 
     type("sessions", "Search your Barrels account");
-    expect(screen.getByRole("link", { name: "Sessions" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Your devices" })).toHaveAttribute(
       "href",
       "/security/sessions"
     );

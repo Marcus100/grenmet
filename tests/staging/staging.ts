@@ -1,8 +1,5 @@
-import { createHash, createHmac } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test as base, expect, type Page } from "@playwright/test";
+import { claimTotp } from "../kit/totp";
 
 /**
  * Shared fixtures for the staging journeys. playwright.config.ts reads the
@@ -48,6 +45,8 @@ export const test = base.extend<StagingOptions>({
 });
 
 export { expect } from "@playwright/test";
+// The authenticator helpers moved to the shared kit (tests/kit/totp.ts, #3065).
+export { freshTotp } from "../kit/totp";
 
 export function host(domain: string, app: string, path = "/"): string {
   return `https://${app}.${domain}${path}`;
@@ -145,92 +144,13 @@ async function enterAuthenticatorCode(
     return;
   }
   // Each wait for an unused step is added to the test's time limit.
-  const code = await claimTotp(secret, (ms) =>
-    test.info().setTimeout(test.info().timeout + ms)
-  );
+  const code = await claimTotp(secret, {
+    onWait: (ms) => test.info().setTimeout(test.info().timeout + ms),
+  });
   await field.fill(code);
   await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
 }
 
-/**
- * A code from a 30-second step no other sign-in of this run has used. The server
- * refuses a code from a step it already accepted (replay protection, #2917),
- * and the journeys sign in several times from two workers, so each sign-in
- * claims its step with a file only one process can create.
- */
-export async function claimTotp(
-  secret: string,
-  onWait: (ms: number) => void = () => undefined
-): Promise<string> {
-  const folder = join(
-    tmpdir(),
-    "grenmet-staging-totp",
-    createHash("sha256").update(secret).digest("hex").slice(0, 12)
-  );
-  await mkdir(folder, { recursive: true });
-  while (true) {
-    const nowMs = Date.now();
-    const step = Math.floor(nowMs / 1000 / TOTP_STEP_SECONDS);
-    const left = (step + 1) * TOTP_STEP_SECONDS * 1000 - nowMs;
-    if (left > FRESH_MARGIN_MS) {
-      try {
-        await writeFile(join(folder, String(step)), "", { flag: "wx" });
-        return totpCode(secret, nowMs);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
-          throw error;
-        }
-      }
-    }
-    onWait(left + 500);
-    await sleep(left + 500);
-  }
-}
-
-const TOTP_STEP_SECONDS = 30;
-const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const AUTHENTICATOR_CODE = /^authenticator code$/iu;
 const VERIFY_AND_SIGN_IN = /^verify and sign in$/iu;
 const STEP_TIMEOUT_MS = 15_000;
-const FRESH_MARGIN_MS = 3000;
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/** RFC 6238: SHA-1, 30 second steps, 6 digits. The secret is base32. */
-export function totpCode(base32Secret: string, nowMs = Date.now()): string {
-  const clean = base32Secret.replace(/[\s=-]/gu, "").toUpperCase();
-  let bits = "";
-  for (const char of clean) {
-    const value = BASE32.indexOf(char);
-    if (value < 0) {
-      throw new Error("The authenticator secret is not base32.");
-    }
-    bits += value.toString(2).padStart(5, "0");
-  }
-  const bytes: number[] = [];
-  for (let index = 0; index + 8 <= bits.length; index += 8) {
-    bytes.push(Number.parseInt(bits.slice(index, index + 8), 2));
-  }
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(
-    BigInt(Math.floor(nowMs / 1000 / TOTP_STEP_SECONDS))
-  );
-  const digest = createHmac("sha1", Buffer.from(bytes))
-    .update(counter)
-    .digest();
-  const offset = (digest.at(-1) ?? 0) % 16;
-  const binary = digest.readUInt32BE(offset) % 2 ** 31;
-  return String(binary % 1_000_000).padStart(6, "0");
-}
-
-/** A fresh code: if the current one ends within 3 seconds, wait for the next. */
-export async function freshTotp(secret: string): Promise<string> {
-  const left =
-    TOTP_STEP_SECONDS - (Math.floor(Date.now() / 1000) % TOTP_STEP_SECONDS);
-  if (left <= 3) {
-    await sleep((left + 1) * 1000);
-  }
-  return totpCode(secret);
-}
