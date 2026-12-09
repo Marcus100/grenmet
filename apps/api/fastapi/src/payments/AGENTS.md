@@ -22,7 +22,7 @@ Stripe runs in **test mode only**. `providers/stripe.py` refuses (503) any `PAYM
 - **Connect** (NZ businesses, flag `payments-stripe-connect`, test mode): direct charge on the business's account, NZD only, platform fee capped; routes need `payments.connect.manage` / `payments.connect.fees`; fee changes are audited.
 - Payments tables are not auto-audited (the ledger is the record); only explicit entries are written. Webhook events `payment.succeeded` / `payment.refunded` carry ids and amounts only, never the refund reason.
 - Reconciliation job `reconcile_provider_refunds` (04:40 UTC) writes nothing for a payment with a refund row lacking a provider id; see the doc before touching it.
-- Return URLs: a host that is loopback, unspecified, private, link-local or a localhost name is refused outside local (`_is_local_host`); non-ASCII domains in punycode.
+- Return URLs: a host that is loopback, unspecified, private, link-local or a localhost name, or one containing `%`, is refused outside local (`_is_local_host`); non-ASCII domains in punycode.
 - `service.py` is deliberately not split on its own: the next task that changes one of the groups in the doc moves that group first, with no behaviour change. WiPay migrations refuse to downgrade while WiPay data exists.
 
 ## Tests
