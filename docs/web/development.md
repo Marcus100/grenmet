@@ -177,6 +177,9 @@ the catcher and none leaves the runner. Staging and production compose files hav
 catcher. Locally: `docker compose -f infra/docker/docker-compose.yml --profile tools up -d mailcatcher`
 (ports 1025 and 1080 there; set `MAILPIT_URL=http://127.0.0.1:1080` for the kit, or run
 `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit` for the defaults).
+`e2e-api.sh serve` also starts the API's worker (`E2E_WORKER=0` leaves it out): booking emails go
+through the outbox, which only the worker drains (every 30 seconds), so a journey that reads one
+from the catcher waits up to that long (`apps/web/bookings/e2e/booking-confirmation-email.spec.ts`).
 
 To run one journey locally, give the API its own database so the seed does not
 touch the one you develop against, then let Playwright start the app:

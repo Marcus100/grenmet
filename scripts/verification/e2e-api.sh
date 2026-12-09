@@ -91,7 +91,14 @@ case "${1:-}" in
     "${run[@]}" python -m src.bookings.seed
     ;;
   serve)
-    exec "${run[@]}" uvicorn src.main:app --host 127.0.0.1 --port "${E2E_API_PORT:-8000}"
+    # The API's worker runs beside it: booking emails go through the outbox and
+    # only the worker sends them (to the mail catcher). E2E_WORKER=0 leaves it out.
+    if [[ "${E2E_WORKER:-1}" != 0 ]]; then
+      "${run[@]}" arq src.worker.main.WorkerSettings &
+      worker_pid=$!
+      trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+    fi
+    "${run[@]}" uvicorn src.main:app --host 127.0.0.1 --port "${E2E_API_PORT:-8000}"
     ;;
   *)
     echo "usage: scripts/verification/e2e-api.sh prepare|serve" >&2
