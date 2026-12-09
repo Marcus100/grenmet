@@ -1003,6 +1003,8 @@ async def handoff_redeem(
     body: AppHandoffRedeem,
 ) -> SessionLoginResponse:
     """Exchange a handoff code for a new session in this app only."""
+    from src.dependencies import OWN_ACCOUNT_APPS
+
     _require_sso(app)
     if not secrets.compare_digest(
         body.client_secret.encode(), app.client_secret.encode()
@@ -1050,6 +1052,11 @@ async def handoff_redeem(
         app,
         mfa_verified_at=source.mfa_verified_at,
         mfa_source_session=source,
+        # The mailbox proof moves to the account app's session only (#3078), unchanged,
+        # so it still counts from the code and ends with its window.
+        email_code_verified_at=(
+            source.email_code_verified_at if app.key in OWN_ACCOUNT_APPS else None
+        ),
         signed_in_at=original_sign_in,
     )
 
