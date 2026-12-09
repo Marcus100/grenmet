@@ -51,16 +51,16 @@ echo ""
 
 # Refuse before any migration when a newer release already migrated a database this
 # image does not know (a rollback): the migrations below would fail part-way through.
-# Exits 1 with one message naming the databases (src/utils/rollback_preflight.py).
-python -m src.utils.rollback_preflight
+# Exits 1 with one message naming the databases (src/operations/rollback_preflight.py).
+python -m src.operations.rollback_preflight
 
 # A newer, compatible release has already migrated this database (a rollback, or
 # the old image restarting during a deploy): `alembic upgrade head` would fail on
 # a revision this image does not know, and recording this older lineage would be
 # wrong. Skip both; the API still starts and readiness applies the same rule
-# (src/utils/schema_release.py). Exit 1 (not ahead, or the check failed) migrates
+# (src/operations/schema_release.py). Exit 1 (not ahead, or the check failed) migrates
 # as before, so a real problem still fails at the upgrade below.
-if python -m src.utils.schema_release ahead; then
+if python -m src.operations.schema_release ahead; then
     echo "⏭️  Database schema is ahead of this release: skipping its migrations"
     echo ""
 else
@@ -76,9 +76,9 @@ else
 
     # Record this release's heads and revisions, so an older image (the previous
     # container during this deploy, or a rollback) can tell this schema is a newer
-    # release's and stay ready (src/utils/schema_release.py).
+    # release's and stay ready (src/operations/schema_release.py).
     echo "🧾 Recording the release's migration lineage..."
-    python -m src.utils.schema_release record
+    python -m src.operations.schema_release record
     echo ""
 fi
 

@@ -16,7 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import SetupAudit
 from src.audit.service import set_actor
 from src.auth import account_notices, app_service, assignments
-from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES, ordinary_role
+from src.auth.delegation import (
+    DEPARTMENT_AUTHORITY_ROLES,
+    ordinary_role,
+    valid_delegated_assignments,
+)
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.organisation_scope import (
     DEPARTMENT_NOT_FOUND,
@@ -114,11 +118,12 @@ async def _holds_live(
     department_id: str | None = None,
 ) -> bool:
     """Does the person hold this role in this scope right now? An assignment that
-    has ended (or not yet begun) does not count: a department move ends them."""
+    has ended (or not yet begun), or is delegated from a source that no longer
+    stands, does not count: a department move ends them."""
     now = utc_now()
-    return (
-        await session.scalar(
-            select(UserRoleAssignment.id)
+    rows = (
+        await session.scalars(
+            select(UserRoleAssignment)
             .join(Role, Role.id == UserRoleAssignment.role_id)
             .where(
                 UserRoleAssignment.user_id == user_id,
@@ -132,9 +137,10 @@ async def _holds_live(
                 UserRoleAssignment.effective_to.is_(None)
                 | (UserRoleAssignment.effective_to > now),
             )
-            .limit(1)
         )
-    ) is not None
+    ).all()
+    # A delegated grant whose source is gone is not access: the resolver drops it.
+    return bool(await valid_delegated_assignments(session, list(rows)))
 
 
 async def _kept_supervisor(

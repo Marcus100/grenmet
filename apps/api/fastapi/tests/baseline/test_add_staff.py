@@ -1,5 +1,6 @@
 """Add staff: one action for account, department, approval and roles (#3237)."""
 
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -690,3 +691,28 @@ async def test_a_role_whose_assignment_has_ended_is_granted_again(
     assert again.status_code == 200, again.text
     assert again.json()["roles_granted"] == [role.name]
     assert again.json()["roles_already_held"] == []
+
+
+@pytest.mark.asyncio
+async def test_a_delegated_staff_grant_with_no_source_is_replaced_by_a_direct_one(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    person = await make_user(db_async)
+    first = await async_client.post(
+        URL, json=_body(person.email), headers=_headers(superuser)
+    )
+    assert first.status_code == 200, first.text
+    (grant,) = await _staff_role_assignment(db_async, person, "staff")
+    grant.authority_assignment_id = uuid.uuid4()  # its source assignment is gone
+    db_async.add(grant)
+    await db_async.commit()
+
+    again = await async_client.post(
+        URL, json=_body(person.email), headers=_headers(superuser)
+    )
+
+    assert again.status_code == 200, again.text
+    await db_async.refresh(grant)
+    assert grant.authority_assignment_id is None

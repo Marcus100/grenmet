@@ -424,5 +424,4 @@ async def update_hr_employment(
         current_user=current_user,
         target_user_id=user_id,
         employment_update=payload.employment,
-        approval_update=payload.approval_authority,
     )

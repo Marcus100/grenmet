@@ -1005,6 +1005,16 @@ export type {
   AuthListAccountAppsStatus422,
 } from "./AuthListAccountApps.js";
 export type {
+  AuthListPasskeysOptions,
+  AuthListPasskeysResponse,
+  AuthListPasskeysResponses,
+  AuthListPasskeysStatus200,
+  AuthListPasskeysStatus401,
+  AuthListPasskeysStatus403,
+  AuthListPasskeysStatus404,
+  AuthListPasskeysStatus422,
+} from "./AuthListPasskeys.js";
+export type {
   AuthListSuperuserInvitationsOptions,
   AuthListSuperuserInvitationsResponse,
   AuthListSuperuserInvitationsResponses,
@@ -1092,6 +1102,18 @@ export type {
   AuthRefreshSessionStatus422,
 } from "./AuthRefreshSession.js";
 export type {
+  AuthRegisterOptionsOptions,
+  AuthRegisterOptionsResponse,
+  AuthRegisterOptionsResponses,
+  AuthRegisterOptionsStatus200,
+  AuthRegisterOptionsStatus400,
+  AuthRegisterOptionsStatus401,
+  AuthRegisterOptionsStatus403,
+  AuthRegisterOptionsStatus404,
+  AuthRegisterOptionsStatus422,
+  AuthRegisterOptionsStatus429,
+} from "./AuthRegisterOptions.js";
+export type {
   AuthRegisterUserBody,
   AuthRegisterUserOptions,
   AuthRegisterUserResponse,
@@ -1101,6 +1123,43 @@ export type {
   AuthRegisterUserStatus422,
   AuthRegisterUserStatus429,
 } from "./AuthRegisterUser.js";
+export type {
+  AuthRegisterVerifyBody,
+  AuthRegisterVerifyOptions,
+  AuthRegisterVerifyResponse,
+  AuthRegisterVerifyResponses,
+  AuthRegisterVerifyStatus201,
+  AuthRegisterVerifyStatus400,
+  AuthRegisterVerifyStatus401,
+  AuthRegisterVerifyStatus403,
+  AuthRegisterVerifyStatus404,
+  AuthRegisterVerifyStatus422,
+  AuthRegisterVerifyStatus429,
+} from "./AuthRegisterVerify.js";
+export type {
+  AuthRemovePasskeyOptions,
+  AuthRemovePasskeyPath,
+  AuthRemovePasskeyResponse,
+  AuthRemovePasskeyResponses,
+  AuthRemovePasskeyStatus200,
+  AuthRemovePasskeyStatus401,
+  AuthRemovePasskeyStatus403,
+  AuthRemovePasskeyStatus404,
+  AuthRemovePasskeyStatus409,
+  AuthRemovePasskeyStatus422,
+} from "./AuthRemovePasskey.js";
+export type {
+  AuthRenamePasskeyBody,
+  AuthRenamePasskeyOptions,
+  AuthRenamePasskeyPath,
+  AuthRenamePasskeyResponse,
+  AuthRenamePasskeyResponses,
+  AuthRenamePasskeyStatus200,
+  AuthRenamePasskeyStatus401,
+  AuthRenamePasskeyStatus403,
+  AuthRenamePasskeyStatus404,
+  AuthRenamePasskeyStatus422,
+} from "./AuthRenamePasskey.js";
 export type {
   AuthReplaceRecoveryCodesBody,
   AuthReplaceRecoveryCodesOptions,
@@ -1208,6 +1267,26 @@ export type {
   AuthSendEmailChangeCodeStatus422,
   AuthSendEmailChangeCodeStatus429,
 } from "./AuthSendEmailChangeCode.js";
+export type {
+  AuthSignInOptionsOptions,
+  AuthSignInOptionsResponse,
+  AuthSignInOptionsResponses,
+  AuthSignInOptionsStatus200,
+  AuthSignInOptionsStatus404,
+  AuthSignInOptionsStatus422,
+  AuthSignInOptionsStatus429,
+} from "./AuthSignInOptions.js";
+export type {
+  AuthSignInVerifyBody,
+  AuthSignInVerifyOptions,
+  AuthSignInVerifyResponse,
+  AuthSignInVerifyResponses,
+  AuthSignInVerifyStatus200,
+  AuthSignInVerifyStatus400,
+  AuthSignInVerifyStatus404,
+  AuthSignInVerifyStatus422,
+  AuthSignInVerifyStatus429,
+} from "./AuthSignInVerify.js";
 export type {
   AuthStepUpSessionBody,
   AuthStepUpSessionOptions,
@@ -10273,6 +10352,12 @@ export type { ParkingPermitIssue } from "./ParkingPermitIssue.js";
 export type { ParkingPermitListPublic } from "./ParkingPermitListPublic.js";
 export type { ParkingPermitPublic } from "./ParkingPermitPublic.js";
 export type { ParkingPermitSubmit } from "./ParkingPermitSubmit.js";
+export type { PasskeyOptionsPublic } from "./PasskeyOptionsPublic.js";
+export type { PasskeyPublic } from "./PasskeyPublic.js";
+export type { PasskeyRegistered } from "./PasskeyRegistered.js";
+export type { PasskeyRegisterVerify } from "./PasskeyRegisterVerify.js";
+export type { PasskeyRename } from "./PasskeyRename.js";
+export type { PasskeySignInVerify } from "./PasskeySignInVerify.js";
 export type { PassportStopPublic } from "./PassportStopPublic.js";
 export type { PassportTrailPublic } from "./PassportTrailPublic.js";
 export type { PasswordResetSignIn } from "./PasswordResetSignIn.js";

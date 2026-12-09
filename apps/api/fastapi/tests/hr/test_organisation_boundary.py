@@ -470,7 +470,6 @@ async def test_cross_org_employment_and_supervisor_are_rejected(db_async: AsyncS
             current_user=actor,
             target_user_id=employee.id,
             employment_update=EmploymentUpdate(supervisor_id=outsider.id),
-            approval_update=None,
         )
     employment.organisation_id = "gaa"
     with pytest.raises(IntegrityError):

@@ -13,6 +13,7 @@ agent instructions. Nothing here relaxes a root rule.
 - Several agents often run at once: give each its own git worktree and branch
   (Claude: `claude --worktree <topic>`, which creates `.claude/worktrees/<topic>`
   from the current `dev` HEAD; Codex: its worktree mode).
+- After `land.mjs <n> --merge` reports MERGED, the PR's worktree and local branch are removed automatically when safe (clean, no stash, no `.env` or credential files, no open PR, no process in it); `node scripts/agents/worktree-clean.mjs --merged [--apply]` sweeps older ones (skill `worktree-cleanup`).
 - A new worktree needs `pnpm install --frozen-lockfile`; API work also needs
   `uv sync --frozen --package fast-back --package gms-ingest`, and web
   type-checks need `pnpm turbo run build --filter=@barrelsgd/api-client`.
@@ -83,7 +84,10 @@ agent instructions. Nothing here relaxes a root rule.
 - Finish the task on its branch and integrate current `origin/dev`; run
   `pnpm fix:changed`, `pnpm type-check`, affected tests, staged guardrails and
   the blast-radius review. Then push the task branch and open a PR into `dev`
-  (`gh pr create --base dev`) with the `/commit` step 7 recap as its body. The
+  (`node scripts/agents/pr-open.mjs --title <t> --body-file <recap>`, never a
+  bare `gh pr create`: it sets the computed `risk:*` label, `Author:` and the
+  footer, and refuses an empty test plan; `--update <num>` re-labels after dev
+  moves) with the `/commit` step 7 recap as its body. The
   agent merges its own PR into `dev` once CI is green on the PR head and a
   fresh-context review has no open blocking finding
   (`gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`); agents never push
@@ -157,8 +161,10 @@ Every PR, in this order:
    clean `security-reviewer` pass, named in the PR body. A cross-family
    review is advisory since 3 Dec 2026 and never gates the merge (below).
 3. Run `node scripts/agents/review-gate.mjs <num>` ([Review layers](#review-layers))
-   and continue only on exit 0, with one exception: its `risk:high`
-   cross-family failure is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner). Merge, pinned to the reviewed head:
+   and continue only on exit 0. The script is the only rule: it reads the
+   cross-family review as advisory and CodeRabbit as set in
+   `review-gate.json` (required), and no prose overrides it.
+   Merge, pinned to the reviewed head:
    `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`. In a cloud session
    `gh pr` is blocked, so use the REST form, which the hook checks the same way:
    `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`.
@@ -281,9 +287,8 @@ answers to any findings already posted.
 its findings are read, but it never blocks a merge and no merge waits for it.
 The hook no longer asks for a `Codex review:` line. The security-reviewer pass
 (the `Security review:` line) stays required for `risk:high` and for agent-rules
-PRs. `scripts/agents/review-gate.mjs` still reports a missing cross-family
-record as a failure; until the script is updated that failure is
-informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge. The text below is the 28 Nov rule, kept for the reasoning.
+PRs. `scripts/agents/review-gate.mjs` reports the cross-family review
+record as advisory, so it never fails the gate. The text below is the 28 Nov rule, kept for the reasoning.
 
 Owner decision, 28 Nov 2026. Two reviewers from the same model family share
 most of their blind spots, and the author's family shares them too. On 28 Nov a
