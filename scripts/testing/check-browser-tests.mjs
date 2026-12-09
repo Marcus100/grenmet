@@ -13,11 +13,18 @@
 //
 // Existing hits are listed in browser-test-baseline.json and may only shrink:
 // a new hit fails, and so does a hit that was fixed but is still listed (run
-// with --update to lower the baseline). Rules and reasons: docs/testing.md,
+// with --update to lower the baseline). The baseline is also compared with the
+// one on the merge-base with origin/dev: no count or entry may rise there, so
+// `--update` cannot be used to add hits. Rules and reasons: docs/testing.md,
 // "Writing browser tests".
+//
+// Limit: it reads code, not values. A selector held in a variable
+// (`const card = ".card"; page.locator(card)`) or built elsewhere is not seen;
+// review catches that.
 //
 //   node scripts/testing/check-browser-tests.mjs            check
 //   node scripts/testing/check-browser-tests.mjs --update   rewrite the baseline
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,8 +40,8 @@ const SKIPPED_DIRS = new Set([
   "blob-report",
   ".next",
 ]);
-const SOURCE = /\.(?:ts|tsx|mts)$/u;
-const SPEC = /\.spec\.(?:ts|tsx|mts)$/u;
+const SOURCE = /\.(?:ts|tsx|mts|js|jsx|mjs|cjs)$/u;
+const SPEC = /\.spec\.(?:ts|tsx|mts|js|jsx|mjs|cjs)$/u;
 const JOURNEY_TAG = /@journey-[a-z0-9]+(?:-[a-z0-9]+)*/u;
 
 export const RULES = {
@@ -43,7 +50,7 @@ export const RULES = {
     hint: "wait for a state with an expect assertion or expect.poll, not for time",
   },
   only: {
-    pattern: /\.only\s*\(/gu,
+    pattern: /\.\s*only\s*\(|\[\s*["'`]only["'`]\s*\]/gu,
     hint: "remove .only: it skips every other test in the run",
   },
   "css-locator": {
@@ -219,6 +226,41 @@ export function readBaseline(file = BASELINE_FILE) {
   return JSON.parse(readFileSync(file, "utf8")).files ?? {};
 }
 
+/** Entries of `current` whose count is above the same entry in `base`. */
+export function raised(current, base) {
+  const rises = [];
+  for (const [file, rules] of Object.entries(current)) {
+    for (const [rule, count] of Object.entries(rules)) {
+      const before = base[file]?.[rule] ?? 0;
+      if (count > before) rises.push({ file, rule, count, before });
+    }
+  }
+  return rises;
+}
+
+/**
+ * The baseline on the merge-base of HEAD and `ref`, or null when there is none
+ * (the file is new on this branch: it is the initial baseline) or the ref
+ * cannot be resolved (a shallow checkout; `unresolved` is then set).
+ */
+export function baseBaseline(ref = "origin/dev", cwd = REPO) {
+  const run = (...args) =>
+    execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
+  let mergeBase;
+  try {
+    mergeBase = run("merge-base", "HEAD", ref);
+  } catch {
+    return { baseline: null, unresolved: true };
+  }
+  try {
+    const path = relative(REPO, BASELINE_FILE).split("\\").join("/");
+    const text = run("show", `${mergeBase}:${path}`);
+    return { baseline: JSON.parse(text).files ?? {}, unresolved: false };
+  } catch {
+    return { baseline: null, unresolved: false };
+  }
+}
+
 export function formatBaseline(found) {
   const counts = countHits(found);
   const files = {};
@@ -228,8 +270,13 @@ export function formatBaseline(found) {
   return `${JSON.stringify({ files }, null, 2)}\n`;
 }
 
-function report({ newHits, stale }) {
+function report({ newHits, stale, rises = [] }) {
   const lines = [];
+  for (const { file, rule, count, before } of rises) {
+    lines.push(
+      `${file}  ${rule}: baseline rose from ${before} to ${count} compared with the merge-base; the baseline may only shrink, so fix the hit instead`
+    );
+  }
   for (const { file, rule, count, allowed, lines: at } of newHits) {
     lines.push(
       `${file}:${at.join(",")}  ${rule} (${count}, baseline allows ${allowed}): ${RULES[rule].hint}`
@@ -250,7 +297,15 @@ function main(argv) {
     console.log(`Wrote ${relative(REPO, BASELINE_FILE)}.`);
     return 0;
   }
-  const problems = compare(found, readBaseline());
+  const baseline = readBaseline();
+  const problems = compare(found, baseline);
+  const base = baseBaseline();
+  if (base.unresolved) {
+    console.warn(
+      "Browser test rules: origin/dev not found, so the baseline could not be compared with the merge-base."
+    );
+  }
+  problems.rises = base.baseline ? raised(baseline, base.baseline) : [];
   const lines = report(problems);
   if (lines.length > 0) {
     console.error(`Browser test rules (docs/testing.md):\n${lines.join("\n")}`);

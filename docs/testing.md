@@ -109,7 +109,7 @@ which `pnpm test:guardrails` runs.
 
 Existing violations are listed in `scripts/testing/browser-test-baseline.json`. The
 list may only shrink: a new hit fails, and so does a fixed hit still listed (run
-`node scripts/testing/check-browser-tests.mjs --update` after fixing one).
+`node scripts/testing/check-browser-tests.mjs --update` after fixing one). The guard also compares the list with the one on the merge-base with `origin/dev`: a count or entry that rose fails, so `--update` cannot be used to add hits. It reads code, not values: a selector held in a variable (`const card = ".card"; page.locator(card)`) is not seen, so reviewers still look for it. Every app's Playwright config sets `forbidOnly: Boolean(process.env.CI)`, so a stray `.only` also fails the CI run.
 
 ## Coverage floors
 
