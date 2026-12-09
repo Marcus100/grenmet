@@ -76713,6 +76713,593 @@
         }
       }
     },
+    "/api/v1/auth/passkeys/sign-in/options": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Start a passkey sign-in",
+        "description": "Intentionally public: no account is known before the assertion verifies. Returns the options for navigator.credentials.get (discoverable credentials, user verification required) and a ceremony token the auth site keeps in a __Host- cookie (Secure, HttpOnly, SameSite=Lax) for five minutes. The challenge is single use.",
+        "operationId": "authSignInOptions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptionsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authsigninoptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkeys/sign-in/verify": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Sign in with a passkey",
+        "description": "Intentionally public: the signed assertion is the proof. Opens the same account session as an emailed-code sign-in. A wrong origin, wrong relying party, replayed or expired challenge, another browser's token, missing user verification, a passkey that is unknown, disabled or outside the pilot, and a sign count going backwards all give the same 400. An account with two-step verification on whose passkey does not stand in for it also sends totp_code.",
+        "operationId": "authSignInVerify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeySignInVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionLoginResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The passkey could not be used (one answer for every reason)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authsigninverify"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkeys/register/options": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Start adding a passkey",
+        "description": "Returns the options for navigator.credentials.create (discoverable credential and user verification required, attestation none, existing passkeys excluded) and a ceremony token bound to this session. Needs a sign-in from the last 10 minutes (403 recent_sign_in_required). Where two-step is required and the account has a second factor, the session must have passed it (403 two_step_session_required). The first passkey of a privileged account needs a session opened by an emailed code (403 mailbox_proof_required).",
+        "operationId": "authRegisterOptions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptionsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The passkey could not be used (one answer for every reason)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fresh proof required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authregisteroptions"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/register/verify": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Finish adding a passkey",
+        "description": "Checks the challenge, origin, relying party, user verification and attestation, then stores the passkey, audits it and emails one notice to the account holder. The first passkey of a privileged account that is not a superuser also returns eight recovery codes, once, and ends the account's other sessions.",
+        "operationId": "authRegisterVerify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRegisterVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyRegistered"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The passkey could not be used (one answer for every reason)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fresh proof required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authregisterverify"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys": {
+      "get": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "List your passkeys",
+        "description": "Your own passkeys only; no key material is returned.",
+        "operationId": "authListPasskeys",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PasskeyPublic"
+                  },
+                  "type": "array",
+                  "title": "Response Authlistpasskeys"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/{passkey_id}": {
+      "patch": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Rename a passkey",
+        "description": "Needs only the session. Someone else's passkey is 404.",
+        "operationId": "authRenamePasskey",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "passkey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Passkey Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRename"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Remove a passkey",
+        "description": "Needs a sign-in from the last 10 minutes (403 recent_sign_in_required), and where two-step is required a session that passed it. Takes back the two-step and step-up stamps the passkey gave to sessions, audits, and emails one notice. A privileged account cannot remove its last second factor (409). Someone else's passkey is 404.",
+        "operationId": "authRemovePasskey",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "passkey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Passkey Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Fresh proof required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Last second factor of a privileged account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/apps/{app}": {
       "get": {
         "tags": [
@@ -134072,6 +134659,202 @@
         },
         "type": "object",
         "title": "ParkingPermitSubmit"
+      },
+      "PasskeyOptionsPublic": {
+        "properties": {
+          "options": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Options"
+          },
+          "ceremony_token": {
+            "type": "string",
+            "title": "Ceremony Token"
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "title": "Expires In Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "options",
+          "ceremony_token",
+          "expires_in_seconds"
+        ],
+        "title": "PasskeyOptionsPublic",
+        "description": "The options for ``navigator.credentials.create`` or ``get`` and the ceremony token.\n\nThe auth site keeps ``ceremony_token`` in a ``__Host-`` cookie (Secure, HttpOnly,\nSameSite=Lax) for ``expires_in_seconds`` and sends it back with the browser's answer.\nA different browser has no such cookie, so its answer is refused."
+      },
+      "PasskeyPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "nickname": {
+            "type": "string",
+            "title": "Nickname"
+          },
+          "authenticator_name": {
+            "type": "string",
+            "title": "Authenticator Name"
+          },
+          "transports": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Transports"
+          },
+          "backup_eligible": {
+            "type": "boolean",
+            "title": "Backup Eligible"
+          },
+          "backup_state": {
+            "type": "boolean",
+            "title": "Backup State"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Used At"
+          },
+          "disabled": {
+            "type": "boolean",
+            "title": "Disabled",
+            "description": "True after a refused copy: the passkey cannot sign in; remove it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nickname",
+          "authenticator_name",
+          "transports",
+          "backup_eligible",
+          "backup_state",
+          "created_at",
+          "last_used_at",
+          "disabled"
+        ],
+        "title": "PasskeyPublic"
+      },
+      "PasskeyRegisterVerify": {
+        "properties": {
+          "ceremony_token": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 32,
+            "title": "Ceremony Token"
+          },
+          "credential": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Credential",
+            "description": "The credential the browser returned from credentials.create()."
+          },
+          "nickname": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nickname"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ceremony_token",
+          "credential"
+        ],
+        "title": "PasskeyRegisterVerify"
+      },
+      "PasskeyRegistered": {
+        "properties": {
+          "passkey": {
+            "$ref": "#/components/schemas/PasskeyPublic"
+          },
+          "recovery_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Codes",
+            "description": "Eight recovery codes, shown once, with the first passkey of a privileged account that is not a superuser. Only hashes are stored."
+          }
+        },
+        "type": "object",
+        "required": [
+          "passkey"
+        ],
+        "title": "PasskeyRegistered"
+      },
+      "PasskeyRename": {
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nickname"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nickname"
+        ],
+        "title": "PasskeyRename"
+      },
+      "PasskeySignInVerify": {
+        "properties": {
+          "ceremony_token": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 32,
+            "title": "Ceremony Token"
+          },
+          "credential": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Credential",
+            "description": "The credential the browser returned from credentials.get()."
+          },
+          "totp_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totp Code",
+            "description": "An authenticator or recovery code, for an account with two-step verification on whose passkey does not stand in for it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ceremony_token",
+          "credential"
+        ],
+        "title": "PasskeySignInVerify"
       },
       "PassportStopPublic": {
         "properties": {

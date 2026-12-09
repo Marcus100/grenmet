@@ -42,6 +42,8 @@ allowBuilds:
   core-js: false
   sharp: false
   unrs-resolver: false
+  # workerd runs Workers locally (wrangler dev, preview:cf); its postinstall links the binary.
+  workerd: true
 allowedDeprecatedVersions:
   "@esbuild-kit/core-utils": "3.3.2"
   "@esbuild-kit/esm-loader": "2.6.5"
@@ -184,6 +186,11 @@ catalog:
   # Error tracking
   "@sentry/nextjs": ^11.17.0
 
+  # Next.js on Cloudflare Workers (ADR-0073 phase 2, #2652). Owner approved
+  # 9 Dec 2026. Exact versions, each at least two weeks old when added.
+  "@opennextjs/cloudflare": "1.20.18"
+  wrangler: "4.168.0"
+
   # Passkeys (ADR-0082): browser side of WebAuthn
   "@simplewebauthn/browser": ^14.0.0
 
@@ -220,6 +227,10 @@ overrides:
   # ws < 8.23.0 is affected (Dependabot #284). socket.io-adapter pins 8.21.3
   # exactly. Remove once it depends on ws >= 8.23.0.
   "socket.io-adapter@2.5.8>ws": "8.23.1"
+  # ws < 8.23.0 is affected (GHSA-37g9-w4hg-h9qr). miniflare, pulled in by
+  # wrangler for the Events Workers deploy, pins 8.21.0 exactly. Remove once
+  # it depends on ws >= 8.23.0.
+  "miniflare@5.20261123.1-beta>ws": "8.23.1"
   # glob <= 14.0.5 is affected (Dependabot #278, #279, #287); 14.0.6 is the
   # first fixed release. workbox-build pins 11.1.0 exactly and only uses the
   # `glob` function. Remove once it moves on.

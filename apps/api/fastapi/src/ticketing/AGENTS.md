@@ -330,3 +330,7 @@ scanner origin is set in the deployment environment, not in this domain.
 - The database schema stays `printix` (tables move in slice 6). Audit labels `printix_*` are kept on writes; the audit registry reads both names.
 - `legacy_routes.add_retired_aliases` adds hidden `/printix/*` copies of every route (`include_in_schema=False`, `Deprecation: true`, `Sunset`, `Link` to the successor). Same endpoints, dependencies and limits. Sunset rule: removed in slice 7 after two releases on the new schema and 14 days with no `/printix` traffic. Tests: `tests/ticketing/test_legacy_aliases.py`.
 - Data migrations: `2026-12-06_ticketing_schema.py` (E1, additive) and `2026-12-06_ticketing_keys_data.py` (D1, reversible data change; revokes `printix` sessions once, which the downgrade does not undo). Tests: `tests/ticketing/test_ticketing_keys_migration.py`.
+
+## Browser journey seed
+
+`e2e_seed.py` (local only) seeds the gate scanner journey's event, ticket and fixed placeholder pairing; `e2e-api.sh prepare` runs it. Journey: `apps/pwa/printix/e2e` (#3073). Test: `tests/ticketing/test_e2e_seed.py`.

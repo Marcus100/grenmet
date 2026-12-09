@@ -132,6 +132,9 @@ MAP_TYPE_EXEMPTIONS = {
     "src.rewards.schemas_gamification.RewardsAchievementCreate.parameters": "rule-type-specific parameters (n, days, trail_id) validated by the rewards service",
     "src.rewards.schemas_gamification.RewardsAchievementDefinitionPublic.parameters": "rule-type-specific parameters (n, days, trail_id) validated by the rewards service",
     "src.storage.schemas.UploadTicket.headers": "presigned PUT headers are dictated by the object store signature",
+    "src.auth.passkeys.schemas.PasskeyOptionsPublic.options": "WebAuthn options JSON for navigator.credentials, produced by py_webauthn",
+    "src.auth.passkeys.schemas.PasskeyRegisterVerify.credential": "WebAuthn registration credential JSON from the browser, verified by py_webauthn",
+    "src.auth.passkeys.schemas.PasskeySignInVerify.credential": "WebAuthn assertion credential JSON from the browser, verified by py_webauthn",
     "src.wxwatch.nhc_schemas.NhcPrefill.values": "proposed legacy scalar product values; structured facts are typed separately",
 }
 
