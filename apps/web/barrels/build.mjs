@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { argv } from "node:process";
+import { apiOriginFor, cspForApi } from "./api-origin.mjs";
 import {
   assertStoreCatalogue,
   launcherTiles,
@@ -200,6 +201,12 @@ writeFileSync(
   new URL("turnstile-config.mjs", output),
   `export const TURNSTILE_SITE_KEY = ${JSON.stringify(siteKey)};\n`
 );
+// The API origin, production only for the production branch (#2183).
+const apiOrigin = apiOriginFor(process.env);
+writeFileSync(
+  new URL("api-config.mjs", output),
+  `export const API_ORIGIN = ${JSON.stringify(apiOrigin)};\n`
+);
 // Brand assets (#2475): the Bands mark and lockup, the icons and the
 // self-hosted Manrope file. The CSP allows fonts and images from 'self' only.
 const BRAND_ASSETS = [
@@ -275,7 +282,12 @@ const headerRules = headers.map((rule) => {
   }
   const path = "/*";
   const lines = rule.headers.map(
-    (header) => `  ${header.key}: ${header.value}`
+    (header) =>
+      `  ${header.key}: ${
+        header.key === "Content-Security-Policy"
+          ? cspForApi(header.value, apiOrigin)
+          : header.value
+      }`
   );
   return [path, ...lines, ""].join("\n");
 });

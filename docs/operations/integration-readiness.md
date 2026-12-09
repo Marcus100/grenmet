@@ -38,8 +38,8 @@ deployments were October 3; the release integration changes await promotion.
 | --- | --- | --- | --- |
 | Core database/API/CMS secrets and infrastructure variables | Present | Present | Deployed migrations, authenticated workflows |
 | Events (`events` schema in the main database) release wiring | Prepared | Prepared | Deploy; listings, organiser edits, saves and RSVPs |
-| Google OAuth | Credentials present | Missing | Correct callbacks and real sign-in |
-| Application Spaces storage | Credentials present | Missing | Upload, retrieve, private access denial |
+| Google OAuth | Credentials present | Secret names present (8 Dec 2026) | Correct callbacks and real sign-in; a live sign-in is not verified |
+| Application Spaces storage | Credentials present | Secret names present (8 Dec 2026) | Upload, retrieve, private access denial; not verified live |
 | Resend sending | Key present | Key present | Sender DNS and actual delivery |
 | Protected React Email rendering | Separate secret created | Separate secret created | Deploy; authenticated template rendering |
 | Resend webhook signing | Missing | Missing | Provider endpoint and signed callback |
@@ -68,8 +68,8 @@ The staff callback wired by the core Compose deployment is
 configuration separately before offering Google login there; its current release
 uses email-code sign-in.
 
-Save `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` under the GitHub **production**
-environment. Keep credentials out of chat and committed files. After deployment,
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are saved under the GitHub **production**
+environment (names checked 8 Dec 2026). Keep credentials out of chat and committed files. After deployment,
 verify a real login, session exchange and logout; check the consent-screen audience
 and publishing status in Google Cloud.
 
