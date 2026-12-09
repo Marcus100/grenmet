@@ -11,6 +11,7 @@ import type {
 } from "../models/AviationmetCreateWarning.js";
 
 /**
+ * @description Creates a draft. Aerodrome, phenomenon, thresholds and validity are validated; remarks and runway use the AFTN character set only.
  * @summary Draft a warning
  * {@link /api/v1/aviationmet/org/warnings}
  */

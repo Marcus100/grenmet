@@ -128,14 +128,6 @@
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
     },
-    "aviationmet.read": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "API key: read Barrels Aviation Met data"
-    },
     "aviationmet.warnings.check": {
       "binding": "organisation",
       "entitlement": "aviationmet",
@@ -167,14 +159,6 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Aviation met: draft and edit warnings"
-    },
-    "aviationmet.write": {
-      "binding": "organisation",
-      "entitlement": "aviationmet",
-      "risk": "standard",
-      "grant_only": false,
-      "audit_reads": false,
-      "description": "API key: change Barrels Aviation Met data"
     },
     "billing.invoice.read": {
       "binding": "global",

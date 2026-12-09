@@ -57,7 +57,11 @@ export type AviationmetCancelWarningStatus409 = ApiError;
  */
 export type AviationmetCancelWarningStatus422 = ValidationErrorResponse;
 
-export type AviationmetCancelWarningBody = (WarningCancel | null) | undefined;
+/**
+ * @default {}
+ * @type object | undefined
+ */
+export type AviationmetCancelWarningBody = WarningCancel | undefined;
 
 export type AviationmetCancelWarningOptions = {
   body?: AviationmetCancelWarningBody;

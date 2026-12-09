@@ -14,19 +14,6 @@ DOMAIN = Domain(
     model_modules=("src.aviationmet.models",),
     registrations=("src.aviationmet.audit",),
     permissions=(
-        # API key scopes (ADR-0029) every product has; no route takes an API key yet.
-        PermissionDef(
-            "aviationmet.read",
-            "API key: read Barrels Aviation Met data",
-            binding="organisation",
-            entitlement=_ENTITLEMENT,
-        ),
-        PermissionDef(
-            "aviationmet.write",
-            "API key: change Barrels Aviation Met data",
-            binding="organisation",
-            entitlement=_ENTITLEMENT,
-        ),
         PermissionDef(
             "aviationmet.warnings.read",
             "Aviation met: read aerodrome and wind-shear warnings and their transmission log",

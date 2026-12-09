@@ -57,9 +57,9 @@ export const aviationmetCancelWarningErrorSchema = z.union([
   aviationmetCancelWarningStatus422Schema,
 ]);
 
-export const aviationmetCancelWarningBodySchema = z
-  .union([warningCancelSchema, z.null()])
-  .optional();
+export const aviationmetCancelWarningBodySchema = warningCancelSchema
+  .optional()
+  .default({});
 
 export const aviationmetCancelWarningPathSchema = z.object({
   warning_id: z.string(),

@@ -77,10 +77,10 @@ async def test_one_head_and_the_migration_reverses_and_reapplies(db_async) -> No
             assert not _indexes(connection)
             _run(connection, migration.upgrade)
             assert "credential_id" in _columns(connection, "passkey_credential")
-            assert SESSION_COLUMNS <= _columns(connection, "session")
+            assert _columns(connection, "session") >= SESSION_COLUMNS
             assert _indexes(connection) == INDEXES
         finally:
-            if not SESSION_COLUMNS <= _columns(connection, "session"):
+            if not _columns(connection, "session") >= SESSION_COLUMNS:
                 _run(connection, migration.upgrade)
 
 

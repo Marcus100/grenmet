@@ -48,6 +48,7 @@ Issuer = Annotated[
     OrgContext, Depends(require_org_permission("aviationmet.warnings.issue"))
 ]
 
+NO_REASON = WarningCancel()
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 
@@ -124,6 +125,10 @@ async def list_warnings(
     response_model=WarningDetail,
     status_code=status.HTTP_201_CREATED,
     summary="Draft a warning",
+    description=(
+        "Creates a draft. Aerodrome, phenomenon, thresholds and validity are "
+        "validated; remarks and runway use the AFTN character set only."
+    ),
     operation_id="aviationmetCreateWarning",
     responses=READ_ERRORS,
 )
@@ -144,6 +149,7 @@ async def create_warning(
     "/org/warnings/{warning_id}",
     response_model=WarningDetail,
     summary="Read a warning",
+    description="The warning with its rendered text and transmission log.",
     operation_id="aviationmetGetWarning",
     responses=READ_ERRORS,
 )
@@ -229,14 +235,14 @@ async def cancel_warning(
     session: SessionDep,
     org: Issuer,
     warning_id: str,
-    payload: WarningCancel | None = None,
+    payload: WarningCancel = NO_REASON,
 ) -> Any:
     warning = await service.cancel_warning(
         session,
         organisation_id=org.organisation_id,
         warning_id=warning_id,
         actor=org.user,
-        reason=payload.reason if payload else None,
+        reason=payload.reason,
     )
     await session.commit()
     return await _detailed(session, warning)

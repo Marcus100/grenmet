@@ -66,6 +66,7 @@ export function aviationmetGetWarningQueryOptions(
 }
 
 /**
+ * @description The warning with its rendered text and transmission log.
  * @summary Read a warning
  * {@link /api/v1/aviationmet/org/warnings/:warning_id}
  */

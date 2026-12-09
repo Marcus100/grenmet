@@ -20,7 +20,7 @@ import asyncio
 import json
 import sys
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,7 +63,7 @@ async def seed_scan_journey(session: AsyncSession) -> dict[str, str]:
         event = TicketingEvent(
             id=uuid.uuid4(),
             name=EVENT_NAME,
-            event_date=date.today() + _CLOSES_IN,
+            event_date=utc_now().date() + _CLOSES_IN,
             closes_at=closes_at,
             status=constants.TicketingEventStatus.OPEN.value,
             created_at=now,

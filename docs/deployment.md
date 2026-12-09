@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-05 (Shop Keeper and Salesbus: Cloudflare Pages settings and launch steps; not live yet)
+**Last updated:** 2026-12-09 (Shop Keeper and Salesbus live on Cloudflare Pages, staging and production)
 
 > Current releases use `docker-compose.deploy.yml` and the canonical domain table
 > at the end of this guide. The per-environment `docker-compose.prod.yml` and
@@ -641,15 +641,15 @@ Printix scanner (`printix-scanner` and `printix-scanner-staging`).
 Nothing in the repository deploys them: there is no workflow and no compose service. A
 project builds only once the owner has created it (issue #2697).
 
-**Not live (checked 5 Dec 2026):** all four hosts answer 302 to `https://barrels.gd/` from
-the edge rule for [unbuilt hosts](#unbuilt-and-unknown-hosts).
+**Live (checked 9 Dec 2026):** the four projects exist with the settings below, and each host
+answers 200 with its app and a `connect-src` naming its own API.
 
 | Pages project | Production branch | Build output directory | `NEXT_PUBLIC_API_URL` | Custom domain | Status |
 | --- | --- | --- | --- | --- | --- |
-| `barrels-shopkeeper-staging` | `staging` | `apps/pwa/shopkeeper/out` | `https://api.staging.barrels.gd` | https://shopkeeper.staging.barrels.gd | Not live: 302 to barrels.gd |
-| `barrels-shopkeeper` | `main` | `apps/pwa/shopkeeper/out` | `https://api.barrels.gd` | https://shopkeeper.barrels.gd | Not live: 302 to barrels.gd |
-| `barrels-salesbus-staging` | `staging` | `apps/pwa/salesbus/out` | `https://api.staging.barrels.gd` | https://salesbus.staging.barrels.gd | Not live: 302 to barrels.gd |
-| `barrels-salesbus` | `main` | `apps/pwa/salesbus/out` | `https://api.barrels.gd` | https://salesbus.barrels.gd | Not live: 302 to barrels.gd |
+| `barrels-shopkeeper-staging` | `staging` | `apps/pwa/shopkeeper/out` | `https://api.staging.barrels.gd` | https://shopkeeper.staging.barrels.gd | Live, 200 (9 Dec 2026) |
+| `barrels-shopkeeper` | `main` | `apps/pwa/shopkeeper/out` | `https://api.barrels.gd` | https://shopkeeper.barrels.gd | Live, 200 (9 Dec 2026) |
+| `barrels-salesbus-staging` | `staging` | `apps/pwa/salesbus/out` | `https://api.staging.barrels.gd` | https://salesbus.staging.barrels.gd | Live, 200 (9 Dec 2026) |
+| `barrels-salesbus` | `main` | `apps/pwa/salesbus/out` | `https://api.barrels.gd` | https://salesbus.barrels.gd | Live, 200 (9 Dec 2026) |
 
 When a host goes live, write `Live` at the start of its Status cell and set that
 environment's `deployment` to `unverified` in `packages/ui/src/lib/service-catalogue.json`
@@ -664,10 +664,10 @@ Settings the four projects share (`<app>` is `shopkeeper` or `salesbus`):
 | Framework preset | None |
 | Root directory | repository root (leave empty) |
 | Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/pwa-<app>...' && pnpm --filter '@barrelsgd/pwa-<app>^...' run --if-present build && pnpm --filter @barrelsgd/pwa-<app> build` |
-| Variables | `NODE_VERSION` = `24` and `NEXT_PUBLIC_API_URL` from the table above, in the project's Production environment. Nothing else and no secret: the app id is fixed in the code, and sign-in is the API's emailed code, so there is no auth origin to set |
+| Variables | `NODE_VERSION` = `24`, `SKIP_DEPENDENCY_INSTALL` = `1` (the build command installs only this app's dependencies) and `NEXT_PUBLIC_API_URL` from the table above, in the project's Production environment. Nothing else and no secret: the app id is fixed in the code, and sign-in is the API's emailed code, so there is no auth origin to set |
 | pnpm | Read from `packageManager` in the root `package.json` (pnpm 12.18.0), as for the docs and Elections projects, which set no pnpm variable. If a build log shows another version, add `PNPM_VERSION` = `12.18.0` |
 | Preview deployments | None, so pull requests and other branches never build |
-| Production branch check | In each production project (`barrels-shopkeeper`, `barrels-salesbus`), confirm in Settings > Builds that the production branch is `main` and that preview deployments are off for every branch, before the host goes live. The build step also refuses any branch but `main` and `staging` (`pwa-kit-pages-headers`), so a preview build fails instead of deploying |
+| Production branch check | In each production project (`barrels-shopkeeper`, `barrels-salesbus`), the production branch is `main` and preview deployments are off for every branch (checked through the Pages API, 9 Dec 2026); keep it that way. The build step also refuses any branch but `main` and `staging` (`pwa-kit-pages-headers`), so a preview build fails instead of deploying |
 | Build watch paths | `apps/pwa/<app>/**`, `packages/pwa-kit/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
 
 How a build gets its environment:
@@ -894,8 +894,8 @@ the end of this section after a host change.
 | Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
 | Status page | — | https://status.barrels.gd (live 8 Dec 2026) | none (staging is throwaway) | Barrels | Better Stack hosted (DNS-only CNAME; [status page runbook](operations/status-page.md)) | Better Stack's page; staging fails until it leaves the Redirect Rule allowlist (#3054) |
 | Reserved mail name, no app | — | https://mail.barrels.gd (reserved) | https://mail.staging.barrels.gd (reserved) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
-| Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd (not live) | https://shopkeeper.staging.barrels.gd (not live) | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`), ready, projects not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 302 to barrels.gd (Cloudflare rule) on production and staging, re-checked 5 Dec 2026 |
-| Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd (not live) | https://salesbus.staging.barrels.gd (not live) | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`), ready, projects not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 302 to barrels.gd (Cloudflare rule) on production and staging, re-checked 5 Dec 2026 |
+| Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
+| Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd | https://salesbus.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Janitor PWA (`apps/pwa/janitor`, ADR-0079), not built | 3061 | https://janitor.barrels.gd (planned) | https://janitor.staging.barrels.gd (planned) | Barrels | Planned (a PWA) | 302 to barrels.gd (Cloudflare rule) on production and staging |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
 | Any other `*.barrels.gd` or `*.staging.barrels.gd` name, including the retired ones | — | None | None | — | Cloudflare Redirect Rule in the `barrels.gd` zone, ahead of the DigitalOcean wildcard | 302 to barrels.gd (Cloudflare rule); only `/.well-known/` paths reach the origin |
@@ -968,25 +968,18 @@ Like the `www` rule above, it is not in the repository; this is its record.
 - **Matches:** `ends_with(http.host, ".barrels.gd")` (the apex `barrels.gd`
   does not match), except paths under `/.well-known/`, which still reach the
   origin so certificate challenges keep working, and except the allowlist.
-- **Allowlist, 44 hosts.** Production (24): `www`, `auth`, `account`, `admin`,
+- **Allowlist, 48 hosts (9 Dec 2026).** Production (26): `www`, `auth`, `account`, `admin`,
   `api`, `bookings`, `events`, `signal`, `elections`, `commit`, `scan`, `gms`,
   `weather`, `cap`, `gmsdash`, `cms`, `docs`, `mbia`, `babydoll`, `adminer`,
-  `shop`, `bus`, `status`, `mail`. Staging (20, each `<name>.staging.barrels.gd`):
+  `shop`, `bus`, `status`, `mail`, `shopkeeper`, `salesbus`. Staging (22, each `<name>.staging.barrels.gd`):
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
-  `shop`, `bus`, `status`, `mail`. `admin.barrels.gd` is listed and stays
+  `shop`, `bus`, `status`, `mail`, `shopkeeper`, `salesbus`. `admin.barrels.gd` is listed and stays
   behind Cloudflare Access, which answers before the app. `status` in both
   lists is left over from before the hosted page (8 Dec 2026): the production
   record is DNS-only, so the rule never sees it, and the staging name should
   leave the allowlist so the edge redirects it again (#3054).
-- **To add at launch (issue #2697), not in the rule yet (5 Dec 2026):**
-  `shopkeeper.staging.barrels.gd` and `salesbus.staging.barrels.gd` first, then
-  `shopkeeper.barrels.gd` and `salesbus.barrels.gd`, each when its Pages project
-  and custom domain exist
-  ([launch steps](#launch-steps-owner)). The list is then 48 hosts: production
-  26, staging 22.
-- **Redirected:** everything else, for example `hr`, `shopkeeper`, `salesbus`
-  (both until launch), `janitor`,
+- **Redirected:** everything else, for example `hr`, `janitor`,
   `developers`, the retired names (`gmsadmin`, `gaa-admin`, `wxwatch`,
   `wxproducts`, `hurricane`, `spice`, `sales`, `proxy`, `grenmet`) and any
   unknown name, on both environments.
@@ -999,7 +992,7 @@ Like the `www` rule above, it is not in the repository; this is its record.
   ([Adding a deployed service or a required secret](#adding-a-deployed-service-or-a-required-secret)).
 - **Check:**
   `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' https://hr.barrels.gd/`
-  prints `302 https://barrels.gd/` (verified 1 Dec 2026 for `hr`, `salesbus`,
+  prints `302 https://barrels.gd/` (verified 1 Dec 2026 for `hr`,
   `janitor`, `developers`, the retired names and an unknown name, on
   production and staging), and
   every live host still answers as in the table above.

@@ -107,16 +107,17 @@ function placeholderFor(
   isUpper: boolean,
   shown: Record<string, string>
 ): string | undefined {
-  if (isUpper) return;
+  if (isUpper) return undefined;
   if (column.signed?.role === "sign") {
     return `${column.signed.prefix}${column.signed.example ?? "0"}`;
   }
   if (RULE_FILLED.has(column.key)) return shown[column.key] || undefined;
+  return undefined;
 }
 
 function describedBy(severity: "error" | "warning" | undefined) {
   if (severity === "error") return "eregister-errors";
-  if (severity === "warning") return "eregister-warnings";
+  return severity === "warning" ? "eregister-warnings" : undefined;
 }
 
 function issueSeverity(

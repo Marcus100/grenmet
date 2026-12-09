@@ -96332,6 +96332,7 @@
           "aviationmet"
         ],
         "summary": "Draft a warning",
+        "description": "Creates a draft. Aerodrome, phenomenon, thresholds and validity are validated; remarks and runway use the AFTN character set only.",
         "operationId": "aviationmetCreateWarning",
         "security": [
           {
@@ -96438,6 +96439,7 @@
           "aviationmet"
         ],
         "summary": "Read a warning",
+        "description": "The warning with its rendered text and transmission log.",
         "operationId": "aviationmetGetWarning",
         "security": [
           {
@@ -96939,15 +96941,8 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/WarningCancel"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Payload"
+                "$ref": "#/components/schemas/WarningCancel",
+                "default": {}
               }
             }
           }
