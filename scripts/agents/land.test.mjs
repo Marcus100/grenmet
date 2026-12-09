@@ -62,7 +62,6 @@ const BLOCKED_DRAFT = /BLOCKED: the PR is a draft/u;
 const BLOCKED_LABEL = /^BLOCKED: no risk:\* label/mu;
 const BLOCKED_FILES = /changed-file list is unavailable/u;
 const BLOCKED_STATE = /^BLOCKED: GitHub reports merge state BLOCKED/mu;
-const BLOCKED_MERGED = /^BLOCKED: already merged/mu;
 const BLOCKED_REPO =
   /^BLOCKED: the merge hook refuses: .*only marcus100\/grenmet/mu;
 const OWNER_MERGE = /^OWNER-MERGE: scripts\/agents\/land\.mjs$/mu;
@@ -164,6 +163,8 @@ function fakeGh({
   runs,
   timelineFails = false,
   queue,
+  alreadyQueued = false,
+  graphqlFails = false,
 } = {}) {
   const calls = [];
   const state = { enqueued: false, merged: false, polls: 0, views: 0 };
@@ -209,12 +210,15 @@ function fakeGh({
       return ok("");
     }
     if (group === "api" && action === "graphql") {
-      const queued = state.enqueued && !queue.dropped;
+      if (graphqlFails) return { status: 1, stderr: "502", stdout: "" };
+      state.graphqlCalls = (state.graphqlCalls ?? 0) + 1;
+      const late = queue?.appearsAfter ?? 0;
+      const queued =
+        alreadyQueued ||
+        (state.enqueued && !queue.dropped && state.graphqlCalls > late);
       return ok({
         data: {
-          repository: {
-            pullRequest: { autoMergeRequest: null, isInMergeQueue: queued },
-          },
+          resource: { autoMergeRequest: null, isInMergeQueue: queued },
         },
       });
     }
@@ -410,7 +414,6 @@ test("BLOCKED: conflicts, draft, missing risk label, unknown files, merge state"
     [{ pr: pull({ labels: [] }) }, BLOCKED_LABEL],
     [{ files: null }, BLOCKED_FILES],
     [{ pr: pull({ mergeStateStatus: "BLOCKED" }) }, BLOCKED_STATE],
-    [{ pr: pull({ mergedAt: MERGED_AT, state: "MERGED" }) }, BLOCKED_MERGED],
   ];
   for (const [scenario, expected] of cases) {
     const { exitCode, text, merges } = land(["7", "--merge"], scenario);
@@ -532,6 +535,44 @@ test("--merge reports a PR the queue dropped as not merged", () => {
   });
   assert.equal(exitCode, EXIT.MERGE_UNCONFIRMED);
   assert.match(text, /^NOT MERGED: the PR state is OPEN/mu);
+});
+
+test("an already merged PR reports MERGED and runs no merge command", () => {
+  for (const argv of [["7"], ["7", "--merge"]]) {
+    const { exitCode, text, merges } = land(argv, {
+      pr: pull({ mergedAt: MERGED_AT, state: "MERGED" }),
+    });
+    assert.equal(exitCode, EXIT.READY);
+    assert.match(text, MERGED);
+    assert.deepEqual(merges, []);
+  }
+});
+
+test("a queued PR reports QUEUED and --merge never re-issues the merge", () => {
+  for (const argv of [["7"], ["7", "--merge"]]) {
+    const { exitCode, text, merges } = land(argv, { alreadyQueued: true });
+    assert.equal(exitCode, EXIT.WAIT);
+    assert.match(text, /^QUEUED: the PR is in the merge queue/mu);
+    assert.deepEqual(merges, []);
+  }
+});
+
+test("a queue entry that appears late is found within the grace polls", () => {
+  const { exitCode, text } = land(["7", "--merge"], {
+    queue: { appearsAfter: 3, polls: 6 },
+  });
+  assert.equal(exitCode, EXIT.READY);
+  assert.match(text, MERGED);
+});
+
+test("a GitHub API error while queued is unknown: QUEUED, never NOT MERGED", () => {
+  const { exitCode, text } = land(["7", "--merge"], {
+    graphqlFails: true,
+    queue: { polls: 0, forever: true },
+  });
+  assert.equal(exitCode, EXIT.WAIT);
+  assert.match(text, /^QUEUED:/mu);
+  assert.doesNotMatch(text, /NOT MERGED/u);
 });
 
 test("--merge runs the review gate for the head and refuses when it fails", () => {

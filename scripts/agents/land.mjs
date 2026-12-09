@@ -17,7 +17,8 @@
 // in the output. It then reads base and head once more, runs
 // `gh pr merge <pr> --repo <repo> --merge --match-head-commit <full head sha>`,
 // re-reads the PR and prints `MERGED <time>`. Where dev has a merge queue that
-// command enqueues the PR; land then waits (up to 45 min) for the queue to
+// command enqueues the PR; land then waits (up to 9 min, under the
+// 10-minute foreground limit) for the queue to
 // merge it and prints `QUEUED ...` (exit 4) if it is still queued. It never merges a PR that
 // touches an owner-merge path, never arms auto-merge and never merges into
 // anything but dev. Every GitHub call goes through `gh`.
@@ -71,7 +72,7 @@ const PULL_FIELDS =
 const CHECK_FIELDS = "name,state,bucket,workflow";
 // With a merge queue on dev the merge command enqueues; wait this long for the
 // queue to merge the PR (group build time dominates), then report QUEUED.
-const QUEUE_WAIT_MINUTES = 45;
+const QUEUE_WAIT_MINUTES = 9;
 const QUEUE_POLL_SECONDS = 30;
 // Right after the command GitHub can lag before it shows the queue entry.
 const QUEUE_GRACE_POLLS = 2;
@@ -905,27 +906,23 @@ export function merge(report, gh = defaultGh, wait = pause) {
   return confirmMerged(report, gh, wait);
 }
 
-/** True when GitHub says the PR waits in the merge queue (or has auto-merge armed by it). */
+/** True or false from GitHub; null when it cannot be read (an API error is unknown, never "not queued"). */
 function inMergeQueue(gh, report) {
-  const [owner, name] = report.repo.split("/");
   const result = gh([
     "api",
     "graphql",
     "-f",
-    "query=query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){isInMergeQueue autoMergeRequest{enabledAt}}}}",
-    "-F",
-    `o=${owner}`,
-    "-F",
-    `n=${name}`,
-    "-F",
-    `p=${report.number}`,
+    "query=query($u:URI!){resource(url:$u){... on PullRequest{isInMergeQueue autoMergeRequest{enabledAt}}}}",
+    "-f",
+    `u=https://github.com/${report.repo}/pull/${report.number}`,
   ]);
-  if (result.status !== 0) return false;
+  if (result.status !== 0) return null;
   try {
-    const pull = JSON.parse(result.stdout)?.data?.repository?.pullRequest;
-    return Boolean(pull?.isInMergeQueue || pull?.autoMergeRequest);
+    const pull = JSON.parse(result.stdout)?.data?.resource;
+    if (!pull) return null;
+    return Boolean(pull.isInMergeQueue || pull.autoMergeRequest);
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -961,9 +958,13 @@ function confirmMerged(report, gh, wait) {
         exitCode: EXIT.MERGE_UNCONFIRMED,
         line: `NOT MERGED: the PR state is ${clean(after.state)} after the merge command`,
       };
-    if (inMergeQueue(gh, report)) {
+    const queued = inMergeQueue(gh, report);
+    if (queued === true) {
       sawQueue = true;
       missing = 0;
+    } else if (queued === null) {
+      // Unknown: keep waiting; the end of the wait prints QUEUED, never NOT MERGED.
+      sawQueue = true;
     } else if (++missing > QUEUE_GRACE_POLLS)
       return {
         exitCode: EXIT.MERGE_UNCONFIRMED,
@@ -976,7 +977,7 @@ function confirmMerged(report, gh, wait) {
   }
   return {
     exitCode: EXIT.WAIT,
-    line: `QUEUED: the PR is still in the merge queue after ${QUEUE_WAIT_MINUTES} min; the queue merges it when its checks pass, check again with land.mjs ${report.number}`,
+    line: `QUEUED: the PR is still in the merge queue after ${QUEUE_WAIT_MINUTES} min (or GitHub could not say); the queue merges it when its checks pass, check again with: node scripts/agents/land.mjs ${report.number}`,
   };
 }
 
@@ -995,6 +996,24 @@ function mergeOutcome(report, gateResult, gh, wait) {
   return merge(report, gh, wait);
 }
 
+/** MERGED or QUEUED for a PR that needs no merge command, else null. */
+function settledState(pull, options, gh) {
+  if (pull.state === "MERGED")
+    return { exitCode: EXIT.READY, line: `MERGED ${clean(pull.mergedAt)}` };
+  if (pull.state === "OPEN" && pull.baseRefName === BASE) {
+    const queued = inMergeQueue(gh, {
+      number: options.number,
+      repo: options.repo,
+    });
+    if (queued === true)
+      return {
+        exitCode: EXIT.WAIT,
+        line: `QUEUED: the PR is in the merge queue; nothing was changed. The queue merges it when its checks pass; check again with: node scripts/agents/land.mjs ${options.number}`,
+      };
+  }
+  return null;
+}
+
 export function run(
   argv,
   {
@@ -1007,7 +1026,19 @@ export function run(
   } = {}
 ) {
   const options = parseArgs(argv);
-  const report = evaluate(loadPull(options.number, options.repo, gh, wait), {
+  const loaded = loadPull(options.number, options.repo, gh, wait);
+  // Already merged, or waiting in the merge queue: say so, and never run the
+  // merge command again (the way back from exit 4).
+  const settled = settledState(loaded.pull, options, gh);
+  if (settled) {
+    log(
+      options.json
+        ? JSON.stringify({ number: options.number, merge: settled.line })
+        : settled.line
+    );
+    return settled.exitCode;
+  }
+  const report = evaluate(loaded, {
     find,
     repo: options.repo,
   });

@@ -982,3 +982,27 @@ test("nothing is recorded for a dry run or a blocked merge", () => {
   blocked.code(["7"]);
   assert.equal(blocked.posts.length, 0);
 });
+
+test("a PR still in the merge queue stops with QUEUED: no record, no dev wait, no clean", () => {
+  let cleaned = false;
+  const h = harness(
+    {},
+    {
+      cleaner: () => {
+        cleaned = true;
+        return { removed: [], why: "" };
+      },
+      land: (_a, deps) => {
+        deps.log(
+          "Verdict\nGate: PASS (review-gate exit 0)\nQUEUED: the PR is still in the merge queue after 9 min"
+        );
+        return EXIT.WAIT;
+      },
+    }
+  );
+  assert.equal(h.code(["7"]), EXIT.WAIT);
+  assert.ok(has(h.out, "[merge] QUEUED"));
+  assert.ok(has(h.out, "outcome=queued"));
+  assert.equal(h.posts.length, 0);
+  assert.equal(cleaned, false);
+});
