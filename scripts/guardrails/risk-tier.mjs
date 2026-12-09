@@ -16,8 +16,7 @@ import { fileURLToPath } from "node:url";
 // neither tier, so nobody adds a domain that silently skips the high-risk
 // reviews. The file is not an owner path, so an agent can add a module at
 // "high" and merge it. This script (an owner path) enforces the rule that
-// the list never loosens: against a base, removing a module, lowering its
-// tier or adding one below the highest tier fails (--base), so only the
+// the list never loosens: against a base, lowering a tier or adding one below the highest tier fails (--base), so only the
 // owner can merge that. A package missing from the file is high.
 // High: moves money, grants access, holds personal or staff records, sends
 // to outside endpoints, publishes official products or warnings, holds a
@@ -51,15 +50,16 @@ export const STANDARD_API_DOMAINS = modulesAt("standard");
 
 /**
  * What a change to the module tier list does that only the owner may do:
- * remove a module, lower its tier, or add one below the highest tier.
+ * lower a tier or add a module below the highest tier. A removal is fine:
+ * a module missing from the list defaults to high.
  * Takes the parsed base and head lists; returns one message per violation.
  */
 export function tierListViolations(base, head) {
   const violations = [];
   for (const [name, tier] of Object.entries(base)) {
-    if (!Object.hasOwn(head, name))
-      violations.push(`module ${name} was removed from the tier list`);
-    else if (TIER_RANK[head[name]] < TIER_RANK[tier])
+    // A module missing from the head resolves to high, so a removal cannot
+    // loosen anything and is not a violation.
+    if (Object.hasOwn(head, name) && TIER_RANK[head[name]] < TIER_RANK[tier])
       violations.push(
         `module ${name} was lowered from ${tier} to ${head[name]}`
       );

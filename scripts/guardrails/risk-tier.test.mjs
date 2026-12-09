@@ -349,7 +349,7 @@ test("the tier list is sorted and a module missing from it defaults to high", ()
   );
 });
 
-test("tier list changes: adding at high passes; lowering, removing and adding below high fail", () => {
+test("tier list changes: adding at high passes; removal passes; lowering and adding below high fail", () => {
   const base = { almanac: "standard", cap: "high" };
   assert.deepEqual(tierListViolations(base, { ...base, fresh: "high" }), []);
   assert.deepEqual(tierListViolations(base, { ...base, cap: "high" }), []);
@@ -358,7 +358,7 @@ test("tier list changes: adding at high passes; lowering, removing and adding be
     tierListViolations(base, { ...base, cap: "standard" }).length,
     1
   );
-  assert.equal(tierListViolations(base, { almanac: "standard" }).length, 1);
+  assert.deepEqual(tierListViolations(base, { almanac: "standard" }), []);
   assert.equal(
     tierListViolations(base, { ...base, fresh: "standard" }).length,
     1
@@ -438,6 +438,14 @@ test("--compare-tiers compares two data files without git", () => {
     assert.equal(bad.status, 1);
     assert.match(bad.stdout, CAP_LOWERED);
     assert.equal(run(base).status, 2);
+    const garbled = join(dir, "garbled.json");
+    writeFileSync(garbled, "{not json");
+    assert.notEqual(run(base, garbled).status, 0);
+    assert.equal(run(base, file("array.json", ["cap"])).status, 2);
+    assert.equal(
+      run(base, file("removed.json", { almanac: "standard" })).status,
+      0
+    );
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
