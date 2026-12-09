@@ -136,6 +136,83 @@ jobs:
           strict-peer-dependencies: "true"
 
   # Job 4: Repository blast-radius rules across the complete change range
+  # The module tier list may only grow at the highest tier (risk-tier.mjs,
+  # apps/api/fastapi/module-tiers.json). This MUST stay a separate job: it
+  # runs the trusted dev tip's risk-tier.mjs and reads the PR merge commit's
+  # list only as data, never running PR code. Inside the guardrails job the
+  # PR's own tests run first and could overwrite the script before it checks.
+  # Never add an install, a workspace script or a checkout of the PR head
+  # here. It runs on every event (no path skip) because Build Web Apps
+  # requires it. It always compares against the dev branch, not the PR's base:
+  # a PR opened against staging and later retargeted to dev (no re-run on
+  # edit) would otherwise skip the check. A dev to staging promotion carries
+  # dev's list, so it shows no change. A release PR (head already on dev or
+  # staging) is also compared with its own base, so a tier raised on dev
+  # after the cut is not a lowering; every other PR is strict against dev.
+  tier-list:
+    name: Module tier list
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the dev tip's guardrail script (never the PR head)
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        with:
+          ref: dev
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/guardrails/risk-tier.mjs
+            apps/api/fastapi/module-tiers.json
+          sparse-checkout-cone-mode: false
+
+      - name: Compare the dev tip's tier list with the one in the PR's merge commit
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_REPO: ${{ github.repository }}
+          # refs/pull/N/merge lives in the base repo: a branch forked before
+          # another PR added a module shows no change unless it edits the file.
+          MERGE_SHA: ${{ github.sha }}
+          # Release PRs only: a tier raised on dev after the cut is not a
+          # lowering by the promotion. Never for any other PR (see below).
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ ! -f apps/api/fastapi/module-tiers.json ]; then
+            echo "The base has no module tier list yet: the change introducing it."
+            exit 0
+          fi
+          head="$RUNNER_TEMP/head-module-tiers.json"
+          # Only data from the merge commit; a deleted file fails the request.
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$BASE_REPO/contents/apps/api/fastapi/module-tiers.json?ref=$MERGE_SHA" > "$head"
+          prbase="$RUNNER_TEMP/pr-base-module-tiers.json"
+          extra=()
+          # The PR's own base list is used only for a PR into staging or main
+          # whose head is already on dev or staging (agents cannot push
+          # there, so an agent branch never qualifies). A PR opened against
+          # staging and retargeted to dev (no re-run on edit) is strict.
+          promotion=false
+          if [ "$PR_BASE_REF" = staging ] || [ "$PR_BASE_REF" = main ]; then
+            for protected in dev staging; do
+              status=$(gh api "repos/$BASE_REPO/compare/$HEAD_SHA...$protected" --jq .status || true)
+              # compare/A...B says "ahead" when B is ahead of A, so the head
+              # is an ancestor of the protected branch when the status is
+              # identical or ahead. "behind" means the head is ahead of the
+              # branch: an agent branch, never accepted.
+              if [ "$status" = identical ] || [ "$status" = ahead ]; then
+                promotion=true
+              fi
+            done
+          fi
+          if [ "$promotion" = true ] && gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$BASE_REPO/contents/apps/api/fastapi/module-tiers.json?ref=$PR_BASE_SHA" > "$prbase"; then
+            extra=("$prbase")
+          fi
+          node scripts/guardrails/risk-tier.mjs --compare-tiers apps/api/fastapi/module-tiers.json "$head" "${extra[@]}"
+
   guardrails:
     name: Repository Guardrails
     needs: [image-selection]
@@ -355,7 +432,7 @@ jobs:
   # Runtime Dockerfiles already compile each application; do not rebuild with pnpm.
   build:
     name: Build Web Apps
-    needs: [image-selection, biome, type-check, peer-check, guardrails, drift, tests, gaa-admin-tests, web-coverage, container-smoke, storage-integration, weather-images]
+    needs: [image-selection, biome, type-check, peer-check, guardrails, tier-list, drift, tests, gaa-admin-tests, web-coverage, container-smoke, storage-integration, weather-images]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

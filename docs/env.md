@@ -217,7 +217,10 @@ the API image and the local source mount contain the same migration assets.
 | `SECRET_KEY` | JWT signing secret — generate with `openssl rand -base64 32` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Legacy bearer-token lifetime in minutes (default: `60`) |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | Cookie-session access-token lifetime (default: `15`) |
-| `SESSION_EXPIRE_DAYS` | Rotating session lifetime (default: `30`) |
+| `SESSION_EXPIRE_DAYS` | Absolute lifetime of an ordinary session, from original sign-in; refresh never extends it (default: `30`) |
+| `SESSION_IDLE_DAYS` | Idle timeout of an ordinary session (default: `14`) |
+| `SESSION_PRIVILEGED_ABSOLUTE_HOURS` | Absolute lifetime of a staff, admin or CMS session (default: `12`) |
+| `SESSION_PRIVILEGED_IDLE_MINUTES` | Idle timeout of a staff, admin or CMS session (default: `30`) |
 | `SESSION_REUSE_GRACE_SECONDS` | A rotated session secret replayed within this many seconds is treated as a retry (two tabs, a lost response) and gets a plain 401; a later replay ends the whole session chain (default: `30`, #2193) |
 | `PASSKEY_RP_ID` | Passkey relying party ID: the registrable domain the auth site runs on (`barrels.gd`; `localhost` locally). Empty (default) turns passkeys off. A passkey only works for this domain (#3092) |
 | `PASSKEY_ORIGIN` | The one origin allowed to register and use passkeys: the auth site, such as `https://auth.barrels.gd`. Matched exactly, never widened. Empty (default) turns passkeys off |

@@ -710,6 +710,19 @@ again." on every bearer route, without waiting for `exp`. Since v1.16.0 (#2187)
 and every bearer verifier refuses another type. Tokens minted before v1.16.0 (no
 `typ`, no `sid`) keep working until they expire, at most 60 minutes, while
 `ACCEPT_UNTYPED_ACCESS_TOKENS` is on (switch-off: #2189).
+Session lifetimes (#2915): privileged sessions (superusers, holders of a privileged
+permission, staff-scope apps, apps with `privileged_members`, CMS) last 12 hours from sign-in
+with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
+are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
+shorten the absolute limit (Shopkeeper and Salesbus: 12 hours), so clients must not assume
+30 days for every app. Refresh never extends the
+absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
+the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
+`session_idle`, and the session is revoked. The code is on the first refusal only: a repeat
+exchange of the revoked session is a plain 401 without it, and an expired bearer JWT fails
+validation (plain 401) before the session check, so clients must not rely on the code being
+present on every refusal. On the access-token exchange and the cookie routes, a request with `X-Background-Request: 1` is
+checked but does not move the idle clock; refresh always rotates the session and counts as activity. Details: `docs/api/app-session-safeguards.md`.
 Single sign-on is available only for apps with a configured client secret
 (`EVENTS_SSO_CLIENT_SECRET`, `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`).
 Only the account session from auth.barrels.gd (a session belonging to no registered

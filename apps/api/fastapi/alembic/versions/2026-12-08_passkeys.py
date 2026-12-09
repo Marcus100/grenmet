@@ -17,7 +17,7 @@ in ``2026-11-30_auth_session_replaced_by.py``.
 The downgrade drops the columns and the table and nothing else.
 
 Revision ID: passkeys20261208
-Revises: scanexport20261209
+Revises: authsessionprivileged20261209
 """
 
 import sqlalchemy as sa
@@ -31,7 +31,7 @@ _VALID_CHECK = sa.text(
 )
 
 revision = "passkeys20261208"
-down_revision = "scanexport20261209"
+down_revision = "authsessionprivileged20261209"
 _SESSION_INDEXES = (
     ("session_sign_in_credential_id_idx", "sign_in_credential_id"),
     ("session_mfa_credential_id_idx", "mfa_credential_id"),

@@ -57,7 +57,12 @@ agent instructions. Nothing here relaxes a root rule.
   handoff). Never push `dev`. Dev servers stay on the host in the main checkout.
 - Never hand-merge `openapi.json` or `packages/api-client/src/gen/`: take either
   side and regenerate (openapi command in `AGENTS.md` → `pnpm generate:api-client`
-  → `pnpm check:drift`).
+  → `pnpm check:drift`). `node scripts/agents/merge-dev.mjs` does it: it merges
+  `origin/dev` (no rebase), and when only generated files conflict (`openapi.json`,
+  `packages/api-client/src/gen/`, `docs/api/routes.md`, `docs/env-reference.md`)
+  takes dev's side, runs the generators and commits the merge. A conflict in any
+  hand-written file leaves the merge in progress and exits 1 with the file list;
+  two Alembic heads are printed with the file to re-parent (never auto-edited).
 - **The migration chain moves under you.** When your branch adds an Alembic
   revision, read `alembic heads` immediately before pushing rather than trusting
   the revision you were told, and expect to re-point `down_revision` and bump the
@@ -168,7 +173,7 @@ Every PR, in this order:
    unmergeable for seven and a half hours because nothing reported a problem
    (#1990). A run never ends leaving an open PR nobody was told about.
 
-`node scripts/agents/land.mjs <num> --gate` reads steps 0 to 3 for one PR: a verdict (`READY`, `WAIT`, `BLOCKED`, `OWNER-MERGE`) from the head, CI and the `Security review:` line, then the review gate's result on a `Gate:` line. `--merge` runs that gate itself and merges, pinned to the head, only when the verdict is `READY` and the gate passes or fails solely on the two exceptions this page states (the advisory cross-family record; agent-rules files reported as exit 3). `node scripts/agents/attest.mjs <num> --reviewer <name> --reviewed-head <sha>` writes the `Security review:` line for a reviewed head (skills `land` and `attest`).
+`node scripts/agents/land.mjs <num> --gate` reads steps 0 to 3 for one PR: a verdict (`READY`, `WAIT`, `BLOCKED`, `OWNER-MERGE`) from the head, CI and the `Security review:` line, then the review gate's result on a `Gate:` line. `--merge` runs that gate itself and merges, pinned to the head, only when the verdict is `READY` and the gate passes or fails solely on the two exceptions this page states (the advisory cross-family record; agent-rules files reported as exit 3). `node scripts/agents/attest.mjs <num> --reviewer <name> --reviewed-head <sha>` writes the `Security review:` line for a reviewed head (skills `land` and `attest`). After a merge of dev moved the head (#3142), `attest.mjs <num> --reviewer <name> --carry-from <reviewed sha>` carries the clean review record(s) and the line to the live head, but only when every commit after the reviewed head is a two-parent merge from `origin/dev` and the verbatim patch-id of the PR's own diff is identical, each merge equals a clean re-merge of its parents with one merge base at both heads; it refuses otherwise (run it in a clone with both heads and `origin/dev`).
 
 `node scripts/agents/land-flow.mjs <num> [--dry-run]` runs the whole routine in code, one `[step]` status line each and no model calls: bounded foreground CI wait, failing job and test lines only, bot comments and CodeQL alerts for the head, the `land.mjs` verdict and gate, the pinned merge, the dev run of the merge commit, worktree cleanup (linked worktree, empty `git status`) and a `LAND-SUMMARY` line for the run record. CI repair is capped at two rounds: a failed head is marked once on the PR (`<!-- land-flow:ci-failed head=<sha> -->`), and a third failed head prints "stop and report" (exit 7); do not retry it.
 
@@ -386,7 +391,11 @@ Files fall into three groups:
 | --- | --- | --- |
 | Ordinary | everything not listed below | the agent, under steps 0 to 5 |
 | Agent rules | skills, role briefs and anything else under `.claude/` or `.agents/` not listed as enforcement, `docs/agents/`, the root `AGENTS.md`, guardrail tests (`scripts/guardrails/*.test.mjs`) | the owner, after the security review below |
-| Enforcement | `.claude/hooks/`, `.claude/settings.json`, `.codex/`, `.agents/` settings, `.github/` (workflows, dependabot, CODEOWNERS), `infra/github/`, any `CODEOWNERS`, `.husky/`, `.devcontainer/`, `.vscode/`, `.mcp.json`, `.gitleaks.toml`, `skills-lock.json`, the root `package.json`, `pnpm-workspace.yaml`, `.npmrc`, `pnpm-lock.yaml`, `scripts/agents/`, `scripts/ci/`, `scripts/production/`, `scripts/ops/`, `scripts/monitoring/`, `scripts/verification/`, the guardrail scripts that are not tests | the owner, always; the hook refuses an agent merge whatever the PR body says |
+| Enforcement | `.claude/hooks/`, `.claude/settings.json`, `.codex/`, `.agents/` settings, `.github/` (workflows, dependabot, CODEOWNERS), `infra/github/`, any `CODEOWNERS`, `.husky/`, `.devcontainer/`, `.vscode/`, `.mcp.json`, `.gitleaks.toml`, `skills-lock.json`, the root `package.json`, `pnpm-workspace.yaml`, `.npmrc`, `pnpm-lock.yaml`, `scripts/agents/`, `scripts/ci/`, `scripts/production/`, `scripts/ops/`, `scripts/monitoring/`, `scripts/verification/` except `e2e-api.sh`, the guardrail scripts that are not tests | the owner, always; the hook refuses an agent merge whatever the PR body says |
+
+`scripts/verification/e2e-api.sh` (the browser-test stack script) is agent-merge, with a security review on any change to its guards; the rest of `scripts/verification/` stays owner-only (the factory runs it with real credentials).
+
+The per-module tier list is data, not code: `apps/api/fastapi/module-tiers.json` is an ordinary path, so an agent adds a new module there at `high` and merges the PR (it is `risk:high`, so it needs the security-reviewer pass). `scripts/guardrails/risk-tier.mjs` enforces that the list never loosens: the `Module tier list` job in `ci-web.yml` (dev tip script, merge-commit list read as data, part of Build Web Apps) fails a PR that lowers a module's tier against the dev tip, or adds one below `high` (a release PR whose head is already on dev or staging is also compared with its own base, so a tier raised on dev after the cut is not a lowering); a package missing from the file is `high`, so a removal loosens nothing and passes. Only the owner merges such a PR.
 
 Weekly owner batch (#2624): before the Sunday sprint review, run `node scripts/agents/owner-queue.mjs` (add `--post <issue>` to comment the table). It lists the open owner-merge PRs with CI, mergeable state, the Security review line for the exact head and shared files, and suggests a merge order with overlapping PRs adjacent. It only reports; the owner merges, one sitting a week.
 

@@ -290,6 +290,9 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SENTRY_RELEASE` | api: telemetry, utils/router | no | no | api telemetry: unset; api utils/router: `""` |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `15` |
 | `SESSION_EXPIRE_DAYS` | api: auth | no | no | `30` |
+| `SESSION_IDLE_DAYS` | api: auth | no | no | `14` |
+| `SESSION_PRIVILEGED_ABSOLUTE_HOURS` | api: auth | no | no | `12` |
+| `SESSION_PRIVILEGED_IDLE_MINUTES` | api: auth | no | no | `30` |
 | `SESSION_REUSE_GRACE_SECONDS` | api: auth | no | no | `30` |
 | `SHOPKEEPER_APP_URL` | api: auth | no | no | `"https://shopkeeper.barrels.gd"` |
 | `SIGNAL_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3004"`; web auth: unset |

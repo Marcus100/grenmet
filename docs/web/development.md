@@ -217,6 +217,12 @@ the drop must be a real directory you own. Export the same `POSTGRES_*` values i
 the terminal that runs Playwright as in the one that runs the API. Run it with `--project=signed-in`, and
 set `E2E_API_URL` (and `AUTH_API_URL`) when the API is not on :8000.
 
+The CAP publish journey (`apps/web/gaa-admin/e2e/cap-publish.signed-in.spec.ts`)
+also runs in the gaa-admin suite (the CAP desk there). It signs the seeded first
+superuser in through the API (`cap.setup.ts`); `prepare` seeds the `cap` approval
+policy (`scripts/seed_e2e_cap.py`). It needs the same `--project=signed-in` and
+`E2E_API_URL` settings.
+
 `E2E_WEB_SERVER=start` makes Playwright serve the production build instead, as CI
 does; run `pnpm exec turbo run build --filter=@barrelsgd/web-bookings` first. On a
 machine with little memory, build and run one app at a time.
