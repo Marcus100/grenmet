@@ -61,6 +61,15 @@ case "$SMTP_HOST" in
 esac
 
 cd "$(dirname "$0")/../../apps/api/fastapi"
+
+# The API also reads RESEND_API_KEY from .env.local (src/email_config.py), and an
+# empty value is ignored there, so unsetting it above is not enough: with a key
+# in that file the journeys would send real email through Resend. Refuse instead.
+# Only the key name is searched; the value is never printed.
+if [[ -f .env.local ]] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?RESEND_API_KEY[[:space:]]*=[[:space:]]*[\"']?[^[:space:]\"'#]" .env.local; then
+  echo "e2e-api.sh: apps/api/fastapi/.env.local sets RESEND_API_KEY, so the journeys would send real email. Move that file aside (or remove the line) and run again with a clean env file." >&2
+  exit 2
+fi
 run=(uv run --frozen --package fast-back)
 
 case "${1:-}" in
