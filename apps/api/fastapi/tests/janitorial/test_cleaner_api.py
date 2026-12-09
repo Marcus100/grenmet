@@ -313,10 +313,22 @@ async def test_an_inactive_cleaner_cannot_record_visits(
 
 
 async def test_qr_codes_are_issued_only_for_areas_in_scope(
-    api: Callable[..., httpx.AsyncClient],
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
 ) -> None:
-    async with api("janitorial.view") as client:
-        viewer = await client.get(f"{BASE}/areas/10/qr")
+    viewer = accounts.add("viewer@gaa.example.com", "Vera", "Viewer")
+    sup = accounts.add("sup@gaa.example.com", "Sid", "Supervisor")
+    async with api(*MANAGER) as client:
+        for email in ("viewer@gaa.example.com", "sup@gaa.example.com"):
+            await client.post(
+                f"{BASE}/grants", json={"email": email, "buildingIds": [1]}
+            )
+    # A grant on the area's building, but no shifts.manage: refused.
+    async with api("janitorial.view", user_id=viewer.id) as client:
+        viewer_refused = await client.get(f"{BASE}/areas/10/qr")
+    # shifts.manage with a grant on building 1: own building allowed, other not.
+    async with api("janitorial.shifts.manage", user_id=sup.id) as client:
+        own = await client.get(f"{BASE}/areas/10/qr")
+        other_building = await client.get(f"{BASE}/areas/20/qr")
     async with api("janitorial.shifts.manage") as client:
         no_grant = await client.get(f"{BASE}/areas/10/qr")
         missing = await client.get(f"{BASE}/areas/99999/qr")
@@ -324,7 +336,9 @@ async def test_qr_codes_are_issued_only_for_areas_in_scope(
         cleaner = await client.get(f"{BASE}/areas/10/qr")
     async with api(*MANAGER) as client:
         issued = await client.get(f"{BASE}/areas/10/qr")
-    assert viewer.status_code == 403
+    assert viewer_refused.status_code == 403
+    assert own.status_code == 200
+    assert other_building.status_code == 403
     assert no_grant.status_code == 403
     assert missing.status_code in {403, 404}
     assert cleaner.status_code == 403
