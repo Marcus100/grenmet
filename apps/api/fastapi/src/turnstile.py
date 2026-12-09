@@ -18,8 +18,9 @@ A public site (``org.public_site``, ADR-0025 N2) may override this with a
 check and ``enforce`` verifies with the site's own secret (503 while unset).
 
 The emailed sign-in code start (``POST /auth/email-code/start``, issue #959)
-has its own switch: ``AUTH_TURNSTILE_SECRET_KEY`` set means enforce with that
-secret, unset means no check. ``TURNSTILE_ENABLED`` never turns it on, so the
+has its own switch: ``AUTH_TURNSTILE_SECRET_KEY`` set means the check is possible
+and unset means none. Set, the check runs only on a risk signal computed on the
+server (``src.auth.code_risk``, #3086) and always where Redis is missing or down. ``TURNSTILE_ENABLED`` never turns it on, so the
 public forms and sign-in can be enabled separately.
 
 The Events ticket claim (``POST /events/listings/{slug}/orders``, issue #2349)
@@ -73,6 +74,9 @@ class TurnstileSettings(BaseSettings):
     # Sign-in code start only; pairs with the auth app's
     # NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY. Unset: no check.
     AUTH_TURNSTILE_SECRET_KEY: str | None = None
+    # Comma-separated CIDR ranges whose code requests always need the sign-in check
+    # (#3086). Empty: no network is flagged; repeated requests still are.
+    AUTH_TURNSTILE_FLAGGED_NETWORKS: str = ""
     # Events ticket claim only (#2349); verifies with TURNSTILE_SECRET_KEY and
     # pairs with the events app's NEXT_PUBLIC_TURNSTILE_SITE_KEY. False: no check.
     EVENTS_TURNSTILE_ENABLED: bool = False

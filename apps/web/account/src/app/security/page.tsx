@@ -54,8 +54,8 @@ function MfaGuidance({ security }: { readonly security: Security }) {
       ) : null}
       {!security.authenticator_storage_ready && (
         <p className="text-destructive text-sm" role="alert">
-          Authenticator setup is awaiting secure storage configuration by the
-          platform operator.
+          Authenticator setup is not available yet. The Barrels team needs to
+          finish setting it up.
         </p>
       )}
     </>
