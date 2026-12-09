@@ -26,6 +26,7 @@ from src.auth.assignments import (
     require_user_management,
     update_user_role_assignment,
 )
+from src.auth.audit_events import PASSWORD_CHANGED, record_auth_event
 from src.auth.config import auth_settings
 from src.auth.eligibility import (
     has_effective_permission,
@@ -82,6 +83,7 @@ from src.auth.sessions import (
 )
 from src.auth.totp_enrolment import (
     activate_totp,
+    activate_totp_with_codes,
     begin_totp_setup,
     disable_totp,
     enrolment_needs_email_code,
@@ -107,6 +109,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "activate_totp",
+    "activate_totp_with_codes",
     "audit_assignment",
     "begin_totp_setup",
     "enrolment_needs_email_code",
@@ -371,7 +374,17 @@ async def update_account_profile(
     return user
 
 
-async def set_password(*, session: AsyncSession, user: User, new_password: str) -> None:
+async def set_password(
+    *,
+    session: AsyncSession,
+    user: User,
+    new_password: str,
+    audit_action: str = PASSWORD_CHANGED,
+) -> None:
+    """Set the password, end every session and challenge, and audit it (#2916).
+
+    ``audit_action`` is ``password_changed`` (the signed-in change) or
+    ``password_reset`` (the emailed link). The row holds no password or hash."""
     user.hashed_password = await get_password_hash_async(new_password)
     user.password_changed_at = utc_now()
     session.add(user)
@@ -379,6 +392,7 @@ async def set_password(*, session: AsyncSession, user: User, new_password: str) 
 
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user.id))
     await session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    await record_auth_event(session, user, audit_action, method="password")
     account_notices.notify(
         session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
     )
