@@ -1,6 +1,7 @@
 import { JsonLd } from "@barrelsgd/ui/components/json-ld";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { websiteJsonLd } from "@barrelsgd/ui/lib/seo";
+import { cn } from "@barrelsgd/ui/lib/utils";
 import {
   Armchair,
   ArrowRight,
@@ -190,7 +191,10 @@ function SectionHeading({
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
         <p
-          className={`${onMist ? "text-gaa-navy" : "text-gaa-sea"} text-xs font-semibold tracking-[0.2em] uppercase`}
+          className={cn(
+            "text-xs font-semibold tracking-[0.2em] uppercase",
+            onMist ? "text-gaa-navy" : "text-gaa-sea"
+          )}
         >
           {eyebrow}
         </p>
@@ -201,7 +205,12 @@ function SectionHeading({
       </div>
       {href && linkLabel ? (
         <Link
-          className={`${onMist ? "text-gaa-navy" : "text-gaa-sea hover:text-gaa-navy"} flex items-center gap-1.5 text-sm font-medium`}
+          className={cn(
+            "flex items-center gap-1.5 text-sm font-medium",
+            onMist
+              ? "text-gaa-navy hover:underline"
+              : "text-gaa-sea hover:text-gaa-navy"
+          )}
           href={href as Route}
         >
           {linkLabel}
