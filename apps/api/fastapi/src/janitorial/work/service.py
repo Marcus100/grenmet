@@ -1,0 +1,255 @@
+"""Cleaner-facing work: my shifts and QR area visits.
+
+Everything here is scoped to the signed-in user's own active staff record,
+read from the session, never from the URL or the body. A visit may only start
+at an area in a zone the cleaner is scheduled on today (or on yesterday's
+shift, which runs past midnight), so a label from another contractor's zone or
+another site is refused. Times are written by the database clock.
+"""
+
+import logging
+from datetime import date, datetime, time, timedelta
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth.models import User
+from src.auth.policy import require_permission
+from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
+from src.janitorial import access, history
+from src.janitorial.exceptions import JanitorialConflict
+from src.janitorial.models import (
+    Area,
+    Building,
+    Contractor,
+    ShiftAssignment,
+    ShiftPattern,
+    Staff,
+    Visit,
+    Zone,
+    ZoneArea,
+)
+
+from . import qr, schemas
+
+logger = logging.getLogger(__name__)
+
+SITE_ZONE = ZoneInfo("America/Grenada")
+MAX_RANGE_DAYS = 31
+NOT_STAFF = "You are not on the active cleaning staff list"
+NOT_ON_SHIFT = "This area is not on one of your shifts"
+BAD_CODE = "This QR code is not valid"
+
+
+def _today() -> date:
+    return datetime.now(SITE_ZONE).date()
+
+
+def _clock(value: time) -> str:
+    return value.strftime("%H:%M")
+
+
+async def _cleaner(session: AsyncSession, user: User) -> Staff:
+    """The caller's own active staff record; nothing else identifies a cleaner."""
+    require_permission(current_user=user, permission_key="janitorial.work")
+    staff = await session.scalar(
+        select(Staff)
+        .join(Contractor, Contractor.id == Staff.contractor_id)
+        .where(
+            Staff.user_id == user.id,
+            Staff.active.is_(True),
+            Contractor.active.is_(True),
+        )
+    )
+    if staff is None:
+        raise AuthorizationError(NOT_STAFF)
+    return staff
+
+
+async def my_shifts(
+    session: AsyncSession, user: User, start: date | None, end: date | None
+) -> list[schemas.CleanerShift]:
+    staff = await _cleaner(session, user)
+    start = start or _today()
+    end = end or start + timedelta(days=6)
+    if end < start or (end - start) > timedelta(days=MAX_RANGE_DAYS):
+        raise AppValidationError(
+            f"Choose a date range of at most {MAX_RANGE_DAYS} days"
+        )
+    rows = (
+        await session.execute(
+            select(ShiftAssignment, ShiftPattern, Zone)
+            .join(ShiftPattern, ShiftPattern.id == ShiftAssignment.shift_pattern_id)
+            .join(Zone, Zone.id == ShiftAssignment.zone_id)
+            .where(
+                ShiftAssignment.staff_id == staff.id,
+                ShiftAssignment.status == "scheduled",
+                ShiftAssignment.work_date.between(start, end),
+            )
+            .order_by(ShiftAssignment.work_date, ShiftPattern.starts_at)
+        )
+    ).all()
+    areas: dict[int, list[schemas.CleanerArea]] = {}
+    zone_ids = {zone.id for _, _, zone in rows}
+    if zone_ids:
+        for zone_id, area in await session.execute(
+            select(ZoneArea.zone_id, Area)
+            .join(Area, Area.id == ZoneArea.area_id)
+            .where(ZoneArea.zone_id.in_(zone_ids), Area.active.is_(True))
+            .order_by(Area.sort_order, Area.id)
+        ):
+            areas.setdefault(zone_id, []).append(
+                schemas.CleanerArea(
+                    id=area.id,
+                    code=area.code,
+                    name=area.name,
+                    buildingId=area.building_id,
+                )
+            )
+    return [
+        schemas.CleanerShift(
+            id=assignment.id,
+            workDate=assignment.work_date,
+            shiftName=pattern.name,
+            startsAt=_clock(pattern.starts_at),
+            endsAt=_clock(pattern.ends_at),
+            zoneId=zone.id,
+            zoneName=zone.name,
+            note=assignment.note,
+            areas=areas.get(zone.id, []),
+        )
+        for assignment, pattern, zone in rows
+    ]
+
+
+def _visit(visit: Visit, area: Area) -> schemas.CleanerVisit:
+    return schemas.CleanerVisit(
+        id=visit.id,
+        areaId=area.id,
+        areaCode=area.code,
+        areaName=area.name,
+        shiftAssignmentId=visit.shift_assignment_id,
+        startedAt=visit.started_at,
+        completedAt=visit.completed_at,
+    )
+
+
+async def start_visit(
+    session: AsyncSession, user: User, payload: schemas.VisitStart
+) -> schemas.CleanerVisit:
+    staff = await _cleaner(session, user)
+    code = qr.verify_area(payload.qrToken)
+    if code is None:
+        logger.warning("Refused an unsigned or altered area QR code")
+        raise AppValidationError(BAD_CODE)
+    area = await session.scalar(
+        select(Area)
+        .join(Building, Building.id == Area.building_id)
+        .where(Area.code == code, Area.active.is_(True), Building.active.is_(True))
+    )
+    if area is None:
+        raise AppValidationError(BAD_CODE)
+    today = _today()
+    assignment = await session.scalar(
+        select(ShiftAssignment)
+        .join(Zone, Zone.id == ShiftAssignment.zone_id)
+        .join(ZoneArea, ZoneArea.zone_id == Zone.id)
+        .where(
+            ShiftAssignment.staff_id == staff.id,
+            ShiftAssignment.status == "scheduled",
+            ShiftAssignment.work_date.in_([today, today - timedelta(days=1)]),
+            Zone.active.is_(True),
+            ZoneArea.area_id == area.id,
+        )
+        .order_by(ShiftAssignment.work_date.desc())
+        .limit(1)
+    )
+    if assignment is None:
+        logger.warning(
+            "Refused a visit outside the cleaner's shifts",
+            extra={"user_id": str(user.id)},
+        )
+        raise AuthorizationError(NOT_ON_SHIFT)
+    open_visit = await session.scalar(
+        select(Visit.id).where(
+            Visit.staff_id == staff.id,
+            Visit.area_id == area.id,
+            Visit.completed_at.is_(None),
+        )
+    )
+    if open_visit is not None:
+        raise JanitorialConflict("You already have an open visit at this area")
+    visit = Visit(area_id=area.id, staff_id=staff.id, shift_assignment_id=assignment.id)
+    session.add(visit)
+    await history.flush(session, "You already have an open visit at this area")
+    await session.refresh(visit)
+    history.record(
+        session,
+        entity="visit",
+        entity_id=visit.id,
+        revision=1,
+        action="started",
+        actor_id=user.id,
+        changes={"areaId": [None, area.id]},
+    )
+    await history.commit(session, "You already have an open visit at this area")
+    return _visit(visit, area)
+
+
+async def complete_visit(
+    session: AsyncSession, user: User, visit_id: UUID
+) -> schemas.CleanerVisit:
+    staff = await _cleaner(session, user)
+    found = (
+        await session.execute(
+            select(Visit, Area)
+            .join(Area, Area.id == Visit.area_id)
+            .where(Visit.id == visit_id, Visit.staff_id == staff.id)
+            .with_for_update(of=Visit)
+        )
+    ).first()
+    if found is None:
+        raise NotFoundError("Visit not found")
+    visit, area = found
+    if visit.completed_at is None:
+        visit.completed_at = func.now()
+        history.record(
+            session,
+            entity="visit",
+            entity_id=visit.id,
+            revision=2,
+            action="completed",
+            actor_id=user.id,
+        )
+        await history.commit(session, "This visit was already completed")
+        await session.refresh(visit)
+    return _visit(visit, area)
+
+
+async def my_visits(session: AsyncSession, user: User) -> list[schemas.CleanerVisit]:
+    """The cleaner's visits since local midnight, newest first."""
+    staff = await _cleaner(session, user)
+    midnight = datetime.combine(_today(), datetime.min.time(), tzinfo=SITE_ZONE)
+    rows = await session.execute(
+        select(Visit, Area)
+        .join(Area, Area.id == Visit.area_id)
+        .where(Visit.staff_id == staff.id, Visit.started_at >= midnight)
+        .order_by(Visit.started_at.desc())
+        .limit(200)
+    )
+    return [_visit(visit, area) for visit, area in rows]
+
+
+async def area_qr(session: AsyncSession, user: User, area_id: int) -> schemas.AreaQr:
+    """Supervisor: the signed label value for an area in their scope."""
+    access.require_view(user)
+    area = await session.get(Area, area_id)
+    if area is None:
+        raise NotFoundError("Area not found")
+    await access.require_areas(session, user, {area.id})
+    token = qr.sign_area(area.code)
+    return schemas.AreaQr(
+        areaId=area.id, areaCode=area.code, token=token, path=f"/a/{token}"
+    )

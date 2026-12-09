@@ -196,6 +196,12 @@ ALLOWED: dict[tuple[str, str], str] = {
         "/auth/apps/{app}/me",
     ): "the parameter is an app name, not a record; the answer is the caller's own "
     "identity in that app",
+    (
+        "POST",
+        "/janitorial/me/visits/{visit_id}/complete",
+    ): "janitorial is a separate database with no organisations; the visit is "
+    "matched to the caller's own staff record in the query, and another cleaner's "
+    "visit answers 404 (tests/janitorial/test_cleaner_api.py)",
     ("GET", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("POST", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("GET", "/cases/org/{programme}/contributing-factors"): PROGRAMME + "factors",
