@@ -50,25 +50,28 @@ export const STANDARD_API_DOMAINS = modulesAt("standard");
 
 /**
  * What a change to the module tier list does that only the owner may do:
- * lower a tier or add a module below the highest tier. A removal is fine:
- * a module missing from the list defaults to high.
- * Takes the parsed base and head lists; returns one message per violation.
+ * put a module below the tier it has in EVERY reference list (the dev tip,
+ * and the PR's own base when that differs), or add one below the highest
+ * tier. A module missing from a list counts as high there, so a removal
+ * loosens nothing, a tier raised on dev after a release was cut is not a
+ * lowering, and a new module below high is lower than all references.
+ * Takes the head list and one or more reference lists; one message each.
  */
-export function tierListViolations(base, head) {
+export function tierListViolations(head, ...references) {
   const violations = [];
-  for (const [name, tier] of Object.entries(base)) {
-    // A module missing from the head resolves to high, so a removal cannot
-    // loosen anything and is not a violation.
-    if (Object.hasOwn(head, name) && TIER_RANK[head[name]] < TIER_RANK[tier])
-      violations.push(
-        `module ${name} was lowered from ${tier} to ${head[name]}`
-      );
+  for (const [name, tier] of Object.entries(head)) {
+    const ranks = references.map((list) =>
+      Object.hasOwn(list, name)
+        ? TIER_RANK[list[name]]
+        : TIER_RANK[HIGHEST_TIER]
+    );
+    if (TIER_RANK[tier] >= Math.min(...ranks)) continue;
+    violations.push(
+      references.some((list) => Object.hasOwn(list, name))
+        ? `module ${name} was lowered to ${tier}`
+        : `module ${name} was added at ${tier}, below the highest tier (${HIGHEST_TIER})`
+    );
   }
-  for (const [name, tier] of Object.entries(head))
-    if (!Object.hasOwn(base, name) && tier !== HIGHEST_TIER)
-      violations.push(
-        `module ${name} was added at ${tier}, below the highest tier (${HIGHEST_TIER})`
-      );
   return violations;
 }
 
@@ -196,16 +199,18 @@ export function printable(text) {
 
 /**
  * CI mode: compares two data files (base and head) and never runs git, so a
- * job can read the head's file as data with the base's trusted script.
+ * job can read the lists as data with the dev tip's trusted script.
  */
-function compareTierFiles(baseFile, headFile) {
-  if (!(baseFile && headFile))
+function compareTierFiles(devFile, headFile, baseFile) {
+  if (!(devFile && headFile))
     throw new Error(
-      "Usage: risk-tier.mjs --compare-tiers <base.json> <head.json>"
+      "Usage: risk-tier.mjs --compare-tiers <dev.json> <head.json> [<pr-base.json>]"
     );
+  const read = (file) => parseModuleTiers(readFileSync(file, "utf8"));
   const violations = tierListViolations(
-    parseModuleTiers(readFileSync(baseFile, "utf8")),
-    parseModuleTiers(readFileSync(headFile, "utf8"))
+    read(headFile),
+    read(devFile),
+    ...(baseFile ? [read(baseFile)] : [])
   );
   return {
     reasons: violations.map((v) => `owner-merge only, ${v}`),
@@ -215,7 +220,8 @@ function compareTierFiles(baseFile, headFile) {
 }
 
 function classify(args) {
-  if (args[0] === "--compare-tiers") return compareTierFiles(args[1], args[2]);
+  if (args[0] === "--compare-tiers")
+    return compareTierFiles(args[1], args[2], args[3]);
   if (args[0] === "--pr-files") {
     const expected = args[2] === "--expected" ? Number(args[3]) : 0;
     if (!(args[1] && Number.isInteger(expected) && expected >= 0))
@@ -247,8 +253,8 @@ function classify(args) {
   const baseText = gitShow(args[1], MODULE_TIERS_PATH, true);
   if (baseText === null) return verdict;
   const violations = tierListViolations(
-    parseModuleTiers(baseText),
-    parseModuleTiers(gitShow(args[3] ?? "HEAD", MODULE_TIERS_PATH))
+    parseModuleTiers(gitShow(args[3] ?? "HEAD", MODULE_TIERS_PATH)),
+    parseModuleTiers(baseText)
   );
   if (violations.length === 0) return verdict;
   return {

@@ -351,16 +351,33 @@ test("the tier list is sorted and a module missing from it defaults to high", ()
 
 test("tier list changes: adding at high passes; removal passes; lowering and adding below high fail", () => {
   const base = { almanac: "standard", cap: "high" };
-  assert.deepEqual(tierListViolations(base, { ...base, fresh: "high" }), []);
-  assert.deepEqual(tierListViolations(base, { ...base, cap: "high" }), []);
-  assert.deepEqual(tierListViolations(base, { ...base, almanac: "high" }), []);
+  const v = (head, ...refs) =>
+    tierListViolations(head, ...(refs.length ? refs : [base]));
+  assert.deepEqual(v({ ...base, fresh: "high" }), []);
+  assert.deepEqual(v({ ...base, almanac: "high" }), []);
+  assert.deepEqual(v({ almanac: "standard" }), []);
+  assert.equal(v({ ...base, cap: "standard" }).length, 1);
+  assert.equal(v({ ...base, fresh: "standard" }).length, 1);
+});
+
+test("with a second reference (the PR's own base) a tier raised on dev after the cut is not a lowering", () => {
+  const dev = { almanac: "high", cap: "high" };
+  const stagingBase = { almanac: "standard", cap: "high" };
+  // Release PR: merge commit still has almanac standard, dev raised it.
+  assert.deepEqual(tierListViolations(stagingBase, dev, stagingBase), []);
+  // A staging-based PR that lowers a tier below both fails.
   assert.equal(
-    tierListViolations(base, { ...base, cap: "standard" }).length,
+    tierListViolations(
+      { almanac: "standard", cap: "standard" },
+      dev,
+      stagingBase
+    ).length,
     1
   );
-  assert.deepEqual(tierListViolations(base, { almanac: "standard" }), []);
+  // A new module below high is lower than every reference.
   assert.equal(
-    tierListViolations(base, { ...base, fresh: "standard" }).length,
+    tierListViolations({ ...stagingBase, fresh: "standard" }, dev, stagingBase)
+      .length,
     1
   );
 });
@@ -438,6 +455,18 @@ test("--compare-tiers compares two data files without git", () => {
     assert.equal(bad.status, 1);
     assert.match(bad.stdout, CAP_LOWERED);
     assert.equal(run(base).status, 2);
+    const raised = file("raised.json", { almanac: "high", cap: "high" });
+    const stale = file("stale.json", { almanac: "standard", cap: "high" });
+    assert.equal(run(raised, stale, stale).status, 0);
+    assert.equal(run(raised, stale).status, 1);
+    assert.equal(
+      run(
+        raised,
+        file("low.json", { almanac: "standard", cap: "standard" }),
+        stale
+      ).status,
+      1
+    );
     const garbled = join(dir, "garbled.json");
     writeFileSync(garbled, "{not json");
     assert.notEqual(run(base, garbled).status, 0);
@@ -463,7 +492,8 @@ test("the module tier list check runs in its own job that never runs PR code", (
     !job.includes("base.ref"),
     "the check must not depend on the PR base"
   );
-  assert.ok(!job.includes("base.sha"));
+  assert.ok(!job.includes("ref: ${{ github.event.pull_request.base"));
+  assert.ok(job.includes("ref=$PR_BASE_SHA"));
   assert.ok(job.includes("--compare-tiers"));
   assert.ok(job.includes("ref=$MERGE_SHA"));
   for (const forbidden of [

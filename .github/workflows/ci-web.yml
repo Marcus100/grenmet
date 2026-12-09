@@ -171,6 +171,9 @@ jobs:
           # refs/pull/N/merge lives in the base repo: a branch forked before
           # another PR added a module shows no change unless it edits the file.
           MERGE_SHA: ${{ github.sha }}
+          # The PR's own base (dev, staging or main): a tier raised on dev
+          # after a release was cut is not a lowering by that release PR.
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           if [ ! -f apps/api/fastapi/module-tiers.json ]; then
@@ -181,7 +184,13 @@ jobs:
           # Only data from the merge commit; a deleted file fails the request.
           gh api -H "Accept: application/vnd.github.raw+json" \
             "repos/$BASE_REPO/contents/apps/api/fastapi/module-tiers.json?ref=$MERGE_SHA" > "$head"
-          node scripts/guardrails/risk-tier.mjs --compare-tiers apps/api/fastapi/module-tiers.json "$head"
+          prbase="$RUNNER_TEMP/pr-base-module-tiers.json"
+          extra=()
+          if gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$BASE_REPO/contents/apps/api/fastapi/module-tiers.json?ref=$PR_BASE_SHA" > "$prbase"; then
+            extra=("$prbase")
+          fi
+          node scripts/guardrails/risk-tier.mjs --compare-tiers apps/api/fastapi/module-tiers.json "$head" "${extra[@]}"
 
   guardrails:
     name: Repository Guardrails
