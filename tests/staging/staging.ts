@@ -144,9 +144,11 @@ async function enterAuthenticatorCode(
   if (!asked) {
     return;
   }
-  // Waiting for an unused step can take up to one step; give the test that time.
-  test.info().setTimeout(test.info().timeout + (TOTP_STEP_SECONDS + 5) * 1000);
-  await field.fill(await claimTotp(secret));
+  // Each wait for an unused step is added to the test's time limit.
+  const code = await claimTotp(secret, (ms) =>
+    test.info().setTimeout(test.info().timeout + ms)
+  );
+  await field.fill(code);
   await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
 }
 
@@ -156,7 +158,10 @@ async function enterAuthenticatorCode(
  * and the journeys sign in several times from two workers, so each sign-in
  * claims its step with a file only one process can create.
  */
-export async function claimTotp(secret: string): Promise<string> {
+export async function claimTotp(
+  secret: string,
+  onWait: (ms: number) => void = () => undefined
+): Promise<string> {
   const folder = join(
     tmpdir(),
     "grenmet-staging-totp",
@@ -177,6 +182,7 @@ export async function claimTotp(secret: string): Promise<string> {
         }
       }
     }
+    onWait(left + 500);
     await sleep(left + 500);
   }
 }
