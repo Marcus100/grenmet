@@ -14,6 +14,7 @@ import { transportCreateRouteEntry } from "../clients/transportCreateRouteEntry.
 import type {
   TransportCreateRouteEntryOptions,
   TransportCreateRouteEntryStatus201,
+  TransportCreateRouteEntryStatus401,
   TransportCreateRouteEntryStatus403,
   TransportCreateRouteEntryStatus409,
   TransportCreateRouteEntryStatus422,
@@ -32,6 +33,7 @@ export function transportCreateRouteEntryMutationOptions<TContext = unknown>(
   return mutationOptions<
     TransportCreateRouteEntryStatus201,
     ResponseErrorConfig<
+      | TransportCreateRouteEntryStatus401
       | TransportCreateRouteEntryStatus403
       | TransportCreateRouteEntryStatus409
       | TransportCreateRouteEntryStatus422
@@ -61,6 +63,7 @@ export function useTransportCreateRouteEntry<TContext>(
     mutation?: UseMutationOptions<
       TransportCreateRouteEntryStatus201,
       ResponseErrorConfig<
+        | TransportCreateRouteEntryStatus401
         | TransportCreateRouteEntryStatus403
         | TransportCreateRouteEntryStatus409
         | TransportCreateRouteEntryStatus422
@@ -84,6 +87,7 @@ export function useTransportCreateRouteEntry<TContext>(
   ) as UseMutationOptions<
     TransportCreateRouteEntryStatus201,
     ResponseErrorConfig<
+      | TransportCreateRouteEntryStatus401
       | TransportCreateRouteEntryStatus403
       | TransportCreateRouteEntryStatus409
       | TransportCreateRouteEntryStatus422
@@ -96,6 +100,7 @@ export function useTransportCreateRouteEntry<TContext>(
   return useMutation<
     TransportCreateRouteEntryStatus201,
     ResponseErrorConfig<
+      | TransportCreateRouteEntryStatus401
       | TransportCreateRouteEntryStatus403
       | TransportCreateRouteEntryStatus409
       | TransportCreateRouteEntryStatus422
@@ -113,6 +118,7 @@ export function useTransportCreateRouteEntry<TContext>(
   ) as UseMutationResult<
     TransportCreateRouteEntryStatus201,
     ResponseErrorConfig<
+      | TransportCreateRouteEntryStatus401
       | TransportCreateRouteEntryStatus403
       | TransportCreateRouteEntryStatus409
       | TransportCreateRouteEntryStatus422

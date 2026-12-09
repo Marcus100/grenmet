@@ -10,6 +10,10 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const janitorialListStaffStatus200Schema = janitorialStaffListSchema;
 
+export const janitorialListStaffStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialListStaffStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -27,6 +31,7 @@ export const janitorialListStaffResponseSchema =
   janitorialListStaffStatus200Schema;
 
 export const janitorialListStaffErrorSchema = z.union([
+  janitorialListStaffStatus401Schema,
   janitorialListStaffStatus403Schema,
   janitorialListStaffStatus422Schema,
   janitorialListStaffStatus503Schema,

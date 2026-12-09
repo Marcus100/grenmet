@@ -19,9 +19,10 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { prRiskTier, riskTier } from "../guardrails/risk-tier.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { authorFamily, stripComments } from "./review-gate.mjs";
 
-export const REPO = "Marcus100/grenmet";
+export const REPO = GRENMET_REPO;
 export const FOOTERS = {
   claude: "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
   codex: "Generated with Codex",
@@ -158,7 +159,9 @@ const defaultIo = {
 function must(result, what) {
   if (result.status !== 0)
     throw Object.assign(
-      new Error(`${what} failed: ${result.stderr.trim() || result.stdout.trim()}`),
+      new Error(
+        `${what} failed: ${result.stderr.trim() || result.stdout.trim()}`
+      ),
       { exit: EXIT_FAIL }
     );
   return result.stdout;
@@ -167,7 +170,12 @@ function must(result, what) {
 /** The tier of this branch's diff against origin/<base>, from risk-tier rules. */
 export function branchTier(opts, io) {
   const files = must(
-    io.git(["diff", "--name-only", "--find-renames", `origin/${opts.base}...HEAD`]),
+    io.git([
+      "diff",
+      "--name-only",
+      "--find-renames",
+      `origin/${opts.base}...HEAD`,
+    ]),
     "git diff"
   )
     .split(NEWLINES)
@@ -179,7 +187,12 @@ export function branchTier(opts, io) {
 export function pullTier(number, io) {
   const pages = JSON.parse(
     must(
-      io.gh(["api", "--paginate", "--slurp", `repos/${REPO}/pulls/${number}/files`]),
+      io.gh([
+        "api",
+        "--paginate",
+        "--slurp",
+        `repos/${REPO}/pulls/${number}/files`,
+      ]),
       "gh api files"
     ) || "[]"
   );
@@ -229,7 +242,10 @@ export function update(opts, io) {
   }
   const tier = pullTier(opts.update, io);
   const view = JSON.parse(
-    must(io.gh(["pr", "view", opts.update, "--repo", REPO, "--json", "labels"]), "gh pr view")
+    must(
+      io.gh(["pr", "view", opts.update, "--repo", REPO, "--json", "labels"]),
+      "gh pr view"
+    )
   );
   const names = (view.labels ?? []).map((label) => label.name);
   const wanted = `risk:${tier}`;
@@ -238,10 +254,20 @@ export function update(opts, io) {
     io.out(`pr-open: PR #${opts.update} already has ${wanted}`);
     return 0;
   }
-  const args = ["pr", "edit", opts.update, "--repo", REPO, "--add-label", wanted];
+  const args = [
+    "pr",
+    "edit",
+    opts.update,
+    "--repo",
+    REPO,
+    "--add-label",
+    wanted,
+  ];
   for (const name of stale) args.push("--remove-label", name);
   must(io.gh(args), "gh pr edit");
-  io.out(`pr-open: PR #${opts.update} relabelled ${stale.join(",") || "none"} -> ${wanted}`);
+  io.out(
+    `pr-open: PR #${opts.update} relabelled ${stale.join(",") || "none"} -> ${wanted}`
+  );
   return 0;
 }
 

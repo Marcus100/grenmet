@@ -13,6 +13,10 @@ export const hrUpdateSetupPolicyPathKeySchema = z.string();
 
 export const hrUpdateSetupPolicyStatus200Schema = policyPublicSchema;
 
+export const hrUpdateSetupPolicyStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrUpdateSetupPolicyStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const hrUpdateSetupPolicyResponseSchema =
   hrUpdateSetupPolicyStatus200Schema;
 
 export const hrUpdateSetupPolicyErrorSchema = z.union([
+  hrUpdateSetupPolicyStatus401Schema,
   hrUpdateSetupPolicyStatus403Schema,
   hrUpdateSetupPolicyStatus404Schema,
   hrUpdateSetupPolicyStatus409Schema,

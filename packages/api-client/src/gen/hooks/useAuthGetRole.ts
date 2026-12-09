@@ -15,6 +15,8 @@ import { authGetRole } from "../clients/authGetRole.js";
 import type {
   AuthGetRoleOptions,
   AuthGetRoleStatus200,
+  AuthGetRoleStatus401,
+  AuthGetRoleStatus403,
   AuthGetRoleStatus404,
   AuthGetRoleStatus422,
 } from "../models/AuthGetRole.js";
@@ -35,7 +37,12 @@ export function authGetRoleQueryOptions(
   const queryKey = authGetRoleQueryKey({ path });
   return queryOptions<
     AuthGetRoleStatus200,
-    ResponseErrorConfig<AuthGetRoleStatus404 | AuthGetRoleStatus422>,
+    ResponseErrorConfig<
+      | AuthGetRoleStatus401
+      | AuthGetRoleStatus403
+      | AuthGetRoleStatus404
+      | AuthGetRoleStatus422
+    >,
     AuthGetRoleStatus200,
     typeof queryKey
   >({
@@ -68,7 +75,12 @@ export function useAuthGetRole<
     query?: Partial<
       QueryObserverOptions<
         AuthGetRoleStatus200,
-        ResponseErrorConfig<AuthGetRoleStatus404 | AuthGetRoleStatus422>,
+        ResponseErrorConfig<
+          | AuthGetRoleStatus401
+          | AuthGetRoleStatus403
+          | AuthGetRoleStatus404
+          | AuthGetRoleStatus422
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -94,7 +106,12 @@ export function useAuthGetRole<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<AuthGetRoleStatus404 | AuthGetRoleStatus422>
+    ResponseErrorConfig<
+      | AuthGetRoleStatus401
+      | AuthGetRoleStatus403
+      | AuthGetRoleStatus404
+      | AuthGetRoleStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

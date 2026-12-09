@@ -15,6 +15,7 @@ import { hrGetParkingPermits } from "../clients/hrGetParkingPermits.js";
 import type {
   HrGetParkingPermitsOptions,
   HrGetParkingPermitsStatus200,
+  HrGetParkingPermitsStatus401,
   HrGetParkingPermitsStatus403,
   HrGetParkingPermitsStatus422,
 } from "../models/HrGetParkingPermits.js";
@@ -38,7 +39,9 @@ export function hrGetParkingPermitsQueryOptions(
   return queryOptions<
     HrGetParkingPermitsStatus200,
     ResponseErrorConfig<
-      HrGetParkingPermitsStatus403 | HrGetParkingPermitsStatus422
+      | HrGetParkingPermitsStatus401
+      | HrGetParkingPermitsStatus403
+      | HrGetParkingPermitsStatus422
     >,
     HrGetParkingPermitsStatus200,
     typeof queryKey
@@ -77,7 +80,9 @@ export function useHrGetParkingPermits<
       QueryObserverOptions<
         HrGetParkingPermitsStatus200,
         ResponseErrorConfig<
-          HrGetParkingPermitsStatus403 | HrGetParkingPermitsStatus422
+          | HrGetParkingPermitsStatus401
+          | HrGetParkingPermitsStatus403
+          | HrGetParkingPermitsStatus422
         >,
         TData,
         TQueryData,
@@ -107,7 +112,9 @@ export function useHrGetParkingPermits<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrGetParkingPermitsStatus403 | HrGetParkingPermitsStatus422
+      | HrGetParkingPermitsStatus401
+      | HrGetParkingPermitsStatus403
+      | HrGetParkingPermitsStatus422
     >
   > & { queryKey: TQueryKey };
 

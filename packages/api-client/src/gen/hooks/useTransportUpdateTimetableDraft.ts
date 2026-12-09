@@ -14,6 +14,7 @@ import { transportUpdateTimetableDraft } from "../clients/transportUpdateTimetab
 import type {
   TransportUpdateTimetableDraftOptions,
   TransportUpdateTimetableDraftStatus200,
+  TransportUpdateTimetableDraftStatus401,
   TransportUpdateTimetableDraftStatus403,
   TransportUpdateTimetableDraftStatus404,
   TransportUpdateTimetableDraftStatus409,
@@ -35,6 +36,7 @@ export function transportUpdateTimetableDraftMutationOptions<
   return mutationOptions<
     TransportUpdateTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportUpdateTimetableDraftStatus401
       | TransportUpdateTimetableDraftStatus403
       | TransportUpdateTimetableDraftStatus404
       | TransportUpdateTimetableDraftStatus409
@@ -66,6 +68,7 @@ export function useTransportUpdateTimetableDraft<TContext>(
     mutation?: UseMutationOptions<
       TransportUpdateTimetableDraftStatus200,
       ResponseErrorConfig<
+        | TransportUpdateTimetableDraftStatus401
         | TransportUpdateTimetableDraftStatus403
         | TransportUpdateTimetableDraftStatus404
         | TransportUpdateTimetableDraftStatus409
@@ -90,6 +93,7 @@ export function useTransportUpdateTimetableDraft<TContext>(
   ) as UseMutationOptions<
     TransportUpdateTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportUpdateTimetableDraftStatus401
       | TransportUpdateTimetableDraftStatus403
       | TransportUpdateTimetableDraftStatus404
       | TransportUpdateTimetableDraftStatus409
@@ -103,6 +107,7 @@ export function useTransportUpdateTimetableDraft<TContext>(
   return useMutation<
     TransportUpdateTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportUpdateTimetableDraftStatus401
       | TransportUpdateTimetableDraftStatus403
       | TransportUpdateTimetableDraftStatus404
       | TransportUpdateTimetableDraftStatus409
@@ -121,6 +126,7 @@ export function useTransportUpdateTimetableDraft<TContext>(
   ) as UseMutationResult<
     TransportUpdateTimetableDraftStatus200,
     ResponseErrorConfig<
+      | TransportUpdateTimetableDraftStatus401
       | TransportUpdateTimetableDraftStatus403
       | TransportUpdateTimetableDraftStatus404
       | TransportUpdateTimetableDraftStatus409

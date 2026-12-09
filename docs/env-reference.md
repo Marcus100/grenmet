@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-330 variables.
+333 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -284,9 +284,12 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SENTRY_CRONS_ENABLED` | api: worker | no | no | `false` |
 | `SENTRY_DSN` | api: settings | no | no | unset |
 | `SENTRY_LOGS_ENABLED` | api: telemetry | no | no | `"true"` |
-| `SENTRY_RELEASE` | api: telemetry | no | no | unset |
+| `SENTRY_RELEASE` | api: telemetry, utils/router | no | no | api telemetry: unset; api utils/router: `""` |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `15` |
 | `SESSION_EXPIRE_DAYS` | api: auth | no | no | `30` |
+| `SESSION_IDLE_DAYS` | api: auth | no | no | `14` |
+| `SESSION_PRIVILEGED_ABSOLUTE_HOURS` | api: auth | no | no | `12` |
+| `SESSION_PRIVILEGED_IDLE_MINUTES` | api: auth | no | no | `30` |
 | `SESSION_REUSE_GRACE_SECONDS` | api: auth | no | no | `30` |
 | `SHOPKEEPER_APP_URL` | api: auth | no | no | `"https://shopkeeper.barrels.gd"` |
 | `SIGNAL_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3004"`; web auth: unset |

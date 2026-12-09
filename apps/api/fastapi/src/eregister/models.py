@@ -47,6 +47,11 @@ class ERegisterSend(Base):
     next_retry_at: Mapped[datetime | None]
     last_error: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     sent_at: Mapped[datetime | None]
+    # A hand-off refused by design, not a fault. The same fact as detail.policy, as
+    # a column so the monitoring role (no access to detail) can filter on it (#3030).
+    refused_by_policy: Mapped[bool] = mapped_column(
+        default=False, server_default=sa.false()
+    )
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user.id", ondelete="SET NULL"), nullable=True
     )

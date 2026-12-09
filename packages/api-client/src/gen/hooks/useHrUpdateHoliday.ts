@@ -15,6 +15,7 @@ import type {
   HrUpdateHolidayOptions,
   HrUpdateHolidayStatus200,
   HrUpdateHolidayStatus400,
+  HrUpdateHolidayStatus401,
   HrUpdateHolidayStatus403,
   HrUpdateHolidayStatus404,
   HrUpdateHolidayStatus422,
@@ -33,6 +34,7 @@ export function hrUpdateHolidayMutationOptions<TContext = unknown>(
     HrUpdateHolidayStatus200,
     ResponseErrorConfig<
       | HrUpdateHolidayStatus400
+      | HrUpdateHolidayStatus401
       | HrUpdateHolidayStatus403
       | HrUpdateHolidayStatus404
       | HrUpdateHolidayStatus422
@@ -63,6 +65,7 @@ export function useHrUpdateHoliday<TContext>(
       HrUpdateHolidayStatus200,
       ResponseErrorConfig<
         | HrUpdateHolidayStatus400
+        | HrUpdateHolidayStatus401
         | HrUpdateHolidayStatus403
         | HrUpdateHolidayStatus404
         | HrUpdateHolidayStatus422
@@ -86,6 +89,7 @@ export function useHrUpdateHoliday<TContext>(
     HrUpdateHolidayStatus200,
     ResponseErrorConfig<
       | HrUpdateHolidayStatus400
+      | HrUpdateHolidayStatus401
       | HrUpdateHolidayStatus403
       | HrUpdateHolidayStatus404
       | HrUpdateHolidayStatus422
@@ -98,6 +102,7 @@ export function useHrUpdateHoliday<TContext>(
     HrUpdateHolidayStatus200,
     ResponseErrorConfig<
       | HrUpdateHolidayStatus400
+      | HrUpdateHolidayStatus401
       | HrUpdateHolidayStatus403
       | HrUpdateHolidayStatus404
       | HrUpdateHolidayStatus422
@@ -115,6 +120,7 @@ export function useHrUpdateHoliday<TContext>(
     HrUpdateHolidayStatus200,
     ResponseErrorConfig<
       | HrUpdateHolidayStatus400
+      | HrUpdateHolidayStatus401
       | HrUpdateHolidayStatus403
       | HrUpdateHolidayStatus404
       | HrUpdateHolidayStatus422

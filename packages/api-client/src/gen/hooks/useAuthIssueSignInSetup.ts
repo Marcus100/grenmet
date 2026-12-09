@@ -15,6 +15,7 @@ import type {
   AuthIssueSignInSetupOptions,
   AuthIssueSignInSetupStatus201,
   AuthIssueSignInSetupStatus400,
+  AuthIssueSignInSetupStatus401,
   AuthIssueSignInSetupStatus403,
   AuthIssueSignInSetupStatus404,
   AuthIssueSignInSetupStatus409,
@@ -35,6 +36,7 @@ export function authIssueSignInSetupMutationOptions<TContext = unknown>(
     AuthIssueSignInSetupStatus201,
     ResponseErrorConfig<
       | AuthIssueSignInSetupStatus400
+      | AuthIssueSignInSetupStatus401
       | AuthIssueSignInSetupStatus403
       | AuthIssueSignInSetupStatus404
       | AuthIssueSignInSetupStatus409
@@ -67,6 +69,7 @@ export function useAuthIssueSignInSetup<TContext>(
       AuthIssueSignInSetupStatus201,
       ResponseErrorConfig<
         | AuthIssueSignInSetupStatus400
+        | AuthIssueSignInSetupStatus401
         | AuthIssueSignInSetupStatus403
         | AuthIssueSignInSetupStatus404
         | AuthIssueSignInSetupStatus409
@@ -92,6 +95,7 @@ export function useAuthIssueSignInSetup<TContext>(
     AuthIssueSignInSetupStatus201,
     ResponseErrorConfig<
       | AuthIssueSignInSetupStatus400
+      | AuthIssueSignInSetupStatus401
       | AuthIssueSignInSetupStatus403
       | AuthIssueSignInSetupStatus404
       | AuthIssueSignInSetupStatus409
@@ -106,6 +110,7 @@ export function useAuthIssueSignInSetup<TContext>(
     AuthIssueSignInSetupStatus201,
     ResponseErrorConfig<
       | AuthIssueSignInSetupStatus400
+      | AuthIssueSignInSetupStatus401
       | AuthIssueSignInSetupStatus403
       | AuthIssueSignInSetupStatus404
       | AuthIssueSignInSetupStatus409
@@ -125,6 +130,7 @@ export function useAuthIssueSignInSetup<TContext>(
     AuthIssueSignInSetupStatus201,
     ResponseErrorConfig<
       | AuthIssueSignInSetupStatus400
+      | AuthIssueSignInSetupStatus401
       | AuthIssueSignInSetupStatus403
       | AuthIssueSignInSetupStatus404
       | AuthIssueSignInSetupStatus409

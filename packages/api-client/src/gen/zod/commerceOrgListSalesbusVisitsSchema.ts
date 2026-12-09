@@ -21,6 +21,9 @@ export const commerceOrgListSalesbusVisitsStatus200Schema = z.array(
   salesbusVisitPublicSchema
 );
 
+export const commerceOrgListSalesbusVisitsStatus400Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const commerceOrgListSalesbusVisitsStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -39,6 +42,7 @@ export const commerceOrgListSalesbusVisitsResponseSchema =
   commerceOrgListSalesbusVisitsStatus200Schema;
 
 export const commerceOrgListSalesbusVisitsErrorSchema = z.union([
+  commerceOrgListSalesbusVisitsStatus400Schema,
   commerceOrgListSalesbusVisitsStatus401Schema,
   commerceOrgListSalesbusVisitsStatus403Schema,
   commerceOrgListSalesbusVisitsStatus404Schema,

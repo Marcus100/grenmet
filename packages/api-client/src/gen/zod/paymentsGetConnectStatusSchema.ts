@@ -21,6 +21,10 @@ export const paymentsGetConnectStatusStatus200Schema =
     "Where the business's Stripe account stands."
   );
 
+export const paymentsGetConnectStatusStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const paymentsGetConnectStatusStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -45,6 +49,7 @@ export const paymentsGetConnectStatusResponseSchema =
   paymentsGetConnectStatusStatus200Schema;
 
 export const paymentsGetConnectStatusErrorSchema = z.union([
+  paymentsGetConnectStatusStatus400Schema,
   paymentsGetConnectStatusStatus401Schema,
   paymentsGetConnectStatusStatus403Schema,
   paymentsGetConnectStatusStatus422Schema,

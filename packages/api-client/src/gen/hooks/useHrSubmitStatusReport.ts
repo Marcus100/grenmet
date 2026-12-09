@@ -15,6 +15,7 @@ import type {
   HrSubmitStatusReportOptions,
   HrSubmitStatusReportStatus200,
   HrSubmitStatusReportStatus400,
+  HrSubmitStatusReportStatus401,
   HrSubmitStatusReportStatus403,
   HrSubmitStatusReportStatus404,
   HrSubmitStatusReportStatus422,
@@ -33,6 +34,7 @@ export function hrSubmitStatusReportMutationOptions<TContext = unknown>(
     HrSubmitStatusReportStatus200,
     ResponseErrorConfig<
       | HrSubmitStatusReportStatus400
+      | HrSubmitStatusReportStatus401
       | HrSubmitStatusReportStatus403
       | HrSubmitStatusReportStatus404
       | HrSubmitStatusReportStatus422
@@ -63,6 +65,7 @@ export function useHrSubmitStatusReport<TContext>(
       HrSubmitStatusReportStatus200,
       ResponseErrorConfig<
         | HrSubmitStatusReportStatus400
+        | HrSubmitStatusReportStatus401
         | HrSubmitStatusReportStatus403
         | HrSubmitStatusReportStatus404
         | HrSubmitStatusReportStatus422
@@ -86,6 +89,7 @@ export function useHrSubmitStatusReport<TContext>(
     HrSubmitStatusReportStatus200,
     ResponseErrorConfig<
       | HrSubmitStatusReportStatus400
+      | HrSubmitStatusReportStatus401
       | HrSubmitStatusReportStatus403
       | HrSubmitStatusReportStatus404
       | HrSubmitStatusReportStatus422
@@ -98,6 +102,7 @@ export function useHrSubmitStatusReport<TContext>(
     HrSubmitStatusReportStatus200,
     ResponseErrorConfig<
       | HrSubmitStatusReportStatus400
+      | HrSubmitStatusReportStatus401
       | HrSubmitStatusReportStatus403
       | HrSubmitStatusReportStatus404
       | HrSubmitStatusReportStatus422
@@ -115,6 +120,7 @@ export function useHrSubmitStatusReport<TContext>(
     HrSubmitStatusReportStatus200,
     ResponseErrorConfig<
       | HrSubmitStatusReportStatus400
+      | HrSubmitStatusReportStatus401
       | HrSubmitStatusReportStatus403
       | HrSubmitStatusReportStatus404
       | HrSubmitStatusReportStatus422

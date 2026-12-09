@@ -33,6 +33,10 @@ export const paymentsListDisputesHeaderXBarrelsOrganisationSchema = z
 
 export const paymentsListDisputesStatus200Schema = disputeListPublicSchema;
 
+export const paymentsListDisputesStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const paymentsListDisputesStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -50,6 +54,7 @@ export const paymentsListDisputesResponseSchema =
   paymentsListDisputesStatus200Schema;
 
 export const paymentsListDisputesErrorSchema = z.union([
+  paymentsListDisputesStatus400Schema,
   paymentsListDisputesStatus401Schema,
   paymentsListDisputesStatus403Schema,
   paymentsListDisputesStatus422Schema,

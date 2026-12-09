@@ -29,6 +29,12 @@ export type HrIssueParkingDecalStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrIssueParkingDecalStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrIssueParkingDecalStatus403 = ApiError;
 
 /**
@@ -55,6 +61,7 @@ export type HrIssueParkingDecalOptions = {
 export type HrIssueParkingDecalResponses = {
   "200": HrIssueParkingDecalStatus200;
   "400": HrIssueParkingDecalStatus400;
+  "401": HrIssueParkingDecalStatus401;
   "403": HrIssueParkingDecalStatus403;
   "404": HrIssueParkingDecalStatus404;
   "422": HrIssueParkingDecalStatus422;

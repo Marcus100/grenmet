@@ -18,6 +18,12 @@ export type TransportUpdateRouteEntryStatus200 = TransportRoute;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type TransportUpdateRouteEntryStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type TransportUpdateRouteEntryStatus403 = ApiError;
 
 /**
@@ -55,6 +61,7 @@ export type TransportUpdateRouteEntryOptions = {
 
 export type TransportUpdateRouteEntryResponses = {
   "200": TransportUpdateRouteEntryStatus200;
+  "401": TransportUpdateRouteEntryStatus401;
   "403": TransportUpdateRouteEntryStatus403;
   "404": TransportUpdateRouteEntryStatus404;
   "409": TransportUpdateRouteEntryStatus409;

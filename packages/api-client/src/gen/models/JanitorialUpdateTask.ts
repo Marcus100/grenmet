@@ -17,6 +17,12 @@ export type JanitorialUpdateTaskStatus200 = JanitorialTask;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialUpdateTaskStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialUpdateTaskStatus403 = ApiError;
 
 /**
@@ -54,6 +60,7 @@ export type JanitorialUpdateTaskOptions = {
 
 export type JanitorialUpdateTaskResponses = {
   "200": JanitorialUpdateTaskStatus200;
+  "401": JanitorialUpdateTaskStatus401;
   "403": JanitorialUpdateTaskStatus403;
   "404": JanitorialUpdateTaskStatus404;
   "409": JanitorialUpdateTaskStatus409;

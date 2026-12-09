@@ -11,7 +11,6 @@ import {
   parseHandoffRequest,
   startHandoff,
 } from "@/lib/handoff";
-import { hasJoinIntent } from "@/lib/join-intent";
 import { readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
 import { joinApp } from "./actions";
@@ -60,19 +59,10 @@ export default async function ContinuePage({ searchParams }: PageProps) {
   const sessionToken = await readSessionCookie();
   if (!sessionToken) redirect(signInPath(request));
 
-  let result = await startHandoff(request, sessionToken);
-  // An instant-join app (no administrator approval) is joined without the
-  // question, but never on this GET alone: `state` is checked only by the app,
-  // so anyone can write a /continue link. It needs the mark the emailed-code
-  // sign-in leaves for this session, app and state (lib/join-intent.ts). A
-  // staff app (`request`) always keeps its explicit request screen.
-  if (
-    result.kind === "join" &&
-    !result.request &&
-    (await hasJoinIntent(request, sessionToken))
-  ) {
-    result = await startHandoff(request, sessionToken, true);
-  }
+  // A self-service app needs no question: the API hands the code over and the
+  // app's own callback (which checks `state`) does the joining (#3081). Only a
+  // staff app keeps a screen here: its access request.
+  const result = await startHandoff(request, sessionToken);
   if (result.kind === "redirect") redirect(result.url);
   if (result.kind === "sign-in") redirect(signInPath(request));
   switch (result.kind) {
@@ -144,9 +134,7 @@ export default async function ContinuePage({ searchParams }: PageProps) {
       return (
         <AuthShell>
           <AuthHeading title={`Join ${result.label}?`}>
-            {result.request
-              ? `An administrator approves access to ${result.label}. Join to send your request.`
-              : `You'll use your Barrels account to sign in to ${result.label}. You only need to do this once.`}
+            {`An administrator approves access to ${result.label}. Join to send your request.`}
           </AuthHeading>
           <form action={joinApp} className="grid grid-cols-2 gap-3">
             <input name="app" type="hidden" value={request.app} />

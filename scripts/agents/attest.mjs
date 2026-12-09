@@ -24,9 +24,21 @@
 // same. A push that changes any file needs a new review; there is no
 // path-based exception.
 //
+// --carry-from <sha> (#3142) moves a clean review of an earlier head <sha> to
+// the live head when the PR's own change is unchanged: every commit after
+// <sha> is a two-parent merge from origin/dev and the verbatim patch-id of the
+// PR's own diff (merge base with origin/dev .. head) is the same at both
+// heads (scripts/agents/review-carry.mjs). It needs the clean review
+// record(s) for <sha> among the PR's member comments, posts a carried record
+// per clean reviewer for the live head (naming <sha> and the patch-id), and
+// moves the Security review line, if the body has one for <sha>. The line
+// stays in the plain `(reviewer, sha)` form the merge hook accepts; the
+// carry details are in the posted records. Run it in a clone that has both
+// heads and origin/dev. Any other difference refuses; any git error refuses.
+//
 // The body is read again immediately before the write; if anyone changed it
 // (or the head moved) since the first read, nothing is written. It writes
-// only to Marcus100/grenmet unless --allow-other-repo is given with --repo.
+// only to this repository (scripts/lib/repo.mjs) unless --allow-other-repo is given with --repo.
 //
 // It never invents a review: it runs no review and reads no findings. It
 // writes only the reviewer and head the caller states, and says so.
@@ -45,6 +57,12 @@ import {
   quotedLines,
   reviewLineState,
 } from "./land.mjs";
+import {
+  carriedRecordBody,
+  cleanRecordsFor,
+  defaultGit,
+  verifyCarry,
+} from "./review-carry.mjs";
 import { codeReviews, securityReviews } from "./review-lines.mjs";
 
 export const EXIT = { OK: 0, REFUSED: 1, UNCONFIRMED: 5, USAGE: 2 };
@@ -66,8 +84,16 @@ const SCOPE = /^[^\n\r\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]{1,300}$/u;
 const SCOPE_HIDES = /--|<!|```|~~~/u;
 const SCOPE_START = /^[ \t]*scope of that review:/iu;
 const KINDS = {
-  code: { label: "Code review", start: /^[ \t]*code review:/iu, verdict: "no blocking findings" },
-  security: { label: "Security review", start: REVIEW_LINE_START, verdict: "no open findings" },
+  code: {
+    label: "Code review",
+    start: /^[ \t]*code review:/iu,
+    verdict: "no blocking findings",
+  },
+  security: {
+    label: "Security review",
+    start: REVIEW_LINE_START,
+    verdict: "no open findings",
+  },
 };
 const VALUE_FLAGS = new Map([
   ["--kind", "kind"],
@@ -75,6 +101,7 @@ const VALUE_FLAGS = new Map([
   ["--verdict", "verdict"],
   ["--repo", "repo"],
   ["--reviewed-head", "reviewedHead"],
+  ["--carry-from", "carryFrom"],
   ["--reviewer", "reviewer"],
 ]);
 const SWITCHES = new Map([
@@ -83,12 +110,26 @@ const SWITCHES = new Map([
   ["--dry-run", "dryRun"],
 ]);
 const USAGE =
-  "Usage: node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <40-char sha> [--kind security|code] [--verdict clean|findings] [--scope text] [--carry-over] [--dry-run] [--repo owner/name --allow-other-repo]";
+  "Usage: node scripts/agents/attest.mjs <pr> --reviewer <name> --reviewed-head <40-char sha> [--kind security|code] [--verdict clean|findings] [--scope text] [--carry-over] [--carry-from <sha>] [--dry-run] [--repo owner/name --allow-other-repo]";
 
 /** The strict line: `Security review: …` (default) or `Code review: …`. */
 export function reviewLine(reviewer, sha, kind = "security") {
   const { label, verdict } = KINDS[kind];
   return `${label}: ${verdict} (${reviewer}, ${sha})`;
+}
+
+/** Validates --carry-from and makes it the reviewed head. */
+function applyCarryFrom(options) {
+  if (options.carryFrom === undefined) return;
+  if (options.carryOver || options.reviewedHead !== undefined)
+    throw new Error(
+      "--carry-from replaces --reviewed-head and --carry-over; give one"
+    );
+  if (!FULL_SHA.test(options.carryFrom))
+    throw new Error("--carry-from takes the full 40-character sha");
+  if (options.kind !== "security")
+    throw new Error("--carry-from works only for the Security review line");
+  options.reviewedHead = options.carryFrom;
 }
 
 export function parseArgs(argv) {
@@ -122,7 +163,10 @@ export function parseArgs(argv) {
     options.scope !== undefined &&
     (!SCOPE.test(options.scope) || SCOPE_HIDES.test(options.scope))
   )
-    throw new Error("--scope takes one line of plain text (300 characters at most)");
+    throw new Error(
+      "--scope takes one line of plain text (300 characters at most)"
+    );
+  applyCarryFrom(options);
   if (!FULL_SHA.test(options.reviewedHead ?? ""))
     throw new Error("--reviewed-head takes the full 40-character sha");
   if (!REPO_SLUG.test(options.repo ?? ""))
@@ -134,7 +178,11 @@ export function parseArgs(argv) {
     throw new Error(
       `attest writes only to ${DEFAULT_REPO}; to write to ${options.repo} add --allow-other-repo`
     );
-  return { ...options, reviewedHead: options.reviewedHead.toLowerCase() };
+  return {
+    ...options,
+    carryFrom: options.carryFrom?.toLowerCase(),
+    reviewedHead: options.reviewedHead.toLowerCase(),
+  };
 }
 
 /**
@@ -310,8 +358,141 @@ function write(options, pull, next, gh) {
       };
 }
 
-export function run(argv, { gh = defaultGh, log = console.log } = {}) {
+function readList(gh, group, number, name, repo) {
+  const result = gh([
+    "api",
+    "--paginate",
+    `repos/${repo}/${group}/${number}/${name}`,
+    "--jq",
+    ".[] | tojson",
+  ]);
+  if (result.status !== 0)
+    throw new Error(
+      `gh api ${name} failed: ${clean(String(result.stderr).split("\n")[0])}`
+    );
+  return String(result.stdout)
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => JSON.parse(line));
+}
+
+/** The live head and the earlier line, or { reason } for a carry that cannot start. */
+function carryPrecheck(options, pull) {
+  if (pull.state !== "OPEN")
+    return { reason: `the PR is ${clean(pull.state)}, not open` };
+  if (pull.baseRefName !== BASE)
+    return {
+      reason: `the base is '${clean(pull.baseRefName)}'; attest only writes on pull requests into ${BASE}`,
+    };
+  const live = String(pull.headRefOid ?? "").toLowerCase();
+  if (!FULL_SHA.test(live)) return { reason: "GitHub gave no full head sha" };
+  const earlier = reviewLineState(pull.body, options.carryFrom);
+  if (earlier.present && earlier.reviewer !== options.reviewer)
+    return {
+      reason: `the line for ${options.carryFrom} names reviewer '${earlier.reviewer}', not '${options.reviewer}'`,
+    };
+  return { earlier, live };
+}
+
+/** Posts one carried record per clean reviewer; a failure line, or null. */
+function postCarried(gh, options, records, details) {
+  const dir = mkdtempSync(join(tmpdir(), "attest-"));
+  try {
+    for (const record of records) {
+      const file = join(dir, `record-${record.kind}-${record.reviewer}.md`);
+      writeFileSync(file, carriedRecordBody(record, details), { mode: 0o600 });
+      const post = gh([
+        "pr",
+        "comment",
+        String(options.number),
+        "--repo",
+        options.repo,
+        "--body-file",
+        file,
+      ]);
+      if (post.status !== 0)
+        return `WRITE FAILED: ${clean(String(post.stderr).split("\n")[0])}`;
+    }
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+  return null;
+}
+
+/** The whole --carry-from flow; returns an exit code. */
+function runCarry(options, { gh, git, log }) {
+  const out = [
+    `attest PR #${options.number} (${options.repo}) --carry-from ${options.carryFrom}`,
+  ];
+  const finish = (code, ...more) => {
+    log([...out, ...more].join("\n"));
+    return code;
+  };
+  const refuse = (reason) => finish(EXIT.REFUSED, `REFUSED: ${reason}`);
+  const pull = readPull(gh, options.number, options.repo);
+  const early = carryPrecheck(options, pull);
+  if (early.reason) return refuse(early.reason);
+  const { earlier, live } = early;
+  const carry = verifyCarry(git, { from: options.carryFrom, to: live });
+  if (!carry.ok) return refuse(carry.reason);
+  const found = cleanRecordsFor(
+    [
+      ...readList(gh, "issues", options.number, "comments", options.repo),
+      ...readList(gh, "pulls", options.number, "reviews", options.repo),
+    ],
+    options.carryFrom,
+    options.reviewer,
+    carry.merges
+  );
+  if (found.reason) return refuse(found.reason);
+  out.push(
+    `Carry: ${options.carryFrom} -> ${live}; ${carry.merges.length} merge commit(s) from dev; patch-id ${carry.patchId} identical.`,
+    disclaimer(options)
+  );
+  const line = reviewLine(options.reviewer, live, "security");
+  const next = earlier.present
+    ? rewriteBody(pull.body, line, "security").body
+    : String(pull.body ?? "");
+  out.push(
+    earlier.present
+      ? `+ ${line}`
+      : `The body has no Security review line for ${options.carryFrom}; only the review records are carried.`
+  );
+  if (options.dryRun) return finish(EXIT.OK, "DRY RUN: nothing was written");
+  const now = readPull(gh, options.number, options.repo);
+  if (
+    String(now.body ?? "") !== String(pull.body ?? "") ||
+    String(now.headRefOid).toLowerCase() !== live
+  )
+    return refuse(
+      "the PR body or head changed while attest was running; nothing was written, run it again"
+    );
+  const failed = postCarried(gh, options, found.records, {
+    ...carry,
+    from: options.carryFrom,
+    to: live,
+  });
+  if (failed) return finish(EXIT.UNCONFIRMED, failed);
+  if (!earlier.present)
+    return finish(
+      EXIT.OK,
+      `WROTE ${found.records.length} carried review record(s) on PR #${options.number}`
+    );
+  const result = write(options, { ...pull, headRefOid: live }, next, gh);
+  return finish(
+    result.exitCode,
+    ...result.lines,
+    `Carried records posted: ${found.records.length}`
+  );
+}
+
+export function run(
+  argv,
+  { gh = defaultGh, git = defaultGit, log = console.log } = {}
+) {
   const options = parseArgs(argv);
+  if (options.carryFrom !== undefined && options.verdict === "clean")
+    return runCarry(options, { gh, git, log });
   if (options.verdict !== "clean") {
     log(
       `attest PR #${options.number}\nREFUSED: the verdict is '${options.verdict}'; a line is written only for a clean review. Fix the findings and review again.`

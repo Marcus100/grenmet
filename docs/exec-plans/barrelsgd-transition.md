@@ -208,9 +208,9 @@ and DNS map never need re-cutting:
 
 | Application | Package | Port | Host | Image |
 | --- | --- | ---: | --- | --- |
-| Barrels Shop (ecommerce) | `@barrelsgd/web-shop` | 3008 | `shop.barrels.gd` | `ghcr.io/marcus100/barrelsgd-web-shop` |
-| Salesbus (point of sale) | `@barrelsgd/web-salesbus` | 3010 | `salesbus.barrels.gd` | `ghcr.io/marcus100/barrelsgd-web-salesbus` |
-| Weather-data proxy | `@barrelsgd/api-hono` | 4000 | `proxy.barrels.gd` | `ghcr.io/marcus100/barrelsgd-api-hono` |
+| Barrels Shop (ecommerce) | `@barrelsgd/web-shop` | 3008 | `shop.barrels.gd` | `ghcr.io/barrels-grenada/barrelsgd-web-shop` |
+| Salesbus (point of sale) | `@barrelsgd/web-salesbus` | 3010 | `salesbus.barrels.gd` | `ghcr.io/barrels-grenada/barrelsgd-web-salesbus` |
+| Weather-data proxy | `@barrelsgd/api-hono` | 4000 | `proxy.barrels.gd` | `ghcr.io/barrels-grenada/barrelsgd-api-hono` |
 
 ### Port allocation strategy
 
@@ -462,18 +462,18 @@ tokens are expected, correct, and must not be renamed.
 
 Build and publish these target images:
 
-- `ghcr.io/marcus100/barrelsgd`
-- `ghcr.io/marcus100/barrelsgd-web-auth`
-- `ghcr.io/marcus100/barrelsgd-web-admin`
-- `ghcr.io/marcus100/barrelsgd-web-gms`
-- `ghcr.io/marcus100/barrelsgd-web-docs`
-- `ghcr.io/marcus100/barrelsgd-web-gaa-admin`
-- `ghcr.io/marcus100/barrelsgd-web-gaa-admin-migrate`
-- `ghcr.io/marcus100/barrelsgd-web-signal`
-- `ghcr.io/marcus100/barrelsgd-web-mbia`
-- `ghcr.io/marcus100/barrelsgd-web-gaa`
-- `ghcr.io/marcus100/barrelsgd-web-barrels`
-- `ghcr.io/marcus100/barrelsgd-web-events`
+- `ghcr.io/barrels-grenada/barrelsgd`
+- `ghcr.io/barrels-grenada/barrelsgd-web-auth`
+- `ghcr.io/barrels-grenada/barrelsgd-web-admin`
+- `ghcr.io/barrels-grenada/barrelsgd-web-gms`
+- `ghcr.io/barrels-grenada/barrelsgd-web-docs`
+- `ghcr.io/barrels-grenada/barrelsgd-web-gaa-admin`
+- `ghcr.io/barrels-grenada/barrelsgd-web-gaa-admin-migrate`
+- `ghcr.io/barrels-grenada/barrelsgd-web-signal`
+- `ghcr.io/barrels-grenada/barrelsgd-web-mbia`
+- `ghcr.io/barrels-grenada/barrelsgd-web-gaa`
+- `ghcr.io/barrels-grenada/barrelsgd-web-barrels`
+- `ghcr.io/barrels-grenada/barrelsgd-web-events`
 
 The Hurricane Plan image is renamed to `barrelsgd-web-docs` rather than retired;
 the app is renamed and rehosted, not dissolved. The migration-runner image

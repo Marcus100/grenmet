@@ -23,6 +23,12 @@ export type AuthAdminActivateAccountStatus200 = OnboardingStatus;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthAdminActivateAccountStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthAdminActivateAccountStatus403 = ApiError;
 
 /**
@@ -58,6 +64,7 @@ export type AuthAdminActivateAccountOptions = {
 
 export type AuthAdminActivateAccountResponses = {
   "200": AuthAdminActivateAccountStatus200;
+  "401": AuthAdminActivateAccountStatus401;
   "403": AuthAdminActivateAccountStatus403;
   "404": AuthAdminActivateAccountStatus404;
   "409": AuthAdminActivateAccountStatus409;

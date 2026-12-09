@@ -15,6 +15,7 @@ import { commerceOrgListSalesbusVisits } from "../clients/commerceOrgListSalesbu
 import type {
   CommerceOrgListSalesbusVisitsOptions,
   CommerceOrgListSalesbusVisitsStatus200,
+  CommerceOrgListSalesbusVisitsStatus400,
   CommerceOrgListSalesbusVisitsStatus401,
   CommerceOrgListSalesbusVisitsStatus403,
   CommerceOrgListSalesbusVisitsStatus404,
@@ -42,6 +43,7 @@ export function commerceOrgListSalesbusVisitsQueryOptions(
   return queryOptions<
     CommerceOrgListSalesbusVisitsStatus200,
     ResponseErrorConfig<
+      | CommerceOrgListSalesbusVisitsStatus400
       | CommerceOrgListSalesbusVisitsStatus401
       | CommerceOrgListSalesbusVisitsStatus403
       | CommerceOrgListSalesbusVisitsStatus404
@@ -89,6 +91,7 @@ export function useCommerceOrgListSalesbusVisits<
       QueryObserverOptions<
         CommerceOrgListSalesbusVisitsStatus200,
         ResponseErrorConfig<
+          | CommerceOrgListSalesbusVisitsStatus400
           | CommerceOrgListSalesbusVisitsStatus401
           | CommerceOrgListSalesbusVisitsStatus403
           | CommerceOrgListSalesbusVisitsStatus404
@@ -124,6 +127,7 @@ export function useCommerceOrgListSalesbusVisits<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | CommerceOrgListSalesbusVisitsStatus400
       | CommerceOrgListSalesbusVisitsStatus401
       | CommerceOrgListSalesbusVisitsStatus403
       | CommerceOrgListSalesbusVisitsStatus404

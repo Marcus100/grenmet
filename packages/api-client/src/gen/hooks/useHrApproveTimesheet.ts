@@ -15,6 +15,7 @@ import type {
   HrApproveTimesheetOptions,
   HrApproveTimesheetStatus200,
   HrApproveTimesheetStatus400,
+  HrApproveTimesheetStatus401,
   HrApproveTimesheetStatus403,
   HrApproveTimesheetStatus404,
   HrApproveTimesheetStatus409,
@@ -34,6 +35,7 @@ export function hrApproveTimesheetMutationOptions<TContext = unknown>(
     HrApproveTimesheetStatus200,
     ResponseErrorConfig<
       | HrApproveTimesheetStatus400
+      | HrApproveTimesheetStatus401
       | HrApproveTimesheetStatus403
       | HrApproveTimesheetStatus404
       | HrApproveTimesheetStatus409
@@ -65,6 +67,7 @@ export function useHrApproveTimesheet<TContext>(
       HrApproveTimesheetStatus200,
       ResponseErrorConfig<
         | HrApproveTimesheetStatus400
+        | HrApproveTimesheetStatus401
         | HrApproveTimesheetStatus403
         | HrApproveTimesheetStatus404
         | HrApproveTimesheetStatus409
@@ -89,6 +92,7 @@ export function useHrApproveTimesheet<TContext>(
     HrApproveTimesheetStatus200,
     ResponseErrorConfig<
       | HrApproveTimesheetStatus400
+      | HrApproveTimesheetStatus401
       | HrApproveTimesheetStatus403
       | HrApproveTimesheetStatus404
       | HrApproveTimesheetStatus409
@@ -102,6 +106,7 @@ export function useHrApproveTimesheet<TContext>(
     HrApproveTimesheetStatus200,
     ResponseErrorConfig<
       | HrApproveTimesheetStatus400
+      | HrApproveTimesheetStatus401
       | HrApproveTimesheetStatus403
       | HrApproveTimesheetStatus404
       | HrApproveTimesheetStatus409
@@ -120,6 +125,7 @@ export function useHrApproveTimesheet<TContext>(
     HrApproveTimesheetStatus200,
     ResponseErrorConfig<
       | HrApproveTimesheetStatus400
+      | HrApproveTimesheetStatus401
       | HrApproveTimesheetStatus403
       | HrApproveTimesheetStatus404
       | HrApproveTimesheetStatus409

@@ -66,8 +66,9 @@ import {
   relative,
 } from "node:path";
 import { fileURLToPath } from "node:url";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
-export const REPO = "Marcus100/grenmet";
+export const REPO = GRENMET_REPO;
 export const EXIT_CLEAN = 0;
 export const EXIT_BLOCKING = 1;
 export const EXIT_ERROR = 2;

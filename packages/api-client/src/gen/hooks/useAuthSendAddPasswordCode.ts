@@ -14,6 +14,8 @@ import { authSendAddPasswordCode } from "../clients/authSendAddPasswordCode.js";
 import type {
   AuthSendAddPasswordCodeStatus200,
   AuthSendAddPasswordCodeStatus400,
+  AuthSendAddPasswordCodeStatus401,
+  AuthSendAddPasswordCodeStatus403,
   AuthSendAddPasswordCodeStatus422,
   AuthSendAddPasswordCodeStatus429,
 } from "../models/AuthSendAddPasswordCode.js";
@@ -31,6 +33,8 @@ export function authSendAddPasswordCodeMutationOptions<TContext = unknown>(
     AuthSendAddPasswordCodeStatus200,
     ResponseErrorConfig<
       | AuthSendAddPasswordCodeStatus400
+      | AuthSendAddPasswordCodeStatus401
+      | AuthSendAddPasswordCodeStatus403
       | AuthSendAddPasswordCodeStatus422
       | AuthSendAddPasswordCodeStatus429
     >,
@@ -58,6 +62,8 @@ export function useAuthSendAddPasswordCode<TContext>(
       AuthSendAddPasswordCodeStatus200,
       ResponseErrorConfig<
         | AuthSendAddPasswordCodeStatus400
+        | AuthSendAddPasswordCodeStatus401
+        | AuthSendAddPasswordCodeStatus403
         | AuthSendAddPasswordCodeStatus422
         | AuthSendAddPasswordCodeStatus429
       >,
@@ -80,6 +86,8 @@ export function useAuthSendAddPasswordCode<TContext>(
     AuthSendAddPasswordCodeStatus200,
     ResponseErrorConfig<
       | AuthSendAddPasswordCodeStatus400
+      | AuthSendAddPasswordCodeStatus401
+      | AuthSendAddPasswordCodeStatus403
       | AuthSendAddPasswordCodeStatus422
       | AuthSendAddPasswordCodeStatus429
     >,
@@ -91,6 +99,8 @@ export function useAuthSendAddPasswordCode<TContext>(
     AuthSendAddPasswordCodeStatus200,
     ResponseErrorConfig<
       | AuthSendAddPasswordCodeStatus400
+      | AuthSendAddPasswordCodeStatus401
+      | AuthSendAddPasswordCodeStatus403
       | AuthSendAddPasswordCodeStatus422
       | AuthSendAddPasswordCodeStatus429
     >,
@@ -107,6 +117,8 @@ export function useAuthSendAddPasswordCode<TContext>(
     AuthSendAddPasswordCodeStatus200,
     ResponseErrorConfig<
       | AuthSendAddPasswordCodeStatus400
+      | AuthSendAddPasswordCodeStatus401
+      | AuthSendAddPasswordCodeStatus403
       | AuthSendAddPasswordCodeStatus422
       | AuthSendAddPasswordCodeStatus429
     >,

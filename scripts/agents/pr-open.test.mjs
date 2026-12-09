@@ -1,13 +1,15 @@
+import "../lib/pin-repo.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { riskTier } from "../guardrails/risk-tier.mjs";
-import { authorFamily } from "./review-gate.mjs";
 import {
   finishBody,
   parseArgs,
+  REPO,
   run,
   testPlanProblem,
 } from "./pr-open.mjs";
+import { authorFamily } from "./review-gate.mjs";
 
 const PLAN = "## Summary\nx\n\n## Test plan\n- ran node --test, 4 pass\n";
 const FILE_SETS = {
@@ -16,22 +18,39 @@ const FILE_SETS = {
   standard: ["apps/web/gms/src/page.tsx"],
 };
 
-function harness({ body = PLAN, files = FILE_SETS.standard, labels = [] } = {}) {
+function harness({
+  body = PLAN,
+  files = FILE_SETS.standard,
+  labels = [],
+} = {}) {
   const ghCalls = [];
   const lines = [];
   const io = {
     gh(args, { input } = {}) {
       ghCalls.push({ args, input });
       if (args[0] === "pr" && args[1] === "create")
-        return { status: 0, stdout: "https://github.com/Marcus100/grenmet/pull/77\n", stderr: "" };
+        return {
+          status: 0,
+          stdout: "https://github.com/barrels-grenada/grenmet/pull/77\n",
+          stderr: "",
+        };
       if (args[0] === "api")
-        return { status: 0, stdout: JSON.stringify([files.map((filename) => ({ filename }))]), stderr: "" };
+        return {
+          status: 0,
+          stdout: JSON.stringify([files.map((filename) => ({ filename }))]),
+          stderr: "",
+        };
       if (args[1] === "view")
-        return { status: 0, stdout: JSON.stringify({ labels: labels.map((name) => ({ name })) }), stderr: "" };
+        return {
+          status: 0,
+          stdout: JSON.stringify({ labels: labels.map((name) => ({ name })) }),
+          stderr: "",
+        };
       return { status: 0, stdout: "", stderr: "" };
     },
     git(args) {
-      if (args[0] === "diff") return { status: 0, stdout: `${files.join("\n")}\n`, stderr: "" };
+      if (args[0] === "diff")
+        return { status: 0, stdout: `${files.join("\n")}\n`, stderr: "" };
       return { status: 0, stdout: "agents/x\n", stderr: "" };
     },
     out: (line) => lines.push(line),
@@ -117,10 +136,23 @@ test("create marks the PR ready after opening it", () => {
 });
 
 test("--update swaps a stale risk label for the computed one", () => {
-  const h = harness({ files: FILE_SETS.standard, labels: ["risk:low", "area:ci"] });
+  const h = harness({
+    files: FILE_SETS.standard,
+    labels: ["risk:low", "area:ci"],
+  });
   assert.equal(run(["--update", "5"], h.io), 0);
   const edit = h.ghCalls.find((c) => c.args[1] === "edit").args;
-  assert.deepEqual(edit, ["pr", "edit", "5", "--repo", "Marcus100/grenmet", "--add-label", "risk:standard", "--remove-label", "risk:low"]);
+  assert.deepEqual(edit, [
+    "pr",
+    "edit",
+    "5",
+    "--repo",
+    REPO,
+    "--add-label",
+    "risk:standard",
+    "--remove-label",
+    "risk:low",
+  ]);
 });
 
 test("--update does nothing when the label is already right", () => {
@@ -138,7 +170,9 @@ test("a PR URL that cannot be read exits 1 and warns", () => {
   const h = harness();
   const gh = h.io.gh;
   h.io.gh = (args, opts) =>
-    args[1] === "create" ? { status: 0, stdout: "created\n", stderr: "" } : gh(args, opts);
+    args[1] === "create"
+      ? { status: 0, stdout: "created\n", stderr: "" }
+      : gh(args, opts);
   assert.equal(run(["--title", "t"], h.io), 1);
   assert.ok(!h.ghCalls.some((c) => c.args[1] === "ready"));
 });

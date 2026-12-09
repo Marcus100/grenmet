@@ -15,6 +15,7 @@ import { commerceOrgGetSalesbusRun } from "../clients/commerceOrgGetSalesbusRun.
 import type {
   CommerceOrgGetSalesbusRunOptions,
   CommerceOrgGetSalesbusRunStatus200,
+  CommerceOrgGetSalesbusRunStatus400,
   CommerceOrgGetSalesbusRunStatus401,
   CommerceOrgGetSalesbusRunStatus403,
   CommerceOrgGetSalesbusRunStatus404,
@@ -42,6 +43,7 @@ export function commerceOrgGetSalesbusRunQueryOptions(
   return queryOptions<
     CommerceOrgGetSalesbusRunStatus200,
     ResponseErrorConfig<
+      | CommerceOrgGetSalesbusRunStatus400
       | CommerceOrgGetSalesbusRunStatus401
       | CommerceOrgGetSalesbusRunStatus403
       | CommerceOrgGetSalesbusRunStatus404
@@ -89,6 +91,7 @@ export function useCommerceOrgGetSalesbusRun<
       QueryObserverOptions<
         CommerceOrgGetSalesbusRunStatus200,
         ResponseErrorConfig<
+          | CommerceOrgGetSalesbusRunStatus400
           | CommerceOrgGetSalesbusRunStatus401
           | CommerceOrgGetSalesbusRunStatus403
           | CommerceOrgGetSalesbusRunStatus404
@@ -124,6 +127,7 @@ export function useCommerceOrgGetSalesbusRun<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | CommerceOrgGetSalesbusRunStatus400
       | CommerceOrgGetSalesbusRunStatus401
       | CommerceOrgGetSalesbusRunStatus403
       | CommerceOrgGetSalesbusRunStatus404

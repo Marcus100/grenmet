@@ -29,6 +29,12 @@ export type PaymentsGetIntentStatus200 = PaymentIntentDetailPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type PaymentsGetIntentStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type PaymentsGetIntentStatus401 = ApiError;
 
 /**
@@ -58,6 +64,7 @@ export type PaymentsGetIntentOptions = {
 
 export type PaymentsGetIntentResponses = {
   "200": PaymentsGetIntentStatus200;
+  "400": PaymentsGetIntentStatus400;
   "401": PaymentsGetIntentStatus401;
   "403": PaymentsGetIntentStatus403;
   "404": PaymentsGetIntentStatus404;

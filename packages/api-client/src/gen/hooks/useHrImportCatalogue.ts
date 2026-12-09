@@ -14,6 +14,7 @@ import { hrImportCatalogue } from "../clients/hrImportCatalogue.js";
 import type {
   HrImportCatalogueOptions,
   HrImportCatalogueStatus200,
+  HrImportCatalogueStatus401,
   HrImportCatalogueStatus403,
   HrImportCatalogueStatus404,
   HrImportCatalogueStatus409,
@@ -32,6 +33,7 @@ export function hrImportCatalogueMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrImportCatalogueStatus200,
     ResponseErrorConfig<
+      | HrImportCatalogueStatus401
       | HrImportCatalogueStatus403
       | HrImportCatalogueStatus404
       | HrImportCatalogueStatus409
@@ -61,6 +63,7 @@ export function useHrImportCatalogue<TContext>(
     mutation?: UseMutationOptions<
       HrImportCatalogueStatus200,
       ResponseErrorConfig<
+        | HrImportCatalogueStatus401
         | HrImportCatalogueStatus403
         | HrImportCatalogueStatus404
         | HrImportCatalogueStatus409
@@ -84,6 +87,7 @@ export function useHrImportCatalogue<TContext>(
   ) as UseMutationOptions<
     HrImportCatalogueStatus200,
     ResponseErrorConfig<
+      | HrImportCatalogueStatus401
       | HrImportCatalogueStatus403
       | HrImportCatalogueStatus404
       | HrImportCatalogueStatus409
@@ -96,6 +100,7 @@ export function useHrImportCatalogue<TContext>(
   return useMutation<
     HrImportCatalogueStatus200,
     ResponseErrorConfig<
+      | HrImportCatalogueStatus401
       | HrImportCatalogueStatus403
       | HrImportCatalogueStatus404
       | HrImportCatalogueStatus409
@@ -113,6 +118,7 @@ export function useHrImportCatalogue<TContext>(
   ) as UseMutationResult<
     HrImportCatalogueStatus200,
     ResponseErrorConfig<
+      | HrImportCatalogueStatus401
       | HrImportCatalogueStatus403
       | HrImportCatalogueStatus404
       | HrImportCatalogueStatus409

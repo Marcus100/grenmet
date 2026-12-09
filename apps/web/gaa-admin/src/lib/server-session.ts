@@ -8,9 +8,11 @@ import {
   logoutSession as _logoutSession,
   readSessionCookie as _readSessionCookie,
 } from "@barrelsgd/auth/server";
+import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import { cache } from "react";
 import { getAuthConfig } from "@/lib/auth-config";
+import { BACKGROUND_REFRESH_COOKIE } from "@/lib/background-request";
 
 export type {
   SessionAccessTokenResponse,
@@ -25,6 +27,15 @@ interface ResponseParser<T> {
 
 export function clearSessionCookieOnResponse(response: NextResponse): void {
   _clearSessionCookieOnResponse(getAuthConfig(), response);
+}
+
+async function isBackgroundRender(): Promise<boolean> {
+  try {
+    return (await cookies()).get(BACKGROUND_REFRESH_COOKIE)?.value === "1";
+  } catch {
+    // Outside a request (a build, a script): nothing to read, count it as activity.
+    return false;
+  }
 }
 
 export const readSessionCookie = cache(
@@ -42,8 +53,17 @@ export function authApiFetch<T>(
   return _authApiFetch<T>(getAuthConfig(), path, parser, init);
 }
 
-export const exchangeSessionForAccessToken = cache((sessionToken: string) =>
-  _exchangeSessionForAccessToken(getAuthConfig(), sessionToken)
+/**
+ * Exchanges the session for an access token. A render that the page started itself
+ * (`LiveRefresh`, flagged by the `BACKGROUND_REFRESH_COOKIE`) or a poll the proxy
+ * recognised (`background`) does not count as activity for the idle timeout (#2915).
+ * The cookie is the browser's to set, so it can only shorten a session.
+ */
+export const exchangeSessionForAccessToken = cache(
+  async (sessionToken: string, background = false) =>
+    _exchangeSessionForAccessToken(getAuthConfig(), sessionToken, {
+      background: background || (await isBackgroundRender()),
+    })
 );
 
 export function logoutSession(sessionToken: string): Promise<void> {

@@ -19,6 +19,9 @@ export const commerceOrgRemoveFavouriteHeaderXBarrelsOrganisationSchema = z
 
 export const commerceOrgRemoveFavouriteStatus200Schema = productPublicSchema;
 
+export const commerceOrgRemoveFavouriteStatus400Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const commerceOrgRemoveFavouriteStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -37,6 +40,7 @@ export const commerceOrgRemoveFavouriteResponseSchema =
   commerceOrgRemoveFavouriteStatus200Schema;
 
 export const commerceOrgRemoveFavouriteErrorSchema = z.union([
+  commerceOrgRemoveFavouriteStatus400Schema,
   commerceOrgRemoveFavouriteStatus401Schema,
   commerceOrgRemoveFavouriteStatus403Schema,
   commerceOrgRemoveFavouriteStatus404Schema,

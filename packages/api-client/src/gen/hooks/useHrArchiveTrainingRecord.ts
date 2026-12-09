@@ -14,6 +14,7 @@ import { hrArchiveTrainingRecord } from "../clients/hrArchiveTrainingRecord.js";
 import type {
   HrArchiveTrainingRecordOptions,
   HrArchiveTrainingRecordStatus200,
+  HrArchiveTrainingRecordStatus401,
   HrArchiveTrainingRecordStatus403,
   HrArchiveTrainingRecordStatus404,
   HrArchiveTrainingRecordStatus422,
@@ -31,6 +32,7 @@ export function hrArchiveTrainingRecordMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrArchiveTrainingRecordStatus200,
     ResponseErrorConfig<
+      | HrArchiveTrainingRecordStatus401
       | HrArchiveTrainingRecordStatus403
       | HrArchiveTrainingRecordStatus404
       | HrArchiveTrainingRecordStatus422
@@ -60,6 +62,7 @@ export function useHrArchiveTrainingRecord<TContext>(
     mutation?: UseMutationOptions<
       HrArchiveTrainingRecordStatus200,
       ResponseErrorConfig<
+        | HrArchiveTrainingRecordStatus401
         | HrArchiveTrainingRecordStatus403
         | HrArchiveTrainingRecordStatus404
         | HrArchiveTrainingRecordStatus422
@@ -82,6 +85,7 @@ export function useHrArchiveTrainingRecord<TContext>(
   ) as UseMutationOptions<
     HrArchiveTrainingRecordStatus200,
     ResponseErrorConfig<
+      | HrArchiveTrainingRecordStatus401
       | HrArchiveTrainingRecordStatus403
       | HrArchiveTrainingRecordStatus404
       | HrArchiveTrainingRecordStatus422
@@ -93,6 +97,7 @@ export function useHrArchiveTrainingRecord<TContext>(
   return useMutation<
     HrArchiveTrainingRecordStatus200,
     ResponseErrorConfig<
+      | HrArchiveTrainingRecordStatus401
       | HrArchiveTrainingRecordStatus403
       | HrArchiveTrainingRecordStatus404
       | HrArchiveTrainingRecordStatus422
@@ -109,6 +114,7 @@ export function useHrArchiveTrainingRecord<TContext>(
   ) as UseMutationResult<
     HrArchiveTrainingRecordStatus200,
     ResponseErrorConfig<
+      | HrArchiveTrainingRecordStatus401
       | HrArchiveTrainingRecordStatus403
       | HrArchiveTrainingRecordStatus404
       | HrArchiveTrainingRecordStatus422

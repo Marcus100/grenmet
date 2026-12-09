@@ -15,6 +15,7 @@ import type {
   HrPreviewAbsenteeReportPdfOptions,
   HrPreviewAbsenteeReportPdfStatus200,
   HrPreviewAbsenteeReportPdfStatus400,
+  HrPreviewAbsenteeReportPdfStatus401,
   HrPreviewAbsenteeReportPdfStatus403,
   HrPreviewAbsenteeReportPdfStatus422,
 } from "../models/HrPreviewAbsenteeReportPdf.js";
@@ -34,6 +35,7 @@ export function hrPreviewAbsenteeReportPdfMutationOptions<TContext = unknown>(
     HrPreviewAbsenteeReportPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewAbsenteeReportPdfStatus400
+      | HrPreviewAbsenteeReportPdfStatus401
       | HrPreviewAbsenteeReportPdfStatus403
       | HrPreviewAbsenteeReportPdfStatus422
     >,
@@ -62,6 +64,7 @@ export function useHrPreviewAbsenteeReportPdf<TContext>(
       HrPreviewAbsenteeReportPdfStatus200,
       ResponseErrorConfig<
         | HrPreviewAbsenteeReportPdfStatus400
+        | HrPreviewAbsenteeReportPdfStatus401
         | HrPreviewAbsenteeReportPdfStatus403
         | HrPreviewAbsenteeReportPdfStatus422
       >,
@@ -84,6 +87,7 @@ export function useHrPreviewAbsenteeReportPdf<TContext>(
     HrPreviewAbsenteeReportPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewAbsenteeReportPdfStatus400
+      | HrPreviewAbsenteeReportPdfStatus401
       | HrPreviewAbsenteeReportPdfStatus403
       | HrPreviewAbsenteeReportPdfStatus422
     >,
@@ -95,6 +99,7 @@ export function useHrPreviewAbsenteeReportPdf<TContext>(
     HrPreviewAbsenteeReportPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewAbsenteeReportPdfStatus400
+      | HrPreviewAbsenteeReportPdfStatus401
       | HrPreviewAbsenteeReportPdfStatus403
       | HrPreviewAbsenteeReportPdfStatus422
     >,
@@ -111,6 +116,7 @@ export function useHrPreviewAbsenteeReportPdf<TContext>(
     HrPreviewAbsenteeReportPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewAbsenteeReportPdfStatus400
+      | HrPreviewAbsenteeReportPdfStatus401
       | HrPreviewAbsenteeReportPdfStatus403
       | HrPreviewAbsenteeReportPdfStatus422
     >,

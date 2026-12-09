@@ -15,6 +15,7 @@ import { paymentsListIntents } from "../clients/paymentsListIntents.js";
 import type {
   PaymentsListIntentsOptions,
   PaymentsListIntentsStatus200,
+  PaymentsListIntentsStatus400,
   PaymentsListIntentsStatus401,
   PaymentsListIntentsStatus403,
   PaymentsListIntentsStatus422,
@@ -39,6 +40,7 @@ export function paymentsListIntentsQueryOptions(
   return queryOptions<
     PaymentsListIntentsStatus200,
     ResponseErrorConfig<
+      | PaymentsListIntentsStatus400
       | PaymentsListIntentsStatus401
       | PaymentsListIntentsStatus403
       | PaymentsListIntentsStatus422
@@ -85,6 +87,7 @@ export function usePaymentsListIntents<
       QueryObserverOptions<
         PaymentsListIntentsStatus200,
         ResponseErrorConfig<
+          | PaymentsListIntentsStatus400
           | PaymentsListIntentsStatus401
           | PaymentsListIntentsStatus403
           | PaymentsListIntentsStatus422
@@ -118,6 +121,7 @@ export function usePaymentsListIntents<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | PaymentsListIntentsStatus400
       | PaymentsListIntentsStatus401
       | PaymentsListIntentsStatus403
       | PaymentsListIntentsStatus422
