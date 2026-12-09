@@ -271,6 +271,10 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   refuses the request unless that credential is still active (not removed, not
   disabled), and removing or disabling a passkey also marks every unredeemed
   request it verified as used, so no stamp can name a passkey that is gone.
+  Redemption checks the credential and writes the stamp in one transaction
+  that holds the credential row lock (`FOR SHARE` or stronger), the same row
+  removal and disabling lock `FOR UPDATE`. A removal either runs first, and
+  redemption refuses, or waits for the stamp and then clears it.
   Those sessions lose their two-step and step-up stamps
   (as `disable_totp` clears `mfa_verified_at`), including
   `mfa_method="passkey"`. Passkeys join
