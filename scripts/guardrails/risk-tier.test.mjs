@@ -498,6 +498,9 @@ test("the module tier list check runs in its own job that never runs PR code", (
   assert.ok(job.includes('[ "$PR_BASE_REF" = main ]'));
   assert.ok(job.includes("compare/$HEAD_SHA...$protected"));
   assert.ok(job.includes('[ "$promotion" = true ]'));
+  // Ancestry: compare/HEAD...branch is "ahead" when the head is an ancestor.
+  assert.ok(job.includes('[ "$status" = identical ] || [ "$status" = ahead ]'));
+  assert.ok(!job.includes("= behind ]"), "behind must not be accepted");
   assert.ok(job.includes("--compare-tiers"));
   assert.ok(job.includes("ref=$MERGE_SHA"));
   for (const forbidden of [

@@ -198,7 +198,11 @@ jobs:
           if [ "$PR_BASE_REF" = staging ] || [ "$PR_BASE_REF" = main ]; then
             for protected in dev staging; do
               status=$(gh api "repos/$BASE_REPO/compare/$HEAD_SHA...$protected" --jq .status || true)
-              if [ "$status" = identical ] || [ "$status" = behind ]; then
+              # compare/A...B says "ahead" when B is ahead of A, so the head
+              # is an ancestor of the protected branch when the status is
+              # identical or ahead. "behind" means the head is ahead of the
+              # branch: an agent branch, never accepted.
+              if [ "$status" = identical ] || [ "$status" = ahead ]; then
                 promotion=true
               fi
             done
