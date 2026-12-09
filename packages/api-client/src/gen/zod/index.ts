@@ -23,6 +23,7 @@ export { activationIssueSchema } from "./activationIssueSchema.js";
 export { activationLinkSchema } from "./activationLinkSchema.js";
 export { activityEntryPropertiesActorCapacityEnumSchema } from "./activityEntryPropertiesActorCapacityEnumSchema.js";
 export { activityEntrySchema } from "./activityEntrySchema.js";
+export { addPasswordSchema } from "./addPasswordSchema.js";
 export { addressPublicSchema } from "./addressPublicSchema.js";
 export { addressUpdateSchema } from "./addressUpdateSchema.js";
 export { adjustmentCreateSchema } from "./adjustmentCreateSchema.js";
@@ -187,6 +188,16 @@ export {
   authAccountEmailCodeVerifyStatus422Schema,
   authAccountEmailCodeVerifyStatus429Schema,
 } from "./authAccountEmailCodeVerifySchema.js";
+export {
+  authAddPasswordMeBodySchema,
+  authAddPasswordMeErrorSchema,
+  authAddPasswordMeResponseSchema,
+  authAddPasswordMeStatus200Schema,
+  authAddPasswordMeStatus400Schema,
+  authAddPasswordMeStatus403Schema,
+  authAddPasswordMeStatus422Schema,
+  authAddPasswordMeStatus429Schema,
+} from "./authAddPasswordMeSchema.js";
 export {
   authAdminActivateAccountBodySchema,
   authAdminActivateAccountErrorSchema,
@@ -1104,6 +1115,14 @@ export {
   authRevokeSuperuserInvitationStatus409Schema,
   authRevokeSuperuserInvitationStatus422Schema,
 } from "./authRevokeSuperuserInvitationSchema.js";
+export {
+  authSendAddPasswordCodeErrorSchema,
+  authSendAddPasswordCodeResponseSchema,
+  authSendAddPasswordCodeStatus200Schema,
+  authSendAddPasswordCodeStatus400Schema,
+  authSendAddPasswordCodeStatus422Schema,
+  authSendAddPasswordCodeStatus429Schema,
+} from "./authSendAddPasswordCodeSchema.js";
 export {
   authSendEmailChangeCodeErrorSchema,
   authSendEmailChangeCodeResponseSchema,
