@@ -40,12 +40,13 @@ from src.notifications.models import (
     OutboundEmail,
     OutboundEmailStatus,
 )
+from src.subscriptions import service
+from src.subscriptions.config import subscriptions_settings
+from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 
-from . import app_waitlist, service
-from .config import subscriptions_settings
+from . import app_waitlist
 from .exceptions import AppOpenAlreadyQueuedError, AppOpenNotLaunchedError
-from .models import ListSubscription, SubscriptionStatus
 
 logger = logging.getLogger(__name__)
 

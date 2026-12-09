@@ -54789,80 +54789,6 @@
         }
       }
     },
-    "/api/v1/subscriptions/public/apps/{app_id}/notify": {
-      "post": {
-        "tags": [
-          "subscriptions"
-        ],
-        "summary": "Notify me when a coming-soon app opens",
-        "description": "Starts a double opt-in sign-up to the notify list of one coming-soon Barrels app and emails a confirmation link. Only apps the catalogue marks coming soon are accepted: a live, hidden or unknown `app_id` gets 404. Applies the store's Turnstile policy. The reply is identical whether or not the address is already known, suppressed or over its sign-up cap.",
-        "operationId": "subscriptionsNotifyWhenAppOpens",
-        "parameters": [
-          {
-            "name": "app_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "maxLength": 40,
-              "title": "App Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SiteSubscribeRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubscribeAccepted"
-                }
-              }
-            }
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "400": {
-            "description": "Malformed request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/subscriptions/confirm": {
       "get": {
         "tags": [
@@ -55232,96 +55158,6 @@
         ]
       }
     },
-    "/api/v1/subscriptions/admin/app-open/{app_id}": {
-      "post": {
-        "tags": [
-          "subscriptions",
-          "subscriptions"
-        ],
-        "summary": "Send the now-open mail for a launched app",
-        "description": "Superuser only, with a fresh step-up (ADR-0070). For an app moved to the launched list, mails each **confirmed** address on its notify list once: pending, unsubscribed and suppressed addresses are never mailed, and a row already mailed is never mailed again. `dry_run` (the default) only reports the counts. Otherwise the run is queued on the outbox and the worker sends it in paced batches. Every call is audited. 409 when the app is not in the launched list, or a send for it is still queued.",
-        "operationId": "subscriptionsSendAppOpen",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "app_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "maxLength": 40,
-              "title": "App Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AppOpenRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppOpenResult"
-                }
-              }
-            }
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "401": {
-            "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Request conflicts with current state",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/subscriptions/admin/lists": {
       "get": {
         "tags": [
@@ -55575,6 +55411,170 @@
           },
           "404": {
             "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subscriptions/public/apps/{app_id}/notify": {
+      "post": {
+        "tags": [
+          "subscriptions"
+        ],
+        "summary": "Notify me when a coming-soon app opens",
+        "description": "Starts a double opt-in sign-up to the notify list of one coming-soon Barrels app and emails a confirmation link. Only apps the catalogue marks coming soon are accepted: a live, hidden or unknown `app_id` gets 404. Applies the store's Turnstile policy. The reply is identical whether or not the address is already known, suppressed or over its sign-up cap.",
+        "operationId": "subscriptionsNotifyWhenAppOpens",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "App Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteSubscribeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscribeAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subscriptions/admin/app-open/{app_id}": {
+      "post": {
+        "tags": [
+          "subscriptions",
+          "subscriptions"
+        ],
+        "summary": "Send the now-open mail for a launched app",
+        "description": "Superuser only, with a fresh step-up (ADR-0070). For an app moved to the launched list, mails each **confirmed** address on its notify list once: pending, unsubscribed and suppressed addresses are never mailed, and a row already mailed is never mailed again. `dry_run` (the default) only reports the counts. Otherwise the run is queued on the outbox and the worker sends it in paced batches. Every call is audited. 409 when the app is not in the launched list, or a send for it is still queued.",
+        "operationId": "subscriptionsSendAppOpen",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "App Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppOpenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppOpenResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
             "content": {
               "application/json": {
                 "schema": {
