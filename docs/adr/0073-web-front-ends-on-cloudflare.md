@@ -92,6 +92,13 @@ header and Sentry delivery. Findings:
   Worker calls to the API, and edge caching of public pages. Runbook:
   `docs/operations/events-on-workers.md`.
 
+### Phase 3, gms (9 December 2026, #2653)
+
+gms (weather) builds for Workers like Events. Differences: no sign-in; the CMS
+is reached on its public host (Payload stays on Docker); image optimisation is
+off in the Workers build. Additive and off until the owner deploys it.
+Runbook: `docs/operations/gms-on-workers.md`.
+
 ### Rollback
 
 Each moved app keeps its compose service for one release, disabled by a
