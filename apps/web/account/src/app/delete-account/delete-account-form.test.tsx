@@ -7,10 +7,17 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { deleteMyAccountAction } = vi.hoisted(() => ({
-  deleteMyAccountAction: vi.fn(),
+const { confirmItsYouAction, deleteMyAccountAction, sendConfirmCodeAction } =
+  vi.hoisted(() => ({
+    confirmItsYouAction: vi.fn(),
+    deleteMyAccountAction: vi.fn(),
+    sendConfirmCodeAction: vi.fn(),
+  }));
+vi.mock("./actions", () => ({
+  confirmItsYouAction,
+  deleteMyAccountAction,
+  sendConfirmCodeAction,
 }));
-vi.mock("./actions", () => ({ deleteMyAccountAction }));
 vi.mock("@/lib/use-hydrated", () => ({ useHydrated: () => true }));
 
 import { DeleteAccountForm } from "./delete-account-form";
@@ -20,6 +27,8 @@ const ERASE_LABEL = /Also erase my details/u;
 afterEach(() => {
   cleanup();
   deleteMyAccountAction.mockReset();
+  confirmItsYouAction.mockReset();
+  sendConfirmCodeAction.mockReset();
 });
 
 function button(): HTMLElement {
@@ -82,20 +91,79 @@ describe("DeleteAccountForm", () => {
     expect(button()).toBeInTheDocument();
   });
 
-  it("offers a fresh sign-in that posts to the reauth route", async () => {
+  it("confirms it's you on the page, with no sign-out, then deletes", async () => {
+    deleteMyAccountAction
+      .mockResolvedValueOnce({
+        status: "reauth",
+        message: "For your safety, confirm it's you before deleting.",
+        hasPassword: true,
+        twoStep: true,
+      })
+      .mockResolvedValue({ status: "idle" });
+    confirmItsYouAction.mockResolvedValue({ ok: true });
+    render(<DeleteAccountForm />);
+    type("DELETE");
+    fireEvent.click(button());
+    expect(
+      await screen.findByRole("heading", { name: "Confirm it's you" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("For your safety, confirm it's you before deleting.")
+    ).toBeInTheDocument();
+    // No sign-out: nothing posts to the reauth route.
+    expect(
+      screen.queryByRole("button", { name: "Sign in again" })
+    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Account password"), {
+      target: { value: "my-password-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Authenticator code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    await waitFor(() => expect(confirmItsYouAction).toHaveBeenCalled());
+    const [sent] = confirmItsYouAction.mock.calls[0] as [FormData];
+    expect(sent.get("password")).toBe("my-password-01");
+    expect(sent.get("code")).toBe("123456");
+    // The deletion goes on by itself, with the typed word still in place.
+    await waitFor(() => expect(deleteMyAccountAction).toHaveBeenCalledTimes(2));
+    expect(
+      screen.queryByRole("heading", { name: "Confirm it's you" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("asks a code-only account for an emailed code", async () => {
     deleteMyAccountAction.mockResolvedValue({
       status: "reauth",
-      message: "For your safety, sign in again before deleting your account.",
+      message: "Confirm it's you.",
+      hasPassword: false,
+      twoStep: false,
+    });
+    sendConfirmCodeAction.mockResolvedValue({ ok: true });
+    confirmItsYouAction.mockResolvedValue({
+      ok: false,
+      message: "That did not match. Check it and try again.",
     });
     render(<DeleteAccountForm />);
     type("DELETE");
     fireEvent.click(button());
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "For your safety, sign in again"
+    await screen.findByRole("heading", { name: "Confirm it's you" });
+    expect(screen.queryByLabelText("Account password")).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Authenticator code")
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "We sent a 6-digit code"
     );
-    const again = screen.getByRole("button", { name: "Sign in again" });
-    const form = again.closest("form");
-    expect(form).toHaveAttribute("action", "/auth/reauth");
-    expect(form).toHaveAttribute("method", "post");
+    fireEvent.change(screen.getByLabelText("Code we emailed you"), {
+      target: { value: "424242" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm it's you" }));
+    expect(
+      await screen.findByText("That did not match.", { exact: false })
+    ).toBeInTheDocument();
+    // A refused proof does not retry the deletion.
+    expect(deleteMyAccountAction).toHaveBeenCalledTimes(1);
   });
 });

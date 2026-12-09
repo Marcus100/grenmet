@@ -594,6 +594,16 @@ export type {
   AuthConfirmActivationStatus422,
 } from "./AuthConfirmActivation.js";
 export type {
+  AuthConfirmIdentityMeBody,
+  AuthConfirmIdentityMeOptions,
+  AuthConfirmIdentityMeResponse,
+  AuthConfirmIdentityMeResponses,
+  AuthConfirmIdentityMeStatus200,
+  AuthConfirmIdentityMeStatus400,
+  AuthConfirmIdentityMeStatus422,
+  AuthConfirmIdentityMeStatus429,
+} from "./AuthConfirmIdentityMe.js";
+export type {
   AuthCreateOnboardingAccountBody,
   AuthCreateOnboardingAccountOptions,
   AuthCreateOnboardingAccountResponse,
@@ -1153,6 +1163,15 @@ export type {
   AuthSendAddPasswordCodeStatus422,
   AuthSendAddPasswordCodeStatus429,
 } from "./AuthSendAddPasswordCode.js";
+export type {
+  AuthSendConfirmIdentityCodeOptions,
+  AuthSendConfirmIdentityCodeResponse,
+  AuthSendConfirmIdentityCodeResponses,
+  AuthSendConfirmIdentityCodeStatus200,
+  AuthSendConfirmIdentityCodeStatus400,
+  AuthSendConfirmIdentityCodeStatus422,
+  AuthSendConfirmIdentityCodeStatus429,
+} from "./AuthSendConfirmIdentityCode.js";
 export type {
   AuthSendEmailChangeCodeOptions,
   AuthSendEmailChangeCodeResponse,
@@ -4126,6 +4145,7 @@ export type {
   CommerceOrgVoidSaleStatus409,
   CommerceOrgVoidSaleStatus422,
 } from "./CommerceOrgVoidSale.js";
+export type { ConfirmIdentity } from "./ConfirmIdentity.js";
 export type { ConnectFeePublic } from "./ConnectFeePublic.js";
 export type { ConnectionCreate } from "./ConnectionCreate.js";
 export type { ConnectionPublic } from "./ConnectionPublic.js";
@@ -8102,6 +8122,7 @@ export type {
 export type { IbfLevelPublic } from "./IbfLevelPublic.js";
 export type { IbfMatrixPublic } from "./IbfMatrixPublic.js";
 export type { IbfSuggestion } from "./IbfSuggestion.js";
+export type { IdentityConfirmed } from "./IdentityConfirmed.js";
 export type { ImageInput } from "./ImageInput.js";
 export type { ImageInputPropertiesTimeBasisEnum } from "./ImageInputPropertiesTimeBasisEnum.js";
 export { imageInputPropertiesTimeBasisEnum } from "./ImageInputPropertiesTimeBasisEnum.js";
