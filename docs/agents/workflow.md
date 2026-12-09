@@ -29,8 +29,11 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   file leaves the merge open and exits 1, and two Alembic heads are printed.
 - Read `alembic heads` just before pushing a migration; re-point `down_revision`
   and bump the head-pinning tests when another branch landed.
-- Git stashes are shared by every worktree: apply an exact stash SHA, never the
-  implicit latest.
+- Git stashes are shared by every worktree: never share one, apply an exact stash
+  SHA, never the implicit latest. Never use `git restore` or `git checkout --` on
+  paths you do not own (the hook blocks `restore .` and `checkout .`); undo your
+  own edit by hand. A ` T .agents/skills` typechange means the worktree was made by
+  a tool without symlinks: create worktrees inside WSL.
 - A clean worktree may back another live session. Removal rules:
   [worktree-cleanup.md](worktree-cleanup.md) (`land.mjs --merge` removes the
   merged PR's worktree when safe; `worktree-clean.mjs --merged` sweeps older ones).
