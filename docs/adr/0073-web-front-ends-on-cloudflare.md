@@ -134,3 +134,19 @@ sized separately and not changed by this ADR.
 - Apps that sign in now run outside the droplets; sessions and data still live
   in the API on the droplets (ADR-0061 principle).
 - The CAP desk and Payload CMS stay on Docker until a separate decision.
+
+## Amendment, 10 Dec 2026
+
+Refs #2697; configuration method in [ADR-0083](0083-cloudflare-configuration-as-code.md).
+
+- **Object storage and backups** move from DigitalOcean Spaces to R2, after a
+  processing notice to GAA and GMS (ADR-0033). Spaces is kept 30 days after
+  the move, then cancelled. CMS media moves to R2 later.
+- **Sizing.** After phase 4, staging is rebuilt on a 2 GB droplet. Production
+  stays at 4 GB until measured headroom is at least 40% across a deploy.
+- **Cutovers and rollbacks** are infrastructure-as-code PRs: changing a host's
+  target is the cutover and reverting the PR is the rollback.
+- **Explicitly not moving:** api, worker, nhc-worker, Postgres, Redis, the CAP
+  desk, the weather hosts and Traefik. No D1, KV, Queues or Hyperdrive for
+  domain data.
+- **Payload CMS on Workers** needs its own decision.
