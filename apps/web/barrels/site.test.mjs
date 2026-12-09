@@ -306,13 +306,29 @@ test("contact form targets the per-site barrels route, not the deprecated one", 
   );
   // The API origin comes from the build (#2183); forms.mjs never names production.
   assert.ok(forms.includes('from "./api-config.mjs"'));
-  const origins = [...forms.matchAll(/"(https?:\/\/[^"]+)"/gu)].map(
-    ([, candidate]) => new URL(candidate).origin
-  );
   assert.ok(
-    !origins.includes(PRODUCTION_API_ORIGIN),
+    !quotedOrigins(forms).includes(PRODUCTION_API_ORIGIN),
     "forms.mjs does not name the production API origin"
   );
+});
+
+// Origins of every http(s) URL inside "double", 'single' or `template` quotes,
+// ending at the matching quote or at a template placeholder.
+const quotedOrigins = (source) =>
+  [...source.matchAll(/(["'`])(https?:\/\/(?:(?!\1|\$\{).)+)/gu)].map(
+    ([, , candidate]) => new URL(candidate).origin
+  );
+
+test("quotedOrigins finds URLs in all three quote styles", () => {
+  const samples = [
+    'const a = "https://api.barrels.gd/x";',
+    "const a = 'https://api.barrels.gd/x';",
+    "const a = `https://api.barrels.gd/x`;",
+    "const a = `https://api.barrels.gd${path}`;",
+  ];
+  for (const sample of samples)
+    assert.deepEqual(quotedOrigins(sample), [PRODUCTION_API_ORIGIN], sample);
+  assert.deepEqual(quotedOrigins("const a = `${API_ORIGIN}/x`;"), []);
 });
 
 const buildEnv = (env) =>
