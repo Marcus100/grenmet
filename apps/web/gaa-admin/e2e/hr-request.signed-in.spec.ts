@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { type BrowserContext, expect, test } from "@playwright/test";
 import { storageStatePath } from "../../../../tests/kit";
 import { APPROVER_INDEX, REQUESTER_INDEX } from "./hr-accounts";
 
@@ -10,6 +10,15 @@ import { APPROVER_INDEX, REQUESTER_INDEX } from "./hr-accounts";
 const TODAY_BUTTON = /^Today,/u;
 const LEAVE_REQUEST_ROW = /Leave request.*Rhea Requester/u;
 const APPROVED_ROW = /Approved/u;
+const NOTHING_WAITING = "Nothing awaits your approval right now.";
+const MY_REQUESTS = "/api/v1/hr/leave-requests/me?organisation_id=gaa";
+
+async function approvedCount(context: BrowserContext): Promise<number> {
+  const response = await context.request.get(MY_REQUESTS);
+  expect(response.ok()).toBe(true);
+  const body = (await response.json()) as { data: { status: string }[] };
+  return body.data.filter((request) => request.status === "APPROVED").length;
+}
 
 test("an employee's leave request is approved and the employee sees it", {
   tag: "@journey-hr-request-approval",
@@ -22,6 +31,20 @@ test("an employee's leave request is approved and the employee sees it", {
   });
 
   try {
+    // Start clean: a retry or rerun may have left a pending request. The approver
+    // rejects those, so exactly one pending row is this attempt's own.
+    const manager = await approver.newPage();
+    await manager.goto("/hr/approvals");
+    const pending = manager.getByRole("row", { name: LEAVE_REQUEST_ROW });
+    await expect(
+      pending.first().or(manager.getByText(NOTHING_WAITING))
+    ).toBeVisible();
+    for (let left = await pending.count(); left > 0; left -= 1) {
+      await pending.first().getByRole("button", { name: "Reject" }).click();
+      await expect(pending).toHaveCount(left - 1);
+    }
+    const approvedBefore = await approvedCount(requester);
+
     // The employee fills in the leave form and signs and submits it. The start
     // date is prefilled with today; the end date is today as well.
     const employee = await requester.newPage();
@@ -42,18 +65,17 @@ test("an employee's leave request is approved and the employee sees it", {
     ).toBeVisible();
 
     // The approver finds the request in the approvals inbox and approves it.
-    const manager = await approver.newPage();
     await manager.goto("/hr/approvals");
-    const row = manager.getByRole("row", { name: LEAVE_REQUEST_ROW }).first();
-    await expect(row).toBeVisible();
-    await row.getByRole("button", { name: "Approve" }).click();
-    await expect(manager.getByText("Approved", { exact: true })).toBeVisible();
+    await expect(pending).toHaveCount(1);
+    await pending.getByRole("button", { name: "Approve" }).click();
+    await expect(pending).toHaveCount(0);
 
     // The employee's own list now shows the outcome.
     await employee.goto("/hr/leave");
     await expect(
       employee.getByRole("row", { name: APPROVED_ROW }).first()
     ).toBeVisible();
+    expect(await approvedCount(requester)).toBe(approvedBefore + 1);
   } finally {
     await requester.close();
     await approver.close();

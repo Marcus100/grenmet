@@ -40,6 +40,7 @@ from src.staff.models import Department, Grade, Organisation, StaffCredential
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger("seed_e2e_hr")
 
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 ORGANISATION_ID = "gaa"
 DEPARTMENT_ID = "e2e-hr"
 GRADE_ID = "e2e-hr-officer"
@@ -138,6 +139,8 @@ def _requester_records(session: Session, user: User) -> None:
 def main() -> None:
     if settings.ENVIRONMENT != "local":
         raise SystemExit("seed_e2e_hr.py only runs against a local database")
+    if settings.POSTGRES_SERVER not in LOCAL_HOSTS:
+        raise SystemExit("seed_e2e_hr.py only runs against a database on this machine")
     with Session(engine) as session:
         seed_permissions_and_roles(session)
         if session.get(Organisation, ORGANISATION_ID) is None:

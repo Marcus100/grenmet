@@ -47,6 +47,14 @@ setup("the HR journey accounts are signed in through the API", async () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ session_token: session.sessionToken }),
     });
+    if (!exchange.ok) {
+      throw new Error(
+        [
+          "Exchanging the requester session failed with status",
+          exchange.status,
+        ].join(" ")
+      );
+    }
     const { access_token: accessToken } = (await exchange.json()) as {
       access_token: string;
     };
