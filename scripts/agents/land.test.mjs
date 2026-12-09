@@ -1027,6 +1027,7 @@ test("path classes match the hook's OWNER_ONLY_PATHS and SAFETY_PATHS", () => {
     "scripts/ops/promote-staging.mjs",
     ".devcontainer/devcontainer.json",
     ".vscode/settings.json",
+    ".zed/settings.json",
     ".mcp.json",
     ".gitleaks.toml",
     "skills-lock.json",
