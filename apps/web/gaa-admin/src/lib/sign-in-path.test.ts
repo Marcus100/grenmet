@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { signInPath } from "./sign-in-path";
+
+vi.mock("server-only", () => ({}));
 
 describe("signInPath", () => {
   it("returns the person to the page they were on", () => {

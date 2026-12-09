@@ -4,7 +4,6 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { getAuthConfig } from "@/lib/auth-config";
-import { signInPath } from "@/lib/sign-in-path";
 import { ownProfileImageUrl } from "@/lib/own-profile-image";
 import { reportError } from "@/lib/report-error";
 import {
@@ -14,6 +13,7 @@ import {
   readSessionCookie,
   type SessionUserPublic,
 } from "@/lib/server-session";
+import { signInPath } from "@/lib/sign-in-path";
 
 /** Protects admin routes even when proxy does not run in development. */
 export default async function AdminLayout({

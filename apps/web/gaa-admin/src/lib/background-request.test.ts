@@ -15,9 +15,7 @@ describe("isBackgroundRequest", () => {
   it("counts every other request as activity", () => {
     expect(isBackgroundRequest(request("/api/v1/hr/employees"))).toBe(false);
     expect(
-      isBackgroundRequest(
-        request("/api/v1/notifications/unread-count", "POST")
-      )
+      isBackgroundRequest(request("/api/v1/notifications/unread-count", "POST"))
     ).toBe(false);
   });
 

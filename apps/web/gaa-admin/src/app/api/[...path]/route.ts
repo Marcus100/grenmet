@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { buildApiProxyUrl } from "@/lib/api-proxy-target";
-import { isBackgroundRequest } from "@/lib/background-request";
 import { getAuthApiBaseUrl } from "@/lib/auth-config";
+import { isBackgroundRequest } from "@/lib/background-request";
 import { reportError } from "@/lib/report-error";
 import { isSameOrigin, isWriteMethod } from "@/lib/request-guards";
 import {
