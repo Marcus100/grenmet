@@ -19,6 +19,7 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, status
 from src.auth import (
     app_service,
     breached_passwords,
+    confirm_identity,
     email_change,
     password_add,
     service,
@@ -28,6 +29,7 @@ from src.auth import (
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import require_recent_sign_in
 from src.auth.app_schemas import AppEmailCodeStart
+from src.auth.confirm_identity_schemas import ConfirmIdentity, IdentityConfirmed
 from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
     ERROR_SUPERUSER_DELETE_SELF,
@@ -420,6 +422,78 @@ async def send_add_password_code(
 ) -> Any:
     await password_add.start_code(session=session, user=current_user)
     return Message(message=password_add.CODE_SENT_MESSAGE)
+
+
+@router.post(
+    "/me/confirm/code",
+    response_model=Message,
+    summary="Send a code to confirm it's you",
+    description=(
+        "For an account with no password: email a 6-digit code to the account "
+        "address, to enter on the same page and send to `/me/confirm`. Limited per "
+        "mailbox like sign-in codes."
+    ),
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "The account has a password: confirm with it instead",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": ApiError,
+            "description": "A code was sent recently or too many were requested",
+        },
+    },
+)
+async def send_confirm_identity_code(
+    *, session: SessionDep, current_user: OwnAccountAnyUser
+) -> Any:
+    await confirm_identity.start_code(session=session, user=current_user)
+    return Message(message=confirm_identity.CODE_SENT_MESSAGE)
+
+
+@router.post(
+    "/me/confirm",
+    response_model=IdentityConfirmed,
+    summary="Confirm it's you before a sensitive action",
+    description=(
+        "Prove it is the account owner without signing in again: the password, or "
+        "the emailed `email_code` when the account has none, plus an authenticator "
+        "`code` when two-step is on (recovery codes are not accepted). This session "
+        "then counts as confirmed for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10), "
+        "which `DELETE /auth/users/me` accepts in place of a recent sign-in. Other "
+        "sessions are not changed and this one stays signed in."
+    ),
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "A proof is missing, wrong or expired",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many attempts; try again later",
+        },
+    },
+)
+# Checks a password, a mailed code and an authenticator code: 5 a minute per account.
+@limiter.limit("5/minute", key_func=account_address)
+async def confirm_identity_me(
+    *,
+    request: Request,
+    session: SessionDep,
+    body: ConfirmIdentity,
+    current_user: RateLimitedOwnAccountAnyUser,
+    token: TokenDep,
+) -> IdentityConfirmed:
+    _ = request  # the rate limiter reads it
+    expires_at = await confirm_identity.confirm(
+        session=session,
+        user=current_user,
+        token=token,
+        password=body.password,
+        email_code=body.email_code,
+        code=body.code,
+    )
+    return IdentityConfirmed(expires_at=expires_at)
 
 
 @router.post(

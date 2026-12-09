@@ -601,6 +601,17 @@ export {
   authConfirmActivationStatus422Schema,
 } from "./authConfirmActivationSchema.js";
 export {
+  authConfirmIdentityMeBodySchema,
+  authConfirmIdentityMeErrorSchema,
+  authConfirmIdentityMeResponseSchema,
+  authConfirmIdentityMeStatus200Schema,
+  authConfirmIdentityMeStatus400Schema,
+  authConfirmIdentityMeStatus401Schema,
+  authConfirmIdentityMeStatus403Schema,
+  authConfirmIdentityMeStatus422Schema,
+  authConfirmIdentityMeStatus429Schema,
+} from "./authConfirmIdentityMeSchema.js";
+export {
   authCreateOnboardingAccountBodySchema,
   authCreateOnboardingAccountErrorSchema,
   authCreateOnboardingAccountResponseSchema,
@@ -1223,6 +1234,16 @@ export {
   authSendAddPasswordCodeStatus422Schema,
   authSendAddPasswordCodeStatus429Schema,
 } from "./authSendAddPasswordCodeSchema.js";
+export {
+  authSendConfirmIdentityCodeErrorSchema,
+  authSendConfirmIdentityCodeResponseSchema,
+  authSendConfirmIdentityCodeStatus200Schema,
+  authSendConfirmIdentityCodeStatus400Schema,
+  authSendConfirmIdentityCodeStatus401Schema,
+  authSendConfirmIdentityCodeStatus403Schema,
+  authSendConfirmIdentityCodeStatus422Schema,
+  authSendConfirmIdentityCodeStatus429Schema,
+} from "./authSendConfirmIdentityCodeSchema.js";
 export {
   authSendEmailChangeCodeErrorSchema,
   authSendEmailChangeCodeResponseSchema,
@@ -4337,6 +4358,7 @@ export {
   commerceOrgVoidSaleStatus409Schema,
   commerceOrgVoidSaleStatus422Schema,
 } from "./commerceOrgVoidSaleSchema.js";
+export { confirmIdentitySchema } from "./confirmIdentitySchema.js";
 export { connectFeePublicSchema } from "./connectFeePublicSchema.js";
 export { connectionCreateSchema } from "./connectionCreateSchema.js";
 export { connectionPublicPropertiesStateEnumSchema } from "./connectionPublicPropertiesStateEnumSchema.js";
@@ -8494,6 +8516,7 @@ export {
 export { ibfLevelPublicSchema } from "./ibfLevelPublicSchema.js";
 export { ibfMatrixPublicSchema } from "./ibfMatrixPublicSchema.js";
 export { ibfSuggestionSchema } from "./ibfSuggestionSchema.js";
+export { identityConfirmedSchema } from "./identityConfirmedSchema.js";
 export { imageInputPropertiesTimeBasisEnumSchema } from "./imageInputPropertiesTimeBasisEnumSchema.js";
 export { imageInputSchema } from "./imageInputSchema.js";
 export { imageResultSchema } from "./imageResultSchema.js";
