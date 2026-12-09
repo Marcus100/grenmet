@@ -78,3 +78,41 @@ async def test_one_head_and_the_migration_reverses_and_reapplies(db_async) -> No
         finally:
             if not SESSION_COLUMNS <= _columns(connection, "session"):
                 _run(connection, migration.upgrade)
+
+
+async def test_a_rerun_after_a_failed_index_build_completes(db_async) -> None:
+    # The table, its index and the columns commit before the concurrent builds; a build
+    # that fails leaves them in place, an invalid index, and the revision unstamped.
+    await db_async.rollback()
+    require_owned_database(settings.POSTGRES_DB, os.environ)
+    migration = (
+        ScriptDirectory.from_config(Config("alembic.ini")).get_revision(REVISION).module
+    )
+    broken = "session_mfa_credential_id_idx"
+    with engine.connect() as raw:
+        connection = raw.execution_options(isolation_level="AUTOCOMMIT")
+        try:
+            _run(connection, lambda: migration.upgrade())  # already applied: a no-op
+            assert _indexes(connection) == INDEXES
+            connection.execute(
+                text(
+                    "UPDATE pg_index SET indisvalid = false WHERE indexrelid = CAST(:name AS regclass)"
+                ),
+                {"name": broken},
+            )
+            _run(connection, migration.upgrade)
+            valid = connection.execute(
+                text(
+                    "SELECT indisvalid FROM pg_index WHERE indexrelid = CAST(:name AS regclass)"
+                ),
+                {"name": broken},
+            ).scalar()
+            assert valid is True
+            assert _indexes(connection) == INDEXES
+        finally:
+            connection.execute(
+                text(
+                    "UPDATE pg_index SET indisvalid = true WHERE indexrelid = CAST(:name AS regclass)"
+                ),
+                {"name": broken},
+            )

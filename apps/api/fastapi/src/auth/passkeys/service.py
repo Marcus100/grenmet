@@ -855,7 +855,9 @@ async def _open_session(
 async def rename(
     session: AsyncSession, user: User, passkey_id: uuid.UUID, nickname: str
 ) -> PasskeyPublic:
-    """Renaming needs only the session."""
+    """Renaming needs only the session. The account row is locked first (the order of
+    sign-in), because the audit insert needs a share lock on it."""
+    await session.refresh(user, with_for_update=True)
     row = await _owned(session, user, passkey_id, lock=True)
     row.nickname = nickname.strip()[:NICKNAME_MAX_LENGTH] or row.nickname
     session.add(row)
