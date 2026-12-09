@@ -173,8 +173,8 @@ match the database URLs in `apps/api/fastapi/.env.local` (and `DATABASE_URL` in
 |---|---|
 | `POSTGRES_USER` | Root Postgres superuser (the example sets `postgres`; compose default `app`) |
 | `POSTGRES_PASSWORD` | Root Postgres password |
-| `POSTGRES_DB` | Optional. Database Postgres creates first (compose default `app`) |
-| `APP_DB_NAME` | Database name for FastAPI app (must match `POSTGRES_DB` in FastAPI file) |
+| `POSTGRES_DB` | Bootstrap database Postgres creates first; keep `postgres` (the compose default). Never an application database: `init-databases.sh` refuses one the entrypoint created (#2969) |
+| `APP_DB_NAME` | Database name for FastAPI app (must match `POSTGRES_DB` in `apps/api/fastapi/.env.local`) |
 | `APP_DB_USER` | Database user for FastAPI app (must match `POSTGRES_USER` in FastAPI file) |
 | `APP_DB_PASSWORD` | Password for the FastAPI app DB user |
 | `WXWATCH_DB_NAME` | Database name for wxwatch app |
