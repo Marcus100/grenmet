@@ -413,3 +413,46 @@ async def test_a_handoff_session_keeps_the_code_sign_in_proof(
     )
     assert row is not None
     assert step_up.is_fresh(row.email_code_verified_at)
+
+
+async def test_a_handoff_to_another_app_does_not_carry_the_proof(
+    async_client, db_async, monkeypatch
+):
+    from pydantic import SecretStr
+
+    from src.auth.permissions import seed_permissions_and_roles_async
+
+    await seed_permissions_and_roles_async(db_async)
+    monkeypatch.setattr(
+        auth_settings, "EVENTS_SSO_CLIENT_SECRET", SecretStr("events-secret-01")
+    )
+    user = await _code_only_user(db_async)
+    source, _ = await _signed_in(db_async, user, code_age=timedelta(minutes=1))
+    _, secret = await service.create_session(
+        session=db_async,
+        user=user,
+        app_name="auth",
+        email_code_verified_at=source.email_code_verified_at,
+    )
+    base = "/api/v1/auth/apps/events"
+    started = await async_client.post(
+        f"{base}/handoff",
+        json={"session_token": secret, "state": "s" * 24, "join": True},
+    )
+    assert started.status_code == 200, started.text
+    redeemed = await async_client.post(
+        f"{base}/handoff/redeem",
+        json={
+            "code": started.json()["code"],
+            "state": "s" * 24,
+            "client_secret": "events-secret-01",
+        },
+    )
+    assert redeemed.status_code == 200, redeemed.text
+    row = await db_async.scalar(
+        select(AuthSession).where(
+            AuthSession.user_id == user.id, AuthSession.app_name == "events"
+        )
+    )
+    assert row is not None
+    assert row.email_code_verified_at is None

@@ -6,13 +6,14 @@ another email, when the session proved the mailbox a moment ago. Otherwise the s
 page asks for a 6-digit code emailed to the account.
 
 Fresh proof reuses the step-up window (``step_up.is_fresh``, ``AUTH_STEP_UP_MAX_AGE_MINUTES``,
-default 10): the session was opened by an emailed code (``email_code_verified_at``, kept
-across a refresh) or stepped up (``step_up_verified_at``) within it. Anything older, such
+default 10): the session was opened by an emailed code (``email_code_verified_at``, copied to
+the account app's session at handoff; a rotated session drops it) or stepped up (``step_up_verified_at``) within it. Anything older, such
 as a stolen session, needs the code, so a password never appears silently. An account
 with an authenticator also needs a session that passed it (``mfa_verified_at``), so a
 superuser keeps its second factor.
 
-Wrong codes count on the sign-in lockout (``lockout.SIGNED_IN``); the caller limits the
+Wrong codes count on the sign-in lockout (``lockout.SIGNED_IN``) and a correct one never
+clears it, as in ``service.update_password``; the caller limits the
 route to five a minute per account; code requests share the sign-in mailbox cooldown and
 hourly cap. On success this session stays, every other one ends (as a password change
 does), and the account is told (``account_notices.Change.PASSWORD_SET``).
@@ -32,7 +33,6 @@ from src.auth.lockout import (
     email_code_send_limit,
     normalised_address,
     record_sign_in_failure,
-    reset_sign_in,
     sign_in_locked,
 )
 from src.auth.models import Session as LoginSession
@@ -142,7 +142,6 @@ async def add_password(
         except AppException:
             await record_sign_in_failure(user.email, SIGNED_IN)
             raise
-        await reset_sign_in(user.email, SIGNED_IN)
     keep_id = login_session.id
     user.hashed_password = await get_password_hash_async(new_password)
     user.password_changed_at = utc_now()
