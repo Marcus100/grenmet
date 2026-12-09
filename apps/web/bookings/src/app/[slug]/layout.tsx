@@ -43,6 +43,14 @@ export default function BusinessLayout({
             Privacy policy
           </a>
           {" · "}
+          {/* Hosted by Better Stack (docs/operations/status-page.md). */}
+          <a
+            className="text-foreground -my-3 inline-block py-3 underline underline-offset-4"
+            href="https://status.barrels.gd"
+          >
+            Service status
+          </a>
+          {" · "}
           <PrivacyChoicesButton className="text-foreground -my-3 inline-block cursor-pointer py-3 underline underline-offset-4" />
         </span>
       </footer>
