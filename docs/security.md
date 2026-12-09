@@ -425,7 +425,7 @@ Owner decision, 26 Nov 2026: the subject of the emailed sign-in code starts with
 - Accepted exposure: the code shows in lock-screen and notification previews. It lasts 10 minutes, works once, and five wrong guesses lock it.
 - The subject is never logged, and this email never goes through the outbox or the delivery log: it is sent straight from memory (`app_service._deliver_code_email`). `send_email` must never log a subject. Test: `tests/auth/test_email_code_send_limit.py`.
 - Email-change and superuser-invitation codes keep generic subjects (pinned by `tests/auth/test_code_email_subjects.py`).
-- The booking code subject (`{code} is your {business} booking code`) is accepted for the same reason as sign-in: it expires in 10 minutes and works once. Unlike sign-in it is kept in the delivery log for 90 days.
+- The booking code subject (`{code} is your {business} booking code`) is accepted pending owner confirmation (9 Dec 2026), for the same reason as sign-in: it expires in 10 minutes and works once. Unlike sign-in it is kept in the delivery log for 90 days.
 
 ## Privileged two-step verification
 

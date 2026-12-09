@@ -21,3 +21,17 @@ def test_booking_code_subject_starts_with_the_code():
     )
     assert card.subject.startswith(f"{CODE} ")
     assert "Babydoll Beauty Bar" in card.subject
+
+
+def test_superuser_invitation_code_uses_the_generic_default_subject():
+    # superuser_invitation sends its code without a subject, so the default applies.
+    import inspect
+
+    from src.auth import app_service
+
+    default = (
+        inspect.signature(app_service._schedule_code_email)
+        .parameters["subject"]
+        .default
+    )
+    assert default == "Your sign-in code"
