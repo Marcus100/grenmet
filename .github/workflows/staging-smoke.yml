@@ -76,6 +76,11 @@ jobs:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # This job runs the staging commit's own test code with the staging secrets,
+    # so it gets read access to the repository and nothing else (the workflow
+    # default also grants comment and issue writes).
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:
