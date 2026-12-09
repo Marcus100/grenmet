@@ -15,7 +15,6 @@ import { eventsGetMyProfile } from "../clients/eventsGetMyProfile.js";
 import type {
   EventsGetMyProfileStatus200,
   EventsGetMyProfileStatus401,
-  EventsGetMyProfileStatus403,
   EventsGetMyProfileStatus404,
   EventsGetMyProfileStatus422,
   EventsGetMyProfileStatus429,
@@ -36,7 +35,6 @@ export function eventsGetMyProfileQueryOptions(
     EventsGetMyProfileStatus200,
     ResponseErrorConfig<
       | EventsGetMyProfileStatus401
-      | EventsGetMyProfileStatus403
       | EventsGetMyProfileStatus404
       | EventsGetMyProfileStatus422
       | EventsGetMyProfileStatus429
@@ -71,7 +69,6 @@ export function useEventsGetMyProfile<
         EventsGetMyProfileStatus200,
         ResponseErrorConfig<
           | EventsGetMyProfileStatus401
-          | EventsGetMyProfileStatus403
           | EventsGetMyProfileStatus404
           | EventsGetMyProfileStatus422
           | EventsGetMyProfileStatus429
@@ -101,7 +98,6 @@ export function useEventsGetMyProfile<
     TData,
     ResponseErrorConfig<
       | EventsGetMyProfileStatus401
-      | EventsGetMyProfileStatus403
       | EventsGetMyProfileStatus404
       | EventsGetMyProfileStatus422
       | EventsGetMyProfileStatus429

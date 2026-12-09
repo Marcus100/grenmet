@@ -20,12 +20,6 @@ export type EventsListThreadsStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
-export type EventsListThreadsStatus403 = ApiError;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
 export type EventsListThreadsStatus404 = ApiError;
 
 /**
@@ -46,7 +40,6 @@ export type EventsListThreadsOptions = {
 export type EventsListThreadsResponses = {
   "200": EventsListThreadsStatus200;
   "401": EventsListThreadsStatus401;
-  "403": EventsListThreadsStatus403;
   "404": EventsListThreadsStatus404;
   "422": EventsListThreadsStatus422;
   "429": EventsListThreadsStatus429;

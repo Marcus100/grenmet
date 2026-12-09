@@ -15,7 +15,6 @@ import type {
   EventsUpdateMyProfileOptions,
   EventsUpdateMyProfileStatus200,
   EventsUpdateMyProfileStatus401,
-  EventsUpdateMyProfileStatus403,
   EventsUpdateMyProfileStatus404,
   EventsUpdateMyProfileStatus409,
   EventsUpdateMyProfileStatus422,
@@ -35,7 +34,6 @@ export function eventsUpdateMyProfileMutationOptions<TContext = unknown>(
     EventsUpdateMyProfileStatus200,
     ResponseErrorConfig<
       | EventsUpdateMyProfileStatus401
-      | EventsUpdateMyProfileStatus403
       | EventsUpdateMyProfileStatus404
       | EventsUpdateMyProfileStatus409
       | EventsUpdateMyProfileStatus422
@@ -66,7 +64,6 @@ export function useEventsUpdateMyProfile<TContext>(
       EventsUpdateMyProfileStatus200,
       ResponseErrorConfig<
         | EventsUpdateMyProfileStatus401
-        | EventsUpdateMyProfileStatus403
         | EventsUpdateMyProfileStatus404
         | EventsUpdateMyProfileStatus409
         | EventsUpdateMyProfileStatus422
@@ -91,7 +88,6 @@ export function useEventsUpdateMyProfile<TContext>(
     EventsUpdateMyProfileStatus200,
     ResponseErrorConfig<
       | EventsUpdateMyProfileStatus401
-      | EventsUpdateMyProfileStatus403
       | EventsUpdateMyProfileStatus404
       | EventsUpdateMyProfileStatus409
       | EventsUpdateMyProfileStatus422
@@ -105,7 +101,6 @@ export function useEventsUpdateMyProfile<TContext>(
     EventsUpdateMyProfileStatus200,
     ResponseErrorConfig<
       | EventsUpdateMyProfileStatus401
-      | EventsUpdateMyProfileStatus403
       | EventsUpdateMyProfileStatus404
       | EventsUpdateMyProfileStatus409
       | EventsUpdateMyProfileStatus422
@@ -124,7 +119,6 @@ export function useEventsUpdateMyProfile<TContext>(
     EventsUpdateMyProfileStatus200,
     ResponseErrorConfig<
       | EventsUpdateMyProfileStatus401
-      | EventsUpdateMyProfileStatus403
       | EventsUpdateMyProfileStatus404
       | EventsUpdateMyProfileStatus409
       | EventsUpdateMyProfileStatus422

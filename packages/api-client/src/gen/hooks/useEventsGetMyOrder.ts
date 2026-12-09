@@ -16,7 +16,6 @@ import type {
   EventsGetMyOrderOptions,
   EventsGetMyOrderStatus200,
   EventsGetMyOrderStatus401,
-  EventsGetMyOrderStatus403,
   EventsGetMyOrderStatus404,
   EventsGetMyOrderStatus422,
   EventsGetMyOrderStatus429,
@@ -40,7 +39,6 @@ export function eventsGetMyOrderQueryOptions(
     EventsGetMyOrderStatus200,
     ResponseErrorConfig<
       | EventsGetMyOrderStatus401
-      | EventsGetMyOrderStatus403
       | EventsGetMyOrderStatus404
       | EventsGetMyOrderStatus422
       | EventsGetMyOrderStatus429
@@ -83,7 +81,6 @@ export function useEventsGetMyOrder<
         EventsGetMyOrderStatus200,
         ResponseErrorConfig<
           | EventsGetMyOrderStatus401
-          | EventsGetMyOrderStatus403
           | EventsGetMyOrderStatus404
           | EventsGetMyOrderStatus422
           | EventsGetMyOrderStatus429
@@ -115,7 +112,6 @@ export function useEventsGetMyOrder<
     TData,
     ResponseErrorConfig<
       | EventsGetMyOrderStatus401
-      | EventsGetMyOrderStatus403
       | EventsGetMyOrderStatus404
       | EventsGetMyOrderStatus422
       | EventsGetMyOrderStatus429

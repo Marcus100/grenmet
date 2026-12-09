@@ -15,7 +15,6 @@ import type {
   EventsCancelListingRsvpOptions,
   EventsCancelListingRsvpStatus204,
   EventsCancelListingRsvpStatus401,
-  EventsCancelListingRsvpStatus403,
   EventsCancelListingRsvpStatus404,
   EventsCancelListingRsvpStatus422,
   EventsCancelListingRsvpStatus429,
@@ -34,7 +33,6 @@ export function eventsCancelListingRsvpMutationOptions<TContext = unknown>(
     EventsCancelListingRsvpStatus204,
     ResponseErrorConfig<
       | EventsCancelListingRsvpStatus401
-      | EventsCancelListingRsvpStatus403
       | EventsCancelListingRsvpStatus404
       | EventsCancelListingRsvpStatus422
       | EventsCancelListingRsvpStatus429
@@ -64,7 +62,6 @@ export function useEventsCancelListingRsvp<TContext>(
       EventsCancelListingRsvpStatus204,
       ResponseErrorConfig<
         | EventsCancelListingRsvpStatus401
-        | EventsCancelListingRsvpStatus403
         | EventsCancelListingRsvpStatus404
         | EventsCancelListingRsvpStatus422
         | EventsCancelListingRsvpStatus429
@@ -88,7 +85,6 @@ export function useEventsCancelListingRsvp<TContext>(
     EventsCancelListingRsvpStatus204,
     ResponseErrorConfig<
       | EventsCancelListingRsvpStatus401
-      | EventsCancelListingRsvpStatus403
       | EventsCancelListingRsvpStatus404
       | EventsCancelListingRsvpStatus422
       | EventsCancelListingRsvpStatus429
@@ -101,7 +97,6 @@ export function useEventsCancelListingRsvp<TContext>(
     EventsCancelListingRsvpStatus204,
     ResponseErrorConfig<
       | EventsCancelListingRsvpStatus401
-      | EventsCancelListingRsvpStatus403
       | EventsCancelListingRsvpStatus404
       | EventsCancelListingRsvpStatus422
       | EventsCancelListingRsvpStatus429
@@ -119,7 +114,6 @@ export function useEventsCancelListingRsvp<TContext>(
     EventsCancelListingRsvpStatus204,
     ResponseErrorConfig<
       | EventsCancelListingRsvpStatus401
-      | EventsCancelListingRsvpStatus403
       | EventsCancelListingRsvpStatus404
       | EventsCancelListingRsvpStatus422
       | EventsCancelListingRsvpStatus429

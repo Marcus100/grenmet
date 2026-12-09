@@ -18,12 +18,6 @@ export type EventsCreateSuggestionStatus201 = Message;
 export type EventsCreateSuggestionStatus401 = ApiError;
 
 /**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
-export type EventsCreateSuggestionStatus403 = ApiError;
-
-/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -43,7 +37,6 @@ export type EventsCreateSuggestionOptions = {
 export type EventsCreateSuggestionResponses = {
   "201": EventsCreateSuggestionStatus201;
   "401": EventsCreateSuggestionStatus401;
-  "403": EventsCreateSuggestionStatus403;
   "422": EventsCreateSuggestionStatus422;
   "429": EventsCreateSuggestionStatus429;
 };

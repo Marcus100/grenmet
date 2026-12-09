@@ -27,12 +27,6 @@ export type EventsUnblockMemberStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
-export type EventsUnblockMemberStatus403 = ApiError;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
 export type EventsUnblockMemberStatus404 = ApiError;
 
 /**
@@ -53,7 +47,6 @@ export type EventsUnblockMemberOptions = {
 export type EventsUnblockMemberResponses = {
   "204": EventsUnblockMemberStatus204;
   "401": EventsUnblockMemberStatus401;
-  "403": EventsUnblockMemberStatus403;
   "404": EventsUnblockMemberStatus404;
   "422": EventsUnblockMemberStatus422;
   "429": EventsUnblockMemberStatus429;

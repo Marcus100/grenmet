@@ -52108,16 +52108,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       }
@@ -64962,16 +64952,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -65080,16 +65060,6 @@
           },
           "401": {
             "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -65638,16 +65608,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -66940,16 +66900,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       }
@@ -67051,16 +67001,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       }
@@ -67130,16 +67070,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       }
@@ -67179,16 +67109,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -67270,16 +67190,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       }
@@ -67342,16 +67252,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -67422,16 +67322,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -67511,16 +67401,6 @@
                     }
                   ],
                   "title": "Response 429 Eventsgetmyprofile"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -67617,16 +67497,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -67699,16 +67569,6 @@
                     }
                   ],
                   "title": "Response 429 Eventsgetmyplans"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -67797,16 +67657,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       },
@@ -67882,16 +67732,6 @@
                     }
                   ],
                   "title": "Response 429 Eventscancellistingrsvp"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -67975,16 +67815,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       },
@@ -68060,16 +67890,6 @@
                     }
                   ],
                   "title": "Response 429 Eventsunsavelisting"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -68153,16 +67973,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       },
@@ -68238,16 +68048,6 @@
                     }
                   ],
                   "title": "Response 429 Eventsunfolloworganiser"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -68338,16 +68138,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       },
@@ -68426,16 +68216,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       }
@@ -68503,16 +68283,6 @@
                     }
                   ],
                   "title": "Response 429 Eventsgetmynetwork"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -68611,16 +68381,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -68706,16 +68466,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       }
@@ -68793,16 +68543,6 @@
                     }
                   ],
                   "title": "Response 429 Eventsremoveconnection"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -68896,16 +68636,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       },
@@ -68981,16 +68711,6 @@
                     }
                   ],
                   "title": "Response 429 Eventsunblockmember"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -69074,16 +68794,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -69160,16 +68870,6 @@
                     }
                   ],
                   "title": "Response 429 Eventslistthreads"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -69355,16 +69055,6 @@
                     }
                   ],
                   "title": "Response 429 Eventsgetthread"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -69679,16 +69369,6 @@
           },
           "409": {
             "description": "Name taken or request already pending",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -72330,16 +72010,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       }
@@ -72427,16 +72097,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       }
@@ -72508,16 +72168,6 @@
                     }
                   ],
                   "title": "Response 429 Eventslistmytickets"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -72613,16 +72263,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
           }
         }
       }
@@ -72713,16 +72353,6 @@
           },
           "409": {
             "description": "Already cancelled or event started",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -78194,16 +77824,6 @@
           },
           "401": {
             "description": "Invalid token or app access revoked",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {

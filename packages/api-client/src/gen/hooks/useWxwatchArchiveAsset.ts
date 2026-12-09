@@ -16,7 +16,6 @@ import type {
   WxwatchArchiveAssetOptions,
   WxwatchArchiveAssetStatus200,
   WxwatchArchiveAssetStatus401,
-  WxwatchArchiveAssetStatus403,
   WxwatchArchiveAssetStatus404,
   WxwatchArchiveAssetStatus422,
   WxwatchArchiveAssetStatus503,
@@ -42,7 +41,6 @@ export function wxwatchArchiveAssetQueryOptions(
     WxwatchArchiveAssetStatus200,
     ResponseErrorConfig<
       | WxwatchArchiveAssetStatus401
-      | WxwatchArchiveAssetStatus403
       | WxwatchArchiveAssetStatus404
       | WxwatchArchiveAssetStatus422
       | WxwatchArchiveAssetStatus503
@@ -85,7 +83,6 @@ export function useWxwatchArchiveAsset<
         WxwatchArchiveAssetStatus200,
         ResponseErrorConfig<
           | WxwatchArchiveAssetStatus401
-          | WxwatchArchiveAssetStatus403
           | WxwatchArchiveAssetStatus404
           | WxwatchArchiveAssetStatus422
           | WxwatchArchiveAssetStatus503
@@ -117,7 +114,6 @@ export function useWxwatchArchiveAsset<
     TData,
     ResponseErrorConfig<
       | WxwatchArchiveAssetStatus401
-      | WxwatchArchiveAssetStatus403
       | WxwatchArchiveAssetStatus404
       | WxwatchArchiveAssetStatus422
       | WxwatchArchiveAssetStatus503

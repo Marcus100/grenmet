@@ -79,8 +79,9 @@ def html_error(description: str) -> ResponseMap:
 
 #: Header that names the organisation on every ``/org`` route (ADR-0022).
 ORGANISATION_HEADER_NAME = "X-Barrels-Organisation"
-#: Security schemes that sign in a person; a refused account answers 403 too.
-_ACCOUNT_SCHEMES = frozenset({"OAuth2PasswordBearer", "HTTPBearer"})
+#: The account sign-in scheme; its refused account answers 403 too. ``HTTPBearer``
+#: is left out: Events app sessions use it and are not "accounts" (ADR-0016).
+_ACCOUNT_SCHEMES = frozenset({"OAuth2PasswordBearer"})
 _HTTP_METHODS = frozenset({"get", "put", "post", "delete", "patch", "options", "head"})
 
 
@@ -99,8 +100,8 @@ def declare_shared_errors(schema: dict[str, Any]) -> None:
     - An operation that takes the ``X-Barrels-Organisation`` header answers 400
       when the header is missing or blank (``resolve_org_context``), so every
       ``/org`` route lists it without repeating it.
-    - An operation with a bearer security requirement answers 401 for a missing
-      or invalid token, and 403 for an inactive or unapproved account
+    - An operation with a security requirement answers 401 for a missing
+      or invalid token, and an account sign-in (``OAuth2PasswordBearer``) 403 for an inactive or unapproved account
       (``get_authenticated_user``).
 
     A status the route already declares is left as written."""

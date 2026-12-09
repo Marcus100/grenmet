@@ -15,7 +15,6 @@ import { eventsListThreads } from "../clients/eventsListThreads.js";
 import type {
   EventsListThreadsStatus200,
   EventsListThreadsStatus401,
-  EventsListThreadsStatus403,
   EventsListThreadsStatus404,
   EventsListThreadsStatus422,
   EventsListThreadsStatus429,
@@ -36,7 +35,6 @@ export function eventsListThreadsQueryOptions(
     EventsListThreadsStatus200,
     ResponseErrorConfig<
       | EventsListThreadsStatus401
-      | EventsListThreadsStatus403
       | EventsListThreadsStatus404
       | EventsListThreadsStatus422
       | EventsListThreadsStatus429
@@ -71,7 +69,6 @@ export function useEventsListThreads<
         EventsListThreadsStatus200,
         ResponseErrorConfig<
           | EventsListThreadsStatus401
-          | EventsListThreadsStatus403
           | EventsListThreadsStatus404
           | EventsListThreadsStatus422
           | EventsListThreadsStatus429
@@ -101,7 +98,6 @@ export function useEventsListThreads<
     TData,
     ResponseErrorConfig<
       | EventsListThreadsStatus401
-      | EventsListThreadsStatus403
       | EventsListThreadsStatus404
       | EventsListThreadsStatus422
       | EventsListThreadsStatus429

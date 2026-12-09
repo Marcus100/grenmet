@@ -29,12 +29,6 @@ export type EventsCancelMyTicketStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
-export type EventsCancelMyTicketStatus403 = ApiError;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
 export type EventsCancelMyTicketStatus404 = ApiError;
 
 /**
@@ -61,7 +55,6 @@ export type EventsCancelMyTicketOptions = {
 export type EventsCancelMyTicketResponses = {
   "200": EventsCancelMyTicketStatus200;
   "401": EventsCancelMyTicketStatus401;
-  "403": EventsCancelMyTicketStatus403;
   "404": EventsCancelMyTicketStatus404;
   "409": EventsCancelMyTicketStatus409;
   "422": EventsCancelMyTicketStatus422;

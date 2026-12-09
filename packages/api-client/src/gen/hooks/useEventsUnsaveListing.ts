@@ -15,7 +15,6 @@ import type {
   EventsUnsaveListingOptions,
   EventsUnsaveListingStatus204,
   EventsUnsaveListingStatus401,
-  EventsUnsaveListingStatus403,
   EventsUnsaveListingStatus404,
   EventsUnsaveListingStatus422,
   EventsUnsaveListingStatus429,
@@ -34,7 +33,6 @@ export function eventsUnsaveListingMutationOptions<TContext = unknown>(
     EventsUnsaveListingStatus204,
     ResponseErrorConfig<
       | EventsUnsaveListingStatus401
-      | EventsUnsaveListingStatus403
       | EventsUnsaveListingStatus404
       | EventsUnsaveListingStatus422
       | EventsUnsaveListingStatus429
@@ -64,7 +62,6 @@ export function useEventsUnsaveListing<TContext>(
       EventsUnsaveListingStatus204,
       ResponseErrorConfig<
         | EventsUnsaveListingStatus401
-        | EventsUnsaveListingStatus403
         | EventsUnsaveListingStatus404
         | EventsUnsaveListingStatus422
         | EventsUnsaveListingStatus429
@@ -88,7 +85,6 @@ export function useEventsUnsaveListing<TContext>(
     EventsUnsaveListingStatus204,
     ResponseErrorConfig<
       | EventsUnsaveListingStatus401
-      | EventsUnsaveListingStatus403
       | EventsUnsaveListingStatus404
       | EventsUnsaveListingStatus422
       | EventsUnsaveListingStatus429
@@ -101,7 +97,6 @@ export function useEventsUnsaveListing<TContext>(
     EventsUnsaveListingStatus204,
     ResponseErrorConfig<
       | EventsUnsaveListingStatus401
-      | EventsUnsaveListingStatus403
       | EventsUnsaveListingStatus404
       | EventsUnsaveListingStatus422
       | EventsUnsaveListingStatus429
@@ -119,7 +114,6 @@ export function useEventsUnsaveListing<TContext>(
     EventsUnsaveListingStatus204,
     ResponseErrorConfig<
       | EventsUnsaveListingStatus401
-      | EventsUnsaveListingStatus403
       | EventsUnsaveListingStatus404
       | EventsUnsaveListingStatus422
       | EventsUnsaveListingStatus429

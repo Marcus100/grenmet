@@ -15,7 +15,6 @@ import type {
   EventsJoinGroupOptions,
   EventsJoinGroupStatus200,
   EventsJoinGroupStatus401,
-  EventsJoinGroupStatus403,
   EventsJoinGroupStatus404,
   EventsJoinGroupStatus422,
   EventsJoinGroupStatus429,
@@ -34,7 +33,6 @@ export function eventsJoinGroupMutationOptions<TContext = unknown>(
     EventsJoinGroupStatus200,
     ResponseErrorConfig<
       | EventsJoinGroupStatus401
-      | EventsJoinGroupStatus403
       | EventsJoinGroupStatus404
       | EventsJoinGroupStatus422
       | EventsJoinGroupStatus429
@@ -60,7 +58,6 @@ export function useEventsJoinGroup<TContext>(
       EventsJoinGroupStatus200,
       ResponseErrorConfig<
         | EventsJoinGroupStatus401
-        | EventsJoinGroupStatus403
         | EventsJoinGroupStatus404
         | EventsJoinGroupStatus422
         | EventsJoinGroupStatus429
@@ -84,7 +81,6 @@ export function useEventsJoinGroup<TContext>(
     EventsJoinGroupStatus200,
     ResponseErrorConfig<
       | EventsJoinGroupStatus401
-      | EventsJoinGroupStatus403
       | EventsJoinGroupStatus404
       | EventsJoinGroupStatus422
       | EventsJoinGroupStatus429
@@ -97,7 +93,6 @@ export function useEventsJoinGroup<TContext>(
     EventsJoinGroupStatus200,
     ResponseErrorConfig<
       | EventsJoinGroupStatus401
-      | EventsJoinGroupStatus403
       | EventsJoinGroupStatus404
       | EventsJoinGroupStatus422
       | EventsJoinGroupStatus429
@@ -115,7 +110,6 @@ export function useEventsJoinGroup<TContext>(
     EventsJoinGroupStatus200,
     ResponseErrorConfig<
       | EventsJoinGroupStatus401
-      | EventsJoinGroupStatus403
       | EventsJoinGroupStatus404
       | EventsJoinGroupStatus422
       | EventsJoinGroupStatus429

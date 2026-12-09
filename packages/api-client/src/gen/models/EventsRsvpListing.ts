@@ -27,12 +27,6 @@ export type EventsRsvpListingStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
-export type EventsRsvpListingStatus403 = ApiError;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
 export type EventsRsvpListingStatus404 = ApiError;
 
 /**
@@ -53,7 +47,6 @@ export type EventsRsvpListingOptions = {
 export type EventsRsvpListingResponses = {
   "204": EventsRsvpListingStatus204;
   "401": EventsRsvpListingStatus401;
-  "403": EventsRsvpListingStatus403;
   "404": EventsRsvpListingStatus404;
   "422": EventsRsvpListingStatus422;
   "429": EventsRsvpListingStatus429;

@@ -15,7 +15,6 @@ import { transportGetCurrentTimetable } from "../clients/transportGetCurrentTime
 import type {
   TransportGetCurrentTimetableStatus200,
   TransportGetCurrentTimetableStatus401,
-  TransportGetCurrentTimetableStatus403,
   TransportGetCurrentTimetableStatus404,
   TransportGetCurrentTimetableStatus422,
   TransportGetCurrentTimetableStatus503,
@@ -38,7 +37,6 @@ export function transportGetCurrentTimetableQueryOptions(
     TransportGetCurrentTimetableStatus200,
     ResponseErrorConfig<
       | TransportGetCurrentTimetableStatus401
-      | TransportGetCurrentTimetableStatus403
       | TransportGetCurrentTimetableStatus404
       | TransportGetCurrentTimetableStatus422
       | TransportGetCurrentTimetableStatus503
@@ -73,7 +71,6 @@ export function useTransportGetCurrentTimetable<
         TransportGetCurrentTimetableStatus200,
         ResponseErrorConfig<
           | TransportGetCurrentTimetableStatus401
-          | TransportGetCurrentTimetableStatus403
           | TransportGetCurrentTimetableStatus404
           | TransportGetCurrentTimetableStatus422
           | TransportGetCurrentTimetableStatus503
@@ -104,7 +101,6 @@ export function useTransportGetCurrentTimetable<
     TData,
     ResponseErrorConfig<
       | TransportGetCurrentTimetableStatus401
-      | TransportGetCurrentTimetableStatus403
       | TransportGetCurrentTimetableStatus404
       | TransportGetCurrentTimetableStatus422
       | TransportGetCurrentTimetableStatus503

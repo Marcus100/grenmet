@@ -16,7 +16,6 @@ import type {
   EventsGetGroupOptions,
   EventsGetGroupStatus200,
   EventsGetGroupStatus401,
-  EventsGetGroupStatus403,
   EventsGetGroupStatus404,
   EventsGetGroupStatus422,
 } from "../models/EventsGetGroup.js";
@@ -39,7 +38,6 @@ export function eventsGetGroupQueryOptions(
     EventsGetGroupStatus200,
     ResponseErrorConfig<
       | EventsGetGroupStatus401
-      | EventsGetGroupStatus403
       | EventsGetGroupStatus404
       | EventsGetGroupStatus422
     >,
@@ -79,7 +77,6 @@ export function useEventsGetGroup<
         EventsGetGroupStatus200,
         ResponseErrorConfig<
           | EventsGetGroupStatus401
-          | EventsGetGroupStatus403
           | EventsGetGroupStatus404
           | EventsGetGroupStatus422
         >,
@@ -110,7 +107,6 @@ export function useEventsGetGroup<
     TData,
     ResponseErrorConfig<
       | EventsGetGroupStatus401
-      | EventsGetGroupStatus403
       | EventsGetGroupStatus404
       | EventsGetGroupStatus422
     >

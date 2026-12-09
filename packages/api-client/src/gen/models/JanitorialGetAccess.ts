@@ -20,12 +20,6 @@ export type JanitorialGetAccessStatus200 = JanitorialAccess;
 export type JanitorialGetAccessStatus401 = ApiError;
 
 /**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
-export type JanitorialGetAccessStatus403 = ApiError;
-
-/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -41,7 +35,6 @@ export type JanitorialGetAccessOptions = {
 export type JanitorialGetAccessResponses = {
   "200": JanitorialGetAccessStatus200;
   "401": JanitorialGetAccessStatus401;
-  "403": JanitorialGetAccessStatus403;
   "422": JanitorialGetAccessStatus422;
 };
 

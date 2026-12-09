@@ -17,10 +17,6 @@ export const eventsGetThreadStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
-export const eventsGetThreadStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
 export const eventsGetThreadStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -39,7 +35,6 @@ export const eventsGetThreadResponseSchema = eventsGetThreadStatus200Schema;
 
 export const eventsGetThreadErrorSchema = z.union([
   eventsGetThreadStatus401Schema,
-  eventsGetThreadStatus403Schema,
   eventsGetThreadStatus404Schema,
   eventsGetThreadStatus422Schema,
   eventsGetThreadStatus429Schema,

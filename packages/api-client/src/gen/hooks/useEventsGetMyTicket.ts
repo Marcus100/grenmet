@@ -16,7 +16,6 @@ import type {
   EventsGetMyTicketOptions,
   EventsGetMyTicketStatus200,
   EventsGetMyTicketStatus401,
-  EventsGetMyTicketStatus403,
   EventsGetMyTicketStatus404,
   EventsGetMyTicketStatus422,
   EventsGetMyTicketStatus429,
@@ -40,7 +39,6 @@ export function eventsGetMyTicketQueryOptions(
     EventsGetMyTicketStatus200,
     ResponseErrorConfig<
       | EventsGetMyTicketStatus401
-      | EventsGetMyTicketStatus403
       | EventsGetMyTicketStatus404
       | EventsGetMyTicketStatus422
       | EventsGetMyTicketStatus429
@@ -83,7 +81,6 @@ export function useEventsGetMyTicket<
         EventsGetMyTicketStatus200,
         ResponseErrorConfig<
           | EventsGetMyTicketStatus401
-          | EventsGetMyTicketStatus403
           | EventsGetMyTicketStatus404
           | EventsGetMyTicketStatus422
           | EventsGetMyTicketStatus429
@@ -115,7 +112,6 @@ export function useEventsGetMyTicket<
     TData,
     ResponseErrorConfig<
       | EventsGetMyTicketStatus401
-      | EventsGetMyTicketStatus403
       | EventsGetMyTicketStatus404
       | EventsGetMyTicketStatus422
       | EventsGetMyTicketStatus429

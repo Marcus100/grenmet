@@ -15,7 +15,6 @@ import { eventsListMyTickets } from "../clients/eventsListMyTickets.js";
 import type {
   EventsListMyTicketsStatus200,
   EventsListMyTicketsStatus401,
-  EventsListMyTicketsStatus403,
   EventsListMyTicketsStatus404,
   EventsListMyTicketsStatus422,
   EventsListMyTicketsStatus429,
@@ -38,7 +37,6 @@ export function eventsListMyTicketsQueryOptions(
     EventsListMyTicketsStatus200,
     ResponseErrorConfig<
       | EventsListMyTicketsStatus401
-      | EventsListMyTicketsStatus403
       | EventsListMyTicketsStatus404
       | EventsListMyTicketsStatus422
       | EventsListMyTicketsStatus429
@@ -73,7 +71,6 @@ export function useEventsListMyTickets<
         EventsListMyTicketsStatus200,
         ResponseErrorConfig<
           | EventsListMyTicketsStatus401
-          | EventsListMyTicketsStatus403
           | EventsListMyTicketsStatus404
           | EventsListMyTicketsStatus422
           | EventsListMyTicketsStatus429
@@ -103,7 +100,6 @@ export function useEventsListMyTickets<
     TData,
     ResponseErrorConfig<
       | EventsListMyTicketsStatus401
-      | EventsListMyTicketsStatus403
       | EventsListMyTicketsStatus404
       | EventsListMyTicketsStatus422
       | EventsListMyTicketsStatus429

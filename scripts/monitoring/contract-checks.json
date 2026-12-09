@@ -34,7 +34,8 @@
       {
         "id": "events",
         "module": "events",
-        "path": "/api/v1/events/me/tickets"
+        "path": "/api/v1/events/me/tickets",
+        "expectStatus": [401]
       },
       {
         "id": "weather",
@@ -323,7 +324,7 @@
       "/api/v1/wxwatch/public/latest",
       "/api/v1/wxwatch/ready"
     ],
-    "_appSessionComment": "appSession: GETs that take an Events app session (ADR-0016: a token for another app, an account token included, is refused with 401 on purpose). The checker signs in with an account, so every signed-in role skips them; anonymous still calls them and expects 401. Add a path here only with the reason.",
+    "_appSessionComment": "appSession: GETs that take an Events app session (ADR-0016: a token for another app, an account token included, is refused with 401 on purpose). The checker signs in with an account, so every signed-in role must get 401 (expectStatusSignedIn); a 200 fails the run, which is the live signal that Events started accepting account tokens. Anonymous is judged as usual (a public route may answer 200). Add a path here only with the reason.",
     "appSession": [
       "/api/v1/events/groups",
       "/api/v1/events/listings",

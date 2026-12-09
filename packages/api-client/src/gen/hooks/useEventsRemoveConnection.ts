@@ -15,7 +15,6 @@ import type {
   EventsRemoveConnectionOptions,
   EventsRemoveConnectionStatus204,
   EventsRemoveConnectionStatus401,
-  EventsRemoveConnectionStatus403,
   EventsRemoveConnectionStatus404,
   EventsRemoveConnectionStatus422,
   EventsRemoveConnectionStatus429,
@@ -34,7 +33,6 @@ export function eventsRemoveConnectionMutationOptions<TContext = unknown>(
     EventsRemoveConnectionStatus204,
     ResponseErrorConfig<
       | EventsRemoveConnectionStatus401
-      | EventsRemoveConnectionStatus403
       | EventsRemoveConnectionStatus404
       | EventsRemoveConnectionStatus422
       | EventsRemoveConnectionStatus429
@@ -64,7 +62,6 @@ export function useEventsRemoveConnection<TContext>(
       EventsRemoveConnectionStatus204,
       ResponseErrorConfig<
         | EventsRemoveConnectionStatus401
-        | EventsRemoveConnectionStatus403
         | EventsRemoveConnectionStatus404
         | EventsRemoveConnectionStatus422
         | EventsRemoveConnectionStatus429
@@ -88,7 +85,6 @@ export function useEventsRemoveConnection<TContext>(
     EventsRemoveConnectionStatus204,
     ResponseErrorConfig<
       | EventsRemoveConnectionStatus401
-      | EventsRemoveConnectionStatus403
       | EventsRemoveConnectionStatus404
       | EventsRemoveConnectionStatus422
       | EventsRemoveConnectionStatus429
@@ -101,7 +97,6 @@ export function useEventsRemoveConnection<TContext>(
     EventsRemoveConnectionStatus204,
     ResponseErrorConfig<
       | EventsRemoveConnectionStatus401
-      | EventsRemoveConnectionStatus403
       | EventsRemoveConnectionStatus404
       | EventsRemoveConnectionStatus422
       | EventsRemoveConnectionStatus429
@@ -119,7 +114,6 @@ export function useEventsRemoveConnection<TContext>(
     EventsRemoveConnectionStatus204,
     ResponseErrorConfig<
       | EventsRemoveConnectionStatus401
-      | EventsRemoveConnectionStatus403
       | EventsRemoveConnectionStatus404
       | EventsRemoveConnectionStatus422
       | EventsRemoveConnectionStatus429

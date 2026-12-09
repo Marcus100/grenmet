@@ -15,7 +15,6 @@ import { eventsGetMyNetwork } from "../clients/eventsGetMyNetwork.js";
 import type {
   EventsGetMyNetworkStatus200,
   EventsGetMyNetworkStatus401,
-  EventsGetMyNetworkStatus403,
   EventsGetMyNetworkStatus404,
   EventsGetMyNetworkStatus422,
   EventsGetMyNetworkStatus429,
@@ -36,7 +35,6 @@ export function eventsGetMyNetworkQueryOptions(
     EventsGetMyNetworkStatus200,
     ResponseErrorConfig<
       | EventsGetMyNetworkStatus401
-      | EventsGetMyNetworkStatus403
       | EventsGetMyNetworkStatus404
       | EventsGetMyNetworkStatus422
       | EventsGetMyNetworkStatus429
@@ -71,7 +69,6 @@ export function useEventsGetMyNetwork<
         EventsGetMyNetworkStatus200,
         ResponseErrorConfig<
           | EventsGetMyNetworkStatus401
-          | EventsGetMyNetworkStatus403
           | EventsGetMyNetworkStatus404
           | EventsGetMyNetworkStatus422
           | EventsGetMyNetworkStatus429
@@ -101,7 +98,6 @@ export function useEventsGetMyNetwork<
     TData,
     ResponseErrorConfig<
       | EventsGetMyNetworkStatus401
-      | EventsGetMyNetworkStatus403
       | EventsGetMyNetworkStatus404
       | EventsGetMyNetworkStatus422
       | EventsGetMyNetworkStatus429

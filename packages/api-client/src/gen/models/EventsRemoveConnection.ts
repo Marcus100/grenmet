@@ -28,12 +28,6 @@ export type EventsRemoveConnectionStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
-export type EventsRemoveConnectionStatus403 = ApiError;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
 export type EventsRemoveConnectionStatus404 = ApiError;
 
 /**
@@ -54,7 +48,6 @@ export type EventsRemoveConnectionOptions = {
 export type EventsRemoveConnectionResponses = {
   "204": EventsRemoveConnectionStatus204;
   "401": EventsRemoveConnectionStatus401;
-  "403": EventsRemoveConnectionStatus403;
   "404": EventsRemoveConnectionStatus404;
   "422": EventsRemoveConnectionStatus422;
   "429": EventsRemoveConnectionStatus429;

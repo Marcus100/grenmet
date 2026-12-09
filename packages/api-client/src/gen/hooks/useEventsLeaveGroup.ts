@@ -15,7 +15,6 @@ import type {
   EventsLeaveGroupOptions,
   EventsLeaveGroupStatus204,
   EventsLeaveGroupStatus401,
-  EventsLeaveGroupStatus403,
   EventsLeaveGroupStatus404,
   EventsLeaveGroupStatus422,
   EventsLeaveGroupStatus429,
@@ -34,7 +33,6 @@ export function eventsLeaveGroupMutationOptions<TContext = unknown>(
     EventsLeaveGroupStatus204,
     ResponseErrorConfig<
       | EventsLeaveGroupStatus401
-      | EventsLeaveGroupStatus403
       | EventsLeaveGroupStatus404
       | EventsLeaveGroupStatus422
       | EventsLeaveGroupStatus429
@@ -60,7 +58,6 @@ export function useEventsLeaveGroup<TContext>(
       EventsLeaveGroupStatus204,
       ResponseErrorConfig<
         | EventsLeaveGroupStatus401
-        | EventsLeaveGroupStatus403
         | EventsLeaveGroupStatus404
         | EventsLeaveGroupStatus422
         | EventsLeaveGroupStatus429
@@ -84,7 +81,6 @@ export function useEventsLeaveGroup<TContext>(
     EventsLeaveGroupStatus204,
     ResponseErrorConfig<
       | EventsLeaveGroupStatus401
-      | EventsLeaveGroupStatus403
       | EventsLeaveGroupStatus404
       | EventsLeaveGroupStatus422
       | EventsLeaveGroupStatus429
@@ -97,7 +93,6 @@ export function useEventsLeaveGroup<TContext>(
     EventsLeaveGroupStatus204,
     ResponseErrorConfig<
       | EventsLeaveGroupStatus401
-      | EventsLeaveGroupStatus403
       | EventsLeaveGroupStatus404
       | EventsLeaveGroupStatus422
       | EventsLeaveGroupStatus429
@@ -115,7 +110,6 @@ export function useEventsLeaveGroup<TContext>(
     EventsLeaveGroupStatus204,
     ResponseErrorConfig<
       | EventsLeaveGroupStatus401
-      | EventsLeaveGroupStatus403
       | EventsLeaveGroupStatus404
       | EventsLeaveGroupStatus422
       | EventsLeaveGroupStatus429

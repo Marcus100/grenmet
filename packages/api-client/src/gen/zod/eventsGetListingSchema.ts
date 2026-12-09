@@ -18,10 +18,6 @@ export const eventsGetListingStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
-export const eventsGetListingStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
 export const eventsGetListingStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -35,7 +31,6 @@ export const eventsGetListingResponseSchema = eventsGetListingStatus200Schema;
 
 export const eventsGetListingErrorSchema = z.union([
   eventsGetListingStatus401Schema,
-  eventsGetListingStatus403Schema,
   eventsGetListingStatus404Schema,
   eventsGetListingStatus422Schema,
 ]);

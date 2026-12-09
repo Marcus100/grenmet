@@ -14,10 +14,6 @@ export const eventsListGroupsStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
-export const eventsListGroupsStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
 export const eventsListGroupsStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -27,6 +23,5 @@ export const eventsListGroupsResponseSchema = eventsListGroupsStatus200Schema;
 
 export const eventsListGroupsErrorSchema = z.union([
   eventsListGroupsStatus401Schema,
-  eventsListGroupsStatus403Schema,
   eventsListGroupsStatus422Schema,
 ]);

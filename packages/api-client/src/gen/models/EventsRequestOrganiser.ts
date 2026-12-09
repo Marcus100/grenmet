@@ -21,12 +21,6 @@ export type EventsRequestOrganiserStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
-export type EventsRequestOrganiserStatus403 = ApiError;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
 export type EventsRequestOrganiserStatus404 = ApiError;
 
 /**
@@ -55,7 +49,6 @@ export type EventsRequestOrganiserOptions = {
 export type EventsRequestOrganiserResponses = {
   "201": EventsRequestOrganiserStatus201;
   "401": EventsRequestOrganiserStatus401;
-  "403": EventsRequestOrganiserStatus403;
   "404": EventsRequestOrganiserStatus404;
   "409": EventsRequestOrganiserStatus409;
   "422": EventsRequestOrganiserStatus422;

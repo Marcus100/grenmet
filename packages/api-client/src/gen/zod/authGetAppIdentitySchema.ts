@@ -18,10 +18,6 @@ export const authGetAppIdentityStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
-export const authGetAppIdentityStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
 export const authGetAppIdentityStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -32,7 +28,6 @@ export const authGetAppIdentityResponseSchema =
 
 export const authGetAppIdentityErrorSchema = z.union([
   authGetAppIdentityStatus401Schema,
-  authGetAppIdentityStatus403Schema,
   authGetAppIdentityStatus422Schema,
 ]);
 

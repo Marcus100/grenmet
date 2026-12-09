@@ -289,7 +289,13 @@ def judge(spec, operation, reply, *, signed_in, expect=None):
         problems.append(
             f"status {reply.status}, expected {'/'.join(str(code) for code in expect)}"
         )
-    if signed_in and reply.status == 401 and uses_bearer(operation):
+    refusal_expected = bool(expect) and 401 in expect
+    if (
+        signed_in
+        and reply.status == 401
+        and uses_bearer(operation)
+        and not refusal_expected
+    ):
         problems.append("the signed-in request was refused (401)")
     entry = response_entry(operation, reply.status)
     if entry is None:
@@ -458,6 +464,7 @@ def sweep_plan(spec, config):
     skip = {entry["path"]: entry["reason"] for entry in sweep.get("skip", [])}
     approved = set(sweep.get("approved", []))
     supplied = sweep.get("params", {})
+    app_session = set(sweep.get("appSession", []))
     planned, left_out, refused = [], [], []
     for path in sorted(spec["paths"]):
         operation = spec["paths"][path].get("get")
@@ -490,26 +497,22 @@ def sweep_plan(spec, config):
         if reason:
             left_out.append({"path": path, "reason": reason})
             continue
-        planned.append(
-            {
-                "id": operation.get("operationId", path),
-                "path": path,
-                "pathParams": values.get("path", {}),
-                "query": values.get("query", {}),
-            }
-        )
+        check = {
+            "id": operation.get("operationId", path),
+            "path": path,
+            "pathParams": values.get("path", {}),
+            "query": values.get("query", {}),
+        }
+        if path in app_session:
+            # An account token must be refused: ADR-0016 keeps Events app-scoped.
+            check["expectStatusSignedIn"] = [401]
+        planned.append(check)
     return planned, left_out, refused
 
 
 def role_checks(planned, config, role):
-    """A role listed in sweep.roleScope only calls its own allowlist.
-
-    Paths in sweep.appSession need an app-scoped session, which an account
-    sign-in cannot hold, so every signed-in role leaves them out."""
+    """A role listed in sweep.roleScope only calls its own allowlist."""
     sweep = config.get("sweep", {})
-    if role != "anonymous":
-        app_only = set(sweep.get("appSession", []))
-        planned = [check for check in planned if check["path"] not in app_only]
     scope = sweep.get("roleScope", {}).get(role)
     if scope is None:
         return planned
@@ -588,8 +591,11 @@ def call(
         if pause:
             sleep(pause)
     result["status"], result["latencyMs"] = reply.status, reply.latency_ms
+    expect = check.get("expectStatus")
+    if token and check.get("expectStatusSignedIn"):
+        expect = check["expectStatusSignedIn"]
     result["problems"], result["gaps"] = judge(
-        spec, operation, reply, signed_in=bool(token), expect=check.get("expectStatus")
+        spec, operation, reply, signed_in=bool(token), expect=expect
     )
     result["ok"] = not result["problems"]
     return result

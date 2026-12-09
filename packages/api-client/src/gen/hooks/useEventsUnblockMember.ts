@@ -15,7 +15,6 @@ import type {
   EventsUnblockMemberOptions,
   EventsUnblockMemberStatus204,
   EventsUnblockMemberStatus401,
-  EventsUnblockMemberStatus403,
   EventsUnblockMemberStatus404,
   EventsUnblockMemberStatus422,
   EventsUnblockMemberStatus429,
@@ -34,7 +33,6 @@ export function eventsUnblockMemberMutationOptions<TContext = unknown>(
     EventsUnblockMemberStatus204,
     ResponseErrorConfig<
       | EventsUnblockMemberStatus401
-      | EventsUnblockMemberStatus403
       | EventsUnblockMemberStatus404
       | EventsUnblockMemberStatus422
       | EventsUnblockMemberStatus429
@@ -64,7 +62,6 @@ export function useEventsUnblockMember<TContext>(
       EventsUnblockMemberStatus204,
       ResponseErrorConfig<
         | EventsUnblockMemberStatus401
-        | EventsUnblockMemberStatus403
         | EventsUnblockMemberStatus404
         | EventsUnblockMemberStatus422
         | EventsUnblockMemberStatus429
@@ -88,7 +85,6 @@ export function useEventsUnblockMember<TContext>(
     EventsUnblockMemberStatus204,
     ResponseErrorConfig<
       | EventsUnblockMemberStatus401
-      | EventsUnblockMemberStatus403
       | EventsUnblockMemberStatus404
       | EventsUnblockMemberStatus422
       | EventsUnblockMemberStatus429
@@ -101,7 +97,6 @@ export function useEventsUnblockMember<TContext>(
     EventsUnblockMemberStatus204,
     ResponseErrorConfig<
       | EventsUnblockMemberStatus401
-      | EventsUnblockMemberStatus403
       | EventsUnblockMemberStatus404
       | EventsUnblockMemberStatus422
       | EventsUnblockMemberStatus429
@@ -119,7 +114,6 @@ export function useEventsUnblockMember<TContext>(
     EventsUnblockMemberStatus204,
     ResponseErrorConfig<
       | EventsUnblockMemberStatus401
-      | EventsUnblockMemberStatus403
       | EventsUnblockMemberStatus404
       | EventsUnblockMemberStatus422
       | EventsUnblockMemberStatus429

@@ -27,12 +27,6 @@ export type EventsSaveListingStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
-export type EventsSaveListingStatus403 = ApiError;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
 export type EventsSaveListingStatus404 = ApiError;
 
 /**
@@ -53,7 +47,6 @@ export type EventsSaveListingOptions = {
 export type EventsSaveListingResponses = {
   "204": EventsSaveListingStatus204;
   "401": EventsSaveListingStatus401;
-  "403": EventsSaveListingStatus403;
   "404": EventsSaveListingStatus404;
   "422": EventsSaveListingStatus422;
   "429": EventsSaveListingStatus429;

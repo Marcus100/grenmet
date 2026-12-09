@@ -16,7 +16,6 @@ import type {
   EventsGetListingOptions,
   EventsGetListingStatus200,
   EventsGetListingStatus401,
-  EventsGetListingStatus403,
   EventsGetListingStatus404,
   EventsGetListingStatus422,
 } from "../models/EventsGetListing.js";
@@ -39,7 +38,6 @@ export function eventsGetListingQueryOptions(
     EventsGetListingStatus200,
     ResponseErrorConfig<
       | EventsGetListingStatus401
-      | EventsGetListingStatus403
       | EventsGetListingStatus404
       | EventsGetListingStatus422
     >,
@@ -81,7 +79,6 @@ export function useEventsGetListing<
         EventsGetListingStatus200,
         ResponseErrorConfig<
           | EventsGetListingStatus401
-          | EventsGetListingStatus403
           | EventsGetListingStatus404
           | EventsGetListingStatus422
         >,
@@ -112,7 +109,6 @@ export function useEventsGetListing<
     TData,
     ResponseErrorConfig<
       | EventsGetListingStatus401
-      | EventsGetListingStatus403
       | EventsGetListingStatus404
       | EventsGetListingStatus422
     >

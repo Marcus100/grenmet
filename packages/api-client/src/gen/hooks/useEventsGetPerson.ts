@@ -16,7 +16,6 @@ import type {
   EventsGetPersonOptions,
   EventsGetPersonStatus200,
   EventsGetPersonStatus401,
-  EventsGetPersonStatus403,
   EventsGetPersonStatus404,
   EventsGetPersonStatus422,
 } from "../models/EventsGetPerson.js";
@@ -39,7 +38,6 @@ export function eventsGetPersonQueryOptions(
     EventsGetPersonStatus200,
     ResponseErrorConfig<
       | EventsGetPersonStatus401
-      | EventsGetPersonStatus403
       | EventsGetPersonStatus404
       | EventsGetPersonStatus422
     >,
@@ -81,7 +79,6 @@ export function useEventsGetPerson<
         EventsGetPersonStatus200,
         ResponseErrorConfig<
           | EventsGetPersonStatus401
-          | EventsGetPersonStatus403
           | EventsGetPersonStatus404
           | EventsGetPersonStatus422
         >,
@@ -112,7 +109,6 @@ export function useEventsGetPerson<
     TData,
     ResponseErrorConfig<
       | EventsGetPersonStatus401
-      | EventsGetPersonStatus403
       | EventsGetPersonStatus404
       | EventsGetPersonStatus422
     >

@@ -15,7 +15,6 @@ import { eventsGetMyPlans } from "../clients/eventsGetMyPlans.js";
 import type {
   EventsGetMyPlansStatus200,
   EventsGetMyPlansStatus401,
-  EventsGetMyPlansStatus403,
   EventsGetMyPlansStatus404,
   EventsGetMyPlansStatus422,
   EventsGetMyPlansStatus429,
@@ -36,7 +35,6 @@ export function eventsGetMyPlansQueryOptions(
     EventsGetMyPlansStatus200,
     ResponseErrorConfig<
       | EventsGetMyPlansStatus401
-      | EventsGetMyPlansStatus403
       | EventsGetMyPlansStatus404
       | EventsGetMyPlansStatus422
       | EventsGetMyPlansStatus429
@@ -71,7 +69,6 @@ export function useEventsGetMyPlans<
         EventsGetMyPlansStatus200,
         ResponseErrorConfig<
           | EventsGetMyPlansStatus401
-          | EventsGetMyPlansStatus403
           | EventsGetMyPlansStatus404
           | EventsGetMyPlansStatus422
           | EventsGetMyPlansStatus429
@@ -101,7 +98,6 @@ export function useEventsGetMyPlans<
     TData,
     ResponseErrorConfig<
       | EventsGetMyPlansStatus401
-      | EventsGetMyPlansStatus403
       | EventsGetMyPlansStatus404
       | EventsGetMyPlansStatus422
       | EventsGetMyPlansStatus429

@@ -31,10 +31,6 @@ export const wxwatchArchiveAssetStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
-export const wxwatchArchiveAssetStatus403Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
 export const wxwatchArchiveAssetStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -51,7 +47,6 @@ export const wxwatchArchiveAssetResponseSchema =
 
 export const wxwatchArchiveAssetErrorSchema = z.union([
   wxwatchArchiveAssetStatus401Schema,
-  wxwatchArchiveAssetStatus403Schema,
   wxwatchArchiveAssetStatus404Schema,
   wxwatchArchiveAssetStatus422Schema,
   wxwatchArchiveAssetStatus503Schema,

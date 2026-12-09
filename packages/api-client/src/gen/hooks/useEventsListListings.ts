@@ -16,7 +16,6 @@ import type {
   EventsListListingsOptions,
   EventsListListingsStatus200,
   EventsListListingsStatus401,
-  EventsListListingsStatus403,
   EventsListListingsStatus422,
 } from "../models/EventsListListings.js";
 
@@ -37,9 +36,7 @@ export function eventsListListingsQueryOptions(
   return queryOptions<
     EventsListListingsStatus200,
     ResponseErrorConfig<
-      | EventsListListingsStatus401
-      | EventsListListingsStatus403
-      | EventsListListingsStatus422
+      EventsListListingsStatus401 | EventsListListingsStatus422
     >,
     EventsListListingsStatus200,
     typeof queryKey
@@ -78,9 +75,7 @@ export function useEventsListListings<
       QueryObserverOptions<
         EventsListListingsStatus200,
         ResponseErrorConfig<
-          | EventsListListingsStatus401
-          | EventsListListingsStatus403
-          | EventsListListingsStatus422
+          EventsListListingsStatus401 | EventsListListingsStatus422
         >,
         TData,
         TQueryData,
@@ -110,9 +105,7 @@ export function useEventsListListings<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | EventsListListingsStatus401
-      | EventsListListingsStatus403
-      | EventsListListingsStatus422
+      EventsListListingsStatus401 | EventsListListingsStatus422
     >
   > & { queryKey: TQueryKey };
 

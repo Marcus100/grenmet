@@ -15,7 +15,6 @@ import { transportGetAccess } from "../clients/transportGetAccess.js";
 import type {
   TransportGetAccessStatus200,
   TransportGetAccessStatus401,
-  TransportGetAccessStatus403,
   TransportGetAccessStatus422,
 } from "../models/TransportGetAccess.js";
 
@@ -33,9 +32,7 @@ export function transportGetAccessQueryOptions(
   return queryOptions<
     TransportGetAccessStatus200,
     ResponseErrorConfig<
-      | TransportGetAccessStatus401
-      | TransportGetAccessStatus403
-      | TransportGetAccessStatus422
+      TransportGetAccessStatus401 | TransportGetAccessStatus422
     >,
     TransportGetAccessStatus200,
     typeof queryKey
@@ -66,9 +63,7 @@ export function useTransportGetAccess<
       QueryObserverOptions<
         TransportGetAccessStatus200,
         ResponseErrorConfig<
-          | TransportGetAccessStatus401
-          | TransportGetAccessStatus403
-          | TransportGetAccessStatus422
+          TransportGetAccessStatus401 | TransportGetAccessStatus422
         >,
         TData,
         TQueryData,
@@ -94,9 +89,7 @@ export function useTransportGetAccess<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      | TransportGetAccessStatus401
-      | TransportGetAccessStatus403
-      | TransportGetAccessStatus422
+      TransportGetAccessStatus401 | TransportGetAccessStatus422
     >
   > & { queryKey: TQueryKey };
 

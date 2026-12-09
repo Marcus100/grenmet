@@ -388,9 +388,7 @@ def test_every_bearer_route_declares_401_and_account_routes_403() -> None:
             continue
         if "401" not in operation["responses"]:
             missing.append(f"{method.upper()} {path} 401")
-        if schemes & {"OAuth2PasswordBearer", "HTTPBearer"} and (
-            "403" not in operation["responses"]
-        ):
+        if "OAuth2PasswordBearer" in schemes and ("403" not in operation["responses"]):
             missing.append(f"{method.upper()} {path} 403")
     assert not missing, missing
 

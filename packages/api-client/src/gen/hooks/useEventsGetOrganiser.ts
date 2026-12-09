@@ -16,7 +16,6 @@ import type {
   EventsGetOrganiserOptions,
   EventsGetOrganiserStatus200,
   EventsGetOrganiserStatus401,
-  EventsGetOrganiserStatus403,
   EventsGetOrganiserStatus404,
   EventsGetOrganiserStatus422,
 } from "../models/EventsGetOrganiser.js";
@@ -39,7 +38,6 @@ export function eventsGetOrganiserQueryOptions(
     EventsGetOrganiserStatus200,
     ResponseErrorConfig<
       | EventsGetOrganiserStatus401
-      | EventsGetOrganiserStatus403
       | EventsGetOrganiserStatus404
       | EventsGetOrganiserStatus422
     >,
@@ -81,7 +79,6 @@ export function useEventsGetOrganiser<
         EventsGetOrganiserStatus200,
         ResponseErrorConfig<
           | EventsGetOrganiserStatus401
-          | EventsGetOrganiserStatus403
           | EventsGetOrganiserStatus404
           | EventsGetOrganiserStatus422
         >,
@@ -112,7 +109,6 @@ export function useEventsGetOrganiser<
     TData,
     ResponseErrorConfig<
       | EventsGetOrganiserStatus401
-      | EventsGetOrganiserStatus403
       | EventsGetOrganiserStatus404
       | EventsGetOrganiserStatus422
     >

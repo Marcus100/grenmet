@@ -15,7 +15,6 @@ import type {
   EventsCreateSuggestionOptions,
   EventsCreateSuggestionStatus201,
   EventsCreateSuggestionStatus401,
-  EventsCreateSuggestionStatus403,
   EventsCreateSuggestionStatus422,
   EventsCreateSuggestionStatus429,
 } from "../models/EventsCreateSuggestion.js";
@@ -33,7 +32,6 @@ export function eventsCreateSuggestionMutationOptions<TContext = unknown>(
     EventsCreateSuggestionStatus201,
     ResponseErrorConfig<
       | EventsCreateSuggestionStatus401
-      | EventsCreateSuggestionStatus403
       | EventsCreateSuggestionStatus422
       | EventsCreateSuggestionStatus429
     >,
@@ -62,7 +60,6 @@ export function useEventsCreateSuggestion<TContext>(
       EventsCreateSuggestionStatus201,
       ResponseErrorConfig<
         | EventsCreateSuggestionStatus401
-        | EventsCreateSuggestionStatus403
         | EventsCreateSuggestionStatus422
         | EventsCreateSuggestionStatus429
       >,
@@ -85,7 +82,6 @@ export function useEventsCreateSuggestion<TContext>(
     EventsCreateSuggestionStatus201,
     ResponseErrorConfig<
       | EventsCreateSuggestionStatus401
-      | EventsCreateSuggestionStatus403
       | EventsCreateSuggestionStatus422
       | EventsCreateSuggestionStatus429
     >,
@@ -97,7 +93,6 @@ export function useEventsCreateSuggestion<TContext>(
     EventsCreateSuggestionStatus201,
     ResponseErrorConfig<
       | EventsCreateSuggestionStatus401
-      | EventsCreateSuggestionStatus403
       | EventsCreateSuggestionStatus422
       | EventsCreateSuggestionStatus429
     >,
@@ -114,7 +109,6 @@ export function useEventsCreateSuggestion<TContext>(
     EventsCreateSuggestionStatus201,
     ResponseErrorConfig<
       | EventsCreateSuggestionStatus401
-      | EventsCreateSuggestionStatus403
       | EventsCreateSuggestionStatus422
       | EventsCreateSuggestionStatus429
     >,

@@ -58,12 +58,6 @@ export type EventsListListingsStatus200 = ListingCardList;
 export type EventsListListingsStatus401 = ApiError;
 
 /**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
-export type EventsListListingsStatus403 = ApiError;
-
-/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -79,7 +73,6 @@ export type EventsListListingsOptions = {
 export type EventsListListingsResponses = {
   "200": EventsListListingsStatus200;
   "401": EventsListListingsStatus401;
-  "403": EventsListListingsStatus403;
   "422": EventsListListingsStatus422;
 };
 

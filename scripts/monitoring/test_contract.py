@@ -103,13 +103,16 @@ def reply_for(operation, status, *, spec=SPEC, broken=False):
 class FakeApi:
     """Answers every GET in the contract with a valid example; can break one."""
 
-    def __init__(self, spec=SPEC, broken=(), down=False, password=PASSWORD):
+    def __init__(
+        self, spec=SPEC, broken=(), down=False, password=PASSWORD, events_open=False
+    ):
         self.spec, self.broken, self.down, self.password = (
             spec,
             set(broken),
             down,
             password,
         )
+        self.events_open = events_open
         self.calls = []
 
     def __call__(self, method, url, headers, data=None):
@@ -134,6 +137,12 @@ class FakeApi:
         assert method == "GET", method
         operation = self.spec["paths"][path]["get"]
         signed_in = headers.get("Authorization") == f"Bearer {TOKEN}"
+        if (
+            signed_in
+            and path in CONFIG["sweep"]["appSession"]
+            and not self.events_open
+        ):
+            return reply_for(operation, 401, spec=self.spec)
         if contract.uses_bearer(operation) and not signed_in:
             status = 401 if "401" in operation["responses"] else 403
             return reply_for(operation, status, spec=self.spec)
@@ -473,13 +482,7 @@ class ReviewedListTests(unittest.TestCase):
         )
         app_only = set(self.sweep["appSession"])
         self.assertTrue(app_only <= set(self.sweep["approved"]))
-        member_paths = {r["path"] for r in roles["member"]["results"]}
-        anonymous_paths = {r["path"] for r in roles["anonymous"]["results"]}
-        self.assertFalse(member_paths & app_only)
-        self.assertTrue(app_only <= anonymous_paths)
-        self.assertEqual(
-            len(roles["member"]["results"]), report["planned"] - len(app_only)
-        )
+        self.assertEqual(len(roles["member"]["results"]), report["planned"])
 
 
 HOSTILE_PATHS = (
@@ -614,8 +617,7 @@ class SweepTests(unittest.TestCase):
         report = self.run_sweep(api, MEMBER)
         self.assertEqual(sweep_failures(report), [])
         roles = {entry["role"]: entry for entry in report["roles"]}
-        app_only = len(CONFIG["sweep"]["appSession"])
-        self.assertEqual(len(roles["member"]["results"]), report["planned"] - app_only)
+        self.assertEqual(len(roles["member"]["results"]), report["planned"])
         self.assertFalse(roles["staff"]["configured"])
         summary = render_sweep(report, environment="staging", contract_sha="a" * 40)
         self.assertIn("## Live API contract (staging): passed", summary)
@@ -686,6 +688,30 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(failures[0][:2], ("member", f"POST {SIGN_IN_PATH}"))
         self.assertIn("status 400, expected 200", failures[0][2])
         self.assertFalse(any(c[2].get("Authorization") for c in api.gets()))
+
+    def test_events_must_still_refuse_an_account_token(self):
+        app_only = set(CONFIG["sweep"]["appSession"])
+        clean = self.run_sweep(FakeApi(), MEMBER)
+        member = {
+            r["path"]: r
+            for r in next(e for e in clean["roles"] if e["role"] == "member")["results"]
+        }
+        self.assertTrue(all(member[p]["status"] == 401 for p in app_only))
+        self.assertEqual(sweep_failures(clean), [])
+        open_api = FakeApi(events_open=True)
+        failures = sweep_failures(self.run_sweep(open_api, MEMBER))
+        refused = {(role, name) for role, name, _ in failures}
+        self.assertEqual(
+            {name for role, name in refused if role == "member"},
+            {f"GET {path}" for path in app_only},
+        )
+        self.assertTrue(
+            all(
+                "expected 401" in " ".join(text)
+                for role, _, text in failures
+                if role == "member"
+            )
+        )
 
     def test_an_unreachable_api_stops_after_three_requests(self):
         api = FakeApi(down=True)

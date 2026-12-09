@@ -27,12 +27,6 @@ export type EventsCancelListingRsvpStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
-export type EventsCancelListingRsvpStatus403 = ApiError;
-
-/**
- * @description Stable error envelope for documented API failures.
- * @type object
- */
 export type EventsCancelListingRsvpStatus404 = ApiError;
 
 /**
@@ -53,7 +47,6 @@ export type EventsCancelListingRsvpOptions = {
 export type EventsCancelListingRsvpResponses = {
   "204": EventsCancelListingRsvpStatus204;
   "401": EventsCancelListingRsvpStatus401;
-  "403": EventsCancelListingRsvpStatus403;
   "404": EventsCancelListingRsvpStatus404;
   "422": EventsCancelListingRsvpStatus422;
   "429": EventsCancelListingRsvpStatus429;
