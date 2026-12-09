@@ -1,0 +1,97 @@
+name: Deploy Events to Cloudflare Workers
+
+# ADR-0073 phase 2 (#2652): the Events web app as a Worker through
+# @opennextjs/cloudflare. This workflow only builds and deploys the Worker.
+# It does not switch any custom domain (owner step, docs/operations/events-on-workers.md)
+# and does not touch the Docker deploy in deploy.yml, which stays the rollback
+# for one release.
+#
+# Gating mirrors the Docker pipelines: staging deploys when the `staging`
+# branch moves (promote-staging.yml), production only for a published release
+# on a v* tag, behind the `production` environment's required reviewer. A manual
+# dispatch may only run from `staging` or a v* tag.
+#
+# Needs: secret CLOUDFLARE_API_TOKEN, variable CLOUDFLARE_ACCOUNT_ID, and the
+# optional public values below. The Worker's own secrets (TRUSTED_WEB_SECRET,
+# EVENTS_SSO_CLIENT_SECRET) are set once with `wrangler secret put`, never here.
+
+on:
+  push:
+    branches: [staging]
+    paths:
+      - "apps/web/events/**"
+      - "packages/ui/**"
+      - "packages/auth/**"
+      - "packages/api-client/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/deploy-events-workers.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: events-workers-${{ github.event_name == 'release' && 'production' || 'staging' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ github.event_name == 'release' && 'production' || 'staging' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: >-
+      ${{ (github.event_name == 'push' && github.ref == 'refs/heads/staging')
+      || (github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v'))
+      || (github.event_name == 'workflow_dispatch'
+      && (github.ref == 'refs/heads/staging' || startsWith(github.ref, 'refs/tags/v'))) }}
+    environment:
+      name: ${{ github.event_name == 'release' && 'production' || (startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging') }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Public by design; the same variables the Docker deploy reads.
+      PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN_EVENTS }}
+      PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
+      PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-node
+        with:
+          turbo-cache: "false"
+
+      - name: Choose the Worker environment
+        id: target
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "wrangler_env=" >> "$GITHUB_OUTPUT"
+            echo "name=production" >> "$GITHUB_OUTPUT"
+          else
+            echo "wrangler_env=staging" >> "$GITHUB_OUTPUT"
+            echo "name=staging" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the Worker
+        working-directory: apps/web/events
+        env:
+          NEXT_PUBLIC_RELEASE: sha-${{ github.sha }}
+        run: pnpm exec opennextjs-cloudflare build
+
+      - name: Deploy the Worker
+        working-directory: apps/web/events
+        env:
+          WRANGLER_ENV: ${{ steps.target.outputs.wrangler_env }}
+          RELEASE: sha-${{ github.sha }}
+        run: |
+          args=(--var "NEXT_PUBLIC_RELEASE:${RELEASE}")
+          [[ -n "${PUBLIC_SENTRY_DSN}" ]] && args+=(--var "NEXT_PUBLIC_SENTRY_DSN:${PUBLIC_SENTRY_DSN}")
+          [[ -n "${PUBLIC_POSTHOG_KEY}" ]] && args+=(--var "NEXT_PUBLIC_POSTHOG_KEY:${PUBLIC_POSTHOG_KEY}")
+          [[ -n "${PUBLIC_TURNSTILE_SITE_KEY}" ]] && args+=(--var "NEXT_PUBLIC_TURNSTILE_SITE_KEY:${PUBLIC_TURNSTILE_SITE_KEY}")
+          env_args=()
+          [[ -n "${WRANGLER_ENV}" ]] && env_args=(--env "${WRANGLER_ENV}")
+          pnpm exec opennextjs-cloudflare deploy "${env_args[@]}" -- "${args[@]}"
