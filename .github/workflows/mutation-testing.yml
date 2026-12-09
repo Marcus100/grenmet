@@ -41,7 +41,7 @@ jobs:
           key: stryker-auth-${{ github.run_id }}
           restore-keys: stryker-auth-
       - name: Run Stryker
-        run: pnpm --filter @barrelsgd/auth exec stryker run
+        run: pnpm --filter @barrelsgd/auth test:mutation
       - name: Write report
         if: always()
         run: |
