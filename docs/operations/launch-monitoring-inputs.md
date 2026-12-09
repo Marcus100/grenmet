@@ -143,7 +143,7 @@ gh api repos/Marcus100/grenmet/environments/production-monitoring/deployment-bra
 
 ### Step 2: create the read-only database role (once per droplet)
 
-The eRegister and WIS2 send checks read four columns of one table,
+The eRegister and WIS2 send checks read five columns of one table,
 `public.eregister_send`, through `docker exec` into the database container, as a
 role that has no password. With no password it cannot sign in over the network;
 it is reachable only from the droplet itself. The collector still wraps its
@@ -172,7 +172,7 @@ ALTER ROLE grenmet_monitor SET default_transaction_read_only = on;
 ALTER ROLE grenmet_monitor SET statement_timeout = '5s';
 -- Run in the app database (app_staging; production: app_prod).
 GRANT USAGE ON SCHEMA public TO grenmet_monitor;
-GRANT SELECT (status, target, next_retry_at, created_at)
+GRANT SELECT (status, target, next_retry_at, created_at, refused_by_policy)
   ON public.eregister_send TO grenmet_monitor;
 ```
 
@@ -192,7 +192,7 @@ docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT COUNT(*) 
 docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT COUNT(*) FROM public.alembic_version"  # permission denied
 ```
 
-  A column other than the four is denied:
+  A column other than the five is denied:
 
 ```bash
 docker exec -i "$db" psql -U grenmet_monitor -d app_staging -c "SELECT last_error FROM public.eregister_send LIMIT 1"  # permission denied
@@ -338,7 +338,7 @@ read from the `eregister_send` table in the app database (`POSTGRES_DB`:
 | Field | Detail |
 | --- | --- |
 | Inputs | The read-only role (step 2); optional `MONITORING_DB_ROLE`. |
-| What is counted | `failed` sends created in the last 7 days (including refusals, by design or for a missing configuration; the query reads only the four granted columns, so it cannot tell them apart) plus `queued` sends older than 15 minutes, per target and environment. Non-zero is a real delivery problem: follow [WIS2 publishing runbook](wis2-publishing-runbook.md). |
+| What is counted | `failed` sends created in the last 7 days (refusals by design, `refused_by_policy`, are left out; a refusal for a missing configuration still counts; the query reads only the five granted columns) plus `queued` sends older than 15 minutes, per target and environment. Non-zero is a real delivery problem: follow [WIS2 publishing runbook](wis2-publishing-runbook.md). |
 | Alert to owner | #645 as a GitHub issue. There is no live email alert for a stuck send; eRegister staff see failed sends in the app. |
 
 ### #646 worker-jobs

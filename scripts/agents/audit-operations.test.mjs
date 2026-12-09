@@ -83,15 +83,24 @@ test("eRegister and WIS2 use fixed read-only aggregate SQL and write a private r
   assert.ok(sql.includes("INTERVAL '15 minutes'"));
   // Only recent failures count (#2789): a failed send is final.
   assert.ok(sql.includes("INTERVAL '7 days'"));
-  // The monitoring role may read only these four columns of eregister_send
+  // The monitoring role may read only these five columns of eregister_send
   // (docs/operations/launch-monitoring-inputs.md). Naming any other column makes
   // PostgreSQL refuse the whole query, so the source reads "unavailable".
   // Every word left after removing string literals must be SQL syntax, the
-  // table name or one of the four granted columns: an allowlist, so a new
+  // table name or one of the five granted columns: an allowlist, so a new
   // column in the query fails here before it fails in production.
-  const granted = new Set(["status", "target", "next_retry_at", "created_at"]);
+  const granted = new Set([
+    "status",
+    "target",
+    "next_retry_at",
+    "created_at",
+    "refused_by_policy",
+  ]);
+  // A refusal by design is not counted as a failure (#3030).
+  assert.ok(sql.includes("NOT refused_by_policy"));
   const syntax = new Set([
     "begin",
+    "not",
     "read",
     "only",
     "set",

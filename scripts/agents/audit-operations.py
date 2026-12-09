@@ -109,6 +109,7 @@ SELECT
   COUNT(*) FILTER (
     WHERE status = 'failed'
       AND created_at >= CURRENT_TIMESTAMP - INTERVAL '{FAILED_WITHIN}'
+      AND NOT refused_by_policy
   )::bigint,
   COUNT(*) FILTER (
     WHERE status = 'queued'
