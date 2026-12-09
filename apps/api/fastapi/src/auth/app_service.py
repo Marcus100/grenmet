@@ -948,6 +948,7 @@ async def handoff_start(
     """
     _require_sso(app)
     account, user = await _account_session_user(session, body.session_token)
+    join_on_redeem = False
     if app.scope == "staff":
         if not await app.admits(session=session, user=user):
             raise AppException(f"{app.label} is for Barrels staff only.", 403)
@@ -959,21 +960,25 @@ async def handoff_start(
     ):
         if not app.self_signup:
             raise AppException("Ask the team to give you access to this app.", 403)
-        if not body.join and app.join_prompt:
-            raise AppException(f"Join {app.label} to continue.", 409)
-        if not app.join_prompt and not _may_self_grant(user):
+        if not _may_self_grant(user):
             raise AppException("This account can't sign in to this app.", 403)
-        await ensure_member(
-            session,
-            user,
-            app,
-            auto_grant=not app.join_prompt,
-            source=CONNECTION_STORE if body.join else None,
-        )
-        if not await service.is_eligible_for_app(
-            session=session, user=user, app_key=app.key
-        ):
-            raise AppException("This account can't sign in to this app.", 403)
+        if body.join or not app.join_prompt:
+            await ensure_member(
+                session,
+                user,
+                app,
+                auto_grant=not app.join_prompt,
+                source=CONNECTION_STORE if body.join else None,
+            )
+            if not await service.is_eligible_for_app(
+                session=session, user=user, app_key=app.key
+            ):
+                raise AppException("This account can't sign in to this app.", 403)
+        else:
+            # Straight in (#3081): no "Join <app>?" page. The role is granted when
+            # the app redeems this code with the state only it holds, never on a
+            # link someone else wrote.
+            join_on_redeem = True
     if app.scope == "staff" or app.key == "cms":
         from src.auth.privileged_mfa import require_privileged_mfa
 
@@ -988,6 +993,7 @@ async def handoff_start(
             "app": app.key,
             "state": modern_service.digest(body.state),
             "source_session_id": str(account.id),
+            **({"join": True} if join_on_redeem else {}),
         },
         minutes=HANDOFF_TTL_MINUTES,
     )
@@ -1037,6 +1043,16 @@ async def handoff_redeem(
         or not service.is_session_active(source)
     ):
         raise AppException(HANDOFF_EXPIRED, 400)
+    if data.get("join") is True:
+        # The grant deferred by handoff_start, now that the app has proved it
+        # started this sign-in (the state matched). Audited as role_auto_grant.
+        if not _may_self_grant(user):
+            raise AppException(HANDOFF_EXPIRED, 400)
+        await ensure_member(session, user, app, auto_grant=True)
+        if not await service.is_eligible_for_app(
+            session=session, user=user, app_key=app.key
+        ):
+            raise AppException(HANDOFF_EXPIRED, 400)
     # The app session counts from the account session's original sign-in, so a
     # handoff never restarts the cap (ADR-0061).
     original_sign_in = source.signed_in_at or source.created_at

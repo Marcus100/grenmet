@@ -3827,3 +3827,8 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
 - The holder and person reads write a `people_read` audit row (ids and counts,
   never search text). The organisation picker reads no personal data and is not
   audited.
+
+
+## Joining a self-service app (#3081)
+
+`POST /auth/apps/{app}/handoff` never answers 409 "Join" for a self-service app: it issues the code and marks it. `handoff_redeem`, after the app proves the `state`, grants the default role (audited `role_auto_grant`). A `/continue` link someone else wrote joins nobody. Opening any self-service app's own sign-in link (for example `/auth/start`) while signed in does join you, with that app's default role only, never more, audited as `role_auto_grant`. Leaving a self-service app lasts only until the next sign-in to it. Explicit `join=true` still grants at once; staff apps still answer 409 "Request access".
