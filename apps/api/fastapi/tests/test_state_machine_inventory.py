@@ -279,6 +279,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/organisations/service.py": "organisation status (SWITCH)",
     "src/rewards/service.py": "programme status (SWITCH)",
     "src/rewards_social/service.py": "challenge status (SWITCH)",
+    "src/ticketing/e2e_seed.py": "journey test seed: resets one fixture row, not a lifecycle",
     "src/transport/timetable/service.py": "trip confirmation (ATTRIBUTE)",
     "src/webhooks_out/service.py": "endpoint status (SWITCH)",
     "src/wxproducts/aviation_rules.py": "a parser's position in a message, not stored",
