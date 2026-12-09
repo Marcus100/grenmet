@@ -306,7 +306,13 @@ test("contact form targets the per-site barrels route, not the deprecated one", 
   );
   // The API origin comes from the build (#2183); forms.mjs never names production.
   assert.ok(forms.includes('from "./api-config.mjs"'));
-  assert.ok(!forms.includes("https://api.barrels.gd"));
+  const origins = [...forms.matchAll(/"(https?:\/\/[^"]+)"/gu)].map(
+    ([, candidate]) => new URL(candidate).origin
+  );
+  assert.ok(
+    !origins.includes(PRODUCTION_API_ORIGIN),
+    "forms.mjs does not name the production API origin"
+  );
 });
 
 const buildEnv = (env) =>
