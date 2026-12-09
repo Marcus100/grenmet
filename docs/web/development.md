@@ -181,6 +181,12 @@ scripts/verification/e2e-api.sh serve               # API on :8000, leave runnin
 pnpm --filter @barrelsgd/web-bookings run test:e2e  # starts `pnpm dev` itself
 ```
 
+The HR request journey (`apps/web/gaa-admin/e2e/hr-request.signed-in.spec.ts`)
+runs in the gaa-admin suite, because the leave form and approvals inbox are
+gaa-admin screens. `prepare` seeds its two accounts (`scripts/seed_e2e_hr.py`); the
+suite's setup project signs them in through the API. It needs a placeholder
+`RESEND_API_KEY` for the app's env module, as CI sets.
+
 `E2E_WEB_SERVER=start` makes Playwright serve the production build instead, as CI
 does; run `pnpm exec turbo run build --filter=@barrelsgd/web-bookings` first. On a
 machine with little memory, build and run one app at a time.
