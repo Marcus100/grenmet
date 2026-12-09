@@ -149,6 +149,10 @@ in production mode (`next start`) and runs its Playwright suite:
 | --- | --- | --- |
 | auth | `e2e/sign-in.spec.ts` | The emailed code is offered first; the seeded first superuser signs in with a password and sees their profile; a wrong password is refused; `returnTo` is followed. |
 | bookings | `e2e/booking.spec.ts` | A guest opens the seeded Babydoll page, picks a service and the first open time, enters details, requests the booking, and the manage link shows it. |
+| bookings | `e2e/book-manage-cancel.spec.ts` | A guest books on a phone (three steps) and on a laptop (one page), opens the manage link and cancels. |
+| bookings | `e2e/accessibility.spec.ts`, `e2e/phone-a11y.spec.ts` | The storefront and manage page at 375 px: no sideways scroll, 44 px controls, no axe violations, focus moves with each step. |
+| bookings | `e2e/error-monitoring.spec.ts`, `e2e/service-choice.ts` | Error monitoring loads after the page is interactive; `service-choice.ts` and `phone-checks.ts` are shared helpers, not specs. |
+| salesbus | `apps/pwa/salesbus/e2e/driver-day.spec.ts` | Written but not run by any workflow yet (ADR-0081, step 5). |
 | cap | `e2e/desk-cache.spec.ts` | Desk and sign-in responses are never cached; the desk proxy refuses what is outside its allow-list. |
 | gaa-admin | `e2e/auth-redirect.spec.ts` | A signed-out visit goes to sign-in and keeps its path. |
 | gms | `e2e/smoke.spec.ts` | The public pages render; missing pages answer 404 from the server. |

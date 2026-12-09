@@ -1,0 +1,153 @@
+# ADR-0081: End-to-end testing strategy
+
+## Status
+
+Accepted 9 Dec 2026 (owner decision; parent plan #1259). The owner chose to
+**gate releases**: a production release waits for green staging journeys on the
+exact commit being shipped. Nothing here is built beyond what "Where we are"
+says exists; the slices below build it.
+
+## What a full-journey test is
+
+A full-journey test acts like a real person. It opens a browser, types into the
+real page, and then checks that the whole chain worked: browser, the Next.js
+app, the API, the database, the background worker, and the email or outside
+message that should come out at the end. A unit test checks one small part
+alone; an API test checks the server alone. A journey is the only test that
+notices when the parts are each fine but do not fit together, for example a
+sign-up page that works and an emailed code that never arrives.
+
+Journeys are slow and sometimes flaky, so we write few of them (10 to 20) for the
+paths that matter most, and keep the rest of the testing in cheaper layers
+(the "testing trophy" and the Google testing blog, linked below, make the same
+point).
+
+## Where we are (verified on origin/dev, 8 Dec 2026)
+
+- **API tests:** strong integration tests on a real database. The API has 982
+  OpenAPI operations and nothing counts how many a test calls. Schemathesis
+  (`apps/api/fastapi/tests/test_api_fuzz.py`, marker `fuzz`) covers GET only.
+- **Pull request journeys** (`.github/workflows/e2e.yml`): five apps (auth,
+  bookings, cap, gaa-admin, gms; specs in `apps/web/<app>/e2e/`) run against
+  the API from source, Postgres and `next start` builds, prepared by
+  `scripts/verification/e2e-api.sh`. Only auth signs in. No retries, not a
+  required check, one serial job of about 8 to 9 minutes. The salesbus spec
+  (`apps/pwa/salesbus/e2e/driver-day.spec.ts`) never runs. No email is sent:
+  the stack points `SMTP_HOST` at an unreachable name.
+- **Staging journeys** (`tests/staging/`, run by `staging-smoke.yml` after the
+  Staging Pipeline): the workflow checks out the **default branch**, not the
+  deployed commit, and 8 of the last 20 runs failed (two-step code, #2899;
+  selector drift, #2113). They do not gate `mark-verified` or any release.
+- **Production:** probes (`scripts/monitoring/probe.py`) and live contract
+  checks (#2927) are built; the signed-in parts wait on test accounts.
+
+## Decision
+
+1. **Endpoint ledger.** #3062 (already being built): a ratchet until every
+   operation is called by a test.
+2. **Staging journeys test what is deployed.** They check out the staging
+   commit (the deployed SHA), read the deployed release from the API, and
+   abort if it differs from the commit under test or changes mid-run.
+3. **Release gate.** Production receives a commit only if the staging journeys
+   were green on that exact commit. See "Where the gate sits".
+4. **One shared Playwright kit** (`packages/e2e-kit`, like the other
+   `packages/*`): API-login `storageState` from a setup project, one seeded
+   account per worker, one real two-step (TOTP) sign-in test, a unique-data
+   factory, and a fake mail server (Mailpit) in the CI journeys stack so tests
+   read emailed codes and confirmations. The mail server is CI and test only.
+5. **10 to 20 full journeys**, each crossing browser, Next.js, API, database,
+   worker and email or outside output: sign-up with the emailed code then
+   two-step; a booking and its confirmation email; CAP publish to the public
+   feed; an eRegister observation to a WIS2 message (stubbed broker); an HR
+   approval; an Events ticket scan. Short ones are tagged `@smoke` and run per
+   pull request on the apps the diff touches; the full set runs on staging.
+6. **Nightly Schemathesis on write methods** against a throwaway database.
+7. **Flake policy.** CI retries twice with a trace on the first retry. A test
+   that passes only after a retry is flaky and gets an issue. A quarantine tag
+   needs an issue link, and the test is fixed or deleted within 14 days.
+   Browser journeys become a required pull request check after 2 consecutive
+   green weeks.
+8. **Agent test rules.** `getByRole` and `getByLabel` first; `data-testid` only
+   as a stated contract; no `waitForTimeout`, `.only` or CSS/XPath locators;
+   one journey per file; fixtures over deep page objects; every user-facing
+   feature ships with a journey or a stated reason why not; Playwright healer
+   output is reviewed like code.
+
+**Non-goals:** test-only back-door endpoints on staging (use seeded accounts),
+visual snapshot diffing (later), and production write checks.
+
+## Where the gate sits
+
+Production already promotes only images tagged `staging-verified-tree-<tree>`
+(`scripts/ci/promote-images.mjs`, `docs/operations/release-runbook.md`;
+`pipeline-prod.yml` fails with "no staging-verified-tree digests" otherwise).
+Today the `mark-verified` job in `pipeline-staging.yml` adds that tag right
+after the deploy, before the journeys run, so the tag means "deployed", not
+"tested".
+
+**Decision: the gate is the `staging-verified` tag.** It is applied only after
+the smoke and journeys jobs pass on that SHA (a final job in
+`staging-smoke.yml` that needs both). Reasons:
+
+- It is the smallest change: one job moves and no new check or rule appears.
+- It is enforced by the pipeline, so it holds for every way of releasing, not
+  only when an agent follows the release skill.
+- A required check on `main` pull requests cannot do it: the check would have
+  to wait for a run on staging, and the daily cut would stall on a flaky
+  night; the tag simply stays absent and the night is skipped, which
+  `docs/scrum.md` already says ("skip, never force").
+- The release skill and `docs/scrum.md` only need wording: a red journey run is
+  a hard stop, and re-running journeys on the same SHA is how to unblock.
+
+Trade-off: `staging-smoke.yml` today checks out the default branch so a change
+on staging cannot read `STAGING_BASIC_AUTH`. Running the staging commit's tests
+(decision 2) gives the commit's own code the secret. We accept this because
+staging holds only commits that already passed dev review and CI, the job has
+read-only `contents`, and the secret reaches only a staging site; the workflow
+comment records it. Both workflow changes are owner-merge (`.github/`).
+
+## Consequences
+
+- A flaky journey now blocks a night's release until fixed or quarantined, so
+  the flake policy ships with the gate, not after it.
+- Staging needs seeded accounts (one per worker) and a two-step secret held as
+  a repository secret; no test back doors.
+- Journeys cost minutes per pull request; the `@smoke` tag and running only the
+  affected apps keep that bounded.
+- The API gains one additive field (the deployed release) on its ready
+  response.
+
+## Slices
+
+| Step | Issue | Owner-merge |
+| --- | --- | --- |
+| 1 Endpoint ledger | #3062 | no |
+| 2 Staging runs deployed commit, aborts on change | #3063 | yes |
+| 3 Release gate | #3064 | yes |
+| 4 Shared Playwright kit | #3065 | no |
+| 4 Mailpit in the CI journeys stack | #3066 | yes |
+| 5 `@smoke` per PR, salesbus spec, full set on staging | #3067 | yes |
+| 5 Journey: sign-up and two-step | #3068 | no |
+| 5 Journey: booking and confirmation email | #3069 | no |
+| 5 Journey: CAP publish to public feed | #3070 | no |
+| 5 Journey: eRegister to WIS2 | #3071 | no |
+| 5 Journey: HR approval | #3072 | no |
+| 5 Journey: Events ticket scan | #3073 | no |
+| 6 Nightly write-method Schemathesis | #3074 | yes |
+| 7 Flake policy | #3075 | partly (ruleset) |
+| 8 Agent test rules and guard | #3076 | no |
+
+Related, not duplicated: #1259 (testing plan), #2902 to #2905 (staging
+journeys, smoke, a11y, phone checks), #2768 (hidden sign-in and payment
+scenarios), #379 (HR journeys on staging), #2760 (agents verify UI work), #2418
+(Lighthouse), #2781 (flaky test), #2927 (live contract checks).
+
+## Sources
+
+- [Playwright best practices](https://playwright.dev/docs/best-practices)
+- [Playwright authentication](https://playwright.dev/docs/auth)
+- [Playwright retries](https://playwright.dev/docs/test-retries)
+- [The testing trophy and testing classifications](https://kentcdodds.com/blog/the-testing-trophy-and-testing-classifications)
+- [Just say no to more end-to-end tests](https://testing.googleblog.com/2015/04/just-say-no-to-more-end-to-end-tests.html)
+- [Flaky tests at Google and how we mitigate them](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html)
+- [Schemathesis in CI/CD](https://schemathesis.readthedocs.io/en/stable/guides/cicd/)
