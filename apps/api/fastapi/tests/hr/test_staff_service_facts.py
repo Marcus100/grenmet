@@ -115,7 +115,6 @@ async def test_service_fact_validation_and_supervisor_cycles(db_async):
                 current_user=admin,
                 target_user_id=employee.id,
                 employment_update=EmploymentUpdate(**changes),
-                approval_update=None,
             )
     sup_record.supervisor_id = manager.id
     manager_record.supervisor_id = employee.id
@@ -126,7 +125,6 @@ async def test_service_fact_validation_and_supervisor_cycles(db_async):
             current_user=admin,
             target_user_id=employee.id,
             employment_update=EmploymentUpdate(supervisor_id=supervisor.id),
-            approval_update=None,
         )
     sup_record.supervisor_id = None
     sup_record.status = EmploymentStatus.TERMINATED
@@ -137,7 +135,6 @@ async def test_service_fact_validation_and_supervisor_cycles(db_async):
             current_user=admin,
             target_user_id=employee.id,
             employment_update=EmploymentUpdate(supervisor_id=supervisor.id),
-            approval_update=None,
         )
     new_employee = await make_user(db_async)
     with pytest.raises(AppException):
