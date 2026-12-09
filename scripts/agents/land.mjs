@@ -12,9 +12,8 @@
 // otherwise it reads "Gate: not run".
 //
 // --merge merges only when the verdict is READY and the review gate passes
-// for the same head. A gate failure stops the merge except in the two cases
-// docs/agents/workflow.md states in words (GATE_EXCEPTIONS below), each named
-// in the output. It then reads base and head once more, runs
+// for the same head; there are no exceptions: the gate's own verdict decides.
+// It then reads base and head once more, runs
 // `gh pr merge <pr> --repo <repo> --merge --match-head-commit <full head sha>`,
 // re-reads the PR and prints `MERGED <time>`. It never merges a PR that
 // touches an owner-merge path, never arms auto-merge and never merges into
@@ -729,98 +728,40 @@ export function render(report) {
     .join("\n");
 }
 
-// The two places where docs/agents/workflow.md says, in words, that a
-// review-gate result does not stop an agent merge. Nothing else is honoured.
-const GATE_EXCEPTIONS = {
-  agentRules:
-    "agent-rules paths, which the gate still reports as owner-merge (workflow.md, The gate: check CI and the Security review line, then merge)",
-  crossFamily:
-    "missing cross-family review record, advisory since 3 Dec 2026 (workflow.md, Merging into dev step 3)",
-};
 const GATE_PASSING = new Set(["PASS", "SKIP"]);
-const CROSS_FAMILY_MISSING =
-  /^no clean (?:Codex|Claude) "Cross-family review:/u;
-const BODY_LACKS = /^PR body lacks/u;
-const ENFORCEMENT_DETAIL = /^enforcement:/u;
-const AGENT_RULES_DETAIL = /^agent-rules:/u;
 const GATE_SUMMARY_LIMIT = 200;
 
-/** The gate's high-risk failure is only the missing cross-family record. */
-function onlyCrossFamilyMissing(entry) {
-  const details = entry.details ?? [];
-  return (
-    entry.name === "high-risk" &&
-    entry.status === "FAIL" &&
-    details.some((detail) => CROSS_FAMILY_MISSING.test(detail)) &&
-    !details.some((detail) => BODY_LACKS.test(detail))
-  );
-}
-
-/** The gate's owner-merge result names agent-rules files and nothing else. */
-function onlyAgentRules(entry) {
-  const details = entry.details ?? [];
-  return (
-    entry.name === "owner-paths" &&
-    entry.status === "OWNER-MERGE" &&
-    details.some((detail) => AGENT_RULES_DETAIL.test(detail)) &&
-    !details.some((detail) => ENFORCEMENT_DETAIL.test(detail))
-  );
-}
-
-/** The documented exception that covers one gate entry, or null. */
-function exceptionFor(entry, report) {
-  // Both exceptions need land's own READY: green checks, the review line for
-  // this exact head, and no owner-only path.
-  if (!(report.verdictKind === "READY" && report.review.present)) return null;
-  if (onlyCrossFamilyMissing(entry)) return GATE_EXCEPTIONS.crossFamily;
-  return onlyAgentRules(entry) ? GATE_EXCEPTIONS.agentRules : null;
-}
-
-function gateLine(outcome, { exceptions, failures, waitingOnly }) {
-  const exit = `review-gate exit ${clean(outcome.exitCode)}`;
-  if (failures.length > 0)
-    return `Gate: ${waitingOnly ? "WAIT" : "FAIL"} (${exit}): ${failures.join("; ")}`;
-  return exceptions.length > 0
-    ? `Gate: PASS with documented exception(s): ${exceptions.join("; ")}`
-    : `Gate: PASS (${exit})`;
-}
-
 /**
- * Reads a review-gate outcome: pass, pass under a documented exception, or
- * the failures that stop the merge.
+ * Reads a review-gate outcome (the object `review-gate.mjs --json` prints):
+ * the gate's own verdict decides. Nothing here parses failure text.
  */
 export function judgeGate(outcome, report) {
-  const open = (outcome.results ?? []).filter(
-    (entry) => !GATE_PASSING.has(entry.status)
-  );
-  const excepted = open.map((entry) => exceptionFor(entry, report));
-  const exceptions = excepted.filter(Boolean);
-  const blocking = open.filter((_entry, index) => excepted[index] === null);
-  const failures = blocking.map(
-    (entry) =>
-      `${clean(entry.name)}: ${clean(entry.summary, GATE_SUMMARY_LIMIT)}`
-  );
+  const failures = (outcome.results ?? [])
+    .filter((entry) => !GATE_PASSING.has(entry.status))
+    .map(
+      (entry) =>
+        `${clean(entry.name)}: ${clean(entry.summary, GATE_SUMMARY_LIMIT)}`
+    );
   const sameHead =
     String(outcome.head ?? "").toLowerCase() === report.head.toLowerCase();
   if (!sameHead) failures.push("the gate did not read this head");
-  // A non-zero exit that no entry explains is never read as a pass.
-  if (open.length === 0 && outcome.exitCode !== 0)
-    failures.push("the gate exited non-zero without naming a failure");
-  const waitingOnly =
-    failures.length > 0 &&
-    failures.length === blocking.length &&
-    blocking.every((entry) => entry.status === "WAIT");
+  const verdict = outcome.verdict;
+  if (verdict !== "merge-ok" && failures.length === 0)
+    failures.push(`the gate said ${clean(verdict)} without naming a failure`);
+  const pass = verdict === "merge-ok" && sameHead && outcome.exitCode === 0;
+  if (!pass && failures.length === 0)
+    failures.push("the gate exit code and verdict disagree");
+  const waitingOnly = !pass && sameHead && verdict === "wait";
+  const line = `${pass ? "Gate: PASS" : `Gate: ${waitingOnly ? "WAIT" : "FAIL"}`} (review-gate exit ${clean(outcome.exitCode)})${pass ? "" : `: ${failures.join("; ")}`}`;
   return {
-    exceptions,
     exitCode: waitingOnly ? EXIT.WAIT : EXIT.BLOCKED,
-    failures,
-    line: oneLine(gateLine(outcome, { exceptions, failures, waitingOnly })),
-    pass: failures.length === 0,
+    failures: pass ? [] : failures,
+    line: oneLine(line),
+    pass,
   };
 }
 
 const GATE_NOT_RUN = {
-  exceptions: [],
   failures: [],
   line: "Gate: not run (run review-gate before merging)",
   pass: false,
@@ -834,7 +775,6 @@ function defaultGate(number, head) {
 /** Runs the gate; a gate that cannot run or throws is a failure. */
 function gateFor(report, gate) {
   const failed = (why) => ({
-    exceptions: [],
     exitCode: EXIT.BLOCKED,
     failures: [why],
     line: oneLine(`Gate: FAIL: ${why}`),
@@ -924,7 +864,7 @@ function mergeOutcome(report, gateResult, gh) {
   if (!gateResult.pass)
     return {
       exitCode: gateResult.exitCode,
-      line: "REFUSED: the review gate did not pass and no documented exception covers it; fix what it names, or the merge needs a person; nothing was changed",
+      line: "REFUSED: the review gate did not pass and fix what it names, or the merge needs a person; nothing was changed",
     };
   return merge(report, gh);
 }
@@ -966,7 +906,6 @@ export function run(
         {
           ...report,
           gate: {
-            exceptions: gateResult.exceptions,
             failures: gateResult.failures,
             pass: gateResult.pass,
             ran: gateResult.ran,
