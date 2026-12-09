@@ -40,7 +40,7 @@ All three must be true; otherwise stop:
 | `REFUSED: the two commits have different trees` | `--carry-over` was asked for but files changed. | Same: review the live head. |
 | `REFUSED: the base is '<branch>'` | Not a PR into `dev`. | Stop; staging and main are the owner's. |
 | `REFUSED: the PR body or head changed while attest was running` | Someone edited the PR during the run. | Run it again. |
-| `attest writes only to Marcus100/grenmet` (exit 2) | `--repo` names another repository. | Add `--allow-other-repo` only when the user asked for that repository. |
+| `attest writes only to barrels-grenada/grenmet` (exit 2) | `--repo` names another repository. | Add `--allow-other-repo` only when the user asked for that repository. |
 | `NOT CONFIRMED` (exit 5) | The head moved during the write, or the line landed inside an HTML comment. | Run `land`, then start again from the review. |
 
 ## Code review line and scope

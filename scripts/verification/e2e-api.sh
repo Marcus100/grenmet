@@ -7,7 +7,8 @@
 #
 # `prepare` runs the same prestart script the API container runs (migrations,
 # the sign-in catalogue, the first superuser) and then the Babydoll bookings
-# seed, so the journeys use the repository's own seed data and nothing else.
+# seed and the two HR accounts (scripts/seed_e2e_hr.py), so the journeys use the
+# repository's own seed data and nothing else.
 # Values already in the environment win. The defaults are placeholders for a
 # local database, never real credentials, and this script writes no env file.
 set -euo pipefail
@@ -91,6 +92,8 @@ case "${1:-}" in
   prepare)
     "${run[@]}" bash scripts/prestart.sh
     "${run[@]}" python -m src.bookings.seed
+    # The employee and approver of the HR request journey (apps/web/gaa-admin/e2e).
+    "${run[@]}" python scripts/seed_e2e_hr.py
     ;;
   serve)
     # The API's worker runs beside it: booking emails go through the outbox and
