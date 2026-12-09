@@ -450,9 +450,13 @@ test("the module tier list check runs in its own job that never runs PR code", (
   );
   const job = workflow.split("\n  tier-list:")[1]?.split("\n  guardrails:")[0];
   assert.ok(job, "ci-web.yml has no tier-list job");
-  assert.ok(job.includes("pull_request.base.sha"));
+  assert.ok(job.includes("ref: dev\n"));
+  assert.ok(
+    !job.includes("base.ref"),
+    "the check must not depend on the PR base"
+  );
+  assert.ok(!job.includes("base.sha"));
   assert.ok(job.includes("--compare-tiers"));
-  assert.ok(job.includes("base.ref == 'dev'"));
   assert.ok(job.includes("ref=$MERGE_SHA"));
   for (const forbidden of [
     "pnpm",

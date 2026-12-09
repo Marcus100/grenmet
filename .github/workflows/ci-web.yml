@@ -138,29 +138,33 @@ jobs:
   # Job 4: Repository blast-radius rules across the complete change range
   # The module tier list may only grow at the highest tier (risk-tier.mjs,
   # apps/api/fastapi/module-tiers.json). This MUST stay a separate job: it
-  # runs the BASE commit's risk-tier.mjs and reads the PR head's list only as
-  # data, never running PR code. Inside the guardrails job the PR's own tests
-  # run first and could overwrite the script before it checks. Never add an
-  # install, a workspace script or a checkout of the PR head here. It runs on
-  # every event (no path skip) because Build Web Apps requires it.
+  # runs the trusted dev tip's risk-tier.mjs and reads the PR merge commit's
+  # list only as data, never running PR code. Inside the guardrails job the
+  # PR's own tests run first and could overwrite the script before it checks.
+  # Never add an install, a workspace script or a checkout of the PR head
+  # here. It runs on every event (no path skip) because Build Web Apps
+  # requires it. It always compares against the dev branch, not the PR's base:
+  # a PR opened against staging and later retargeted to dev (no re-run on
+  # edit) would otherwise skip the check. A dev to staging promotion carries
+  # dev's list, so it shows no change.
   tier-list:
     name: Module tier list
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check out the base commit's guardrail script (never the PR head)
-        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev'
+      - name: Check out the dev tip's guardrail script (never the PR head)
+        if: github.event_name == 'pull_request'
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: dev
           persist-credentials: false
           sparse-checkout: |
             scripts/guardrails/risk-tier.mjs
             apps/api/fastapi/module-tiers.json
           sparse-checkout-cone-mode: false
 
-      - name: Compare the base's tier list with the one in the PR's merge commit
-        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'dev'
+      - name: Compare the dev tip's tier list with the one in the PR's merge commit
+        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BASE_REPO: ${{ github.repository }}
