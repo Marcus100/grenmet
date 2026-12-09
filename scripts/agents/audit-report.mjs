@@ -35,7 +35,7 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
 const SAFE_REPO_PATH = escapeRegExp(`/${GRENMET_REPO}`);
 const SAFE_GITHUB_PATH_PATTERN = new RegExp(
   `^${SAFE_REPO_PATH}/(?:actions/runs/\\d+(?:/job/\\d+)?|issues/\\d+)$`,
-  "u"
+  "iu"
 );
 const ABSOLUTE_PATH_PATTERN =
   /(?:[A-Za-z]:\\|\\\\|\/(?:home|Users|private|tmp|var|etc|mnt|workspace|root)\/)[^\s`<>]*/gu;
@@ -481,7 +481,7 @@ async function applyPlan(planned, repo, runGh, result) {
 }
 
 function validateRequest({ observations, repo, commit, runGh, maxNewIssues }) {
-  if (repo !== EXPECTED_REPO) throw new Error(`repo must be ${EXPECTED_REPO}`);
+  if (typeof repo !== "string" || repo.toLowerCase() !== EXPECTED_REPO.toLowerCase()) throw new Error(`repo must be ${EXPECTED_REPO}`);
   if (typeof commit !== "string" || !SHA_PATTERN.test(commit))
     throw new Error("commit must be a full Git SHA");
   if (typeof runGh !== "function") throw new Error("runGh must be a function");

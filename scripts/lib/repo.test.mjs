@@ -1,49 +1,97 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  ALLOWED_REPOS,
+  canonicalRepo,
   DEFAULT_REPO,
   GRENMET_REPO,
+  isAllowedRepo,
   parseRemoteUrl,
   resolveRepo,
   validSlug,
 } from "./repo.mjs";
 
-test("parses https, ssh and scp forms, with and without .git", () => {
+test("parses github.com https, ssh and scp forms, with and without .git", () => {
   for (const url of [
     "https://github.com/barrelsgd/grenmet",
     "https://github.com/barrelsgd/grenmet.git",
-    "https://x-access-token:abc@github.com/barrelsgd/grenmet.git\n",
+    "https://github.com/barrelsgd/grenmet/\n",
     "git@github.com:barrelsgd/grenmet.git",
     "git@github.com:barrelsgd/grenmet",
     "ssh://git@github.com/barrelsgd/grenmet.git",
-    "ssh://git@github.com:22/barrelsgd/grenmet.git",
   ]) {
     assert.equal(parseRemoteUrl(url), "barrelsgd/grenmet", url);
   }
 });
 
-test("rejects garbage", () => {
-  for (const url of ["", "   ", "nonsense", "https://github.com/onlyowner", "/local/path/repo", "../x/y", null, undefined, 5, "https://github.com/a/b/c"]) {
+test("strips exactly one .git", () => {
+  assert.equal(parseRemoteUrl("https://github.com/a/b.git.git"), "a/b.git");
+});
+
+test("rejects other hosts, garbage, queries, fragments, traversal, extra segments, leading dash", () => {
+  for (const url of [
+    "",
+    "nonsense",
+    "https://evil.com/Marcus100/grenmet",
+    "git@evil.com:Marcus100/grenmet.git",
+    "ssh://git@evil.com/Marcus100/grenmet.git",
+    "https://github.com.evil.com/a/b",
+    "https://user@github.com/a/b",
+    "http://github.com/a/b",
+    "https://github.com/onlyowner",
+    "https://github.com/a/b/c",
+    "https://github.com/a/b?x=1",
+    "https://github.com/a/b#frag",
+    "https://github.com/../b",
+    "https://github.com/a/..",
+    "https://github.com/-a/b",
+    "https://github.com/a/-b",
+    "/local/path/repo",
+    null,
+    undefined,
+    5,
+  ]) {
     assert.equal(parseRemoteUrl(url), null, String(url));
   }
   assert.equal(validSlug("a/b c"), null);
-  assert.equal(validSlug("../b"), null);
   assert.equal(validSlug("a/b/c"), null);
+  assert.equal(validSlug("--repo/x"), null);
 });
 
-test("env overrides the remote; invalid env falls through", () => {
-  const readOrigin = () => "git@github.com:barrelsgd/grenmet.git";
-  assert.equal(resolveRepo({ env: { GRENMET_REPO: "o/n" }, readOrigin }), "o/n");
-  assert.equal(resolveRepo({ env: { GRENMET_REPO: "bad" }, readOrigin }), "barrelsgd/grenmet");
-  assert.equal(resolveRepo({ env: {}, readOrigin }), "barrelsgd/grenmet");
+test("allowlist is case-insensitive and returns canonical case", () => {
+  assert.equal(canonicalRepo("marcus100/GRENMET"), "Marcus100/grenmet");
+  assert.equal(canonicalRepo("BarrelsGD/Grenmet"), "barrelsgd/grenmet");
+  assert.equal(canonicalRepo("someone/else"), null);
+  assert.ok(isAllowedRepo("MARCUS100/grenmet"));
+  assert.ok(ALLOWED_REPOS.includes(DEFAULT_REPO));
 });
 
-test("changing the remote changes the slug; no remote gives the default", () => {
-  assert.equal(resolveRepo({ env: {}, readOrigin: () => "https://github.com/a/b.git" }), "a/b");
-  assert.equal(resolveRepo({ env: {}, readOrigin: () => "" }), DEFAULT_REPO);
-  assert.equal(resolveRepo({ env: {}, readOrigin: () => "garbage" }), DEFAULT_REPO);
+test("env overrides the remote; a repo outside the allowlist warns and defaults", () => {
+  const origin = () => "git@github.com:barrelsgd/grenmet.git";
+  const warnings = [];
+  const warn = (line) => warnings.push(line);
+  assert.equal(resolveRepo({ env: { GRENMET_REPO: "marcus100/GRENMET" }, readOrigin: origin, warn }), "Marcus100/grenmet");
+  assert.equal(resolveRepo({ env: {}, readOrigin: origin, warn }), "barrelsgd/grenmet");
+  assert.equal(warnings.length, 0);
+  assert.equal(resolveRepo({ env: { GRENMET_REPO: "evil/fork" }, readOrigin: origin, warn }), DEFAULT_REPO);
+  assert.equal(resolveRepo({ env: { GRENMET_REPO: "bad" }, readOrigin: origin, warn }), DEFAULT_REPO);
+  assert.equal(warnings.length, 2);
 });
 
-test("the exported constant is a valid slug", () => {
-  assert.ok(validSlug(GRENMET_REPO));
+test("remote handling: changed remote changes slug; fork, other host and garbage warn; none is silent default", () => {
+  const warnings = [];
+  const warn = (line) => warnings.push(line);
+  const run = (url) => resolveRepo({ env: {}, readOrigin: () => url, warn });
+  assert.equal(run("https://github.com/marcus100/grenmet.git"), "Marcus100/grenmet");
+  assert.equal(run("https://github.com/barrelsgd/grenmet.git"), "barrelsgd/grenmet");
+  assert.equal(run(""), DEFAULT_REPO);
+  assert.equal(warnings.length, 0);
+  assert.equal(run("https://github.com/fork/grenmet.git"), DEFAULT_REPO);
+  assert.equal(run("https://evil.com/Marcus100/grenmet"), DEFAULT_REPO);
+  assert.equal(run("garbage"), DEFAULT_REPO);
+  assert.equal(warnings.length, 3);
+});
+
+test("the exported constant is allowlisted", () => {
+  assert.ok(isAllowedRepo(GRENMET_REPO));
 });

@@ -31,7 +31,7 @@ import {
   mayBeNotApplicable,
 } from "./audit-daily.mjs";
 import { publishObservations } from "./audit-report.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
+import { GRENMET_REPO, isAllowedRepo } from "../lib/repo.mjs";
 
 export const REPO = GRENMET_REPO;
 export const BOT_LOGIN = "github-actions[bot]";
@@ -224,7 +224,7 @@ export async function main(
       "collect-result": { type: "string", default: "success" },
     },
   });
-  if (env.GITHUB_REPOSITORY !== REPO)
+  if (!isAllowedRepo(env.GITHUB_REPOSITORY))
     throw new Error("Runs only in the canonical repository");
   const expected = parseExpected(values.expect);
   const { halves, disabled } = readEnvironmentReceipts(

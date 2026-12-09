@@ -385,8 +385,8 @@ export function eligible(pr, includeDraft = false, advisory = false) {
     (!pr.draft || includeDraft) &&
     (pr.base?.ref === "dev" ||
       (advisory && ADVISORY_BASES.has(pr.base?.ref))) &&
-    pr.base.repo?.full_name === REPO &&
-    pr.head?.repo?.full_name === REPO &&
+    pr.base.repo?.full_name?.toLowerCase() === REPO.toLowerCase() &&
+    pr.head?.repo?.full_name?.toLowerCase() === REPO.toLowerCase() &&
     SHA.test(pr.head.sha) &&
     SHA.test(pr.base.sha)
   );
