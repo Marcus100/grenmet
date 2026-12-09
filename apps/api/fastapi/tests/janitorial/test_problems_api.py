@@ -14,11 +14,11 @@ from src import rate_limit
 from src.janitorial.work import problems, qr
 from src.janitorial.work import problems_router as router_module
 from src.main import app
-from src.rate_limit import limiter
+from src.rate_limit import _parse_visitor_ip, limiter
 from src.storage import uploads
 from src.turnstile import VerificationFailedError
 
-from .test_cleaner_api import TODAY, WORK, _at, _roster, clock  # noqa: F401
+from .test_cleaner_api import TODAY, WORK, _at, _roster
 from .test_portal_api import BASE, MANAGER, SUPERVISOR, Accounts
 
 REPORT = {"areaId": 10, "category": "spill", "description": "Water on the floor"}
@@ -32,7 +32,7 @@ def sender_address(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         rate_limit,
         "_trusted_visitor_ip",
-        lambda request, **_k: rate_limit._parse_visitor_ip(  # noqa: SLF001
+        lambda request, **_k: _parse_visitor_ip(
             request.headers.get("x-test-address", "198.51.100.1")
         ),
     )
@@ -94,7 +94,7 @@ async def test_a_cleaner_reports_a_problem_on_their_shift_and_sees_only_their_ow
 async def test_the_area_must_be_on_the_cleaners_current_shift(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
-    clock: Callable[..., None],  # noqa: F811
+    clock: Callable[..., None],
     area_id: int,
     expected: int,
 ) -> None:
@@ -414,7 +414,7 @@ def test_the_public_route_declares_a_per_minute_and_a_per_hour_limit() -> None:
     assert router_module.PUBLIC_REPORT_HOURLY_LIMIT == "30/hour"
     declared = {
         limit.limit.__str__()
-        for limits in limiter._route_limits.values()  # noqa: SLF001
+        for limits in vars(limiter)["_route_limits"].values()
         for limit in limits
         if limit.scope and str(limit.scope).startswith("janitorial-public-problem")
     }

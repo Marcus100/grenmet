@@ -11,8 +11,10 @@ them. Times are written by the database clock.
 import hashlib
 import hmac
 import logging
+from typing import Literal
 from uuid import UUID
 
+from pydantic import TypeAdapter
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -64,6 +66,11 @@ async def _photos(
     return found
 
 
+_CATEGORY = TypeAdapter(schemas.ProblemCategory)
+_STATUS = TypeAdapter(schemas.ProblemStatus)
+_SOURCE = TypeAdapter(Literal["cleaner", "public"])
+
+
 def _cleaner_view(
     problem: Problem, area: Area, photos: list[schemas.ProofPhoto]
 ) -> schemas.CleanerProblem:
@@ -72,9 +79,9 @@ def _cleaner_view(
         areaId=area.id,
         areaCode=area.code,
         areaName=area.name,
-        category=problem.category,  # type: ignore[arg-type]
+        category=_CATEGORY.validate_python(problem.category),
         description=problem.description,
-        status=problem.status,  # type: ignore[arg-type]
+        status=_STATUS.validate_python(problem.status),
         reportedAt=problem.created_at,
         resolvedAt=problem.resolved_at,
         photos=photos,
@@ -87,7 +94,7 @@ def _supervisor_view(
     return schemas.SupervisorProblem(
         **_cleaner_view(problem, area, photos).model_dump(),
         buildingId=area.building_id,
-        source=problem.source,  # type: ignore[arg-type]
+        source=_SOURCE.validate_python(problem.source),
         reporterStaffId=problem.reported_by_staff_id,
         resolutionNote=problem.resolution_note,
     )
