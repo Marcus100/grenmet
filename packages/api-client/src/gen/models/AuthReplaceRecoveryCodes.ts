@@ -18,6 +18,18 @@ export type AuthReplaceRecoveryCodesStatus200 = RecoveryCodesPublic;
 export type AuthReplaceRecoveryCodesStatus400 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthReplaceRecoveryCodesStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthReplaceRecoveryCodesStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -37,6 +49,8 @@ export type AuthReplaceRecoveryCodesOptions = {
 export type AuthReplaceRecoveryCodesResponses = {
   "200": AuthReplaceRecoveryCodesStatus200;
   "400": AuthReplaceRecoveryCodesStatus400;
+  "401": AuthReplaceRecoveryCodesStatus401;
+  "403": AuthReplaceRecoveryCodesStatus403;
   "422": AuthReplaceRecoveryCodesStatus422;
   "429": AuthReplaceRecoveryCodesStatus429;
 };

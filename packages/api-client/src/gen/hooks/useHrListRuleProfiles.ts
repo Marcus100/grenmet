@@ -15,6 +15,7 @@ import { hrListRuleProfiles } from "../clients/hrListRuleProfiles.js";
 import type {
   HrListRuleProfilesOptions,
   HrListRuleProfilesStatus200,
+  HrListRuleProfilesStatus401,
   HrListRuleProfilesStatus403,
   HrListRuleProfilesStatus422,
 } from "../models/HrListRuleProfiles.js";
@@ -41,7 +42,9 @@ export function hrListRuleProfilesQueryOptions(
   return queryOptions<
     HrListRuleProfilesStatus200,
     ResponseErrorConfig<
-      HrListRuleProfilesStatus403 | HrListRuleProfilesStatus422
+      | HrListRuleProfilesStatus401
+      | HrListRuleProfilesStatus403
+      | HrListRuleProfilesStatus422
     >,
     HrListRuleProfilesStatus200,
     typeof queryKey
@@ -80,7 +83,9 @@ export function useHrListRuleProfiles<
       QueryObserverOptions<
         HrListRuleProfilesStatus200,
         ResponseErrorConfig<
-          HrListRuleProfilesStatus403 | HrListRuleProfilesStatus422
+          | HrListRuleProfilesStatus401
+          | HrListRuleProfilesStatus403
+          | HrListRuleProfilesStatus422
         >,
         TData,
         TQueryData,
@@ -108,7 +113,9 @@ export function useHrListRuleProfiles<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrListRuleProfilesStatus403 | HrListRuleProfilesStatus422
+      | HrListRuleProfilesStatus401
+      | HrListRuleProfilesStatus403
+      | HrListRuleProfilesStatus422
     >
   > & { queryKey: TQueryKey };
 

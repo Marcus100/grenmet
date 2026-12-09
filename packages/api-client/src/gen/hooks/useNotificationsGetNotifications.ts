@@ -16,6 +16,7 @@ import type {
   NotificationsGetNotificationsOptions,
   NotificationsGetNotificationsStatus200,
   NotificationsGetNotificationsStatus401,
+  NotificationsGetNotificationsStatus403,
   NotificationsGetNotificationsStatus422,
 } from "../models/NotificationsGetNotifications.js";
 
@@ -39,6 +40,7 @@ export function notificationsGetNotificationsQueryOptions(
     NotificationsGetNotificationsStatus200,
     ResponseErrorConfig<
       | NotificationsGetNotificationsStatus401
+      | NotificationsGetNotificationsStatus403
       | NotificationsGetNotificationsStatus422
     >,
     NotificationsGetNotificationsStatus200,
@@ -79,6 +81,7 @@ export function useNotificationsGetNotifications<
         NotificationsGetNotificationsStatus200,
         ResponseErrorConfig<
           | NotificationsGetNotificationsStatus401
+          | NotificationsGetNotificationsStatus403
           | NotificationsGetNotificationsStatus422
         >,
         TData,
@@ -111,6 +114,7 @@ export function useNotificationsGetNotifications<
     TData,
     ResponseErrorConfig<
       | NotificationsGetNotificationsStatus401
+      | NotificationsGetNotificationsStatus403
       | NotificationsGetNotificationsStatus422
     >
   > & { queryKey: TQueryKey };

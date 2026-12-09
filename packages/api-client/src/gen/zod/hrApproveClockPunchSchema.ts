@@ -13,6 +13,10 @@ export const hrApproveClockPunchPathPunchIdSchema = z.uuid();
 
 export const hrApproveClockPunchStatus200Schema = clockPunchPublicSchema;
 
+export const hrApproveClockPunchStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrApproveClockPunchStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const hrApproveClockPunchResponseSchema =
   hrApproveClockPunchStatus200Schema;
 
 export const hrApproveClockPunchErrorSchema = z.union([
+  hrApproveClockPunchStatus401Schema,
   hrApproveClockPunchStatus403Schema,
   hrApproveClockPunchStatus404Schema,
   hrApproveClockPunchStatus409Schema,

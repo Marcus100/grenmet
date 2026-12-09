@@ -14,6 +14,10 @@ export const hrGetSetupGradesQueryOrganisationIdSchema = z
 
 export const hrGetSetupGradesStatus200Schema = z.array(gradeSetupSchema);
 
+export const hrGetSetupGradesStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetSetupGradesStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const hrGetSetupGradesStatus422Schema =
 export const hrGetSetupGradesResponseSchema = hrGetSetupGradesStatus200Schema;
 
 export const hrGetSetupGradesErrorSchema = z.union([
+  hrGetSetupGradesStatus401Schema,
   hrGetSetupGradesStatus403Schema,
   hrGetSetupGradesStatus404Schema,
   hrGetSetupGradesStatus409Schema,

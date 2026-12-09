@@ -15,6 +15,7 @@ import { auditGetHistory } from "../clients/auditGetHistory.js";
 import type {
   AuditGetHistoryOptions,
   AuditGetHistoryStatus200,
+  AuditGetHistoryStatus401,
   AuditGetHistoryStatus403,
   AuditGetHistoryStatus404,
   AuditGetHistoryStatus422,
@@ -41,6 +42,7 @@ export function auditGetHistoryQueryOptions(
   return queryOptions<
     AuditGetHistoryStatus200,
     ResponseErrorConfig<
+      | AuditGetHistoryStatus401
       | AuditGetHistoryStatus403
       | AuditGetHistoryStatus404
       | AuditGetHistoryStatus422
@@ -87,6 +89,7 @@ export function useAuditGetHistory<
       QueryObserverOptions<
         AuditGetHistoryStatus200,
         ResponseErrorConfig<
+          | AuditGetHistoryStatus401
           | AuditGetHistoryStatus403
           | AuditGetHistoryStatus404
           | AuditGetHistoryStatus422
@@ -120,6 +123,7 @@ export function useAuditGetHistory<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | AuditGetHistoryStatus401
       | AuditGetHistoryStatus403
       | AuditGetHistoryStatus404
       | AuditGetHistoryStatus422

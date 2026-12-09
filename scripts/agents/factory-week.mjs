@@ -26,8 +26,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseRecords } from "./run-record.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
-const DEFAULT_REPO = "Marcus100/grenmet";
+const DEFAULT_REPO = GRENMET_REPO;
 const REPO_SLUG = /^[\w.-]+\/[\w.-]+$/u;
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const REVERT_TITLE = /^Revert "/u;

@@ -15,6 +15,7 @@ import { wxproductsLoadAviationHistory } from "../clients/wxproductsLoadAviation
 import type {
   WxproductsLoadAviationHistoryOptions,
   WxproductsLoadAviationHistoryStatus200,
+  WxproductsLoadAviationHistoryStatus401,
   WxproductsLoadAviationHistoryStatus403,
   WxproductsLoadAviationHistoryStatus422,
   WxproductsLoadAviationHistoryStatus503,
@@ -44,6 +45,7 @@ export function wxproductsLoadAviationHistoryQueryOptions(
   return queryOptions<
     WxproductsLoadAviationHistoryStatus200,
     ResponseErrorConfig<
+      | WxproductsLoadAviationHistoryStatus401
       | WxproductsLoadAviationHistoryStatus403
       | WxproductsLoadAviationHistoryStatus422
       | WxproductsLoadAviationHistoryStatus503
@@ -85,6 +87,7 @@ export function useWxproductsLoadAviationHistory<
       QueryObserverOptions<
         WxproductsLoadAviationHistoryStatus200,
         ResponseErrorConfig<
+          | WxproductsLoadAviationHistoryStatus401
           | WxproductsLoadAviationHistoryStatus403
           | WxproductsLoadAviationHistoryStatus422
           | WxproductsLoadAviationHistoryStatus503
@@ -116,6 +119,7 @@ export function useWxproductsLoadAviationHistory<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | WxproductsLoadAviationHistoryStatus401
       | WxproductsLoadAviationHistoryStatus403
       | WxproductsLoadAviationHistoryStatus422
       | WxproductsLoadAviationHistoryStatus503

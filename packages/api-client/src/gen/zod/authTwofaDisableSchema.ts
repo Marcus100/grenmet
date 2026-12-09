@@ -16,6 +16,14 @@ export const authTwofaDisableStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const authTwofaDisableStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
+export const authTwofaDisableStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authTwofaDisableStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -30,6 +38,8 @@ export const authTwofaDisableResponseSchema = authTwofaDisableStatus200Schema;
 
 export const authTwofaDisableErrorSchema = z.union([
   authTwofaDisableStatus400Schema,
+  authTwofaDisableStatus401Schema,
+  authTwofaDisableStatus403Schema,
   authTwofaDisableStatus422Schema,
   authTwofaDisableStatus429Schema,
 ]);

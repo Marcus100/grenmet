@@ -20,6 +20,12 @@ export type PaymentsListMerchantAccountsStatus200 = MerchantAccountListPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type PaymentsListMerchantAccountsStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type PaymentsListMerchantAccountsStatus401 = ApiError;
 
 /**
@@ -43,6 +49,7 @@ export type PaymentsListMerchantAccountsOptions = {
 
 export type PaymentsListMerchantAccountsResponses = {
   "200": PaymentsListMerchantAccountsStatus200;
+  "400": PaymentsListMerchantAccountsStatus400;
   "401": PaymentsListMerchantAccountsStatus401;
   "403": PaymentsListMerchantAccountsStatus403;
   "422": PaymentsListMerchantAccountsStatus422;

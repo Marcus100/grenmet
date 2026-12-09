@@ -1,4 +1,5 @@
 import logging
+import os
 
 import asyncpg
 from fastapi import APIRouter, Depends, Response, status
@@ -124,7 +125,7 @@ async def health_check() -> bool:
     summary="Readiness",
     # 200 also when the schema is ahead of this release (an older image during a
     # deploy or a rollback): migrations are additive, expand then contract.
-    description="Readiness probe; returns 200 if the app can reach the database and the bot check is configured (every enabled Turnstile switch has its secret; in production the bot check must be on with both secrets), 503 otherwise. While production runs with that requirement switched off, the 200 body also carries the string value `bot_check: emergency_off`.",
+    description="Readiness probe; returns 200 if the app can reach the database and the bot check is configured (every enabled Turnstile switch has its secret; in production the bot check must be on with both secrets), 503 otherwise. While production runs with that requirement switched off, the 200 body also carries the string value `bot_check: emergency_off`. The 200 body also carries `release`, the commit SHA this deploy runs, when the deploy sets one.",
     responses={
         200: {"description": "Database reachable"},
         503: {
@@ -156,6 +157,12 @@ async def ready(session: SessionDep, response: Response) -> dict[str, str]:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"detail": "Not ready"}
     ready_body = {"status": "ready"}
+    release = os.environ.get("SENTRY_RELEASE", "").strip()
+    if release:
+        # The commit SHA the deploy set (render-env.py), so the staging journeys
+        # test the commit staging serves (#3063). Public: it is a commit of a
+        # public repository.
+        ready_body["release"] = release
     if turnstile.emergency_off_in_use(settings.ENVIRONMENT):
         # A plain flag for monitoring: no setting name, no secret. A string, so the
         # response stays the string-valued object it has always been.

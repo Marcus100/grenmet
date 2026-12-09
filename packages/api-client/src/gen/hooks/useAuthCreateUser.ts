@@ -15,6 +15,7 @@ import type {
   AuthCreateUserOptions,
   AuthCreateUserStatus201,
   AuthCreateUserStatus400,
+  AuthCreateUserStatus401,
   AuthCreateUserStatus403,
   AuthCreateUserStatus422,
 } from "../models/AuthCreateUser.js";
@@ -32,6 +33,7 @@ export function authCreateUserMutationOptions<TContext = unknown>(
     AuthCreateUserStatus201,
     ResponseErrorConfig<
       | AuthCreateUserStatus400
+      | AuthCreateUserStatus401
       | AuthCreateUserStatus403
       | AuthCreateUserStatus422
     >,
@@ -56,6 +58,7 @@ export function useAuthCreateUser<TContext>(
       AuthCreateUserStatus201,
       ResponseErrorConfig<
         | AuthCreateUserStatus400
+        | AuthCreateUserStatus401
         | AuthCreateUserStatus403
         | AuthCreateUserStatus422
       >,
@@ -78,6 +81,7 @@ export function useAuthCreateUser<TContext>(
     AuthCreateUserStatus201,
     ResponseErrorConfig<
       | AuthCreateUserStatus400
+      | AuthCreateUserStatus401
       | AuthCreateUserStatus403
       | AuthCreateUserStatus422
     >,
@@ -89,6 +93,7 @@ export function useAuthCreateUser<TContext>(
     AuthCreateUserStatus201,
     ResponseErrorConfig<
       | AuthCreateUserStatus400
+      | AuthCreateUserStatus401
       | AuthCreateUserStatus403
       | AuthCreateUserStatus422
     >,
@@ -105,6 +110,7 @@ export function useAuthCreateUser<TContext>(
     AuthCreateUserStatus201,
     ResponseErrorConfig<
       | AuthCreateUserStatus400
+      | AuthCreateUserStatus401
       | AuthCreateUserStatus403
       | AuthCreateUserStatus422
     >,

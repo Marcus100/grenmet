@@ -14,6 +14,7 @@ import { billingCreateSubscriptionCheckout } from "../clients/billingCreateSubsc
 import type {
   BillingCreateSubscriptionCheckoutStatus201,
   BillingCreateSubscriptionCheckoutStatus401,
+  BillingCreateSubscriptionCheckoutStatus403,
   BillingCreateSubscriptionCheckoutStatus422,
   BillingCreateSubscriptionCheckoutStatus502,
   BillingCreateSubscriptionCheckoutStatus503,
@@ -34,6 +35,7 @@ export function billingCreateSubscriptionCheckoutMutationOptions<
     BillingCreateSubscriptionCheckoutStatus201,
     ResponseErrorConfig<
       | BillingCreateSubscriptionCheckoutStatus401
+      | BillingCreateSubscriptionCheckoutStatus403
       | BillingCreateSubscriptionCheckoutStatus422
       | BillingCreateSubscriptionCheckoutStatus502
       | BillingCreateSubscriptionCheckoutStatus503
@@ -62,6 +64,7 @@ export function useBillingCreateSubscriptionCheckout<TContext>(
       BillingCreateSubscriptionCheckoutStatus201,
       ResponseErrorConfig<
         | BillingCreateSubscriptionCheckoutStatus401
+        | BillingCreateSubscriptionCheckoutStatus403
         | BillingCreateSubscriptionCheckoutStatus422
         | BillingCreateSubscriptionCheckoutStatus502
         | BillingCreateSubscriptionCheckoutStatus503
@@ -86,6 +89,7 @@ export function useBillingCreateSubscriptionCheckout<TContext>(
     BillingCreateSubscriptionCheckoutStatus201,
     ResponseErrorConfig<
       | BillingCreateSubscriptionCheckoutStatus401
+      | BillingCreateSubscriptionCheckoutStatus403
       | BillingCreateSubscriptionCheckoutStatus422
       | BillingCreateSubscriptionCheckoutStatus502
       | BillingCreateSubscriptionCheckoutStatus503
@@ -98,6 +102,7 @@ export function useBillingCreateSubscriptionCheckout<TContext>(
     BillingCreateSubscriptionCheckoutStatus201,
     ResponseErrorConfig<
       | BillingCreateSubscriptionCheckoutStatus401
+      | BillingCreateSubscriptionCheckoutStatus403
       | BillingCreateSubscriptionCheckoutStatus422
       | BillingCreateSubscriptionCheckoutStatus502
       | BillingCreateSubscriptionCheckoutStatus503
@@ -115,6 +120,7 @@ export function useBillingCreateSubscriptionCheckout<TContext>(
     BillingCreateSubscriptionCheckoutStatus201,
     ResponseErrorConfig<
       | BillingCreateSubscriptionCheckoutStatus401
+      | BillingCreateSubscriptionCheckoutStatus403
       | BillingCreateSubscriptionCheckoutStatus422
       | BillingCreateSubscriptionCheckoutStatus502
       | BillingCreateSubscriptionCheckoutStatus503

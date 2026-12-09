@@ -13,6 +13,10 @@ export const transportUpdateRouteEntryPathRouteIdSchema = z.int();
 
 export const transportUpdateRouteEntryStatus200Schema = transportRouteSchema;
 
+export const transportUpdateRouteEntryStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const transportUpdateRouteEntryStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -38,6 +42,7 @@ export const transportUpdateRouteEntryResponseSchema =
   transportUpdateRouteEntryStatus200Schema;
 
 export const transportUpdateRouteEntryErrorSchema = z.union([
+  transportUpdateRouteEntryStatus401Schema,
   transportUpdateRouteEntryStatus403Schema,
   transportUpdateRouteEntryStatus404Schema,
   transportUpdateRouteEntryStatus409Schema,

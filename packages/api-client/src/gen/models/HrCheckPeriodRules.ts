@@ -22,6 +22,12 @@ export type HrCheckPeriodRulesStatus200 = RosterRuleCheckPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrCheckPeriodRulesStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrCheckPeriodRulesStatus403 = ApiError;
 
 /**
@@ -45,6 +51,7 @@ export type HrCheckPeriodRulesOptions = {
 
 export type HrCheckPeriodRulesResponses = {
   "200": HrCheckPeriodRulesStatus200;
+  "401": HrCheckPeriodRulesStatus401;
   "403": HrCheckPeriodRulesStatus403;
   "404": HrCheckPeriodRulesStatus404;
   "422": HrCheckPeriodRulesStatus422;

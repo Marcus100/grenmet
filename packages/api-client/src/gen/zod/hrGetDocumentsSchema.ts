@@ -48,6 +48,10 @@ export const hrGetDocumentsQuerySizeSchema = z
 
 export const hrGetDocumentsStatus200Schema = employeeDocumentListPublicSchema;
 
+export const hrGetDocumentsStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetDocumentsStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -60,6 +64,7 @@ export const hrGetDocumentsStatus422Schema =
 export const hrGetDocumentsResponseSchema = hrGetDocumentsStatus200Schema;
 
 export const hrGetDocumentsErrorSchema = z.union([
+  hrGetDocumentsStatus401Schema,
   hrGetDocumentsStatus403Schema,
   hrGetDocumentsStatus422Schema,
 ]);

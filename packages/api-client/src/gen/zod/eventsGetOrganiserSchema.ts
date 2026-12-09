@@ -14,6 +14,10 @@ export const eventsGetOrganiserPathSlugSchema = z
 
 export const eventsGetOrganiserStatus200Schema = organiserPublicSchema;
 
+export const eventsGetOrganiserStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const eventsGetOrganiserStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -27,6 +31,7 @@ export const eventsGetOrganiserResponseSchema =
   eventsGetOrganiserStatus200Schema;
 
 export const eventsGetOrganiserErrorSchema = z.union([
+  eventsGetOrganiserStatus401Schema,
   eventsGetOrganiserStatus404Schema,
   eventsGetOrganiserStatus422Schema,
 ]);

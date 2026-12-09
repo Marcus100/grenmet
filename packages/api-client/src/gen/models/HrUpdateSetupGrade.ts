@@ -18,6 +18,12 @@ export type HrUpdateSetupGradeStatus200 = GradeSetup;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrUpdateSetupGradeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrUpdateSetupGradeStatus403 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type HrUpdateSetupGradeOptions = {
 
 export type HrUpdateSetupGradeResponses = {
   "200": HrUpdateSetupGradeStatus200;
+  "401": HrUpdateSetupGradeStatus401;
   "403": HrUpdateSetupGradeStatus403;
   "404": HrUpdateSetupGradeStatus404;
   "409": HrUpdateSetupGradeStatus409;

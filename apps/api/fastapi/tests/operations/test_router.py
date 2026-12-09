@@ -49,6 +49,25 @@ async def test_ready_ok(async_client: httpx.AsyncClient) -> None:
     assert response.json() == {"status": "ready"}
 
 
+async def test_ready_reports_the_deployed_release(
+    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The staging journeys read the served commit here (#3063)."""
+    sha = "0123456789abcdef0123456789abcdef01234567"
+    monkeypatch.setenv("SENTRY_RELEASE", sha)
+    response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready", "release": sha}
+
+
+async def test_ready_omits_release_when_the_deploy_sets_none(
+    async_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SENTRY_RELEASE", " ")
+    response = await async_client.get(f"{settings.API_V1_STR}/utils/ready/")
+    assert response.json() == {"status": "ready"}
+
+
 async def test_ready_schema_behind_is_503(async_client: httpx.AsyncClient) -> None:
     """A database this release can still migrate forward is not ready (503).
 

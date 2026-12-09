@@ -27,6 +27,12 @@ export type HrDeleteDraftTimesheetStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrDeleteDraftTimesheetStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrDeleteDraftTimesheetStatus403 = ApiError;
 
 /**
@@ -51,6 +57,7 @@ export type HrDeleteDraftTimesheetOptions = {
 export type HrDeleteDraftTimesheetResponses = {
   "204": HrDeleteDraftTimesheetStatus204;
   "400": HrDeleteDraftTimesheetStatus400;
+  "401": HrDeleteDraftTimesheetStatus401;
   "403": HrDeleteDraftTimesheetStatus403;
   "404": HrDeleteDraftTimesheetStatus404;
   "422": HrDeleteDraftTimesheetStatus422;

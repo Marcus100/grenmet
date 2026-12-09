@@ -14,6 +14,7 @@ import { transportCreateTimetableDraft } from "../clients/transportCreateTimetab
 import type {
   TransportCreateTimetableDraftOptions,
   TransportCreateTimetableDraftStatus201,
+  TransportCreateTimetableDraftStatus401,
   TransportCreateTimetableDraftStatus403,
   TransportCreateTimetableDraftStatus409,
   TransportCreateTimetableDraftStatus422,
@@ -34,6 +35,7 @@ export function transportCreateTimetableDraftMutationOptions<
   return mutationOptions<
     TransportCreateTimetableDraftStatus201,
     ResponseErrorConfig<
+      | TransportCreateTimetableDraftStatus401
       | TransportCreateTimetableDraftStatus403
       | TransportCreateTimetableDraftStatus409
       | TransportCreateTimetableDraftStatus422
@@ -63,6 +65,7 @@ export function useTransportCreateTimetableDraft<TContext>(
     mutation?: UseMutationOptions<
       TransportCreateTimetableDraftStatus201,
       ResponseErrorConfig<
+        | TransportCreateTimetableDraftStatus401
         | TransportCreateTimetableDraftStatus403
         | TransportCreateTimetableDraftStatus409
         | TransportCreateTimetableDraftStatus422
@@ -86,6 +89,7 @@ export function useTransportCreateTimetableDraft<TContext>(
   ) as UseMutationOptions<
     TransportCreateTimetableDraftStatus201,
     ResponseErrorConfig<
+      | TransportCreateTimetableDraftStatus401
       | TransportCreateTimetableDraftStatus403
       | TransportCreateTimetableDraftStatus409
       | TransportCreateTimetableDraftStatus422
@@ -98,6 +102,7 @@ export function useTransportCreateTimetableDraft<TContext>(
   return useMutation<
     TransportCreateTimetableDraftStatus201,
     ResponseErrorConfig<
+      | TransportCreateTimetableDraftStatus401
       | TransportCreateTimetableDraftStatus403
       | TransportCreateTimetableDraftStatus409
       | TransportCreateTimetableDraftStatus422
@@ -115,6 +120,7 @@ export function useTransportCreateTimetableDraft<TContext>(
   ) as UseMutationResult<
     TransportCreateTimetableDraftStatus201,
     ResponseErrorConfig<
+      | TransportCreateTimetableDraftStatus401
       | TransportCreateTimetableDraftStatus403
       | TransportCreateTimetableDraftStatus409
       | TransportCreateTimetableDraftStatus422

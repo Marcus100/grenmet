@@ -44,7 +44,7 @@ BROWSER_APPS = [
     ("salesbus", "SALESBUS_APP_URL"),
 ]
 #: The Cloudflare Pages dev preview of barrels.gd (apps/web/barrels, #2183).
-BARRELS_PREVIEW_ORIGIN = "https://dev.barrels-acl.pages.dev"
+BARRELS_PREVIEW_ORIGIN = "https://dev.barrels-site.pages.dev"
 SALE_PATH = "/api/v1/commerce/org/sales"
 #: What a browser asks for before the till's sale request (lower case, as sent).
 SALE_HEADERS = "authorization,content-type,idempotency-key,x-barrels-organisation"

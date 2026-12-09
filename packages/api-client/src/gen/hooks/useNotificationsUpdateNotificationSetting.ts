@@ -15,6 +15,7 @@ import type {
   NotificationsUpdateNotificationSettingOptions,
   NotificationsUpdateNotificationSettingStatus200,
   NotificationsUpdateNotificationSettingStatus400,
+  NotificationsUpdateNotificationSettingStatus401,
   NotificationsUpdateNotificationSettingStatus403,
   NotificationsUpdateNotificationSettingStatus404,
   NotificationsUpdateNotificationSettingStatus422,
@@ -35,6 +36,7 @@ export function notificationsUpdateNotificationSettingMutationOptions<
     NotificationsUpdateNotificationSettingStatus200,
     ResponseErrorConfig<
       | NotificationsUpdateNotificationSettingStatus400
+      | NotificationsUpdateNotificationSettingStatus401
       | NotificationsUpdateNotificationSettingStatus403
       | NotificationsUpdateNotificationSettingStatus404
       | NotificationsUpdateNotificationSettingStatus422
@@ -66,6 +68,7 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
       NotificationsUpdateNotificationSettingStatus200,
       ResponseErrorConfig<
         | NotificationsUpdateNotificationSettingStatus400
+        | NotificationsUpdateNotificationSettingStatus401
         | NotificationsUpdateNotificationSettingStatus403
         | NotificationsUpdateNotificationSettingStatus404
         | NotificationsUpdateNotificationSettingStatus422
@@ -90,6 +93,7 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
     NotificationsUpdateNotificationSettingStatus200,
     ResponseErrorConfig<
       | NotificationsUpdateNotificationSettingStatus400
+      | NotificationsUpdateNotificationSettingStatus401
       | NotificationsUpdateNotificationSettingStatus403
       | NotificationsUpdateNotificationSettingStatus404
       | NotificationsUpdateNotificationSettingStatus422
@@ -102,6 +106,7 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
     NotificationsUpdateNotificationSettingStatus200,
     ResponseErrorConfig<
       | NotificationsUpdateNotificationSettingStatus400
+      | NotificationsUpdateNotificationSettingStatus401
       | NotificationsUpdateNotificationSettingStatus403
       | NotificationsUpdateNotificationSettingStatus404
       | NotificationsUpdateNotificationSettingStatus422
@@ -119,6 +124,7 @@ export function useNotificationsUpdateNotificationSetting<TContext>(
     NotificationsUpdateNotificationSettingStatus200,
     ResponseErrorConfig<
       | NotificationsUpdateNotificationSettingStatus400
+      | NotificationsUpdateNotificationSettingStatus401
       | NotificationsUpdateNotificationSettingStatus403
       | NotificationsUpdateNotificationSettingStatus404
       | NotificationsUpdateNotificationSettingStatus422

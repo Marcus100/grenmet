@@ -1,0 +1,244 @@
+#!/usr/bin/env node
+// Merge origin/dev into the current task branch (never rebase, never force).
+// When the only conflicts are generated files, take dev's side, regenerate them
+// with the repo's own commands and finish the merge. Any hand-written conflict
+// leaves the merge in progress and exits 1; two Alembic heads are reported, never
+// auto-edited. Usage: node scripts/agents/merge-dev.mjs [--base origin/dev]
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+const API_DIR = "apps/api/fastapi";
+const OPENAPI = `${API_DIR}/openapi.json`;
+const GEN_PREFIX = "packages/api-client/src/gen/";
+// Generated, documented "do not edit by hand" outputs. docs/api/contracts.md is
+// hand-written policy, so it is not in this list and a conflict there stops.
+const GENERATED_FILES = new Set([
+  OPENAPI,
+  "docs/api/routes.md",
+  "docs/env-reference.md",
+]);
+const EXPORT_OPENAPI =
+  "from src.main import app\nimport json\nwith open('openapi.json', 'w') as f:\n    json.dump(app.openapi(), f, indent=2)\n";
+// Order matters: openapi.json feeds the client and the route index.
+export const REGEN_STEPS = [
+  {
+    args: [
+      "../../../scripts/agents/api-env.sh",
+      "uv",
+      "run",
+      "--frozen",
+      "--package",
+      "fast-back",
+      "python",
+      "-c",
+      EXPORT_OPENAPI,
+    ],
+    cmd: "bash",
+    cwdSuffix: API_DIR,
+    label: "openapi export",
+  },
+  { args: ["generate:api-client"], cmd: "pnpm", label: "generate:api-client" },
+  { args: ["generate:api-routes"], cmd: "pnpm", label: "generate:api-routes" },
+  {
+    args: ["scripts/docs/env-reference.mjs"],
+    cmd: "node",
+    label: "env-reference",
+  },
+];
+
+const REVISION = /^revision\s*(?::[^=]+)?=\s*["']([^"']+)["']/mu;
+const DOWN =
+  /^down_revision\s*(?::[^=]+)?=\s*(None|["'][^"']+["']|\([^)]*\))/mu;
+const QUOTED = /["']([^"']+)["']/gu;
+
+export function isGenerated(path) {
+  return GENERATED_FILES.has(path) || path.startsWith(GEN_PREFIX);
+}
+
+function git(cwd, args) {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  return { out: (r.stdout ?? "").trim(), status: r.status ?? 1 };
+}
+
+export function defaultRunner(cmd, args, { cwd }) {
+  const r = spawnSync(cmd, args, { cwd, stdio: "inherit" });
+  return r.status ?? 1;
+}
+
+// Alembic heads per versions directory, read from the files (no database).
+export function findHeads(cwd) {
+  const files = git(cwd, ["ls-files", "--", "*/versions/*.py"])
+    .out.split("\n")
+    .filter(Boolean);
+  const dirs = new Map();
+  for (const file of files) {
+    const dir = file.slice(0, file.lastIndexOf("/"));
+    const path = join(cwd, file);
+    if (!existsSync(path)) continue;
+    const text = readFileSync(path, "utf8");
+    const rev = REVISION.exec(text)?.[1];
+    if (!rev) continue;
+    const down = [...(DOWN.exec(text)?.[1] ?? "None").matchAll(QUOTED)].map(
+      (m) => m[1]
+    );
+    if (!dirs.has(dir)) dirs.set(dir, []);
+    dirs.get(dir).push({ down, file, rev });
+  }
+  const result = [];
+  for (const [dir, entries] of dirs) {
+    const parents = new Set(entries.flatMap((e) => e.down));
+    const heads = entries.filter((e) => !parents.has(e.rev));
+    if (heads.length > 1) result.push({ dir, heads });
+  }
+  return result;
+}
+
+function reportHeads(multi, branchAdded) {
+  for (const { dir, heads } of multi) {
+    const ids = heads.map((h) => h.rev).join(" and ");
+    const mine = heads.find((h) => branchAdded.has(h.file)) ?? heads[0];
+    console.error(
+      `merge-dev: two Alembic heads in ${dir}: ${ids}. Re-parent ${mine.file} (set down_revision to the other head), then bump the head-pinning tests. Not auto-edited.`
+    );
+  }
+}
+
+const MARKER = /^(<{7}|>{7})( |$)/mu;
+
+// Refuse to commit staged content that still has conflict markers.
+function stagedConflictProblem(root) {
+  const check = git(root, ["diff", "--cached", "--check"]);
+  if (check.status !== 0)
+    return `staged content fails git diff --cached --check: ${check.out}`;
+  const staged = git(root, [
+    "diff",
+    "--cached",
+    "--name-only",
+    "--diff-filter=AM",
+  ])
+    .out.split("\n")
+    .filter(Boolean);
+  for (const file of staged) {
+    const path = join(root, file);
+    if (existsSync(path) && MARKER.test(readFileSync(path, "utf8"))) {
+      return `conflict markers remain in staged file ${file}`;
+    }
+  }
+  return null;
+}
+
+function resolveGenerated(root, ref, unmerged, runner) {
+  for (const file of unmerged) {
+    const onDev = git(root, ["cat-file", "-e", `${ref}:${file}`]).status === 0;
+    const r = onDev
+      ? git(root, ["checkout", "--theirs", "--", file])
+      : git(root, ["rm", "-q", "--", file]);
+    if (r.status !== 0)
+      return `merge-dev: could not take dev's side of ${file}`;
+  }
+  for (const step of REGEN_STEPS) {
+    const stepCwd = step.cwdSuffix ? join(root, step.cwdSuffix) : root;
+    if (runner(step.cmd, step.args, { cwd: stepCwd }) !== 0) {
+      return `merge-dev: merge left in progress, "${step.label}" failed`;
+    }
+  }
+  const paths = [...unmerged, ...GENERATED_FILES, GEN_PREFIX].filter((p) =>
+    existsSync(join(root, p))
+  );
+  const add = git(root, ["add", "-A", "--", ...new Set(paths)]);
+  if (add.status !== 0) return `merge-dev: git add failed: ${add.out}`;
+  const bad = stagedConflictProblem(root);
+  if (bad) return `merge-dev: merge left in progress, ${bad}`;
+  const commit = git(root, ["commit", "--no-edit"]);
+  if (commit.status !== 0) return `merge-dev: commit failed: ${commit.out}`;
+  return null;
+}
+
+export function mergeDev({
+  base = "origin/dev",
+  cwd = ROOT,
+  fetch = true,
+  runner = defaultRunner,
+} = {}) {
+  const top = git(resolve(cwd), ["rev-parse", "--show-toplevel"]);
+  if (top.status !== 0)
+    return { code: 1, message: "merge-dev: not inside a git repository" };
+  const root = top.out;
+  // A merge already in progress is resumed against its own MERGE_HEAD: no new
+  // fetch (origin/dev may have moved) and no second merge.
+  const mergeHead = git(root, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]);
+  const resuming = mergeHead.status === 0;
+  const ref = resuming ? mergeHead.out : base;
+  if (fetch && !resuming) {
+    const [remote, ...branch] = base.split("/");
+    const f = git(root, ["fetch", "-q", remote, branch.join("/")]);
+    if (f.status !== 0)
+      return { code: 1, message: "merge-dev: git fetch failed" };
+  }
+  const preHead = git(root, ["rev-parse", "HEAD"]).out;
+  const merge = resuming
+    ? { out: "", status: 1 }
+    : git(root, ["merge", "--no-edit", base]);
+  const unmerged = git(root, ["diff", "--name-only", "--diff-filter=U"])
+    .out.split("\n")
+    .filter(Boolean);
+  const branchAdded = new Set(
+    git(root, ["diff", "--name-only", "--diff-filter=A", `${ref}...${preHead}`])
+      .out.split("\n")
+      .filter(Boolean)
+  );
+  const multi = () => findHeads(root);
+
+  if (merge.status === 0) {
+    const heads = multi();
+    if (heads.length > 0) {
+      reportHeads(heads, branchAdded);
+      return {
+        code: 1,
+        message: "merge-dev: merged cleanly but Alembic has two heads",
+      };
+    }
+    return { code: 0, message: `merge-dev: merged ${base}, no conflicts` };
+  }
+  if (unmerged.length === 0 && !resuming) {
+    return {
+      code: 1,
+      message: `merge-dev: git merge failed without conflicts: ${merge.out}`,
+    };
+  }
+  const hand = unmerged.filter((f) => !isGenerated(f));
+  if (hand.length > 0) {
+    return {
+      code: 1,
+      message: `merge-dev: merge left in progress, hand-written conflicts in: ${hand.join(", ")}`,
+    };
+  }
+  const heads = multi();
+  if (heads.length > 0) {
+    reportHeads(heads, branchAdded);
+    return {
+      code: 1,
+      message: "merge-dev: merge left in progress, Alembic has two heads",
+    };
+  }
+  const failure = resolveGenerated(root, ref, unmerged, runner);
+  if (failure) return { code: 1, message: failure };
+  return {
+    code: 0,
+    message: `merge-dev: merged ${base}, regenerated ${unmerged.length} generated file(s)`,
+  };
+}
+
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  const i = process.argv.indexOf("--base");
+  const base = i > 0 ? process.argv[i + 1] : "origin/dev";
+  const { code, message } = mergeDev({ base, cwd: process.cwd() });
+  console[code === 0 ? "log" : "error"](message);
+  process.exit(code);
+}

@@ -12,6 +12,10 @@ export const hrGetStatusReportPathReportIdSchema = z.uuid();
 
 export const hrGetStatusReportStatus200Schema = statusReportDetailsSchema;
 
+export const hrGetStatusReportStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrGetStatusReportStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +32,7 @@ export const hrGetStatusReportStatus422Schema =
 export const hrGetStatusReportResponseSchema = hrGetStatusReportStatus200Schema;
 
 export const hrGetStatusReportErrorSchema = z.union([
+  hrGetStatusReportStatus401Schema,
   hrGetStatusReportStatus403Schema,
   hrGetStatusReportStatus404Schema,
   hrGetStatusReportStatus422Schema,

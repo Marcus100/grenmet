@@ -15,6 +15,7 @@ import type {
   HrPublishPeriodOptions,
   HrPublishPeriodStatus200,
   HrPublishPeriodStatus400,
+  HrPublishPeriodStatus401,
   HrPublishPeriodStatus403,
   HrPublishPeriodStatus404,
   HrPublishPeriodStatus409,
@@ -34,6 +35,7 @@ export function hrPublishPeriodMutationOptions<TContext = unknown>(
     HrPublishPeriodStatus200,
     ResponseErrorConfig<
       | HrPublishPeriodStatus400
+      | HrPublishPeriodStatus401
       | HrPublishPeriodStatus403
       | HrPublishPeriodStatus404
       | HrPublishPeriodStatus409
@@ -65,6 +67,7 @@ export function useHrPublishPeriod<TContext>(
       HrPublishPeriodStatus200,
       ResponseErrorConfig<
         | HrPublishPeriodStatus400
+        | HrPublishPeriodStatus401
         | HrPublishPeriodStatus403
         | HrPublishPeriodStatus404
         | HrPublishPeriodStatus409
@@ -89,6 +92,7 @@ export function useHrPublishPeriod<TContext>(
     HrPublishPeriodStatus200,
     ResponseErrorConfig<
       | HrPublishPeriodStatus400
+      | HrPublishPeriodStatus401
       | HrPublishPeriodStatus403
       | HrPublishPeriodStatus404
       | HrPublishPeriodStatus409
@@ -102,6 +106,7 @@ export function useHrPublishPeriod<TContext>(
     HrPublishPeriodStatus200,
     ResponseErrorConfig<
       | HrPublishPeriodStatus400
+      | HrPublishPeriodStatus401
       | HrPublishPeriodStatus403
       | HrPublishPeriodStatus404
       | HrPublishPeriodStatus409
@@ -120,6 +125,7 @@ export function useHrPublishPeriod<TContext>(
     HrPublishPeriodStatus200,
     ResponseErrorConfig<
       | HrPublishPeriodStatus400
+      | HrPublishPeriodStatus401
       | HrPublishPeriodStatus403
       | HrPublishPeriodStatus404
       | HrPublishPeriodStatus409

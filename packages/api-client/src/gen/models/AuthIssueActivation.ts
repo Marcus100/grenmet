@@ -29,6 +29,12 @@ export type AuthIssueActivationStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthIssueActivationStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthIssueActivationStatus403 = ApiError;
 
 /**
@@ -61,6 +67,7 @@ export type AuthIssueActivationOptions = {
 export type AuthIssueActivationResponses = {
   "201": AuthIssueActivationStatus201;
   "400": AuthIssueActivationStatus400;
+  "401": AuthIssueActivationStatus401;
   "403": AuthIssueActivationStatus403;
   "404": AuthIssueActivationStatus404;
   "409": AuthIssueActivationStatus409;

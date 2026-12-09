@@ -18,6 +18,17 @@ export default defineConfig({
   ...(process.env.CI && {
     reporter: [["list"], ["html", { open: "never" }]],
   }),
+  // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests"): CI retries
+  // twice and keeps a trace of the first retry; a test that passes only after a
+  // retry fails the run (failOnFlakyTests) and gets an issue. Quarantined tests are skipped in CI.
+  retries: process.env.CI ? 2 : 0,
+  // A run where a test passed only after a retry fails: the retry keeps the
+  // trace, it must not hide an intermittent real failure.
+  failOnFlakyTests: Boolean(process.env.CI),
+  // Only the full tag form skips a test (check-browser-tests.mjs enforces it).
+  grepInvert: process.env.CI
+    ? /(?<=^|\s)@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}(?=\s|$)/u
+    : undefined,
   // A committed .only must fail the CI run, not skip the other tests.
   forbidOnly: Boolean(process.env.CI),
   use: {
@@ -42,7 +53,7 @@ export default defineConfig({
         },
       ],
     },
-    trace: process.env.CI ? "retain-on-failure" : "off",
+    trace: process.env.CI ? "on-first-retry" : "off",
   },
   webServer: {
     command: production ? "pnpm start" : "pnpm dev",

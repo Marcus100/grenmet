@@ -14,6 +14,7 @@ import { hrOffboardStaff } from "../clients/hrOffboardStaff.js";
 import type {
   HrOffboardStaffOptions,
   HrOffboardStaffStatus200,
+  HrOffboardStaffStatus401,
   HrOffboardStaffStatus403,
   HrOffboardStaffStatus404,
   HrOffboardStaffStatus409,
@@ -32,6 +33,7 @@ export function hrOffboardStaffMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrOffboardStaffStatus200,
     ResponseErrorConfig<
+      | HrOffboardStaffStatus401
       | HrOffboardStaffStatus403
       | HrOffboardStaffStatus404
       | HrOffboardStaffStatus409
@@ -57,6 +59,7 @@ export function useHrOffboardStaff<TContext>(
     mutation?: UseMutationOptions<
       HrOffboardStaffStatus200,
       ResponseErrorConfig<
+        | HrOffboardStaffStatus401
         | HrOffboardStaffStatus403
         | HrOffboardStaffStatus404
         | HrOffboardStaffStatus409
@@ -80,6 +83,7 @@ export function useHrOffboardStaff<TContext>(
   ) as UseMutationOptions<
     HrOffboardStaffStatus200,
     ResponseErrorConfig<
+      | HrOffboardStaffStatus401
       | HrOffboardStaffStatus403
       | HrOffboardStaffStatus404
       | HrOffboardStaffStatus409
@@ -92,6 +96,7 @@ export function useHrOffboardStaff<TContext>(
   return useMutation<
     HrOffboardStaffStatus200,
     ResponseErrorConfig<
+      | HrOffboardStaffStatus401
       | HrOffboardStaffStatus403
       | HrOffboardStaffStatus404
       | HrOffboardStaffStatus409
@@ -109,6 +114,7 @@ export function useHrOffboardStaff<TContext>(
   ) as UseMutationResult<
     HrOffboardStaffStatus200,
     ResponseErrorConfig<
+      | HrOffboardStaffStatus401
       | HrOffboardStaffStatus403
       | HrOffboardStaffStatus404
       | HrOffboardStaffStatus409

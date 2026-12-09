@@ -15,6 +15,7 @@ import type {
   HrSubmitAttendanceOptions,
   HrSubmitAttendanceStatus200,
   HrSubmitAttendanceStatus400,
+  HrSubmitAttendanceStatus401,
   HrSubmitAttendanceStatus403,
   HrSubmitAttendanceStatus404,
   HrSubmitAttendanceStatus409,
@@ -34,6 +35,7 @@ export function hrSubmitAttendanceMutationOptions<TContext = unknown>(
     HrSubmitAttendanceStatus200,
     ResponseErrorConfig<
       | HrSubmitAttendanceStatus400
+      | HrSubmitAttendanceStatus401
       | HrSubmitAttendanceStatus403
       | HrSubmitAttendanceStatus404
       | HrSubmitAttendanceStatus409
@@ -65,6 +67,7 @@ export function useHrSubmitAttendance<TContext>(
       HrSubmitAttendanceStatus200,
       ResponseErrorConfig<
         | HrSubmitAttendanceStatus400
+        | HrSubmitAttendanceStatus401
         | HrSubmitAttendanceStatus403
         | HrSubmitAttendanceStatus404
         | HrSubmitAttendanceStatus409
@@ -89,6 +92,7 @@ export function useHrSubmitAttendance<TContext>(
     HrSubmitAttendanceStatus200,
     ResponseErrorConfig<
       | HrSubmitAttendanceStatus400
+      | HrSubmitAttendanceStatus401
       | HrSubmitAttendanceStatus403
       | HrSubmitAttendanceStatus404
       | HrSubmitAttendanceStatus409
@@ -102,6 +106,7 @@ export function useHrSubmitAttendance<TContext>(
     HrSubmitAttendanceStatus200,
     ResponseErrorConfig<
       | HrSubmitAttendanceStatus400
+      | HrSubmitAttendanceStatus401
       | HrSubmitAttendanceStatus403
       | HrSubmitAttendanceStatus404
       | HrSubmitAttendanceStatus409
@@ -120,6 +125,7 @@ export function useHrSubmitAttendance<TContext>(
     HrSubmitAttendanceStatus200,
     ResponseErrorConfig<
       | HrSubmitAttendanceStatus400
+      | HrSubmitAttendanceStatus401
       | HrSubmitAttendanceStatus403
       | HrSubmitAttendanceStatus404
       | HrSubmitAttendanceStatus409

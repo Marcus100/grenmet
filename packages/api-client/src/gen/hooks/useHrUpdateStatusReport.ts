@@ -15,6 +15,7 @@ import type {
   HrUpdateStatusReportOptions,
   HrUpdateStatusReportStatus200,
   HrUpdateStatusReportStatus400,
+  HrUpdateStatusReportStatus401,
   HrUpdateStatusReportStatus403,
   HrUpdateStatusReportStatus404,
   HrUpdateStatusReportStatus422,
@@ -33,6 +34,7 @@ export function hrUpdateStatusReportMutationOptions<TContext = unknown>(
     HrUpdateStatusReportStatus200,
     ResponseErrorConfig<
       | HrUpdateStatusReportStatus400
+      | HrUpdateStatusReportStatus401
       | HrUpdateStatusReportStatus403
       | HrUpdateStatusReportStatus404
       | HrUpdateStatusReportStatus422
@@ -63,6 +65,7 @@ export function useHrUpdateStatusReport<TContext>(
       HrUpdateStatusReportStatus200,
       ResponseErrorConfig<
         | HrUpdateStatusReportStatus400
+        | HrUpdateStatusReportStatus401
         | HrUpdateStatusReportStatus403
         | HrUpdateStatusReportStatus404
         | HrUpdateStatusReportStatus422
@@ -86,6 +89,7 @@ export function useHrUpdateStatusReport<TContext>(
     HrUpdateStatusReportStatus200,
     ResponseErrorConfig<
       | HrUpdateStatusReportStatus400
+      | HrUpdateStatusReportStatus401
       | HrUpdateStatusReportStatus403
       | HrUpdateStatusReportStatus404
       | HrUpdateStatusReportStatus422
@@ -98,6 +102,7 @@ export function useHrUpdateStatusReport<TContext>(
     HrUpdateStatusReportStatus200,
     ResponseErrorConfig<
       | HrUpdateStatusReportStatus400
+      | HrUpdateStatusReportStatus401
       | HrUpdateStatusReportStatus403
       | HrUpdateStatusReportStatus404
       | HrUpdateStatusReportStatus422
@@ -115,6 +120,7 @@ export function useHrUpdateStatusReport<TContext>(
     HrUpdateStatusReportStatus200,
     ResponseErrorConfig<
       | HrUpdateStatusReportStatus400
+      | HrUpdateStatusReportStatus401
       | HrUpdateStatusReportStatus403
       | HrUpdateStatusReportStatus404
       | HrUpdateStatusReportStatus422

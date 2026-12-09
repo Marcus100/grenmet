@@ -19,6 +19,12 @@ export type AuthCreateSuperuserInvitationStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthCreateSuperuserInvitationStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthCreateSuperuserInvitationStatus403 = ApiError;
 
 /**
@@ -45,6 +51,7 @@ export type AuthCreateSuperuserInvitationOptions = {
 export type AuthCreateSuperuserInvitationResponses = {
   "201": AuthCreateSuperuserInvitationStatus201;
   "400": AuthCreateSuperuserInvitationStatus400;
+  "401": AuthCreateSuperuserInvitationStatus401;
   "403": AuthCreateSuperuserInvitationStatus403;
   "422": AuthCreateSuperuserInvitationStatus422;
   "429": AuthCreateSuperuserInvitationStatus429;

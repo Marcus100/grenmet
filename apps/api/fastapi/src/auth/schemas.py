@@ -347,6 +347,7 @@ class SessionCreate(BaseModel):
     step_up_verified_at: UtcDateTime | None = None
     email_code_verified_at: UtcDateTime | None = None
     signed_in_at: UtcDateTime | None = None
+    privileged: bool = False
     user_id: uuid.UUID
     session_token: str
     expires_at: UtcDateTime
@@ -410,6 +411,13 @@ class TwoFactorDisableRequest(BaseModel):
     # has none and sends email_code instead (#3080).
     password: str | None = Field(default=None, min_length=8, max_length=128)
     email_code: str | None = Field(default=None, max_length=16)
+
+
+class TwoFactorActivatedPublic(BaseModel):
+    """Two-step is on. ``recovery_codes`` are shown once; only hashes are stored."""
+
+    enabled: bool
+    recovery_codes: list[str]
 
 
 class TwoFactorStatusPublic(BaseModel):

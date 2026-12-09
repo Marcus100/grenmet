@@ -15,6 +15,7 @@ import type {
   HrDeleteAbsenteeReportOptions,
   HrDeleteAbsenteeReportStatus204,
   HrDeleteAbsenteeReportStatus400,
+  HrDeleteAbsenteeReportStatus401,
   HrDeleteAbsenteeReportStatus403,
   HrDeleteAbsenteeReportStatus404,
   HrDeleteAbsenteeReportStatus422,
@@ -33,6 +34,7 @@ export function hrDeleteAbsenteeReportMutationOptions<TContext = unknown>(
     HrDeleteAbsenteeReportStatus204,
     ResponseErrorConfig<
       | HrDeleteAbsenteeReportStatus400
+      | HrDeleteAbsenteeReportStatus401
       | HrDeleteAbsenteeReportStatus403
       | HrDeleteAbsenteeReportStatus404
       | HrDeleteAbsenteeReportStatus422
@@ -62,6 +64,7 @@ export function useHrDeleteAbsenteeReport<TContext>(
       HrDeleteAbsenteeReportStatus204,
       ResponseErrorConfig<
         | HrDeleteAbsenteeReportStatus400
+        | HrDeleteAbsenteeReportStatus401
         | HrDeleteAbsenteeReportStatus403
         | HrDeleteAbsenteeReportStatus404
         | HrDeleteAbsenteeReportStatus422
@@ -85,6 +88,7 @@ export function useHrDeleteAbsenteeReport<TContext>(
     HrDeleteAbsenteeReportStatus204,
     ResponseErrorConfig<
       | HrDeleteAbsenteeReportStatus400
+      | HrDeleteAbsenteeReportStatus401
       | HrDeleteAbsenteeReportStatus403
       | HrDeleteAbsenteeReportStatus404
       | HrDeleteAbsenteeReportStatus422
@@ -97,6 +101,7 @@ export function useHrDeleteAbsenteeReport<TContext>(
     HrDeleteAbsenteeReportStatus204,
     ResponseErrorConfig<
       | HrDeleteAbsenteeReportStatus400
+      | HrDeleteAbsenteeReportStatus401
       | HrDeleteAbsenteeReportStatus403
       | HrDeleteAbsenteeReportStatus404
       | HrDeleteAbsenteeReportStatus422
@@ -114,6 +119,7 @@ export function useHrDeleteAbsenteeReport<TContext>(
     HrDeleteAbsenteeReportStatus204,
     ResponseErrorConfig<
       | HrDeleteAbsenteeReportStatus400
+      | HrDeleteAbsenteeReportStatus401
       | HrDeleteAbsenteeReportStatus403
       | HrDeleteAbsenteeReportStatus404
       | HrDeleteAbsenteeReportStatus422

@@ -3,48 +3,40 @@ title: Sign up with Google, choose your username and the first Shop Keeper and S
 summary: Version 1.21.0 lets anyone sign up with Google, adds usernames, keeps deleted names reserved, and brings the first versions of Shop Keeper and Salesbus.
 date: 2026-12-05
 release: 1.21.0
+apps: [account, barrels, admin, bookings]
+highlights:
+  - "Anyone can sign up with Google."
+  - "Every account chooses a username, and deleted names stay reserved for about 90 days."
+  - "The first versions of Shop Keeper and Salesbus are built, not open yet."
+  - "Production refuses to deploy without the bot check switched on."
 ---
 
 Version 1.21.0 carries the work merged after v1.20.0. It makes joining Barrels
 quicker, gives every account a username and adds the first versions of two new
 apps for shops and vans.
 
-### Joining and your account
+<New>
+<Entry app="account">Added Continue with Google, so any verified Google email can create an account; if Google sign-in fails, the page says why (#2681, #2679).</Entry>
+<Entry app="account">Added a "Choose your username" step: 3 to 30 characters, lowercase letters, numbers, dots and underscores, starting with a letter; the first choice is free, one fix is allowed within 14 days and an old name is held for 90 days (#2683).</Entry>
+<Entry app="account">Kept a deleted account's username unavailable for about 90 days, storing only a keyed hash and not the name (#2691).</Entry>
+<Entry status="coming-soon">Built the first versions of Shop Keeper (record a cash sale with a receipt and today's total) and Salesbus (routes, stops and the end of the day); nobody can open them until their hosts are set up (#2677, #2684, #2689, #2675, #2686, #2697).</Entry>
+<Entry app="admin">Added a Mailing lists page showing who signed up to each list (#2659).</Entry>
+</New>
 
-- **Sign up with Google:** any verified Google email can create an account
-  with Continue with Google. If Google sign-in fails, the page says why.
-- **Choose your username:** 3 to 30 characters, lowercase letters, numbers,
-  dots and underscores, starting with a letter. The first choice is free and
-  one fix is allowed within 14 days. An old name is held for 90 days so nobody
-  else can take it.
-- When someone deletes their account, the username stays unavailable for about
-  90 days.
-- The Account page shows when and how you joined each app.
+<Improved>
+<Entry app="account">Showed when and how you joined each app on the Account page (#2643, #2642).</Entry>
+<Entry app="barrels">Gave barrels.gd a compact header, featured card and cookie card on phones so an app is on the first screen (#2694).</Entry>
+<Entry app="barrels">Made "Notify me" wait for the bot check instead of giving up, and named the app on its confirmation page (#2649, #2662).</Entry>
+<Entry>Offered the install hint for phone apps only after you have used them a little, and made "Not now" mean not now (#2702).</Entry>
+<Entry>Refused a production deploy unless the bot check is switched on (#2674).</Entry>
+<Entry>Audited more admin changes, including role changes and the platform fee (#2696, #2648).</Entry>
+<Entry>Handed file downloads' database connections back before the body is sent, and put a memory limit on every container (#2698, #2661, #2666).</Entry>
+</Improved>
 
-### The Barrels store
+<Fixed>
+<Entry app="bookings">Made sign-in links work under the content security policy (#2611).</Entry>
+</Fixed>
 
-- On phones, barrels.gd has a compact header, featured card and cookie card,
-  so an app is on the first screen.
-- "Notify me" waits for the bot check instead of giving up, and its
-  confirmation names the app.
-- Phone apps offer the install hint only after you have used them a little,
-  and "Not now" means not now.
-
-### Shop Keeper and Salesbus
-
-The first versions are built: record a cash sale with a receipt and today's
-total in Shop Keeper; routes, stops and the end of the day in Salesbus. They
-are not open yet.
-
-### Safety
-
-- Production refuses to deploy without the bot check switched on.
-- More admin changes write an audit entry, file downloads hand back their
-  database connection sooner, and every container has a memory limit.
-
-### A rollback note
-
-This release adds five database changes. Three only add tables. Two change
-existing usernames: names that differed only by letter case are told apart
-(the older account keeps the name), and stray spaces are trimmed after a check
-that nothing would clash.
+<Breaking>
+<Notice app="account" action="Nothing is required to upgrade. If you ever roll back to v1.20.0, a profile edit the database now refuses (a username with stray spaces, or one that differs from another only by letter case) shows an error instead of saving (not verified by a test).">This release adds five database changes. Three only add tables. Two change existing usernames: names that differed only by letter case are told apart (the older account keeps the name), and stray spaces are trimmed after a check that nothing would clash.</Notice>
+</Breaking>

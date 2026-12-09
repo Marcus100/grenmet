@@ -14,6 +14,8 @@ import { authUpdateRoleAssignment } from "../clients/authUpdateRoleAssignment.js
 import type {
   AuthUpdateRoleAssignmentOptions,
   AuthUpdateRoleAssignmentStatus200,
+  AuthUpdateRoleAssignmentStatus401,
+  AuthUpdateRoleAssignmentStatus403,
   AuthUpdateRoleAssignmentStatus404,
   AuthUpdateRoleAssignmentStatus422,
 } from "../models/AuthUpdateRoleAssignment.js";
@@ -30,7 +32,10 @@ export function authUpdateRoleAssignmentMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthUpdateRoleAssignmentStatus200,
     ResponseErrorConfig<
-      AuthUpdateRoleAssignmentStatus404 | AuthUpdateRoleAssignmentStatus422
+      | AuthUpdateRoleAssignmentStatus401
+      | AuthUpdateRoleAssignmentStatus403
+      | AuthUpdateRoleAssignmentStatus404
+      | AuthUpdateRoleAssignmentStatus422
     >,
     AuthUpdateRoleAssignmentOptions,
     TContext
@@ -57,7 +62,10 @@ export function useAuthUpdateRoleAssignment<TContext>(
     mutation?: UseMutationOptions<
       AuthUpdateRoleAssignmentStatus200,
       ResponseErrorConfig<
-        AuthUpdateRoleAssignmentStatus404 | AuthUpdateRoleAssignmentStatus422
+        | AuthUpdateRoleAssignmentStatus401
+        | AuthUpdateRoleAssignmentStatus403
+        | AuthUpdateRoleAssignmentStatus404
+        | AuthUpdateRoleAssignmentStatus422
       >,
       AuthUpdateRoleAssignmentOptions,
       TContext
@@ -77,7 +85,10 @@ export function useAuthUpdateRoleAssignment<TContext>(
   ) as UseMutationOptions<
     AuthUpdateRoleAssignmentStatus200,
     ResponseErrorConfig<
-      AuthUpdateRoleAssignmentStatus404 | AuthUpdateRoleAssignmentStatus422
+      | AuthUpdateRoleAssignmentStatus401
+      | AuthUpdateRoleAssignmentStatus403
+      | AuthUpdateRoleAssignmentStatus404
+      | AuthUpdateRoleAssignmentStatus422
     >,
     AuthUpdateRoleAssignmentOptions,
     TContext
@@ -86,7 +97,10 @@ export function useAuthUpdateRoleAssignment<TContext>(
   return useMutation<
     AuthUpdateRoleAssignmentStatus200,
     ResponseErrorConfig<
-      AuthUpdateRoleAssignmentStatus404 | AuthUpdateRoleAssignmentStatus422
+      | AuthUpdateRoleAssignmentStatus401
+      | AuthUpdateRoleAssignmentStatus403
+      | AuthUpdateRoleAssignmentStatus404
+      | AuthUpdateRoleAssignmentStatus422
     >,
     AuthUpdateRoleAssignmentOptions,
     TContext
@@ -100,7 +114,10 @@ export function useAuthUpdateRoleAssignment<TContext>(
   ) as UseMutationResult<
     AuthUpdateRoleAssignmentStatus200,
     ResponseErrorConfig<
-      AuthUpdateRoleAssignmentStatus404 | AuthUpdateRoleAssignmentStatus422
+      | AuthUpdateRoleAssignmentStatus401
+      | AuthUpdateRoleAssignmentStatus403
+      | AuthUpdateRoleAssignmentStatus404
+      | AuthUpdateRoleAssignmentStatus422
     >,
     AuthUpdateRoleAssignmentOptions,
     TContext

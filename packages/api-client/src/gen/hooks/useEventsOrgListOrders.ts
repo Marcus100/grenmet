@@ -15,6 +15,7 @@ import { eventsOrgListOrders } from "../clients/eventsOrgListOrders.js";
 import type {
   EventsOrgListOrdersOptions,
   EventsOrgListOrdersStatus200,
+  EventsOrgListOrdersStatus400,
   EventsOrgListOrdersStatus401,
   EventsOrgListOrdersStatus403,
   EventsOrgListOrdersStatus404,
@@ -44,6 +45,7 @@ export function eventsOrgListOrdersQueryOptions(
   return queryOptions<
     EventsOrgListOrdersStatus200,
     ResponseErrorConfig<
+      | EventsOrgListOrdersStatus400
       | EventsOrgListOrdersStatus401
       | EventsOrgListOrdersStatus403
       | EventsOrgListOrdersStatus404
@@ -96,6 +98,7 @@ export function useEventsOrgListOrders<
       QueryObserverOptions<
         EventsOrgListOrdersStatus200,
         ResponseErrorConfig<
+          | EventsOrgListOrdersStatus400
           | EventsOrgListOrdersStatus401
           | EventsOrgListOrdersStatus403
           | EventsOrgListOrdersStatus404
@@ -131,6 +134,7 @@ export function useEventsOrgListOrders<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | EventsOrgListOrdersStatus400
       | EventsOrgListOrdersStatus401
       | EventsOrgListOrdersStatus403
       | EventsOrgListOrdersStatus404

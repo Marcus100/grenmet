@@ -1,6 +1,6 @@
 ---
 name: stack-doctor
-description: Read-only health check of the local dev environment — Docker daemon identity, port allocation vs docs/ports.md, Node/pnpm toolchain, container and service health. Use when the stack misbehaves, ports collide, containers act oddly, or before starting environment work.
+description: Read-only health check of the local dev environment — Docker engine identity, port allocation vs docs/ports.md, Node/pnpm toolchain, container and service health. Use when the stack misbehaves, ports collide, containers act oddly, or before starting environment work.
 ---
 
 # Stack Doctor
@@ -21,10 +21,15 @@ Run the check script first, then interpret:
 - **Environment**: the script detects devcontainer vs host. Inside the agent
   devcontainer there is no docker CLI and services are reached via
   `host.docker.internal` — that is normal, not a failure.
-- **Docker daemon**: on the host, Docker Desktop is THE daemon; the native
-  `dockerd` was deliberately disabled after a split-brain incident. Confirm
-  server identity with `docker info`; WSL can legitimately use the `default`
-  context for Docker Desktop. Flag an active native daemon or unreachable server.
+- **Docker engine**: exactly one engine must answer. Docker Engine installed
+  natively inside WSL is the expected setup on the new laptop (no Docker
+  Desktop); Docker Desktop is also valid on a machine that has it. The script
+  counts a native engine as present when the `docker` service or socket is
+  active under systemd or a `dockerd` process runs, and Docker Desktop as
+  present when `docker info` names it, a `desktop-linux` context exists, or its
+  WSL proxy file is there (a best-guess path). Both present is a FAIL (the
+  split-brain incident). It reports which engine answers and its server
+  version, and fails when the server is unreachable.
 - **Ports**: expected listeners come from `docs/ports.md` (single source of
   truth). A missing web-app port usually just means that dev server isn't
   running — only flag it if the user expected it up. A port held by an

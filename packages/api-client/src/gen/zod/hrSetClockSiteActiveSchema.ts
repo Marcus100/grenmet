@@ -13,6 +13,10 @@ export const hrSetClockSiteActivePathSiteIdSchema = z.uuid();
 
 export const hrSetClockSiteActiveStatus200Schema = clockSitePublicSchema;
 
+export const hrSetClockSiteActiveStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrSetClockSiteActiveStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -30,6 +34,7 @@ export const hrSetClockSiteActiveResponseSchema =
   hrSetClockSiteActiveStatus200Schema;
 
 export const hrSetClockSiteActiveErrorSchema = z.union([
+  hrSetClockSiteActiveStatus401Schema,
   hrSetClockSiteActiveStatus403Schema,
   hrSetClockSiteActiveStatus404Schema,
   hrSetClockSiteActiveStatus422Schema,

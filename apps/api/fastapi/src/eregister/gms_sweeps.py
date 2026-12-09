@@ -11,7 +11,7 @@ Notifications carry a summary and a link only.
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.eregister.gate import SOURCE_MANUAL, official_source
@@ -195,7 +195,7 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
             .where(
                 ERegisterSend.status == "failed",
                 ERegisterSend.updated_at >= since,
-                func.coalesce(ERegisterSend.detail["policy"].as_string(), "") != "true",
+                ERegisterSend.refused_by_policy.is_(False),
             )
             .order_by(ERegisterSend.updated_at)
             .limit(gms_sweeps.MAX_ROWS)

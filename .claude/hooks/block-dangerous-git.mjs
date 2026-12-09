@@ -92,7 +92,7 @@ const PIPED_TO_SHELL = /\|\s*(?:sudo\s+)?(?:(?:ba|z|da)?sh|eval|source)\b/;
 const COMMAND_SUBSTITUTION = /\$\([^)]*\)|`[^`]*`/g;
 
 const ALLOWED_MERGE_BASES = new Set(["dev"]);
-const ALLOWED_REPO = "marcus100/grenmet";
+const ALLOWED_REPOS = ["marcus100/grenmet", "barrels-grenada/grenmet"];
 // Enforcement files: the hooks and settings an agent session runs under, CI,
 // rulesets, Codex rules and the guardrail scripts. An agent never merges a PR
 // that changes one, whatever its body says; the owner merges it (owner
@@ -679,8 +679,8 @@ function findBlockedMergeTarget(
 ) {
   // Both the --repo flag and the repository inside a PR URL must be ours.
   for (const named of [repo, PR_URL.exec(ref ?? "")?.[1]]) {
-    if (named !== undefined && named.toLowerCase() !== ALLOWED_REPO) {
-      return `gh pr merge in '${named}' (only ${ALLOWED_REPO} merges are authorized)`;
+    if (named !== undefined && !ALLOWED_REPOS.includes(named.toLowerCase())) {
+      return `gh pr merge in '${named}' (only ${ALLOWED_REPOS.join(" or ")} merges are authorized)`;
     }
   }
   if (!(ref && (PR_NUMBER.test(ref) || PR_URL.test(ref)))) {

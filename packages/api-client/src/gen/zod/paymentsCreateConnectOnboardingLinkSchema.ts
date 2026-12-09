@@ -20,6 +20,9 @@ export const paymentsCreateConnectOnboardingLinkHeaderXBarrelsOrganisationSchema
 export const paymentsCreateConnectOnboardingLinkStatus200Schema =
   connectOnboardingLinkPublicSchema;
 
+export const paymentsCreateConnectOnboardingLinkStatus400Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const paymentsCreateConnectOnboardingLinkStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -44,6 +47,7 @@ export const paymentsCreateConnectOnboardingLinkResponseSchema =
   paymentsCreateConnectOnboardingLinkStatus200Schema;
 
 export const paymentsCreateConnectOnboardingLinkErrorSchema = z.union([
+  paymentsCreateConnectOnboardingLinkStatus400Schema,
   paymentsCreateConnectOnboardingLinkStatus401Schema,
   paymentsCreateConnectOnboardingLinkStatus403Schema,
   paymentsCreateConnectOnboardingLinkStatus422Schema,

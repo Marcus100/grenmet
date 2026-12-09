@@ -1,20 +1,39 @@
 import type { ObservationSend } from "@barrelsgd/api-client";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  addedInterceptors: [] as ((r: { headers: object }) => { headers: object })[],
+  backgroundClient: {
+    interceptors: {
+      request: {
+        use(fn: (r: { headers: object }) => { headers: object }) {
+          mocks.addedInterceptors.push(fn);
+        },
+      },
+    },
+  },
   email: vi.fn(),
   list: vi.fn(),
   publish: vi.fn(),
 }));
 
 vi.mock("@barrelsgd/api-client", () => ({
+  createClient: () => mocks.backgroundClient,
   eregisterEmailRegisterObservation: mocks.email,
   eregisterListObservationSends: mocks.list,
   eregisterPublishRegisterObservation: mocks.publish,
 }));
 
 import {
+  backgroundClient,
   describeSends,
   failedReason,
   useObservationSends,
@@ -146,7 +165,7 @@ const emailButton = () => screen.getByRole("button", { name: EMAIL_BUTTON });
 const confirmButton = () => screen.getByRole("button", { name: "Confirm" });
 
 beforeEach(() => {
-  for (const mock of Object.values(mocks)) {
+  for (const mock of [mocks.email, mocks.list, mocks.publish]) {
     mock.mockReset();
   }
   mocks.list.mockResolvedValue({ data: { sends: [] }, error: undefined });
@@ -259,5 +278,41 @@ describe("send actions", () => {
       expect(screen.getByRole("alert").textContent).toContain("Fix the errors")
     );
     expect(mocks.email).not.toHaveBeenCalled();
+  });
+});
+
+describe("send history polling", () => {
+  it("gives the background client an interceptor that adds the header", () => {
+    expect(mocks.addedInterceptors).toHaveLength(1);
+    const [add] = mocks.addedInterceptors;
+    expect(add?.({ headers: { a: "b" } }).headers).toEqual({
+      a: "b",
+      "x-background-request": "1",
+    });
+  });
+
+  it("marks its own timer polls as background and nothing else", async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.list.mockResolvedValue({
+        data: { sends: [send({ status: "queued" })] },
+        error: undefined,
+      });
+      const { result } = renderHook(() =>
+        useObservationSends(() => Promise.resolve(OBSERVATION))
+      );
+      await act(async () => {
+        await result.current.track(OBSERVATION);
+      });
+      expect(mocks.list.mock.calls[0]?.[0].client).toBeUndefined();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(mocks.list).toHaveBeenCalledTimes(2);
+      expect(mocks.list.mock.calls[1]?.[0].client).toBe(backgroundClient);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

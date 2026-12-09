@@ -14,6 +14,7 @@ import { hrDeleteDepartmentRuleSet } from "../clients/hrDeleteDepartmentRuleSet.
 import type {
   HrDeleteDepartmentRuleSetOptions,
   HrDeleteDepartmentRuleSetStatus204,
+  HrDeleteDepartmentRuleSetStatus401,
   HrDeleteDepartmentRuleSetStatus403,
   HrDeleteDepartmentRuleSetStatus422,
 } from "../models/HrDeleteDepartmentRuleSet.js";
@@ -30,7 +31,9 @@ export function hrDeleteDepartmentRuleSetMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrDeleteDepartmentRuleSetStatus204,
     ResponseErrorConfig<
-      HrDeleteDepartmentRuleSetStatus403 | HrDeleteDepartmentRuleSetStatus422
+      | HrDeleteDepartmentRuleSetStatus401
+      | HrDeleteDepartmentRuleSetStatus403
+      | HrDeleteDepartmentRuleSetStatus422
     >,
     HrDeleteDepartmentRuleSetOptions,
     TContext
@@ -56,7 +59,9 @@ export function useHrDeleteDepartmentRuleSet<TContext>(
     mutation?: UseMutationOptions<
       HrDeleteDepartmentRuleSetStatus204,
       ResponseErrorConfig<
-        HrDeleteDepartmentRuleSetStatus403 | HrDeleteDepartmentRuleSetStatus422
+        | HrDeleteDepartmentRuleSetStatus401
+        | HrDeleteDepartmentRuleSetStatus403
+        | HrDeleteDepartmentRuleSetStatus422
       >,
       HrDeleteDepartmentRuleSetOptions,
       TContext
@@ -76,7 +81,9 @@ export function useHrDeleteDepartmentRuleSet<TContext>(
   ) as UseMutationOptions<
     HrDeleteDepartmentRuleSetStatus204,
     ResponseErrorConfig<
-      HrDeleteDepartmentRuleSetStatus403 | HrDeleteDepartmentRuleSetStatus422
+      | HrDeleteDepartmentRuleSetStatus401
+      | HrDeleteDepartmentRuleSetStatus403
+      | HrDeleteDepartmentRuleSetStatus422
     >,
     HrDeleteDepartmentRuleSetOptions,
     TContext
@@ -85,7 +92,9 @@ export function useHrDeleteDepartmentRuleSet<TContext>(
   return useMutation<
     HrDeleteDepartmentRuleSetStatus204,
     ResponseErrorConfig<
-      HrDeleteDepartmentRuleSetStatus403 | HrDeleteDepartmentRuleSetStatus422
+      | HrDeleteDepartmentRuleSetStatus401
+      | HrDeleteDepartmentRuleSetStatus403
+      | HrDeleteDepartmentRuleSetStatus422
     >,
     HrDeleteDepartmentRuleSetOptions,
     TContext
@@ -99,7 +108,9 @@ export function useHrDeleteDepartmentRuleSet<TContext>(
   ) as UseMutationResult<
     HrDeleteDepartmentRuleSetStatus204,
     ResponseErrorConfig<
-      HrDeleteDepartmentRuleSetStatus403 | HrDeleteDepartmentRuleSetStatus422
+      | HrDeleteDepartmentRuleSetStatus401
+      | HrDeleteDepartmentRuleSetStatus403
+      | HrDeleteDepartmentRuleSetStatus422
     >,
     HrDeleteDepartmentRuleSetOptions,
     TContext
