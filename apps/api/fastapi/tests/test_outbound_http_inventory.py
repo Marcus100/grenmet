@@ -5,7 +5,7 @@ fails this test. Before listing it, decide whether a user, customer or organisat
 influence the URL. If they can, the request must go through the shared address rule
 after DNS resolution (``src.utils.safe_url``, through ``src.webhooks_out.ssrf.check_url``
 or ``src.cap.validation.ensure_public_host``), connect to the checked address
-(``src.utils.pinned_post`` or ``src.utils.pinned_fetch``) and never follow a redirect.
+(``src.webhooks_out.pinned_post`` or ``src.webhooks_out.pinned_fetch``) and never follow a redirect.
 ``tests/test_outbound_ssrf.py`` tests those fetchers.
 
 Detection reads each module's syntax tree. Import aliases are resolved, so

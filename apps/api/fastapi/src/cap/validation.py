@@ -108,7 +108,7 @@ async def validate_webhook_url(url: str) -> None:
 async def ensure_public_host(host: str) -> str:
     """Resolve ``host``, reject it if any address is non-public, and return the first address.
 
-    The caller connects to the returned address (see ``src.utils.pinned_fetch``), so the
+    The caller connects to the returned address (see ``src.webhooks_out.pinned_fetch``), so the
     name is not resolved a second time between this check and the connection.
     """
     try:

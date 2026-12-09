@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-333 variables.
+336 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -236,6 +236,9 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `OUTBOX_ALERT_THRESHOLD` | api: worker | no | no | `0` |
 | `OUTBOX_DEAD_WINDOW_HOURS` | api: worker | no | no | `24` |
 | `OUTBOX_STALE_MINUTES` | api: worker | no | no | `30` |
+| `PASSKEY_ORIGIN` | api: auth | no | no | `""` |
+| `PASSKEY_RP_ID` | api: auth | no | no | `""` |
+| `PASSKEY_RP_NAME` | api: auth | no | no | `"Barrels"` |
 | `PAYLOAD_SECRET` | web: cms | yes | always (web: cms); deploy (render-env.py) | hidden (secret) |
 | `PAYMENTS_CONNECT_PLATFORM_FEE_CAP_BPS` | api: payments/connect | no | no | `0` |
 | `PAYMENTS_CONNECT_REFUND_APPLICATION_FEE` | api: payments/connect | no | no | `false` |
@@ -284,7 +287,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SENTRY_CRONS_ENABLED` | api: worker | no | no | `false` |
 | `SENTRY_DSN` | api: settings | no | no | unset |
 | `SENTRY_LOGS_ENABLED` | api: telemetry | no | no | `"true"` |
-| `SENTRY_RELEASE` | api: telemetry, utils/router | no | no | api telemetry: unset; api utils/router: `""` |
+| `SENTRY_RELEASE` | api: operations/router, telemetry | no | no | api operations/router: `""`; api telemetry: unset |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `15` |
 | `SESSION_EXPIRE_DAYS` | api: auth | no | no | `30` |
 | `SESSION_IDLE_DAYS` | api: auth | no | no | `14` |

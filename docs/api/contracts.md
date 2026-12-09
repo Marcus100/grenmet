@@ -2317,6 +2317,8 @@ and explicit null scope returns 400. Employment derives organisation from its
 department; transfers and supervisors across organisations are rejected.
 
 
+`approval_authority` (the `can_approve_*` flags) on `UserProfilePublic` and on the body of `PATCH /api/v1/hr/employment/{user_id}` is **deprecated** (#3244): no approval reads it, permission keys and named approvers decide. Responses still carry the stored values; the PATCH accepts the field and ignores it. It is removed, with its column, one release later.
+
 ### CAP hazard profiles
 
 Authenticated `/api/v1/cap/hazard-profiles` provides version history (GET),
@@ -3866,6 +3868,16 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
 - The holder and person reads write a `people_read` audit row (ids and counts,
   never search text). The organisation picker reads no personal data and is not
   audited.
+
+## Passkeys (`/auth/passkeys`, ADR-0082, #3092)
+
+Code: `apps/api/fastapi/src/auth/passkeys/` (model, service, router; library `webauthn` 3.x). Every route answers 404 while the `passkeys` flag is off (audience `everyone` restricted by `environments`; an environments-only audience evaluates false). The pilot flag `passkeys-pilot` is checked on the resolved user after the assertion verifies and on registration with the session user: privileged staff (`privileged_mfa.is_privileged`) plus the flag's `user_ids`, never organisation membership. Anyone outside gets the same generic 400 as a bad assertion.
+
+- `POST /sign-in/options` and `POST /sign-in/verify` are public (the signed assertion is the proof). Options return `{options, ceremony_token, expires_in_seconds}`; the auth site keeps the token in a `__Host-` cookie (Secure, HttpOnly, SameSite=Lax) and sends it back. The challenge lives in `auth_challenge` (`passkey_reg` / `passkey_auth`, five minutes), is consumed once, and every failure (origin, RP ID, replay, expiry, another browser's token, missing user verification, cross-origin frame, unknown, disabled or non-pilot credential) is one 400. Verify opens the same account session as an emailed-code sign-in (`app_name="auth"`). Accounts with two-step on send `totp_code` unless they are privileged non-superusers (their passkey stands in; the session records `mfa_method="passkey"` and `mfa_credential_id`).
+- `POST /register/options` and `/register/verify`, `DELETE /{id}` need a sign-in from the last 10 minutes (403 `recent_sign_in_required`). Where two-step is required and the account already has a second factor, the session must have passed it (403 `two_step_session_required`). The first passkey of a privileged account needs a session opened by an emailed code (403 `mailbox_proof_required`), ends other sessions, alerts the account's own address and, for non-superusers, returns eight recovery codes once.
+- Sign count: when either count is above zero the new one must be higher, else the credential is disabled, its stamps cleared, an audit row (`passkey_clone`) written and a notice sent; one 30-second late-arrival exception (counted from `last_used_at`) per stored write refuses only that sign-in. A changed backup-eligible flag disables like a clone.
+- Every session a passkey opens records it in `sign_in_credential_id`, written in the same transaction (credential row locked) as the new sign count. Removing or disabling a passkey ends those sessions and the ones its stamps name, and takes back `mfa_verified_at`, `mfa_method` and `step_up_verified_at` where `mfa_credential_id` or `step_up_credential_id` names it. `require_mfa_session` refuses `mfa_method="passkey"` for a superuser (decision 6). `revoke_access_material` (account deletion, squatter cleanup) deletes passkeys; an email change leaves them. A privileged account cannot remove its last second factor (409).
+- Limits: options and verify 30 a minute per address (route limit); failed verifications 10 an hour per account, counted only after a valid challenge and credential were found, and a locked account answers with the same 400; makes 10 an hour per account (429). Removal locks the credential row, then the account row, before counting the remaining passkeys, so two removals cannot take a privileged account's last two. Audit rows carry the credential row id only; no credential data reaches logs or Sentry.
 
 ## Joining a self-service app (#3081)
 

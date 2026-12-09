@@ -85,31 +85,37 @@ DOMAIN = Domain(
             "events.listings.manage",
             "Create, edit, publish, cancel and postpone the organisation's events",
             binding="organisation",
+            entitlement="events",
         ),
         PermissionDef(
             "events.door.scan",
             "Admit tickets at the door and see the door manifest",
             binding="organisation",
+            entitlement="events",
         ),
         PermissionDef(
             "events.tickets.sell",
             "Sell tickets for cash at the outlet and run your own till",
             binding="organisation",
+            entitlement="events",
         ),
         PermissionDef(
             "events.refunds.issue",
             "Record manual refunds of outlet tickets",
             binding="organisation",
+            entitlement="events",
         ),
         PermissionDef(
             "events.settlement.view",
             "View event settlement and download the settlement CSV",
             binding="organisation",
+            entitlement="events",
         ),
         PermissionDef(
             "events.team.manage",
             "Give organisation members Events roles you hold yourself",
             binding="organisation",
+            entitlement="events",
         ),
     ),
 )

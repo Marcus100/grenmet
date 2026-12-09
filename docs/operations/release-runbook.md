@@ -41,7 +41,8 @@ run the next deploy with `FORCE_MIGRATIONS=1` on the environment, or delete
 
 ## Pull-request check selection
 
-With the repository variable `CI_PATH_SELECTION` set to `on`, a pull request
+With the repository variable `CI_PATH_SELECTION` set to `enforce` (or `on`, the
+same switch), a pull request
 **into `dev`** runs only the expensive checks its changed files can affect. Everything else runs everything: pull requests into `staging` and
 `main`, pushes to `dev`, `staging` and `main`, merge-group, scheduled and manual
 runs. Selection is by job, never by a workflow-level `paths:` filter (a workflow
@@ -82,7 +83,7 @@ and variables, Actions, Variables): `off` runs every check as before; `shadow`
 (the default when the variable is unset, empty or unknown) also runs every check
 and only records what selection would have skipped, in each run's job summary
 and as the `ci-selection` artifact of the Browser journeys run (PR number, head
-sha, per-group decisions); `on` applies the selection. One exception in
+sha, per-group decisions); `enforce` (alias `on`) applies the selection. One exception in
 `shadow` (#2623): a diff that selects nothing (only the docs row above, not an
 empty diff) skips the selected checks already, as the image and suite selection
 in `select-images.mjs` always has; it leaves no shadow record. Roll out in this order:
@@ -92,7 +93,7 @@ in `select-images.mjs` always has; it leaves no shadow record. Roll out in this 
    `node scripts/ci/selection-report.mjs` (needs `gh`; `--limit 200` runs by
    default). It lists every check that selection would have skipped but that
    failed on the same head (a wrong skip) and exits 1 if there is any.
-3. Only if there are no wrong skips, the owner sets `CI_PATH_SELECTION` to `on`.
+3. Only if there are no wrong skips, the owner sets `CI_PATH_SELECTION` to `enforce`.
    Any wrong skip: fix the path map first (`select-checks.mjs`), keep `shadow`,
    and measure another week.
 
@@ -558,7 +559,7 @@ back: restore from the backup named in the release notes only when data is wrong
 with the owner (see [restore drill](restore-drill.md) and the backup gate above).
 
 How the older release starts on the newer schema: each prestart records its
-migration lineage (`src/utils/schema_release.py`). An older image's prestart sees
+migration lineage (`src/operations/schema_release.py`). An older image's prestart sees
 that a newer, compatible release already migrated the main database and skips its
 own `alembic upgrade head`, and its readiness (`/api/v1/utils/ready/`) stays 200.
 Two limits:
@@ -566,7 +567,7 @@ Two limits:
 - **Main database only, for the skip.** The weather products, wxwatch, eRegister,
   janitorial and transport databases migrate unconditionally. In images that
   include the preflight (PR #2120, for #2073), prestart runs it before any
-  migration (`src/utils/rollback_preflight.py`). If one of those databases is at a
+  migration (`src/operations/rollback_preflight.py`). If one of those databases is at a
   revision the older image does not ship, prestart exits before migrating anything
   and logs one message that names the database and its revision ids. The rollback
   is refused up front, so nothing is half-migrated, and the recovery is to roll

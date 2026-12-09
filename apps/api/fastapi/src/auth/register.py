@@ -21,6 +21,7 @@ DOMAIN = Domain(
         Mount("auth.browser", "src.auth.browser:router"),
         Mount("auth.onboarding", "src.auth.onboarding_router:router"),
         Mount("auth.modern", "src.auth.modern:router"),
+        Mount("auth.passkeys", "src.auth.passkeys.router:router"),
         Mount("auth.app", "src.auth.app_router:router"),
         Mount("auth.account_apps", "src.auth.app_router:account_router"),
         Mount("auth.role_configuration", "src.auth.routers.governance:roles_router"),
@@ -32,6 +33,7 @@ DOMAIN = Domain(
         PermissionDef(
             "user.manage",
             "Manage staff profiles in scope and delegate bounded ordinary roles; global account security requires a superuser",
+            risk="privileged",
         ),
         PermissionDef(
             "user.username.change",
@@ -45,6 +47,7 @@ DOMAIN = Domain(
         PermissionDef(
             "app.barrels-admin.access",
             "Open the Barrels admin console (admin.barrels.gd); each action still needs its own key",
+            risk="privileged",
         ),
         PermissionDef(
             "platform.health.read",
@@ -119,7 +122,6 @@ DOMAIN = Domain(
         ),
         PermissionDef("app.signal.access", "Sign in to Grenada Signal"),
         PermissionDef("app.docs.access", "Sign in to GMS Documentation"),
-        PermissionDef("app.elections.access", "Sign in to Elections Grenada"),
         PermissionDef("app.gmsdash.access", "Sign in to the GMS Dashboard"),
         PermissionDef("app.account.access", "Sign in to your Barrels account"),
     ),

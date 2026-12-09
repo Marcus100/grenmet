@@ -37,8 +37,9 @@ from src.cap.models import (
 )
 from src.cap.pdf import render_alert_pdf
 from src.storage.service import StorageNotConfiguredError, storage_service
-from src.utils import pinned_post, secret_box
+from src.utils import secret_box
 from src.utils.signing import sign_body
+from src.webhooks_out import pinned_post
 from src.webhooks_out.ssrf import UnsafeTargetError, check_url
 
 logger = logging.getLogger(__name__)
