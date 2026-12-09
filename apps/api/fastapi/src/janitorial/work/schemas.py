@@ -2,7 +2,7 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import AfterValidator, Field, StringConstraints
 
 from src.models import BaseModel, UtcDateTime
 
@@ -70,7 +70,27 @@ ProblemCategory = Literal[
     "other",
 ]
 ProblemStatus = Literal["open", "resolved"]
-Description = Annotated[str, Field(min_length=1, max_length=1000)]
+
+
+def _no_nul(value: str) -> str:
+    # PostgreSQL text cannot hold NUL; refuse it here instead of failing at insert.
+    if "\x00" in value:
+        raise ValueError("Must not contain NUL characters")
+    return value
+
+
+# Stripped before the length rules apply, so a blank text is a 422, never a database
+# check failure.
+Description = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=1000),
+    AfterValidator(_no_nul),
+]
+Note = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=500),
+    AfterValidator(_no_nul),
+]
 
 
 class ProblemCreate(BaseModel):
@@ -93,7 +113,7 @@ class PublicProblemAccepted(BaseModel):
 
 
 class ProblemResolve(BaseModel):
-    note: Annotated[str | None, Field(max_length=500)] = None
+    note: Note | None = None
 
 
 class PhotoAttach(BaseModel):

@@ -224,6 +224,8 @@ class Problem(JanitorialModel):
     description: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, default="open")
     source: Mapped[str] = mapped_column(Text)
+    #: Keyed hash of a public sender's address, to cap reports per address.
+    reporter_key: Mapped[str | None] = mapped_column(Text)
     reported_by_staff_id: Mapped[UUID | None] = mapped_column(ForeignKey("staff.id"))
     shift_assignment_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("shift_assignments.id")

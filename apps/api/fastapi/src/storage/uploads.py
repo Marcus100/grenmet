@@ -472,9 +472,16 @@ async def lock_usable(
 
 
 async def file_is_usable(
-    file_id: uuid.UUID, *, organisation_id: str, purpose: str
+    file_id: uuid.UUID,
+    *,
+    organisation_id: str,
+    purpose: str,
+    uploader_id: uuid.UUID | None = None,
 ) -> bool:
     """Whether ``file_id`` is a completed upload of ``purpose`` for this organisation.
+
+    With ``uploader_id`` the upload must also have been started by that account, so a
+    caller cannot attach a file another member of the organisation uploaded.
 
     For other domains (Events) that store a file id without a cross-database key.
     """
@@ -485,4 +492,5 @@ async def file_is_usable(
         and row.organisation_id == organisation_id
         and row.purpose == purpose
         and row.status == UploadStatus.COMPLETE.value
+        and (uploader_id is None or row.created_by_user_id == uploader_id)
     )

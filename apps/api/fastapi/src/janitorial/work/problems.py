@@ -8,19 +8,23 @@ supervisor sees the problems of the buildings they hold grants for and resolves
 them. Times are written by the database clock.
 """
 
+import hashlib
+import hmac
 import logging
 from uuid import UUID
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth.config import auth_settings
 from src.auth.models import User
-from src.exceptions import AppValidationError, NotFoundError
+from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.janitorial import access, history
 from src.janitorial.exceptions import JanitorialConflict, TooManyReports
 from src.janitorial.models import Area, Building, Problem, ProofPhoto
 
 from . import qr, schemas, service
+from .qr import hkdf
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +32,10 @@ logger = logging.getLogger(__name__)
 #: so this bounds what anyone holding a photo of it can do, on top of the
 #: per-address rate limit and Turnstile on the route.
 PUBLIC_PER_AREA_PER_HOUR = 10
+#: ...and one address may send this many to one area an hour, so a single sender
+#: cannot use up the area's whole allowance.
+PUBLIC_PER_ADDRESS_PER_AREA_PER_HOUR = 2
+_LOCK_CLASS = 2892
 MAX_LIST = 200
 
 
@@ -97,8 +105,9 @@ async def report_as_cleaner(
         )
     )
     if area is None:
-        # Same answer as an area off the shift: no probing for areas.
-        raise NotFoundError("Area not found")
+        # The same 403 as an area that exists but is off the shift, so a cleaner
+        # cannot tell which area ids exist.
+        raise AuthorizationError(service.NOT_ON_SHIFT)
     assignment = await service.current_assignment(session, user, staff, area.id)
     problem = Problem(
         area_id=area.id,
@@ -124,8 +133,18 @@ async def report_as_cleaner(
     return _cleaner_view(problem, area, [])
 
 
+def address_key(address: str) -> str:
+    """A keyed hash of the sender's address: enough to count per address, and not the
+    address itself (no personal data is stored)."""
+    key = hkdf(
+        auth_settings.SECRET_KEY.get_secret_value().encode(),
+        info=b"janitorial-public-report-address-v1",
+    )
+    return hmac.new(key, address.encode(), hashlib.sha256).hexdigest()[:32]
+
+
 async def report_public(
-    session: AsyncSession, payload: schemas.PublicProblemCreate
+    session: AsyncSession, payload: schemas.PublicProblemCreate, address: str
 ) -> None:
     """Record a report from a public label scan; every bad token looks alike."""
     code = qr.verify_area(payload.qrToken)
@@ -139,22 +158,34 @@ async def report_public(
     if area is None:
         logger.warning("Refused a public report with an unusable area label")
         raise AppValidationError(service.BAD_CODE)
-    recent = await session.scalar(
-        select(func.count())
-        .select_from(Problem)
-        .where(
-            Problem.area_id == area.id,
-            Problem.source == "public",
-            Problem.created_at > func.now() - text("interval '1 hour'"),
-        )
+    # One transaction-scoped lock per area: parallel reports queue here, so the
+    # counts below include every report already committed and the caps hold.
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(:class, :area)"),
+        {"class": _LOCK_CLASS, "area": area.id},
     )
-    if (recent or 0) >= PUBLIC_PER_AREA_PER_HOUR:
+    key = address_key(address)
+    since = Problem.created_at > func.now() - text("interval '1 hour'")
+    in_area, from_address = (
+        await session.execute(
+            select(
+                func.count(),
+                func.count().filter(Problem.reporter_key == key),
+            ).where(Problem.area_id == area.id, Problem.source == "public", since)
+        )
+    ).one()
+    if (
+        in_area >= PUBLIC_PER_AREA_PER_HOUR
+        or from_address >= PUBLIC_PER_ADDRESS_PER_AREA_PER_HOUR
+    ):
+        await session.rollback()
         raise TooManyReports()
     problem = Problem(
         area_id=area.id,
         category=payload.category,
         description=payload.description.strip(),
         source="public",
+        reporter_key=key,
     )
     session.add(problem)
     await session.flush()

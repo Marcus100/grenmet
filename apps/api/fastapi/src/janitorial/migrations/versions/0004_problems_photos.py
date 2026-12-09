@@ -4,7 +4,8 @@ Additive. ``contractors.organisation_id`` is nullable: it names the main-databas
 organisation that owns a contractor's uploads and is empty until the contractor's
 organisation is known. A cleaner whose contractor has none cannot attach a photo.
 A problem is raised by a cleaner (``reported_by_staff_id``) or through an area's
-public QR label (no reporter). A photo row holds only the storage upload id and
+public QR label (no reporter; ``reporter_key`` is a keyed hash of the sender's
+address, used only to cap reports per address, never the address itself). A photo row holds only the storage upload id and
 the organisation that owns it; the bytes live in object storage.
 """
 
@@ -32,6 +33,7 @@ def upgrade() -> None:
             CHECK (char_length(description) BETWEEN 1 AND 1000),
           status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
           source TEXT NOT NULL CHECK (source IN ('cleaner', 'public')),
+          reporter_key TEXT,
           reported_by_staff_id UUID REFERENCES staff(id),
           shift_assignment_id UUID REFERENCES shift_assignments(id),
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -45,6 +47,9 @@ def upgrade() -> None:
         );
         CREATE INDEX problems_status_created_idx ON problems (status, created_at DESC);
         CREATE INDEX problems_area_created_idx ON problems (area_id, created_at DESC);
+        CREATE INDEX problems_reporter_key_idx
+          ON problems (area_id, reporter_key, created_at DESC)
+          WHERE reporter_key IS NOT NULL;
         CREATE INDEX problems_reporter_idx ON problems (reported_by_staff_id, created_at DESC);
 
         CREATE TABLE proof_photos (

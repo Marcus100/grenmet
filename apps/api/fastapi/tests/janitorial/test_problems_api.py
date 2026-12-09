@@ -1,5 +1,6 @@
 """Problem reports (cleaner and public QR), supervisor list and resolve, photo proof."""
 
+import asyncio
 from collections.abc import Callable
 from datetime import time
 from typing import Any
@@ -23,15 +24,31 @@ REPORT = {"areaId": 10, "category": "spill", "description": "Water on the floor"
 PUBLIC = "/public/problems"
 
 
+@pytest.fixture(autouse=True)
+def sender_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The sender's address, chosen per request by a test header."""
+    monkeypatch.setattr(
+        router_module,
+        "visitor_ip",
+        lambda request: request.headers.get("x-test-address", "198.51.100.1"),
+    )
+
+
 def _signed(code: str) -> str:
     return qr.sign_area(code)
 
 
 async def _public(payload: dict[str, Any]) -> httpx.Response:
+    return await _public_from("198.51.100.1", payload)
+
+
+async def _public_from(address: str, payload: dict[str, Any]) -> httpx.Response:
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
-        return await client.post(f"{BASE}{PUBLIC}", json=payload)
+        return await client.post(
+            f"{BASE}{PUBLIC}", json=payload, headers={"x-test-address": address}
+        )
 
 
 def _public_body(code: str = "GND-A0010", **extra: Any) -> dict[str, Any]:
@@ -88,16 +105,58 @@ async def test_the_area_must_be_on_the_cleaners_current_shift(
     assert sent.status_code == (201 if expected == 200 else expected)
 
 
-async def test_an_unknown_area_is_a_404_and_stores_nothing(
+async def test_an_unknown_area_answers_like_one_off_the_shift(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
     fresh_weather_engine: Engine,
 ) -> None:
     ids = await _roster(api, accounts)
     async with api(*WORK, user_id=ids["maria"]) as client:
-        sent = await client.post(f"{BASE}/me/problems", json={**REPORT, "areaId": 9999})
-    assert sent.status_code == 404
+        unknown = await client.post(
+            f"{BASE}/me/problems", json={**REPORT, "areaId": 9999}
+        )
+        off_shift = await client.post(
+            f"{BASE}/me/problems", json={**REPORT, "areaId": 20}
+        )
+    assert unknown.status_code == off_shift.status_code == 403
+    assert unknown.json() == off_shift.json()  # no telling which area ids exist
     assert _rows(fresh_weather_engine, "SELECT 1 FROM problems") == []
+
+
+@pytest.mark.parametrize("blank", ["   ", "\n\t ", "\u00a0 ", "a\x00b"])
+async def test_a_blank_or_nul_text_is_a_422_on_every_route(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    fresh_weather_engine: Engine,
+    blank: str,
+) -> None:
+    ids = await _roster(api, accounts)
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        mine = await client.post(
+            f"{BASE}/me/problems", json={**REPORT, "description": blank}
+        )
+    async with api(*MANAGER) as client:
+        sup = await client.post(
+            f"{BASE}/problems/{uuid4()}/resolve", json={"note": blank}
+        )
+    public = await _public({**_public_body(), "description": blank})
+    assert mine.status_code == 422
+    assert public.status_code == 422
+    if "\x00" in blank:
+        assert sup.status_code == 422
+    assert _rows(fresh_weather_engine, "SELECT 1 FROM problems") == []
+
+
+async def test_the_text_is_stored_stripped(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+) -> None:
+    ids = await _roster(api, accounts)
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        made = await client.post(
+            f"{BASE}/me/problems", json={**REPORT, "description": "  wet floor \n"}
+        )
+    assert made.json()["description"] == "wet floor"
 
 
 @pytest.mark.parametrize(
@@ -362,16 +421,66 @@ def test_the_public_route_declares_a_per_minute_and_a_per_hour_limit() -> None:
 async def test_one_area_takes_a_bounded_number_of_public_reports_an_hour(
     fresh_weather_engine: Engine,
 ) -> None:
-    for _ in range(problems.PUBLIC_PER_AREA_PER_HOUR):
-        assert (await _public(_public_body())).status_code == 202
-    over = await _public(_public_body())
-    other_area = await _public(_public_body("GND-A0020"))
+    for number in range(problems.PUBLIC_PER_AREA_PER_HOUR):
+        sent = await _public_from(f"203.0.113.{number}", _public_body())
+        assert sent.status_code == 202
+    over = await _public_from("203.0.113.200", _public_body())
+    other_area = await _public_from("203.0.113.200", _public_body("GND-A0020"))
     assert over.status_code == 429
     assert other_area.status_code == 202
     (count,) = _rows(
         fresh_weather_engine, "SELECT count(*) FROM problems WHERE area_id = 10"
     )[0]
     assert count == problems.PUBLIC_PER_AREA_PER_HOUR
+
+
+@pytest.mark.usefixtures("api")
+async def test_one_address_cannot_use_up_an_areas_allowance(
+    fresh_weather_engine: Engine,
+) -> None:
+    limit = problems.PUBLIC_PER_ADDRESS_PER_AREA_PER_HOUR
+    for _ in range(limit):
+        assert (await _public_from("192.0.2.7", _public_body())).status_code == 202
+    assert (await _public_from("192.0.2.7", _public_body())).status_code == 429
+    # Another address still reports, and the same address may report elsewhere.
+    assert (await _public_from("192.0.2.8", _public_body())).status_code == 202
+    assert (
+        await _public_from("192.0.2.7", _public_body("GND-A0020"))
+    ).status_code == 202
+    stored = _rows(fresh_weather_engine, "SELECT reporter_key FROM problems")
+    assert all("192.0.2" not in str(row[0]) for row in stored)  # never the address
+
+
+@pytest.mark.usefixtures("api")
+async def test_parallel_reports_cannot_exceed_the_area_cap(
+    fresh_weather_engine: Engine,
+) -> None:
+    sent = await asyncio.gather(
+        *(
+            _public_from(f"203.0.113.{number}", _public_body())
+            for number in range(problems.PUBLIC_PER_AREA_PER_HOUR + 8)
+        )
+    )
+    codes = sorted(response.status_code for response in sent)
+    assert codes.count(202) == problems.PUBLIC_PER_AREA_PER_HOUR
+    assert set(codes) == {202, 429}
+    (count,) = _rows(
+        fresh_weather_engine, "SELECT count(*) FROM problems WHERE area_id = 10"
+    )[0]
+    assert count == problems.PUBLIC_PER_AREA_PER_HOUR
+
+
+@pytest.mark.usefixtures("api")
+async def test_parallel_reports_from_one_address_cannot_exceed_its_cap(
+    fresh_weather_engine: Engine,
+) -> None:
+    sent = await asyncio.gather(
+        *(_public_from("192.0.2.9", _public_body()) for _ in range(6))
+    )
+    codes = [response.status_code for response in sent]
+    assert codes.count(202) == problems.PUBLIC_PER_ADDRESS_PER_AREA_PER_HOUR
+    stored = _rows(fresh_weather_engine, "SELECT count(*) FROM problems")[0][0]
+    assert stored == problems.PUBLIC_PER_ADDRESS_PER_AREA_PER_HOUR
 
 
 # --- photo proof ------------------------------------------------------------------
@@ -382,7 +491,13 @@ def usable(monkeypatch: pytest.MonkeyPatch) -> list[tuple[UUID, str, str]]:
     """Stand in for the storage check: every file is a finished upload; calls recorded."""
     calls: list[tuple[UUID, str, str]] = []
 
-    async def fake(file_id: UUID, *, organisation_id: str, purpose: str) -> bool:
+    async def fake(
+        file_id: UUID,
+        *,
+        organisation_id: str,
+        purpose: str,
+        **_uploader: object,
+    ) -> bool:
         calls.append((file_id, organisation_id, purpose))
         return True
 
@@ -530,3 +645,47 @@ def test_the_janitor_photo_purpose_is_private_and_owned_by_an_organisation_produ
     assert purpose.strip_metadata is True
     assert purpose.read_key == "janitorial.photos.read"
     assert purpose.max_bytes <= 10 * 1024 * 1024
+
+
+async def test_the_upload_must_have_been_started_by_the_acting_cleaner(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    fresh_weather_engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ids = await _roster(api, accounts)
+    _own(fresh_weather_engine, "CleanCo", "org-cleanco")
+    mine, colleagues = uuid4(), uuid4()
+    # file id -> (organisation, uploader), as the storage table would answer.
+    table = {mine: ("org-cleanco", ids["maria"]), colleagues: ("org-cleanco", uuid4())}
+
+    async def fake(
+        file_id: UUID,
+        *,
+        organisation_id: str,
+        purpose: str,
+        uploader_id: UUID | None = None,
+    ) -> bool:
+        found = table.get(file_id)
+        return (
+            found is not None
+            and found[0] == organisation_id
+            and purpose == "janitorial-photo"
+            and (uploader_id is None or found[1] == uploader_id)
+        )
+
+    monkeypatch.setattr(uploads, "file_is_usable", fake)
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        problem = (await client.post(f"{BASE}/me/problems", json=REPORT)).json()["id"]
+        own = await client.post(
+            f"{BASE}/me/problems/{problem}/photos", json={"fileId": str(mine)}
+        )
+        other = await client.post(
+            f"{BASE}/me/problems/{problem}/photos", json={"fileId": str(colleagues)}
+        )
+        unknown = await client.post(
+            f"{BASE}/me/problems/{problem}/photos", json={"fileId": str(uuid4())}
+        )
+    assert own.status_code == 201
+    assert other.status_code == unknown.status_code == 422
+    assert other.json() == unknown.json()  # a colleague's upload id is not revealed

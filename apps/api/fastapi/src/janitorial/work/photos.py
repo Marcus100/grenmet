@@ -7,7 +7,8 @@ organisation, so the organisation is read from the contractor row, never from th
 client. A contractor with no organisation recorded cannot take photos: the upload
 is refused (fail closed) rather than parked under a guessed owner. The attach step
 checks that the finished upload is of this purpose and owned by that organisation,
-then keeps only the upload id.
+then keeps only the upload id. The upload must also have been started by the
+cleaner's own account: another member's upload id answers like an unknown one.
 """
 
 from uuid import UUID
@@ -58,7 +59,10 @@ async def _attach(
     organisation_id = await contractor_organisation(session, staff)
     # Checked on the main database before the lock below is taken.
     if not await uploads.file_is_usable(
-        file_id, organisation_id=organisation_id, purpose=PURPOSE
+        file_id,
+        organisation_id=organisation_id,
+        purpose=PURPOSE,
+        uploader_id=staff.user_id,
     ):
         raise AppValidationError("The photo is not a finished upload for your company")
     owner = ProofPhoto.visit_id if visit_id else ProofPhoto.problem_id

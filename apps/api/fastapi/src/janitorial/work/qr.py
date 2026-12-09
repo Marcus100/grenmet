@@ -22,7 +22,7 @@ _CONTEXT = b"janitorial-area-qr:"
 _SIGNATURE_BYTES = 12
 
 
-def _hkdf(ikm: bytes, *, info: bytes, length: int = 32) -> bytes:
+def hkdf(ikm: bytes, *, info: bytes, length: int = 32) -> bytes:
     prk = hmac.new(bytes(32), ikm, hashlib.sha256).digest()
     output, block, counter = b"", b"", 1
     while len(output) < length:
@@ -33,7 +33,7 @@ def _hkdf(ikm: bytes, *, info: bytes, length: int = 32) -> bytes:
 
 
 def _signature(version: str, code: str) -> str:
-    key = _hkdf(
+    key = hkdf(
         auth_settings.SECRET_KEY.get_secret_value().encode(), info=_KEY_INFO[version]
     )
     digest = hmac.new(

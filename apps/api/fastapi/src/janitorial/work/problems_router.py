@@ -13,7 +13,7 @@ from src.janitorial.responses import (
     UNAVAILABLE,
 )
 from src.openapi_responses import BAD_REQUEST, RateLimitedBody
-from src.rate_limit import limiter
+from src.rate_limit import limiter, visitor_ip
 from src.turnstile import require_turnstile
 
 from . import photos, problems, schemas
@@ -29,7 +29,7 @@ PUBLIC_REPORT_HOURLY_LIMIT = "30/hour"
     response_model=schemas.CleanerProblem,
     status_code=status.HTTP_201_CREATED,
     summary="Report a problem at an area",
-    description="Reports a problem as the signed-in cleaner. The area must be in a zone on a shift that is on now (as for a visit), else 403. The supervisors of the area's building see it in the problem list.",
+    description="Reports a problem as the signed-in cleaner. The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.",
     responses={**FORBIDDEN, **NOT_FOUND, **INVALID, **UNAVAILABLE},
 )
 async def report_problem(
@@ -101,7 +101,7 @@ async def attach_problem_photo(
     response_model=schemas.PublicProblemAccepted,
     status_code=status.HTTP_202_ACCEPTED,
     summary="Report a problem through an area's QR label",
-    description="Public, anonymous: anyone who scans an area's printed QR label may report a problem. The signed label value identifies the area; no name or contact is asked for. Turnstile is checked, each address may send 5 a minute and 30 an hour, and one area takes at most 10 public reports an hour (429). A label that is not genuine, or for an area no longer in use, always answers the same 422.",
+    description="Public, anonymous: anyone who scans an area's printed QR label may report a problem. The signed label value identifies the area; no name or contact is asked for. Turnstile is checked, each address may send 5 a minute and 30 an hour, one address may send 2 an hour to one area, and one area takes at most 10 public reports an hour (429). A label that is not genuine, or for an area no longer in use, always answers the same 422.",
     responses={
         **BAD_REQUEST,
         **INVALID,
@@ -118,7 +118,7 @@ async def report_public_problem(
     payload: schemas.PublicProblemCreate,
 ) -> Any:
     await require_turnstile(request, payload.turnstileToken)
-    await problems.report_public(session, payload)
+    await problems.report_public(session, payload, visitor_ip(request))
     return schemas.PublicProblemAccepted(received=True)
 
 
