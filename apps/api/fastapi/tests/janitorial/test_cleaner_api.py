@@ -1,7 +1,7 @@
 """Cleaner endpoints: own shifts, signed-QR area visits, tenant and own-record isolation."""
 
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 from src.janitorial.work import qr
+from src.janitorial.work import service as work_service
 from src.main import app
 
 from .test_portal_api import BASE, MANAGER, Accounts
@@ -17,8 +18,27 @@ TODAY = datetime.now(ZoneInfo("America/Grenada")).date()
 WORK = ("janitorial.work",)
 
 
+def _at(day: date, clock: time) -> datetime:
+    return datetime.combine(day, clock, tzinfo=ZoneInfo("America/Grenada"))
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch: pytest.MonkeyPatch) -> Callable[[datetime], None]:
+    """Fix the server's Grenada clock; defaults to 10:00 today."""
+
+    def set_now(moment: datetime) -> None:
+        monkeypatch.setattr(work_service, "_now", lambda: moment)
+
+    set_now(_at(TODAY, time(10, 0)))
+    return set_now
+
+
 async def _roster(
-    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    starts: str = "06:00",
+    ends: str = "14:00",
+    work_date: date = TODAY,
 ) -> dict[str, UUID]:
     """Two contractor cleaners in different zones, one shift each today."""
     maria = accounts.add("maria@cleanco.example.com", "Maria", "Joseph")
@@ -31,8 +51,8 @@ async def _roster(
                 json={
                     "siteId": 1,
                     "name": "Day",
-                    "startsAt": "06:00",
-                    "endsAt": "14:00",
+                    "startsAt": starts,
+                    "endsAt": ends,
                 },
             )
         ).json()
@@ -55,7 +75,7 @@ async def _roster(
             await client.post(
                 f"{BASE}/shift-assignments",
                 json={
-                    "workDate": TODAY.isoformat(),
+                    "workDate": work_date.isoformat(),
                     "shiftPatternId": night["id"],
                     "staffId": staff.json()["id"],
                     "zoneId": zone.json()["id"],
@@ -215,13 +235,16 @@ async def test_a_tampered_or_unsigned_code_is_refused(
 ) -> None:
     ids = await _roster(api, accounts)
     good = await _area_code(api, 10)
-    code, _, signature = good.partition(".")
-    other_area = _code(11).partition(".")[0]
+    version, code, signature = good.split(".")
+    other_area = _code(11).split(".")[1]
     bad = [
         code,  # bare printed code, no signature
-        f"{other_area}.{signature}",  # signature moved to another area
-        f"{code}.{'0' * len(signature)}",
-        f"{code}.{signature[:-1]}",
+        f"{code}.{signature}",  # no key id
+        f"{version}.{other_area}.{signature}",  # signature moved to another area
+        f"{version}.{code}.{'0' * len(signature)}",
+        f"{version}.{code}.{signature[:-1]}",
+        f"v2.{code}.{signature}",  # unknown key version
+        f"v0.{code}.{signature}",
         "",
         "not-a-code",
     ]
@@ -293,12 +316,15 @@ async def test_qr_codes_are_issued_only_for_areas_in_scope(
     api: Callable[..., httpx.AsyncClient],
 ) -> None:
     async with api("janitorial.view") as client:
+        viewer = await client.get(f"{BASE}/areas/10/qr")
+    async with api("janitorial.shifts.manage") as client:
         no_grant = await client.get(f"{BASE}/areas/10/qr")
         missing = await client.get(f"{BASE}/areas/99999/qr")
     async with api(*WORK) as client:
         cleaner = await client.get(f"{BASE}/areas/10/qr")
     async with api(*MANAGER) as client:
         issued = await client.get(f"{BASE}/areas/10/qr")
+    assert viewer.status_code == 403
     assert no_grant.status_code == 403
     assert missing.status_code in {403, 404}
     assert cleaner.status_code == 403
@@ -311,7 +337,60 @@ def test_qr_signature_binds_the_code_and_is_stable() -> None:
     token = qr.sign_area("GND-A0010")
     assert token == qr.sign_area("GND-A0010")
     assert qr.verify_area(token) == "GND-A0010"
-    assert qr.verify_area(token.lower()) is None or token == token.lower()
-    assert qr.verify_area("GND-A0011." + token.partition(".")[2]) is None
+    assert token.startswith("v1.")
+    assert qr.verify_area("v1.GND-A0011." + token.rpartition(".")[2]) is None
+    assert qr.verify_area("v9." + token.partition(".")[2]) is None
     assert qr.verify_area("GND-A0010") is None
     assert qr.verify_area("") is None
+
+
+@pytest.mark.parametrize(
+    ("starts", "ends", "now", "allowed"),
+    [
+        ("06:00", "14:00", time(5, 44), False),  # before start less grace
+        ("06:00", "14:00", time(5, 45), True),
+        ("06:00", "14:00", time(14, 30), True),
+        ("06:00", "14:00", time(14, 31), False),  # after end plus grace
+    ],
+)
+async def test_a_scan_counts_only_while_the_shift_is_on(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    clock: Callable[[datetime], None],
+    starts: str,
+    ends: str,
+    now: time,
+    allowed: bool,
+) -> None:
+    ids = await _roster(api, accounts, starts, ends)
+    token = await _area_code(api, 10)
+    clock(_at(TODAY, now))
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        sent = await client.post(f"{BASE}/me/visits", json={"qrToken": token})
+    assert sent.status_code == (201 if allowed else 403)
+
+
+@pytest.mark.parametrize(
+    ("day_offset", "now", "allowed"),
+    [
+        (0, time(23, 0), True),  # evening, same day as the shift starts
+        (1, time(2, 0), True),  # after midnight, belongs to yesterday's shift
+        (1, time(6, 30), True),  # end plus grace
+        (1, time(6, 31), False),
+        (0, time(21, 44), False),
+    ],
+)
+async def test_a_shift_crossing_midnight_works_from_its_start_and_end(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    clock: Callable[[datetime], None],
+    day_offset: int,
+    now: time,
+    allowed: bool,
+) -> None:
+    ids = await _roster(api, accounts, "22:00", "06:00")
+    token = await _area_code(api, 10)
+    clock(_at(TODAY + timedelta(days=day_offset), now))
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        sent = await client.post(f"{BASE}/me/visits", json={"qrToken": token})
+    assert sent.status_code == (201 if allowed else 403)

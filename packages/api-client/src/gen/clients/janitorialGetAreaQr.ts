@@ -11,7 +11,7 @@ import type {
 } from "../models/JanitorialGetAreaQr.js";
 
 /**
- * @description Returns the signed value and path to print on an area's QR label. Needs janitorial.view and the area's building in scope.
+ * @description Returns the signed value and path to print on an area's QR label. Needs janitorial.shifts.manage and the area's building in scope.
  * @summary Get the signed QR label for an area
  * {@link /api/v1/janitorial/areas/:area_id/qr}
  */

@@ -41,7 +41,7 @@ async def list_my_shifts(
     response_model=schemas.CleanerVisit,
     status_code=status.HTTP_201_CREATED,
     summary="Start an area visit",
-    description="Records that the signed-in cleaner is at the area whose signed QR label was scanned. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on the cleaner's shift (403), or an open visit exists there (409).",
+    description="Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409).",
     responses={**FORBIDDEN, **CONFLICT, **INVALID, **UNAVAILABLE},
 )
 async def start_visit(
@@ -78,7 +78,7 @@ async def complete_visit(
     "/areas/{area_id}/qr",
     response_model=schemas.AreaQr,
     summary="Get the signed QR label for an area",
-    description="Returns the signed value and path to print on an area's QR label. Needs janitorial.view and the area's building in scope.",
+    description="Returns the signed value and path to print on an area's QR label. Needs janitorial.shifts.manage and the area's building in scope.",
     responses={**FORBIDDEN, **NOT_FOUND, **UNAVAILABLE},
 )
 async def get_area_qr(

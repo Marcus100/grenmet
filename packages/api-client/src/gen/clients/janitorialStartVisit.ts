@@ -11,7 +11,7 @@ import type {
 } from "../models/JanitorialStartVisit.js";
 
 /**
- * @description Records that the signed-in cleaner is at the area whose signed QR label was scanned. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on the cleaner's shift (403), or an open visit exists there (409).
+ * @description Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409).
  * @summary Start an area visit
  * {@link /api/v1/janitorial/me/visits}
  */

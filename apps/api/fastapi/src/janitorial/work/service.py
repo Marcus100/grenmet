@@ -2,8 +2,8 @@
 
 Everything here is scoped to the signed-in user's own active staff record,
 read from the session, never from the URL or the body. A visit may only start
-at an area in a zone the cleaner is scheduled on today (or on yesterday's
-shift, which runs past midnight), so a label from another contractor's zone or
+at an area in a zone the cleaner is scheduled on while the shift is on (15 minutes
+grace before, 30 after, Grenada time; overnight shifts run past midnight), so a label from another contractor's zone or
 another site is refused. Times are written by the database clock.
 """
 
@@ -38,13 +38,34 @@ logger = logging.getLogger(__name__)
 
 SITE_ZONE = ZoneInfo("America/Grenada")
 MAX_RANGE_DAYS = 31
+GRACE_BEFORE = timedelta(minutes=15)
+GRACE_AFTER = timedelta(minutes=30)
 NOT_STAFF = "You are not on the active cleaning staff list"
 NOT_ON_SHIFT = "This area is not on one of your shifts"
 BAD_CODE = "This QR code is not valid"
 
 
+def _now() -> datetime:
+    return datetime.now(SITE_ZONE)
+
+
 def _today() -> date:
-    return datetime.now(SITE_ZONE).date()
+    return _now().date()
+
+
+def _shift_is_on(
+    assignment: ShiftAssignment, pattern: ShiftPattern, now: datetime
+) -> bool:
+    """Grenada time: from the start less a grace to the end plus a grace.
+
+    A shift that ends at or before its start crosses midnight and ends the
+    next day, so its window follows from the two datetimes.
+    """
+    start = datetime.combine(assignment.work_date, pattern.starts_at, tzinfo=SITE_ZONE)
+    end = datetime.combine(assignment.work_date, pattern.ends_at, tzinfo=SITE_ZONE)
+    if pattern.ends_at <= pattern.starts_at:
+        end += timedelta(days=1)
+    return start - GRACE_BEFORE <= now <= end + GRACE_AFTER
 
 
 def _clock(value: time) -> str:
@@ -151,20 +172,26 @@ async def start_visit(
     )
     if area is None:
         raise AppValidationError(BAD_CODE)
-    today = _today()
-    assignment = await session.scalar(
-        select(ShiftAssignment)
-        .join(Zone, Zone.id == ShiftAssignment.zone_id)
-        .join(ZoneArea, ZoneArea.zone_id == Zone.id)
-        .where(
-            ShiftAssignment.staff_id == staff.id,
-            ShiftAssignment.status == "scheduled",
-            ShiftAssignment.work_date.in_([today, today - timedelta(days=1)]),
-            Zone.active.is_(True),
-            ZoneArea.area_id == area.id,
+    now = _now()
+    today = now.date()
+    candidates = (
+        await session.execute(
+            select(ShiftAssignment, ShiftPattern)
+            .join(ShiftPattern, ShiftPattern.id == ShiftAssignment.shift_pattern_id)
+            .join(Zone, Zone.id == ShiftAssignment.zone_id)
+            .join(ZoneArea, ZoneArea.zone_id == Zone.id)
+            .where(
+                ShiftAssignment.staff_id == staff.id,
+                ShiftAssignment.status == "scheduled",
+                ShiftAssignment.work_date.in_([today, today - timedelta(days=1)]),
+                Zone.active.is_(True),
+                ZoneArea.area_id == area.id,
+            )
+            .order_by(ShiftAssignment.work_date.desc())
         )
-        .order_by(ShiftAssignment.work_date.desc())
-        .limit(1)
+    ).all()
+    assignment = next(
+        (a for a, pattern in candidates if _shift_is_on(a, pattern, now)), None
     )
     if assignment is None:
         logger.warning(
@@ -244,7 +271,7 @@ async def my_visits(session: AsyncSession, user: User) -> list[schemas.CleanerVi
 
 async def area_qr(session: AsyncSession, user: User, area_id: int) -> schemas.AreaQr:
     """Supervisor: the signed label value for an area in their scope."""
-    access.require_view(user)
+    access.require_shifts(user)
     area = await session.get(Area, area_id)
     if area is None:
         raise NotFoundError("Area not found")
