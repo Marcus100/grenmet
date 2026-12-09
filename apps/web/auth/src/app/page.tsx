@@ -84,6 +84,8 @@ function signedOutNotice(
   return null;
 }
 
+const BARRELS_ACCOUNT_LABEL = "Barrels account";
+
 /**
  * "Sign in or create an account", for the app when one is named. An app the
  * sign-in page has no name for (Bookings) is named from the app registry, and
@@ -96,9 +98,11 @@ async function codeFirstHeading(
   const label =
     directoryLabel ??
     (handoffApp ? await fetchAppLabel(handoffApp, APP_LABEL_TIMEOUT_MS) : null);
-  return label
-    ? `Sign in or create an account for ${label}`
-    : "Sign in or create an account";
+  if (!label) return "Sign in or create an account";
+  // The account itself is not an app you make an account "for" (#2797).
+  if (label.trim().toLowerCase() === BARRELS_ACCOUNT_LABEL.toLowerCase())
+    return "Sign in or create a Barrels account";
+  return `Sign in or create an account for ${label}`;
 }
 
 /**
@@ -157,18 +161,17 @@ export default async function Home({ searchParams }: PageProps) {
     readQueryParam(params.notice)
   );
   // Code first: the emailed code is the default and a password is asked for.
-  // A reauthentication step keeps the password form, as it always has.
+  // A reauthentication step keeps the password form, as it always has, but offers
+  // the emailed code too (#3080): an account with no password can only use that.
+  const reauthenticating = readQueryParam(params.reauth) === "1";
+  const method = readQueryParam(params.method);
   const passwordMode =
-    readQueryParam(params.method) === "password" ||
-    readQueryParam(params.reauth) === "1";
+    method === "password" || (reauthenticating && method !== "code");
   const heading = appLabel
     ? `Sign in to ${appLabel}`
     : "Sign in to your account";
 
   if (passwordMode) {
-    // A reauthentication step (MFA) must be met with the password. The code
-    // route cannot satisfy it, and a code sign-in would be bounced back here.
-    const reauthenticating = readQueryParam(params.reauth) === "1";
     return (
       <AuthShell>
         <AuthHeading title={heading}>
@@ -185,8 +188,15 @@ export default async function Home({ searchParams }: PageProps) {
         <SignInForm
           appName={requestedApp}
           codeHref={
+            // On a reauthentication step the link keeps `reauth`, or the existing
+            // session would send the person straight back to /continue.
             reauthenticating
-              ? null
+              ? signInPath("/", {
+                  app: requestedApp,
+                  method: "code",
+                  reauth: true,
+                  returnTo,
+                })
               : signInPath("/", { app: requestedApp, returnTo })
           }
           returnTo={returnTo}
@@ -220,6 +230,7 @@ export default async function Home({ searchParams }: PageProps) {
         passwordHref={signInPath("/", {
           app: requestedApp,
           method: "password",
+          reauth: reauthenticating,
           returnTo,
         })}
       />

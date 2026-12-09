@@ -151,7 +151,7 @@ async def test_source_editions_corrections_failures_and_history(
 async def test_worker_coalesces_widened_running_pull_and_reports_partial(
     archive_sessions, weather_engine, tmp_path, monkeypatch
 ):
-    from src.worker import nhc
+    from src.wxwatch import nhc_worker as nhc
 
     monkeypatch.setattr(database, "create_session", archive_sessions)
     monkeypatch.setattr(
@@ -197,7 +197,7 @@ async def test_worker_coalesces_widened_running_pull_and_reports_partial(
 async def test_worker_recovers_expired_lease(
     archive_sessions, weather_engine, tmp_path, monkeypatch
 ):
-    from src.worker import nhc
+    from src.wxwatch import nhc_worker as nhc
 
     monkeypatch.setattr(database, "create_session", archive_sessions)
     monkeypatch.setattr(
@@ -240,7 +240,7 @@ async def test_native_grid_sampling_prefill_retains_location_period_and_units(
 ):
     import xarray as xr
 
-    from src.worker import nhc
+    from src.wxwatch import nhc_worker as nhc
     from src.wxwatch.nhc_schemas import ProductGuidance
 
     manifest = fixture_manifest(tmp_path)

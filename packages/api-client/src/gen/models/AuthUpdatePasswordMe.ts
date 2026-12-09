@@ -18,6 +18,18 @@ export type AuthUpdatePasswordMeStatus200 = Message;
 export type AuthUpdatePasswordMeStatus400 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthUpdatePasswordMeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthUpdatePasswordMeStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -37,6 +49,8 @@ export type AuthUpdatePasswordMeOptions = {
 export type AuthUpdatePasswordMeResponses = {
   "200": AuthUpdatePasswordMeStatus200;
   "400": AuthUpdatePasswordMeStatus400;
+  "401": AuthUpdatePasswordMeStatus401;
+  "403": AuthUpdatePasswordMeStatus403;
   "422": AuthUpdatePasswordMeStatus422;
   "429": AuthUpdatePasswordMeStatus429;
 };

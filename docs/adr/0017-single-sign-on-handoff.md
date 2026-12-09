@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 2026-11-15 by the owner (built and in use). Earlier status, kept for history: Built, awaiting owner acceptance. The owner accepts after a staging check: signing out of one app leaves the others signed in; "Sign out of all apps" ends every session; the handoff code is single-use and expires in 60 s. (proposed 2026-10-06; steps 1–4 per the exec plan, `src/auth/app_router.py` `/handoff` routes). Amends ADR-0016 decision 1 ("There is no cross-app
+Accepted — 2026-11-15 by the owner (built and in use). Earlier status, kept for history: Built, awaiting owner acceptance. The owner accepts after a staging check: signing out of one app leaves the others signed in; "Sign out of all apps" ends every session; the handoff code is single-use and expires in 60 s. (proposed 2026-10-06; steps 1–4 per the exec plan, `src/auth/app_router.py` `/handoff` routes). Amended 9 Dec 2026 (#3081, joining). Amends ADR-0016 decision 1 ("There is no cross-app
 single sign-on"). Implementation plan: `docs/exec-plans/app-sso-handoff.md`.
 
 ## Context
@@ -40,19 +40,10 @@ Today staff apps (gaa-admin, cms) still share one legacy cookie on
 6. **Eligibility is unchanged:** the handoff checks `app.<key>.access` exactly
    as a direct sign-in does, so a resident's account never reaches staff tools.
    Staff apps require an admin to grant access.
-7. **Joining is explicit, once.** The first handoff to a self-sign-up app (Events)
-   shows a one-click "Join <app>?" screen on auth; accepting grants the app's
-   default role. Later visits are silent. Amended 26 Nov 2026 (owner: "email,
-   code, straight in"): completing an emailed-code sign-in that an app sent the
-   person to is that choice, so auth then joins a self-service app without the
-   screen. A `/continue` request alone never joins (its `state` is checked only
-   by the app, so anyone can write that link); staff apps keep the screen.
-   The join is bound to a 120-second, session-bound cookie that only the
-   emailed-code sign-in sets (`apps/web/auth/src/lib/join-intent.ts`). Residual
-   risk, accepted: a crafted link can lead a signed-out person who completes
-   their own code sign-in to be joined to the self-service app named on the
-   screen (default role only; the app's callback still rejects the foreign
-   `state`).
+7. **Joining is explicit, once.** Superseded by the 9 December 2026 amendment
+   below (#3081); the one-click "Join <app>?" screen, the 26 Nov 2026 "straight
+   in" amendment and the join-intent cookie no longer apply to self-service
+   apps. Staff apps still ask for access on a screen.
 8. **Public accounts and staff requests (step 4).** Anyone can sign up and sign
    in at auth.barrels.gd; staff approval moves from sign-in to staff routes and
    staff-app handoffs. Accounts ask for staff access from their account page,
@@ -112,3 +103,17 @@ Owner-approved, to make registration and onboarding as simple as possible:
   administrator approves in staff setup.
 - **CMS stays granted, not joined:** a superuser gives Writer or Publisher.
 
+## Amendment — 9 December 2026 (#3081)
+
+Owner: "email, code, straight in". Replaces decision 7 for self-service apps.
+
+- The 120-second join-intent cookie and `apps/web/auth/src/lib/join-intent.ts`
+  are gone, and so is the "Join <app>?" screen for self-service apps.
+- The handoff start issues the code and marks it. The role is granted when the
+  app redeems the code, after the `state`, source-session and self-grant checks,
+  so only the app that started the sign-in can cause the grant (default role
+  only, audited `role_auto_grant`). A `/continue` link someone else wrote joins
+  nobody. The exception is `account`, which has no join prompt and is granted
+  at handoff start.
+- Staff apps keep the screen (409 "Request access"), and an explicit
+  `join: true` still grants at once.

@@ -129,8 +129,8 @@ def tenant(session: AsyncSession) -> str | None:
 async def bypass(session: AsyncSession, reason: BypassReason) -> AsyncIterator[None]:
     """Let the block see every tenant's rows, then restore what was there before.
 
-    Logged with its reason on every use; the audit-domain record is written by the
-    caller through ``src.rls_audit.record_bypass`` (once per job, and only after a
+    Logged with its reason on every use; the audit record is written by the caller
+    through ``src.audit.rls_bypass.record_bypass`` (once per job, and only after a
     successful public lookup), not here. A commit inside the block keeps the bypass
     for the next transaction of the block; leaving the block ends it at once.
     """

@@ -145,6 +145,8 @@ def _record_changes(session: Session, _flush_context: UOWTransaction) -> None:
             spec = registry.tracked(type(obj))
             if spec is None:
                 continue
+            if action == "create" and not spec.record_create:
+                continue
             if action == "update":
                 if not session.is_modified(obj, include_collections=False):
                     continue

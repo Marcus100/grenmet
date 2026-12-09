@@ -58,6 +58,16 @@ def test_presigned_download_url_signs_locally() -> None:
     assert "X-Amz-Signature" in url
 
 
+def test_a_download_filename_cannot_inject_a_header() -> None:
+    from urllib.parse import parse_qs, urlparse
+
+    url = _configured().presigned_download_url(
+        "x/y.csv", filename='a"b;c\r\nSet-Cookie: x=1.csv'
+    )
+    disposition = parse_qs(urlparse(url).query)["response-content-disposition"][0]
+    assert disposition == 'attachment; filename="abcSet-Cookie: x=1.csv"'
+
+
 def test_public_url_uses_cdn_base() -> None:
     service = _configured()
     assert service.public_url("avatars/u1.png") == (
@@ -78,3 +88,16 @@ def test_public_url_falls_back_to_endpoint() -> None:
     assert service.public_url("k.txt") == (
         "https://nyc3.digitaloceanspaces.com/test-space/k.txt"
     )
+
+
+def test_the_client_limits_connecting_waiting_and_attempts() -> None:
+    """botocore's defaults (60 s connect and read, more attempts) let a dead or
+    silent storage endpoint hold an inline request past Cloudflare's 100 s limit
+    (#3045). These limit each connect, each wait for data, and the attempts; a
+    steady trickle of data is not cut (read_timeout is per socket read)."""
+    config = _configured().client.meta.config
+    assert config.connect_timeout == 5
+    assert config.read_timeout == 20
+    assert config.retries["mode"] == "standard"
+    # botocore's "max_attempts" counts retries only; the total includes the first try.
+    assert config.retries["total_max_attempts"] == 3

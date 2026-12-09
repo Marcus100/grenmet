@@ -1,6 +1,6 @@
 """Redis response cache for CAP public feeds.
 
-Reuses the existing Redis (worker_settings.REDIS_URL). When REDIS_URL is unset the
+Reuses the existing Redis (redis_config.REDIS_URL). When REDIS_URL is unset the
 helpers are transparent no-ops (so dev/tests behave exactly as before). Replaces
 capcomposer's wagtail-cache.
 """
@@ -14,7 +14,7 @@ from typing import Any
 
 from redis.asyncio import Redis
 
-from src.worker.config import REQUEST_REDIS_TIMEOUT_SECONDS, worker_settings
+from src.redis_config import REQUEST_REDIS_TIMEOUT_SECONDS, redis_config
 
 logger = logging.getLogger(__name__)
 
@@ -23,11 +23,11 @@ _client: Redis | None = None
 
 def _get_client() -> Redis | None:
     global _client
-    if not worker_settings.REDIS_URL:
+    if not redis_config.REDIS_URL:
         return None
     if _client is None:
         _client = Redis.from_url(
-            worker_settings.REDIS_URL,
+            redis_config.REDIS_URL,
             decode_responses=True,
             socket_timeout=REQUEST_REDIS_TIMEOUT_SECONDS,
             socket_connect_timeout=REQUEST_REDIS_TIMEOUT_SECONDS,

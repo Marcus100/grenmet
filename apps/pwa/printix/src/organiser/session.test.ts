@@ -2,7 +2,7 @@
 import {
   configureApiClient,
   getApiClientConfig,
-  printixListMyOrganiserOrganisations,
+  ticketingListMyOrganiserOrganisations,
 } from "@barrelsgd/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -19,7 +19,7 @@ import {
   routeFetch,
 } from "@/test/organiser-fetch";
 
-const ORGS = "GET /api/v1/printix/me/organisations";
+const ORGS = "GET /api/v1/ticketing/me/organisations";
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
 const LOGOUT = "POST /api/v1/auth/sessions/logout";
 const OLD_SESSION = `old-${"x".repeat(40)}`;
@@ -44,7 +44,7 @@ function authorisationOf(request: Request): string | null {
 }
 
 function listOrganisations() {
-  return printixListMyOrganiserOrganisations().then(
+  return ticketingListMyOrganiserOrganisations().then(
     (response) => response.data
   );
 }

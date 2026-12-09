@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-07 (Cloudflare review: firewall done, DNSSEC pending)
 
 Initially checked 2 October 2026; HTTPS rechecked 5 October 2026. Cloudflare hosts DNS for `barrels.gd` and
 `eugine.me`. This document records live settings, not a request to redeploy the
@@ -10,10 +10,10 @@ DigitalOcean applications.
 
 ## Completed
 
-- Both zones: Full (strict) SSL, minimum TLS 1.2, Always Use HTTPS enabled.
+- Both zones: Full (strict) SSL, minimum TLS 1.2, Always Use HTTPS enabled (barrels.gd read on 7 Dec 2026; the ACME challenge path is not redirected, see the proxy runbook).
   Production has been behind the Cloudflare proxy since 17 November 2026
-  (`CLOUDFLARE_PROXY_ENABLED=true`); the origin firewall step is still to do. HSTS preload was not enabled.
-- DNSSEC signing enabled on both zones, pending registrar DS publication.
+  (`CLOUDFLARE_PROXY_ENABLED=true`); the origin firewall was applied on 18 Nov 2026 (only Cloudflare's ranges reach 80/443). HSTS preload was not enabled.
+- DNSSEC signing enabled on both zones, pending registrar DS publication (barrels.gd still pending on 7 Dec 2026; #2942).
 - Removed obsolete apex NS records `ns1.onlydomains.com`, `ns2.onlydomains.com`,
   and `ns3.onlydomains.com` from the Cloudflare `barrels.gd` zone after public
   delegation confirmed `asa.ns.cloudflare.com` and `kipp.ns.cloudflare.com`.

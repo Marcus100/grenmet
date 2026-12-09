@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -280,5 +281,284 @@ test("a manual root cannot be relative, a symlink, or overlap the main checkout"
   assert.throws(
     () => run(["--root", "", "--remove", manual], root, () => undefined),
     { message: EMPTY }
+  );
+});
+
+// ---- --merged cleanup (#2402) ----
+import {
+  cleanOne,
+  cleanupAfterMerge,
+  deviceName,
+  judgeMerged,
+  sweepMerged,
+} from "./worktree-clean.mjs";
+
+function mergedFixture(t, { pulls } = {}) {
+  const parent = mkdtempSync(join(tmpdir(), "merged-cleanup-"));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const root = join(parent, "repo");
+  mkdirSync(root);
+  git(root, "init", "--quiet", "--initial-branch=main");
+  git(root, "config", "user.name", "Cleanup Tests");
+  git(root, "config", "user.email", "cleanup@example.com");
+  writeFileSync(join(root, ".gitignore"), "node_modules/\n.env*\nprivate/\n");
+  writeFileSync(join(root, "readme.md"), "base\n");
+  git(root, "add", ".");
+  git(root, "commit", "--quiet", "-m", "base");
+  const path = join(parent, "task");
+  git(root, "worktree", "add", "--quiet", "-b", "task", path);
+  writeFileSync(join(path, "work.md"), "work\n");
+  git(path, "add", "work.md");
+  git(path, "commit", "--quiet", "-m", "work");
+  const head = git(path, "rev-parse", "HEAD");
+  // Merge into main and origin/dev as GitHub would.
+  git(root, "merge", "--quiet", "--no-ff", "-m", "merge", "task");
+  git(root, "update-ref", "refs/remotes/origin/dev", "HEAD");
+  const list = pulls ?? [{ number: 1, state: "MERGED", headRefOid: head }];
+  const gh = () => ({ status: 0, stdout: JSON.stringify(list) });
+  const entry = () => worktrees(root).find((item) => item.path === path);
+  const options = { gh, directories: () => [], repo: "o/r" };
+  return { root, path, entry, options, head };
+}
+
+test("merged and clean: worktree and branch are removed", (t) => {
+  const f = mergedFixture(t);
+  assert.equal(judgeMerged(f.root, f.entry(), f.options).remove, true);
+  const result = cleanOne(f.root, f.entry(), f.options);
+  assert.equal(result.removed, true);
+  assert.ok(result.line.startsWith("removed "));
+  assert.ok(result.line.endsWith(" and branch task"));
+  assert.ok(!existsSync(f.path));
+  assert.equal(git(f.root, "branch", "--list", "task"), "");
+});
+
+test("preview (apply false) removes nothing", (t) => {
+  const f = mergedFixture(t);
+  const lines = [];
+  sweepMerged(f.root, (l) => lines.push(l), {
+    ...f.options,
+    apply: false,
+    minAgeMs: 0,
+    roots: [join(f.path, "..")],
+  });
+  assert.ok(existsSync(f.path));
+  assert.ok(lines.some((l) => l.startsWith("would remove")));
+});
+
+test("unmerged branch is kept", (t) => {
+  const f = mergedFixture(t);
+  writeFileSync(join(f.path, "more.md"), "x\n");
+  git(f.path, "add", "more.md");
+  git(f.path, "commit", "--quiet", "-m", "more");
+  const verdict = judgeMerged(f.root, f.entry(), f.options);
+  assert.equal(verdict.remove, false);
+  assert.ok(String(verdict.reason).includes("not in origin/dev"));
+});
+
+test("dirty worktree is kept", (t) => {
+  const f = mergedFixture(t);
+  writeFileSync(join(f.path, "scratch.txt"), "x\n");
+  const verdict = judgeMerged(f.root, f.entry(), f.options);
+  assert.equal(verdict.remove, false);
+  assert.ok(existsSync(f.path));
+});
+
+test(".env present is kept", (t) => {
+  const f = mergedFixture(t);
+  writeFileSync(join(f.path, ".env.local"), "TOKEN=x\n");
+  const verdict = judgeMerged(f.root, f.entry(), f.options);
+  assert.equal(verdict.remove, false);
+  assert.ok(String(verdict.reason).includes("credential-looking"));
+});
+
+test("main checkout is never removed", (t) => {
+  const f = mergedFixture(t);
+  const main = worktrees(f.root).find((item) => item.path === f.root);
+  const verdict = judgeMerged(f.root, main, f.options);
+  assert.equal(verdict.remove, false);
+  assert.ok(String(verdict.reason).includes("main checkout"));
+});
+
+test("open pull request, unmerged PR tip or GitHub failure keeps it", (t) => {
+  const open = mergedFixture(t, {
+    pulls: [{ number: 2, state: "OPEN", headRefOid: "x" }],
+  });
+  assert.ok(
+    String(judgeMerged(open.root, open.entry(), open.options).reason).includes(
+      "open pull request"
+    )
+  );
+  const none = mergedFixture(t, { pulls: [] });
+  assert.ok(
+    String(judgeMerged(none.root, none.entry(), none.options).reason).includes(
+      "no merged pull request"
+    )
+  );
+  const down = mergedFixture(t);
+  const reason = judgeMerged(down.root, down.entry(), {
+    ...down.options,
+    gh: () => ({ status: 1, stdout: "" }),
+  }).reason;
+  assert.ok(String(reason).includes("could not read pull requests"));
+});
+
+test("a stash on the branch or a process in the worktree keeps it", (t) => {
+  const f = mergedFixture(t);
+  assert.ok(
+    String(
+      judgeMerged(f.root, f.entry(), {
+        ...f.options,
+        directories: () => [join(f.path, "sub")],
+      }).reason
+    ).includes("running process")
+  );
+  writeFileSync(join(f.path, "work.md"), "changed\n");
+  git(f.path, "stash", "push", "--quiet");
+  assert.ok(
+    String(judgeMerged(f.root, f.entry(), f.options).reason).includes("stash")
+  );
+});
+
+test("cleanupAfterMerge finds the PR branch and never throws", (t) => {
+  const f = mergedFixture(t);
+  const gh = (args) =>
+    args[1] === "view"
+      ? { status: 0, stdout: JSON.stringify({ headRefName: "task" }) }
+      : f.options.gh(args);
+  const line = cleanupAfterMerge(1, { ...f.options, gh, checkout: f.root });
+  assert.ok(line.startsWith("worktree cleanup: removed "));
+  assert.ok(line.endsWith(" and branch task"));
+  const failed = cleanupAfterMerge(1, {
+    ...f.options,
+    gh,
+    checkout: "/nonexistent-dir",
+  });
+  assert.ok(failed.startsWith("worktree cleanup: kept, "));
+});
+
+test("a stash made with push -m (On <branch>:) keeps the worktree", (t) => {
+  const f = mergedFixture(t);
+  writeFileSync(join(f.path, "work.md"), "changed\n");
+  git(f.path, "stash", "push", "--quiet", "-m", "x");
+  assert.ok(judgeMerged(f.root, f.entry(), f.options).reason.includes("stash"));
+});
+
+test("an unreadable process directory keeps the worktree", (t) => {
+  const f = mergedFixture(t);
+  const verdict = judgeMerged(f.root, f.entry(), {
+    ...f.options,
+    directories: () => {
+      throw new Error("denied");
+    },
+  });
+  assert.equal(verdict.remove, false);
+  assert.equal(verdict.reason, "process not inspectable");
+});
+
+test("sweep keeps recently active and locked worktrees and skips other roots", (t) => {
+  const f = mergedFixture(t);
+  const parent = join(f.path, "..");
+  const lines = [];
+  sweepMerged(f.root, (l) => lines.push(l), {
+    ...f.options,
+    apply: false,
+    roots: [parent],
+  });
+  assert.ok(lines.some((l) => l.includes("recently active")));
+  const outside = [];
+  sweepMerged(f.root, (l) => outside.push(l), {
+    ...f.options,
+    apply: false,
+    roots: [join(parent, "elsewhere")],
+  });
+  assert.ok(!outside.some((l) => l.includes(f.path)));
+  const old = [];
+  sweepMerged(f.root, (l) => old.push(l), {
+    ...f.options,
+    apply: false,
+    minAgeMs: 0,
+    roots: [parent],
+  });
+  assert.ok(old.some((l) => l.startsWith("would remove")));
+  git(f.root, "worktree", "lock", f.path);
+  const locked = [];
+  sweepMerged(f.root, (l) => locked.push(l), {
+    ...f.options,
+    apply: false,
+    minAgeMs: 0,
+    roots: [parent],
+  });
+  assert.ok(locked.some((l) => l.includes("worktree is locked")));
+});
+
+const CANNOT_VERIFY = /Cannot verify/u;
+// ---- uninspectable processes (#2402) ----
+function fakeProc(t, { theirs, cgroup = "0::/system.slice/docker-x.scope" }) {
+  const parent = mkdtempSync(join(tmpdir(), "fake-proc-"));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const target = join(parent, "worktree");
+  mkdirSync(target);
+  const dev = deviceName(statSync(target, { bigint: true }).dev);
+  const proc = join(parent, "proc");
+  mkdirSync(join(proc, "self"), { recursive: true });
+  mkdirSync(join(proc, "4242"));
+  writeFileSync(
+    join(proc, "self/mountinfo"),
+    `10 1 ${dev} / / rw - ext4 /dev/x rw\n`
+  );
+  writeFileSync(join(proc, "4242/mountinfo"), theirs(dev));
+  writeFileSync(join(proc, "4242/cgroup"), `${cgroup}\n`);
+  const denied = () => {
+    throw Object.assign(new Error("denied"), { code: "EACCES" });
+  };
+  return { proc, target, denied };
+}
+
+test("an unreadable process in the same mount namespace keeps the worktree", (t) => {
+  const f = fakeProc(t, {
+    theirs: (dev) => `10 1 ${dev} / / rw - ext4 /dev/x rw\n`,
+  });
+  assert.throws(
+    () => processDirectories(f.proc, { target: f.target, read: f.denied }),
+    CANNOT_VERIFY
+  );
+});
+
+test("an unreadable process in another namespace is excused unless it can see the worktree", (t) => {
+  const apart = fakeProc(t, {
+    theirs: (dev) =>
+      `500 1 0:99 / / rw - overlay o rw\n501 500 ${dev} /elsewhere /app rw - ext4 /dev/x rw\n`,
+  });
+  assert.deepEqual(
+    processDirectories(apart.proc, {
+      target: apart.target,
+      read: apart.denied,
+    }),
+    []
+  );
+  const sees = fakeProc(t, {
+    theirs: (dev) =>
+      `500 1 0:99 / / rw - overlay o rw\n501 500 ${dev} / /host rw - ext4 /dev/x rw\n`,
+  });
+  assert.throws(
+    () =>
+      processDirectories(sees.proc, { target: sees.target, read: sees.denied }),
+    CANNOT_VERIFY
+  );
+  // Without a target nothing can be proven.
+  assert.throws(
+    () => processDirectories(apart.proc, { read: apart.denied }),
+    CANNOT_VERIFY
+  );
+});
+
+test("the systemd user manager is excused by its cgroup", (t) => {
+  const f = fakeProc(t, {
+    theirs: (dev) => `10 1 ${dev} / / rw - ext4 /dev/x rw\n`,
+    cgroup: "0::/user.slice/user-1000.slice/user@1000.service/init.scope",
+  });
+  assert.deepEqual(
+    processDirectories(f.proc, { target: f.target, read: f.denied }),
+    []
   );
 });

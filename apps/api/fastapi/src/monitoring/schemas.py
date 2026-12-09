@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Literal
 
 from pydantic import ConfigDict, Field
 
@@ -86,6 +85,13 @@ class ProbeReport(BaseModel):
     failing_checks: list[str]
 
 
+class ClientErrorApp(str, Enum):
+    """Phone apps that report client errors: the old and the new scanner name (#2851)."""
+
+    PRINTIX = "printix"
+    EVENTS_SCANNER = "events-scanner"
+
+
 class ClientErrorReport(BaseModel):
     """One error a phone app caught, sent once per coalesced group (ADR-0037).
 
@@ -95,7 +101,7 @@ class ClientErrorReport(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    app: Literal["printix"]
+    app: ClientErrorApp
     area: str = Field(pattern=CLIENT_ERROR_AREA, max_length=40)
     error_class: str = Field(pattern=CLIENT_ERROR_CLASS, max_length=64)
     digest: str | None = Field(default=None, pattern=CLIENT_ERROR_DIGEST)

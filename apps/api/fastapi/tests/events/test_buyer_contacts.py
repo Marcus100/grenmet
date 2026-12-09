@@ -358,6 +358,7 @@ async def test_the_backfill_job_logs_counts_and_no_personal_data(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from src import database
+    from src.events import jobs as event_jobs
     from src.worker import main as worker_main
 
     shop = await _shop(db_async, events_db, linked=True)
@@ -374,7 +375,7 @@ async def test_the_backfill_job_logs_counts_and_no_personal_data(
         def emit(self, record: logging.LogRecord) -> None:
             captured.append(record)
 
-    target = logging.getLogger(worker_main.__name__)
+    target = logging.getLogger(event_jobs.__name__)
     handler = _Collect(level=logging.DEBUG)
     was_disabled, old_level = target.disabled, target.level
     target.disabled = False

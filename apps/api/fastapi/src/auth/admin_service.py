@@ -714,7 +714,7 @@ async def list_organisation_options(
 ) -> tuple[list[AdminOrganisationOption], int]:
     """Organisation id and name for the grant picker, filtered and paged in SQL.
     Only organisations that have an HR employer row can take an assignment."""
-    from src.hr.models import Organisation as HrOrganisation
+    from src.staff.models import Organisation as HrOrganisation
 
     statement = select(PlatformOrganisation.id, PlatformOrganisation.name).where(
         PlatformOrganisation.id.in_(select(HrOrganisation.id))

@@ -15,6 +15,7 @@ import type {
   HrDeleteMySignatureStatus204,
   HrDeleteMySignatureStatus400,
   HrDeleteMySignatureStatus401,
+  HrDeleteMySignatureStatus403,
   HrDeleteMySignatureStatus422,
 } from "../models/HrDeleteMySignature.js";
 
@@ -32,6 +33,7 @@ export function hrDeleteMySignatureMutationOptions<TContext = unknown>(
     ResponseErrorConfig<
       | HrDeleteMySignatureStatus400
       | HrDeleteMySignatureStatus401
+      | HrDeleteMySignatureStatus403
       | HrDeleteMySignatureStatus422
     >,
     undefined,
@@ -56,6 +58,7 @@ export function useHrDeleteMySignature<TContext>(
       ResponseErrorConfig<
         | HrDeleteMySignatureStatus400
         | HrDeleteMySignatureStatus401
+        | HrDeleteMySignatureStatus403
         | HrDeleteMySignatureStatus422
       >,
       undefined,
@@ -78,6 +81,7 @@ export function useHrDeleteMySignature<TContext>(
     ResponseErrorConfig<
       | HrDeleteMySignatureStatus400
       | HrDeleteMySignatureStatus401
+      | HrDeleteMySignatureStatus403
       | HrDeleteMySignatureStatus422
     >,
     undefined,
@@ -89,6 +93,7 @@ export function useHrDeleteMySignature<TContext>(
     ResponseErrorConfig<
       | HrDeleteMySignatureStatus400
       | HrDeleteMySignatureStatus401
+      | HrDeleteMySignatureStatus403
       | HrDeleteMySignatureStatus422
     >,
     undefined,
@@ -105,6 +110,7 @@ export function useHrDeleteMySignature<TContext>(
     ResponseErrorConfig<
       | HrDeleteMySignatureStatus400
       | HrDeleteMySignatureStatus401
+      | HrDeleteMySignatureStatus403
       | HrDeleteMySignatureStatus422
     >,
     undefined,

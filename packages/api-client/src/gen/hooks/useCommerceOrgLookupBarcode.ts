@@ -15,6 +15,7 @@ import { commerceOrgLookupBarcode } from "../clients/commerceOrgLookupBarcode.js
 import type {
   CommerceOrgLookupBarcodeOptions,
   CommerceOrgLookupBarcodeStatus200,
+  CommerceOrgLookupBarcodeStatus400,
   CommerceOrgLookupBarcodeStatus401,
   CommerceOrgLookupBarcodeStatus403,
   CommerceOrgLookupBarcodeStatus404,
@@ -40,6 +41,7 @@ export function commerceOrgLookupBarcodeQueryOptions(
   return queryOptions<
     CommerceOrgLookupBarcodeStatus200,
     ResponseErrorConfig<
+      | CommerceOrgLookupBarcodeStatus400
       | CommerceOrgLookupBarcodeStatus401
       | CommerceOrgLookupBarcodeStatus403
       | CommerceOrgLookupBarcodeStatus404
@@ -87,6 +89,7 @@ export function useCommerceOrgLookupBarcode<
       QueryObserverOptions<
         CommerceOrgLookupBarcodeStatus200,
         ResponseErrorConfig<
+          | CommerceOrgLookupBarcodeStatus400
           | CommerceOrgLookupBarcodeStatus401
           | CommerceOrgLookupBarcodeStatus403
           | CommerceOrgLookupBarcodeStatus404
@@ -122,6 +125,7 @@ export function useCommerceOrgLookupBarcode<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | CommerceOrgLookupBarcodeStatus400
       | CommerceOrgLookupBarcodeStatus401
       | CommerceOrgLookupBarcodeStatus403
       | CommerceOrgLookupBarcodeStatus404

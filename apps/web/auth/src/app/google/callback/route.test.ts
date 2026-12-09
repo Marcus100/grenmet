@@ -4,7 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mockCookies = {
   delete: vi.fn(),
-  get: vi.fn((): { value: string } | undefined => ({ value: "binding" })),
+  get: vi.fn((_name?: string): { value: string } | undefined => ({
+    value: "binding",
+  })),
   set: vi.fn(),
 };
 
@@ -18,12 +20,25 @@ vi.mock("@/lib/modern-auth", () => ({
   googleComplete: vi
     .fn()
     .mockResolvedValue({ challenge: "challenge", requires_totp: false }),
+  googleFinish: vi.fn().mockResolvedValue({
+    session_token: "session-token",
+    session_expires_at: "2030-01-01T00:00:00Z",
+  }),
   modernCookieOptions: {},
+}));
+vi.mock("@/lib/session", () => ({ writeSessionCookie: vi.fn() }));
+vi.mock("@/lib/return-to", () => ({
+  getSafeReturnTo: (value: string | undefined) =>
+    value === "/continue?app=docs" ||
+    value === "https://docs.staging.barrels.gd/"
+      ? value
+      : null,
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
-import { googleComplete } from "@/lib/modern-auth";
+import { googleComplete, googleFinish } from "@/lib/modern-auth";
 import { reportError } from "@/lib/report-error";
+import { writeSessionCookie } from "@/lib/session";
 import { GET } from "./route";
 
 // The sentence the API sends. The API test pins it on the API side.
@@ -59,14 +74,96 @@ beforeEach(() => {
 
 afterEach(() => vi.clearAllMocks());
 
-it("redirects Google completion to the public auth host", async () => {
+function cookiesByName(returnTo?: string) {
+  mockCookies.get.mockImplementation((name?: string) => {
+    if (name === "google_binding") return { value: "binding" };
+    if (name === "google_return" && returnTo) return { value: returnTo };
+  });
+}
+
+it("finishes sign-in in the callback when no code is needed, with no page between", async () => {
+  cookiesByName();
   const response = await GET(new NextRequest(CALLBACK));
   expect(response.headers.get("location")).toBe(
-    "https://auth.staging.barrels.gd/google/confirm?mfa=0"
+    "https://auth.staging.barrels.gd/"
   );
-  expect(googleComplete).toHaveBeenCalledOnce();
+  expect(googleFinish).toHaveBeenCalledWith({ challenge: "challenge" });
+  expect(writeSessionCookie).toHaveBeenCalledWith(
+    "session-token",
+    "2030-01-01T00:00:00Z"
+  );
+  expect(mockCookies.delete).toHaveBeenCalledWith("google_return");
   expect(reportError).not.toHaveBeenCalled();
   expectBindingCleared();
+});
+
+it("returns to a safe local return address", async () => {
+  cookiesByName("/continue?app=docs");
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(response.headers.get("location")).toBe(
+    "https://auth.staging.barrels.gd/continue?app=docs"
+  );
+});
+
+it("returns to an allowed app origin", async () => {
+  cookiesByName("https://docs.staging.barrels.gd/");
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(response.headers.get("location")).toBe(
+    "https://docs.staging.barrels.gd/"
+  );
+});
+
+it.each([
+  "https://evil.example/steal",
+  "//evil.example/x",
+  "javascript:alert(1)",
+])("never redirects to an unsafe return address %s", async (bad) => {
+  cookiesByName(bad);
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(response.headers.get("location")).toBe(
+    "https://auth.staging.barrels.gd/"
+  );
+  expect(writeSessionCookie).toHaveBeenCalledOnce();
+});
+
+it("sends a person with an authenticator to the code page and signs nobody in", async () => {
+  cookiesByName();
+  vi.mocked(googleComplete).mockResolvedValueOnce({
+    challenge: "two-step-challenge",
+    requires_totp: true,
+  });
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(response.headers.get("location")).toBe(
+    "https://auth.staging.barrels.gd/google/confirm?mfa=1"
+  );
+  expect(mockCookies.set).toHaveBeenCalledWith(
+    "google_challenge",
+    "two-step-challenge",
+    {}
+  );
+  expect(googleFinish).not.toHaveBeenCalled();
+  expect(writeSessionCookie).not.toHaveBeenCalled();
+});
+
+it("shows the failure page and sets no session when the state or nonce check is refused", async () => {
+  cookiesByName();
+  vi.mocked(googleComplete).mockRejectedValueOnce(
+    apiError(400, "Google identity could not be verified")
+  );
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(redirectTarget(response).pathname).toBe("/google/sign-in-failed");
+  expect(googleFinish).not.toHaveBeenCalled();
+  expect(writeSessionCookie).not.toHaveBeenCalled();
+});
+
+it("sets no session when finishing is refused", async () => {
+  cookiesByName();
+  vi.mocked(googleFinish).mockRejectedValueOnce(
+    apiError(403, "Account unavailable")
+  );
+  const response = await GET(new NextRequest(CALLBACK));
+  expect(redirectTarget(response).pathname).toBe("/google/sign-in-failed");
+  expect(writeSessionCookie).not.toHaveBeenCalled();
 });
 
 it("sends a missing browser cookie to the expired page, unreported", async () => {

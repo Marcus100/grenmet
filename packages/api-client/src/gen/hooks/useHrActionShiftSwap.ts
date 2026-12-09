@@ -15,6 +15,7 @@ import type {
   HrActionShiftSwapOptions,
   HrActionShiftSwapStatus200,
   HrActionShiftSwapStatus400,
+  HrActionShiftSwapStatus401,
   HrActionShiftSwapStatus403,
   HrActionShiftSwapStatus404,
   HrActionShiftSwapStatus409,
@@ -34,6 +35,7 @@ export function hrActionShiftSwapMutationOptions<TContext = unknown>(
     HrActionShiftSwapStatus200,
     ResponseErrorConfig<
       | HrActionShiftSwapStatus400
+      | HrActionShiftSwapStatus401
       | HrActionShiftSwapStatus403
       | HrActionShiftSwapStatus404
       | HrActionShiftSwapStatus409
@@ -65,6 +67,7 @@ export function useHrActionShiftSwap<TContext>(
       HrActionShiftSwapStatus200,
       ResponseErrorConfig<
         | HrActionShiftSwapStatus400
+        | HrActionShiftSwapStatus401
         | HrActionShiftSwapStatus403
         | HrActionShiftSwapStatus404
         | HrActionShiftSwapStatus409
@@ -89,6 +92,7 @@ export function useHrActionShiftSwap<TContext>(
     HrActionShiftSwapStatus200,
     ResponseErrorConfig<
       | HrActionShiftSwapStatus400
+      | HrActionShiftSwapStatus401
       | HrActionShiftSwapStatus403
       | HrActionShiftSwapStatus404
       | HrActionShiftSwapStatus409
@@ -102,6 +106,7 @@ export function useHrActionShiftSwap<TContext>(
     HrActionShiftSwapStatus200,
     ResponseErrorConfig<
       | HrActionShiftSwapStatus400
+      | HrActionShiftSwapStatus401
       | HrActionShiftSwapStatus403
       | HrActionShiftSwapStatus404
       | HrActionShiftSwapStatus409
@@ -120,6 +125,7 @@ export function useHrActionShiftSwap<TContext>(
     HrActionShiftSwapStatus200,
     ResponseErrorConfig<
       | HrActionShiftSwapStatus400
+      | HrActionShiftSwapStatus401
       | HrActionShiftSwapStatus403
       | HrActionShiftSwapStatus404
       | HrActionShiftSwapStatus409

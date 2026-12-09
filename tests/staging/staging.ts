@@ -1,13 +1,24 @@
 import { test as base, expect, type Page } from "@playwright/test";
+import { claimTotp } from "../kit/totp";
 
 /**
  * Shared fixtures for the staging journeys. playwright.config.ts reads the
  * environment once and passes it in as options, so specs never read it and no
  * helper prints a credential. Hosts are always on the staging domain.
  */
+export interface StagingAccount {
+  email: string;
+  password: string;
+  totpSecret?: string;
+}
+
 export interface StagingOptions {
-  /** The signed-in journeys' test account; undefined skips them. */
-  account: { email: string; password: string } | undefined;
+  /**
+   * The signed-in journeys' test account; undefined skips them. `totpSecret` is
+   * the base32 authenticator secret when the account has two-step verification
+   * on (#2899); never printed.
+   */
+  account: StagingAccount | undefined;
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */
   basicAuth: { username: string; password: string } | undefined;
   /**
@@ -34,6 +45,8 @@ export const test = base.extend<StagingOptions>({
 });
 
 export { expect } from "@playwright/test";
+// The authenticator helpers moved to the shared kit (tests/kit/totp.ts, #3065).
+export { freshTotp } from "../kit/totp";
 
 export function host(domain: string, app: string, path = "/"): string {
   return `https://${app}.${domain}${path}`;
@@ -87,11 +100,12 @@ export async function openPasswordSignIn(page: Page): Promise<void> {
 /**
  * Signs in by password from the sign-in page and clicks Sign in. Confirms the
  * Email value stuck before submitting, so a lost keystroke fails here, not as
- * a browser "fill out this field" tooltip.
+ * a browser "fill out this field" tooltip. When the account has two-step
+ * verification on, enters a fresh authenticator code (#2899).
  */
 export async function signInWithPassword(
   page: Page,
-  account: { email: string; password: string }
+  account: StagingAccount
 ): Promise<void> {
   await openPasswordSignIn(page);
   const email = page.getByLabel(EMAIL).first();
@@ -101,4 +115,42 @@ export async function signInWithPassword(
   // Retries, so a late reset of the form is caught before submitting.
   await expect(email).toHaveValue(account.email);
   await page.getByRole("button", { name: SIGN_IN }).click();
+  if (account.totpSecret) {
+    await enterAuthenticatorCode(page, account.totpSecret);
+  }
 }
+
+/**
+ * Waits for the authenticator step after a password, or for the redirect away
+ * from the auth host when the account was not asked for a code. Fails when
+ * neither happens within STEP_TIMEOUT_MS.
+ */
+async function enterAuthenticatorCode(
+  page: Page,
+  secret: string
+): Promise<void> {
+  const field = page.getByLabel(AUTHENTICATOR_CODE);
+  const asked = await Promise.race([
+    field
+      .waitFor({ state: "visible", timeout: STEP_TIMEOUT_MS })
+      .then(() => true),
+    page
+      .waitForURL((url) => !url.hostname.startsWith("auth."), {
+        timeout: STEP_TIMEOUT_MS,
+      })
+      .then(() => false),
+  ]);
+  if (!asked) {
+    return;
+  }
+  // Each wait for an unused step is added to the test's time limit.
+  const code = await claimTotp(secret, {
+    onWait: (ms) => test.info().setTimeout(test.info().timeout + ms),
+  });
+  await field.fill(code);
+  await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
+}
+
+const AUTHENTICATOR_CODE = /^authenticator code$/iu;
+const VERIFY_AND_SIGN_IN = /^verify and sign in$/iu;
+const STEP_TIMEOUT_MS = 15_000;

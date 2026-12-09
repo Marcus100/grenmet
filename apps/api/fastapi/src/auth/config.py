@@ -6,7 +6,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 #: Single sign-on client secret per registered app (src/auth/apps.py, ADR-0017).
-#: An empty secret switches single sign-on off for that app. Printix has none.
+#: An empty secret switches single sign-on off for that app. Ticketing has none.
 SSO_CLIENT_SECRET_FIELDS: dict[str, str] = {
     "events": "EVENTS_SSO_CLIENT_SECRET",
     "gaa-admin": "GAA_ADMIN_SSO_CLIENT_SECRET",
@@ -95,7 +95,9 @@ class AuthConfig(BaseSettings):
     ACCOUNT_SSO_CLIENT_SECRET: SecretStr = SecretStr("")
     # Printix scanner and organiser app (ADR-0061): browser-only, no client secret,
     # so it never takes part in single sign-on. Sign-in is from its own pages.
-    PRINTIX_APP_URL: str = "https://scan.barrels.gd"
+    # Issue #2851: blank TICKETING_APP_URL falls back to the retired PRINTIX_APP_URL.
+    TICKETING_APP_URL: str = ""
+    PRINTIX_APP_URL: str = ""
     # Shop Keeper till app (ADR-0063): browser-only, no client secret, email-code
     # sign-in, 12-hour session cap. Its own pages, never single sign-on.
     SHOPKEEPER_APP_URL: str = "https://shopkeeper.barrels.gd"
@@ -123,7 +125,17 @@ class AuthConfig(BaseSettings):
     # Override ACCESS_TOKEN_EXPIRE_MINUTES for non-interactive/service clients if needed.
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     SESSION_ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    SESSION_EXPIRE_DAYS: int = 30
+    # Session lifetimes (#2915, NIST SP 800-63B-4 AAL2, ASVS 7.3). Counted from the
+    # original sign-in and carried through every refresh, so refreshing never extends
+    # them. ``src/auth/session_policy.py`` is the one place that applies them.
+    # Ordinary sessions (account and self-service apps): absolute days, idle days.
+    SESSION_EXPIRE_DAYS: int = Field(default=30, ge=1, le=90)
+    SESSION_IDLE_DAYS: int = Field(default=14, ge=1, le=90)
+    # Privileged sessions (staff-scope apps, admin, CMS and apps whose members are
+    # privileged): absolute hours, idle minutes. Owner decision, 9 Dec 2026: 12 h and
+    # 30 min for privileged, 30 d and 14 d for ordinary sessions.
+    SESSION_PRIVILEGED_ABSOLUTE_HOURS: int = Field(default=12, ge=1, le=24)
+    SESSION_PRIVILEGED_IDLE_MINUTES: int = Field(default=30, ge=1, le=240)
     # A rotated secret replayed within this many seconds is a retry (two tabs, a lost
     # response) and gets a plain 401. After it, the replay ends the session chain (#2193).
     SESSION_REUSE_GRACE_SECONDS: int = 30
@@ -188,6 +200,12 @@ class AuthConfig(BaseSettings):
         """The plain value of one ``*_SSO_CLIENT_SECRET`` field ("" when unset)."""
         value: SecretStr = getattr(self, field)
         return value.get_secret_value()
+
+    @model_validator(mode="after")
+    def _ticketing_app_url_fallback(self) -> Self:
+        if not self.TICKETING_APP_URL:
+            self.TICKETING_APP_URL = self.PRINTIX_APP_URL or "https://scan.barrels.gd"
+        return self
 
     @model_validator(mode="after")
     def _check_lockout_policy(self) -> Self:

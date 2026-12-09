@@ -1,4 +1,4 @@
-import type { PrintixEventAnalytics } from "@barrelsgd/api-client";
+import type { TicketingEventAnalytics } from "@barrelsgd/api-client";
 import {
   count,
   durationWords,
@@ -7,7 +7,7 @@ import {
 } from "@/organiser/analytics-format";
 
 interface RefusalsPanelProps {
-  readonly analytics: PrintixEventAnalytics;
+  readonly analytics: TicketingEventAnalytics;
 }
 
 /** Refusals by reason, and the admissions made without a connection. */

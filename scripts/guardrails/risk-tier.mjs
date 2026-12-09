@@ -11,71 +11,88 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-// Every API domain package is classed here, high or standard, and a test
-// fails when a new one appears in neither list, so nobody adds a domain
-// that silently skips the high-risk reviews.
+// Every API domain package is classed in apps/api/fastapi/module-tiers.json
+// (sorted, one tier per module), and a test fails when a new package is in
+// neither tier, so nobody adds a domain that silently skips the high-risk
+// reviews. The file is not an owner path, so an agent can add a module at
+// "high" and merge it. This script (an owner path) enforces the rule that
+// the list never loosens: against a base, lowering a tier or adding one below the highest tier fails (--base), so only the
+// owner can merge that. A package missing from the file is high.
 // High: moves money, grants access, holds personal or staff records, sends
 // to outside endpoints, publishes official products or warnings, holds a
 // machine secret, or provides shared crypto and signing helpers (utils).
-export const HIGH_API_DOMAINS = [
-  "models_guidance",
-  "audit",
-  "baseline",
-  "billing",
-  "bookings",
-  "cap",
-  "cases",
-  "commerce",
-  "contact",
-  "contacts",
-  "content_distribution",
-  "environmental",
-  "eregister",
-  "events",
-  "feature_flags",
-  "feedback",
-  "flights",
-  "hr",
-  "incidents",
-  "janitorial",
-  "monitoring",
-  "notifications",
-  "opslog",
-  "organisations",
-  "payments",
-  "printix",
-  "profile_images",
-  "push",
-  "rewards",
-  "storage",
-  "stores",
-  "subscriptions",
-  "utils",
-  "webhooks",
-  "webhooks_out",
-  "worker",
-  "wxproducts",
-  "wxwatch",
-];
 // Standard: read-only reference data with no personal data, secrets,
-// publishing or access grants. Anything else is high. transport moves to high
-// when drivers, rider registration or live location land (its roadmap).
-export const STANDARD_API_DOMAINS = ["almanac", "transport"];
+// publishing or access grants. transport moves to high when drivers, rider
+// registration or live location land (its roadmap).
+export const MODULE_TIERS_PATH = "apps/api/fastapi/module-tiers.json";
+const TIER_RANK = { high: 2, standard: 1 };
+const HIGHEST_TIER = "high";
+
+export function parseModuleTiers(text) {
+  const tiers = JSON.parse(text);
+  if (!tiers || typeof tiers !== "object" || Array.isArray(tiers))
+    throw new Error(`${MODULE_TIERS_PATH} must be a JSON object`);
+  for (const [name, tier] of Object.entries(tiers))
+    if (!Object.hasOwn(TIER_RANK, tier))
+      throw new Error(`${MODULE_TIERS_PATH}: ${name} has unknown tier ${tier}`);
+  return tiers;
+}
+
+const MODULE_TIERS = parseModuleTiers(
+  readFileSync(new URL(`../../${MODULE_TIERS_PATH}`, import.meta.url), "utf8")
+);
+const modulesAt = (wanted) =>
+  Object.entries(MODULE_TIERS)
+    .filter(([, tier]) => tier === wanted)
+    .map(([name]) => name);
+export const HIGH_API_DOMAINS = modulesAt("high");
+export const STANDARD_API_DOMAINS = modulesAt("standard");
+
+/**
+ * What a change to the module tier list does that only the owner may do:
+ * put a module below the tier it has in EVERY reference list (the dev tip,
+ * and the PR's own base when that differs), or add one below the highest
+ * tier. A module missing from a list counts as high there, so a removal
+ * loosens nothing, a tier raised on dev after a release was cut is not a
+ * lowering, and a new module below high is lower than all references.
+ * Takes the head list and one or more reference lists; one message each.
+ */
+export function tierListViolations(head, ...references) {
+  const violations = [];
+  for (const [name, tier] of Object.entries(head)) {
+    const ranks = references.map((list) =>
+      Object.hasOwn(list, name)
+        ? TIER_RANK[list[name]]
+        : TIER_RANK[HIGHEST_TIER]
+    );
+    if (TIER_RANK[tier] >= Math.min(...ranks)) continue;
+    violations.push(
+      references.some((list) => Object.hasOwn(list, name))
+        ? `module ${name} was lowered to ${tier}`
+        : `module ${name} was added at ${tier}, below the highest tier (${HIGHEST_TIER})`
+    );
+  }
+  return violations;
+}
 
 // Security, data, delivery, enforcement and dependency surfaces. Order is
 // irrelevant. Keep in step with the enforcement group in
 // docs/agents/workflow.md (Merging into dev).
 const HIGH = [
   [/^apps\/api\/fastapi\/src\/auth\//u, "API auth"],
-  // API domains that move money, grant access, hold personal data or send
-  // to outside endpoints (docs/security.md, the security-reviewer brief):
-  // payments, billing, subscriptions and commerce move money; organisations
-  // holds membership, grants and API keys; webhooks verify signatures;
-  // webhooks_out and push deliver outside; storage and profile_images take
-  // uploads; the rest hold customer, staff or audit records.
+  // API modules are high unless module-tiers.json lists them standard, so a
+  // package missing from the list defaults to high (docs/security.md, the
+  // security-reviewer brief). Directories starting with "_" are not modules.
   [
-    new RegExp(`^apps/api/fastapi/src/(?:${HIGH_API_DOMAINS.join("|")})/`, "u"),
-    "money, access, personal-data or delivery domain",
+    new RegExp(
+      `^apps/api/fastapi/src/(?!(?:${STANDARD_API_DOMAINS.join("|")})/)[^/_][^/]*/`,
+      "u"
+    ),
+    "money, access, personal-data or delivery domain (or an unlisted module)",
+  ],
+  [
+    new RegExp(`^${MODULE_TIERS_PATH.replaceAll(".", "\\.")}$`, "u"),
+    "module tier list",
   ],
   // App-wide API modules: request pipeline, settings, errors, database,
   // outbox and email, and the security helpers.
@@ -180,7 +197,31 @@ export function printable(text) {
   return hasControlCharacter(text) ? JSON.stringify(text) : text;
 }
 
+/**
+ * CI mode: compares two data files (base and head) and never runs git, so a
+ * job can read the lists as data with the dev tip's trusted script.
+ */
+function compareTierFiles(devFile, headFile, baseFile) {
+  if (!(devFile && headFile))
+    throw new Error(
+      "Usage: risk-tier.mjs --compare-tiers <dev.json> <head.json> [<pr-base.json>]"
+    );
+  const read = (file) => parseModuleTiers(readFileSync(file, "utf8"));
+  const violations = tierListViolations(
+    read(headFile),
+    read(devFile),
+    ...(baseFile ? [read(baseFile)] : [])
+  );
+  return {
+    reasons: violations.map((v) => `owner-merge only, ${v}`),
+    tier: violations.length > 0 ? "high" : "standard",
+    violations,
+  };
+}
+
 function classify(args) {
+  if (args[0] === "--compare-tiers")
+    return compareTierFiles(args[1], args[2], args[3]);
   if (args[0] === "--pr-files") {
     const expected = args[2] === "--expected" ? Number(args[3]) : 0;
     if (!(args[1] && Number.isInteger(expected) && expected >= 0))
@@ -203,7 +244,36 @@ function classify(args) {
     { encoding: "utf8" }
   );
   if (result.status !== 0) throw new Error(result.stderr.trim());
-  return riskTier(result.stdout.split("\n").filter(Boolean));
+  const files = result.stdout.split("\n").filter(Boolean);
+  const verdict = riskTier(files);
+  if (args[0] !== "--base" || !files.includes(MODULE_TIERS_PATH))
+    return verdict;
+  // A base without the file is the change that introduces it: nothing to
+  // loosen yet.
+  const baseText = gitShow(args[1], MODULE_TIERS_PATH, true);
+  if (baseText === null) return verdict;
+  const violations = tierListViolations(
+    parseModuleTiers(gitShow(args[3] ?? "HEAD", MODULE_TIERS_PATH)),
+    parseModuleTiers(baseText)
+  );
+  if (violations.length === 0) return verdict;
+  return {
+    reasons: [
+      ...violations.map((v) => `owner-merge only, ${v}`),
+      ...verdict.reasons,
+    ],
+    tier: "high",
+    violations,
+  };
+}
+
+function gitShow(ref, path, missingOk = false) {
+  const shown = spawnSync("git", ["show", `${ref}:${path}`], {
+    encoding: "utf8",
+  });
+  if (shown.status !== 0 && missingOk) return null;
+  if (shown.status !== 0) throw new Error(shown.stderr.trim());
+  return shown.stdout;
 }
 
 /** True when this file is the entry point, also when run through a symlink. */
@@ -220,10 +290,16 @@ function invokedDirectly() {
 
 if (invokedDirectly()) {
   try {
-    const { reasons, tier } = classify(process.argv.slice(2));
+    const { reasons, tier, violations } = classify(process.argv.slice(2));
     console.log(`risk-tier: ${tier}`);
     for (const reason of reasons.slice(0, 20))
       console.log(`  ${printable(reason)}`);
+    if (violations?.length > 0) {
+      console.error(
+        "The module tier list may only grow at the highest tier; the owner merges this PR."
+      );
+      process.exitCode = 1;
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 2;

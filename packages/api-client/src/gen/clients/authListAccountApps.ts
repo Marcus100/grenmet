@@ -11,7 +11,7 @@ import type {
 } from "../models/AuthListAccountApps.js";
 
 /**
- * @description Which single sign-on apps this account can use, and which it may leave. Needs the auth.barrels.gd account session, not an app session.
+ * @description The single sign-on apps this account uses, is waiting for, or can join by itself, and which it may leave. Staff and admin tools appear only once an administrator gives access or while an access request waits. Needs the auth.barrels.gd account session, not an app session.
  * @summary List the apps on this account
  * {@link /api/v1/auth/account/apps}
  */

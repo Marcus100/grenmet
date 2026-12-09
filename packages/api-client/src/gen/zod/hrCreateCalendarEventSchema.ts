@@ -18,6 +18,10 @@ export const hrCreateCalendarEventStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const hrCreateCalendarEventStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrCreateCalendarEventStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -36,6 +40,7 @@ export const hrCreateCalendarEventResponseSchema =
 
 export const hrCreateCalendarEventErrorSchema = z.union([
   hrCreateCalendarEventStatus400Schema,
+  hrCreateCalendarEventStatus401Schema,
   hrCreateCalendarEventStatus403Schema,
   hrCreateCalendarEventStatus404Schema,
   hrCreateCalendarEventStatus422Schema,

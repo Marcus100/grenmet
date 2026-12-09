@@ -8,10 +8,10 @@ from sqlalchemy import select
 
 from src.auth.models import User
 from src.baseline import catalogue
-from src.baseline.department import GMS_DEPARTMENT_IDS
 from src.config import settings
 from src.database import async_session_factory
 from src.hr.models import Department
+from src.staff.departments import GMS_DEPARTMENT_IDS
 
 
 async def check() -> bool:

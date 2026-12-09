@@ -14,6 +14,7 @@ import { hrPutRuleProfile } from "../clients/hrPutRuleProfile.js";
 import type {
   HrPutRuleProfileOptions,
   HrPutRuleProfileStatus200,
+  HrPutRuleProfileStatus401,
   HrPutRuleProfileStatus403,
   HrPutRuleProfileStatus404,
   HrPutRuleProfileStatus422,
@@ -31,6 +32,7 @@ export function hrPutRuleProfileMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrPutRuleProfileStatus200,
     ResponseErrorConfig<
+      | HrPutRuleProfileStatus401
       | HrPutRuleProfileStatus403
       | HrPutRuleProfileStatus404
       | HrPutRuleProfileStatus422
@@ -60,6 +62,7 @@ export function useHrPutRuleProfile<TContext>(
     mutation?: UseMutationOptions<
       HrPutRuleProfileStatus200,
       ResponseErrorConfig<
+        | HrPutRuleProfileStatus401
         | HrPutRuleProfileStatus403
         | HrPutRuleProfileStatus404
         | HrPutRuleProfileStatus422
@@ -82,6 +85,7 @@ export function useHrPutRuleProfile<TContext>(
   ) as UseMutationOptions<
     HrPutRuleProfileStatus200,
     ResponseErrorConfig<
+      | HrPutRuleProfileStatus401
       | HrPutRuleProfileStatus403
       | HrPutRuleProfileStatus404
       | HrPutRuleProfileStatus422
@@ -93,6 +97,7 @@ export function useHrPutRuleProfile<TContext>(
   return useMutation<
     HrPutRuleProfileStatus200,
     ResponseErrorConfig<
+      | HrPutRuleProfileStatus401
       | HrPutRuleProfileStatus403
       | HrPutRuleProfileStatus404
       | HrPutRuleProfileStatus422
@@ -109,6 +114,7 @@ export function useHrPutRuleProfile<TContext>(
   ) as UseMutationResult<
     HrPutRuleProfileStatus200,
     ResponseErrorConfig<
+      | HrPutRuleProfileStatus401
       | HrPutRuleProfileStatus403
       | HrPutRuleProfileStatus404
       | HrPutRuleProfileStatus422

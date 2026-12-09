@@ -17,6 +17,10 @@ export const modelsGetCatalogueHeaderXBarrelsOrganisationSchema = z
 
 export const modelsGetCatalogueStatus200Schema = guidanceCatalogueSchema;
 
+export const modelsGetCatalogueStatus400Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const modelsGetCatalogueStatus401Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const modelsGetCatalogueResponseSchema =
   modelsGetCatalogueStatus200Schema;
 
 export const modelsGetCatalogueErrorSchema = z.union([
+  modelsGetCatalogueStatus400Schema,
   modelsGetCatalogueStatus401Schema,
   modelsGetCatalogueStatus403Schema,
   modelsGetCatalogueStatus422Schema,

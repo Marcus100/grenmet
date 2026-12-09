@@ -8,8 +8,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as SQLAlchemySession
 
-from src.auth import breached_passwords, placeholders, usernames
-from src.auth.account_security import record_factor_failure, verify_factor
+from src.auth import account_notices, breached_passwords, placeholders, usernames
+from src.auth.account_deletion import AccountDeletion
+from src.auth.account_security import (
+    has_usable_password,
+    record_factor_failure,
+    verify_factor,
+)
 from src.auth.assignments import (
     audit_assignment,
     create_user_role_assignment,
@@ -21,6 +26,7 @@ from src.auth.assignments import (
     require_user_management,
     update_user_role_assignment,
 )
+from src.auth.audit_events import PASSWORD_CHANGED, record_auth_event
 from src.auth.config import auth_settings
 from src.auth.eligibility import (
     has_effective_permission,
@@ -62,6 +68,7 @@ from src.auth.sessions import (
     end_refused_session,
     end_reused_session_chain,
     end_reused_session_chain_with_retry,
+    end_session_past_lifetime,
     exchange_session_for_access_token,
     get_active_session_by_secret,
     get_legacy_access_token_expires_delta,
@@ -70,13 +77,16 @@ from src.auth.sessions import (
     get_session_expires_delta,
     is_session_active,
     issue_access_token_for_user,
+    record_activity,
     revoke_session,
     revoke_user_sessions,
     rotate_session,
+    sync_privilege,
     touch_session,
 )
 from src.auth.totp_enrolment import (
     activate_totp,
+    activate_totp_with_codes,
     begin_totp_setup,
     disable_totp,
     enrolment_needs_email_code,
@@ -102,6 +112,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "activate_totp",
+    "activate_totp_with_codes",
     "audit_assignment",
     "begin_totp_setup",
     "enrolment_needs_email_code",
@@ -115,6 +126,7 @@ __all__ = [
     "delete_user_role_assignment",
     "disable_totp",
     "exchange_session_for_access_token",
+    "end_session_past_lifetime",
     "get_active_session_by_secret",
     "get_legacy_access_token_expires_delta",
     "get_permission",
@@ -139,7 +151,9 @@ __all__ = [
     "require_approved_account",
     "require_assignment_management",
     "require_user_management",
+    "record_activity",
     "revoke_session",
+    "sync_privilege",
     "end_refused_session",
     "end_reused_session_chain",
     "end_reused_session_chain_with_retry",
@@ -226,6 +240,7 @@ async def update_user(
         from src.auth import superuser_invitation
 
         await superuser_invitation.guard_last_superuser(session, target=db_user)
+    previous_email = db_user.email
     extra_data = {}
     if "password" in user_data:
         password = user_data["password"]
@@ -259,6 +274,14 @@ async def update_user(
             )
         )
     session.add(db_user)
+    if "password" in user_data:
+        # An administrator set the password: the holder is told, at the address they
+        # had before this save (a changed address is not yet theirs to trust).
+        account_notices.notify(
+            session,
+            email=previous_email,
+            change=account_notices.Change.PASSWORD_CHANGED,
+        )
     await session.commit()
     await session.refresh(db_user)
     return db_user
@@ -345,6 +368,10 @@ async def update_account_profile(
         user.first_name = profile_in.first_name
     if "last_name" in fields and profile_in.last_name is not None:
         user.last_name = profile_in.last_name
+    if "title" in fields:
+        user.title = profile_in.title
+    if "middle_name" in fields:
+        user.middle_name = profile_in.middle_name
     if "phone" in fields:
         user.contact_phone = profile_in.phone
     session.add(user)
@@ -353,7 +380,17 @@ async def update_account_profile(
     return user
 
 
-async def set_password(*, session: AsyncSession, user: User, new_password: str) -> None:
+async def set_password(
+    *,
+    session: AsyncSession,
+    user: User,
+    new_password: str,
+    audit_action: str = PASSWORD_CHANGED,
+) -> None:
+    """Set the password, end every session and challenge, and audit it (#2916).
+
+    ``audit_action`` is ``password_changed`` (the signed-in change) or
+    ``password_reset`` (the emailed link). The row holds no password or hash."""
     user.hashed_password = await get_password_hash_async(new_password)
     user.password_changed_at = utc_now()
     session.add(user)
@@ -361,6 +398,10 @@ async def set_password(*, session: AsyncSession, user: User, new_password: str) 
 
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user.id))
     await session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    await record_auth_event(session, user, audit_action, method="password")
+    account_notices.notify(
+        session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
+    )
     await session.commit()
     logger.info("Password changed", extra={"user_id": str(user.id)})
 
@@ -392,26 +433,47 @@ async def update_password(
 
 
 async def verify_disable_proof(
-    *, session: AsyncSession, user: User, password: str, code: str
+    *,
+    session: AsyncSession,
+    user: User,
+    password: str | None,
+    code: str,
+    email_code: str | None = None,
 ) -> None:
-    """Check the password and a factor code before two-step verification is turned off.
+    """Check the proof and a factor code before two-step verification is turned off.
 
-    A wrong password counts on the sign-in key for the account email (shared with
-    password sign-in). A wrong authenticator or recovery code counts on the separate
+    An account with a password proves it with the password. An account with none (it
+    signs in with email codes) proves it with a fresh ``email_code`` instead (#3080),
+    checked first and used up only once the factor code is right. A wrong password
+    counts on the sign-in key for the account email (shared with password sign-in). A
+    wrong authenticator or recovery code counts on the separate
     ``lockout.factor_lockout`` key by account id, so a stolen session cannot lock the
     owner's password sign-in by guessing codes (#1533). Both keys are checked before
     any hash or code check, so a locked account cannot tell whether its proof was right.
     """
+    # Lazy: security_proof imports app_service, which imports this module.
+    from src.auth import security_proof
+
     if await sign_in_locked(user.email, SIGNED_IN) or await factor_lockout.is_locked(
         str(user.id)
     ):
         raise AccountLockedError()
-    if not await authenticate(session=session, email=user.email, password=password):
-        await record_sign_in_failure(user.email, SIGNED_IN)
-        raise AppException("Incorrect password", 400)
+    challenge = None
+    if has_usable_password(user):
+        if not password or not await authenticate(
+            session=session, email=user.email, password=password
+        ):
+            await record_sign_in_failure(user.email, SIGNED_IN)
+            raise AppException("Incorrect password", 400)
+    else:
+        challenge = await security_proof.check_code(
+            session=session, user=user, email_code=email_code
+        )
     if not await verify_factor(session, user, code):
         await record_factor_failure(session, user)
         raise AppException("Authenticator or recovery code was not accepted", 400)
+    if challenge is not None:
+        await security_proof.use_up(session=session, challenge=challenge)
     await reset_sign_in(user.email, SIGNED_IN)
     await factor_lockout.reset(str(user.id))
 
@@ -482,7 +544,7 @@ async def require_no_live_employment(session: AsyncSession, user: User) -> None:
     14 Nov 2026), whatever its status: a record with no end date, or an end date today
     or later, blocks. Only a record whose end date has passed lets the person delete
     their account. HR ends the employment first."""
-    from src.hr.models import EmploymentRecord
+    from src.staff.models import EmploymentRecord
     from src.utils.timezones import local_today
 
     live = await session.scalar(
@@ -500,44 +562,6 @@ async def require_no_live_employment(session: AsyncSession, user: User) -> None:
         raise AuthorizationError(
             "You are still employed. Contact HR before deleting your account."
         )
-
-
-async def _clear_hr_personal_details(
-    session: AsyncSession, user_id: uuid.UUID, now: datetime
-) -> None:
-    """Owner decision (14 Nov 2026), ADR-0058 section 7. Contact details always go.
-    Date of birth and the address are kept for a person who has or had an employment
-    record, for six years after employment ends (provisional, pending GAA), and removed
-    for anyone else. Employment, pay, leave and attendance records are not touched.
-
-    Core statements, not ORM changes: the HR audit tracks these tables, and an ORM
-    change would store the old phone number or birth date in the audit trail."""
-    from src.hr.models import EmploymentRecord, UserAddress, UserProfile
-
-    employed_before = (
-        await session.scalar(
-            select(EmploymentRecord.id)
-            .where(EmploymentRecord.user_id == user_id)
-            .limit(1)
-        )
-        is not None
-    )
-    values: dict[str, Any] = {
-        "phone": None,
-        "emergency_contact_name": None,
-        "emergency_contact_phone": None,
-        "emergency_contact_relationship": None,
-        "gender": None,
-        "nationality": None,
-        "updated_at": now,
-    }
-    if not employed_before:
-        values["date_of_birth"] = None
-    await session.execute(
-        update(UserProfile).where(UserProfile.user_id == user_id).values(**values)
-    )
-    if not employed_before:
-        await session.execute(delete(UserAddress).where(UserAddress.user_id == user_id))
 
 
 def is_anonymised(user: User) -> bool:
@@ -588,7 +612,8 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.title = None
     user.phone_e164 = None
     user.phone_verified_at = None
-    user.contact_phone = None
+    # contact_phone is cleared with a Core statement in delete_user (an ORM change here
+    # would write the old number into the account_contact audit history).
     user.email_verified_at = None
     user.email_verification_required = False
     user.password_setup_pending = False
@@ -633,13 +658,12 @@ async def delete_user(
     from src.auth.app_service import revoke_access_material
     from src.auth.models import UserImage
     from src.auth.modern_models import AuthChallenge
-    from src.baseline.models import StaffCredential
     from src.notifications import address_log
     from src.notifications.models import Notification, NotificationPreference
     from src.organisations import grants as organisation_grants
-    from src.printix import app_role as printix_app_role
     from src.profile_images import service as profile_images
     from src.rewards import service as rewards_service
+    from src.staff.models import StaffCredential
 
     # The account lock is first (#1523): every path that creates or reactivates a
     # membership for this person takes it before its roster lock, so after it is held
@@ -696,29 +720,29 @@ async def delete_user(
     await revoke_access_material(session, user)
     await rewards_service.cancel_open_redemptions(session, account=user)
     await _end_access_links(session, user_id, now)
-    # Who holds Printix access in those organisations now: the deletion ends grants
-    # the account issued, which can end a recipient's last access (#1564).
-    printix_holders: dict[str, set[uuid.UUID]] = {
-        organisation_id: await printix_app_role.holders_of(session, organisation_id)
-        for organisation_id in locked_organisations
-    }
-    # A self-created Bookings business whose last owner this is closes online booking
-    # and is flagged for staff (ADR-0066 item 7). Before the memberships end, so the
-    # owner check still sees this account. Local import: bookings imports auth.
-    from src.bookings import owner_leaves as bookings_owner_leaves
+    # Product steps (Domain.account_deletion, src/auth/account_deletion.py): each
+    # runs now, while the memberships still exist, and may return a step for after
+    # they end. Ticketing notes who holds Printix access (#1564), Bookings closes a
+    # business whose last owner this is (ADR-0066 item 7), HR clears personal
+    # details (ADR-0058 section 7).
+    from src.domains import account_deletion_steps
 
-    await bookings_owner_leaves.on_owner_leaves(session, user_id=user_id, now=now)
+    deletion = AccountDeletion(
+        user_id=user_id, now=now, organisations=tuple(locked_organisations)
+    )
+    after_access_ends = [
+        after
+        for step in account_deletion_steps()
+        if (after := await step(session, deletion)) is not None
+    ]
     await _end_organisation_access(session, user_id, now)
     # Grants the account handed to others end too (#1496). Runs after its memberships
     # are removed, which the cascade relies on.
     await organisation_grants.end_grants_of_deleted_account(
         session, user_id=user_id, actor_id=actor_id
     )
-    for organisation_id, before in printix_holders.items():
-        await printix_app_role.release_lost(
-            session, organisation_id, before - {user_id}
-        )
-    await _clear_hr_personal_details(session, user_id, now)
+    for after in after_access_ends:
+        await after()
     # The delivery log and queued mail keep the address (#1629). Runs before
     # _anonymise_fields replaces the address, and uses the same placeholder token.
     await address_log.clear_address(
@@ -762,6 +786,11 @@ async def delete_user(
     )
     await session.execute(
         delete(NotificationPreference).where(NotificationPreference.user_id == user_id)
+    )
+    # Core statement, not an ORM change: the HR audit tracks the User row's contact
+    # number, and an ORM change would store the old number in the audit trail.
+    await session.execute(
+        update(User).where(User.id == user_id).values(contact_phone=None)
     )
     _anonymise_fields(user, token, now)
     # An anonymised superuser's open invitations must not outlive them (ADR-0059).

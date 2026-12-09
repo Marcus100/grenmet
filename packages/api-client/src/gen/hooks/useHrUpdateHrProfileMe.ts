@@ -14,6 +14,8 @@ import { hrUpdateHrProfileMe } from "../clients/hrUpdateHrProfileMe.js";
 import type {
   HrUpdateHrProfileMeOptions,
   HrUpdateHrProfileMeStatus200,
+  HrUpdateHrProfileMeStatus401,
+  HrUpdateHrProfileMeStatus403,
   HrUpdateHrProfileMeStatus404,
   HrUpdateHrProfileMeStatus422,
 } from "../models/HrUpdateHrProfileMe.js";
@@ -30,7 +32,10 @@ export function hrUpdateHrProfileMeMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrUpdateHrProfileMeStatus200,
     ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
+      | HrUpdateHrProfileMeStatus401
+      | HrUpdateHrProfileMeStatus403
+      | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,
     TContext
@@ -47,7 +52,7 @@ export function hrUpdateHrProfileMeMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Update the current user's HR profile (identity, address, preferences).
+ * @description Update the current user's HR profile (identity, address, preferences). `profile.phone`: a Grenadian local form (for example 440 1234 or +1 473 440 1234) or a valid E.164 number is saved to the person's Barrels account number, the one Account shows, and is normalised to E.164. Any other text is accepted and kept as typed, not refused, and is shown in place of the account number until a number is saved. Blank removes the number. `identity.phone` shows that value. The GMS portal keeps sending `profile.phone`. #2732.
  * @summary Update my HR profile
  * {@link /api/v1/hr/profile/me}
  */
@@ -56,7 +61,10 @@ export function useHrUpdateHrProfileMe<TContext>(
     mutation?: UseMutationOptions<
       HrUpdateHrProfileMeStatus200,
       ResponseErrorConfig<
-        HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
+        | HrUpdateHrProfileMeStatus401
+        | HrUpdateHrProfileMeStatus403
+        | HrUpdateHrProfileMeStatus404
+        | HrUpdateHrProfileMeStatus422
       >,
       HrUpdateHrProfileMeOptions,
       TContext
@@ -76,7 +84,10 @@ export function useHrUpdateHrProfileMe<TContext>(
   ) as UseMutationOptions<
     HrUpdateHrProfileMeStatus200,
     ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
+      | HrUpdateHrProfileMeStatus401
+      | HrUpdateHrProfileMeStatus403
+      | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,
     TContext
@@ -85,7 +96,10 @@ export function useHrUpdateHrProfileMe<TContext>(
   return useMutation<
     HrUpdateHrProfileMeStatus200,
     ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
+      | HrUpdateHrProfileMeStatus401
+      | HrUpdateHrProfileMeStatus403
+      | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,
     TContext
@@ -99,7 +113,10 @@ export function useHrUpdateHrProfileMe<TContext>(
   ) as UseMutationResult<
     HrUpdateHrProfileMeStatus200,
     ResponseErrorConfig<
-      HrUpdateHrProfileMeStatus404 | HrUpdateHrProfileMeStatus422
+      | HrUpdateHrProfileMeStatus401
+      | HrUpdateHrProfileMeStatus403
+      | HrUpdateHrProfileMeStatus404
+      | HrUpdateHrProfileMeStatus422
     >,
     HrUpdateHrProfileMeOptions,
     TContext

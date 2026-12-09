@@ -10,7 +10,7 @@ Follow `docs/operations/release-runbook.md`. Work reaches `dev` by PR into `dev`
 that the agent merges once CI is green and the review is clean (`/commit` step
 4). Staging promotion is automatic (owner, 2-3 Dec 2026): `promote-staging.yml`
 opens and merges the staging PR at the daily cuts, 09:00 and 17:00 Grenada,
-with `staging-smoke.yml` testing the deploy. Production follows nightly from
+with `staging-smoke.yml` testing the deploy (smoke and journeys on that exact commit: only a green run marks the tree verified for production, the end-to-end testing decision (#3077); re-run on the same commit with `gh run rerun <run-id> --failed`). Production follows nightly from
 21:00 with the owner's approval; automatic rollback is on. Monitor each staging
 deployment. Main merges and production publication/deployment need the owner's
 explicit authorization each time. Never bypass protection, hooks, or failing checks.

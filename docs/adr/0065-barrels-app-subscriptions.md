@@ -7,6 +7,12 @@ plans, prices, subscriptions, Stripe reports) is in `src/billing`. The entitleme
 link is decided here but **not built**: it needs its own slice and an owner go.
 Live money stays gated by ADR-0027 ("Open before live money").
 
+Status note, 8 Dec 2026: the decision above is unchanged. Production now has
+`BILLING_STRIPE_LIVE_ENABLED=true` and the live Stripe secret names
+(`BILLING_STRIPE_SECRET_KEY`, `BILLING_STRIPE_WEBHOOK_SECRET`,
+`BILLING_STRIPE_PRICES`), checked by name only. A real live payment is not
+verified here.
+
 Amended 22 November 2026 (issue #1723, follow-ups to the slice 1 review): access is
 the organisation role alone, not a global key; a repeat checkout resumes an open
 Checkout instead of being refused for 24 hours; webhook rows are locked; live-mode

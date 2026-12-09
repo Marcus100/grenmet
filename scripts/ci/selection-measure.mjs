@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import { GROUP_CHECKS } from "./selection-report.mjs";
 import { CODEQL_LANGUAGES, GROUPS, selectChecks } from "./select-checks.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 /** Group names a rollout-`on` decision skips. */
 export function skippedGroups(decision) {
@@ -112,7 +113,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const gh = (args) =>
     execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   const rows = measure({
-    repository: arg("--repo", "Marcus100/grenmet"),
+    repository: arg("--repo", GRENMET_REPO),
     limit: Number(arg("--limit", "30")),
     gh,
   });

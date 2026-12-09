@@ -12,6 +12,9 @@ export const transportListTimetableVersionsStatus200Schema = z.array(
   timetableVersionSummarySchema
 );
 
+export const transportListTimetableVersionsStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const transportListTimetableVersionsStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -27,6 +30,7 @@ export const transportListTimetableVersionsResponseSchema =
   transportListTimetableVersionsStatus200Schema;
 
 export const transportListTimetableVersionsErrorSchema = z.union([
+  transportListTimetableVersionsStatus401Schema,
   transportListTimetableVersionsStatus403Schema,
   transportListTimetableVersionsStatus422Schema,
   transportListTimetableVersionsStatus503Schema,

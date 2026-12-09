@@ -3,10 +3,10 @@
 // big list that is still arriving. This gives up only when no bytes arrive for a
 // while, with a hard ceiling that is no higher than the server's own.
 
-import type { printixExportOrgScans } from "@barrelsgd/api-client";
+import type { ticketingExportOrgScans } from "@barrelsgd/api-client";
 
 type Transport = NonNullable<
-  Parameters<typeof printixExportOrgScans>[0]["transport"]
+  Parameters<typeof ticketingExportOrgScans>[0]["transport"]
 >;
 type ResolvedRequest = Parameters<Transport>[0];
 type TransportResult = Awaited<ReturnType<Transport>>;

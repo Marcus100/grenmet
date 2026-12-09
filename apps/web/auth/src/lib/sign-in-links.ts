@@ -9,13 +9,16 @@ export function signInPath(
   path: string,
   options: {
     app?: string | null;
-    method?: "password";
+    method?: "password" | "code";
+    /** A reauthentication step: the session exists but was made without the authenticator. */
+    reauth?: boolean;
     returnTo?: string | null;
   } = {}
 ): Route {
   const query = new URLSearchParams();
   if (options.app) query.set("app", options.app);
   if (options.method) query.set("method", options.method);
+  if (options.reauth) query.set("reauth", "1");
   if (options.returnTo) query.set("returnTo", options.returnTo);
   const text = query.toString();
   // Typed routes cannot see the query string, so the cast is the same one the

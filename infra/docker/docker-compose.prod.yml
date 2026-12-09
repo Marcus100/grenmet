@@ -189,10 +189,10 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    command: arq src.worker.nhc.NhcWorkerSettings
+    command: arq src.wxwatch.nhc_worker.NhcWorkerSettings
     # Staging cold startup reached its first heartbeat after 167 seconds.
     healthcheck:
-      test: ["CMD", "arq", "--check", "src.worker.nhc.NhcWorkerSettings"]
+      test: ["CMD", "arq", "--check", "src.wxwatch.nhc_worker.NhcWorkerSettings"]
       interval: 30s
       timeout: 10s
       retries: 3

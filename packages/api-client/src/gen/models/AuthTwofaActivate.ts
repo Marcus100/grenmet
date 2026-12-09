@@ -5,17 +5,33 @@
 
 import type { ApiError } from "./ApiError.js";
 import type { ErrorMessage } from "./ErrorMessage.js";
+import type { TwoFactorActivatedPublic } from "./TwoFactorActivatedPublic.js";
 import type { TwoFactorCodeRequest } from "./TwoFactorCodeRequest.js";
-import type { TwoFactorStatusPublic } from "./TwoFactorStatusPublic.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
-export type AuthTwofaActivateStatus200 = TwoFactorStatusPublic;
+/**
+ * @description Two-step is on. ``recovery_codes`` are shown once; only hashes are stored.
+ * @type object
+ */
+export type AuthTwofaActivateStatus200 = TwoFactorActivatedPublic;
 
 /**
  * @description Stable error envelope for documented API failures.
  * @type object
  */
 export type AuthTwofaActivateStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthTwofaActivateStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthTwofaActivateStatus403 = ApiError;
 
 /**
  * @description Validation error envelope returned for malformed requests.
@@ -37,6 +53,8 @@ export type AuthTwofaActivateOptions = {
 export type AuthTwofaActivateResponses = {
   "200": AuthTwofaActivateStatus200;
   "400": AuthTwofaActivateStatus400;
+  "401": AuthTwofaActivateStatus401;
+  "403": AuthTwofaActivateStatus403;
   "422": AuthTwofaActivateStatus422;
   "429": AuthTwofaActivateStatus429;
 };

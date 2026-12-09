@@ -27,6 +27,12 @@ export type HrListRuleOverridesStatus200 = RosterRuleOverridesPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrListRuleOverridesStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrListRuleOverridesStatus403 = ApiError;
 
 /**
@@ -44,6 +50,7 @@ export type HrListRuleOverridesOptions = {
 
 export type HrListRuleOverridesResponses = {
   "200": HrListRuleOverridesStatus200;
+  "401": HrListRuleOverridesStatus401;
   "403": HrListRuleOverridesStatus403;
   "422": HrListRuleOverridesStatus422;
 };

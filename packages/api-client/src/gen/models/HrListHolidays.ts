@@ -17,6 +17,12 @@ export type HrListHolidaysStatus200 = PublicHolidaysPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrListHolidaysStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrListHolidaysStatus403 = ApiError;
 
 /**
@@ -34,6 +40,7 @@ export type HrListHolidaysOptions = {
 
 export type HrListHolidaysResponses = {
   "200": HrListHolidaysStatus200;
+  "401": HrListHolidaysStatus401;
   "403": HrListHolidaysStatus403;
   "422": HrListHolidaysStatus422;
 };

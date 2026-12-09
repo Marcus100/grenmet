@@ -1,6 +1,8 @@
 # Signal (`@barrelsgd/web-signal`) — agent context
 
-Port **3004**. Grenada Signal is a free English-language, Grenada-rooted news
+Last verified against the code: 2026-12-09.
+
+Port **3004** (`docs/ports.md`), served by the DigitalOcean stack at `signal.barrels.gd` (staging `signal.staging.barrels.gd`); health `/api/health`. Grenada Signal is a free English-language, Grenada-rooted news
 and entertainment publication for a broad local, diaspora, Caribbean and
 international audience. Light mode; readers subscribe to the newsletter (no sign-in).
 
@@ -31,6 +33,10 @@ international audience. Light mode; readers subscribe to the newsletter (no sign
 
 ## Newsletter
 `SubscribeForm` calls `submitSubscription` (`src/lib/subscribe-api.ts`), which posts from the browser to FastAPI `POST /api/v1/subscriptions` (list `signal`, double opt-in, Turnstile and rate limits checked by the API, same reply for every address). Confirm and unsubscribe links in the email hit FastAPI, which redirects to `/subscribe/status?result=confirmed|unsubscribed|invalid`. The only sign-up form is `SubscribeForm` (email + consent) on `/about#newsletter`, linked from the footer; success says "Check your email to confirm". No subscribe button in the masthead or on story pages.
+
+## Analytics, privacy and crawlers
+- `PostHogProvider app="signal"` in `src/app/layout.tsx`: PostHog runs only after the visitor's stored privacy choice (one shared prompt, `@barrelsgd/ui`); policy at `/privacy`. Never send search queries or form values to analytics.
+- `src/app/llms.txt` (built by `src/lib/llms-txt.ts`), `robots.ts` and `sitemap.ts` serve crawlers. `src/lib/zod-jitless.ts` stops Zod's eval probe under the CSP (#2163).
 
 ## Verification
 `pnpm --filter @barrelsgd/web-signal build` and `test`; then root formatting,

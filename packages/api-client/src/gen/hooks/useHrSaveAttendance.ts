@@ -15,6 +15,7 @@ import type {
   HrSaveAttendanceOptions,
   HrSaveAttendanceStatus200,
   HrSaveAttendanceStatus400,
+  HrSaveAttendanceStatus401,
   HrSaveAttendanceStatus403,
   HrSaveAttendanceStatus404,
   HrSaveAttendanceStatus409,
@@ -34,6 +35,7 @@ export function hrSaveAttendanceMutationOptions<TContext = unknown>(
     HrSaveAttendanceStatus200,
     ResponseErrorConfig<
       | HrSaveAttendanceStatus400
+      | HrSaveAttendanceStatus401
       | HrSaveAttendanceStatus403
       | HrSaveAttendanceStatus404
       | HrSaveAttendanceStatus409
@@ -60,6 +62,7 @@ export function useHrSaveAttendance<TContext>(
       HrSaveAttendanceStatus200,
       ResponseErrorConfig<
         | HrSaveAttendanceStatus400
+        | HrSaveAttendanceStatus401
         | HrSaveAttendanceStatus403
         | HrSaveAttendanceStatus404
         | HrSaveAttendanceStatus409
@@ -84,6 +87,7 @@ export function useHrSaveAttendance<TContext>(
     HrSaveAttendanceStatus200,
     ResponseErrorConfig<
       | HrSaveAttendanceStatus400
+      | HrSaveAttendanceStatus401
       | HrSaveAttendanceStatus403
       | HrSaveAttendanceStatus404
       | HrSaveAttendanceStatus409
@@ -97,6 +101,7 @@ export function useHrSaveAttendance<TContext>(
     HrSaveAttendanceStatus200,
     ResponseErrorConfig<
       | HrSaveAttendanceStatus400
+      | HrSaveAttendanceStatus401
       | HrSaveAttendanceStatus403
       | HrSaveAttendanceStatus404
       | HrSaveAttendanceStatus409
@@ -115,6 +120,7 @@ export function useHrSaveAttendance<TContext>(
     HrSaveAttendanceStatus200,
     ResponseErrorConfig<
       | HrSaveAttendanceStatus400
+      | HrSaveAttendanceStatus401
       | HrSaveAttendanceStatus403
       | HrSaveAttendanceStatus404
       | HrSaveAttendanceStatus409

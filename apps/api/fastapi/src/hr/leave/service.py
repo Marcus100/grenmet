@@ -115,7 +115,7 @@ async def preview_leave_request_pdf(
     *, session: AsyncSession, current_user: User, payload: LeaveRequestCreate
 ) -> bytes:
     """Render an unsaved leave sheet through the signed document renderer."""
-    from src.baseline.service import employment_for
+    from src.staff.service import employment_for
 
     require_permission(
         current_user=current_user, permission_key="leave.request.create.self"
@@ -170,8 +170,8 @@ async def create_leave_request(
         travel_to_date=payload.travel_to_date,
         submitting=not payload.as_draft,
     )
-    from src.baseline.models import StaffCredential
-    from src.baseline.service import require_ready
+    from src.staff.models import StaffCredential
+    from src.staff.service import require_ready
 
     await validate_acting_officer(
         session, payload.department_id, payload.acting_officer_id

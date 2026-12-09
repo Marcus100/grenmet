@@ -30,9 +30,18 @@ class EntitlementOption:
 
 
 def options() -> list[EntitlementOption]:
-    """Every entitlement key, registered apps first, in display order."""
+    """Every entitlement key once, registered apps first, in display order.
+
+    A product that is also a registered app (Bookings has its own sign-in and is
+    sold as a platform product) is listed once, as the app (#2817).
+    """
     apps = [EntitlementOption(app.key, app.label) for app in auth_apps.all_apps()]
-    products = [EntitlementOption(key, label) for key, label in PRODUCTS.items()]
+    app_keys = {option.key for option in apps}
+    products = [
+        EntitlementOption(key, label)
+        for key, label in PRODUCTS.items()
+        if key not in app_keys
+    ]
     return [*apps, *products]
 
 

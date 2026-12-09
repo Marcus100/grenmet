@@ -28,6 +28,7 @@ export type { ActivationLink } from "./ActivationLink.js";
 export type { ActivityEntry } from "./ActivityEntry.js";
 export type { ActivityEntryPropertiesActorCapacityEnum } from "./ActivityEntryPropertiesActorCapacityEnum.js";
 export { activityEntryPropertiesActorCapacityEnum } from "./ActivityEntryPropertiesActorCapacityEnum.js";
+export type { AddPassword } from "./AddPassword.js";
 export type { AddressPublic } from "./AddressPublic.js";
 export type { AddressUpdate } from "./AddressUpdate.js";
 export type { AdjustmentCreate } from "./AdjustmentCreate.js";
@@ -146,6 +147,7 @@ export type {
   AuditGetHistoryResponse,
   AuditGetHistoryResponses,
   AuditGetHistoryStatus200,
+  AuditGetHistoryStatus401,
   AuditGetHistoryStatus403,
   AuditGetHistoryStatus404,
   AuditGetHistoryStatus422,
@@ -156,6 +158,7 @@ export type {
   AuditListAdminAuditEntriesResponse,
   AuditListAdminAuditEntriesResponses,
   AuditListAdminAuditEntriesStatus200,
+  AuditListAdminAuditEntriesStatus401,
   AuditListAdminAuditEntriesStatus403,
   AuditListAdminAuditEntriesStatus422,
 } from "./AuditListAdminAuditEntries.js";
@@ -191,12 +194,25 @@ export type {
   AuthAccountEmailCodeVerifyStatus429,
 } from "./AuthAccountEmailCodeVerify.js";
 export type {
+  AuthAddPasswordMeBody,
+  AuthAddPasswordMeOptions,
+  AuthAddPasswordMeResponse,
+  AuthAddPasswordMeResponses,
+  AuthAddPasswordMeStatus200,
+  AuthAddPasswordMeStatus400,
+  AuthAddPasswordMeStatus401,
+  AuthAddPasswordMeStatus403,
+  AuthAddPasswordMeStatus422,
+  AuthAddPasswordMeStatus429,
+} from "./AuthAddPasswordMe.js";
+export type {
   AuthAdminActivateAccountBody,
   AuthAdminActivateAccountOptions,
   AuthAdminActivateAccountPath,
   AuthAdminActivateAccountResponse,
   AuthAdminActivateAccountResponses,
   AuthAdminActivateAccountStatus200,
+  AuthAdminActivateAccountStatus401,
   AuthAdminActivateAccountStatus403,
   AuthAdminActivateAccountStatus404,
   AuthAdminActivateAccountStatus409,
@@ -340,6 +356,7 @@ export type {
   AuthAdminResendVerificationResponse,
   AuthAdminResendVerificationResponses,
   AuthAdminResendVerificationStatus200,
+  AuthAdminResendVerificationStatus401,
   AuthAdminResendVerificationStatus403,
   AuthAdminResendVerificationStatus404,
   AuthAdminResendVerificationStatus409,
@@ -587,6 +604,7 @@ export type {
   AuthCreateOnboardingAccountResponse,
   AuthCreateOnboardingAccountResponses,
   AuthCreateOnboardingAccountStatus201,
+  AuthCreateOnboardingAccountStatus401,
   AuthCreateOnboardingAccountStatus403,
   AuthCreateOnboardingAccountStatus409,
   AuthCreateOnboardingAccountStatus422,
@@ -628,6 +646,7 @@ export type {
   AuthCreateSuperuserInvitationResponses,
   AuthCreateSuperuserInvitationStatus201,
   AuthCreateSuperuserInvitationStatus400,
+  AuthCreateSuperuserInvitationStatus401,
   AuthCreateSuperuserInvitationStatus403,
   AuthCreateSuperuserInvitationStatus422,
   AuthCreateSuperuserInvitationStatus429,
@@ -639,6 +658,7 @@ export type {
   AuthCreateUserResponses,
   AuthCreateUserStatus201,
   AuthCreateUserStatus400,
+  AuthCreateUserStatus401,
   AuthCreateUserStatus403,
   AuthCreateUserStatus422,
 } from "./AuthCreateUser.js";
@@ -649,6 +669,8 @@ export type {
   AuthDeleteRoleResponses,
   AuthDeleteRoleStatus204,
   AuthDeleteRoleStatus400,
+  AuthDeleteRoleStatus401,
+  AuthDeleteRoleStatus403,
   AuthDeleteRoleStatus404,
   AuthDeleteRoleStatus422,
 } from "./AuthDeleteRole.js";
@@ -658,6 +680,8 @@ export type {
   AuthDeleteRoleAssignmentResponse,
   AuthDeleteRoleAssignmentResponses,
   AuthDeleteRoleAssignmentStatus204,
+  AuthDeleteRoleAssignmentStatus401,
+  AuthDeleteRoleAssignmentStatus403,
   AuthDeleteRoleAssignmentStatus404,
   AuthDeleteRoleAssignmentStatus422,
 } from "./AuthDeleteRoleAssignment.js";
@@ -667,6 +691,7 @@ export type {
   AuthDeleteUserResponse,
   AuthDeleteUserResponses,
   AuthDeleteUserStatus200,
+  AuthDeleteUserStatus401,
   AuthDeleteUserStatus403,
   AuthDeleteUserStatus404,
   AuthDeleteUserStatus409,
@@ -678,6 +703,7 @@ export type {
   AuthDeleteUserMeResponse,
   AuthDeleteUserMeResponses,
   AuthDeleteUserMeStatus200,
+  AuthDeleteUserMeStatus401,
   AuthDeleteUserMeStatus403,
   AuthDeleteUserMeStatus422,
 } from "./AuthDeleteUserMe.js";
@@ -780,6 +806,7 @@ export type {
   AuthGetOnboardingStatusResponse,
   AuthGetOnboardingStatusResponses,
   AuthGetOnboardingStatusStatus200,
+  AuthGetOnboardingStatusStatus401,
   AuthGetOnboardingStatusStatus403,
   AuthGetOnboardingStatusStatus404,
   AuthGetOnboardingStatusStatus422,
@@ -790,6 +817,8 @@ export type {
   AuthGetPermissionResponse,
   AuthGetPermissionResponses,
   AuthGetPermissionStatus200,
+  AuthGetPermissionStatus401,
+  AuthGetPermissionStatus403,
   AuthGetPermissionStatus404,
   AuthGetPermissionStatus422,
 } from "./AuthGetPermission.js";
@@ -809,6 +838,8 @@ export type {
   AuthGetRoleResponse,
   AuthGetRoleResponses,
   AuthGetRoleStatus200,
+  AuthGetRoleStatus401,
+  AuthGetRoleStatus403,
   AuthGetRoleStatus404,
   AuthGetRoleStatus422,
 } from "./AuthGetRole.js";
@@ -818,6 +849,8 @@ export type {
   AuthGetRoleAssignmentResponse,
   AuthGetRoleAssignmentResponses,
   AuthGetRoleAssignmentStatus200,
+  AuthGetRoleAssignmentStatus401,
+  AuthGetRoleAssignmentStatus403,
   AuthGetRoleAssignmentStatus404,
   AuthGetRoleAssignmentStatus422,
 } from "./AuthGetRoleAssignment.js";
@@ -856,6 +889,7 @@ export type {
   AuthGetUserByIdResponse,
   AuthGetUserByIdResponses,
   AuthGetUserByIdStatus200,
+  AuthGetUserByIdStatus401,
   AuthGetUserByIdStatus403,
   AuthGetUserByIdStatus422,
 } from "./AuthGetUserById.js";
@@ -916,6 +950,7 @@ export type {
   AuthIssueActivationResponses,
   AuthIssueActivationStatus201,
   AuthIssueActivationStatus400,
+  AuthIssueActivationStatus401,
   AuthIssueActivationStatus403,
   AuthIssueActivationStatus404,
   AuthIssueActivationStatus409,
@@ -929,6 +964,7 @@ export type {
   AuthIssueSignInSetupResponses,
   AuthIssueSignInSetupStatus201,
   AuthIssueSignInSetupStatus400,
+  AuthIssueSignInSetupStatus401,
   AuthIssueSignInSetupStatus403,
   AuthIssueSignInSetupStatus404,
   AuthIssueSignInSetupStatus409,
@@ -973,6 +1009,7 @@ export type {
   AuthListSuperuserInvitationsResponse,
   AuthListSuperuserInvitationsResponses,
   AuthListSuperuserInvitationsStatus200,
+  AuthListSuperuserInvitationsStatus401,
   AuthListSuperuserInvitationsStatus403,
   AuthListSuperuserInvitationsStatus422,
 } from "./AuthListSuperuserInvitations.js";
@@ -1071,6 +1108,8 @@ export type {
   AuthReplaceRecoveryCodesResponses,
   AuthReplaceRecoveryCodesStatus200,
   AuthReplaceRecoveryCodesStatus400,
+  AuthReplaceRecoveryCodesStatus401,
+  AuthReplaceRecoveryCodesStatus403,
   AuthReplaceRecoveryCodesStatus422,
   AuthReplaceRecoveryCodesStatus429,
 } from "./AuthReplaceRecoveryCodes.js";
@@ -1093,11 +1132,22 @@ export type {
   AuthResetPasswordStatus429,
 } from "./AuthResetPassword.js";
 export type {
+  AuthResetPasswordAndSignInBody,
+  AuthResetPasswordAndSignInOptions,
+  AuthResetPasswordAndSignInResponse,
+  AuthResetPasswordAndSignInResponses,
+  AuthResetPasswordAndSignInStatus200,
+  AuthResetPasswordAndSignInStatus400,
+  AuthResetPasswordAndSignInStatus422,
+  AuthResetPasswordAndSignInStatus429,
+} from "./AuthResetPasswordAndSignIn.js";
+export type {
   AuthRevokeActivationOptions,
   AuthRevokeActivationPath,
   AuthRevokeActivationResponse,
   AuthRevokeActivationResponses,
   AuthRevokeActivationStatus204,
+  AuthRevokeActivationStatus401,
   AuthRevokeActivationStatus403,
   AuthRevokeActivationStatus404,
   AuthRevokeActivationStatus422,
@@ -1108,6 +1158,8 @@ export type {
   AuthRevokeSecuritySessionResponse,
   AuthRevokeSecuritySessionResponses,
   AuthRevokeSecuritySessionStatus200,
+  AuthRevokeSecuritySessionStatus401,
+  AuthRevokeSecuritySessionStatus403,
   AuthRevokeSecuritySessionStatus404,
   AuthRevokeSecuritySessionStatus422,
 } from "./AuthRevokeSecuritySession.js";
@@ -1117,6 +1169,7 @@ export type {
   AuthRevokeSignInSetupResponse,
   AuthRevokeSignInSetupResponses,
   AuthRevokeSignInSetupStatus204,
+  AuthRevokeSignInSetupStatus401,
   AuthRevokeSignInSetupStatus403,
   AuthRevokeSignInSetupStatus404,
   AuthRevokeSignInSetupStatus422,
@@ -1127,17 +1180,31 @@ export type {
   AuthRevokeSuperuserInvitationResponse,
   AuthRevokeSuperuserInvitationResponses,
   AuthRevokeSuperuserInvitationStatus200,
+  AuthRevokeSuperuserInvitationStatus401,
   AuthRevokeSuperuserInvitationStatus403,
   AuthRevokeSuperuserInvitationStatus404,
   AuthRevokeSuperuserInvitationStatus409,
   AuthRevokeSuperuserInvitationStatus422,
 } from "./AuthRevokeSuperuserInvitation.js";
 export type {
+  AuthSendAddPasswordCodeOptions,
+  AuthSendAddPasswordCodeResponse,
+  AuthSendAddPasswordCodeResponses,
+  AuthSendAddPasswordCodeStatus200,
+  AuthSendAddPasswordCodeStatus400,
+  AuthSendAddPasswordCodeStatus401,
+  AuthSendAddPasswordCodeStatus403,
+  AuthSendAddPasswordCodeStatus422,
+  AuthSendAddPasswordCodeStatus429,
+} from "./AuthSendAddPasswordCode.js";
+export type {
   AuthSendEmailChangeCodeOptions,
   AuthSendEmailChangeCodeResponse,
   AuthSendEmailChangeCodeResponses,
   AuthSendEmailChangeCodeStatus200,
   AuthSendEmailChangeCodeStatus400,
+  AuthSendEmailChangeCodeStatus401,
+  AuthSendEmailChangeCodeStatus403,
   AuthSendEmailChangeCodeStatus422,
   AuthSendEmailChangeCodeStatus429,
 } from "./AuthSendEmailChangeCode.js";
@@ -1169,6 +1236,8 @@ export type {
   AuthTwofaActivateResponses,
   AuthTwofaActivateStatus200,
   AuthTwofaActivateStatus400,
+  AuthTwofaActivateStatus401,
+  AuthTwofaActivateStatus403,
   AuthTwofaActivateStatus422,
   AuthTwofaActivateStatus429,
 } from "./AuthTwofaActivate.js";
@@ -1179,9 +1248,22 @@ export type {
   AuthTwofaDisableResponses,
   AuthTwofaDisableStatus200,
   AuthTwofaDisableStatus400,
+  AuthTwofaDisableStatus401,
+  AuthTwofaDisableStatus403,
   AuthTwofaDisableStatus422,
   AuthTwofaDisableStatus429,
 } from "./AuthTwofaDisable.js";
+export type {
+  AuthTwofaSendCodeOptions,
+  AuthTwofaSendCodeResponse,
+  AuthTwofaSendCodeResponses,
+  AuthTwofaSendCodeStatus200,
+  AuthTwofaSendCodeStatus400,
+  AuthTwofaSendCodeStatus401,
+  AuthTwofaSendCodeStatus403,
+  AuthTwofaSendCodeStatus422,
+  AuthTwofaSendCodeStatus429,
+} from "./AuthTwofaSendCode.js";
 export type {
   AuthTwofaSetupOptions,
   AuthTwofaSetupResponse,
@@ -1219,6 +1301,8 @@ export type {
   AuthUpdatePasswordMeResponses,
   AuthUpdatePasswordMeStatus200,
   AuthUpdatePasswordMeStatus400,
+  AuthUpdatePasswordMeStatus401,
+  AuthUpdatePasswordMeStatus403,
   AuthUpdatePasswordMeStatus422,
   AuthUpdatePasswordMeStatus429,
 } from "./AuthUpdatePasswordMe.js";
@@ -1229,6 +1313,8 @@ export type {
   AuthUpdateRoleResponse,
   AuthUpdateRoleResponses,
   AuthUpdateRoleStatus200,
+  AuthUpdateRoleStatus401,
+  AuthUpdateRoleStatus403,
   AuthUpdateRoleStatus404,
   AuthUpdateRoleStatus422,
 } from "./AuthUpdateRole.js";
@@ -1239,6 +1325,8 @@ export type {
   AuthUpdateRoleAssignmentResponse,
   AuthUpdateRoleAssignmentResponses,
   AuthUpdateRoleAssignmentStatus200,
+  AuthUpdateRoleAssignmentStatus401,
+  AuthUpdateRoleAssignmentStatus403,
   AuthUpdateRoleAssignmentStatus404,
   AuthUpdateRoleAssignmentStatus422,
 } from "./AuthUpdateRoleAssignment.js";
@@ -1249,6 +1337,7 @@ export type {
   AuthUpdateUserResponse,
   AuthUpdateUserResponses,
   AuthUpdateUserStatus200,
+  AuthUpdateUserStatus401,
   AuthUpdateUserStatus403,
   AuthUpdateUserStatus404,
   AuthUpdateUserStatus409,
@@ -1261,6 +1350,8 @@ export type {
   AuthUpdateUserMeResponses,
   AuthUpdateUserMeStatus200,
   AuthUpdateUserMeStatus400,
+  AuthUpdateUserMeStatus401,
+  AuthUpdateUserMeStatus403,
   AuthUpdateUserMeStatus409,
   AuthUpdateUserMeStatus422,
   AuthUpdateUserMeStatus429,
@@ -1303,6 +1394,7 @@ export type {
   BillingCreateAppSubscriptionCheckoutResponse,
   BillingCreateAppSubscriptionCheckoutResponses,
   BillingCreateAppSubscriptionCheckoutStatus201,
+  BillingCreateAppSubscriptionCheckoutStatus400,
   BillingCreateAppSubscriptionCheckoutStatus401,
   BillingCreateAppSubscriptionCheckoutStatus403,
   BillingCreateAppSubscriptionCheckoutStatus404,
@@ -1340,6 +1432,7 @@ export type {
   BillingCreateOrgPortalSessionResponse,
   BillingCreateOrgPortalSessionResponses,
   BillingCreateOrgPortalSessionStatus201,
+  BillingCreateOrgPortalSessionStatus400,
   BillingCreateOrgPortalSessionStatus401,
   BillingCreateOrgPortalSessionStatus403,
   BillingCreateOrgPortalSessionStatus404,
@@ -1354,6 +1447,7 @@ export type {
   BillingCreateSubscriptionCheckoutResponses,
   BillingCreateSubscriptionCheckoutStatus201,
   BillingCreateSubscriptionCheckoutStatus401,
+  BillingCreateSubscriptionCheckoutStatus403,
   BillingCreateSubscriptionCheckoutStatus422,
   BillingCreateSubscriptionCheckoutStatus502,
   BillingCreateSubscriptionCheckoutStatus503,
@@ -1432,6 +1526,7 @@ export type {
   BillingListAppSubscriptionsResponse,
   BillingListAppSubscriptionsResponses,
   BillingListAppSubscriptionsStatus200,
+  BillingListAppSubscriptionsStatus400,
   BillingListAppSubscriptionsStatus401,
   BillingListAppSubscriptionsStatus403,
   BillingListAppSubscriptionsStatus404,
@@ -1515,8 +1610,8 @@ export type { BinaryFile } from "./BinaryFile.js";
 export type { BodyAuthLoginAccessToken } from "./BodyAuthLoginAccessToken.js";
 export type { BodyHrImportTerminalPunches } from "./BodyHrImportTerminalPunches.js";
 export type { BodyHrUploadDocument } from "./BodyHrUploadDocument.js";
-export type { BodyPrintixImportOrgTickets } from "./BodyPrintixImportOrgTickets.js";
-export type { BodyPrintixImportTickets } from "./BodyPrintixImportTickets.js";
+export type { BodyTicketingImportOrgTickets } from "./BodyTicketingImportOrgTickets.js";
+export type { BodyTicketingImportTickets } from "./BodyTicketingImportTickets.js";
 export type { BookingAddOnLine } from "./BookingAddOnLine.js";
 export type { BookingAgenda } from "./BookingAgenda.js";
 export type { BookingAgendaDay } from "./BookingAgendaDay.js";
@@ -3733,6 +3828,8 @@ export { challengeStatus } from "./ChallengeStatus.js";
 export type { CheckInCreate } from "./CheckInCreate.js";
 export type { CheckInPublic } from "./CheckInPublic.js";
 export type { CheckoutSessionPublic } from "./CheckoutSessionPublic.js";
+export type { ClientErrorApp } from "./ClientErrorApp.js";
+export { clientErrorApp } from "./ClientErrorApp.js";
 export type { ClientErrorReport } from "./ClientErrorReport.js";
 export type { ClockPunchApprove } from "./ClockPunchApprove.js";
 export type { ClockPunchApproveBody } from "./ClockPunchApproveBody.js";
@@ -3844,6 +3941,7 @@ export type {
   CommerceOrgGetProductResponse,
   CommerceOrgGetProductResponses,
   CommerceOrgGetProductStatus200,
+  CommerceOrgGetProductStatus400,
   CommerceOrgGetProductStatus401,
   CommerceOrgGetProductStatus403,
   CommerceOrgGetProductStatus404,
@@ -3856,6 +3954,7 @@ export type {
   CommerceOrgGetSaleResponse,
   CommerceOrgGetSaleResponses,
   CommerceOrgGetSaleStatus200,
+  CommerceOrgGetSaleStatus400,
   CommerceOrgGetSaleStatus401,
   CommerceOrgGetSaleStatus403,
   CommerceOrgGetSaleStatus404,
@@ -3868,6 +3967,7 @@ export type {
   CommerceOrgGetSalesbusRunResponse,
   CommerceOrgGetSalesbusRunResponses,
   CommerceOrgGetSalesbusRunStatus200,
+  CommerceOrgGetSalesbusRunStatus400,
   CommerceOrgGetSalesbusRunStatus401,
   CommerceOrgGetSalesbusRunStatus403,
   CommerceOrgGetSalesbusRunStatus404,
@@ -3880,6 +3980,7 @@ export type {
   CommerceOrgGetSalesbusRunSummaryResponse,
   CommerceOrgGetSalesbusRunSummaryResponses,
   CommerceOrgGetSalesbusRunSummaryStatus200,
+  CommerceOrgGetSalesbusRunSummaryStatus400,
   CommerceOrgGetSalesbusRunSummaryStatus401,
   CommerceOrgGetSalesbusRunSummaryStatus403,
   CommerceOrgGetSalesbusRunSummaryStatus404,
@@ -3891,6 +3992,7 @@ export type {
   CommerceOrgGetSettingsResponse,
   CommerceOrgGetSettingsResponses,
   CommerceOrgGetSettingsStatus200,
+  CommerceOrgGetSettingsStatus400,
   CommerceOrgGetSettingsStatus401,
   CommerceOrgGetSettingsStatus403,
   CommerceOrgGetSettingsStatus404,
@@ -3903,6 +4005,7 @@ export type {
   CommerceOrgListFavouritesResponse,
   CommerceOrgListFavouritesResponses,
   CommerceOrgListFavouritesStatus200,
+  CommerceOrgListFavouritesStatus400,
   CommerceOrgListFavouritesStatus401,
   CommerceOrgListFavouritesStatus403,
   CommerceOrgListFavouritesStatus404,
@@ -3916,6 +4019,7 @@ export type {
   CommerceOrgListPricesResponse,
   CommerceOrgListPricesResponses,
   CommerceOrgListPricesStatus200,
+  CommerceOrgListPricesStatus400,
   CommerceOrgListPricesStatus401,
   CommerceOrgListPricesStatus403,
   CommerceOrgListPricesStatus404,
@@ -3928,6 +4032,7 @@ export type {
   CommerceOrgListProductsResponse,
   CommerceOrgListProductsResponses,
   CommerceOrgListProductsStatus200,
+  CommerceOrgListProductsStatus400,
   CommerceOrgListProductsStatus401,
   CommerceOrgListProductsStatus403,
   CommerceOrgListProductsStatus404,
@@ -3952,6 +4057,7 @@ export type {
   CommerceOrgListSalesbusRoutesResponse,
   CommerceOrgListSalesbusRoutesResponses,
   CommerceOrgListSalesbusRoutesStatus200,
+  CommerceOrgListSalesbusRoutesStatus400,
   CommerceOrgListSalesbusRoutesStatus401,
   CommerceOrgListSalesbusRoutesStatus403,
   CommerceOrgListSalesbusRoutesStatus404,
@@ -3964,6 +4070,7 @@ export type {
   CommerceOrgListSalesbusRunsResponse,
   CommerceOrgListSalesbusRunsResponses,
   CommerceOrgListSalesbusRunsStatus200,
+  CommerceOrgListSalesbusRunsStatus400,
   CommerceOrgListSalesbusRunsStatus401,
   CommerceOrgListSalesbusRunsStatus403,
   CommerceOrgListSalesbusRunsStatus404,
@@ -3976,6 +4083,7 @@ export type {
   CommerceOrgListSalesbusVisitsResponse,
   CommerceOrgListSalesbusVisitsResponses,
   CommerceOrgListSalesbusVisitsStatus200,
+  CommerceOrgListSalesbusVisitsStatus400,
   CommerceOrgListSalesbusVisitsStatus401,
   CommerceOrgListSalesbusVisitsStatus403,
   CommerceOrgListSalesbusVisitsStatus404,
@@ -3989,6 +4097,7 @@ export type {
   CommerceOrgListUnitsResponse,
   CommerceOrgListUnitsResponses,
   CommerceOrgListUnitsStatus200,
+  CommerceOrgListUnitsStatus400,
   CommerceOrgListUnitsStatus401,
   CommerceOrgListUnitsStatus403,
   CommerceOrgListUnitsStatus404,
@@ -4001,6 +4110,7 @@ export type {
   CommerceOrgLookupBarcodeResponse,
   CommerceOrgLookupBarcodeResponses,
   CommerceOrgLookupBarcodeStatus200,
+  CommerceOrgLookupBarcodeStatus400,
   CommerceOrgLookupBarcodeStatus401,
   CommerceOrgLookupBarcodeStatus403,
   CommerceOrgLookupBarcodeStatus404,
@@ -4029,6 +4139,7 @@ export type {
   CommerceOrgRemoveFavouriteResponse,
   CommerceOrgRemoveFavouriteResponses,
   CommerceOrgRemoveFavouriteStatus200,
+  CommerceOrgRemoveFavouriteStatus400,
   CommerceOrgRemoveFavouriteStatus401,
   CommerceOrgRemoveFavouriteStatus403,
   CommerceOrgRemoveFavouriteStatus404,
@@ -4054,6 +4165,7 @@ export type {
   CommerceOrgSetFavouriteResponse,
   CommerceOrgSetFavouriteResponses,
   CommerceOrgSetFavouriteStatus200,
+  CommerceOrgSetFavouriteStatus400,
   CommerceOrgSetFavouriteStatus401,
   CommerceOrgSetFavouriteStatus403,
   CommerceOrgSetFavouriteStatus404,
@@ -4082,6 +4194,7 @@ export type {
   CommerceOrgUpdateProductResponse,
   CommerceOrgUpdateProductResponses,
   CommerceOrgUpdateProductStatus200,
+  CommerceOrgUpdateProductStatus400,
   CommerceOrgUpdateProductStatus401,
   CommerceOrgUpdateProductStatus403,
   CommerceOrgUpdateProductStatus404,
@@ -4843,6 +4956,7 @@ export type {
   EventsCreateSuggestionResponse,
   EventsCreateSuggestionResponses,
   EventsCreateSuggestionStatus201,
+  EventsCreateSuggestionStatus401,
   EventsCreateSuggestionStatus422,
   EventsCreateSuggestionStatus429,
 } from "./EventsCreateSuggestion.js";
@@ -4863,6 +4977,7 @@ export type {
   EventsGetGroupResponse,
   EventsGetGroupResponses,
   EventsGetGroupStatus200,
+  EventsGetGroupStatus401,
   EventsGetGroupStatus404,
   EventsGetGroupStatus422,
 } from "./EventsGetGroup.js";
@@ -4872,6 +4987,7 @@ export type {
   EventsGetListingResponse,
   EventsGetListingResponses,
   EventsGetListingStatus200,
+  EventsGetListingStatus401,
   EventsGetListingStatus404,
   EventsGetListingStatus422,
 } from "./EventsGetListing.js";
@@ -4974,6 +5090,7 @@ export type {
   EventsGetOrganiserResponse,
   EventsGetOrganiserResponses,
   EventsGetOrganiserStatus200,
+  EventsGetOrganiserStatus401,
   EventsGetOrganiserStatus404,
   EventsGetOrganiserStatus422,
 } from "./EventsGetOrganiser.js";
@@ -5024,6 +5141,7 @@ export type {
   EventsGetPersonResponse,
   EventsGetPersonResponses,
   EventsGetPersonStatus200,
+  EventsGetPersonStatus401,
   EventsGetPersonStatus404,
   EventsGetPersonStatus422,
 } from "./EventsGetPerson.js";
@@ -5255,6 +5373,7 @@ export type {
   EventsOrgGetOrderResponse,
   EventsOrgGetOrderResponses,
   EventsOrgGetOrderStatus200,
+  EventsOrgGetOrderStatus400,
   EventsOrgGetOrderStatus401,
   EventsOrgGetOrderStatus403,
   EventsOrgGetOrderStatus404,
@@ -5268,6 +5387,7 @@ export type {
   EventsOrgListAttendeesResponse,
   EventsOrgListAttendeesResponses,
   EventsOrgListAttendeesStatus200,
+  EventsOrgListAttendeesStatus400,
   EventsOrgListAttendeesStatus401,
   EventsOrgListAttendeesStatus403,
   EventsOrgListAttendeesStatus404,
@@ -5281,6 +5401,7 @@ export type {
   EventsOrgListOrdersResponse,
   EventsOrgListOrdersResponses,
   EventsOrgListOrdersStatus200,
+  EventsOrgListOrdersStatus400,
   EventsOrgListOrdersStatus401,
   EventsOrgListOrdersStatus403,
   EventsOrgListOrdersStatus404,
@@ -5786,6 +5907,7 @@ export type {
   HrActionLeaveRequestResponse,
   HrActionLeaveRequestResponses,
   HrActionLeaveRequestStatus200,
+  HrActionLeaveRequestStatus401,
   HrActionLeaveRequestStatus403,
   HrActionLeaveRequestStatus404,
   HrActionLeaveRequestStatus409,
@@ -5799,6 +5921,7 @@ export type {
   HrActionShiftSwapResponses,
   HrActionShiftSwapStatus200,
   HrActionShiftSwapStatus400,
+  HrActionShiftSwapStatus401,
   HrActionShiftSwapStatus403,
   HrActionShiftSwapStatus404,
   HrActionShiftSwapStatus409,
@@ -5823,6 +5946,7 @@ export type {
   HrApproveClockPunchResponse,
   HrApproveClockPunchResponses,
   HrApproveClockPunchStatus200,
+  HrApproveClockPunchStatus401,
   HrApproveClockPunchStatus403,
   HrApproveClockPunchStatus404,
   HrApproveClockPunchStatus409,
@@ -5861,6 +5985,7 @@ export type {
   HrApproveStaffRegistrationResponse,
   HrApproveStaffRegistrationResponses,
   HrApproveStaffRegistrationStatus200,
+  HrApproveStaffRegistrationStatus401,
   HrApproveStaffRegistrationStatus403,
   HrApproveStaffRegistrationStatus404,
   HrApproveStaffRegistrationStatus409,
@@ -5874,6 +5999,7 @@ export type {
   HrApproveTimesheetResponses,
   HrApproveTimesheetStatus200,
   HrApproveTimesheetStatus400,
+  HrApproveTimesheetStatus401,
   HrApproveTimesheetStatus403,
   HrApproveTimesheetStatus404,
   HrApproveTimesheetStatus409,
@@ -5885,6 +6011,7 @@ export type {
   HrArchiveDocumentResponse,
   HrArchiveDocumentResponses,
   HrArchiveDocumentStatus200,
+  HrArchiveDocumentStatus401,
   HrArchiveDocumentStatus403,
   HrArchiveDocumentStatus404,
   HrArchiveDocumentStatus422,
@@ -5896,6 +6023,7 @@ export type {
   HrArchiveTrainingRecordResponse,
   HrArchiveTrainingRecordResponses,
   HrArchiveTrainingRecordStatus200,
+  HrArchiveTrainingRecordStatus401,
   HrArchiveTrainingRecordStatus403,
   HrArchiveTrainingRecordStatus404,
   HrArchiveTrainingRecordStatus422,
@@ -5907,6 +6035,7 @@ export type {
   HrBulkAssignmentsResponses,
   HrBulkAssignmentsStatus200,
   HrBulkAssignmentsStatus400,
+  HrBulkAssignmentsStatus401,
   HrBulkAssignmentsStatus403,
   HrBulkAssignmentsStatus404,
   HrBulkAssignmentsStatus409,
@@ -5918,6 +6047,7 @@ export type {
   HrCheckPeriodRulesResponse,
   HrCheckPeriodRulesResponses,
   HrCheckPeriodRulesStatus200,
+  HrCheckPeriodRulesStatus401,
   HrCheckPeriodRulesStatus403,
   HrCheckPeriodRulesStatus404,
   HrCheckPeriodRulesStatus422,
@@ -5928,6 +6058,7 @@ export type {
   HrCheckShiftSwapRulesResponse,
   HrCheckShiftSwapRulesResponses,
   HrCheckShiftSwapRulesStatus200,
+  HrCheckShiftSwapRulesStatus401,
   HrCheckShiftSwapRulesStatus403,
   HrCheckShiftSwapRulesStatus404,
   HrCheckShiftSwapRulesStatus422,
@@ -5939,6 +6070,7 @@ export type {
   HrClockResponses,
   HrClockStatus200,
   HrClockStatus400,
+  HrClockStatus401,
   HrClockStatus403,
   HrClockStatus404,
   HrClockStatus409,
@@ -5964,6 +6096,7 @@ export type {
   HrClosePeriodResponses,
   HrClosePeriodStatus200,
   HrClosePeriodStatus400,
+  HrClosePeriodStatus401,
   HrClosePeriodStatus403,
   HrClosePeriodStatus404,
   HrClosePeriodStatus422,
@@ -6001,6 +6134,7 @@ export type {
   HrCreateAbsenteeReportResponses,
   HrCreateAbsenteeReportStatus201,
   HrCreateAbsenteeReportStatus400,
+  HrCreateAbsenteeReportStatus401,
   HrCreateAbsenteeReportStatus403,
   HrCreateAbsenteeReportStatus422,
 } from "./HrCreateAbsenteeReport.js";
@@ -6011,6 +6145,7 @@ export type {
   HrCreateCalendarEventResponses,
   HrCreateCalendarEventStatus201,
   HrCreateCalendarEventStatus400,
+  HrCreateCalendarEventStatus401,
   HrCreateCalendarEventStatus403,
   HrCreateCalendarEventStatus404,
   HrCreateCalendarEventStatus422,
@@ -6021,6 +6156,7 @@ export type {
   HrCreateClockSiteResponse,
   HrCreateClockSiteResponses,
   HrCreateClockSiteStatus201,
+  HrCreateClockSiteStatus401,
   HrCreateClockSiteStatus403,
   HrCreateClockSiteStatus404,
   HrCreateClockSiteStatus422,
@@ -6045,6 +6181,7 @@ export type {
   HrCreateDepartmentResponses,
   HrCreateDepartmentStatus201,
   HrCreateDepartmentStatus400,
+  HrCreateDepartmentStatus401,
   HrCreateDepartmentStatus403,
   HrCreateDepartmentStatus422,
 } from "./HrCreateDepartment.js";
@@ -6082,6 +6219,7 @@ export type {
   HrCreateHolidayStatus200,
   HrCreateHolidayStatus201,
   HrCreateHolidayStatus400,
+  HrCreateHolidayStatus401,
   HrCreateHolidayStatus403,
   HrCreateHolidayStatus422,
 } from "./HrCreateHoliday.js";
@@ -6093,6 +6231,7 @@ export type {
   HrCreateHrEmploymentResponses,
   HrCreateHrEmploymentStatus201,
   HrCreateHrEmploymentStatus400,
+  HrCreateHrEmploymentStatus401,
   HrCreateHrEmploymentStatus403,
   HrCreateHrEmploymentStatus404,
   HrCreateHrEmploymentStatus422,
@@ -6104,6 +6243,7 @@ export type {
   HrCreateInstanceResponses,
   HrCreateInstanceStatus200,
   HrCreateInstanceStatus201,
+  HrCreateInstanceStatus401,
   HrCreateInstanceStatus403,
   HrCreateInstanceStatus404,
   HrCreateInstanceStatus422,
@@ -6115,6 +6255,7 @@ export type {
   HrCreateLeaveRequestResponses,
   HrCreateLeaveRequestStatus201,
   HrCreateLeaveRequestStatus400,
+  HrCreateLeaveRequestStatus401,
   HrCreateLeaveRequestStatus403,
   HrCreateLeaveRequestStatus422,
 } from "./HrCreateLeaveRequest.js";
@@ -6124,6 +6265,7 @@ export type {
   HrCreateOrganisationResponse,
   HrCreateOrganisationResponses,
   HrCreateOrganisationStatus201,
+  HrCreateOrganisationStatus401,
   HrCreateOrganisationStatus403,
   HrCreateOrganisationStatus409,
   HrCreateOrganisationStatus422,
@@ -6135,6 +6277,7 @@ export type {
   HrCreateParkingPermitResponses,
   HrCreateParkingPermitStatus201,
   HrCreateParkingPermitStatus400,
+  HrCreateParkingPermitStatus401,
   HrCreateParkingPermitStatus403,
   HrCreateParkingPermitStatus422,
 } from "./HrCreateParkingPermit.js";
@@ -6198,6 +6341,7 @@ export type {
   HrCreatePeriodResponses,
   HrCreatePeriodStatus201,
   HrCreatePeriodStatus400,
+  HrCreatePeriodStatus401,
   HrCreatePeriodStatus403,
   HrCreatePeriodStatus422,
 } from "./HrCreatePeriod.js";
@@ -6208,6 +6352,7 @@ export type {
   HrCreateShiftResponses,
   HrCreateShiftStatus201,
   HrCreateShiftStatus400,
+  HrCreateShiftStatus401,
   HrCreateShiftStatus403,
   HrCreateShiftStatus422,
 } from "./HrCreateShift.js";
@@ -6218,6 +6363,7 @@ export type {
   HrCreateShiftSwapResponses,
   HrCreateShiftSwapStatus201,
   HrCreateShiftSwapStatus400,
+  HrCreateShiftSwapStatus401,
   HrCreateShiftSwapStatus403,
   HrCreateShiftSwapStatus422,
 } from "./HrCreateShiftSwap.js";
@@ -6241,6 +6387,7 @@ export type {
   HrCreateStatusReportResponses,
   HrCreateStatusReportStatus201,
   HrCreateStatusReportStatus400,
+  HrCreateStatusReportStatus401,
   HrCreateStatusReportStatus403,
   HrCreateStatusReportStatus422,
 } from "./HrCreateStatusReport.js";
@@ -6264,6 +6411,7 @@ export type {
   HrCreateTemplateResponses,
   HrCreateTemplateStatus200,
   HrCreateTemplateStatus201,
+  HrCreateTemplateStatus401,
   HrCreateTemplateStatus403,
   HrCreateTemplateStatus422,
 } from "./HrCreateTemplate.js";
@@ -6275,6 +6423,7 @@ export type {
   HrCreateTemplateStepResponses,
   HrCreateTemplateStepStatus200,
   HrCreateTemplateStepStatus201,
+  HrCreateTemplateStepStatus401,
   HrCreateTemplateStepStatus403,
   HrCreateTemplateStepStatus404,
   HrCreateTemplateStepStatus422,
@@ -6286,6 +6435,7 @@ export type {
   HrCreateTimesheetResponses,
   HrCreateTimesheetStatus201,
   HrCreateTimesheetStatus400,
+  HrCreateTimesheetStatus401,
   HrCreateTimesheetStatus403,
   HrCreateTimesheetStatus422,
 } from "./HrCreateTimesheet.js";
@@ -6296,6 +6446,7 @@ export type {
   HrCreateTrainingRecordResponses,
   HrCreateTrainingRecordStatus201,
   HrCreateTrainingRecordStatus400,
+  HrCreateTrainingRecordStatus401,
   HrCreateTrainingRecordStatus403,
   HrCreateTrainingRecordStatus422,
 } from "./HrCreateTrainingRecord.js";
@@ -6307,6 +6458,7 @@ export type {
   HrDeleteAbsenteeReportResponses,
   HrDeleteAbsenteeReportStatus204,
   HrDeleteAbsenteeReportStatus400,
+  HrDeleteAbsenteeReportStatus401,
   HrDeleteAbsenteeReportStatus403,
   HrDeleteAbsenteeReportStatus404,
   HrDeleteAbsenteeReportStatus422,
@@ -6317,6 +6469,7 @@ export type {
   HrDeleteDepartmentRuleSetResponse,
   HrDeleteDepartmentRuleSetResponses,
   HrDeleteDepartmentRuleSetStatus204,
+  HrDeleteDepartmentRuleSetStatus401,
   HrDeleteDepartmentRuleSetStatus403,
   HrDeleteDepartmentRuleSetStatus422,
 } from "./HrDeleteDepartmentRuleSet.js";
@@ -6327,6 +6480,7 @@ export type {
   HrDeleteDraftTimesheetResponses,
   HrDeleteDraftTimesheetStatus204,
   HrDeleteDraftTimesheetStatus400,
+  HrDeleteDraftTimesheetStatus401,
   HrDeleteDraftTimesheetStatus403,
   HrDeleteDraftTimesheetStatus404,
   HrDeleteDraftTimesheetStatus422,
@@ -6338,6 +6492,7 @@ export type {
   HrDeleteLeaveRequestResponses,
   HrDeleteLeaveRequestStatus204,
   HrDeleteLeaveRequestStatus400,
+  HrDeleteLeaveRequestStatus401,
   HrDeleteLeaveRequestStatus403,
   HrDeleteLeaveRequestStatus404,
   HrDeleteLeaveRequestStatus422,
@@ -6349,6 +6504,7 @@ export type {
   HrDeleteMySignatureStatus204,
   HrDeleteMySignatureStatus400,
   HrDeleteMySignatureStatus401,
+  HrDeleteMySignatureStatus403,
   HrDeleteMySignatureStatus422,
 } from "./HrDeleteMySignature.js";
 export type {
@@ -6371,6 +6527,7 @@ export type {
   HrDeleteShiftSwapResponses,
   HrDeleteShiftSwapStatus204,
   HrDeleteShiftSwapStatus400,
+  HrDeleteShiftSwapStatus401,
   HrDeleteShiftSwapStatus403,
   HrDeleteShiftSwapStatus404,
   HrDeleteShiftSwapStatus422,
@@ -6382,6 +6539,7 @@ export type {
   HrDeleteStatusReportResponses,
   HrDeleteStatusReportStatus204,
   HrDeleteStatusReportStatus400,
+  HrDeleteStatusReportStatus401,
   HrDeleteStatusReportStatus403,
   HrDeleteStatusReportStatus404,
   HrDeleteStatusReportStatus422,
@@ -6392,6 +6550,7 @@ export type {
   HrDownloadDocumentResponse,
   HrDownloadDocumentResponses,
   HrDownloadDocumentStatus307,
+  HrDownloadDocumentStatus401,
   HrDownloadDocumentStatus403,
   HrDownloadDocumentStatus404,
   HrDownloadDocumentStatus422,
@@ -6405,6 +6564,7 @@ export type {
   HrDownloadSignedDocumentStatus200,
   HrDownloadSignedDocumentStatus200Json,
   HrDownloadSignedDocumentStatus200Pdf,
+  HrDownloadSignedDocumentStatus401,
   HrDownloadSignedDocumentStatus403,
   HrDownloadSignedDocumentStatus404,
   HrDownloadSignedDocumentStatus422,
@@ -6454,6 +6614,7 @@ export type {
   HrGetAbsenteeReportsResponse,
   HrGetAbsenteeReportsResponses,
   HrGetAbsenteeReportsStatus200,
+  HrGetAbsenteeReportsStatus401,
   HrGetAbsenteeReportsStatus403,
   HrGetAbsenteeReportsStatus422,
 } from "./HrGetAbsenteeReports.js";
@@ -6464,6 +6625,7 @@ export type {
   HrGetAttendanceReviewResponses,
   HrGetAttendanceReviewStatus200,
   HrGetAttendanceReviewStatus400,
+  HrGetAttendanceReviewStatus401,
   HrGetAttendanceReviewStatus403,
   HrGetAttendanceReviewStatus404,
   HrGetAttendanceReviewStatus409,
@@ -6476,6 +6638,7 @@ export type {
   HrGetAttendanceWeekResponses,
   HrGetAttendanceWeekStatus200,
   HrGetAttendanceWeekStatus400,
+  HrGetAttendanceWeekStatus401,
   HrGetAttendanceWeekStatus403,
   HrGetAttendanceWeekStatus404,
   HrGetAttendanceWeekStatus409,
@@ -6488,6 +6651,7 @@ export type {
   HrGetAttendanceWeekPdfResponses,
   HrGetAttendanceWeekPdfStatus200,
   HrGetAttendanceWeekPdfStatus400,
+  HrGetAttendanceWeekPdfStatus401,
   HrGetAttendanceWeekPdfStatus403,
   HrGetAttendanceWeekPdfStatus404,
   HrGetAttendanceWeekPdfStatus409,
@@ -6499,6 +6663,7 @@ export type {
   HrGetDepartmentRuleSetResponse,
   HrGetDepartmentRuleSetResponses,
   HrGetDepartmentRuleSetStatus200,
+  HrGetDepartmentRuleSetStatus401,
   HrGetDepartmentRuleSetStatus403,
   HrGetDepartmentRuleSetStatus422,
 } from "./HrGetDepartmentRuleSet.js";
@@ -6508,6 +6673,7 @@ export type {
   HrGetDepartmentRulesResponse,
   HrGetDepartmentRulesResponses,
   HrGetDepartmentRulesStatus200,
+  HrGetDepartmentRulesStatus401,
   HrGetDepartmentRulesStatus403,
   HrGetDepartmentRulesStatus422,
 } from "./HrGetDepartmentRules.js";
@@ -6518,6 +6684,7 @@ export type {
   HrGetDepartmentTimesheetsResponses,
   HrGetDepartmentTimesheetsStatus200,
   HrGetDepartmentTimesheetsStatus400,
+  HrGetDepartmentTimesheetsStatus401,
   HrGetDepartmentTimesheetsStatus403,
   HrGetDepartmentTimesheetsStatus422,
 } from "./HrGetDepartmentTimesheets.js";
@@ -6527,6 +6694,7 @@ export type {
   HrGetDocumentResponse,
   HrGetDocumentResponses,
   HrGetDocumentStatus200,
+  HrGetDocumentStatus401,
   HrGetDocumentStatus403,
   HrGetDocumentStatus404,
   HrGetDocumentStatus422,
@@ -6547,6 +6715,7 @@ export type {
   HrGetDocumentsResponse,
   HrGetDocumentsResponses,
   HrGetDocumentsStatus200,
+  HrGetDocumentsStatus401,
   HrGetDocumentsStatus403,
   HrGetDocumentsStatus422,
 } from "./HrGetDocuments.js";
@@ -6565,6 +6734,7 @@ export type {
   HrGetHrEmploymentResponse,
   HrGetHrEmploymentResponses,
   HrGetHrEmploymentStatus200,
+  HrGetHrEmploymentStatus401,
   HrGetHrEmploymentStatus403,
   HrGetHrEmploymentStatus404,
   HrGetHrEmploymentStatus422,
@@ -6574,6 +6744,8 @@ export type {
   HrGetHrProfileMeResponse,
   HrGetHrProfileMeResponses,
   HrGetHrProfileMeStatus200,
+  HrGetHrProfileMeStatus401,
+  HrGetHrProfileMeStatus403,
   HrGetHrProfileMeStatus404,
   HrGetHrProfileMeStatus422,
 } from "./HrGetHrProfileMe.js";
@@ -6582,6 +6754,7 @@ export type {
   HrGetInboxResponse,
   HrGetInboxResponses,
   HrGetInboxStatus200,
+  HrGetInboxStatus401,
   HrGetInboxStatus403,
   HrGetInboxStatus422,
 } from "./HrGetInbox.js";
@@ -6591,6 +6764,7 @@ export type {
   HrGetInstanceResponse,
   HrGetInstanceResponses,
   HrGetInstanceStatus200,
+  HrGetInstanceStatus401,
   HrGetInstanceStatus403,
   HrGetInstanceStatus404,
   HrGetInstanceStatus422,
@@ -6633,6 +6807,7 @@ export type {
   HrGetMySignatureStatus200,
   HrGetMySignatureStatus400,
   HrGetMySignatureStatus401,
+  HrGetMySignatureStatus403,
   HrGetMySignatureStatus422,
 } from "./HrGetMySignature.js";
 export type {
@@ -6643,6 +6818,7 @@ export type {
   HrGetMySignedDocumentsStatus200,
   HrGetMySignedDocumentsStatus400,
   HrGetMySignedDocumentsStatus401,
+  HrGetMySignedDocumentsStatus403,
   HrGetMySignedDocumentsStatus422,
 } from "./HrGetMySignedDocuments.js";
 export type {
@@ -6671,6 +6847,7 @@ export type {
   HrGetOrganisationRuleSetResponse,
   HrGetOrganisationRuleSetResponses,
   HrGetOrganisationRuleSetStatus200,
+  HrGetOrganisationRuleSetStatus401,
   HrGetOrganisationRuleSetStatus403,
   HrGetOrganisationRuleSetStatus422,
 } from "./HrGetOrganisationRuleSet.js";
@@ -6689,6 +6866,7 @@ export type {
   HrGetParkingPermitsResponse,
   HrGetParkingPermitsResponses,
   HrGetParkingPermitsStatus200,
+  HrGetParkingPermitsStatus401,
   HrGetParkingPermitsStatus403,
   HrGetParkingPermitsStatus422,
 } from "./HrGetParkingPermits.js";
@@ -6764,6 +6942,7 @@ export type {
   HrGetPeriodResponse,
   HrGetPeriodResponses,
   HrGetPeriodStatus200,
+  HrGetPeriodStatus401,
   HrGetPeriodStatus403,
   HrGetPeriodStatus404,
   HrGetPeriodStatus422,
@@ -6774,6 +6953,7 @@ export type {
   HrGetPeriodRevisionsResponse,
   HrGetPeriodRevisionsResponses,
   HrGetPeriodRevisionsStatus200,
+  HrGetPeriodRevisionsStatus401,
   HrGetPeriodRevisionsStatus403,
   HrGetPeriodRevisionsStatus404,
   HrGetPeriodRevisionsStatus422,
@@ -6783,6 +6963,7 @@ export type {
   HrGetProductAccessResponse,
   HrGetProductAccessResponses,
   HrGetProductAccessStatus200,
+  HrGetProductAccessStatus401,
   HrGetProductAccessStatus403,
   HrGetProductAccessStatus404,
   HrGetProductAccessStatus409,
@@ -6793,6 +6974,7 @@ export type {
   HrGetProductPoliciesResponse,
   HrGetProductPoliciesResponses,
   HrGetProductPoliciesStatus200,
+  HrGetProductPoliciesStatus401,
   HrGetProductPoliciesStatus403,
   HrGetProductPoliciesStatus404,
   HrGetProductPoliciesStatus409,
@@ -6803,6 +6985,7 @@ export type {
   HrGetRoleConfigurationResponse,
   HrGetRoleConfigurationResponses,
   HrGetRoleConfigurationStatus200,
+  HrGetRoleConfigurationStatus401,
   HrGetRoleConfigurationStatus403,
   HrGetRoleConfigurationStatus404,
   HrGetRoleConfigurationStatus409,
@@ -6814,6 +6997,7 @@ export type {
   HrGetSetupDepartmentsResponse,
   HrGetSetupDepartmentsResponses,
   HrGetSetupDepartmentsStatus200,
+  HrGetSetupDepartmentsStatus401,
   HrGetSetupDepartmentsStatus403,
   HrGetSetupDepartmentsStatus404,
   HrGetSetupDepartmentsStatus409,
@@ -6825,6 +7009,7 @@ export type {
   HrGetSetupGradesResponse,
   HrGetSetupGradesResponses,
   HrGetSetupGradesStatus200,
+  HrGetSetupGradesStatus401,
   HrGetSetupGradesStatus403,
   HrGetSetupGradesStatus404,
   HrGetSetupGradesStatus409,
@@ -6836,6 +7021,7 @@ export type {
   HrGetSetupPoliciesResponse,
   HrGetSetupPoliciesResponses,
   HrGetSetupPoliciesStatus200,
+  HrGetSetupPoliciesStatus401,
   HrGetSetupPoliciesStatus403,
   HrGetSetupPoliciesStatus404,
   HrGetSetupPoliciesStatus409,
@@ -6846,6 +7032,7 @@ export type {
   HrGetStaffCardResponse,
   HrGetStaffCardResponses,
   HrGetStaffCardStatus200,
+  HrGetStaffCardStatus401,
   HrGetStaffCardStatus403,
   HrGetStaffCardStatus404,
   HrGetStaffCardStatus409,
@@ -6858,6 +7045,7 @@ export type {
   HrGetStaffSetupResponses,
   HrGetStaffSetupStatus200,
   HrGetStaffSetupStatus400,
+  HrGetStaffSetupStatus401,
   HrGetStaffSetupStatus403,
   HrGetStaffSetupStatus404,
   HrGetStaffSetupStatus409,
@@ -6869,6 +7057,7 @@ export type {
   HrGetStatusReportResponse,
   HrGetStatusReportResponses,
   HrGetStatusReportStatus200,
+  HrGetStatusReportStatus401,
   HrGetStatusReportStatus403,
   HrGetStatusReportStatus404,
   HrGetStatusReportStatus422,
@@ -6879,6 +7068,7 @@ export type {
   HrGetStatusReportsResponse,
   HrGetStatusReportsResponses,
   HrGetStatusReportsStatus200,
+  HrGetStatusReportsStatus401,
   HrGetStatusReportsStatus403,
   HrGetStatusReportsStatus422,
 } from "./HrGetStatusReports.js";
@@ -6889,6 +7079,7 @@ export type {
   HrGetStatusStaffingResponses,
   HrGetStatusStaffingStatus200,
   HrGetStatusStaffingStatus400,
+  HrGetStatusStaffingStatus401,
   HrGetStatusStaffingStatus403,
   HrGetStatusStaffingStatus404,
   HrGetStatusStaffingStatus422,
@@ -6899,6 +7090,7 @@ export type {
   HrGetTemplatesResponse,
   HrGetTemplatesResponses,
   HrGetTemplatesStatus200,
+  HrGetTemplatesStatus401,
   HrGetTemplatesStatus403,
   HrGetTemplatesStatus422,
 } from "./HrGetTemplates.js";
@@ -6908,6 +7100,7 @@ export type {
   HrGetTimesheetResponse,
   HrGetTimesheetResponses,
   HrGetTimesheetStatus200,
+  HrGetTimesheetStatus401,
   HrGetTimesheetStatus403,
   HrGetTimesheetStatus404,
   HrGetTimesheetStatus422,
@@ -6929,6 +7122,7 @@ export type {
   HrGetTimesheetSummaryResponse,
   HrGetTimesheetSummaryResponses,
   HrGetTimesheetSummaryStatus200,
+  HrGetTimesheetSummaryStatus401,
   HrGetTimesheetSummaryStatus403,
   HrGetTimesheetSummaryStatus404,
   HrGetTimesheetSummaryStatus422,
@@ -6939,6 +7133,7 @@ export type {
   HrGetTrainingEmployeesResponse,
   HrGetTrainingEmployeesResponses,
   HrGetTrainingEmployeesStatus200,
+  HrGetTrainingEmployeesStatus401,
   HrGetTrainingEmployeesStatus403,
   HrGetTrainingEmployeesStatus422,
 } from "./HrGetTrainingEmployees.js";
@@ -6948,6 +7143,7 @@ export type {
   HrGetTrainingRecordsResponse,
   HrGetTrainingRecordsResponses,
   HrGetTrainingRecordsStatus200,
+  HrGetTrainingRecordsStatus401,
   HrGetTrainingRecordsStatus403,
   HrGetTrainingRecordsStatus422,
 } from "./HrGetTrainingRecords.js";
@@ -6978,6 +7174,7 @@ export type {
   HrImportCatalogueResponse,
   HrImportCatalogueResponses,
   HrImportCatalogueStatus200,
+  HrImportCatalogueStatus401,
   HrImportCatalogueStatus403,
   HrImportCatalogueStatus404,
   HrImportCatalogueStatus409,
@@ -6990,6 +7187,7 @@ export type {
   HrImportCsvResponses,
   HrImportCsvStatus200,
   HrImportCsvStatus400,
+  HrImportCsvStatus401,
   HrImportCsvStatus403,
   HrImportCsvStatus409,
   HrImportCsvStatus422,
@@ -7001,6 +7199,7 @@ export type {
   HrImportGridResponses,
   HrImportGridStatus200,
   HrImportGridStatus400,
+  HrImportGridStatus401,
   HrImportGridStatus403,
   HrImportGridStatus404,
   HrImportGridStatus409,
@@ -7022,6 +7221,7 @@ export type {
   HrImportStaffBalancesResponse,
   HrImportStaffBalancesResponses,
   HrImportStaffBalancesStatus200,
+  HrImportStaffBalancesStatus401,
   HrImportStaffBalancesStatus403,
   HrImportStaffBalancesStatus404,
   HrImportStaffBalancesStatus409,
@@ -7047,6 +7247,7 @@ export type {
   HrIssueParkingDecalResponses,
   HrIssueParkingDecalStatus200,
   HrIssueParkingDecalStatus400,
+  HrIssueParkingDecalStatus401,
   HrIssueParkingDecalStatus403,
   HrIssueParkingDecalStatus404,
   HrIssueParkingDecalStatus422,
@@ -7058,6 +7259,7 @@ export type {
   HrListAssignmentsResponses,
   HrListAssignmentsStatus200,
   HrListAssignmentsStatus400,
+  HrListAssignmentsStatus401,
   HrListAssignmentsStatus403,
   HrListAssignmentsStatus404,
   HrListAssignmentsStatus422,
@@ -7071,6 +7273,7 @@ export type {
   HrListCalendarEventsResponses,
   HrListCalendarEventsStatus200,
   HrListCalendarEventsStatus400,
+  HrListCalendarEventsStatus401,
   HrListCalendarEventsStatus403,
   HrListCalendarEventsStatus404,
   HrListCalendarEventsStatus422,
@@ -7081,6 +7284,7 @@ export type {
   HrListClockSitesResponse,
   HrListClockSitesResponses,
   HrListClockSitesStatus200,
+  HrListClockSitesStatus401,
   HrListClockSitesStatus403,
   HrListClockSitesStatus404,
   HrListClockSitesStatus422,
@@ -7091,6 +7295,7 @@ export type {
   HrListDepartmentMembersResponse,
   HrListDepartmentMembersResponses,
   HrListDepartmentMembersStatus200,
+  HrListDepartmentMembersStatus401,
   HrListDepartmentMembersStatus403,
   HrListDepartmentMembersStatus404,
   HrListDepartmentMembersStatus422,
@@ -7101,6 +7306,7 @@ export type {
   HrListDepartmentsResponse,
   HrListDepartmentsResponses,
   HrListDepartmentsStatus200,
+  HrListDepartmentsStatus401,
   HrListDepartmentsStatus403,
   HrListDepartmentsStatus422,
 } from "./HrListDepartments.js";
@@ -7149,6 +7355,7 @@ export type {
   HrListHolidaysResponse,
   HrListHolidaysResponses,
   HrListHolidaysStatus200,
+  HrListHolidaysStatus401,
   HrListHolidaysStatus403,
   HrListHolidaysStatus422,
 } from "./HrListHolidays.js";
@@ -7271,6 +7478,7 @@ export type {
   HrListPendingClockPunchesResponse,
   HrListPendingClockPunchesResponses,
   HrListPendingClockPunchesStatus200,
+  HrListPendingClockPunchesStatus401,
   HrListPendingClockPunchesStatus403,
   HrListPendingClockPunchesStatus422,
 } from "./HrListPendingClockPunches.js";
@@ -7293,6 +7501,7 @@ export type {
   HrListPeriodsResponse,
   HrListPeriodsResponses,
   HrListPeriodsStatus200,
+  HrListPeriodsStatus401,
   HrListPeriodsStatus403,
   HrListPeriodsStatus422,
 } from "./HrListPeriods.js";
@@ -7303,6 +7512,7 @@ export type {
   HrListRuleOverridesResponse,
   HrListRuleOverridesResponses,
   HrListRuleOverridesStatus200,
+  HrListRuleOverridesStatus401,
   HrListRuleOverridesStatus403,
   HrListRuleOverridesStatus422,
 } from "./HrListRuleOverrides.js";
@@ -7312,6 +7522,7 @@ export type {
   HrListRuleProfilesResponse,
   HrListRuleProfilesResponses,
   HrListRuleProfilesStatus200,
+  HrListRuleProfilesStatus401,
   HrListRuleProfilesStatus403,
   HrListRuleProfilesStatus422,
 } from "./HrListRuleProfiles.js";
@@ -7321,6 +7532,7 @@ export type {
   HrListShiftCatalogResponse,
   HrListShiftCatalogResponses,
   HrListShiftCatalogStatus200,
+  HrListShiftCatalogStatus401,
   HrListShiftCatalogStatus403,
   HrListShiftCatalogStatus422,
 } from "./HrListShiftCatalog.js";
@@ -7365,6 +7577,7 @@ export type {
   HrLoadProvisionalHolidaysResponses,
   HrLoadProvisionalHolidaysStatus201,
   HrLoadProvisionalHolidaysStatus400,
+  HrLoadProvisionalHolidaysStatus401,
   HrLoadProvisionalHolidaysStatus403,
   HrLoadProvisionalHolidaysStatus422,
 } from "./HrLoadProvisionalHolidays.js";
@@ -7377,6 +7590,7 @@ export type {
   HrOffboardStaffResponse,
   HrOffboardStaffResponses,
   HrOffboardStaffStatus200,
+  HrOffboardStaffStatus401,
   HrOffboardStaffStatus403,
   HrOffboardStaffStatus404,
   HrOffboardStaffStatus409,
@@ -7390,6 +7604,7 @@ export type {
   HrPatchDocumentResponses,
   HrPatchDocumentStatus200,
   HrPatchDocumentStatus400,
+  HrPatchDocumentStatus401,
   HrPatchDocumentStatus403,
   HrPatchDocumentStatus404,
   HrPatchDocumentStatus422,
@@ -7403,6 +7618,7 @@ export type {
   HrPreviewAbsenteeReportPdfStatus200Json,
   HrPreviewAbsenteeReportPdfStatus200Pdf,
   HrPreviewAbsenteeReportPdfStatus400,
+  HrPreviewAbsenteeReportPdfStatus401,
   HrPreviewAbsenteeReportPdfStatus403,
   HrPreviewAbsenteeReportPdfStatus422,
 } from "./HrPreviewAbsenteeReportPdf.js";
@@ -7412,6 +7628,7 @@ export type {
   HrPreviewCatalogueResponse,
   HrPreviewCatalogueResponses,
   HrPreviewCatalogueStatus200,
+  HrPreviewCatalogueStatus401,
   HrPreviewCatalogueStatus403,
   HrPreviewCatalogueStatus404,
   HrPreviewCatalogueStatus409,
@@ -7426,6 +7643,7 @@ export type {
   HrPreviewLeaveRequestPdfStatus200Json,
   HrPreviewLeaveRequestPdfStatus200Pdf,
   HrPreviewLeaveRequestPdfStatus400,
+  HrPreviewLeaveRequestPdfStatus401,
   HrPreviewLeaveRequestPdfStatus403,
   HrPreviewLeaveRequestPdfStatus422,
 } from "./HrPreviewLeaveRequestPdf.js";
@@ -7446,6 +7664,7 @@ export type {
   HrPreviewParkingPermitPdfResponses,
   HrPreviewParkingPermitPdfStatus200,
   HrPreviewParkingPermitPdfStatus400,
+  HrPreviewParkingPermitPdfStatus401,
   HrPreviewParkingPermitPdfStatus403,
   HrPreviewParkingPermitPdfStatus422,
 } from "./HrPreviewParkingPermitPdf.js";
@@ -7456,6 +7675,7 @@ export type {
   HrPreviewShiftSwapPdfResponses,
   HrPreviewShiftSwapPdfStatus200,
   HrPreviewShiftSwapPdfStatus400,
+  HrPreviewShiftSwapPdfStatus401,
   HrPreviewShiftSwapPdfStatus403,
   HrPreviewShiftSwapPdfStatus422,
 } from "./HrPreviewShiftSwapPdf.js";
@@ -7466,6 +7686,7 @@ export type {
   HrPreviewStatusReportPdfResponses,
   HrPreviewStatusReportPdfStatus200,
   HrPreviewStatusReportPdfStatus400,
+  HrPreviewStatusReportPdfStatus401,
   HrPreviewStatusReportPdfStatus403,
   HrPreviewStatusReportPdfStatus404,
   HrPreviewStatusReportPdfStatus422,
@@ -7478,6 +7699,7 @@ export type {
   HrProposeAttendanceCorrectionResponses,
   HrProposeAttendanceCorrectionStatus201,
   HrProposeAttendanceCorrectionStatus400,
+  HrProposeAttendanceCorrectionStatus401,
   HrProposeAttendanceCorrectionStatus403,
   HrProposeAttendanceCorrectionStatus404,
   HrProposeAttendanceCorrectionStatus409,
@@ -7491,6 +7713,7 @@ export type {
   HrPublishPeriodResponses,
   HrPublishPeriodStatus200,
   HrPublishPeriodStatus400,
+  HrPublishPeriodStatus401,
   HrPublishPeriodStatus403,
   HrPublishPeriodStatus404,
   HrPublishPeriodStatus409,
@@ -7503,6 +7726,7 @@ export type {
   HrPutDepartmentRuleSetResponse,
   HrPutDepartmentRuleSetResponses,
   HrPutDepartmentRuleSetStatus200,
+  HrPutDepartmentRuleSetStatus401,
   HrPutDepartmentRuleSetStatus403,
   HrPutDepartmentRuleSetStatus422,
 } from "./HrPutDepartmentRuleSet.js";
@@ -7513,6 +7737,7 @@ export type {
   HrPutDepartmentRulesResponse,
   HrPutDepartmentRulesResponses,
   HrPutDepartmentRulesStatus200,
+  HrPutDepartmentRulesStatus401,
   HrPutDepartmentRulesStatus403,
   HrPutDepartmentRulesStatus422,
 } from "./HrPutDepartmentRules.js";
@@ -7523,6 +7748,7 @@ export type {
   HrPutOrganisationRuleSetResponse,
   HrPutOrganisationRuleSetResponses,
   HrPutOrganisationRuleSetStatus200,
+  HrPutOrganisationRuleSetStatus401,
   HrPutOrganisationRuleSetStatus403,
   HrPutOrganisationRuleSetStatus422,
 } from "./HrPutOrganisationRuleSet.js";
@@ -7533,6 +7759,7 @@ export type {
   HrPutRuleProfileResponse,
   HrPutRuleProfileResponses,
   HrPutRuleProfileStatus200,
+  HrPutRuleProfileStatus401,
   HrPutRuleProfileStatus403,
   HrPutRuleProfileStatus404,
   HrPutRuleProfileStatus422,
@@ -7557,6 +7784,7 @@ export type {
   HrRejectClockPunchResponse,
   HrRejectClockPunchResponses,
   HrRejectClockPunchStatus200,
+  HrRejectClockPunchStatus401,
   HrRejectClockPunchStatus403,
   HrRejectClockPunchStatus404,
   HrRejectClockPunchStatus409,
@@ -7568,6 +7796,7 @@ export type {
   HrRemoveHolidayResponse,
   HrRemoveHolidayResponses,
   HrRemoveHolidayStatus204,
+  HrRemoveHolidayStatus401,
   HrRemoveHolidayStatus403,
   HrRemoveHolidayStatus404,
   HrRemoveHolidayStatus422,
@@ -7590,6 +7819,7 @@ export type {
   HrRenameOrganisationResponse,
   HrRenameOrganisationResponses,
   HrRenameOrganisationStatus200,
+  HrRenameOrganisationStatus401,
   HrRenameOrganisationStatus403,
   HrRenameOrganisationStatus404,
   HrRenameOrganisationStatus422,
@@ -7626,6 +7856,7 @@ export type {
   HrRotateClockSiteResponse,
   HrRotateClockSiteResponses,
   HrRotateClockSiteStatus200,
+  HrRotateClockSiteStatus401,
   HrRotateClockSiteStatus403,
   HrRotateClockSiteStatus404,
   HrRotateClockSiteStatus422,
@@ -7637,6 +7868,7 @@ export type {
   HrSaveAttendanceResponses,
   HrSaveAttendanceStatus200,
   HrSaveAttendanceStatus400,
+  HrSaveAttendanceStatus401,
   HrSaveAttendanceStatus403,
   HrSaveAttendanceStatus404,
   HrSaveAttendanceStatus409,
@@ -7650,6 +7882,7 @@ export type {
   HrSaveMySignatureStatus200,
   HrSaveMySignatureStatus400,
   HrSaveMySignatureStatus401,
+  HrSaveMySignatureStatus403,
   HrSaveMySignatureStatus422,
 } from "./HrSaveMySignature.js";
 export type {
@@ -7671,6 +7904,7 @@ export type {
   HrSetClockSiteActiveResponse,
   HrSetClockSiteActiveResponses,
   HrSetClockSiteActiveStatus200,
+  HrSetClockSiteActiveStatus401,
   HrSetClockSiteActiveStatus403,
   HrSetClockSiteActiveStatus404,
   HrSetClockSiteActiveStatus422,
@@ -7697,6 +7931,7 @@ export type {
   HrSubmitAbsenteeReportResponses,
   HrSubmitAbsenteeReportStatus200,
   HrSubmitAbsenteeReportStatus400,
+  HrSubmitAbsenteeReportStatus401,
   HrSubmitAbsenteeReportStatus403,
   HrSubmitAbsenteeReportStatus404,
   HrSubmitAbsenteeReportStatus422,
@@ -7709,6 +7944,7 @@ export type {
   HrSubmitAttendanceResponses,
   HrSubmitAttendanceStatus200,
   HrSubmitAttendanceStatus400,
+  HrSubmitAttendanceStatus401,
   HrSubmitAttendanceStatus403,
   HrSubmitAttendanceStatus404,
   HrSubmitAttendanceStatus409,
@@ -7722,6 +7958,7 @@ export type {
   HrSubmitLeaveRequestResponses,
   HrSubmitLeaveRequestStatus200,
   HrSubmitLeaveRequestStatus400,
+  HrSubmitLeaveRequestStatus401,
   HrSubmitLeaveRequestStatus403,
   HrSubmitLeaveRequestStatus404,
   HrSubmitLeaveRequestStatus422,
@@ -7734,6 +7971,7 @@ export type {
   HrSubmitParkingPermitResponses,
   HrSubmitParkingPermitStatus200,
   HrSubmitParkingPermitStatus400,
+  HrSubmitParkingPermitStatus401,
   HrSubmitParkingPermitStatus403,
   HrSubmitParkingPermitStatus404,
   HrSubmitParkingPermitStatus422,
@@ -7759,6 +7997,7 @@ export type {
   HrSubmitShiftSwapResponses,
   HrSubmitShiftSwapStatus200,
   HrSubmitShiftSwapStatus400,
+  HrSubmitShiftSwapStatus401,
   HrSubmitShiftSwapStatus403,
   HrSubmitShiftSwapStatus404,
   HrSubmitShiftSwapStatus422,
@@ -7771,6 +8010,7 @@ export type {
   HrSubmitStatusReportResponses,
   HrSubmitStatusReportStatus200,
   HrSubmitStatusReportStatus400,
+  HrSubmitStatusReportStatus401,
   HrSubmitStatusReportStatus403,
   HrSubmitStatusReportStatus404,
   HrSubmitStatusReportStatus422,
@@ -7783,6 +8023,7 @@ export type {
   HrSubmitTimesheetResponses,
   HrSubmitTimesheetStatus200,
   HrSubmitTimesheetStatus400,
+  HrSubmitTimesheetStatus401,
   HrSubmitTimesheetStatus403,
   HrSubmitTimesheetStatus404,
   HrSubmitTimesheetStatus409,
@@ -7796,6 +8037,7 @@ export type {
   HrTakeActionResponses,
   HrTakeActionStatus200,
   HrTakeActionStatus400,
+  HrTakeActionStatus401,
   HrTakeActionStatus403,
   HrTakeActionStatus404,
   HrTakeActionStatus409,
@@ -7809,6 +8051,7 @@ export type {
   HrUpdateAbsenteeReportResponses,
   HrUpdateAbsenteeReportStatus200,
   HrUpdateAbsenteeReportStatus400,
+  HrUpdateAbsenteeReportStatus401,
   HrUpdateAbsenteeReportStatus403,
   HrUpdateAbsenteeReportStatus404,
   HrUpdateAbsenteeReportStatus422,
@@ -7821,6 +8064,7 @@ export type {
   HrUpdateCalendarEventResponses,
   HrUpdateCalendarEventStatus200,
   HrUpdateCalendarEventStatus400,
+  HrUpdateCalendarEventStatus401,
   HrUpdateCalendarEventStatus403,
   HrUpdateCalendarEventStatus404,
   HrUpdateCalendarEventStatus422,
@@ -7833,6 +8077,7 @@ export type {
   HrUpdateDepartmentResponses,
   HrUpdateDepartmentStatus200,
   HrUpdateDepartmentStatus400,
+  HrUpdateDepartmentStatus401,
   HrUpdateDepartmentStatus403,
   HrUpdateDepartmentStatus404,
   HrUpdateDepartmentStatus422,
@@ -7859,6 +8104,7 @@ export type {
   HrUpdateHolidayResponses,
   HrUpdateHolidayStatus200,
   HrUpdateHolidayStatus400,
+  HrUpdateHolidayStatus401,
   HrUpdateHolidayStatus403,
   HrUpdateHolidayStatus404,
   HrUpdateHolidayStatus422,
@@ -7871,6 +8117,7 @@ export type {
   HrUpdateHrEmploymentResponses,
   HrUpdateHrEmploymentStatus200,
   HrUpdateHrEmploymentStatus400,
+  HrUpdateHrEmploymentStatus401,
   HrUpdateHrEmploymentStatus403,
   HrUpdateHrEmploymentStatus404,
   HrUpdateHrEmploymentStatus422,
@@ -7881,6 +8128,8 @@ export type {
   HrUpdateHrProfileMeResponse,
   HrUpdateHrProfileMeResponses,
   HrUpdateHrProfileMeStatus200,
+  HrUpdateHrProfileMeStatus401,
+  HrUpdateHrProfileMeStatus403,
   HrUpdateHrProfileMeStatus404,
   HrUpdateHrProfileMeStatus422,
 } from "./HrUpdateHrProfileMe.js";
@@ -7892,6 +8141,7 @@ export type {
   HrUpdateLeaveRequestResponses,
   HrUpdateLeaveRequestStatus200,
   HrUpdateLeaveRequestStatus400,
+  HrUpdateLeaveRequestStatus401,
   HrUpdateLeaveRequestStatus403,
   HrUpdateLeaveRequestStatus404,
   HrUpdateLeaveRequestStatus422,
@@ -7904,6 +8154,7 @@ export type {
   HrUpdateParkingPermitResponses,
   HrUpdateParkingPermitStatus200,
   HrUpdateParkingPermitStatus400,
+  HrUpdateParkingPermitStatus401,
   HrUpdateParkingPermitStatus403,
   HrUpdateParkingPermitStatus404,
   HrUpdateParkingPermitStatus422,
@@ -7956,6 +8207,7 @@ export type {
   HrUpdateRoleConfigurationResponse,
   HrUpdateRoleConfigurationResponses,
   HrUpdateRoleConfigurationStatus200,
+  HrUpdateRoleConfigurationStatus401,
   HrUpdateRoleConfigurationStatus403,
   HrUpdateRoleConfigurationStatus404,
   HrUpdateRoleConfigurationStatus409,
@@ -7968,6 +8220,7 @@ export type {
   HrUpdateSetupGradeResponse,
   HrUpdateSetupGradeResponses,
   HrUpdateSetupGradeStatus200,
+  HrUpdateSetupGradeStatus401,
   HrUpdateSetupGradeStatus403,
   HrUpdateSetupGradeStatus404,
   HrUpdateSetupGradeStatus409,
@@ -7980,6 +8233,7 @@ export type {
   HrUpdateSetupPolicyResponse,
   HrUpdateSetupPolicyResponses,
   HrUpdateSetupPolicyStatus200,
+  HrUpdateSetupPolicyStatus401,
   HrUpdateSetupPolicyStatus403,
   HrUpdateSetupPolicyStatus404,
   HrUpdateSetupPolicyStatus409,
@@ -7992,6 +8246,7 @@ export type {
   HrUpdateShiftResponse,
   HrUpdateShiftResponses,
   HrUpdateShiftStatus200,
+  HrUpdateShiftStatus401,
   HrUpdateShiftStatus403,
   HrUpdateShiftStatus404,
   HrUpdateShiftStatus422,
@@ -8004,6 +8259,7 @@ export type {
   HrUpdateShiftSwapResponses,
   HrUpdateShiftSwapStatus200,
   HrUpdateShiftSwapStatus400,
+  HrUpdateShiftSwapStatus401,
   HrUpdateShiftSwapStatus403,
   HrUpdateShiftSwapStatus404,
   HrUpdateShiftSwapStatus422,
@@ -8015,6 +8271,7 @@ export type {
   HrUpdateStaffBalanceResponse,
   HrUpdateStaffBalanceResponses,
   HrUpdateStaffBalanceStatus200,
+  HrUpdateStaffBalanceStatus401,
   HrUpdateStaffBalanceStatus403,
   HrUpdateStaffBalanceStatus404,
   HrUpdateStaffBalanceStatus409,
@@ -8028,6 +8285,7 @@ export type {
   HrUpdateStaffSetupResponses,
   HrUpdateStaffSetupStatus200,
   HrUpdateStaffSetupStatus400,
+  HrUpdateStaffSetupStatus401,
   HrUpdateStaffSetupStatus403,
   HrUpdateStaffSetupStatus404,
   HrUpdateStaffSetupStatus409,
@@ -8041,6 +8299,7 @@ export type {
   HrUpdateStatusReportResponses,
   HrUpdateStatusReportStatus200,
   HrUpdateStatusReportStatus400,
+  HrUpdateStatusReportStatus401,
   HrUpdateStatusReportStatus403,
   HrUpdateStatusReportStatus404,
   HrUpdateStatusReportStatus422,
@@ -8052,6 +8311,7 @@ export type {
   HrUploadDocumentResponses,
   HrUploadDocumentStatus201,
   HrUploadDocumentStatus400,
+  HrUploadDocumentStatus401,
   HrUploadDocumentStatus403,
   HrUploadDocumentStatus422,
   HrUploadDocumentStatus503,
@@ -8063,6 +8323,7 @@ export type {
   HrValidateCsvResponses,
   HrValidateCsvStatus200,
   HrValidateCsvStatus400,
+  HrValidateCsvStatus401,
   HrValidateCsvStatus403,
   HrValidateCsvStatus422,
 } from "./HrValidateCsv.js";
@@ -8072,6 +8333,7 @@ export type {
   HrValidateGridResponse,
   HrValidateGridResponses,
   HrValidateGridStatus200,
+  HrValidateGridStatus401,
   HrValidateGridStatus403,
   HrValidateGridStatus404,
   HrValidateGridStatus422,
@@ -8471,6 +8733,7 @@ export type {
   JanitorialCreateAreaResponse,
   JanitorialCreateAreaResponses,
   JanitorialCreateAreaStatus201,
+  JanitorialCreateAreaStatus401,
   JanitorialCreateAreaStatus403,
   JanitorialCreateAreaStatus404,
   JanitorialCreateAreaStatus409,
@@ -8483,6 +8746,7 @@ export type {
   JanitorialCreateBuildingResponse,
   JanitorialCreateBuildingResponses,
   JanitorialCreateBuildingStatus201,
+  JanitorialCreateBuildingStatus401,
   JanitorialCreateBuildingStatus403,
   JanitorialCreateBuildingStatus404,
   JanitorialCreateBuildingStatus409,
@@ -8495,6 +8759,7 @@ export type {
   JanitorialCreateContractorResponse,
   JanitorialCreateContractorResponses,
   JanitorialCreateContractorStatus201,
+  JanitorialCreateContractorStatus401,
   JanitorialCreateContractorStatus403,
   JanitorialCreateContractorStatus404,
   JanitorialCreateContractorStatus409,
@@ -8507,6 +8772,7 @@ export type {
   JanitorialCreateGrantsResponse,
   JanitorialCreateGrantsResponses,
   JanitorialCreateGrantsStatus201,
+  JanitorialCreateGrantsStatus401,
   JanitorialCreateGrantsStatus403,
   JanitorialCreateGrantsStatus404,
   JanitorialCreateGrantsStatus409,
@@ -8519,6 +8785,7 @@ export type {
   JanitorialCreateSectionResponse,
   JanitorialCreateSectionResponses,
   JanitorialCreateSectionStatus201,
+  JanitorialCreateSectionStatus401,
   JanitorialCreateSectionStatus403,
   JanitorialCreateSectionStatus404,
   JanitorialCreateSectionStatus409,
@@ -8531,6 +8798,7 @@ export type {
   JanitorialCreateShiftAssignmentResponse,
   JanitorialCreateShiftAssignmentResponses,
   JanitorialCreateShiftAssignmentStatus201,
+  JanitorialCreateShiftAssignmentStatus401,
   JanitorialCreateShiftAssignmentStatus403,
   JanitorialCreateShiftAssignmentStatus404,
   JanitorialCreateShiftAssignmentStatus409,
@@ -8543,6 +8811,7 @@ export type {
   JanitorialCreateShiftPatternResponse,
   JanitorialCreateShiftPatternResponses,
   JanitorialCreateShiftPatternStatus201,
+  JanitorialCreateShiftPatternStatus401,
   JanitorialCreateShiftPatternStatus403,
   JanitorialCreateShiftPatternStatus404,
   JanitorialCreateShiftPatternStatus409,
@@ -8555,6 +8824,7 @@ export type {
   JanitorialCreateStaffResponse,
   JanitorialCreateStaffResponses,
   JanitorialCreateStaffStatus201,
+  JanitorialCreateStaffStatus401,
   JanitorialCreateStaffStatus403,
   JanitorialCreateStaffStatus404,
   JanitorialCreateStaffStatus409,
@@ -8568,6 +8838,7 @@ export type {
   JanitorialCreateTaskResponse,
   JanitorialCreateTaskResponses,
   JanitorialCreateTaskStatus201,
+  JanitorialCreateTaskStatus401,
   JanitorialCreateTaskStatus403,
   JanitorialCreateTaskStatus404,
   JanitorialCreateTaskStatus409,
@@ -8580,6 +8851,7 @@ export type {
   JanitorialCreateZoneResponse,
   JanitorialCreateZoneResponses,
   JanitorialCreateZoneStatus201,
+  JanitorialCreateZoneStatus401,
   JanitorialCreateZoneStatus403,
   JanitorialCreateZoneStatus404,
   JanitorialCreateZoneStatus409,
@@ -8603,6 +8875,7 @@ export type {
   JanitorialGetCatalogueResponse,
   JanitorialGetCatalogueResponses,
   JanitorialGetCatalogueStatus200,
+  JanitorialGetCatalogueStatus401,
   JanitorialGetCatalogueStatus403,
   JanitorialGetCatalogueStatus404,
   JanitorialGetCatalogueStatus422,
@@ -8614,6 +8887,7 @@ export type {
   JanitorialGetShiftBoardResponse,
   JanitorialGetShiftBoardResponses,
   JanitorialGetShiftBoardStatus200,
+  JanitorialGetShiftBoardStatus401,
   JanitorialGetShiftBoardStatus403,
   JanitorialGetShiftBoardStatus404,
   JanitorialGetShiftBoardStatus422,
@@ -8625,6 +8899,7 @@ export type {
   JanitorialListGrantsResponse,
   JanitorialListGrantsResponses,
   JanitorialListGrantsStatus200,
+  JanitorialListGrantsStatus401,
   JanitorialListGrantsStatus403,
   JanitorialListGrantsStatus422,
   JanitorialListGrantsStatus503,
@@ -8634,6 +8909,7 @@ export type {
   JanitorialListStaffResponse,
   JanitorialListStaffResponses,
   JanitorialListStaffStatus200,
+  JanitorialListStaffStatus401,
   JanitorialListStaffStatus403,
   JanitorialListStaffStatus422,
   JanitorialListStaffStatus503,
@@ -8644,6 +8920,7 @@ export type {
   JanitorialRevokeGrantResponse,
   JanitorialRevokeGrantResponses,
   JanitorialRevokeGrantStatus204,
+  JanitorialRevokeGrantStatus401,
   JanitorialRevokeGrantStatus403,
   JanitorialRevokeGrantStatus404,
   JanitorialRevokeGrantStatus409,
@@ -8678,6 +8955,7 @@ export type {
   JanitorialUpdateAreaResponse,
   JanitorialUpdateAreaResponses,
   JanitorialUpdateAreaStatus200,
+  JanitorialUpdateAreaStatus401,
   JanitorialUpdateAreaStatus403,
   JanitorialUpdateAreaStatus404,
   JanitorialUpdateAreaStatus409,
@@ -8691,6 +8969,7 @@ export type {
   JanitorialUpdateBuildingResponse,
   JanitorialUpdateBuildingResponses,
   JanitorialUpdateBuildingStatus200,
+  JanitorialUpdateBuildingStatus401,
   JanitorialUpdateBuildingStatus403,
   JanitorialUpdateBuildingStatus404,
   JanitorialUpdateBuildingStatus409,
@@ -8704,6 +8983,7 @@ export type {
   JanitorialUpdateContractorResponse,
   JanitorialUpdateContractorResponses,
   JanitorialUpdateContractorStatus200,
+  JanitorialUpdateContractorStatus401,
   JanitorialUpdateContractorStatus403,
   JanitorialUpdateContractorStatus404,
   JanitorialUpdateContractorStatus409,
@@ -8717,6 +8997,7 @@ export type {
   JanitorialUpdateSectionResponse,
   JanitorialUpdateSectionResponses,
   JanitorialUpdateSectionStatus200,
+  JanitorialUpdateSectionStatus401,
   JanitorialUpdateSectionStatus403,
   JanitorialUpdateSectionStatus404,
   JanitorialUpdateSectionStatus409,
@@ -8730,6 +9011,7 @@ export type {
   JanitorialUpdateShiftAssignmentResponse,
   JanitorialUpdateShiftAssignmentResponses,
   JanitorialUpdateShiftAssignmentStatus200,
+  JanitorialUpdateShiftAssignmentStatus401,
   JanitorialUpdateShiftAssignmentStatus403,
   JanitorialUpdateShiftAssignmentStatus404,
   JanitorialUpdateShiftAssignmentStatus409,
@@ -8743,6 +9025,7 @@ export type {
   JanitorialUpdateShiftPatternResponse,
   JanitorialUpdateShiftPatternResponses,
   JanitorialUpdateShiftPatternStatus200,
+  JanitorialUpdateShiftPatternStatus401,
   JanitorialUpdateShiftPatternStatus403,
   JanitorialUpdateShiftPatternStatus404,
   JanitorialUpdateShiftPatternStatus409,
@@ -8756,6 +9039,7 @@ export type {
   JanitorialUpdateStaffResponse,
   JanitorialUpdateStaffResponses,
   JanitorialUpdateStaffStatus200,
+  JanitorialUpdateStaffStatus401,
   JanitorialUpdateStaffStatus403,
   JanitorialUpdateStaffStatus404,
   JanitorialUpdateStaffStatus409,
@@ -8769,6 +9053,7 @@ export type {
   JanitorialUpdateTaskResponse,
   JanitorialUpdateTaskResponses,
   JanitorialUpdateTaskStatus200,
+  JanitorialUpdateTaskStatus401,
   JanitorialUpdateTaskStatus403,
   JanitorialUpdateTaskStatus404,
   JanitorialUpdateTaskStatus409,
@@ -8782,6 +9067,7 @@ export type {
   JanitorialUpdateZoneResponse,
   JanitorialUpdateZoneResponses,
   JanitorialUpdateZoneStatus200,
+  JanitorialUpdateZoneStatus401,
   JanitorialUpdateZoneStatus403,
   JanitorialUpdateZoneStatus404,
   JanitorialUpdateZoneStatus409,
@@ -8876,6 +9162,7 @@ export type {
   ModelsCreateAccessRequestResponse,
   ModelsCreateAccessRequestResponses,
   ModelsCreateAccessRequestStatus201,
+  ModelsCreateAccessRequestStatus400,
   ModelsCreateAccessRequestStatus401,
   ModelsCreateAccessRequestStatus403,
   ModelsCreateAccessRequestStatus404,
@@ -8901,6 +9188,7 @@ export type {
   ModelsGetAccessStatusResponse,
   ModelsGetAccessStatusResponses,
   ModelsGetAccessStatusStatus200,
+  ModelsGetAccessStatusStatus400,
   ModelsGetAccessStatusStatus401,
   ModelsGetAccessStatusStatus403,
   ModelsGetAccessStatusStatus404,
@@ -8912,6 +9200,7 @@ export type {
   ModelsGetCatalogueResponse,
   ModelsGetCatalogueResponses,
   ModelsGetCatalogueStatus200,
+  ModelsGetCatalogueStatus400,
   ModelsGetCatalogueStatus401,
   ModelsGetCatalogueStatus403,
   ModelsGetCatalogueStatus422,
@@ -8923,6 +9212,7 @@ export type {
   ModelsGetMeteogramResponse,
   ModelsGetMeteogramResponses,
   ModelsGetMeteogramStatus200,
+  ModelsGetMeteogramStatus400,
   ModelsGetMeteogramStatus401,
   ModelsGetMeteogramStatus403,
   ModelsGetMeteogramStatus404,
@@ -9034,6 +9324,7 @@ export type {
   NotificationsCreateNotificationSnoozeResponses,
   NotificationsCreateNotificationSnoozeStatus201,
   NotificationsCreateNotificationSnoozeStatus400,
+  NotificationsCreateNotificationSnoozeStatus401,
   NotificationsCreateNotificationSnoozeStatus403,
   NotificationsCreateNotificationSnoozeStatus404,
   NotificationsCreateNotificationSnoozeStatus422,
@@ -9045,6 +9336,7 @@ export type {
   NotificationsDeleteNotificationSnoozeResponse,
   NotificationsDeleteNotificationSnoozeResponses,
   NotificationsDeleteNotificationSnoozeStatus204,
+  NotificationsDeleteNotificationSnoozeStatus401,
   NotificationsDeleteNotificationSnoozeStatus403,
   NotificationsDeleteNotificationSnoozeStatus404,
   NotificationsDeleteNotificationSnoozeStatus422,
@@ -9055,6 +9347,7 @@ export type {
   NotificationsGetNotificationPreferencesResponses,
   NotificationsGetNotificationPreferencesStatus200,
   NotificationsGetNotificationPreferencesStatus401,
+  NotificationsGetNotificationPreferencesStatus403,
   NotificationsGetNotificationPreferencesStatus422,
 } from "./NotificationsGetNotificationPreferences.js";
 export type {
@@ -9063,6 +9356,7 @@ export type {
   NotificationsGetNotificationSettingsResponse,
   NotificationsGetNotificationSettingsResponses,
   NotificationsGetNotificationSettingsStatus200,
+  NotificationsGetNotificationSettingsStatus401,
   NotificationsGetNotificationSettingsStatus403,
   NotificationsGetNotificationSettingsStatus422,
 } from "./NotificationsGetNotificationSettings.js";
@@ -9072,6 +9366,7 @@ export type {
   NotificationsGetNotificationSnoozesResponse,
   NotificationsGetNotificationSnoozesResponses,
   NotificationsGetNotificationSnoozesStatus200,
+  NotificationsGetNotificationSnoozesStatus401,
   NotificationsGetNotificationSnoozesStatus403,
   NotificationsGetNotificationSnoozesStatus422,
 } from "./NotificationsGetNotificationSnoozes.js";
@@ -9082,6 +9377,7 @@ export type {
   NotificationsGetNotificationsResponses,
   NotificationsGetNotificationsStatus200,
   NotificationsGetNotificationsStatus401,
+  NotificationsGetNotificationsStatus403,
   NotificationsGetNotificationsStatus422,
 } from "./NotificationsGetNotifications.js";
 export type {
@@ -9090,6 +9386,7 @@ export type {
   NotificationsGetUnreadCountResponses,
   NotificationsGetUnreadCountStatus200,
   NotificationsGetUnreadCountStatus401,
+  NotificationsGetUnreadCountStatus403,
   NotificationsGetUnreadCountStatus422,
 } from "./NotificationsGetUnreadCount.js";
 export type {
@@ -9098,6 +9395,7 @@ export type {
   NotificationsMarkAllNotificationsReadResponses,
   NotificationsMarkAllNotificationsReadStatus200,
   NotificationsMarkAllNotificationsReadStatus401,
+  NotificationsMarkAllNotificationsReadStatus403,
   NotificationsMarkAllNotificationsReadStatus422,
 } from "./NotificationsMarkAllNotificationsRead.js";
 export type {
@@ -9106,6 +9404,8 @@ export type {
   NotificationsMarkNotificationReadResponse,
   NotificationsMarkNotificationReadResponses,
   NotificationsMarkNotificationReadStatus200,
+  NotificationsMarkNotificationReadStatus401,
+  NotificationsMarkNotificationReadStatus403,
   NotificationsMarkNotificationReadStatus404,
   NotificationsMarkNotificationReadStatus422,
 } from "./NotificationsMarkNotificationRead.js";
@@ -9116,6 +9416,8 @@ export type {
   NotificationsUpdateNotificationPreferencesResponses,
   NotificationsUpdateNotificationPreferencesStatus200,
   NotificationsUpdateNotificationPreferencesStatus400,
+  NotificationsUpdateNotificationPreferencesStatus401,
+  NotificationsUpdateNotificationPreferencesStatus403,
   NotificationsUpdateNotificationPreferencesStatus422,
 } from "./NotificationsUpdateNotificationPreferences.js";
 export type {
@@ -9127,6 +9429,7 @@ export type {
   NotificationsUpdateNotificationSettingResponses,
   NotificationsUpdateNotificationSettingStatus200,
   NotificationsUpdateNotificationSettingStatus400,
+  NotificationsUpdateNotificationSettingStatus401,
   NotificationsUpdateNotificationSettingStatus403,
   NotificationsUpdateNotificationSettingStatus404,
   NotificationsUpdateNotificationSettingStatus422,
@@ -9614,6 +9917,7 @@ export type {
   OrganisationsListIssuedGrantsResponse,
   OrganisationsListIssuedGrantsResponses,
   OrganisationsListIssuedGrantsStatus200,
+  OrganisationsListIssuedGrantsStatus400,
   OrganisationsListIssuedGrantsStatus401,
   OrganisationsListIssuedGrantsStatus403,
   OrganisationsListIssuedGrantsStatus404,
@@ -9626,6 +9930,7 @@ export type {
   OrganisationsListMemberGrantsResponse,
   OrganisationsListMemberGrantsResponses,
   OrganisationsListMemberGrantsStatus200,
+  OrganisationsListMemberGrantsStatus400,
   OrganisationsListMemberGrantsStatus401,
   OrganisationsListMemberGrantsStatus403,
   OrganisationsListMemberGrantsStatus404,
@@ -9698,6 +10003,7 @@ export type {
   OrganisationsListRoleBundlesResponse,
   OrganisationsListRoleBundlesResponses,
   OrganisationsListRoleBundlesStatus200,
+  OrganisationsListRoleBundlesStatus400,
   OrganisationsListRoleBundlesStatus401,
   OrganisationsListRoleBundlesStatus403,
   OrganisationsListRoleBundlesStatus404,
@@ -9710,6 +10016,7 @@ export type {
   OrganisationsListTeamMembersResponse,
   OrganisationsListTeamMembersResponses,
   OrganisationsListTeamMembersStatus200,
+  OrganisationsListTeamMembersStatus400,
   OrganisationsListTeamMembersStatus401,
   OrganisationsListTeamMembersStatus403,
   OrganisationsListTeamMembersStatus404,
@@ -9721,6 +10028,7 @@ export type {
   OrganisationsMyTeamCapabilitiesResponse,
   OrganisationsMyTeamCapabilitiesResponses,
   OrganisationsMyTeamCapabilitiesStatus200,
+  OrganisationsMyTeamCapabilitiesStatus400,
   OrganisationsMyTeamCapabilitiesStatus401,
   OrganisationsMyTeamCapabilitiesStatus403,
   OrganisationsMyTeamCapabilitiesStatus404,
@@ -9955,6 +10263,8 @@ export type { ParkingPermitPublic } from "./ParkingPermitPublic.js";
 export type { ParkingPermitSubmit } from "./ParkingPermitSubmit.js";
 export type { PassportStopPublic } from "./PassportStopPublic.js";
 export type { PassportTrailPublic } from "./PassportTrailPublic.js";
+export type { PasswordResetSignIn } from "./PasswordResetSignIn.js";
+export type { PasswordResetSignInResponse } from "./PasswordResetSignInResponse.js";
 export type { PayBasis } from "./PayBasis.js";
 export { payBasis } from "./PayBasis.js";
 export type { PayCalendarCreate } from "./PayCalendarCreate.js";
@@ -10093,6 +10403,7 @@ export type {
   PaymentsCreateConnectOnboardingLinkResponse,
   PaymentsCreateConnectOnboardingLinkResponses,
   PaymentsCreateConnectOnboardingLinkStatus200,
+  PaymentsCreateConnectOnboardingLinkStatus400,
   PaymentsCreateConnectOnboardingLinkStatus401,
   PaymentsCreateConnectOnboardingLinkStatus403,
   PaymentsCreateConnectOnboardingLinkStatus422,
@@ -10139,6 +10450,7 @@ export type {
   PaymentsGetBalanceResponse,
   PaymentsGetBalanceResponses,
   PaymentsGetBalanceStatus200,
+  PaymentsGetBalanceStatus400,
   PaymentsGetBalanceStatus401,
   PaymentsGetBalanceStatus403,
   PaymentsGetBalanceStatus422,
@@ -10149,6 +10461,7 @@ export type {
   PaymentsGetConnectStatusResponse,
   PaymentsGetConnectStatusResponses,
   PaymentsGetConnectStatusStatus200,
+  PaymentsGetConnectStatusStatus400,
   PaymentsGetConnectStatusStatus401,
   PaymentsGetConnectStatusStatus403,
   PaymentsGetConnectStatusStatus422,
@@ -10162,6 +10475,7 @@ export type {
   PaymentsGetIntentResponse,
   PaymentsGetIntentResponses,
   PaymentsGetIntentStatus200,
+  PaymentsGetIntentStatus400,
   PaymentsGetIntentStatus401,
   PaymentsGetIntentStatus403,
   PaymentsGetIntentStatus404,
@@ -10174,6 +10488,7 @@ export type {
   PaymentsListDisputesResponse,
   PaymentsListDisputesResponses,
   PaymentsListDisputesStatus200,
+  PaymentsListDisputesStatus400,
   PaymentsListDisputesStatus401,
   PaymentsListDisputesStatus403,
   PaymentsListDisputesStatus422,
@@ -10185,6 +10500,7 @@ export type {
   PaymentsListIntentsResponse,
   PaymentsListIntentsResponses,
   PaymentsListIntentsStatus200,
+  PaymentsListIntentsStatus400,
   PaymentsListIntentsStatus401,
   PaymentsListIntentsStatus403,
   PaymentsListIntentsStatus422,
@@ -10195,6 +10511,7 @@ export type {
   PaymentsListMerchantAccountsResponse,
   PaymentsListMerchantAccountsResponses,
   PaymentsListMerchantAccountsStatus200,
+  PaymentsListMerchantAccountsStatus400,
   PaymentsListMerchantAccountsStatus401,
   PaymentsListMerchantAccountsStatus403,
   PaymentsListMerchantAccountsStatus422,
@@ -10303,477 +10620,6 @@ export type { PricePublic } from "./PricePublic.js";
 export type { PrincipalPhase } from "./PrincipalPhase.js";
 export type { PrincipalPhasePropertiesPhaseEnum } from "./PrincipalPhasePropertiesPhaseEnum.js";
 export { principalPhasePropertiesPhaseEnum } from "./PrincipalPhasePropertiesPhaseEnum.js";
-export type { PrintixAccess } from "./PrintixAccess.js";
-export { printixAccess } from "./PrintixAccess.js";
-export type {
-  PrintixAddMemberBody,
-  PrintixAddMemberOptions,
-  PrintixAddMemberPath,
-  PrintixAddMemberResponse,
-  PrintixAddMemberResponses,
-  PrintixAddMemberStatus201,
-  PrintixAddMemberStatus401,
-  PrintixAddMemberStatus403,
-  PrintixAddMemberStatus404,
-  PrintixAddMemberStatus409,
-  PrintixAddMemberStatus422,
-} from "./PrintixAddMember.js";
-export type {
-  PrintixAdmitTicketBody,
-  PrintixAdmitTicketOptions,
-  PrintixAdmitTicketResponse,
-  PrintixAdmitTicketResponses,
-  PrintixAdmitTicketStatus200,
-  PrintixAdmitTicketStatus401,
-  PrintixAdmitTicketStatus403,
-  PrintixAdmitTicketStatus422,
-  PrintixAdmitTicketStatus429,
-} from "./PrintixAdmitTicket.js";
-export type { PrintixArrivalBucket } from "./PrintixArrivalBucket.js";
-export type { PrintixBusyPeriod } from "./PrintixBusyPeriod.js";
-export type {
-  PrintixCloseEventOptions,
-  PrintixCloseEventPath,
-  PrintixCloseEventResponse,
-  PrintixCloseEventResponses,
-  PrintixCloseEventStatus200,
-  PrintixCloseEventStatus401,
-  PrintixCloseEventStatus403,
-  PrintixCloseEventStatus404,
-  PrintixCloseEventStatus422,
-} from "./PrintixCloseEvent.js";
-export type {
-  PrintixCloseOrgEventHeaders,
-  PrintixCloseOrgEventOptions,
-  PrintixCloseOrgEventPath,
-  PrintixCloseOrgEventResponse,
-  PrintixCloseOrgEventResponses,
-  PrintixCloseOrgEventStatus200,
-  PrintixCloseOrgEventStatus400,
-  PrintixCloseOrgEventStatus401,
-  PrintixCloseOrgEventStatus403,
-  PrintixCloseOrgEventStatus404,
-  PrintixCloseOrgEventStatus422,
-} from "./PrintixCloseOrgEvent.js";
-export type {
-  PrintixCreateEventBody,
-  PrintixCreateEventOptions,
-  PrintixCreateEventResponse,
-  PrintixCreateEventResponses,
-  PrintixCreateEventStatus201,
-  PrintixCreateEventStatus401,
-  PrintixCreateEventStatus403,
-  PrintixCreateEventStatus422,
-} from "./PrintixCreateEvent.js";
-export type {
-  PrintixCreateOrgEventBody,
-  PrintixCreateOrgEventHeaders,
-  PrintixCreateOrgEventOptions,
-  PrintixCreateOrgEventResponse,
-  PrintixCreateOrgEventResponses,
-  PrintixCreateOrgEventStatus201,
-  PrintixCreateOrgEventStatus400,
-  PrintixCreateOrgEventStatus401,
-  PrintixCreateOrgEventStatus403,
-  PrintixCreateOrgEventStatus422,
-} from "./PrintixCreateOrgEvent.js";
-export type {
-  PrintixCreateOrgPairingBody,
-  PrintixCreateOrgPairingHeaders,
-  PrintixCreateOrgPairingOptions,
-  PrintixCreateOrgPairingPath,
-  PrintixCreateOrgPairingResponse,
-  PrintixCreateOrgPairingResponses,
-  PrintixCreateOrgPairingStatus201,
-  PrintixCreateOrgPairingStatus400,
-  PrintixCreateOrgPairingStatus401,
-  PrintixCreateOrgPairingStatus403,
-  PrintixCreateOrgPairingStatus404,
-  PrintixCreateOrgPairingStatus409,
-  PrintixCreateOrgPairingStatus422,
-} from "./PrintixCreateOrgPairing.js";
-export type {
-  PrintixCreatePairingBody,
-  PrintixCreatePairingOptions,
-  PrintixCreatePairingPath,
-  PrintixCreatePairingResponse,
-  PrintixCreatePairingResponses,
-  PrintixCreatePairingStatus201,
-  PrintixCreatePairingStatus401,
-  PrintixCreatePairingStatus403,
-  PrintixCreatePairingStatus404,
-  PrintixCreatePairingStatus409,
-  PrintixCreatePairingStatus422,
-} from "./PrintixCreatePairing.js";
-export type { PrintixEventAnalytics } from "./PrintixEventAnalytics.js";
-export type { PrintixEventCreate } from "./PrintixEventCreate.js";
-export type { PrintixEventOrganisationUpdate } from "./PrintixEventOrganisationUpdate.js";
-export type { PrintixEventPage } from "./PrintixEventPage.js";
-export type { PrintixEventPublic } from "./PrintixEventPublic.js";
-export type { PrintixEventStatus } from "./PrintixEventStatus.js";
-export { printixEventStatus } from "./PrintixEventStatus.js";
-export type {
-  PrintixEventSummary,
-  PrintixEventSummaryOptions,
-  PrintixEventSummaryPath,
-  PrintixEventSummaryResponse,
-  PrintixEventSummaryResponses,
-  PrintixEventSummaryStatus200,
-  PrintixEventSummaryStatus401,
-  PrintixEventSummaryStatus403,
-  PrintixEventSummaryStatus404,
-  PrintixEventSummaryStatus422,
-} from "./PrintixEventSummary.js";
-export type {
-  PrintixExportOrgScansHeaders,
-  PrintixExportOrgScansOptions,
-  PrintixExportOrgScansPath,
-  PrintixExportOrgScansResponse,
-  PrintixExportOrgScansResponses,
-  PrintixExportOrgScansStatus200,
-  PrintixExportOrgScansStatus400,
-  PrintixExportOrgScansStatus401,
-  PrintixExportOrgScansStatus403,
-  PrintixExportOrgScansStatus404,
-  PrintixExportOrgScansStatus413,
-  PrintixExportOrgScansStatus422,
-} from "./PrintixExportOrgScans.js";
-export type { PrintixGateAnalytics } from "./PrintixGateAnalytics.js";
-export type { PrintixGateCount } from "./PrintixGateCount.js";
-export type { PrintixGatePhone } from "./PrintixGatePhone.js";
-export type { PrintixImportIssue } from "./PrintixImportIssue.js";
-export type {
-  PrintixImportOrgTicketsBody,
-  PrintixImportOrgTicketsHeaders,
-  PrintixImportOrgTicketsOptions,
-  PrintixImportOrgTicketsPath,
-  PrintixImportOrgTicketsQuery,
-  PrintixImportOrgTicketsResponse,
-  PrintixImportOrgTicketsResponses,
-  PrintixImportOrgTicketsStatus200,
-  PrintixImportOrgTicketsStatus400,
-  PrintixImportOrgTicketsStatus401,
-  PrintixImportOrgTicketsStatus403,
-  PrintixImportOrgTicketsStatus404,
-  PrintixImportOrgTicketsStatus409,
-  PrintixImportOrgTicketsStatus413,
-  PrintixImportOrgTicketsStatus422,
-} from "./PrintixImportOrgTickets.js";
-export type { PrintixImportReport } from "./PrintixImportReport.js";
-export type {
-  PrintixImportTicketsBody,
-  PrintixImportTicketsOptions,
-  PrintixImportTicketsPath,
-  PrintixImportTicketsQuery,
-  PrintixImportTicketsResponse,
-  PrintixImportTicketsResponses,
-  PrintixImportTicketsStatus200,
-  PrintixImportTicketsStatus401,
-  PrintixImportTicketsStatus403,
-  PrintixImportTicketsStatus404,
-  PrintixImportTicketsStatus409,
-  PrintixImportTicketsStatus413,
-  PrintixImportTicketsStatus422,
-} from "./PrintixImportTickets.js";
-export type {
-  PrintixListEventsOptions,
-  PrintixListEventsQuery,
-  PrintixListEventsResponse,
-  PrintixListEventsResponses,
-  PrintixListEventsStatus200,
-  PrintixListEventsStatus401,
-  PrintixListEventsStatus403,
-  PrintixListEventsStatus422,
-} from "./PrintixListEvents.js";
-export type {
-  PrintixListMemberAccessOptions,
-  PrintixListMemberAccessPath,
-  PrintixListMemberAccessQuery,
-  PrintixListMemberAccessResponse,
-  PrintixListMemberAccessResponses,
-  PrintixListMemberAccessStatus200,
-  PrintixListMemberAccessStatus401,
-  PrintixListMemberAccessStatus403,
-  PrintixListMemberAccessStatus404,
-  PrintixListMemberAccessStatus422,
-} from "./PrintixListMemberAccess.js";
-export type {
-  PrintixListMyOrganiserOrganisationsOptions,
-  PrintixListMyOrganiserOrganisationsResponse,
-  PrintixListMyOrganiserOrganisationsResponses,
-  PrintixListMyOrganiserOrganisationsStatus200,
-  PrintixListMyOrganiserOrganisationsStatus401,
-  PrintixListMyOrganiserOrganisationsStatus403,
-  PrintixListMyOrganiserOrganisationsStatus422,
-} from "./PrintixListMyOrganiserOrganisations.js";
-export type {
-  PrintixListOrgEventsHeaders,
-  PrintixListOrgEventsOptions,
-  PrintixListOrgEventsQuery,
-  PrintixListOrgEventsResponse,
-  PrintixListOrgEventsResponses,
-  PrintixListOrgEventsStatus200,
-  PrintixListOrgEventsStatus400,
-  PrintixListOrgEventsStatus401,
-  PrintixListOrgEventsStatus403,
-  PrintixListOrgEventsStatus422,
-} from "./PrintixListOrgEvents.js";
-export type {
-  PrintixListOrgPairingsHeaders,
-  PrintixListOrgPairingsOptions,
-  PrintixListOrgPairingsPath,
-  PrintixListOrgPairingsResponse,
-  PrintixListOrgPairingsResponses,
-  PrintixListOrgPairingsStatus200,
-  PrintixListOrgPairingsStatus400,
-  PrintixListOrgPairingsStatus401,
-  PrintixListOrgPairingsStatus403,
-  PrintixListOrgPairingsStatus404,
-  PrintixListOrgPairingsStatus422,
-} from "./PrintixListOrgPairings.js";
-export type {
-  PrintixListOrgScansHeaders,
-  PrintixListOrgScansOptions,
-  PrintixListOrgScansPath,
-  PrintixListOrgScansQuery,
-  PrintixListOrgScansResponse,
-  PrintixListOrgScansResponses,
-  PrintixListOrgScansStatus200,
-  PrintixListOrgScansStatus400,
-  PrintixListOrgScansStatus401,
-  PrintixListOrgScansStatus403,
-  PrintixListOrgScansStatus404,
-  PrintixListOrgScansStatus422,
-} from "./PrintixListOrgScans.js";
-export type {
-  PrintixListOrgTicketsHeaders,
-  PrintixListOrgTicketsOptions,
-  PrintixListOrgTicketsPath,
-  PrintixListOrgTicketsQuery,
-  PrintixListOrgTicketsResponse,
-  PrintixListOrgTicketsResponses,
-  PrintixListOrgTicketsStatus200,
-  PrintixListOrgTicketsStatus400,
-  PrintixListOrgTicketsStatus401,
-  PrintixListOrgTicketsStatus403,
-  PrintixListOrgTicketsStatus404,
-  PrintixListOrgTicketsStatus422,
-} from "./PrintixListOrgTickets.js";
-export type {
-  PrintixListPairingsOptions,
-  PrintixListPairingsPath,
-  PrintixListPairingsResponse,
-  PrintixListPairingsResponses,
-  PrintixListPairingsStatus200,
-  PrintixListPairingsStatus401,
-  PrintixListPairingsStatus403,
-  PrintixListPairingsStatus404,
-  PrintixListPairingsStatus422,
-} from "./PrintixListPairings.js";
-export type {
-  PrintixListTicketsOptions,
-  PrintixListTicketsPath,
-  PrintixListTicketsQuery,
-  PrintixListTicketsResponse,
-  PrintixListTicketsResponses,
-  PrintixListTicketsStatus200,
-  PrintixListTicketsStatus401,
-  PrintixListTicketsStatus403,
-  PrintixListTicketsStatus404,
-  PrintixListTicketsStatus422,
-} from "./PrintixListTickets.js";
-export type { PrintixMemberAccess } from "./PrintixMemberAccess.js";
-export type { PrintixMemberAccessPage } from "./PrintixMemberAccessPage.js";
-export type { PrintixMemberAccessUpdate } from "./PrintixMemberAccessUpdate.js";
-export type { PrintixMemberAdd } from "./PrintixMemberAdd.js";
-export type { PrintixOfflineAdmission } from "./PrintixOfflineAdmission.js";
-export type { PrintixOfflineAdmissionResult } from "./PrintixOfflineAdmissionResult.js";
-export type {
-  PrintixOfflineAdmissionsBody,
-  PrintixOfflineAdmissionsOptions,
-  PrintixOfflineAdmissionsResponse,
-  PrintixOfflineAdmissionsResponses,
-  PrintixOfflineAdmissionsStatus200,
-  PrintixOfflineAdmissionsStatus401,
-  PrintixOfflineAdmissionsStatus403,
-  PrintixOfflineAdmissionsStatus409,
-  PrintixOfflineAdmissionsStatus422,
-  PrintixOfflineAdmissionsStatus429,
-} from "./PrintixOfflineAdmissions.js";
-export type { PrintixOfflineAnalytics } from "./PrintixOfflineAnalytics.js";
-export type { PrintixOfflineList } from "./PrintixOfflineList.js";
-export type { PrintixOfflineSyncRequest } from "./PrintixOfflineSyncRequest.js";
-export type { PrintixOfflineSyncResult } from "./PrintixOfflineSyncResult.js";
-export type { PrintixOfflineTicket } from "./PrintixOfflineTicket.js";
-export type { PrintixOfflineTicketState } from "./PrintixOfflineTicketState.js";
-export { printixOfflineTicketState } from "./PrintixOfflineTicketState.js";
-export type {
-  PrintixOfflineTicketsOptions,
-  PrintixOfflineTicketsResponse,
-  PrintixOfflineTicketsResponses,
-  PrintixOfflineTicketsStatus200,
-  PrintixOfflineTicketsStatus401,
-  PrintixOfflineTicketsStatus403,
-  PrintixOfflineTicketsStatus409,
-  PrintixOfflineTicketsStatus422,
-  PrintixOfflineTicketsStatus429,
-} from "./PrintixOfflineTickets.js";
-export type { PrintixOfflineUnavailableBody } from "./PrintixOfflineUnavailableBody.js";
-export type { PrintixOrganiserOrganisation } from "./PrintixOrganiserOrganisation.js";
-export type {
-  PrintixOrgEventAnalyticsHeaders,
-  PrintixOrgEventAnalyticsOptions,
-  PrintixOrgEventAnalyticsPath,
-  PrintixOrgEventAnalyticsResponse,
-  PrintixOrgEventAnalyticsResponses,
-  PrintixOrgEventAnalyticsStatus200,
-  PrintixOrgEventAnalyticsStatus400,
-  PrintixOrgEventAnalyticsStatus401,
-  PrintixOrgEventAnalyticsStatus403,
-  PrintixOrgEventAnalyticsStatus404,
-  PrintixOrgEventAnalyticsStatus422,
-} from "./PrintixOrgEventAnalytics.js";
-export type { PrintixOrgEventCreate } from "./PrintixOrgEventCreate.js";
-export type {
-  PrintixOrgEventSummaryHeaders,
-  PrintixOrgEventSummaryOptions,
-  PrintixOrgEventSummaryPath,
-  PrintixOrgEventSummaryResponse,
-  PrintixOrgEventSummaryResponses,
-  PrintixOrgEventSummaryStatus200,
-  PrintixOrgEventSummaryStatus400,
-  PrintixOrgEventSummaryStatus401,
-  PrintixOrgEventSummaryStatus403,
-  PrintixOrgEventSummaryStatus404,
-  PrintixOrgEventSummaryStatus422,
-} from "./PrintixOrgEventSummary.js";
-export type { PrintixPairingCreate } from "./PrintixPairingCreate.js";
-export type { PrintixPairingCreated } from "./PrintixPairingCreated.js";
-export type { PrintixPairingPublic } from "./PrintixPairingPublic.js";
-export type {
-  PrintixPairingSummaryOptions,
-  PrintixPairingSummaryResponse,
-  PrintixPairingSummaryResponses,
-  PrintixPairingSummaryStatus200,
-  PrintixPairingSummaryStatus401,
-  PrintixPairingSummaryStatus403,
-  PrintixPairingSummaryStatus422,
-  PrintixPairingSummaryStatus429,
-} from "./PrintixPairingSummary.js";
-export type { PrintixRefusalCount } from "./PrintixRefusalCount.js";
-export type { PrintixRefusalCountPropertiesReasonEnum } from "./PrintixRefusalCountPropertiesReasonEnum.js";
-export { printixRefusalCountPropertiesReasonEnum } from "./PrintixRefusalCountPropertiesReasonEnum.js";
-export type {
-  PrintixRevokeOrgPairingHeaders,
-  PrintixRevokeOrgPairingOptions,
-  PrintixRevokeOrgPairingPath,
-  PrintixRevokeOrgPairingResponse,
-  PrintixRevokeOrgPairingResponses,
-  PrintixRevokeOrgPairingStatus200,
-  PrintixRevokeOrgPairingStatus400,
-  PrintixRevokeOrgPairingStatus401,
-  PrintixRevokeOrgPairingStatus403,
-  PrintixRevokeOrgPairingStatus404,
-  PrintixRevokeOrgPairingStatus422,
-} from "./PrintixRevokeOrgPairing.js";
-export type {
-  PrintixRevokePairingOptions,
-  PrintixRevokePairingPath,
-  PrintixRevokePairingResponse,
-  PrintixRevokePairingResponses,
-  PrintixRevokePairingStatus200,
-  PrintixRevokePairingStatus401,
-  PrintixRevokePairingStatus403,
-  PrintixRevokePairingStatus404,
-  PrintixRevokePairingStatus422,
-} from "./PrintixRevokePairing.js";
-export type { PrintixScanItem } from "./PrintixScanItem.js";
-export type { PrintixScanOutcome } from "./PrintixScanOutcome.js";
-export { printixScanOutcome } from "./PrintixScanOutcome.js";
-export type { PrintixScanPage } from "./PrintixScanPage.js";
-export type { PrintixScanRequest } from "./PrintixScanRequest.js";
-export type { PrintixScanResult } from "./PrintixScanResult.js";
-export type {
-  PrintixSetEventOrganisationBody,
-  PrintixSetEventOrganisationOptions,
-  PrintixSetEventOrganisationPath,
-  PrintixSetEventOrganisationResponse,
-  PrintixSetEventOrganisationResponses,
-  PrintixSetEventOrganisationStatus200,
-  PrintixSetEventOrganisationStatus401,
-  PrintixSetEventOrganisationStatus403,
-  PrintixSetEventOrganisationStatus404,
-  PrintixSetEventOrganisationStatus422,
-} from "./PrintixSetEventOrganisation.js";
-export type {
-  PrintixSetMemberAccessBody,
-  PrintixSetMemberAccessOptions,
-  PrintixSetMemberAccessPath,
-  PrintixSetMemberAccessResponse,
-  PrintixSetMemberAccessResponses,
-  PrintixSetMemberAccessStatus200,
-  PrintixSetMemberAccessStatus401,
-  PrintixSetMemberAccessStatus403,
-  PrintixSetMemberAccessStatus404,
-  PrintixSetMemberAccessStatus409,
-  PrintixSetMemberAccessStatus422,
-} from "./PrintixSetMemberAccess.js";
-export type { PrintixTicketPage } from "./PrintixTicketPage.js";
-export type { PrintixTicketPublic } from "./PrintixTicketPublic.js";
-export type { PrintixTicketStatus } from "./PrintixTicketStatus.js";
-export { printixTicketStatus } from "./PrintixTicketStatus.js";
-export type {
-  PrintixUnvoidOrgTicketHeaders,
-  PrintixUnvoidOrgTicketOptions,
-  PrintixUnvoidOrgTicketPath,
-  PrintixUnvoidOrgTicketResponse,
-  PrintixUnvoidOrgTicketResponses,
-  PrintixUnvoidOrgTicketStatus200,
-  PrintixUnvoidOrgTicketStatus400,
-  PrintixUnvoidOrgTicketStatus401,
-  PrintixUnvoidOrgTicketStatus403,
-  PrintixUnvoidOrgTicketStatus404,
-  PrintixUnvoidOrgTicketStatus409,
-  PrintixUnvoidOrgTicketStatus422,
-} from "./PrintixUnvoidOrgTicket.js";
-export type {
-  PrintixUnvoidTicketOptions,
-  PrintixUnvoidTicketPath,
-  PrintixUnvoidTicketResponse,
-  PrintixUnvoidTicketResponses,
-  PrintixUnvoidTicketStatus200,
-  PrintixUnvoidTicketStatus401,
-  PrintixUnvoidTicketStatus403,
-  PrintixUnvoidTicketStatus404,
-  PrintixUnvoidTicketStatus409,
-  PrintixUnvoidTicketStatus422,
-} from "./PrintixUnvoidTicket.js";
-export type {
-  PrintixVoidOrgTicketHeaders,
-  PrintixVoidOrgTicketOptions,
-  PrintixVoidOrgTicketPath,
-  PrintixVoidOrgTicketResponse,
-  PrintixVoidOrgTicketResponses,
-  PrintixVoidOrgTicketStatus200,
-  PrintixVoidOrgTicketStatus400,
-  PrintixVoidOrgTicketStatus401,
-  PrintixVoidOrgTicketStatus403,
-  PrintixVoidOrgTicketStatus404,
-  PrintixVoidOrgTicketStatus409,
-  PrintixVoidOrgTicketStatus422,
-} from "./PrintixVoidOrgTicket.js";
-export type {
-  PrintixVoidTicketOptions,
-  PrintixVoidTicketPath,
-  PrintixVoidTicketResponse,
-  PrintixVoidTicketResponses,
-  PrintixVoidTicketStatus200,
-  PrintixVoidTicketStatus401,
-  PrintixVoidTicketStatus403,
-  PrintixVoidTicketStatus404,
-  PrintixVoidTicketStatus409,
-  PrintixVoidTicketStatus422,
-} from "./PrintixVoidTicket.js";
 export type { ProbeReport } from "./ProbeReport.js";
 export type { ProductAccessCurrent } from "./ProductAccessCurrent.js";
 export type { ProductAccessInput } from "./ProductAccessInput.js";
@@ -11170,6 +11016,7 @@ export type {
   RewardsListActiveChallengesStatus200,
   RewardsListActiveChallengesStatus401,
   RewardsListActiveChallengesStatus403,
+  RewardsListActiveChallengesStatus404,
   RewardsListActiveChallengesStatus422,
 } from "./RewardsListActiveChallenges.js";
 export type {
@@ -11216,6 +11063,7 @@ export type {
   RewardsListMyLeaderboardOptInsStatus200,
   RewardsListMyLeaderboardOptInsStatus401,
   RewardsListMyLeaderboardOptInsStatus403,
+  RewardsListMyLeaderboardOptInsStatus404,
   RewardsListMyLeaderboardOptInsStatus422,
 } from "./RewardsListMyLeaderboardOptIns.js";
 export type {
@@ -11246,6 +11094,7 @@ export type {
   RewardsListReceivedGiftsStatus200,
   RewardsListReceivedGiftsStatus401,
   RewardsListReceivedGiftsStatus403,
+  RewardsListReceivedGiftsStatus404,
   RewardsListReceivedGiftsStatus422,
 } from "./RewardsListReceivedGifts.js";
 export type {
@@ -11255,6 +11104,7 @@ export type {
   RewardsListSentGiftsStatus200,
   RewardsListSentGiftsStatus401,
   RewardsListSentGiftsStatus403,
+  RewardsListSentGiftsStatus404,
   RewardsListSentGiftsStatus422,
 } from "./RewardsListSentGifts.js";
 export type {
@@ -11588,6 +11438,7 @@ export type {
   RewardsWithdrawFromLeaderboardStatus204,
   RewardsWithdrawFromLeaderboardStatus401,
   RewardsWithdrawFromLeaderboardStatus403,
+  RewardsWithdrawFromLeaderboardStatus404,
   RewardsWithdrawFromLeaderboardStatus422,
 } from "./RewardsWithdrawFromLeaderboard.js";
 export type { RoleAssignmentScope } from "./RoleAssignmentScope.js";
@@ -11783,6 +11634,7 @@ export type {
   StorageCompleteUploadResponse,
   StorageCompleteUploadResponses,
   StorageCompleteUploadStatus200,
+  StorageCompleteUploadStatus400,
   StorageCompleteUploadStatus401,
   StorageCompleteUploadStatus403,
   StorageCompleteUploadStatus404,
@@ -11798,6 +11650,7 @@ export type {
   StorageCreateUploadResponse,
   StorageCreateUploadResponses,
   StorageCreateUploadStatus201,
+  StorageCreateUploadStatus400,
   StorageCreateUploadStatus401,
   StorageCreateUploadStatus403,
   StorageCreateUploadStatus404,
@@ -11812,6 +11665,7 @@ export type {
   StorageGetFileResponse,
   StorageGetFileResponses,
   StorageGetFileStatus200,
+  StorageGetFileStatus400,
   StorageGetFileStatus401,
   StorageGetFileStatus403,
   StorageGetFileStatus404,
@@ -12270,6 +12124,511 @@ export type { ThreadDetailPropertiesKindEnum } from "./ThreadDetailPropertiesKin
 export { threadDetailPropertiesKindEnum } from "./ThreadDetailPropertiesKindEnum.js";
 export type { ThreadSummary } from "./ThreadSummary.js";
 export type { TicketDetail } from "./TicketDetail.js";
+export type { TicketingAccess } from "./TicketingAccess.js";
+export { ticketingAccess } from "./TicketingAccess.js";
+export type {
+  TicketingAddMemberBody,
+  TicketingAddMemberOptions,
+  TicketingAddMemberPath,
+  TicketingAddMemberResponse,
+  TicketingAddMemberResponses,
+  TicketingAddMemberStatus201,
+  TicketingAddMemberStatus401,
+  TicketingAddMemberStatus403,
+  TicketingAddMemberStatus404,
+  TicketingAddMemberStatus409,
+  TicketingAddMemberStatus422,
+} from "./TicketingAddMember.js";
+export type {
+  TicketingAdmitTicketBody,
+  TicketingAdmitTicketOptions,
+  TicketingAdmitTicketResponse,
+  TicketingAdmitTicketResponses,
+  TicketingAdmitTicketStatus200,
+  TicketingAdmitTicketStatus401,
+  TicketingAdmitTicketStatus403,
+  TicketingAdmitTicketStatus422,
+  TicketingAdmitTicketStatus429,
+} from "./TicketingAdmitTicket.js";
+export type { TicketingArrivalBucket } from "./TicketingArrivalBucket.js";
+export type { TicketingBusyPeriod } from "./TicketingBusyPeriod.js";
+export type {
+  TicketingCloseEventOptions,
+  TicketingCloseEventPath,
+  TicketingCloseEventResponse,
+  TicketingCloseEventResponses,
+  TicketingCloseEventStatus200,
+  TicketingCloseEventStatus401,
+  TicketingCloseEventStatus403,
+  TicketingCloseEventStatus404,
+  TicketingCloseEventStatus422,
+} from "./TicketingCloseEvent.js";
+export type {
+  TicketingCloseOrgEventHeaders,
+  TicketingCloseOrgEventOptions,
+  TicketingCloseOrgEventPath,
+  TicketingCloseOrgEventResponse,
+  TicketingCloseOrgEventResponses,
+  TicketingCloseOrgEventStatus200,
+  TicketingCloseOrgEventStatus400,
+  TicketingCloseOrgEventStatus401,
+  TicketingCloseOrgEventStatus403,
+  TicketingCloseOrgEventStatus404,
+  TicketingCloseOrgEventStatus422,
+} from "./TicketingCloseOrgEvent.js";
+export type {
+  TicketingCreateEventBody,
+  TicketingCreateEventOptions,
+  TicketingCreateEventResponse,
+  TicketingCreateEventResponses,
+  TicketingCreateEventStatus201,
+  TicketingCreateEventStatus401,
+  TicketingCreateEventStatus403,
+  TicketingCreateEventStatus422,
+} from "./TicketingCreateEvent.js";
+export type {
+  TicketingCreateOrgEventBody,
+  TicketingCreateOrgEventHeaders,
+  TicketingCreateOrgEventOptions,
+  TicketingCreateOrgEventResponse,
+  TicketingCreateOrgEventResponses,
+  TicketingCreateOrgEventStatus201,
+  TicketingCreateOrgEventStatus400,
+  TicketingCreateOrgEventStatus401,
+  TicketingCreateOrgEventStatus403,
+  TicketingCreateOrgEventStatus422,
+} from "./TicketingCreateOrgEvent.js";
+export type {
+  TicketingCreateOrgPairingBody,
+  TicketingCreateOrgPairingHeaders,
+  TicketingCreateOrgPairingOptions,
+  TicketingCreateOrgPairingPath,
+  TicketingCreateOrgPairingResponse,
+  TicketingCreateOrgPairingResponses,
+  TicketingCreateOrgPairingStatus201,
+  TicketingCreateOrgPairingStatus400,
+  TicketingCreateOrgPairingStatus401,
+  TicketingCreateOrgPairingStatus403,
+  TicketingCreateOrgPairingStatus404,
+  TicketingCreateOrgPairingStatus409,
+  TicketingCreateOrgPairingStatus422,
+} from "./TicketingCreateOrgPairing.js";
+export type {
+  TicketingCreatePairingBody,
+  TicketingCreatePairingOptions,
+  TicketingCreatePairingPath,
+  TicketingCreatePairingResponse,
+  TicketingCreatePairingResponses,
+  TicketingCreatePairingStatus201,
+  TicketingCreatePairingStatus401,
+  TicketingCreatePairingStatus403,
+  TicketingCreatePairingStatus404,
+  TicketingCreatePairingStatus409,
+  TicketingCreatePairingStatus422,
+} from "./TicketingCreatePairing.js";
+export type { TicketingEventAnalytics } from "./TicketingEventAnalytics.js";
+export type { TicketingEventCreate } from "./TicketingEventCreate.js";
+export type { TicketingEventOrganisationUpdate } from "./TicketingEventOrganisationUpdate.js";
+export type { TicketingEventPage } from "./TicketingEventPage.js";
+export type { TicketingEventPublic } from "./TicketingEventPublic.js";
+export type { TicketingEventStatus } from "./TicketingEventStatus.js";
+export { ticketingEventStatus } from "./TicketingEventStatus.js";
+export type {
+  TicketingEventSummary,
+  TicketingEventSummaryOptions,
+  TicketingEventSummaryPath,
+  TicketingEventSummaryResponse,
+  TicketingEventSummaryResponses,
+  TicketingEventSummaryStatus200,
+  TicketingEventSummaryStatus401,
+  TicketingEventSummaryStatus403,
+  TicketingEventSummaryStatus404,
+  TicketingEventSummaryStatus422,
+} from "./TicketingEventSummary.js";
+export type {
+  TicketingExportOrgScansHeaders,
+  TicketingExportOrgScansOptions,
+  TicketingExportOrgScansPath,
+  TicketingExportOrgScansResponse,
+  TicketingExportOrgScansResponses,
+  TicketingExportOrgScansStatus200,
+  TicketingExportOrgScansStatus400,
+  TicketingExportOrgScansStatus401,
+  TicketingExportOrgScansStatus403,
+  TicketingExportOrgScansStatus404,
+  TicketingExportOrgScansStatus413,
+  TicketingExportOrgScansStatus422,
+} from "./TicketingExportOrgScans.js";
+export type { TicketingGateAnalytics } from "./TicketingGateAnalytics.js";
+export type { TicketingGateCount } from "./TicketingGateCount.js";
+export type { TicketingGatePhone } from "./TicketingGatePhone.js";
+export type {
+  TicketingGetOrgScansExportHeaders,
+  TicketingGetOrgScansExportOptions,
+  TicketingGetOrgScansExportPath,
+  TicketingGetOrgScansExportResponse,
+  TicketingGetOrgScansExportResponses,
+  TicketingGetOrgScansExportStatus200,
+  TicketingGetOrgScansExportStatus400,
+  TicketingGetOrgScansExportStatus401,
+  TicketingGetOrgScansExportStatus403,
+  TicketingGetOrgScansExportStatus404,
+  TicketingGetOrgScansExportStatus422,
+} from "./TicketingGetOrgScansExport.js";
+export type { TicketingImportIssue } from "./TicketingImportIssue.js";
+export type {
+  TicketingImportOrgTicketsBody,
+  TicketingImportOrgTicketsHeaders,
+  TicketingImportOrgTicketsOptions,
+  TicketingImportOrgTicketsPath,
+  TicketingImportOrgTicketsQuery,
+  TicketingImportOrgTicketsResponse,
+  TicketingImportOrgTicketsResponses,
+  TicketingImportOrgTicketsStatus200,
+  TicketingImportOrgTicketsStatus400,
+  TicketingImportOrgTicketsStatus401,
+  TicketingImportOrgTicketsStatus403,
+  TicketingImportOrgTicketsStatus404,
+  TicketingImportOrgTicketsStatus409,
+  TicketingImportOrgTicketsStatus413,
+  TicketingImportOrgTicketsStatus422,
+} from "./TicketingImportOrgTickets.js";
+export type { TicketingImportReport } from "./TicketingImportReport.js";
+export type {
+  TicketingImportTicketsBody,
+  TicketingImportTicketsOptions,
+  TicketingImportTicketsPath,
+  TicketingImportTicketsQuery,
+  TicketingImportTicketsResponse,
+  TicketingImportTicketsResponses,
+  TicketingImportTicketsStatus200,
+  TicketingImportTicketsStatus401,
+  TicketingImportTicketsStatus403,
+  TicketingImportTicketsStatus404,
+  TicketingImportTicketsStatus409,
+  TicketingImportTicketsStatus413,
+  TicketingImportTicketsStatus422,
+} from "./TicketingImportTickets.js";
+export type {
+  TicketingListEventsOptions,
+  TicketingListEventsQuery,
+  TicketingListEventsResponse,
+  TicketingListEventsResponses,
+  TicketingListEventsStatus200,
+  TicketingListEventsStatus401,
+  TicketingListEventsStatus403,
+  TicketingListEventsStatus422,
+} from "./TicketingListEvents.js";
+export type {
+  TicketingListMemberAccessOptions,
+  TicketingListMemberAccessPath,
+  TicketingListMemberAccessQuery,
+  TicketingListMemberAccessResponse,
+  TicketingListMemberAccessResponses,
+  TicketingListMemberAccessStatus200,
+  TicketingListMemberAccessStatus401,
+  TicketingListMemberAccessStatus403,
+  TicketingListMemberAccessStatus404,
+  TicketingListMemberAccessStatus422,
+} from "./TicketingListMemberAccess.js";
+export type {
+  TicketingListMyOrganiserOrganisationsOptions,
+  TicketingListMyOrganiserOrganisationsResponse,
+  TicketingListMyOrganiserOrganisationsResponses,
+  TicketingListMyOrganiserOrganisationsStatus200,
+  TicketingListMyOrganiserOrganisationsStatus401,
+  TicketingListMyOrganiserOrganisationsStatus403,
+  TicketingListMyOrganiserOrganisationsStatus422,
+} from "./TicketingListMyOrganiserOrganisations.js";
+export type {
+  TicketingListOrgEventsHeaders,
+  TicketingListOrgEventsOptions,
+  TicketingListOrgEventsQuery,
+  TicketingListOrgEventsResponse,
+  TicketingListOrgEventsResponses,
+  TicketingListOrgEventsStatus200,
+  TicketingListOrgEventsStatus400,
+  TicketingListOrgEventsStatus401,
+  TicketingListOrgEventsStatus403,
+  TicketingListOrgEventsStatus422,
+} from "./TicketingListOrgEvents.js";
+export type {
+  TicketingListOrgPairingsHeaders,
+  TicketingListOrgPairingsOptions,
+  TicketingListOrgPairingsPath,
+  TicketingListOrgPairingsResponse,
+  TicketingListOrgPairingsResponses,
+  TicketingListOrgPairingsStatus200,
+  TicketingListOrgPairingsStatus400,
+  TicketingListOrgPairingsStatus401,
+  TicketingListOrgPairingsStatus403,
+  TicketingListOrgPairingsStatus404,
+  TicketingListOrgPairingsStatus422,
+} from "./TicketingListOrgPairings.js";
+export type {
+  TicketingListOrgScansHeaders,
+  TicketingListOrgScansOptions,
+  TicketingListOrgScansPath,
+  TicketingListOrgScansQuery,
+  TicketingListOrgScansResponse,
+  TicketingListOrgScansResponses,
+  TicketingListOrgScansStatus200,
+  TicketingListOrgScansStatus400,
+  TicketingListOrgScansStatus401,
+  TicketingListOrgScansStatus403,
+  TicketingListOrgScansStatus404,
+  TicketingListOrgScansStatus422,
+} from "./TicketingListOrgScans.js";
+export type {
+  TicketingListOrgTicketsHeaders,
+  TicketingListOrgTicketsOptions,
+  TicketingListOrgTicketsPath,
+  TicketingListOrgTicketsQuery,
+  TicketingListOrgTicketsResponse,
+  TicketingListOrgTicketsResponses,
+  TicketingListOrgTicketsStatus200,
+  TicketingListOrgTicketsStatus400,
+  TicketingListOrgTicketsStatus401,
+  TicketingListOrgTicketsStatus403,
+  TicketingListOrgTicketsStatus404,
+  TicketingListOrgTicketsStatus422,
+} from "./TicketingListOrgTickets.js";
+export type {
+  TicketingListPairingsOptions,
+  TicketingListPairingsPath,
+  TicketingListPairingsResponse,
+  TicketingListPairingsResponses,
+  TicketingListPairingsStatus200,
+  TicketingListPairingsStatus401,
+  TicketingListPairingsStatus403,
+  TicketingListPairingsStatus404,
+  TicketingListPairingsStatus422,
+} from "./TicketingListPairings.js";
+export type {
+  TicketingListTicketsOptions,
+  TicketingListTicketsPath,
+  TicketingListTicketsQuery,
+  TicketingListTicketsResponse,
+  TicketingListTicketsResponses,
+  TicketingListTicketsStatus200,
+  TicketingListTicketsStatus401,
+  TicketingListTicketsStatus403,
+  TicketingListTicketsStatus404,
+  TicketingListTicketsStatus422,
+} from "./TicketingListTickets.js";
+export type { TicketingMemberAccess } from "./TicketingMemberAccess.js";
+export type { TicketingMemberAccessPage } from "./TicketingMemberAccessPage.js";
+export type { TicketingMemberAccessUpdate } from "./TicketingMemberAccessUpdate.js";
+export type { TicketingMemberAdd } from "./TicketingMemberAdd.js";
+export type { TicketingOfflineAdmission } from "./TicketingOfflineAdmission.js";
+export type { TicketingOfflineAdmissionResult } from "./TicketingOfflineAdmissionResult.js";
+export type {
+  TicketingOfflineAdmissionsBody,
+  TicketingOfflineAdmissionsOptions,
+  TicketingOfflineAdmissionsResponse,
+  TicketingOfflineAdmissionsResponses,
+  TicketingOfflineAdmissionsStatus200,
+  TicketingOfflineAdmissionsStatus401,
+  TicketingOfflineAdmissionsStatus403,
+  TicketingOfflineAdmissionsStatus409,
+  TicketingOfflineAdmissionsStatus422,
+  TicketingOfflineAdmissionsStatus429,
+} from "./TicketingOfflineAdmissions.js";
+export type { TicketingOfflineAnalytics } from "./TicketingOfflineAnalytics.js";
+export type { TicketingOfflineList } from "./TicketingOfflineList.js";
+export type { TicketingOfflineSyncRequest } from "./TicketingOfflineSyncRequest.js";
+export type { TicketingOfflineSyncResult } from "./TicketingOfflineSyncResult.js";
+export type { TicketingOfflineTicket } from "./TicketingOfflineTicket.js";
+export type { TicketingOfflineTicketState } from "./TicketingOfflineTicketState.js";
+export { ticketingOfflineTicketState } from "./TicketingOfflineTicketState.js";
+export type {
+  TicketingOfflineTicketsOptions,
+  TicketingOfflineTicketsResponse,
+  TicketingOfflineTicketsResponses,
+  TicketingOfflineTicketsStatus200,
+  TicketingOfflineTicketsStatus401,
+  TicketingOfflineTicketsStatus403,
+  TicketingOfflineTicketsStatus409,
+  TicketingOfflineTicketsStatus422,
+  TicketingOfflineTicketsStatus429,
+} from "./TicketingOfflineTickets.js";
+export type { TicketingOfflineUnavailableBody } from "./TicketingOfflineUnavailableBody.js";
+export type { TicketingOrganiserOrganisation } from "./TicketingOrganiserOrganisation.js";
+export type {
+  TicketingOrgEventAnalyticsHeaders,
+  TicketingOrgEventAnalyticsOptions,
+  TicketingOrgEventAnalyticsPath,
+  TicketingOrgEventAnalyticsResponse,
+  TicketingOrgEventAnalyticsResponses,
+  TicketingOrgEventAnalyticsStatus200,
+  TicketingOrgEventAnalyticsStatus400,
+  TicketingOrgEventAnalyticsStatus401,
+  TicketingOrgEventAnalyticsStatus403,
+  TicketingOrgEventAnalyticsStatus404,
+  TicketingOrgEventAnalyticsStatus422,
+} from "./TicketingOrgEventAnalytics.js";
+export type { TicketingOrgEventCreate } from "./TicketingOrgEventCreate.js";
+export type {
+  TicketingOrgEventSummaryHeaders,
+  TicketingOrgEventSummaryOptions,
+  TicketingOrgEventSummaryPath,
+  TicketingOrgEventSummaryResponse,
+  TicketingOrgEventSummaryResponses,
+  TicketingOrgEventSummaryStatus200,
+  TicketingOrgEventSummaryStatus400,
+  TicketingOrgEventSummaryStatus401,
+  TicketingOrgEventSummaryStatus403,
+  TicketingOrgEventSummaryStatus404,
+  TicketingOrgEventSummaryStatus422,
+} from "./TicketingOrgEventSummary.js";
+export type { TicketingPairingCreate } from "./TicketingPairingCreate.js";
+export type { TicketingPairingCreated } from "./TicketingPairingCreated.js";
+export type { TicketingPairingPublic } from "./TicketingPairingPublic.js";
+export type {
+  TicketingPairingSummaryOptions,
+  TicketingPairingSummaryResponse,
+  TicketingPairingSummaryResponses,
+  TicketingPairingSummaryStatus200,
+  TicketingPairingSummaryStatus401,
+  TicketingPairingSummaryStatus403,
+  TicketingPairingSummaryStatus422,
+  TicketingPairingSummaryStatus429,
+} from "./TicketingPairingSummary.js";
+export type { TicketingRefusalCount } from "./TicketingRefusalCount.js";
+export type { TicketingRefusalCountPropertiesReasonEnum } from "./TicketingRefusalCountPropertiesReasonEnum.js";
+export { ticketingRefusalCountPropertiesReasonEnum } from "./TicketingRefusalCountPropertiesReasonEnum.js";
+export type {
+  TicketingRequestOrgScansExportHeaders,
+  TicketingRequestOrgScansExportOptions,
+  TicketingRequestOrgScansExportPath,
+  TicketingRequestOrgScansExportResponse,
+  TicketingRequestOrgScansExportResponses,
+  TicketingRequestOrgScansExportStatus202,
+  TicketingRequestOrgScansExportStatus400,
+  TicketingRequestOrgScansExportStatus401,
+  TicketingRequestOrgScansExportStatus403,
+  TicketingRequestOrgScansExportStatus404,
+  TicketingRequestOrgScansExportStatus413,
+  TicketingRequestOrgScansExportStatus422,
+  TicketingRequestOrgScansExportStatus429,
+  TicketingRequestOrgScansExportStatus503,
+} from "./TicketingRequestOrgScansExport.js";
+export type {
+  TicketingRevokeOrgPairingHeaders,
+  TicketingRevokeOrgPairingOptions,
+  TicketingRevokeOrgPairingPath,
+  TicketingRevokeOrgPairingResponse,
+  TicketingRevokeOrgPairingResponses,
+  TicketingRevokeOrgPairingStatus200,
+  TicketingRevokeOrgPairingStatus400,
+  TicketingRevokeOrgPairingStatus401,
+  TicketingRevokeOrgPairingStatus403,
+  TicketingRevokeOrgPairingStatus404,
+  TicketingRevokeOrgPairingStatus422,
+} from "./TicketingRevokeOrgPairing.js";
+export type {
+  TicketingRevokePairingOptions,
+  TicketingRevokePairingPath,
+  TicketingRevokePairingResponse,
+  TicketingRevokePairingResponses,
+  TicketingRevokePairingStatus200,
+  TicketingRevokePairingStatus401,
+  TicketingRevokePairingStatus403,
+  TicketingRevokePairingStatus404,
+  TicketingRevokePairingStatus422,
+} from "./TicketingRevokePairing.js";
+export type { TicketingScanExportFailure } from "./TicketingScanExportFailure.js";
+export { ticketingScanExportFailure } from "./TicketingScanExportFailure.js";
+export type { TicketingScanExportPublic } from "./TicketingScanExportPublic.js";
+export type { TicketingScanExportStatus } from "./TicketingScanExportStatus.js";
+export { ticketingScanExportStatus } from "./TicketingScanExportStatus.js";
+export type { TicketingScanItem } from "./TicketingScanItem.js";
+export type { TicketingScanOutcome } from "./TicketingScanOutcome.js";
+export { ticketingScanOutcome } from "./TicketingScanOutcome.js";
+export type { TicketingScanPage } from "./TicketingScanPage.js";
+export type { TicketingScanRequest } from "./TicketingScanRequest.js";
+export type { TicketingScanResult } from "./TicketingScanResult.js";
+export type {
+  TicketingSetEventOrganisationBody,
+  TicketingSetEventOrganisationOptions,
+  TicketingSetEventOrganisationPath,
+  TicketingSetEventOrganisationResponse,
+  TicketingSetEventOrganisationResponses,
+  TicketingSetEventOrganisationStatus200,
+  TicketingSetEventOrganisationStatus401,
+  TicketingSetEventOrganisationStatus403,
+  TicketingSetEventOrganisationStatus404,
+  TicketingSetEventOrganisationStatus422,
+} from "./TicketingSetEventOrganisation.js";
+export type {
+  TicketingSetMemberAccessBody,
+  TicketingSetMemberAccessOptions,
+  TicketingSetMemberAccessPath,
+  TicketingSetMemberAccessResponse,
+  TicketingSetMemberAccessResponses,
+  TicketingSetMemberAccessStatus200,
+  TicketingSetMemberAccessStatus401,
+  TicketingSetMemberAccessStatus403,
+  TicketingSetMemberAccessStatus404,
+  TicketingSetMemberAccessStatus409,
+  TicketingSetMemberAccessStatus422,
+} from "./TicketingSetMemberAccess.js";
+export type { TicketingTicketPage } from "./TicketingTicketPage.js";
+export type { TicketingTicketPublic } from "./TicketingTicketPublic.js";
+export type { TicketingTicketStatus } from "./TicketingTicketStatus.js";
+export { ticketingTicketStatus } from "./TicketingTicketStatus.js";
+export type {
+  TicketingUnvoidOrgTicketHeaders,
+  TicketingUnvoidOrgTicketOptions,
+  TicketingUnvoidOrgTicketPath,
+  TicketingUnvoidOrgTicketResponse,
+  TicketingUnvoidOrgTicketResponses,
+  TicketingUnvoidOrgTicketStatus200,
+  TicketingUnvoidOrgTicketStatus400,
+  TicketingUnvoidOrgTicketStatus401,
+  TicketingUnvoidOrgTicketStatus403,
+  TicketingUnvoidOrgTicketStatus404,
+  TicketingUnvoidOrgTicketStatus409,
+  TicketingUnvoidOrgTicketStatus422,
+} from "./TicketingUnvoidOrgTicket.js";
+export type {
+  TicketingUnvoidTicketOptions,
+  TicketingUnvoidTicketPath,
+  TicketingUnvoidTicketResponse,
+  TicketingUnvoidTicketResponses,
+  TicketingUnvoidTicketStatus200,
+  TicketingUnvoidTicketStatus401,
+  TicketingUnvoidTicketStatus403,
+  TicketingUnvoidTicketStatus404,
+  TicketingUnvoidTicketStatus409,
+  TicketingUnvoidTicketStatus422,
+} from "./TicketingUnvoidTicket.js";
+export type {
+  TicketingVoidOrgTicketHeaders,
+  TicketingVoidOrgTicketOptions,
+  TicketingVoidOrgTicketPath,
+  TicketingVoidOrgTicketResponse,
+  TicketingVoidOrgTicketResponses,
+  TicketingVoidOrgTicketStatus200,
+  TicketingVoidOrgTicketStatus400,
+  TicketingVoidOrgTicketStatus401,
+  TicketingVoidOrgTicketStatus403,
+  TicketingVoidOrgTicketStatus404,
+  TicketingVoidOrgTicketStatus409,
+  TicketingVoidOrgTicketStatus422,
+} from "./TicketingVoidOrgTicket.js";
+export type {
+  TicketingVoidTicketOptions,
+  TicketingVoidTicketPath,
+  TicketingVoidTicketResponse,
+  TicketingVoidTicketResponses,
+  TicketingVoidTicketStatus200,
+  TicketingVoidTicketStatus401,
+  TicketingVoidTicketStatus403,
+  TicketingVoidTicketStatus404,
+  TicketingVoidTicketStatus409,
+  TicketingVoidTicketStatus422,
+} from "./TicketingVoidTicket.js";
 export type { TicketSummary } from "./TicketSummary.js";
 export type { TideEvent } from "./TideEvent.js";
 export type { TideEventPropertiesEventTypeEnum } from "./TideEventPropertiesEventTypeEnum.js";
@@ -12336,6 +12695,7 @@ export type {
   TransportAddTimetableTripResponse,
   TransportAddTimetableTripResponses,
   TransportAddTimetableTripStatus201,
+  TransportAddTimetableTripStatus401,
   TransportAddTimetableTripStatus403,
   TransportAddTimetableTripStatus404,
   TransportAddTimetableTripStatus409,
@@ -12349,6 +12709,7 @@ export type {
   TransportCreateRouteEntryResponse,
   TransportCreateRouteEntryResponses,
   TransportCreateRouteEntryStatus201,
+  TransportCreateRouteEntryStatus401,
   TransportCreateRouteEntryStatus403,
   TransportCreateRouteEntryStatus409,
   TransportCreateRouteEntryStatus422,
@@ -12360,6 +12721,7 @@ export type {
   TransportCreateStopResponse,
   TransportCreateStopResponses,
   TransportCreateStopStatus201,
+  TransportCreateStopStatus401,
   TransportCreateStopStatus403,
   TransportCreateStopStatus409,
   TransportCreateStopStatus422,
@@ -12371,6 +12733,7 @@ export type {
   TransportCreateTimetableDraftResponse,
   TransportCreateTimetableDraftResponses,
   TransportCreateTimetableDraftStatus201,
+  TransportCreateTimetableDraftStatus401,
   TransportCreateTimetableDraftStatus403,
   TransportCreateTimetableDraftStatus409,
   TransportCreateTimetableDraftStatus422,
@@ -12382,6 +12745,7 @@ export type {
   TransportDeleteTimetableTripResponse,
   TransportDeleteTimetableTripResponses,
   TransportDeleteTimetableTripStatus204,
+  TransportDeleteTimetableTripStatus401,
   TransportDeleteTimetableTripStatus403,
   TransportDeleteTimetableTripStatus404,
   TransportDeleteTimetableTripStatus409,
@@ -12396,6 +12760,7 @@ export type {
   TransportDiscardTimetableDraftResponse,
   TransportDiscardTimetableDraftResponses,
   TransportDiscardTimetableDraftStatus200,
+  TransportDiscardTimetableDraftStatus401,
   TransportDiscardTimetableDraftStatus403,
   TransportDiscardTimetableDraftStatus404,
   TransportDiscardTimetableDraftStatus409,
@@ -12425,6 +12790,7 @@ export type {
   TransportGetCurrentTimetableResponse,
   TransportGetCurrentTimetableResponses,
   TransportGetCurrentTimetableStatus200,
+  TransportGetCurrentTimetableStatus401,
   TransportGetCurrentTimetableStatus404,
   TransportGetCurrentTimetableStatus422,
   TransportGetCurrentTimetableStatus503,
@@ -12435,6 +12801,7 @@ export type {
   TransportGetTimetableVersionResponse,
   TransportGetTimetableVersionResponses,
   TransportGetTimetableVersionStatus200,
+  TransportGetTimetableVersionStatus401,
   TransportGetTimetableVersionStatus403,
   TransportGetTimetableVersionStatus404,
   TransportGetTimetableVersionStatus422,
@@ -12445,6 +12812,7 @@ export type {
   TransportListTimetableVersionsResponse,
   TransportListTimetableVersionsResponses,
   TransportListTimetableVersionsStatus200,
+  TransportListTimetableVersionsStatus401,
   TransportListTimetableVersionsStatus403,
   TransportListTimetableVersionsStatus422,
   TransportListTimetableVersionsStatus503,
@@ -12456,6 +12824,7 @@ export type {
   TransportPublishTimetableDraftResponse,
   TransportPublishTimetableDraftResponses,
   TransportPublishTimetableDraftStatus200,
+  TransportPublishTimetableDraftStatus401,
   TransportPublishTimetableDraftStatus403,
   TransportPublishTimetableDraftStatus404,
   TransportPublishTimetableDraftStatus409,
@@ -12469,6 +12838,7 @@ export type {
   TransportReplaceTimetableTripResponse,
   TransportReplaceTimetableTripResponses,
   TransportReplaceTimetableTripStatus200,
+  TransportReplaceTimetableTripStatus401,
   TransportReplaceTimetableTripStatus403,
   TransportReplaceTimetableTripStatus404,
   TransportReplaceTimetableTripStatus409,
@@ -12498,6 +12868,7 @@ export type {
   TransportUpdateRouteEntryResponse,
   TransportUpdateRouteEntryResponses,
   TransportUpdateRouteEntryStatus200,
+  TransportUpdateRouteEntryStatus401,
   TransportUpdateRouteEntryStatus403,
   TransportUpdateRouteEntryStatus404,
   TransportUpdateRouteEntryStatus409,
@@ -12511,6 +12882,7 @@ export type {
   TransportUpdateStopResponse,
   TransportUpdateStopResponses,
   TransportUpdateStopStatus200,
+  TransportUpdateStopStatus401,
   TransportUpdateStopStatus403,
   TransportUpdateStopStatus404,
   TransportUpdateStopStatus409,
@@ -12524,6 +12896,7 @@ export type {
   TransportUpdateTimetableDraftResponse,
   TransportUpdateTimetableDraftResponses,
   TransportUpdateTimetableDraftStatus200,
+  TransportUpdateTimetableDraftStatus401,
   TransportUpdateTimetableDraftStatus403,
   TransportUpdateTimetableDraftStatus404,
   TransportUpdateTimetableDraftStatus409,
@@ -12551,6 +12924,7 @@ export { tropicalSystemReadPropertiesClosedReasonAnyOfEnum } from "./TropicalSys
 export type { TropicalSystemUpdate } from "./TropicalSystemUpdate.js";
 export type { TurnstileMode } from "./TurnstileMode.js";
 export { turnstileMode } from "./TurnstileMode.js";
+export type { TwoFactorActivatedPublic } from "./TwoFactorActivatedPublic.js";
 export type { TwoFactorCodeRequest } from "./TwoFactorCodeRequest.js";
 export type { TwoFactorDisableRequest } from "./TwoFactorDisableRequest.js";
 export type { TwoFactorSetupResponse } from "./TwoFactorSetupResponse.js";
@@ -12879,6 +13253,7 @@ export type {
   WxproductsLoadAviationDraftsResponse,
   WxproductsLoadAviationDraftsResponses,
   WxproductsLoadAviationDraftsStatus200,
+  WxproductsLoadAviationDraftsStatus401,
   WxproductsLoadAviationDraftsStatus403,
   WxproductsLoadAviationDraftsStatus422,
   WxproductsLoadAviationDraftsStatus503,
@@ -12889,6 +13264,7 @@ export type {
   WxproductsLoadAviationHistoryResponse,
   WxproductsLoadAviationHistoryResponses,
   WxproductsLoadAviationHistoryStatus200,
+  WxproductsLoadAviationHistoryStatus401,
   WxproductsLoadAviationHistoryStatus403,
   WxproductsLoadAviationHistoryStatus422,
   WxproductsLoadAviationHistoryStatus503,
@@ -13001,6 +13377,7 @@ export type {
   WxproductsSaveAviationDraftResponse,
   WxproductsSaveAviationDraftResponses,
   WxproductsSaveAviationDraftStatus200,
+  WxproductsSaveAviationDraftStatus401,
   WxproductsSaveAviationDraftStatus403,
   WxproductsSaveAviationDraftStatus409,
   WxproductsSaveAviationDraftStatus422,
@@ -13038,6 +13415,7 @@ export type {
   WxproductsValidateAviationMessageResponse,
   WxproductsValidateAviationMessageResponses,
   WxproductsValidateAviationMessageStatus200,
+  WxproductsValidateAviationMessageStatus401,
   WxproductsValidateAviationMessageStatus403,
   WxproductsValidateAviationMessageStatus422,
 } from "./WxproductsValidateAviationMessage.js";
@@ -13062,6 +13440,7 @@ export type {
   WxwatchArchiveAssetStatus200OctetStream,
   WxwatchArchiveAssetStatus200Png,
   WxwatchArchiveAssetStatus200Webp,
+  WxwatchArchiveAssetStatus401,
   WxwatchArchiveAssetStatus404,
   WxwatchArchiveAssetStatus422,
   WxwatchArchiveAssetStatus503,

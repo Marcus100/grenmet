@@ -202,7 +202,7 @@ async def test_backfill_writes_one_row_per_self_service_link(db_async, seeded):
     migration = _load_migration()
     # A self-service link, and a staff-granted or non-self-service link that must
     # not become a connection.
-    for role_name in ("bookings-member", "events-member", "printix-member"):
+    for role_name in ("bookings-member", "events-member", "ticketing-member"):
         role_id = await db_async.scalar(select(Role.id).where(Role.name == role_name))
         assert role_id is not None, role_name
         db_async.add(UserRoleLink(user_id=user.id, role_id=role_id))

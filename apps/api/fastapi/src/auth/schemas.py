@@ -77,7 +77,7 @@ class UserUpdateMe(BaseModel):
     email_code: str | None = Field(default=None, min_length=6, max_length=6)
 
 
-def _clean_name(value: str) -> str:
+def clean_name(value: str) -> str:
     """A name with the shared free-text cleaning (no control, bidi or zero-width
     characters) and single spaces; NUL is refused."""
     if "\x00" in value:
@@ -94,11 +94,23 @@ class AccountProfileUpdate(BaseModel):
 
     first_name: str | None = Field(default=None, max_length=100)
     last_name: str | None = Field(default=None, max_length=100)
+    #: Honorific; the same enum and limits as the HR profile (ProfileDetailsUpdate).
+    title: Title | None = None
+    middle_name: str | None = Field(default=None, max_length=100)
     phone: str | None = Field(
         default=None,
         max_length=40,
         description="With the country code, e.g. +1 473 440 1234. Stored as E.164.",
     )
+
+    @field_validator("middle_name", mode="before")
+    @classmethod
+    def _middle_name(cls, value: object) -> object:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return value
+        return clean_name(value) or None
 
     @field_validator("first_name", mode="before")
     @classmethod
@@ -107,7 +119,7 @@ class AccountProfileUpdate(BaseModel):
             raise ValueError("Enter a name")
         if not isinstance(value, str):
             return value
-        cleaned = _clean_name(value)
+        cleaned = clean_name(value)
         if not cleaned:
             raise ValueError("Enter a name")
         return cleaned
@@ -117,7 +129,7 @@ class AccountProfileUpdate(BaseModel):
     def _last_name(cls, value: object) -> object:
         if value is None:
             return ""
-        return _clean_name(value) if isinstance(value, str) else value
+        return clean_name(value) if isinstance(value, str) else value
 
     @field_validator("phone", mode="before")
     @classmethod
@@ -134,8 +146,11 @@ class AccountProfilePublic(BaseModel):
     #: True while the first name is blank or is the stand-in a nameless sign-up
     #: stores (the part of the email before the @) with no last name.
     name_is_placeholder: bool
-    #: The contact number (E.164), or null. Not the sign-in number.
+    #: The contact number (E.164), or null. Not the sign-in number. Also the HR
+    #: profile's phone (one number, #2732).
     phone: str | None = None
+    title: Title | None = None
+    middle_name: str | None = None
 
 
 class UsernameStatus(BaseModel):
@@ -187,6 +202,17 @@ class UpdatePassword(BaseModel):
     new_password: Annotated[str, BcryptSafe] = Field(
         min_length=12, max_length=128, description=PASSWORD_DESCRIPTION
     )
+
+
+class AddPassword(BaseModel):
+    """The first password of a code-only account (#3078).
+
+    ``email_code`` is needed only when the session did not prove the mailbox lately."""
+
+    new_password: Annotated[str, BcryptSafe] = Field(
+        min_length=12, max_length=128, description=PASSWORD_DESCRIPTION
+    )
+    email_code: str | None = Field(default=None, min_length=6, max_length=64)
 
 
 # Properties to return via API, id is always required
@@ -321,6 +347,7 @@ class SessionCreate(BaseModel):
     step_up_verified_at: UtcDateTime | None = None
     email_code_verified_at: UtcDateTime | None = None
     signed_in_at: UtcDateTime | None = None
+    privileged: bool = False
     user_id: uuid.UUID
     session_token: str
     expires_at: UtcDateTime
@@ -380,7 +407,17 @@ class TwoFactorCodeRequest(BaseModel):
 
 class TwoFactorDisableRequest(BaseModel):
     code: str = Field(min_length=6, max_length=64)
-    password: str = Field(min_length=8, max_length=128)
+    # An account with a password sends it. An account that signs in with email codes
+    # has none and sends email_code instead (#3080).
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+    email_code: str | None = Field(default=None, max_length=16)
+
+
+class TwoFactorActivatedPublic(BaseModel):
+    """Two-step is on. ``recovery_codes`` are shown once; only hashes are stored."""
+
+    enabled: bool
+    recovery_codes: list[str]
 
 
 class TwoFactorStatusPublic(BaseModel):
@@ -409,6 +446,21 @@ class NewPassword(BaseModel):
     new_password: Annotated[str, BcryptSafe] = Field(
         min_length=12, max_length=128, description=PASSWORD_DESCRIPTION
     )
+
+
+class PasswordResetSignIn(NewPassword):
+    """A reset that also signs the person in (#3085)."""
+
+    totp_code: str | None = Field(default=None, max_length=64)
+    client_type: str = Field(default="web", min_length=1, max_length=50)
+    app_name: str | None = Field(default=None, max_length=100)
+
+
+class PasswordResetSignInResponse(BaseModel):
+    message: str
+    # None for an account that is still waiting to set a password: password sign-in
+    # refuses it, so the person signs in with an emailed code instead.
+    session: SessionLoginResponse | None = None
 
 
 class UserRoleAssignmentBase(BaseModel):
@@ -490,3 +542,13 @@ class AccessReviewData(BaseModel):
     assignments: list[ReviewAssignment]
     reviews: list[ReviewPublic]
     superusers: list[str]
+
+
+class RoleConfiguration(BaseModel):
+    id: uuid.UUID
+    name: str
+    permission_keys: list[str]
+
+
+class RolePermissionsInput(BaseModel):
+    permission_keys: list[str] = Field(max_length=100)

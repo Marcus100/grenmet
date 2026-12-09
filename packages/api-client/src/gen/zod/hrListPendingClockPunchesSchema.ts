@@ -25,6 +25,10 @@ export const hrListPendingClockPunchesQueryOffsetSchema = z
 export const hrListPendingClockPunchesStatus200Schema =
   clockPunchesPublicSchema;
 
+export const hrListPendingClockPunchesStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrListPendingClockPunchesStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -38,6 +42,7 @@ export const hrListPendingClockPunchesResponseSchema =
   hrListPendingClockPunchesStatus200Schema;
 
 export const hrListPendingClockPunchesErrorSchema = z.union([
+  hrListPendingClockPunchesStatus401Schema,
   hrListPendingClockPunchesStatus403Schema,
   hrListPendingClockPunchesStatus422Schema,
 ]);

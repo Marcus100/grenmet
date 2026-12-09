@@ -8,7 +8,9 @@ import {
   CLOSE_CLASS,
   SHELF_GRID,
   type ShelfKind,
+  STORE_LINK,
 } from "@/components/app-gallery/app-tile";
+import { textLinkClass } from "@/components/form-styles";
 import { accountAppUrls } from "@/lib/account-app-urls";
 import { listAccountApps } from "@/lib/account-apps";
 import { type GalleryAccountApp, galleryTile } from "@/lib/app-gallery";
@@ -142,6 +144,9 @@ export default async function AppsPage({ searchParams }: PageProps) {
           shelf="more"
           title="More apps"
         />
+        <a className={textLinkClass} href={STORE_LINK.href}>
+          {STORE_LINK.label}
+        </a>
       </div>
     </AccountPage>
   );

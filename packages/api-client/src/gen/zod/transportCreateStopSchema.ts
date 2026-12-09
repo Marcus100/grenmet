@@ -11,6 +11,10 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 
 export const transportCreateStopStatus201Schema = transportStopSchema;
 
+export const transportCreateStopStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const transportCreateStopStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -32,6 +36,7 @@ export const transportCreateStopResponseSchema =
   transportCreateStopStatus201Schema;
 
 export const transportCreateStopErrorSchema = z.union([
+  transportCreateStopStatus401Schema,
   transportCreateStopStatus403Schema,
   transportCreateStopStatus409Schema,
   transportCreateStopStatus422Schema,

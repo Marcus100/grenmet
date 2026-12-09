@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { ClientErrorApp } from "./ClientErrorApp.js";
+
 /**
  * @description One error a phone app caught, sent once per coalesced group (ADR-0037).
  *
@@ -11,7 +13,11 @@
  * @type object
  */
 export type ClientErrorReport = {
-  app: "printix";
+  /**
+   * @description Phone apps that report client errors: the old and the new scanner name (#2851).
+   * @type string
+   */
+  app: ClientErrorApp;
   /**
    * @maxLength 40
    * @pattern ^[a-z][a-z0-9-]{1,39}$

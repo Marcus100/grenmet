@@ -390,6 +390,10 @@ describe("/apps", () => {
     expect(
       screen.getByText("There are no more apps to join just now.")
     ).toBeTruthy();
+    // The store is always one tap away, even with nothing left to join.
+    expect(
+      screen.getByRole("link", { name: "See every Barrels app at barrels.gd" })
+    ).toHaveAttribute("href", "https://barrels.gd");
   });
 
   it("keeps the empty shelf when only the other one has apps", async () => {

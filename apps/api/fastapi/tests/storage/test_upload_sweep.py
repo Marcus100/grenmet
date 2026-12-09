@@ -696,7 +696,7 @@ def test_no_upload_reference_hides_under_another_name() -> None:
     }
     unexplained = suspicious - registered - set(NOT_UPLOAD_IDS)
     assert not unexplained, (
-        f"register these in sweep.reference_columns(): {unexplained}"
+        f"add these to upload_references in their module's register.py: {unexplained}"
     )
     # The allow list stays honest: each entry still exists.
     assert set(NOT_UPLOAD_IDS) <= suspicious
@@ -749,3 +749,18 @@ def test_the_sweep_is_registered_as_a_tracked_job() -> None:
     from src import operational_metrics
 
     assert "sweep_booking_uploads" in operational_metrics.JOBS
+
+
+def test_an_empty_reference_list_refuses_instead_of_sweeping_everything(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no reference column every old upload would look unreferenced."""
+    monkeypatch.setattr(sweep, "upload_reference_columns", lambda: ())
+    sweep.reference_columns.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="no module declares upload_references"):
+            sweep.reference_columns()
+    finally:
+        monkeypatch.undo()
+        sweep.reference_columns.cache_clear()
+    assert sweep.reference_columns()

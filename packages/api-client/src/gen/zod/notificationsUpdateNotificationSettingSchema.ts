@@ -22,6 +22,9 @@ export const notificationsUpdateNotificationSettingStatus200Schema =
 export const notificationsUpdateNotificationSettingStatus400Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
+export const notificationsUpdateNotificationSettingStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const notificationsUpdateNotificationSettingStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -38,6 +41,7 @@ export const notificationsUpdateNotificationSettingResponseSchema =
 
 export const notificationsUpdateNotificationSettingErrorSchema = z.union([
   notificationsUpdateNotificationSettingStatus400Schema,
+  notificationsUpdateNotificationSettingStatus401Schema,
   notificationsUpdateNotificationSettingStatus403Schema,
   notificationsUpdateNotificationSettingStatus404Schema,
   notificationsUpdateNotificationSettingStatus422Schema,

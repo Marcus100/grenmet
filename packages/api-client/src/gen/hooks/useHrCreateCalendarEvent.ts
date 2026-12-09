@@ -15,6 +15,7 @@ import type {
   HrCreateCalendarEventOptions,
   HrCreateCalendarEventStatus201,
   HrCreateCalendarEventStatus400,
+  HrCreateCalendarEventStatus401,
   HrCreateCalendarEventStatus403,
   HrCreateCalendarEventStatus404,
   HrCreateCalendarEventStatus422,
@@ -33,6 +34,7 @@ export function hrCreateCalendarEventMutationOptions<TContext = unknown>(
     HrCreateCalendarEventStatus201,
     ResponseErrorConfig<
       | HrCreateCalendarEventStatus400
+      | HrCreateCalendarEventStatus401
       | HrCreateCalendarEventStatus403
       | HrCreateCalendarEventStatus404
       | HrCreateCalendarEventStatus422
@@ -62,6 +64,7 @@ export function useHrCreateCalendarEvent<TContext>(
       HrCreateCalendarEventStatus201,
       ResponseErrorConfig<
         | HrCreateCalendarEventStatus400
+        | HrCreateCalendarEventStatus401
         | HrCreateCalendarEventStatus403
         | HrCreateCalendarEventStatus404
         | HrCreateCalendarEventStatus422
@@ -85,6 +88,7 @@ export function useHrCreateCalendarEvent<TContext>(
     HrCreateCalendarEventStatus201,
     ResponseErrorConfig<
       | HrCreateCalendarEventStatus400
+      | HrCreateCalendarEventStatus401
       | HrCreateCalendarEventStatus403
       | HrCreateCalendarEventStatus404
       | HrCreateCalendarEventStatus422
@@ -97,6 +101,7 @@ export function useHrCreateCalendarEvent<TContext>(
     HrCreateCalendarEventStatus201,
     ResponseErrorConfig<
       | HrCreateCalendarEventStatus400
+      | HrCreateCalendarEventStatus401
       | HrCreateCalendarEventStatus403
       | HrCreateCalendarEventStatus404
       | HrCreateCalendarEventStatus422
@@ -114,6 +119,7 @@ export function useHrCreateCalendarEvent<TContext>(
     HrCreateCalendarEventStatus201,
     ResponseErrorConfig<
       | HrCreateCalendarEventStatus400
+      | HrCreateCalendarEventStatus401
       | HrCreateCalendarEventStatus403
       | HrCreateCalendarEventStatus404
       | HrCreateCalendarEventStatus422

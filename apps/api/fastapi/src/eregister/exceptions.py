@@ -25,3 +25,15 @@ class RegisterDatabaseUnavailableError(AppException):
         super().__init__(
             "eRegister database is unavailable", status.HTTP_503_SERVICE_UNAVAILABLE
         )
+
+
+class SendRefusedByPolicyError(AppException):
+    """By design this service does not send the observation (409): another
+    station's record, or an observation replaced while the hand-off waited.
+
+    Unlike a missing configuration, it is not a fault, so the duty alert for
+    failed sends skips it (#2789). ``gate.PublishGateError`` is the other policy
+    refusal."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, status.HTTP_409_CONFLICT)

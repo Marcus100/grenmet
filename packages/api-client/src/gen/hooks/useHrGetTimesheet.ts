@@ -15,6 +15,7 @@ import { hrGetTimesheet } from "../clients/hrGetTimesheet.js";
 import type {
   HrGetTimesheetOptions,
   HrGetTimesheetStatus200,
+  HrGetTimesheetStatus401,
   HrGetTimesheetStatus403,
   HrGetTimesheetStatus404,
   HrGetTimesheetStatus422,
@@ -37,6 +38,7 @@ export function hrGetTimesheetQueryOptions(
   return queryOptions<
     HrGetTimesheetStatus200,
     ResponseErrorConfig<
+      | HrGetTimesheetStatus401
       | HrGetTimesheetStatus403
       | HrGetTimesheetStatus404
       | HrGetTimesheetStatus422
@@ -76,6 +78,7 @@ export function useHrGetTimesheet<
       QueryObserverOptions<
         HrGetTimesheetStatus200,
         ResponseErrorConfig<
+          | HrGetTimesheetStatus401
           | HrGetTimesheetStatus403
           | HrGetTimesheetStatus404
           | HrGetTimesheetStatus422
@@ -106,6 +109,7 @@ export function useHrGetTimesheet<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetTimesheetStatus401
       | HrGetTimesheetStatus403
       | HrGetTimesheetStatus404
       | HrGetTimesheetStatus422

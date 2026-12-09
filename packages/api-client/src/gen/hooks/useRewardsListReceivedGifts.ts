@@ -16,6 +16,7 @@ import type {
   RewardsListReceivedGiftsStatus200,
   RewardsListReceivedGiftsStatus401,
   RewardsListReceivedGiftsStatus403,
+  RewardsListReceivedGiftsStatus404,
   RewardsListReceivedGiftsStatus422,
 } from "../models/RewardsListReceivedGifts.js";
 
@@ -37,6 +38,7 @@ export function rewardsListReceivedGiftsQueryOptions(
     ResponseErrorConfig<
       | RewardsListReceivedGiftsStatus401
       | RewardsListReceivedGiftsStatus403
+      | RewardsListReceivedGiftsStatus404
       | RewardsListReceivedGiftsStatus422
     >,
     RewardsListReceivedGiftsStatus200,
@@ -70,6 +72,7 @@ export function useRewardsListReceivedGifts<
         ResponseErrorConfig<
           | RewardsListReceivedGiftsStatus401
           | RewardsListReceivedGiftsStatus403
+          | RewardsListReceivedGiftsStatus404
           | RewardsListReceivedGiftsStatus422
         >,
         TData,
@@ -99,6 +102,7 @@ export function useRewardsListReceivedGifts<
     ResponseErrorConfig<
       | RewardsListReceivedGiftsStatus401
       | RewardsListReceivedGiftsStatus403
+      | RewardsListReceivedGiftsStatus404
       | RewardsListReceivedGiftsStatus422
     >
   > & { queryKey: TQueryKey };

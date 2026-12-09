@@ -39,10 +39,12 @@ ENVIRONMENTS = [
 ]
 #: Host label and registry setting of each browser-only app.
 BROWSER_APPS = [
-    ("scan", "PRINTIX_APP_URL"),
+    ("scan", "TICKETING_APP_URL"),
     ("shopkeeper", "SHOPKEEPER_APP_URL"),
     ("salesbus", "SALESBUS_APP_URL"),
 ]
+#: The Cloudflare Pages dev preview of barrels.gd (apps/web/barrels, #2183).
+BARRELS_PREVIEW_ORIGIN = "https://dev.barrels-site.pages.dev"
 SALE_PATH = "/api/v1/commerce/org/sales"
 #: What a browser asks for before the till's sale request (lower case, as sent).
 SALE_HEADERS = "authorization,content-type,idempotency-key,x-barrels-organisation"
@@ -97,8 +99,12 @@ def test_origin_list_names_its_own_app_hosts_and_no_other_environment(
     staging_hosts = [origin for origin in origins if ".staging." in origin]
     if domain == "barrels.gd":
         assert staging_hosts == []
+        assert BARRELS_PREVIEW_ORIGIN not in origins
     else:
-        assert staging_hosts == origins
+        # The one non-staging host: the dev preview of barrels.gd posts to the
+        # staging API (#3109), and production must never list it.
+        assert [o for o in origins if o != BARRELS_PREVIEW_ORIGIN] == staging_hosts
+        assert BARRELS_PREVIEW_ORIGIN in origins
 
 
 @pytest.mark.parametrize(
@@ -166,3 +172,31 @@ def test_preflight_allows_every_header_the_apps_send() -> None:
         },
     )
     assert refused.status_code == 400
+
+
+def test_a_429_exposes_its_retry_after_to_the_browser() -> None:
+    """A phone app reads the back-off on a 429 only if CORS exposes it (#2855)."""
+
+    async def limited(_request: object) -> PlainTextResponse:
+        return PlainTextResponse(
+            "slow down", status_code=429, headers={"Retry-After": "60"}
+        )
+
+    app = Starlette(
+        routes=[Route(SALE_PATH, limited, methods=["POST"])],
+        middleware=[
+            Middleware(
+                CORSMiddleware, **cors_options(["https://shopkeeper.barrels.gd"])
+            )
+        ],
+    )
+    response = TestClient(app).post(
+        SALE_PATH, headers={"Origin": "https://shopkeeper.barrels.gd"}
+    )
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "60"
+    exposed = {
+        name.strip().lower()
+        for name in response.headers["access-control-expose-headers"].split(",")
+    }
+    assert {"retry-after", "x-request-id"} <= exposed

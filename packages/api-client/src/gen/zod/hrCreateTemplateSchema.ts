@@ -13,6 +13,10 @@ export const hrCreateTemplateStatus200Schema = z.unknown();
 
 export const hrCreateTemplateStatus201Schema = workflowTemplatePublicSchema;
 
+export const hrCreateTemplateStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrCreateTemplateStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +32,7 @@ export const hrCreateTemplateResponseSchema = z.union([
 ]);
 
 export const hrCreateTemplateErrorSchema = z.union([
+  hrCreateTemplateStatus401Schema,
   hrCreateTemplateStatus403Schema,
   hrCreateTemplateStatus422Schema,
 ]);

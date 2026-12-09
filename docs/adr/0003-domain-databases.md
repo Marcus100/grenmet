@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (rewritten 2026-10-20).
+Accepted (rewritten 2026-10-20). Amended by [ADR-0077](0077-module-boundaries.md): the rule that a module never reads another module's tables is now enforced by layer (kernel, platform, product).
 
 ## Context
 

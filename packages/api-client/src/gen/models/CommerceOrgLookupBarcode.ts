@@ -30,6 +30,12 @@ export type CommerceOrgLookupBarcodeStatus200 = BarcodeLookupPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type CommerceOrgLookupBarcodeStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type CommerceOrgLookupBarcodeStatus401 = ApiError;
 
 /**
@@ -59,6 +65,7 @@ export type CommerceOrgLookupBarcodeOptions = {
 
 export type CommerceOrgLookupBarcodeResponses = {
   "200": CommerceOrgLookupBarcodeStatus200;
+  "400": CommerceOrgLookupBarcodeStatus400;
   "401": CommerceOrgLookupBarcodeStatus401;
   "403": CommerceOrgLookupBarcodeStatus403;
   "404": CommerceOrgLookupBarcodeStatus404;

@@ -14,6 +14,7 @@ import { janitorialCreateTask } from "../clients/janitorialCreateTask.js";
 import type {
   JanitorialCreateTaskOptions,
   JanitorialCreateTaskStatus201,
+  JanitorialCreateTaskStatus401,
   JanitorialCreateTaskStatus403,
   JanitorialCreateTaskStatus404,
   JanitorialCreateTaskStatus409,
@@ -33,6 +34,7 @@ export function janitorialCreateTaskMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialCreateTaskStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateTaskStatus401
       | JanitorialCreateTaskStatus403
       | JanitorialCreateTaskStatus404
       | JanitorialCreateTaskStatus409
@@ -64,6 +66,7 @@ export function useJanitorialCreateTask<TContext>(
     mutation?: UseMutationOptions<
       JanitorialCreateTaskStatus201,
       ResponseErrorConfig<
+        | JanitorialCreateTaskStatus401
         | JanitorialCreateTaskStatus403
         | JanitorialCreateTaskStatus404
         | JanitorialCreateTaskStatus409
@@ -88,6 +91,7 @@ export function useJanitorialCreateTask<TContext>(
   ) as UseMutationOptions<
     JanitorialCreateTaskStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateTaskStatus401
       | JanitorialCreateTaskStatus403
       | JanitorialCreateTaskStatus404
       | JanitorialCreateTaskStatus409
@@ -101,6 +105,7 @@ export function useJanitorialCreateTask<TContext>(
   return useMutation<
     JanitorialCreateTaskStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateTaskStatus401
       | JanitorialCreateTaskStatus403
       | JanitorialCreateTaskStatus404
       | JanitorialCreateTaskStatus409
@@ -119,6 +124,7 @@ export function useJanitorialCreateTask<TContext>(
   ) as UseMutationResult<
     JanitorialCreateTaskStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateTaskStatus401
       | JanitorialCreateTaskStatus403
       | JanitorialCreateTaskStatus404
       | JanitorialCreateTaskStatus409

@@ -20,6 +20,10 @@ export const hrListRuleOverridesQueryLimitSchema = z
 export const hrListRuleOverridesStatus200Schema =
   rosterRuleOverridesPublicSchema;
 
+export const hrListRuleOverridesStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrListRuleOverridesStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -33,6 +37,7 @@ export const hrListRuleOverridesResponseSchema =
   hrListRuleOverridesStatus200Schema;
 
 export const hrListRuleOverridesErrorSchema = z.union([
+  hrListRuleOverridesStatus401Schema,
   hrListRuleOverridesStatus403Schema,
   hrListRuleOverridesStatus422Schema,
 ]);

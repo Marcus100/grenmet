@@ -25,6 +25,16 @@ logger = logging.getLogger(__name__)
 _STORAGE_ERRORS = (BotoCoreError, ClientError)
 
 
+# Object storage calls run inline in requests that sit behind Cloudflare's 100 s
+# limit (#3045). botocore's defaults (60 s connect, 60 s read, several attempts)
+# let a dead or silent endpoint hold a request for minutes. The read limit is per
+# socket read, so a slow but steady transfer is not cut.
+STORAGE_CONNECT_TIMEOUT_SECONDS = 5
+STORAGE_READ_TIMEOUT_SECONDS = 20
+# Attempts in all, the first included.
+STORAGE_MAX_ATTEMPTS = 3
+
+
 class StorageNotConfiguredError(RuntimeError):
     """Raised when a storage operation is attempted without full configuration."""
 
@@ -60,7 +70,15 @@ class StorageService:
                 region_name=self._config.STORAGE_REGION,
                 aws_access_key_id=self._config.STORAGE_ACCESS_KEY_ID,
                 aws_secret_access_key=self._config.STORAGE_SECRET_ACCESS_KEY,
-                config=BotoConfig(signature_version="s3v4"),
+                config=BotoConfig(
+                    signature_version="s3v4",
+                    connect_timeout=STORAGE_CONNECT_TIMEOUT_SECONDS,
+                    read_timeout=STORAGE_READ_TIMEOUT_SECONDS,
+                    retries={
+                        "total_max_attempts": STORAGE_MAX_ATTEMPTS,
+                        "mode": "standard",
+                    },
+                ),
             )
         return self._client
 
@@ -92,13 +110,31 @@ class StorageService:
             ),
         )
 
-    def presigned_download_url(self, key: str, *, expires_in: int | None = None) -> str:
-        """Presigned GET URL for a client to download a private object (local signing)."""
+    def presigned_download_url(
+        self,
+        key: str,
+        *,
+        expires_in: int | None = None,
+        filename: str | None = None,
+        content_type: str | None = None,
+    ) -> str:
+        """Presigned GET URL for a client to download a private object (local signing).
+
+        ``filename`` makes the browser save the file under that name, and
+        ``content_type`` overrides the stored type; both are part of the signature."""
+        params: dict[str, Any] = {"Bucket": self.bucket, "Key": key}
+        if filename:
+            safe = "".join(
+                ch for ch in filename if ch.isprintable() and ch not in '"\\;'
+            )
+            params["ResponseContentDisposition"] = f'attachment; filename="{safe}"'
+        if content_type:
+            params["ResponseContentType"] = content_type
         return cast(
             str,
             self.client.generate_presigned_url(
                 "get_object",
-                Params={"Bucket": self.bucket, "Key": key},
+                Params=params,
                 ExpiresIn=self._expiry(expires_in),
             ),
         )

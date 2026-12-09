@@ -135,6 +135,8 @@ GMS or GAA.
 | `scripts/ci` | Barrels engineering CI image selection | Active | Select affected images conservatively and retain full verification on promotion PRs |
 | `scripts/guardrails` | Barrels engineering change-safety automation | Active | Preserve blast-radius checks across all products and programmes |
 | `scripts/agents` | Barrels engineering agent-factory tooling: atomic issue claims, run records and reports, session-log archiving and benchmark checks | Active | Keep claims atomic, records validated and reports reproducible; never store secrets, client data or issue text in a record |
+| `scripts/lib` | Barrels engineering shared helpers for repository scripts: the allowed GitHub repository names | Active | Keep the list of allowed repositories explicit; a repository move adds its new name before the old one is removed |
+| `scripts/testing` | Barrels engineering browser-test rules | Active | Scan Playwright specs for `waitForTimeout`, `.only`, CSS or XPath locators and missing journey tags, and let the baseline of existing hits only shrink |
 | `scripts/verification` | Barrels engineering verification tooling | Implemented; host integration acceptance pending | Share local and CI checks, isolate disposable databases by run and worker, and clean up only the current test project |
 | `scripts/api` | Barrels engineering API generation/drift automation | Active | Keep OpenAPI and generated clients synchronized |
 | `scripts/audit` | Barrels engineering API/UI reference inventory | Active | Reproduce route-reference candidates for the launch ledger; static references do not establish connected journey coverage |
@@ -195,7 +197,7 @@ references rather than duplicated here.
 | `.claude/agents` | Claude Code role agents (planner, architect, engineers, QA, reviewers) | Active tooling | Delegate engineering work by role; they do not set portfolio priority |
 | `.codex` | Codex agent configuration and hooks | Active tooling | Preserve the same repository guardrails used by supported agent tools |
 | `.claude/hooks`, `.claude/settings.json`, `.agents/commands`, `.agents/rules`, and `.agents/hooks.json` | Agent/editor configuration | Active tooling | Must preserve repository guardrails across supported tools |
-| `.devcontainer` and `.vscode` | Developer environment | Active tooling | Reproducible local setup; not a deployment environment |
+| `.devcontainer` and `.zed` | Developer environment | Active tooling | Reproducible local setup; not a deployment environment |
 | `.husky`, `.lintstagedrc.mjs`, and `.turbo` | Local quality and task orchestration | Active tooling | Fast feedback supplements, but does not replace, CI |
 | `scripts/sutron-collector/capture` | Sutron field-capture procedure and scripts | Governed | Promoted from the former `.capture-tools` scratch directory after field validation; that scratch copy is retired |
 

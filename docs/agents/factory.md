@@ -193,8 +193,8 @@ benchmark and skill-eval runs that incur charges need owner approval.
 
 Not built yet; each needs its own change:
 
-- Create the `factory-landed` issue the phone alerts fall back to, and have the
-  owner subscribe to it in the GitHub mobile app.
+- Have the owner subscribe to the `factory-landed` issue (#2663, "Factory landed
+  alerts") in the GitHub mobile app. The issue exists; the phone alerts fall back to it.
 - Set up the Claude cloud scheduled tasks from the prompts in
   [routines.md](routines.md) (nightly intake, daily signal sweep, red-`dev`
   trigger).

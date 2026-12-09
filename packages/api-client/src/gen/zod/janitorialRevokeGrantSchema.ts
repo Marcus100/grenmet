@@ -10,6 +10,10 @@ export const janitorialRevokeGrantPathGrantIdSchema = z.uuid();
 
 export const janitorialRevokeGrantStatus204Schema = z.unknown();
 
+export const janitorialRevokeGrantStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialRevokeGrantStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const janitorialRevokeGrantResponseSchema =
   janitorialRevokeGrantStatus204Schema;
 
 export const janitorialRevokeGrantErrorSchema = z.union([
+  janitorialRevokeGrantStatus401Schema,
   janitorialRevokeGrantStatus403Schema,
   janitorialRevokeGrantStatus404Schema,
   janitorialRevokeGrantStatus409Schema,

@@ -30,6 +30,12 @@ export type CommerceOrgUpdateProductStatus200 = ProductPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type CommerceOrgUpdateProductStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type CommerceOrgUpdateProductStatus401 = ApiError;
 
 /**
@@ -61,6 +67,7 @@ export type CommerceOrgUpdateProductOptions = {
 
 export type CommerceOrgUpdateProductResponses = {
   "200": CommerceOrgUpdateProductStatus200;
+  "400": CommerceOrgUpdateProductStatus400;
   "401": CommerceOrgUpdateProductStatus401;
   "403": CommerceOrgUpdateProductStatus403;
   "404": CommerceOrgUpdateProductStatus404;

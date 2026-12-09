@@ -12,6 +12,12 @@ import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 export type EventsCreateSuggestionStatus201 = Message;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type EventsCreateSuggestionStatus401 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -30,6 +36,7 @@ export type EventsCreateSuggestionOptions = {
 
 export type EventsCreateSuggestionResponses = {
   "201": EventsCreateSuggestionStatus201;
+  "401": EventsCreateSuggestionStatus401;
   "422": EventsCreateSuggestionStatus422;
   "429": EventsCreateSuggestionStatus429;
 };

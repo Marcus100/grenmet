@@ -16,8 +16,8 @@ from datetime import datetime
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from src.redis_config import REQUEST_REDIS_TIMEOUT_SECONDS, redis_config
 from src.utils.datetime import utc_now
-from src.worker.config import REQUEST_REDIS_TIMEOUT_SECONDS, worker_settings
 
 from .config import monitoring_settings
 
@@ -31,7 +31,7 @@ KEY_TTL_SECONDS = 2 * 60 * 60
 def _redis() -> Redis | None:
     global _client
     if _client is None:
-        url = worker_settings.REDIS_URL
+        url = redis_config.REDIS_URL
         if not url:
             return None
         _client = Redis.from_url(

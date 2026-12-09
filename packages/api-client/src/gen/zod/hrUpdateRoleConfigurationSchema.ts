@@ -13,6 +13,10 @@ export const hrUpdateRoleConfigurationPathRoleIdSchema = z.uuid();
 
 export const hrUpdateRoleConfigurationStatus200Schema = roleConfigurationSchema;
 
+export const hrUpdateRoleConfigurationStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrUpdateRoleConfigurationStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const hrUpdateRoleConfigurationResponseSchema =
   hrUpdateRoleConfigurationStatus200Schema;
 
 export const hrUpdateRoleConfigurationErrorSchema = z.union([
+  hrUpdateRoleConfigurationStatus401Schema,
   hrUpdateRoleConfigurationStatus403Schema,
   hrUpdateRoleConfigurationStatus404Schema,
   hrUpdateRoleConfigurationStatus409Schema,

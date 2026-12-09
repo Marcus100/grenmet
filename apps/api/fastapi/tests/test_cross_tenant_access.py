@@ -67,14 +67,16 @@ from src.organisations.models import (
 from src.orm import Base
 from src.profile_images import service as photo_service
 from src.rate_limit import limiter
-from src.rewards import gamification, social
+from src.rewards import gamification
 from src.rewards import service as rewards_service
 from src.rewards.config import rewards_settings
 from src.rewards.models_gamification import CheckIn, Trail
-from src.rewards.models_social import Challenge, ChallengeMetric, Gift
 from src.rewards.schemas import ProgramCreate
+from src.rewards_social import service as social
+from src.rewards_social.models import Challenge, ChallengeMetric, Gift
 from src.storage import service as storage
 from src.storage.models import OrgUpload, UploadStatus
+from src.ticketing.models import TicketingScanExport
 from src.utils.datetime import utc_now
 from src.webhooks_out import delivery, ssrf
 from tests.bookings.test_bookings_api import _booking, _configure
@@ -90,9 +92,10 @@ from tests.factories import (
 from tests.factories import make_user as make_db_user
 from tests.hr import payroll_setup
 from tests.organisations.support import headers_for, make_org
-from tests.printix import org_support as printix_support
-from tests.printix.support import make_event, make_pairing, make_ticket
 from tests.profile_images.test_profile_images import FakeStore, _jpeg
+from tests.ticketing import org_support as ticketing_support
+from tests.ticketing.support import make_event, make_pairing, make_ticket
+from tests.ticketing.test_scan_exports import FakeStore as ExportStore
 
 events_db = events_conftest.events_db
 
@@ -107,7 +110,7 @@ APPS = (
     "rewards",
     "events",
     "webhooks",
-    "printix",
+    "ticketing",
     "opslog",
     "incidents",
     "safety",
@@ -130,7 +133,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "cases": _tables("cases"),
     "incidents": _tables("incidents"),
     "opslog": _tables("opslog"),
-    "printix": _tables("printix"),
+    "ticketing": _tables("printix"),
     "profile-images": (Base.metadata.tables[UserImage.__tablename__],),
 }
 
@@ -216,7 +219,7 @@ ALLOWED: dict[tuple[str, str], str] = {
         "GET",
         "/rewards/me/leaderboards/{scope_kind}/{scope_id}",
     ): "a board scope (an organisation or trail) is open to anyone; it lists only "
-    "people who opted in, under aliases (tests/rewards/test_social.py)",
+    "people who opted in, under aliases (tests/rewards_social/test_social.py)",
     (
         "PUT",
         "/rewards/me/leaderboard-opt-ins/{scope_kind}/{scope_id}",
@@ -871,22 +874,36 @@ async def printix_event(w: World) -> Params:
     for tenant in (w.a, w.b):
         organisation = await w.db.get(PlatformOrganisation, tenant.org_id)
         assert organisation is not None
-        organiser = await printix_support._organiser(
-            w.db, organisation, "printix-organiser"
+        organiser = await ticketing_support._organiser(
+            w.db, organisation, "ticketing-organiser"
         )
-        tenant.app_headers = await printix_support._sign_in(w.db, organiser)
+        tenant.app_headers = await ticketing_support._sign_in(w.db, organiser)
     event = await make_event(w.db, name="Matrix gala")
     event.organisation_id = w.a.org_id
     await w.db.commit()
     ticket = await make_ticket(w.db, event, "001", "MATRIX-BARCODE-0001")
     void = await make_ticket(w.db, event, "002", "MATRIX-BARCODE-0002", status="void")
     pairing, _ = await make_pairing(w.db, event)
+    # A finished background export of the event (#3061): the status route reads it.
+    w.monkeypatch.setattr(storage, "storage_service", ExportStore())
+    export = TicketingScanExport(
+        id=uuid.uuid4(),
+        event_id=event.id,
+        organisation_id=w.a.org_id,
+        requested_by=uuid.uuid4(),
+        status="ready",
+        object_key=f"ticketing/scan-exports/{w.a.org_id}/matrix.csv",
+        row_count=0,
+        expires_at=utc_now() + timedelta(hours=1),
+    )
+    w.db.add(export)
     await w.db.commit()
     return {
         "event_id": str(event.id),
         "ticket_id": str(ticket.id),
         "void_ticket_id": str(void.id),
         "pairing_id": str(pairing.id),
+        "export_id": str(export.id),
     }
 
 
@@ -1114,7 +1131,7 @@ WE = "/webhooks-out/org/endpoints/{endpoint_id}"
 CP = "/commerce/org/products/{product_id}"
 SR = "/commerce/org/salesbus/runs/{run_id}"
 CS = "/commerce/org/sales/{sale_id}"
-PE = "/printix/org/events/{event_id}"
+PE = "/ticketing/org/events/{event_id}"
 IN = "/incidents/org/incidents/{incident_id}"
 OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
@@ -1381,6 +1398,8 @@ CASES: list[Case] = [
     Case("POST", f"{PE}/pairings", printix_event, {"gate": "Gate 2"}, auth="app-org"),
     Case("GET", f"{PE}/scans", printix_event, auth="app-org"),
     Case("GET", f"{PE}/scans/export", printix_event, auth="app-org"),
+    Case("POST", f"{PE}/scans/exports", printix_event, auth="app-org"),
+    Case("GET", f"{PE}/scans/exports/{{export_id}}", printix_event, auth="app-org"),
     Case("GET", f"{PE}/summary", printix_event, auth="app-org"),
     Case("GET", f"{PE}/tickets", printix_event, auth="app-org"),
     Case(
@@ -1392,18 +1411,18 @@ CASES: list[Case] = [
     ),
     Case(
         "POST",
-        "/printix/org/pairings/{pairing_id}/revoke",
+        "/ticketing/org/pairings/{pairing_id}/revoke",
         printix_event,
         auth="app-org",
     ),
     Case(
         "POST",
-        "/printix/org/tickets/{ticket_id}/unvoid",
+        "/ticketing/org/tickets/{ticket_id}/unvoid",
         printix_void_ticket,
         auth="app-org",
     ),
     Case(
-        "POST", "/printix/org/tickets/{ticket_id}/void", printix_event, auth="app-org"
+        "POST", "/ticketing/org/tickets/{ticket_id}/void", printix_event, auth="app-org"
     ),
     # profile_images
     Case("GET", "/profile-images/org/{user_id}", profile_photo, control_status=307),
@@ -1579,7 +1598,8 @@ def _api_paths() -> set[tuple[str, str]]:
         path = context.path_format
         if not isinstance(context.original_route, APIRoute) or path is None:
             continue
-        if not path.startswith(f"{API}/"):
+        if not path.startswith(f"{API}/") or path.startswith(f"{API}/printix/"):
+            # Hidden /printix aliases share their live route's handler (#2851).
             continue
         found.update(
             (method, path.removeprefix(API))

@@ -4,7 +4,7 @@
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-11-21
 
-Issues and PRDs for this repo live as GitHub issues in `Marcus100/grenmet`. Use the `gh` CLI for all operations. In a cloud session `gh issue` and `gh pr` are blocked: use the `gh api` REST forms in [tool-usage.md](tool-usage.md) → GitHub from a cloud session.
+Issues and PRDs for this repo live as GitHub issues in `barrels-grenada/grenmet`. Use the `gh` CLI for all operations. In a cloud session `gh issue` and `gh pr` are blocked: use the `gh api` REST forms in [tool-usage.md](tool-usage.md) → GitHub from a cloud session.
 
 ## Conventions
 

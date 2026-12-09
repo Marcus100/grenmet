@@ -15,6 +15,7 @@ import { hrListPendingClockPunches } from "../clients/hrListPendingClockPunches.
 import type {
   HrListPendingClockPunchesOptions,
   HrListPendingClockPunchesStatus200,
+  HrListPendingClockPunchesStatus401,
   HrListPendingClockPunchesStatus403,
   HrListPendingClockPunchesStatus422,
 } from "../models/HrListPendingClockPunches.js";
@@ -41,7 +42,9 @@ export function hrListPendingClockPunchesQueryOptions(
   return queryOptions<
     HrListPendingClockPunchesStatus200,
     ResponseErrorConfig<
-      HrListPendingClockPunchesStatus403 | HrListPendingClockPunchesStatus422
+      | HrListPendingClockPunchesStatus401
+      | HrListPendingClockPunchesStatus403
+      | HrListPendingClockPunchesStatus422
     >,
     HrListPendingClockPunchesStatus200,
     typeof queryKey
@@ -80,6 +83,7 @@ export function useHrListPendingClockPunches<
       QueryObserverOptions<
         HrListPendingClockPunchesStatus200,
         ResponseErrorConfig<
+          | HrListPendingClockPunchesStatus401
           | HrListPendingClockPunchesStatus403
           | HrListPendingClockPunchesStatus422
         >,
@@ -112,7 +116,9 @@ export function useHrListPendingClockPunches<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrListPendingClockPunchesStatus403 | HrListPendingClockPunchesStatus422
+      | HrListPendingClockPunchesStatus401
+      | HrListPendingClockPunchesStatus403
+      | HrListPendingClockPunchesStatus422
     >
   > & { queryKey: TQueryKey };
 

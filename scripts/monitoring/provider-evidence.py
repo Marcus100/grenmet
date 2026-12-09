@@ -14,7 +14,7 @@ def run_json(command):
             command, capture_output=True, text=True, timeout=30, check=True
         )
         return json.loads(result.stdout)
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except (OSError, ValueError, subprocess.SubprocessError):  # fmt: skip
         return None
 
 

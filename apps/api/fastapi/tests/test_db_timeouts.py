@@ -278,7 +278,7 @@ async def test_query_past_the_limit_is_cancelled(
 
 @pytest.mark.usefixtures("db_async")
 async def test_printix_export_limit_still_overrides_the_default() -> None:
-    from src.printix import analytics
+    from src.ticketing import analytics
 
     assert analytics.EXPORT_TIMEOUT_MS > settings.DB_STATEMENT_TIMEOUT_SECONDS * 1000
     async with database.async_engine.connect() as conn:

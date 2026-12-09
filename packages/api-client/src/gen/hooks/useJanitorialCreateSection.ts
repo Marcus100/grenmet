@@ -14,6 +14,7 @@ import { janitorialCreateSection } from "../clients/janitorialCreateSection.js";
 import type {
   JanitorialCreateSectionOptions,
   JanitorialCreateSectionStatus201,
+  JanitorialCreateSectionStatus401,
   JanitorialCreateSectionStatus403,
   JanitorialCreateSectionStatus404,
   JanitorialCreateSectionStatus409,
@@ -33,6 +34,7 @@ export function janitorialCreateSectionMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialCreateSectionStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateSectionStatus401
       | JanitorialCreateSectionStatus403
       | JanitorialCreateSectionStatus404
       | JanitorialCreateSectionStatus409
@@ -63,6 +65,7 @@ export function useJanitorialCreateSection<TContext>(
     mutation?: UseMutationOptions<
       JanitorialCreateSectionStatus201,
       ResponseErrorConfig<
+        | JanitorialCreateSectionStatus401
         | JanitorialCreateSectionStatus403
         | JanitorialCreateSectionStatus404
         | JanitorialCreateSectionStatus409
@@ -87,6 +90,7 @@ export function useJanitorialCreateSection<TContext>(
   ) as UseMutationOptions<
     JanitorialCreateSectionStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateSectionStatus401
       | JanitorialCreateSectionStatus403
       | JanitorialCreateSectionStatus404
       | JanitorialCreateSectionStatus409
@@ -100,6 +104,7 @@ export function useJanitorialCreateSection<TContext>(
   return useMutation<
     JanitorialCreateSectionStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateSectionStatus401
       | JanitorialCreateSectionStatus403
       | JanitorialCreateSectionStatus404
       | JanitorialCreateSectionStatus409
@@ -118,6 +123,7 @@ export function useJanitorialCreateSection<TContext>(
   ) as UseMutationResult<
     JanitorialCreateSectionStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateSectionStatus401
       | JanitorialCreateSectionStatus403
       | JanitorialCreateSectionStatus404
       | JanitorialCreateSectionStatus409

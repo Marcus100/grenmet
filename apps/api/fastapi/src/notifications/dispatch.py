@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 Sender = Callable[..., None]
 
-# Same backoff curve as the CAP outbox (src/worker/dispatch.py).
+# Same backoff curve as the CAP outbox (src/cap/publish/dispatch.py).
 _RETRY_BASE_SECONDS = 10
 _RETRY_MAX_SECONDS = 3600
 

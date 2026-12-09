@@ -1,5 +1,7 @@
 # Repository testing strategy
 
+End-to-end journeys (browser to API, database, worker and email), the release gate and the flake policy follow [ADR-0081](adr/0081-end-to-end-testing-strategy.md); the rest of this page is the per-surface guide.
+
 **Status:** Active reference
 
 **Owner:** Barrels Grenada engineering
@@ -50,8 +52,8 @@ upstream UI libraries unless our composition or custom behavior introduces risk.
 | Dev and pull-request CI | Unit/component/API/integration checks, contract drift, lint/types, required aggregate gates |
 | Docker build | Check actual runtime imports, entrypoints, assets, migration dependencies and image vulnerabilities |
 | Staging | Deployed readiness and representative authenticated workflows using owned synthetic data; verify PDF generation, storage and cross-app authentication |
-| Browser journeys (pull requests) | The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs each app's `apps/web/<app>/e2e` Playwright suite against the API started from source and production builds of auth, bookings, cap, gaa-admin and gms: password sign-in with the seeded first superuser, a guest booking and its manage link, desk caching, the staff sign-in redirect and the public weather pages. Not required yet; a booking with a deposit (emailed code, Stripe) is not covered. Running it locally: `docs/web/development.md`, Browser journeys |
-| Staging journeys | `tests/staging/` (Playwright, `pnpm e2e:staging`), run after each staging deploy by the Staging Smoke workflow: public pages on desktop and phone with no page errors or broken images, the issued-products RSS, sign-in and the staff-portal redirect, a read-only signed-in journey (needs the `STAGING_E2E_EMAIL`/`STAGING_E2E_PASSWORD` secrets, #933), and axe-core WCAG 2.1 A/AA checks on the homepage, alerts, issued forecasts and sign-in. Automation finds roughly a third of WCAG issues; keep a manual keyboard and screen-reader pass before releases |
+| Browser journeys (pull requests) | The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs each app's `apps/web/<app>/e2e` Playwright suite against the API started from source and production builds of auth, bookings, cap, gaa-admin and gms: password sign-in with the seeded first superuser, a guest booking and its manage link, desk caching, the staff sign-in redirect and the public weather pages. Also `apps/pwa/salesbus/e2e` has a spec that no workflow runs yet (ADR-0081, step 5). Not required yet; a booking with a deposit (emailed code, Stripe) is not covered. Running it locally: `docs/web/development.md`, Browser journeys |
+| Staging journeys | `tests/staging/` (Playwright, `pnpm e2e:staging`), run after each staging deploy by the Staging Smoke workflow on the commit staging deployed (not the default branch's copy). The run reads the deployed release from the API ready response (`release`), stops untested when it is not that commit, and fails as "staging changed" if a deploy lands mid-run (#3063, the end-to-end testing decision (#3077)): public pages on desktop and phone with no page errors or broken images, the issued-products RSS, sign-in and the staff-portal redirect, a read-only signed-in journey (needs the `STAGING_E2E_EMAIL`/`STAGING_E2E_PASSWORD` secrets, #933, and `STAGING_E2E_TOTP_SECRET` while the test account has two-step verification on, #2899), axe-core WCAG 2.1 A/AA checks on the homepage, alerts, issued forecasts and sign-in, and (#2904) light and dark axe checks of the public pages of cap, gmsdash, admin, docs, Signal and MBIA, failing on serious and critical findings only. Signed-in staff pages (GMS portal, cap desk, gmsdash data, admin) are not covered yet: they need the throwaway journeys stack, not staging. Automation finds roughly a third of WCAG issues; keep a manual keyboard and screen-reader pass before releases |
 | Production | Safe readiness/public checks, release-linked error monitoring and operational alerts; no general mutation/fuzzing suite against live business records |
 | Scheduled operations | Restore drills, broader security checks and performance testing against designated test targets |
 
@@ -91,6 +93,25 @@ normal development, staging or production database as a disposable test target.
 Coverage reports help locate unexecuted code. They do not prove requirements,
 assertion quality or permission coverage. Do not pursue an arbitrary percentage
 by adding tests that merely repeat the implementation.
+
+## Writing browser tests
+
+Rules for Playwright specs in `apps/**/e2e` and `tests/staging` (the end-to-end testing strategy (#1259)). The
+mechanical ones are enforced by `node scripts/testing/check-browser-tests.mjs`,
+which `pnpm test:guardrails` runs.
+
+- **Locators.** `getByRole` and `getByLabel` first, then `getByText`. Use `getByTestId` only for a `data-testid` the app states as a contract. No CSS or XPath (`page.locator("...")`, `page.$`, `waitForSelector`): they break when markup changes and say nothing about what a person sees.
+- **Waiting.** Wait for a state with an `expect` assertion or `expect.poll`. No `waitForTimeout`: a fixed sleep is either too short (flaky) or too long (slow).
+- **No `.only`.** A committed `.only` skips every other test in the run.
+- **One journey per file.** Name it with a tag on the file's tests, for example `test.describe("Sign-in page", { tag: "@journey-sign-in" }, ...)`. A `*.spec.ts` without an `@journey-<name>` tag fails the guard (setup and helper files are not specs).
+- **Fixtures over page objects.** Share set-up, accounts and data as Playwright fixtures (`tests/kit`: `docs/web/development.md`, "The shared Playwright kit"). Keep helpers shallow; do not wrap a whole page in a class.
+- **Sign in once, through the API.** Use the kit's storage state, not a page sign-in, except in the dedicated sign-in and two-step specs.
+- **Every user-facing feature ships a journey, or says why not.** State which journey covers the change, or the reason there is none (for example "copy change only"), in the pull request body.
+- **Healer output is code.** A change Playwright's healer or an agent proposes to a test gets the same review as any code: check it still asserts what a person would see, and that it did not relax an assertion or add a wait to turn a test green.
+
+Existing violations are listed in `scripts/testing/browser-test-baseline.json`. The
+list may only shrink: a new hit fails, and so does a fixed hit still listed (run
+`node scripts/testing/check-browser-tests.mjs --update` after fixing one). The guard also compares the list with the one on the merge-base with `origin/dev`: a count or entry that rose fails, so `--update` cannot be used to add hits. It reads code, not values: a selector held in a variable (`const card = ".card"; page.locator(card)`) is not seen, so reviewers still look for it. Every app's Playwright config sets `forbidOnly: Boolean(process.env.CI)`, so a stray `.only` also fails the CI run. Retries and quarantine: "Flaky tests" below.
 
 ## Coverage floors
 
@@ -136,6 +157,40 @@ Where each floor is enforced:
   happens, shard it with `vitest run --coverage --shard=i/n --reporter=blob` and
   merge in a final job with `vitest --mergeReports --coverage`; do not check a
   floor per shard.
+
+## Endpoint ledger
+
+Every operation in the API's OpenAPI document should be called by at least one test
+(#3062). While `API_COVERAGE_LEDGER_DIR` names a directory, `tests/endpoint_ledger.py`
+records the method and full route template of each request a test sends to
+`src.main:app`, through any client. A request counts when a route handled it, whatever
+the status (a 403 test still exercises the route); a path that matched no route does
+not. The two whole-app sweeps (`tests/test_routes_require_auth.py` and the fuzz suite)
+call every route with dummy input, so they are not recorded. Each pytest process writes
+`ledger-<pid>.json`, so xdist workers and CI shards combine by sharing a directory.
+
+```bash
+cd apps/api/fastapi
+API_COVERAGE_LEDGER_DIR=/tmp/ledger scripts/agents/api-env.sh uv run --frozen --package fast-back pytest tests/hr -q
+uv run --frozen --package fast-back python -m tests.endpoint_ledger report /tmp/ledger --module hr
+uv run --frozen --package fast-back python -m tests.endpoint_ledger check /tmp/ledger   # CI form
+```
+
+`report` prints covered and uncovered counts per module (and the operations of one
+module with `--module`). A partial run lists everything it did not run as uncovered, so
+read the one module you ran. `check` runs on the combined files of a full run and fails
+when an operation is neither called nor on the allowlist (a new route needs a test), or
+is on the allowlist but now called (a stale entry).
+
+The allowlist, `tests/endpoint_ledger_allowlist.txt`, holds today's uncovered
+operations, one `METHOD /path` per line. It may only shrink: to shrink it, write a
+test that calls the operation and delete its line. Never add a line to make `check`
+pass. To regenerate it from a full run (only when reviewing a justified change):
+`python -m tests.endpoint_ledger write-allowlist /tmp/ledger`. The unit tests in
+`tests/test_endpoint_ledger.py` cover the recorder, the comparison and that the list
+names only existing operations. Running `check` after the sharded test jobs needs a
+workflow step (merge the shard artifacts into one directory, then `check`); until it
+lands, run it locally on a full run.
 
 ## CI test sharding
 
@@ -297,3 +352,41 @@ A quarantined test still runs and is reported, but its failure no longer fails
 the run. `tests/test_quarantine.py` refuses an entry without an issue number
 and a list longer than 10, so quarantine cannot become a place to park
 failures. A test that fails every time is a bug, not a flaky test: fix it.
+
+### Browser journeys (ADR-0081 step 7)
+
+- **Retries.** In CI every Playwright config retries a failing test twice and
+  records a trace on the first retry (`retries: 2`, `trace: "on-first-retry"`).
+  Locally there are no retries. Every CI config also sets
+  `failOnFlakyTests: true`, so a test that passes only after a retry
+  (**flaky**) fails the run: the retry still gives the trace, but an
+  intermittent failure of a security journey cannot pass unseen. File an issue
+  for it, as above.
+- **Flaky report.** `node scripts/testing/flaky-report.mjs <report.json>`
+  reads a Playwright JSON report (`--reporter=json`) and lists the tests that
+  passed only after a retry, one `file > title [project]` line each (exit 0;
+  `--fail` exits 1 when there are any). File one `flaky` issue per test. A CI
+  step that does this automatically is tracked separately.
+- **Quarantine tag.** Tag the test `{ tag: "@quarantine-issue-<number>-until-<YYYY-MM-DD>" }`
+  (alongside its `@journey-` tag). The date is at most 14 days from the day you
+  add it. A bare `@quarantine` is malformed. Unlike the pytest quarantine above
+  (the test still runs and is reported, only its failure is tolerated), a
+  quarantined browser test does **not run in CI at all** (`grepInvert` in each
+  config), so its signal is lost until it is fixed; run it by hand to fix it.
+- **Expiry.** `check-browser-tests.mjs` reads every source file in the e2e
+  folders, `tests/staging` and `scripts/ci/ui-smoke` (not only specs), and any
+  `@quarantine` text that is not the full dated tag fails; the configs'
+  `grepInvert` is anchored to that same full form. It also fails a tag whose
+  date moved later than on the merge-base with `origin/dev` (no renewing).
+  It fails a malformed tag, one without an
+  issue number, one dated more than 14 days ahead, and any tag whose date has
+  passed. This guard is the backstop that stops a skipped test from being
+  forgotten: fix the test and remove the tag, or delete the test, before the
+  date. The guard cannot be baselined to hide an expired tag (the baseline may
+  only shrink). Dates compare in UTC, so in Grenada (UTC-4) a tag expires at
+  8 pm local time on the evening before its date.
+- **Required check.** The browser journeys become a required pull request
+  check after 2 consecutive green weeks on `dev` (no failed run that was not a
+  real regression, no test flaky in the report). The owner adds the check to the
+  branch ruleset; until then it is advisory. Nothing in the repository flips
+  this by itself.

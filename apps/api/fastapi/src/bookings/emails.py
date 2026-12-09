@@ -269,7 +269,8 @@ def verification_code(*, business: str, code: str, minutes: int) -> layout.Email
             f"You are getting it because someone used this address to book with {business}."
         ),
     )
-    return layout.with_subject(f"Your {business} booking code", card)
+    # Starts with the code so a mail app offers "Copy code".
+    return layout.with_subject(f"{code} is your {business} booking code", card)
 
 
 def _request_lead(mail: BookingEmail) -> str:

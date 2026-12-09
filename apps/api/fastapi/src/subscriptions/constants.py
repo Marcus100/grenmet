@@ -14,7 +14,7 @@ class MailingList:
 MAILING_LISTS: dict[str, MailingList] = {
     "signal": MailingList(key="signal", name="Grenada Signal"),
     "barrels": MailingList(key="barrels", name="Barrels Grenada"),
-    # Fan-out target for published CAP alerts (src/worker/cap_email.py).
+    # Fan-out target for published CAP alerts (src/cap/publish/email_channel.py).
     "gms-alerts": MailingList(key="gms-alerts", name="GMS weather alerts"),
     # Daily climate digest (src/worker/newsletter_digest.py, 07:30 Grenada time).
     "gms-newsletter": MailingList(key="gms-newsletter", name="GMS climate newsletter"),

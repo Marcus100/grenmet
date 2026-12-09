@@ -1,5 +1,5 @@
-import type { PrintixOfflineList } from "@barrelsgd/api-client";
-import { printixScanOutcome } from "@barrelsgd/api-client";
+import type { TicketingOfflineList } from "@barrelsgd/api-client";
+import { ticketingScanOutcome } from "@barrelsgd/api-client";
 import type {
   ListMeta,
   OfflineSnapshot,
@@ -42,7 +42,7 @@ export type SyncResult =
 
 /** The saved form of a freshly downloaded list. */
 export function listToStore(
-  list: PrintixOfflineList,
+  list: TicketingOfflineList,
   tag: string,
   fetchedAt: string
 ): { meta: ListMeta; tickets: StoredTicket[] } {
@@ -113,7 +113,7 @@ function settledFor(
     readonly printed_number?: string | null;
   }
 ): Settled {
-  if (result.outcome === printixScanOutcome.admitted) {
+  if (result.outcome === ticketingScanOutcome.admitted) {
     return { clientRef: entry.clientRef };
   }
   return {

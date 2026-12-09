@@ -19,6 +19,7 @@ import {
   readEnvironmentReceipts,
   runnerObservations,
 } from "./audit-runner-publish.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const CLOSED_FIRST_LIVE_ISSUE = /closed: #644/u;
 const NOT_CHECKED_ON_STAGING =
@@ -106,7 +107,7 @@ function fakeGh(issues) {
 }
 
 const ENV = {
-  GITHUB_REPOSITORY: "Marcus100/grenmet",
+  GITHUB_REPOSITORY: GRENMET_REPO,
   GITHUB_REPOSITORY_OWNER: "Marcus100",
   GITHUB_SHA: COMMIT,
 };

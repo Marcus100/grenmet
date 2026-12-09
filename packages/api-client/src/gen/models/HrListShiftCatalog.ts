@@ -21,6 +21,12 @@ export type HrListShiftCatalogStatus200 = ShiftCatalogsPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrListShiftCatalogStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrListShiftCatalogStatus403 = ApiError;
 
 /**
@@ -38,6 +44,7 @@ export type HrListShiftCatalogOptions = {
 
 export type HrListShiftCatalogResponses = {
   "200": HrListShiftCatalogStatus200;
+  "401": HrListShiftCatalogStatus401;
   "403": HrListShiftCatalogStatus403;
   "422": HrListShiftCatalogStatus422;
 };

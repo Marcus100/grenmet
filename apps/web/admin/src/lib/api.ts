@@ -10,15 +10,15 @@ import {
   type PlatformMemberAdd,
   type PlatformMemberRemove,
   type PlatformMemberRoleUpdate,
-  type PrintixMemberAccessUpdate,
-  type PrintixMemberAdd,
   type PublicSiteCreate,
   type PublicSiteUpdate,
   paginatedResponseAuditEntryPublicSchema,
-  printixMemberAccessPageSchema,
-  printixMemberAccessSchema,
   publicSiteAdminSchema,
   publicSiteListPublicSchema,
+  type TicketingMemberAccessUpdate,
+  type TicketingMemberAdd,
+  ticketingMemberAccessPageSchema,
+  ticketingMemberAccessSchema,
 } from "@barrelsgd/api-client";
 import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
@@ -265,7 +265,7 @@ export async function removeOrganisationMember(
 }
 
 function printixPath(organisationId: string): string {
-  return `/printix/admin/organisations/${encodeURIComponent(organisationId)}/members`;
+  return `/ticketing/admin/organisations/${encodeURIComponent(organisationId)}/members`;
 }
 
 /** Superuser-only roster of any organisation with each member's Printix access. */
@@ -273,36 +273,36 @@ export function listPrintixAccess(accessToken: string, organisationId: string) {
   return authApiFetch(
     getAuthConfig(),
     `${printixPath(organisationId)}?size=${MEMBERS_PAGE_SIZE}`,
-    printixMemberAccessPageSchema,
+    ticketingMemberAccessPageSchema,
     { accessToken }
   );
 }
 
-/** Superuser-only, audited `PUT /printix/admin/organisations/{id}/members/{membership}/access`. */
+/** Superuser-only, audited `PUT /ticketing/admin/organisations/{id}/members/{membership}/access`. */
 export function setPrintixAccess(
   accessToken: string,
   organisationId: string,
   membershipId: string,
-  body: PrintixMemberAccessUpdate
+  body: TicketingMemberAccessUpdate
 ) {
   return authApiFetch(
     getAuthConfig(),
     `${printixPath(organisationId)}/${encodeURIComponent(membershipId)}/access`,
-    printixMemberAccessSchema,
+    ticketingMemberAccessSchema,
     { accessToken, method: "PUT", body }
   );
 }
 
-/** Superuser-only, audited `POST /printix/admin/organisations/{id}/members`. */
+/** Superuser-only, audited `POST /ticketing/admin/organisations/{id}/members`. */
 export function addPrintixMember(
   accessToken: string,
   organisationId: string,
-  body: PrintixMemberAdd
+  body: TicketingMemberAdd
 ) {
   return authApiFetch(
     getAuthConfig(),
     printixPath(organisationId),
-    printixMemberAccessSchema,
+    ticketingMemberAccessSchema,
     { accessToken, method: "POST", body }
   );
 }

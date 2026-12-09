@@ -1,0 +1,20 @@
+"""What the notifications module adds to the app (ADR-0031 manifest).
+
+Routers and permission keys so far (#2873): its models and registrations
+are still wired in ``src/database.py``.
+Import paths only: ``src.database`` reads this file (see
+``src/domain_manifest.py``).
+"""
+
+from src.domain_manifest import Domain, Mount, PermissionDef
+
+DOMAIN = Domain(
+    name="notifications",
+    mounts=(Mount("notifications.notifications", "src.notifications.router:router"),),
+    permissions=(
+        PermissionDef(
+            "notifications.manage",
+            "Configure organisation notifications: on/off, recipients, wording, timings",
+        ),
+    ),
+)

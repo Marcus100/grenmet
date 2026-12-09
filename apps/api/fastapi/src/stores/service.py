@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.auth.models import User
 from src.auth.policy import has_permission
-from src.hr.models import Department
+from src.staff.models import Department
 from src.utils.datetime import utc_now
 
 from . import access, notifications, stock, transitions

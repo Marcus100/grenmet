@@ -204,10 +204,8 @@ async def verify_step_up(
         raise AuthorizationError("Sign in again with your authenticator")
     if await factor_lockout.is_locked(str(user.id)):
         raise AccountLockedError()
-    if not totp.verify_code(
-        secret=totp.decrypt_secret(user.totp_secret or ""), code=code
-    ):
-        await record_factor_failure(session, user)
+    if not await totp.accept_code(session, user, code):
+        await record_factor_failure(session, user, audit_each=False)
         await record_security(session, user, AUDIT_STEP_UP_FAILED)
         await session.commit()
         raise AppException("Invalid or expired authenticator code", 400)

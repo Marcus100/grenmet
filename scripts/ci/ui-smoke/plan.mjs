@@ -13,6 +13,20 @@ export const SMOKE_APPS = {
 
 export const MAX_ROUTES = 12;
 
+// Every app but auth sends a signed-out visitor to the auth app, so its smoke
+// starts auth too. Without it the redirect never lands and Playwright waits
+// out its timeout before a single page is opened (#2946).
+export function smokeServers(app) {
+  if (!(app in SMOKE_APPS)) throw new Error(`No UI smoke setup for ${app}`);
+  const serve = (name) => ({
+    command: `pnpm --filter @barrelsgd/web-${name} start`,
+    url: `http://localhost:${SMOKE_APPS[name]}`,
+    reuseExistingServer: false,
+    timeout: 180_000,
+  });
+  return app === "auth" ? [serve("auth")] : [serve("auth"), serve(app)];
+}
+
 const appFile = /^apps\/web\/([^/]+)\/(.+)$/u;
 // Dynamic ([id]), parallel (@slot) and intercepting ((.)x, (..)x) segments.
 const dynamicSegment = /^(?:[[@]|\(\.)/u;

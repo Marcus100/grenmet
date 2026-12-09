@@ -72,6 +72,8 @@ vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 
 import Home, { generateMetadata } from "./page";
 
+const FOR_BARRELS_ACCOUNT = /for Barrels account/u;
+
 it("shows a fresh sign-in despite an existing session when MFA reauthentication is requested", async () => {
   const returnTo = "/continue?app=gaa-admin&state=verified-handoff-state";
   render(
@@ -169,17 +171,56 @@ it("names the app a handoff is for, from the registry and not from ?app=", async
   ).toBeInTheDocument();
 });
 
-it("hides the emailed-code link on a reauthentication step", async () => {
+it("says 'a Barrels account' when the handoff is for the account itself", async () => {
+  directoryName.mockReturnValueOnce(null);
+  fetchAppLabel.mockResolvedValueOnce("Barrels account");
   render(
     await Home({
       searchParams: Promise.resolve({
-        reauth: "1",
-        returnTo: "/continue?app=gaa-admin&state=s",
+        app: "gaa-admin",
+        returnTo: `/continue?app=account&state=${"s".repeat(32)}`,
       }),
     })
   );
-  const form = screen.getByTestId("fresh-sign-in");
-  expect(form).toHaveAttribute("data-code-href", "");
+  expect(
+    screen.getByRole("heading", { name: "Sign in or create a Barrels account" })
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: FOR_BARRELS_ACCOUNT })
+  ).toBeNull();
+});
+
+it("offers the emailed-code option on a reauthentication step (#3080)", async () => {
+  const returnTo = "/continue?app=gaa-admin&state=s";
+  render(
+    await Home({
+      searchParams: Promise.resolve({ reauth: "1", returnTo }),
+    })
+  );
+  const href = screen
+    .getByTestId("fresh-sign-in")
+    .getAttribute("data-code-href");
+  const link = new URL(href ?? "", "https://auth.test");
+  expect(link.pathname).toBe("/");
+  expect(link.searchParams.get("reauth")).toBe("1");
+  expect(link.searchParams.get("method")).toBe("code");
+  expect(link.searchParams.get("returnTo")).toBe(returnTo);
+});
+
+it("shows the code form on a reauthentication step when the code is chosen, and keeps the way back to the password", async () => {
+  const returnTo = "/continue?app=gaa-admin&state=s";
+  render(
+    await Home({
+      searchParams: Promise.resolve({ reauth: "1", method: "code", returnTo }),
+    })
+  );
+  expect(session).not.toHaveBeenCalled();
+  expect(screen.getByTestId("code-first-sign-in")).toHaveTextContent(returnTo);
+  const back = screen.getByRole("link", { name: "Sign in with a password" });
+  const link = new URL(back.getAttribute("href") ?? "", "https://auth.test");
+  expect(link.searchParams.get("reauth")).toBe("1");
+  expect(link.searchParams.get("method")).toBe("password");
+  expect(link.searchParams.get("returnTo")).toBe(returnTo);
 });
 
 it("offers the emailed-code link on a plain password request", async () => {

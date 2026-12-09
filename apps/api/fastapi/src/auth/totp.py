@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import hmac
 import logging
+import re
 from binascii import Error as Base32Error
+from datetime import UTC, datetime
 
 import pyotp
 from cryptography.fernet import Fernet, MultiFernet
+from sqlalchemy import or_, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from src.auth.config import auth_settings
+from src.auth.models import User
 from src.exceptions import AppException
 from src.utils import secret_box
 
@@ -16,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 ISSUER = "Barrels account"
 ENCRYPTED_PREFIX = secret_box.ENCRYPTED_PREFIX
+_SIX_DIGITS = re.compile(r"[0-9]{6}")
 
 
 def generate_secret() -> str:
@@ -62,19 +70,60 @@ def decrypt_secret(secret: str) -> str:
         ) from None
 
 
-def verify_code(*, secret: str, code: str) -> bool:
-    """Verify a six-digit code, allowing one step of clock skew either side."""
-    if not secret or not code:
-        return False
+def matching_step(*, secret: str, code: str, now: datetime | None = None) -> int | None:
+    """The time step whose code ``code`` is, allowing one step of clock skew either
+    side; ``None`` when it matches none."""
+    candidate = (code or "").strip()
+    # Six ASCII digits only: anything else (including other scripts' digits,
+    # which compare_digest refuses) is simply a wrong code.
+    if not secret or not _SIX_DIGITS.fullmatch(candidate):
+        return None
     try:
         totp = pyotp.TOTP(secret)
+        current = totp.timecode(now or datetime.now(UTC))
+        for step in (current - 1, current, current + 1):
+            if hmac.compare_digest(totp.generate_otp(step), candidate):
+                return step
     except ValueError, TypeError, Base32Error:
         # A stored secret pyotp refuses (since 2.12, anything under 112 bits)
         # would fail every check: say so loudly, never silently lock someone out.
         # The secret itself is never logged.
         logger.error("Stored authenticator secret is unusable; re-enrolment needed")
+    return None
+
+
+def verify_code(*, secret: str, code: str) -> bool:
+    """Whether ``code`` is valid now (one step of skew either side). It does not
+    consume the code: sign-in and step-up use ``accept_code``."""
+    return matching_step(secret=secret, code=code) is not None
+
+
+async def accept_code(session: AsyncSession, user: User, code: str) -> bool:
+    """Check ``user``'s authenticator code and use it up (#2917).
+
+    A code is accepted only for a time step later than the last one accepted, so the
+    same code (or an older one still inside the skew window) cannot be replayed. The
+    step is claimed with one conditional update, so two requests racing with one
+    code cannot both pass: the second waits for the first's row lock and then finds
+    the step taken. If the caller's transaction rolls back, the code is not used."""
+    step = matching_step(secret=decrypt_secret(user.totp_secret or ""), code=code)
+    if step is None:
         return False
-    try:
-        return totp.verify(code.strip(), valid_window=1)
-    except ValueError, TypeError, Base32Error:
+    return await _claim_step(session, user, step)
+
+
+async def _claim_step(session: AsyncSession, user: User, step: int) -> bool:
+    """Record ``step`` as used unless it, or a later one, already is."""
+    claimed = await session.execute(
+        update(User)
+        .where(
+            User.id == user.id,
+            or_(User.totp_last_step.is_(None), User.totp_last_step < step),
+        )
+        .values(totp_last_step=step)
+        .execution_options(synchronize_session=False)
+    )
+    if getattr(claimed, "rowcount", 0) != 1:
         return False
+    set_committed_value(user, "totp_last_step", step)
+    return True

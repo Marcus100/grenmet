@@ -37,11 +37,11 @@ Images are built once, when a change lands on `dev`, and promoted by digest
   `scripts/ci/promote-images.mjs` finds that dev commit, checks the required
   status checks passed on it (`infra/github/rulesets.json`), retags the exact
   `tree-<tree>` digests as `staging-sha-<commit>` and deploys them. Nothing is
-  rebuilt or re-tested. After a successful deploy (smoke tests included) the
-  digests are tagged `staging-verified-tree-<tree>`.
+  rebuilt or re-tested. After `staging-smoke.yml` passes both its smoke and its journeys on that commit (the end-to-end testing decision (#3077)), its final job tags the
+  digests `staging-journeys-verified-tree-<tree>`; a red or aborted run leaves the tree unverified and production refuses it.
 - Merging to `main` does not build deployment images or deploy production.
 - Publishing a release runs `pipeline-prod.yml`: it promotes only the
-  `staging-verified-tree-<tree>` digests for the release commit's tree, so
+  `staging-journeys-verified-tree-<tree>` digests for the release commit's tree, so
   production runs exactly what staging ran, and fails if staging never deployed
   that tree. `latest` and the release tag move after the production deploy.
 - `core.sh` refuses any image whose digest is not in the promotion's list
@@ -75,8 +75,8 @@ Both environments use `infra/docker/docker-compose.deploy.yml`, layered with
 GitHub environment secrets. The workflow deletes that file during cleanup;
 containers still receive their configured runtime secrets.
 
-FastAPI publishes as `ghcr.io/marcus100/grenmet:<tag>`. Web apps use
-`ghcr.io/marcus100/barrelsgd-<app>:<tag>`; see the
+FastAPI publishes as `ghcr.io/barrels-grenada/grenmet:<tag>`. Web apps use
+`ghcr.io/barrels-grenada/barrelsgd-<app>:<tag>`; see the
 [image inventory](web/deployment.md#docker-images).
 
 ---
@@ -298,7 +298,7 @@ curl -o actions-runner-linux-x64-2.x.x.tar.gz -L https://github.com/actions/runn
 tar xzf ./actions-runner-linux-x64-2.x.x.tar.gz
 
 # Configure — when prompted for labels, enter the environment name exactly
-./config.sh --url https://github.com/Marcus100/grenmet --token YOUR_TOKEN_FROM_GITHUB
+./config.sh --url https://github.com/barrels-grenada/grenmet --token YOUR_TOKEN_FROM_GITHUB
 # When asked: "Enter any additional labels (comma separated)"
 # → type:  staging        (for the staging server)
 # → type:  production     (for the production server)
@@ -606,6 +606,30 @@ is set but `out/_headers` has no `report-uri`. Sign-in is removed for now (owner
 30 Nov 2026); `DOCS_SSO_CLIENT_SECRET` can be deleted from the environments after the Pages
 switch.
 
+## Pull request previews (Cloudflare Pages)
+
+Two workflows (#2760). `pages-preview-build.yml` runs on a pull request into `dev` that
+changes `apps/web/barrels` or `apps/web/commit`: it runs the pull request's code with no
+secret and uploads one artifact per app holding the static output only.
+`pages-preview-deploy.yml` runs on `workflow_run` of the build, so GitHub always uses the
+`main` copy of it, in the `cloudflare-preview` environment (deployment branches limited to
+`main`), which holds `CLOUDFLARE_API_TOKEN`; `CLOUDFLARE_ACCOUNT_ID` stays a repository
+variable. It takes the pull request number from the run, recomputes the changed apps from the
+pull request's file list (never from the artifact), allows only the projects `barrels` and
+`commit`, refuses an artifact with `_worker.js`, `_routes.json`, a `functions` folder,
+`wrangler.*` files or symlinks (`scripts/ci/pages-preview/check-artifact.mjs`), installs a
+pinned wrangler with `npm install --ignore-scripts`, and deploys with `--branch
+pr-<number>`: a branch preview at `https://pr-<number>.<project>.pages.dev`, never
+production (the production branch is `main`). Fork and Dependabot pull requests are skipped.
+One comment per pull request carries the address and the result of the UI smoke, which runs
+against the preview (`UI_SMOKE_BASE_URL`). Previews work only once the deploy workflow is on
+`main`. To add an app, add it to `PREVIEW_APPS` in `scripts/ci/pages-preview/plan.mjs`, to the
+allowlist in the deploy workflow and to the build workflow's artifacts, once its Pages
+project name and build variables are checked. Docs, Elections, Babydoll, Shop Keeper and
+Salesbus are listed there as not yet.
+Cleanup: nothing needs to run for previews to work. Pages keeps every preview deployment;
+delete old ones in the dashboard or through the Pages deployments API if the list grows.
+
 ## Signal static export (Cloudflare Pages)
 
 `apps/web/signal` (signal.barrels.gd) is a static export (`output: "export"`), like Docs
@@ -706,7 +730,7 @@ Settings the four projects share (`<app>` is `shopkeeper` or `salesbus`):
 
 | Setting | Value |
 | --- | --- |
-| Repository | `Marcus100/grenmet` |
+| Repository | `barrels-grenada/grenmet` |
 | Framework preset | None |
 | Root directory | repository root (leave empty) |
 | Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/pwa-<app>...' && pnpm --filter '@barrelsgd/pwa-<app>^...' run --if-present build && pnpm --filter @barrelsgd/pwa-<app> build` |
@@ -757,7 +781,7 @@ Staging first. Use `shopkeeper` for `<app>`, then repeat with `salesbus`.
    commit) and the staging API has been deployed from it. A project created earlier builds
    without the header step and its app cannot reach the API.
 2. Cloudflare dashboard → **Workers & Pages** → create a **Pages** project from Git
-   (import `Marcus100/grenmet`). Project name `barrels-<app>-staging`, production branch
+   (import `barrels-grenada/grenmet`). Project name `barrels-<app>-staging`, production branch
    `staging`, and the settings and two variables above. **Save and Deploy**.
 3. In the project's build settings: set the preview branches to **None** (Branch control)
    and add the build watch paths.
@@ -822,8 +846,9 @@ Turn it on in this order:
    `true` on the `production` environment and deploy with the release (Part 4).
    Check that `https://gms.<domain>/cap` answers 307 to `https://cap.<domain>/desk`.
 
-To roll back, set `CAP_DESK_CUTOVER` to `false` (or delete it) on the affected
-environment and deploy that environment again. The portal's own CAP pages return.
+To roll back, set `CAP_DESK_CUTOVER` to `false` on the affected environment
+and deploy that environment again. Do not delete the variable: the daily
+environment settings check expects it in both environments. The portal's own CAP pages return.
 Nothing is lost, because the switch only changes routing.
 
 Removing the portal's CAP pages is a separate follow-up. It waits until the
@@ -936,18 +961,22 @@ the end of this section after a host change.
 | Adminer database browser | 8080 | None (staging profile only) | https://adminer.staging.barrels.gd | Barrels | DigitalOcean | Staging 401 (basic auth); `adminer.barrels.gd` answers 302 to the homepage from the `unused-host` router |
 | Barrels HR (`apps/web/hr`), scaffolded | 3016 | https://hr.barrels.gd (not deployed) | https://hr.staging.barrels.gd (not deployed) | Barrels | DigitalOcean, planned | 302 to barrels.gd (Cloudflare rule) on production and staging; the old 403 is [resolved](#hrbarrelsgd-403-resolved) |
 | Shopkeeping, reserved | 3008 | https://shop.barrels.gd (planned) | https://shop.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
-| Bus app or PWA (3038 sector product or 3062 GAA bus PWA) | — | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | To be decided (issue #1656) | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
-| Status page, reserved | 3021 | https://status.barrels.gd (planned) | https://status.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
+| Bus PWA (`apps/pwa/bus`, ADR-0079) | 3062 | https://bus.barrels.gd (planned) | https://bus.staging.barrels.gd (planned) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
+| Status page | — | https://status.barrels.gd (live 8 Dec 2026) | none (staging is throwaway) | Barrels | Better Stack hosted (DNS-only CNAME; [status page runbook](operations/status-page.md)) | Better Stack's page; staging fails until it leaves the Redirect Rule allowlist (#3054) |
 | Reserved mail name, no app | — | https://mail.barrels.gd (reserved) | https://mail.staging.barrels.gd (reserved) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd (not live) | https://shopkeeper.staging.barrels.gd (not live) | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`), ready, projects not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 302 to barrels.gd (Cloudflare rule) on production and staging, re-checked 5 Dec 2026 |
 | Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd (not live) | https://salesbus.staging.barrels.gd (not live) | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`), ready, projects not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 302 to barrels.gd (Cloudflare rule) on production and staging, re-checked 5 Dec 2026 |
-| Janitor PWA, not built | 3061 | https://janitor.barrels.gd (planned) | https://janitor.staging.barrels.gd (planned) | GAA (client) | Planned (a PWA) | 302 to barrels.gd (Cloudflare rule) on production and staging |
+| Janitor PWA (`apps/pwa/janitor`, ADR-0079), not built | 3061 | https://janitor.barrels.gd (planned) | https://janitor.staging.barrels.gd (planned) | Barrels | Planned (a PWA) | 302 to barrels.gd (Cloudflare rule) on production and staging |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
 | Any other `*.barrels.gd` or `*.staging.barrels.gd` name, including the retired ones | — | None | None | — | Cloudflare Redirect Rule in the `barrels.gd` zone, ahead of the DigitalOcean wildcard | 302 to barrels.gd (Cloudflare rule); only `/.well-known/` paths reach the origin |
 
-Planned hosts with no app yet: `shop`, `bus`, `status` and `mail` have
-Traefik's `unused-planned` router and their own certificates and send a
-temporary redirect to `https://barrels.gd/` from the origin (issue #1657).
+Planned hosts with no app yet: `shop`, `bus` and `mail` have Traefik's
+`unused-planned` router and their own certificates and send a temporary
+redirect to `https://barrels.gd/` from the origin (issue #1657). `status` left
+that router on 8 Dec 2026: `status.barrels.gd` is a DNS-only CNAME to Better
+Stack, and `status.staging.barrels.gd` has no router or certificate on the
+origin, so it fails (certificate error or 404) until it leaves the Redirect
+Rule allowlist below (#3054).
 `hr`, `shopkeeper`, `salesbus`, `janitor`, `developers`, the retired names and
 any other name under the wildcard never reach the origin: since 30 Nov 2026 a Cloudflare
 Redirect Rule answers them with a 302 to `https://barrels.gd/` at the edge
@@ -955,7 +984,7 @@ Redirect Rule answers them with a 302 to `https://barrels.gd/` at the edge
 answered 403 (`hr`) or Cloudflare error 526 (the rest).
 Planned moves (owner decisions, 22 Nov 2026, issue #1656): the whole CAP module
 moves to `cap.barrels.gd`, salesbus to `salesbus.barrels.gd`, janitor to
-`janitor.barrels.gd` (a PWA) and bus to its own app or PWA. Domains held by
+`janitor.barrels.gd` (a PWA) and bus to its own app or PWA. ADR-0079 (7 Dec 2026) settles both: Janitor and Bus PWAs, Barrels products with the organisation in the path. Domains held by
 others, not controlled by Barrels yet: `weather.gd` (timed out on 30 Nov 2026)
 and `gaa.gd` (answers 200 from a host Barrels does not run).
 
@@ -964,7 +993,7 @@ Re-check every host with:
 ```bash
 for h in barrels.gd www.barrels.gd babydollbeautybar.com www.babydollbeautybar.com \
   auth account admin api bookings events signal elections commit scan gms weather cap gmsdash cms docs mbia \
-  babydoll adminer hr shop bus status mail shopkeeper salesbus janitor developers; do
+  babydoll adminer hr shop bus mail shopkeeper salesbus janitor developers; do
   case $h in *.*) hosts=$h ;; *) hosts="$h.barrels.gd $h.staging.barrels.gd" ;; esac
   for host in $hosts; do
     printf '%s %s\n' "$host" "$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "https://$host/")"
@@ -1016,7 +1045,10 @@ Like the `www` rule above, it is not in the repository; this is its record.
   `auth`, `account`, `admin`, `api`, `bookings`, `events`, `signal`, `gms`,
   `weather`, `cap`, `gmsdash`, `cms`, `docs`, `mbia`, `scan`, `adminer`,
   `shop`, `bus`, `status`, `mail`. `admin.barrels.gd` is listed and stays
-  behind Cloudflare Access, which answers before the app.
+  behind Cloudflare Access, which answers before the app. `status` in both
+  lists is left over from before the hosted page (8 Dec 2026): the production
+  record is DNS-only, so the rule never sees it, and the staging name should
+  leave the allowlist so the edge redirects it again (#3054).
 - **To add at launch (issue #2697), not in the rule yet (5 Dec 2026):**
   `shopkeeper.staging.barrels.gd` and `salesbus.staging.barrels.gd` first, then
   `shopkeeper.barrels.gd` and `salesbus.barrels.gd`, each when its Pages project
@@ -1060,7 +1092,7 @@ the origin header is re-applied for each environment, and `hr` and
 
 Cloudflare wildcard A records point `*.barrels.gd` to the production droplet and
 `*.staging.barrels.gd` to the staging droplet (IPs: see the DigitalOcean dashboard). Staging has been behind the Cloudflare proxy since 1 Nov 2026 and production since 17 Nov 2026
-(`CLOUDFLARE_PROXY_ENABLED=true`); the origin firewall step is still to do.
+(`CLOUDFLARE_PROXY_ENABLED=true`); the origin firewall was applied on 18 Nov 2026 and checked from outside on 6 Dec 2026.
 Traefik obtains host certificates through the existing ACME challenge. See the
 [Cloudflare proxy runbook](operations/cloudflare-proxy.md).
 
