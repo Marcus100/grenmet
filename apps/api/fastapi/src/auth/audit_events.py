@@ -8,7 +8,7 @@ code, authenticator), ``outcome`` (``ok`` or ``failed``), the app when the sign-
 an app's, and the request id. Never a password, code, token, address or full email.
 
 A failure to write the row never breaks the sign-in: the write runs in a savepoint,
-a failure is logged (action and user id only) and the request carries on. Failed
+a failure is logged (user id only; the action names hold "password" and stay out of logs) and the request carries on. Failed
 sign-ins of an address with no account write nothing, so the trail holds no
 attacker-chosen text and nothing for a guess at a stranger's address.
 """
@@ -91,23 +91,23 @@ async def record_auth_event(
         session.info[ACTOR_KEY] = previous_actor
         logger.warning(
             "Audit write failed for an auth event",
-            extra={"action": action, "user_id": str(user_id)},
+            extra={"user_id": str(user_id)},
             exc_info=True,
         )
         return
     # The actor names this row only: later writes in the request keep their own.
     session.info[ACTOR_KEY] = previous_actor
     if commit:
-        await _commit(session, action, user_id)
+        await _commit(session, user_id)
 
 
-async def _commit(session: AsyncSession, action: str, user_id: object) -> None:
+async def _commit(session: AsyncSession, user_id: object) -> None:
     try:
         await session.commit()
     except Exception:
         logger.warning(
             "Audit commit failed for an auth event",
-            extra={"action": action, "user_id": str(user_id)},
+            extra={"user_id": str(user_id)},
             exc_info=True,
         )
         await session.rollback()
@@ -138,4 +138,4 @@ async def record_failed_sign_in(
         await record_auth_event(
             session, user, SIGN_IN_LOCKED, method=method, outcome=FAILED, app=app
         )
-    await _commit(session, SIGN_IN_FAILED, user.id)
+    await _commit(session, user.id)
