@@ -250,6 +250,65 @@ describe("buildScanExport", () => {
     });
   });
 
+  it("refuses a link that is not https, as a failed export", async () => {
+    routeFetch({
+      [START]: () =>
+        json(
+          202,
+          view("ready", { download_url: "http://files.example.test/x.csv" })
+        ),
+    });
+    const { run: runOptions } = run();
+
+    const outcome = await buildScanExport(
+      session(),
+      ORGANISATION,
+      EVENT_ID,
+      runOptions
+    );
+
+    expect(outcome).toEqual({
+      ok: false,
+      problem: { kind: "export-failed", reason: "unexpected" },
+    });
+  });
+
+  it("does not read again after a rate limit if the screen has gone", async () => {
+    let active = true;
+    let waits = 0;
+    const spy = routeFetch({
+      [START]: () => json(202, view("queued")),
+      [READ]: reads(() =>
+        json(429, { detail: "Too many" }, { "Retry-After": "5" })
+      ),
+    });
+    // The first wait is the poll gap; the second is the Retry-After, after which the screen goes.
+    const { run: runOptions, pause } = run({
+      active: () => active,
+      pause: () => {
+        waits += 1;
+        if (waits === 2) {
+          active = false;
+        }
+        return Promise.resolve();
+      },
+    });
+
+    const outcome = await buildScanExport(
+      session(),
+      ORGANISATION,
+      EVENT_ID,
+      runOptions
+    );
+
+    expect(outcome).toEqual({
+      ok: false,
+      problem: { kind: "download-stopped" },
+    });
+    expect(countCalls(spy, READ)).toBe(1);
+    expect(pause).toHaveBeenCalledTimes(2);
+  });
+
   it("states the event is too large for one export (413 cap)", async () => {
     routeFetch({
       [START]: () => json(413, { detail: "Too many scans" }),

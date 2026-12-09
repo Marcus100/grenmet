@@ -80,11 +80,26 @@ function exportProblem(problem: Problem): Problem {
   return problem;
 }
 
+/**
+ * Only an https link is opened. A link from the server in any other scheme is treated as
+ * a failed export, never followed.
+ */
+function isHttpsLink(url: string | null | undefined): url is string {
+  if (!url) {
+    return false;
+  }
+  try {
+    return new URL(url).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /** The answer for a status that ends the wait, or null while the export is still in progress. */
 function finalOutcome(view: TicketingScanExportPublic): Outcome<string> | null {
   switch (view.status) {
     case "ready":
-      return view.download_url
+      return isHttpsLink(view.download_url)
         ? { ok: true, value: view.download_url }
         : {
             ok: false,
@@ -157,6 +172,9 @@ export async function buildScanExport(
     if (!next.ok) {
       if (next.problem.kind === "rate-limited") {
         await pause(next.problem.retryAfterSeconds * 1000);
+        if (!run.active()) {
+          return { ok: false, problem: { kind: "download-stopped" } };
+        }
         continue;
       }
       return { ok: false, problem: next.problem };
