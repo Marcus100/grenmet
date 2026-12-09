@@ -32,7 +32,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: gmsdash-workers-${{ github.event_name == 'release' && 'production' || 'staging' }}
+  group: gmsdash-workers-${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
   cancel-in-progress: false
 
 permissions:
