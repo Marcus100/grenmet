@@ -13,14 +13,19 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 ## Parallel agents and worktrees
 
 - One task, one worktree and branch, created from `origin/dev`:
-  `git worktree add -b <branch> ~/worktrees/grenmet/<task> origin/dev`
-  (Codex: its worktree mode). `claude --worktree <topic>` branches from the
+  `pnpm new:worktree <task> [--branch <name>] [--install] [--api]` (run from
+  the main checkout). It fetches, adds `~/worktrees/grenmet/<task>`, restores
+  the `.agents/skills` symlink and installs the Husky wrappers (a plain
+  `git worktree add` has no `.husky/_`, so commit-msg never runs); `--install`
+  adds `pnpm install --frozen-lockfile` and the api-client build, `--api` adds
+  `uv sync`, both through `heavy`; `--dry-run` prints the steps (Codex: its
+  worktree mode). `claude --worktree <topic>` branches from the
   current HEAD (`worktree.baseRef` is `head`), so use it only from a checkout
   whose HEAD is the freshly fetched `origin/dev`, never from another task's
   worktree. The main checkout
   (`~/grenmet`) tracks `dev` and runs the local stack; build in a worktree.
   Dev servers stay on the host in the main checkout.
-- A new worktree has no `node_modules`. When the diff touches `.ts` or `.tsx`, install
+- A new worktree has no `node_modules` (`pnpm new:worktree --install` installs it through heavy). When the diff touches `.ts` or `.tsx`, install
   before pushing with `heavy pnpm install --offline --frozen-lockfile` (warm shared
   store; measured 9 Dec 2026 on the new laptop: 14 s, 8 cores) and run that package's
   tests (`turbo run test --filter=@barrelsgd/<package>`). CI finding a failure a round
