@@ -13,6 +13,7 @@ agent instructions. Nothing here relaxes a root rule.
 - Several agents often run at once: give each its own git worktree and branch
   (Claude: `claude --worktree <topic>`, which creates `.claude/worktrees/<topic>`
   from the current `dev` HEAD; Codex: its worktree mode).
+- After `land.mjs <n> --merge` reports MERGED, the PR's worktree and local branch are removed automatically when safe (clean, no stash, no `.env` or credential files, no open PR, no process in it); `node scripts/agents/worktree-clean.mjs --merged [--apply]` sweeps older ones (skill `worktree-cleanup`).
 - A new worktree needs `pnpm install --frozen-lockfile`; API work also needs
   `uv sync --frozen --package fast-back --package gms-ingest`, and web
   type-checks need `pnpm turbo run build --filter=@barrelsgd/api-client`.
@@ -83,7 +84,10 @@ agent instructions. Nothing here relaxes a root rule.
 - Finish the task on its branch and integrate current `origin/dev`; run
   `pnpm fix:changed`, `pnpm type-check`, affected tests, staged guardrails and
   the blast-radius review. Then push the task branch and open a PR into `dev`
-  (`gh pr create --base dev`) with the `/commit` step 7 recap as its body. The
+  (`node scripts/agents/pr-open.mjs --title <t> --body-file <recap>`, never a
+  bare `gh pr create`: it sets the computed `risk:*` label, `Author:` and the
+  footer, and refuses an empty test plan; `--update <num>` re-labels after dev
+  moves) with the `/commit` step 7 recap as its body. The
   agent merges its own PR into `dev` once CI is green on the PR head and a
   fresh-context review has no open blocking finding
   (`gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`); agents never push

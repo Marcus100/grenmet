@@ -10,10 +10,13 @@ from datetime import timedelta
 
 import pytest
 from pydantic import SecretStr, ValidationError
+from sqlalchemy import select
 
+from src.audit.models import AuditEntry
 from src.auth import service, session_policy, sessions
 from src.auth.config import AuthConfig, auth_settings
 from src.auth.models import Session as LoginSession
+from src.auth.session_policy import SessionLifetimeError
 from src.dependencies import require_live_token_session
 from src.exceptions import AuthenticationError
 from src.utils.datetime import utc_now
@@ -451,22 +454,64 @@ async def test_a_rotation_keeps_the_privilege_stamp_after_the_role_is_removed(
 
 
 async def test_a_fresh_sign_in_after_the_role_is_removed_is_ordinary(db_async):
-    user = await make_user(db_async, superuser=False)
+    user, privileged, _ = await open_session(db_async, app_name=None, superuser=True)
+    assert privileged.privileged is True
+    user.is_superuser = False
+    db_async.add(user)
+    await db_async.commit()
+
     _, row, _ = await open_session(db_async, app_name=None, user=user)
+
     assert row.privileged is False
+    assert row.expires_at == row.signed_in_at + timedelta(days=30)
 
 
-@pytest.mark.parametrize("path", [REFRESH, EXCHANGE])
-async def test_a_capped_app_session_past_its_cap_answers_with_the_expiry_code(
-    async_client, db_async, clock, path
+async def test_a_session_past_its_lifetime_and_cap_answers_with_the_expiry_code(
+    async_client, db_async, clock
 ):
+    """Only the refresh route is exercised here: it checks the lifetime first itself,
+    so the order inside ``rotate_session`` is pinned by the direct test below."""
     _, _, secret = await open_session(db_async, app_name="ticketing")
     advance(clock, hours=13)
 
-    refused = await async_client.post(path, json={"session_token": secret})
+    refused = await async_client.post(REFRESH, json={"session_token": secret})
 
     assert refused.status_code == 401
     assert refused.json()["code"] == "session_expired"
+
+
+async def test_rotate_session_checks_the_lifetime_before_the_app_cap(db_async, clock):
+    """The refresh route checks the lifetime first, so only a direct call reaches the
+    order inside ``rotate_session``: a session past both must say ``session_expired``,
+    not the cap's bare 'Sign in again'."""
+    user, row, _ = await open_session(db_async, app_name="ticketing")
+    advance(clock, hours=13)
+    row.last_used_at = clock["at"]  # busy, so the end is the lifetime and not idleness
+    await db_async.commit()
+    assert sessions.app_refuses(row, user) is True
+
+    with pytest.raises(SessionLifetimeError) as caught:
+        await sessions.rotate_session(session=db_async, db_session=row, user=user)
+
+    assert caught.value.extra == {"code": "session_expired"}
+
+
+async def test_a_handoff_carries_the_privilege_stamp_of_its_account_session(db_async):
+    user, source, _ = await open_session(db_async, app_name="auth")
+    source.privileged = True  # the person held a privileged role at sign-in
+    await db_async.commit()
+    assert await sessions.person_is_privileged(db_async, user) is False
+
+    handoff, _ = await sessions.create_session(
+        session=db_async,
+        user=user,
+        app_name=ORDINARY_APP,
+        enforce_approval=False,
+        mfa_source_session=source,
+    )
+
+    assert handoff.privileged is True
+    assert handoff.expires_at == handoff.signed_in_at + timedelta(hours=12)
 
 
 async def test_a_bearer_token_past_its_deadline_revokes_the_session(db_async, clock):
@@ -506,3 +551,49 @@ async def test_an_exchange_cannot_revive_a_session_that_went_idle_midway(
     assert ended.value.extra == {"code": "session_idle"}
     row = await stored(db_async, secret)
     assert row.revoked_at is not None
+
+
+# --- Audit row for a lifetime end (#3194, #2916) ---------------------------------
+
+
+async def revocation_rows(db, user) -> list[AuditEntry]:
+    result = await db.execute(
+        select(AuditEntry).where(
+            AuditEntry.record_type == "account_security",
+            AuditEntry.record_id == str(user.id),
+            AuditEntry.action == "session_revoked",
+        )
+    )
+    return list(result.scalars().all())
+
+
+@pytest.mark.parametrize(
+    ("minutes", "reason"), [(13 * 60, "session_expired"), (31, "session_idle")]
+)
+async def test_a_session_ended_by_its_lifetime_writes_a_revocation_row(
+    async_client, db_async, clock, minutes, reason
+):
+    user, row, secret = await open_session(db_async, app_name=STAFF_APP)
+    advance(clock, minutes=minutes)
+
+    refused = await async_client.post(EXCHANGE, json={"session_token": secret})
+    assert refused.json()["code"] == reason
+
+    (entry,) = await revocation_rows(db_async, user)
+    changes = {change["field"]: change["new"] for change in entry.changes}
+    assert changes["method"] == reason
+    assert changes["app"] == STAFF_APP
+    assert changes["session_id"] == str(row.id)
+    # Nothing personal beyond what the other revocation rows carry.
+    assert set(changes) <= {
+        "security",
+        "method",
+        "outcome",
+        "app",
+        "session_id",
+        "request_id",
+    }
+
+    # A second use of the dead secret ends nothing new, so no second row.
+    await async_client.post(EXCHANGE, json={"session_token": secret})
+    assert len(await revocation_rows(db_async, user)) == 1

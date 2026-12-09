@@ -7,7 +7,7 @@ from pydantic import EmailStr, Field, field_validator, model_validator
 
 from src.models import BaseModel, UtcDateTime
 
-from .models_social import ChallengeMetric, ChallengeStatus, ScopeKind
+from .models import ChallengeMetric, ChallengeStatus, ScopeKind
 
 ANONYMOUS_ALIAS = "Anonymous explorer"
 

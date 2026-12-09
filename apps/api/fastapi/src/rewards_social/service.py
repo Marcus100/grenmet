@@ -32,22 +32,27 @@ from src.config import settings
 from src.feature_flags import service as flags
 from src.feature_flags.exceptions import FeatureOffError
 from src.organisations.models import PlatformOrganisation
+from src.rewards import sources
+from src.rewards.config import rewards_settings
+from src.rewards.exceptions import RewardsConflictError, RewardsValidationError
+from src.rewards.gamification import local_today
+from src.rewards.models import Entry, EntryKind, EntryStatus
+from src.rewards.models_gamification import (
+    CheckIn,
+    Trail,
+    TrailStatus,
+    TrailStop,
+    Venue,
+)
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc
 
-from . import sources
-from .config import rewards_settings
 from .exceptions import (
     ChallengeNotFoundError,
     GiftNotFoundError,
     LeaderboardScopeNotFoundError,
-    RewardsConflictError,
-    RewardsValidationError,
 )
-from .gamification import local_today
-from .models import Entry, EntryKind, EntryStatus
-from .models_gamification import CheckIn, Trail, TrailStatus, TrailStop, Venue
-from .models_social import (
+from .models import (
     Challenge,
     ChallengeMetric,
     ChallengeProgress,
@@ -57,7 +62,7 @@ from .models_social import (
     LeaderboardOptIn,
     ScopeKind,
 )
-from .schemas_social import (
+from .schemas import (
     ANONYMOUS_ALIAS,
     RewardsChallengeCreate,
     RewardsLeaderboardOptInCreate,

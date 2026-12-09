@@ -60,7 +60,6 @@ LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.push.models",
     "src.rewards.models",
     "src.rewards.models_gamification",
-    "src.rewards.models_social",
     "src.setup_steps",
     "src.staff.models",
     "src.storage.models",
