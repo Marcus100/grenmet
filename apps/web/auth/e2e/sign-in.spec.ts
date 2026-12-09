@@ -1,11 +1,23 @@
 import { expect, type Page, test } from "@playwright/test";
+import { accountPool, processEnv } from "../../../../tests/kit";
 
 // Requires: pnpm start (Docker/FastAPI) + pnpm dev:web:auth running.
-// The account is the first superuser the API seeds in a local environment
-// (scripts/initial_data.py: FIRST_SUPERUSER / FIRST_SUPERUSER_PASSWORD), with
-// the placeholder values local development and CI both use.
-const EMAIL = "admin@example.com";
-const PASSWORD = "changethis";
+// These are the dedicated page sign-in tests (every other journey starts from
+// the kit's storage state). They sign in by password, so they use the first
+// pool account without a two-step secret: by default the first superuser the
+// API seeds in a local environment (scripts/initial_data.py), with the
+// placeholder values local development and CI both use. Two password sign-ins
+// of one account do not conflict, so the workers may share it here. A two-step
+// account is covered by two-step.spec.ts.
+const account = () => {
+  const plain = accountPool(processEnv).find((entry) => !entry.totpSecret);
+  if (!plain) {
+    throw new Error(
+      "The account pool has no account without a two-step secret."
+    );
+  }
+  return plain;
+};
 
 const RE_WRONG_CREDENTIALS = /incorrect email or password/iu;
 const RE_PASSWORD_MODE = /method=password/u;
@@ -18,7 +30,7 @@ const ACCOUNT_HOME = "http://account.e2e.test/";
 const password = (page: Page) =>
   page.getByRole("textbox", { name: "Password" });
 
-test.describe("Sign-in page", () => {
+test.describe("Sign-in page", { tag: "@journey-sign-in" }, () => {
   test("code-first — the emailed code is offered before the password", async ({
     page,
   }) => {
@@ -36,6 +48,7 @@ test.describe("Sign-in page", () => {
   test("happy path — signs in and lands on the account home", async ({
     page,
   }) => {
+    const { email, password: secret } = account();
     // The account app is another host; answer it with a stub page.
     await page.route("http://account.e2e.test/**", (route) =>
       route.fulfill({
@@ -44,8 +57,8 @@ test.describe("Sign-in page", () => {
       })
     );
     await page.goto(PASSWORD_SIGN_IN);
-    await page.getByLabel("Email address").fill(EMAIL);
-    await password(page).fill(PASSWORD);
+    await page.getByLabel("Email address").fill(email);
+    await password(page).fill(secret);
     await page.getByRole("button", { name: "Sign in" }).click();
 
     // A session now exists: auth sends the signed-in person to the account app.
@@ -56,8 +69,9 @@ test.describe("Sign-in page", () => {
   });
 
   test("wrong password — shows error, stays on sign-in", async ({ page }) => {
+    const { email } = account();
     await page.goto(PASSWORD_SIGN_IN);
-    await page.getByLabel("Email address").fill(EMAIL);
+    await page.getByLabel("Email address").fill(email);
     await password(page).fill("wrong-password");
     await page.getByRole("button", { name: "Sign in" }).click();
 
@@ -68,6 +82,7 @@ test.describe("Sign-in page", () => {
   test("returnTo — redirects to the requested path after sign-in", async ({
     page,
   }) => {
+    const { email, password: secret } = account();
     // A plain allowed return host (AUTH_ALLOWED_RETURN_HOSTS in
     // playwright.config.ts), stubbed here. auth's own signed-in pages moved to
     // the account app, so the hop is always to another host.
@@ -80,8 +95,8 @@ test.describe("Sign-in page", () => {
     await page.goto(
       "/?method=password&returnTo=https%3A%2F%2Freturn.e2e.test%2Fdone"
     );
-    await page.getByLabel("Email address").fill(EMAIL);
-    await password(page).fill(PASSWORD);
+    await page.getByLabel("Email address").fill(email);
+    await password(page).fill(secret);
     await page.getByRole("button", { name: "Sign in" }).click();
 
     // The exact address: the sign-in address carries the target as a
