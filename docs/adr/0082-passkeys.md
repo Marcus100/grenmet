@@ -267,6 +267,10 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   used), so "sessions it verified" is exact even when two passkeys supplied the
   two stamps. Removing a passkey clears every stamp whose credential column
   names it, and a session where either column names it loses both stamps.
+  A pending step-up request carries the credential that verified it. Redemption
+  refuses the request unless that credential is still active (not removed, not
+  disabled), and removing or disabling a passkey also marks every unredeemed
+  request it verified as used, so no stamp can name a passkey that is gone.
   Those sessions lose their two-step and step-up stamps
   (as `disable_totp` clears `mfa_verified_at`), including
   `mfa_method="passkey"`. Passkeys join
