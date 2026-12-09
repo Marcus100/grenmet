@@ -1,10 +1,17 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
+import {
+  lstatSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 // Preview finished Claude worktrees; remove one explicitly selected safe target.
 // `--merged [--apply]` sweeps every merged worktree (preview unless --apply).
 // The default scope is <main>/.claude/worktrees; --root selects one verified
 // manual worktree directory (for example ~/worktrees/grenmet) instead.
-import { spawnSync } from "node:child_process";
-import { readdirSync, readlinkSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -71,7 +78,7 @@ function inside(root, path) {
   );
 }
 
-export function processDirectories(procRoot = "/proc", tolerant = false) {
+export function processDirectories(procRoot = "/proc") {
   if (!process.getuid) throw new Error("Process inspection requires Linux");
   const directories = [];
   for (const name of readdirSync(procRoot)) {
@@ -81,11 +88,8 @@ export function processDirectories(procRoot = "/proc", tolerant = false) {
       if (statSync(processPath).uid !== process.getuid()) continue;
       directories.push(readlinkSync(join(processPath, "cwd")));
     } catch (error) {
-      const gone = error.code === "ENOENT" || error.code === "ESRCH";
-      // A process we may not inspect (kernel thread, other privilege) cannot be
-      // ours; the merged cleanup tolerates it, the explicit --remove does not.
-      const denied = error.code === "EACCES" || error.code === "EPERM";
-      if (!(gone || (tolerant && denied)))
+      // The uid check ran first, so an unreadable process here is ours: fail closed.
+      if (error.code !== "ENOENT" && error.code !== "ESRCH")
         throw new Error(
           `Cannot verify whether process ${name} owns a worktree`
         );
@@ -208,6 +212,7 @@ export function removeWorktree(
 // worktree is removed only when every check passes; any doubt keeps it. Git is
 // never forced (`worktree remove` and `branch -d`, never --force or -D), and
 // remote branches are never touched.
+const RECENT_MS = 2 * 60 * 60 * 1000;
 const PROTECTED_BRANCHES = new Set(["dev", "staging", "main"]);
 const CREDENTIAL_NAME =
   /^(\.env.*|\.netrc|\.npmrc|\.pypirc|id_(rsa|dsa|ecdsa|ed25519)|credentials.*|.*\.(pem|key|p12|pfx|keystore)|.*service[-_]?account.*\.json|.*secret.*)$/iu;
@@ -252,6 +257,25 @@ function pullsFor(gh, repo, branch) {
   }
 }
 
+// Newest file mtime (ms) outside generated directories; symlinks are not followed.
+function newestMtime(dir) {
+  let newest = 0;
+  for (const item of readdirSync(dir, { withFileTypes: true })) {
+    if (
+      item.name === ".git" ||
+      GENERATED.has(item.name) ||
+      item.name === "dist"
+    )
+      continue;
+    const full = join(dir, item.name);
+    const time = item.isDirectory()
+      ? newestMtime(full)
+      : lstatSync(full).mtimeMs;
+    if (time > newest) newest = time;
+  }
+  return newest;
+}
+
 // Why uncommitted or ignored data blocks removal, or null when only generated
 // directories remain.
 function dirtyReason(path) {
@@ -287,7 +311,8 @@ export function judgeMerged(
   {
     gh = defaultGh,
     repo = GRENMET_REPO,
-    directories = () => processDirectories("/proc", true),
+    directories = processDirectories,
+    minAgeMs = 0,
   } = {}
 ) {
   const keep = (reason) => ({ remove: false, reason });
@@ -321,11 +346,24 @@ export function judgeMerged(
     const dirty = dirtyReason(path);
     if (dirty) return keep(dirty);
     const stashes = git(root, ["stash", "list", "--format=%gs"]).split("\n");
-    if (stashes.some((line) => line.includes(`on ${branch}:`)))
+    if (
+      stashes.some(
+        (line) =>
+          line.includes(`On ${branch}:`) || line.includes(`on ${branch}:`)
+      )
+    )
       return keep("a stash references this branch");
-    for (const cwd of directories())
+    let cwds;
+    try {
+      cwds = directories();
+    } catch {
+      return keep("process not inspectable");
+    }
+    for (const cwd of cwds)
       if (cwd === path || inside(path, cwd))
         return keep("a running process is using this worktree");
+    if (minAgeMs > 0 && Date.now() - newestMtime(path) < minAgeMs)
+      return keep("recently active");
     return { remove: true, branch };
   } catch (error) {
     return keep(`could not verify safety (${error.message})`);
@@ -343,6 +381,11 @@ export function cleanOne(root, entry, options = {}) {
       removed: false,
       line: `would remove ${name} and branch ${verdict.branch}`,
     };
+  // Re-read and re-judge immediately before the normal Git removal.
+  const latest = worktrees(root).find((item) => item.path === entry.path);
+  const again = latest ? judgeMerged(root, latest, options) : null;
+  if (!again?.remove || latest.head !== entry.head)
+    return { removed: false, line: `kept ${name}: changed during inspection` };
   try {
     git(root, ["worktree", "remove", "--", entry.path]);
   } catch {
@@ -417,7 +460,13 @@ export function cleanupAfterMerge(number, options = {}) {
 export function sweepMerged(checkout, log, options = {}) {
   const root = mainRoot(checkout);
   refreshBase(root);
-  for (const entry of worktrees(root)) log(cleanOne(root, entry, options).line);
+  const roots = options.roots ?? [
+    join(root, ".claude", "worktrees"),
+    join(homedir(), "worktrees", "grenmet"),
+  ];
+  for (const entry of worktrees(root))
+    if (roots.some((dir) => inside(dir, resolve(entry.path))))
+      log(cleanOne(root, entry, { minAgeMs: RECENT_MS, ...options }).line);
   if (options.apply === false) log("preview: pass --apply to remove");
 }
 
@@ -442,6 +491,10 @@ export function run(
     sweepMerged(checkout, log, {
       apply: Boolean(values.apply),
       gh: sweepGh,
+      roots:
+        values.root === undefined
+          ? undefined
+          : [manualRoot(mainRoot(checkout), values.root)],
       repo: values.repo ?? GRENMET_REPO,
     });
     return 0;

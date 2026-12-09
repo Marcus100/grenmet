@@ -333,10 +333,14 @@ test("merged and clean: worktree and branch are removed", (t) => {
 test("preview (apply false) removes nothing", (t) => {
   const f = mergedFixture(t);
   const lines = [];
-  sweepMerged(f.root, (l) => lines.push(l), { ...f.options, apply: false });
+  sweepMerged(f.root, (l) => lines.push(l), {
+    ...f.options,
+    apply: false,
+    minAgeMs: 0,
+    roots: [join(f.path, "..")],
+  });
   assert.ok(existsSync(f.path));
   assert.ok(lines.some((l) => l.startsWith("would remove")));
-  assert.ok(lines.some((l) => l.includes("main checkout is never removed")));
 });
 
 test("unmerged branch is kept", (t) => {
@@ -428,4 +432,59 @@ test("cleanupAfterMerge finds the PR branch and never throws", (t) => {
     checkout: "/nonexistent-dir",
   });
   assert.ok(failed.startsWith("worktree cleanup: kept, "));
+});
+
+test("a stash made with push -m (On <branch>:) keeps the worktree", (t) => {
+  const f = mergedFixture(t);
+  writeFileSync(join(f.path, "work.md"), "changed\n");
+  git(f.path, "stash", "push", "--quiet", "-m", "x");
+  assert.ok(judgeMerged(f.root, f.entry(), f.options).reason.includes("stash"));
+});
+
+test("an unreadable process directory keeps the worktree", (t) => {
+  const f = mergedFixture(t);
+  const verdict = judgeMerged(f.root, f.entry(), {
+    ...f.options,
+    directories: () => {
+      throw new Error("denied");
+    },
+  });
+  assert.equal(verdict.remove, false);
+  assert.equal(verdict.reason, "process not inspectable");
+});
+
+test("sweep keeps recently active and locked worktrees and skips other roots", (t) => {
+  const f = mergedFixture(t);
+  const parent = join(f.path, "..");
+  const lines = [];
+  sweepMerged(f.root, (l) => lines.push(l), {
+    ...f.options,
+    apply: false,
+    roots: [parent],
+  });
+  assert.ok(lines.some((l) => l.includes("recently active")));
+  const outside = [];
+  sweepMerged(f.root, (l) => outside.push(l), {
+    ...f.options,
+    apply: false,
+    roots: [join(parent, "elsewhere")],
+  });
+  assert.ok(!outside.some((l) => l.includes(f.path)));
+  const old = [];
+  sweepMerged(f.root, (l) => old.push(l), {
+    ...f.options,
+    apply: false,
+    minAgeMs: 0,
+    roots: [parent],
+  });
+  assert.ok(old.some((l) => l.startsWith("would remove")));
+  git(f.root, "worktree", "lock", f.path);
+  const locked = [];
+  sweepMerged(f.root, (l) => locked.push(l), {
+    ...f.options,
+    apply: false,
+    minAgeMs: 0,
+    roots: [parent],
+  });
+  assert.ok(locked.some((l) => l.includes("worktree is locked")));
 });
