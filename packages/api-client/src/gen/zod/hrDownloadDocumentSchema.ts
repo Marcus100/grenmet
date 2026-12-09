@@ -11,6 +11,10 @@ export const hrDownloadDocumentPathDocumentIdSchema = z.uuid();
 
 export const hrDownloadDocumentStatus307Schema = z.unknown();
 
+export const hrDownloadDocumentStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrDownloadDocumentStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -30,6 +34,7 @@ export const hrDownloadDocumentResponseSchema = z.unknown();
 
 export const hrDownloadDocumentErrorSchema = z.union([
   hrDownloadDocumentStatus307Schema,
+  hrDownloadDocumentStatus401Schema,
   hrDownloadDocumentStatus403Schema,
   hrDownloadDocumentStatus404Schema,
   hrDownloadDocumentStatus422Schema,

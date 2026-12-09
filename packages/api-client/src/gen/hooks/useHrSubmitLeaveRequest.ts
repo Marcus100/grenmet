@@ -15,6 +15,7 @@ import type {
   HrSubmitLeaveRequestOptions,
   HrSubmitLeaveRequestStatus200,
   HrSubmitLeaveRequestStatus400,
+  HrSubmitLeaveRequestStatus401,
   HrSubmitLeaveRequestStatus403,
   HrSubmitLeaveRequestStatus404,
   HrSubmitLeaveRequestStatus422,
@@ -33,6 +34,7 @@ export function hrSubmitLeaveRequestMutationOptions<TContext = unknown>(
     HrSubmitLeaveRequestStatus200,
     ResponseErrorConfig<
       | HrSubmitLeaveRequestStatus400
+      | HrSubmitLeaveRequestStatus401
       | HrSubmitLeaveRequestStatus403
       | HrSubmitLeaveRequestStatus404
       | HrSubmitLeaveRequestStatus422
@@ -63,6 +65,7 @@ export function useHrSubmitLeaveRequest<TContext>(
       HrSubmitLeaveRequestStatus200,
       ResponseErrorConfig<
         | HrSubmitLeaveRequestStatus400
+        | HrSubmitLeaveRequestStatus401
         | HrSubmitLeaveRequestStatus403
         | HrSubmitLeaveRequestStatus404
         | HrSubmitLeaveRequestStatus422
@@ -86,6 +89,7 @@ export function useHrSubmitLeaveRequest<TContext>(
     HrSubmitLeaveRequestStatus200,
     ResponseErrorConfig<
       | HrSubmitLeaveRequestStatus400
+      | HrSubmitLeaveRequestStatus401
       | HrSubmitLeaveRequestStatus403
       | HrSubmitLeaveRequestStatus404
       | HrSubmitLeaveRequestStatus422
@@ -98,6 +102,7 @@ export function useHrSubmitLeaveRequest<TContext>(
     HrSubmitLeaveRequestStatus200,
     ResponseErrorConfig<
       | HrSubmitLeaveRequestStatus400
+      | HrSubmitLeaveRequestStatus401
       | HrSubmitLeaveRequestStatus403
       | HrSubmitLeaveRequestStatus404
       | HrSubmitLeaveRequestStatus422
@@ -115,6 +120,7 @@ export function useHrSubmitLeaveRequest<TContext>(
     HrSubmitLeaveRequestStatus200,
     ResponseErrorConfig<
       | HrSubmitLeaveRequestStatus400
+      | HrSubmitLeaveRequestStatus401
       | HrSubmitLeaveRequestStatus403
       | HrSubmitLeaveRequestStatus404
       | HrSubmitLeaveRequestStatus422

@@ -14,6 +14,7 @@ import { billingCreateAppSubscriptionCheckout } from "../clients/billingCreateAp
 import type {
   BillingCreateAppSubscriptionCheckoutOptions,
   BillingCreateAppSubscriptionCheckoutStatus201,
+  BillingCreateAppSubscriptionCheckoutStatus400,
   BillingCreateAppSubscriptionCheckoutStatus401,
   BillingCreateAppSubscriptionCheckoutStatus403,
   BillingCreateAppSubscriptionCheckoutStatus404,
@@ -37,6 +38,7 @@ export function billingCreateAppSubscriptionCheckoutMutationOptions<
   return mutationOptions<
     BillingCreateAppSubscriptionCheckoutStatus201,
     ResponseErrorConfig<
+      | BillingCreateAppSubscriptionCheckoutStatus400
       | BillingCreateAppSubscriptionCheckoutStatus401
       | BillingCreateAppSubscriptionCheckoutStatus403
       | BillingCreateAppSubscriptionCheckoutStatus404
@@ -70,6 +72,7 @@ export function useBillingCreateAppSubscriptionCheckout<TContext>(
     mutation?: UseMutationOptions<
       BillingCreateAppSubscriptionCheckoutStatus201,
       ResponseErrorConfig<
+        | BillingCreateAppSubscriptionCheckoutStatus400
         | BillingCreateAppSubscriptionCheckoutStatus401
         | BillingCreateAppSubscriptionCheckoutStatus403
         | BillingCreateAppSubscriptionCheckoutStatus404
@@ -97,6 +100,7 @@ export function useBillingCreateAppSubscriptionCheckout<TContext>(
   ) as UseMutationOptions<
     BillingCreateAppSubscriptionCheckoutStatus201,
     ResponseErrorConfig<
+      | BillingCreateAppSubscriptionCheckoutStatus400
       | BillingCreateAppSubscriptionCheckoutStatus401
       | BillingCreateAppSubscriptionCheckoutStatus403
       | BillingCreateAppSubscriptionCheckoutStatus404
@@ -112,6 +116,7 @@ export function useBillingCreateAppSubscriptionCheckout<TContext>(
   return useMutation<
     BillingCreateAppSubscriptionCheckoutStatus201,
     ResponseErrorConfig<
+      | BillingCreateAppSubscriptionCheckoutStatus400
       | BillingCreateAppSubscriptionCheckoutStatus401
       | BillingCreateAppSubscriptionCheckoutStatus403
       | BillingCreateAppSubscriptionCheckoutStatus404
@@ -132,6 +137,7 @@ export function useBillingCreateAppSubscriptionCheckout<TContext>(
   ) as UseMutationResult<
     BillingCreateAppSubscriptionCheckoutStatus201,
     ResponseErrorConfig<
+      | BillingCreateAppSubscriptionCheckoutStatus400
       | BillingCreateAppSubscriptionCheckoutStatus401
       | BillingCreateAppSubscriptionCheckoutStatus403
       | BillingCreateAppSubscriptionCheckoutStatus404

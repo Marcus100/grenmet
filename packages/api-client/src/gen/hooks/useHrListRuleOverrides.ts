@@ -15,6 +15,7 @@ import { hrListRuleOverrides } from "../clients/hrListRuleOverrides.js";
 import type {
   HrListRuleOverridesOptions,
   HrListRuleOverridesStatus200,
+  HrListRuleOverridesStatus401,
   HrListRuleOverridesStatus403,
   HrListRuleOverridesStatus422,
 } from "../models/HrListRuleOverrides.js";
@@ -45,7 +46,9 @@ export function hrListRuleOverridesQueryOptions(
   return queryOptions<
     HrListRuleOverridesStatus200,
     ResponseErrorConfig<
-      HrListRuleOverridesStatus403 | HrListRuleOverridesStatus422
+      | HrListRuleOverridesStatus401
+      | HrListRuleOverridesStatus403
+      | HrListRuleOverridesStatus422
     >,
     HrListRuleOverridesStatus200,
     typeof queryKey
@@ -89,7 +92,9 @@ export function useHrListRuleOverrides<
       QueryObserverOptions<
         HrListRuleOverridesStatus200,
         ResponseErrorConfig<
-          HrListRuleOverridesStatus403 | HrListRuleOverridesStatus422
+          | HrListRuleOverridesStatus401
+          | HrListRuleOverridesStatus403
+          | HrListRuleOverridesStatus422
         >,
         TData,
         TQueryData,
@@ -120,7 +125,9 @@ export function useHrListRuleOverrides<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrListRuleOverridesStatus403 | HrListRuleOverridesStatus422
+      | HrListRuleOverridesStatus401
+      | HrListRuleOverridesStatus403
+      | HrListRuleOverridesStatus422
     >
   > & { queryKey: TQueryKey };
 

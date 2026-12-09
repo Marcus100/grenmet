@@ -15,6 +15,10 @@ export const authCreateUserStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const authCreateUserStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authCreateUserStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +32,7 @@ export const authCreateUserResponseSchema = authCreateUserStatus201Schema;
 
 export const authCreateUserErrorSchema = z.union([
   authCreateUserStatus400Schema,
+  authCreateUserStatus401Schema,
   authCreateUserStatus403Schema,
   authCreateUserStatus422Schema,
 ]);

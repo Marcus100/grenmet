@@ -15,6 +15,7 @@ import { hrGetStatusReports } from "../clients/hrGetStatusReports.js";
 import type {
   HrGetStatusReportsOptions,
   HrGetStatusReportsStatus200,
+  HrGetStatusReportsStatus401,
   HrGetStatusReportsStatus403,
   HrGetStatusReportsStatus422,
 } from "../models/HrGetStatusReports.js";
@@ -36,7 +37,9 @@ export function hrGetStatusReportsQueryOptions(
   return queryOptions<
     HrGetStatusReportsStatus200,
     ResponseErrorConfig<
-      HrGetStatusReportsStatus403 | HrGetStatusReportsStatus422
+      | HrGetStatusReportsStatus401
+      | HrGetStatusReportsStatus403
+      | HrGetStatusReportsStatus422
     >,
     HrGetStatusReportsStatus200,
     typeof queryKey
@@ -75,7 +78,9 @@ export function useHrGetStatusReports<
       QueryObserverOptions<
         HrGetStatusReportsStatus200,
         ResponseErrorConfig<
-          HrGetStatusReportsStatus403 | HrGetStatusReportsStatus422
+          | HrGetStatusReportsStatus401
+          | HrGetStatusReportsStatus403
+          | HrGetStatusReportsStatus422
         >,
         TData,
         TQueryData,
@@ -105,7 +110,9 @@ export function useHrGetStatusReports<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrGetStatusReportsStatus403 | HrGetStatusReportsStatus422
+      | HrGetStatusReportsStatus401
+      | HrGetStatusReportsStatus403
+      | HrGetStatusReportsStatus422
     >
   > & { queryKey: TQueryKey };
 

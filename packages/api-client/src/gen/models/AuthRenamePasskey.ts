@@ -29,6 +29,12 @@ export type AuthRenamePasskeyStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthRenamePasskeyStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthRenamePasskeyStatus404 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type AuthRenamePasskeyOptions = {
 export type AuthRenamePasskeyResponses = {
   "200": AuthRenamePasskeyStatus200;
   "401": AuthRenamePasskeyStatus401;
+  "403": AuthRenamePasskeyStatus403;
   "404": AuthRenamePasskeyStatus404;
   "422": AuthRenamePasskeyStatus422;
 };

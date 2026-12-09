@@ -12,6 +12,10 @@ export const hrListClockSitesQueryDepartmentIdSchema = z.string();
 
 export const hrListClockSitesStatus200Schema = clockSitesPublicSchema;
 
+export const hrListClockSitesStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrListClockSitesStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -28,6 +32,7 @@ export const hrListClockSitesStatus422Schema =
 export const hrListClockSitesResponseSchema = hrListClockSitesStatus200Schema;
 
 export const hrListClockSitesErrorSchema = z.union([
+  hrListClockSitesStatus401Schema,
   hrListClockSitesStatus403Schema,
   hrListClockSitesStatus404Schema,
   hrListClockSitesStatus422Schema,

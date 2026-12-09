@@ -15,6 +15,7 @@ import type {
   HrDeleteDraftTimesheetOptions,
   HrDeleteDraftTimesheetStatus204,
   HrDeleteDraftTimesheetStatus400,
+  HrDeleteDraftTimesheetStatus401,
   HrDeleteDraftTimesheetStatus403,
   HrDeleteDraftTimesheetStatus404,
   HrDeleteDraftTimesheetStatus422,
@@ -33,6 +34,7 @@ export function hrDeleteDraftTimesheetMutationOptions<TContext = unknown>(
     HrDeleteDraftTimesheetStatus204,
     ResponseErrorConfig<
       | HrDeleteDraftTimesheetStatus400
+      | HrDeleteDraftTimesheetStatus401
       | HrDeleteDraftTimesheetStatus403
       | HrDeleteDraftTimesheetStatus404
       | HrDeleteDraftTimesheetStatus422
@@ -62,6 +64,7 @@ export function useHrDeleteDraftTimesheet<TContext>(
       HrDeleteDraftTimesheetStatus204,
       ResponseErrorConfig<
         | HrDeleteDraftTimesheetStatus400
+        | HrDeleteDraftTimesheetStatus401
         | HrDeleteDraftTimesheetStatus403
         | HrDeleteDraftTimesheetStatus404
         | HrDeleteDraftTimesheetStatus422
@@ -85,6 +88,7 @@ export function useHrDeleteDraftTimesheet<TContext>(
     HrDeleteDraftTimesheetStatus204,
     ResponseErrorConfig<
       | HrDeleteDraftTimesheetStatus400
+      | HrDeleteDraftTimesheetStatus401
       | HrDeleteDraftTimesheetStatus403
       | HrDeleteDraftTimesheetStatus404
       | HrDeleteDraftTimesheetStatus422
@@ -97,6 +101,7 @@ export function useHrDeleteDraftTimesheet<TContext>(
     HrDeleteDraftTimesheetStatus204,
     ResponseErrorConfig<
       | HrDeleteDraftTimesheetStatus400
+      | HrDeleteDraftTimesheetStatus401
       | HrDeleteDraftTimesheetStatus403
       | HrDeleteDraftTimesheetStatus404
       | HrDeleteDraftTimesheetStatus422
@@ -114,6 +119,7 @@ export function useHrDeleteDraftTimesheet<TContext>(
     HrDeleteDraftTimesheetStatus204,
     ResponseErrorConfig<
       | HrDeleteDraftTimesheetStatus400
+      | HrDeleteDraftTimesheetStatus401
       | HrDeleteDraftTimesheetStatus403
       | HrDeleteDraftTimesheetStatus404
       | HrDeleteDraftTimesheetStatus422

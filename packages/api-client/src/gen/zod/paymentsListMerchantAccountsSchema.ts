@@ -18,6 +18,9 @@ export const paymentsListMerchantAccountsHeaderXBarrelsOrganisationSchema = z
 export const paymentsListMerchantAccountsStatus200Schema =
   merchantAccountListPublicSchema;
 
+export const paymentsListMerchantAccountsStatus400Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const paymentsListMerchantAccountsStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -33,6 +36,7 @@ export const paymentsListMerchantAccountsResponseSchema =
   paymentsListMerchantAccountsStatus200Schema;
 
 export const paymentsListMerchantAccountsErrorSchema = z.union([
+  paymentsListMerchantAccountsStatus400Schema,
   paymentsListMerchantAccountsStatus401Schema,
   paymentsListMerchantAccountsStatus403Schema,
   paymentsListMerchantAccountsStatus422Schema,

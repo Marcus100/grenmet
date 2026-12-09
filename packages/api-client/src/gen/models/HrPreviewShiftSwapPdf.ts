@@ -19,6 +19,12 @@ export type HrPreviewShiftSwapPdfStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrPreviewShiftSwapPdfStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrPreviewShiftSwapPdfStatus403 = ApiError;
 
 /**
@@ -39,6 +45,7 @@ export type HrPreviewShiftSwapPdfOptions = {
 export type HrPreviewShiftSwapPdfResponses = {
   "200": HrPreviewShiftSwapPdfStatus200;
   "400": HrPreviewShiftSwapPdfStatus400;
+  "401": HrPreviewShiftSwapPdfStatus401;
   "403": HrPreviewShiftSwapPdfStatus403;
   "422": HrPreviewShiftSwapPdfStatus422;
 };

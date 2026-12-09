@@ -14,6 +14,7 @@ import { commerceOrgRemoveFavourite } from "../clients/commerceOrgRemoveFavourit
 import type {
   CommerceOrgRemoveFavouriteOptions,
   CommerceOrgRemoveFavouriteStatus200,
+  CommerceOrgRemoveFavouriteStatus400,
   CommerceOrgRemoveFavouriteStatus401,
   CommerceOrgRemoveFavouriteStatus403,
   CommerceOrgRemoveFavouriteStatus404,
@@ -32,6 +33,7 @@ export function commerceOrgRemoveFavouriteMutationOptions<TContext = unknown>(
   return mutationOptions<
     CommerceOrgRemoveFavouriteStatus200,
     ResponseErrorConfig<
+      | CommerceOrgRemoveFavouriteStatus400
       | CommerceOrgRemoveFavouriteStatus401
       | CommerceOrgRemoveFavouriteStatus403
       | CommerceOrgRemoveFavouriteStatus404
@@ -62,6 +64,7 @@ export function useCommerceOrgRemoveFavourite<TContext>(
     mutation?: UseMutationOptions<
       CommerceOrgRemoveFavouriteStatus200,
       ResponseErrorConfig<
+        | CommerceOrgRemoveFavouriteStatus400
         | CommerceOrgRemoveFavouriteStatus401
         | CommerceOrgRemoveFavouriteStatus403
         | CommerceOrgRemoveFavouriteStatus404
@@ -85,6 +88,7 @@ export function useCommerceOrgRemoveFavourite<TContext>(
   ) as UseMutationOptions<
     CommerceOrgRemoveFavouriteStatus200,
     ResponseErrorConfig<
+      | CommerceOrgRemoveFavouriteStatus400
       | CommerceOrgRemoveFavouriteStatus401
       | CommerceOrgRemoveFavouriteStatus403
       | CommerceOrgRemoveFavouriteStatus404
@@ -97,6 +101,7 @@ export function useCommerceOrgRemoveFavourite<TContext>(
   return useMutation<
     CommerceOrgRemoveFavouriteStatus200,
     ResponseErrorConfig<
+      | CommerceOrgRemoveFavouriteStatus400
       | CommerceOrgRemoveFavouriteStatus401
       | CommerceOrgRemoveFavouriteStatus403
       | CommerceOrgRemoveFavouriteStatus404
@@ -114,6 +119,7 @@ export function useCommerceOrgRemoveFavourite<TContext>(
   ) as UseMutationResult<
     CommerceOrgRemoveFavouriteStatus200,
     ResponseErrorConfig<
+      | CommerceOrgRemoveFavouriteStatus400
       | CommerceOrgRemoveFavouriteStatus401
       | CommerceOrgRemoveFavouriteStatus403
       | CommerceOrgRemoveFavouriteStatus404

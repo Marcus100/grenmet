@@ -16,6 +16,18 @@ export type AuthSendEmailChangeCodeStatus200 = Message;
 export type AuthSendEmailChangeCodeStatus400 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthSendEmailChangeCodeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthSendEmailChangeCodeStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -37,6 +49,8 @@ export type AuthSendEmailChangeCodeOptions = {
 export type AuthSendEmailChangeCodeResponses = {
   "200": AuthSendEmailChangeCodeStatus200;
   "400": AuthSendEmailChangeCodeStatus400;
+  "401": AuthSendEmailChangeCodeStatus401;
+  "403": AuthSendEmailChangeCodeStatus403;
   "422": AuthSendEmailChangeCodeStatus422;
   "429": AuthSendEmailChangeCodeStatus429;
 };

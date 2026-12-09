@@ -235,7 +235,8 @@ site key), never a secret. Superusers manage sites through
   of soon ids are kept in step with `packages/ui/src/lib/app-status.ts` by `scripts/guardrails/app-waitlist-parity.test.mjs`.
 
 - `POST /api/v1/subscriptions` (`subscriptionsSubscribe`, **deprecated**; use the site route): double opt-in sign-up
-  for a list key (`signal`, `barrels`, `gms-alerts`, `gms-newsletter`); the reply is identical for every address state.
+  for a list key (`signal`, `barrels`, `gms-alerts`, `gms-newsletter`); the reply is identical for every address state. Notify-me keys (`app-open-*`) are refused
+  with the same 422 as an unknown list; use the app notify route (#3215).
   `GET /subscriptions/confirm` takes a signed `token` and 303-redirects to the list's site.
 - Unsubscribe (additive, ADR-0052): `GET /subscriptions/unsubscribe?token=` (`subscriptionsUnsubscribe`)
   **no longer changes anything**; it 303-redirects to `GET /subscriptions/unsubscribe/confirm?token=`
@@ -821,6 +822,8 @@ Implemented examples:
 | Rate limit exceeded (SlowAPI) | `{"error": "Rate limit exceeded: ..."}` (429); routes without their own limit share a default of `DEFAULT_RATE_LIMIT_PER_MINUTE` (1000) a minute per client address (answered only when `DEFAULT_RATE_LIMIT_MODE` is `enforce`; `log` by default), never applied to probes, webhooks or internal hooks |
 | Account lockout after failed sign-ins (5 from one client address, or 10 from anywhere, within 15 minutes; unknown emails alike; expires after 15 minutes) | `{"detail": ...}` (429) |
 | Public weather product feed (`/wxproducts/public/*`) | `{"error": "..."}` (400, 404, 503) |
+
+Shared statuses are declared once, not per route (`declare_shared_errors` in `src/openapi_responses.py`, applied when the document is built; #3090): every operation that takes `X-Barrels-Organisation` lists 400 (header missing or blank); every operation with a bearer security requirement lists 401, and 403 for account sign-ins (`OAuth2PasswordBearer`; Events app sessions are not accounts, and a route with its own 403 keeps it). A route's own entry for the same status wins. Events routes take an Events app session and refuse an account token with 401 (ADR-0016).
 
 An `AppException` body may also carry an optional `code` next to `detail`: a stable
 machine-readable reason that clients match on instead of the wording of `detail`

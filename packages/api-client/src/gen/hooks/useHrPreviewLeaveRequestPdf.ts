@@ -15,6 +15,7 @@ import type {
   HrPreviewLeaveRequestPdfOptions,
   HrPreviewLeaveRequestPdfStatus200,
   HrPreviewLeaveRequestPdfStatus400,
+  HrPreviewLeaveRequestPdfStatus401,
   HrPreviewLeaveRequestPdfStatus403,
   HrPreviewLeaveRequestPdfStatus422,
 } from "../models/HrPreviewLeaveRequestPdf.js";
@@ -34,6 +35,7 @@ export function hrPreviewLeaveRequestPdfMutationOptions<TContext = unknown>(
     HrPreviewLeaveRequestPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewLeaveRequestPdfStatus400
+      | HrPreviewLeaveRequestPdfStatus401
       | HrPreviewLeaveRequestPdfStatus403
       | HrPreviewLeaveRequestPdfStatus422
     >,
@@ -62,6 +64,7 @@ export function useHrPreviewLeaveRequestPdf<TContext>(
       HrPreviewLeaveRequestPdfStatus200,
       ResponseErrorConfig<
         | HrPreviewLeaveRequestPdfStatus400
+        | HrPreviewLeaveRequestPdfStatus401
         | HrPreviewLeaveRequestPdfStatus403
         | HrPreviewLeaveRequestPdfStatus422
       >,
@@ -84,6 +87,7 @@ export function useHrPreviewLeaveRequestPdf<TContext>(
     HrPreviewLeaveRequestPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewLeaveRequestPdfStatus400
+      | HrPreviewLeaveRequestPdfStatus401
       | HrPreviewLeaveRequestPdfStatus403
       | HrPreviewLeaveRequestPdfStatus422
     >,
@@ -95,6 +99,7 @@ export function useHrPreviewLeaveRequestPdf<TContext>(
     HrPreviewLeaveRequestPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewLeaveRequestPdfStatus400
+      | HrPreviewLeaveRequestPdfStatus401
       | HrPreviewLeaveRequestPdfStatus403
       | HrPreviewLeaveRequestPdfStatus422
     >,
@@ -111,6 +116,7 @@ export function useHrPreviewLeaveRequestPdf<TContext>(
     HrPreviewLeaveRequestPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewLeaveRequestPdfStatus400
+      | HrPreviewLeaveRequestPdfStatus401
       | HrPreviewLeaveRequestPdfStatus403
       | HrPreviewLeaveRequestPdfStatus422
     >,

@@ -18,6 +18,12 @@ export type HrPreviewParkingPermitPdfStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrPreviewParkingPermitPdfStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrPreviewParkingPermitPdfStatus403 = ApiError;
 
 export type HrPreviewParkingPermitPdfStatus422 = unknown;
@@ -34,6 +40,7 @@ export type HrPreviewParkingPermitPdfOptions = {
 export type HrPreviewParkingPermitPdfResponses = {
   "200": HrPreviewParkingPermitPdfStatus200;
   "400": HrPreviewParkingPermitPdfStatus400;
+  "401": HrPreviewParkingPermitPdfStatus401;
   "403": HrPreviewParkingPermitPdfStatus403;
   "422": HrPreviewParkingPermitPdfStatus422;
 };

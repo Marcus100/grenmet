@@ -15,6 +15,7 @@ import { notificationsGetUnreadCount } from "../clients/notificationsGetUnreadCo
 import type {
   NotificationsGetUnreadCountStatus200,
   NotificationsGetUnreadCountStatus401,
+  NotificationsGetUnreadCountStatus403,
   NotificationsGetUnreadCountStatus422,
 } from "../models/NotificationsGetUnreadCount.js";
 
@@ -35,6 +36,7 @@ export function notificationsGetUnreadCountQueryOptions(
     NotificationsGetUnreadCountStatus200,
     ResponseErrorConfig<
       | NotificationsGetUnreadCountStatus401
+      | NotificationsGetUnreadCountStatus403
       | NotificationsGetUnreadCountStatus422
     >,
     NotificationsGetUnreadCountStatus200,
@@ -67,6 +69,7 @@ export function useNotificationsGetUnreadCount<
         NotificationsGetUnreadCountStatus200,
         ResponseErrorConfig<
           | NotificationsGetUnreadCountStatus401
+          | NotificationsGetUnreadCountStatus403
           | NotificationsGetUnreadCountStatus422
         >,
         TData,
@@ -95,6 +98,7 @@ export function useNotificationsGetUnreadCount<
     TData,
     ResponseErrorConfig<
       | NotificationsGetUnreadCountStatus401
+      | NotificationsGetUnreadCountStatus403
       | NotificationsGetUnreadCountStatus422
     >
   > & { queryKey: TQueryKey };

@@ -15,6 +15,8 @@ import type {
   AuthTwofaActivateOptions,
   AuthTwofaActivateStatus200,
   AuthTwofaActivateStatus400,
+  AuthTwofaActivateStatus401,
+  AuthTwofaActivateStatus403,
   AuthTwofaActivateStatus422,
   AuthTwofaActivateStatus429,
 } from "../models/AuthTwofaActivate.js";
@@ -32,6 +34,8 @@ export function authTwofaActivateMutationOptions<TContext = unknown>(
     AuthTwofaActivateStatus200,
     ResponseErrorConfig<
       | AuthTwofaActivateStatus400
+      | AuthTwofaActivateStatus401
+      | AuthTwofaActivateStatus403
       | AuthTwofaActivateStatus422
       | AuthTwofaActivateStatus429
     >,
@@ -60,6 +64,8 @@ export function useAuthTwofaActivate<TContext>(
       AuthTwofaActivateStatus200,
       ResponseErrorConfig<
         | AuthTwofaActivateStatus400
+        | AuthTwofaActivateStatus401
+        | AuthTwofaActivateStatus403
         | AuthTwofaActivateStatus422
         | AuthTwofaActivateStatus429
       >,
@@ -82,6 +88,8 @@ export function useAuthTwofaActivate<TContext>(
     AuthTwofaActivateStatus200,
     ResponseErrorConfig<
       | AuthTwofaActivateStatus400
+      | AuthTwofaActivateStatus401
+      | AuthTwofaActivateStatus403
       | AuthTwofaActivateStatus422
       | AuthTwofaActivateStatus429
     >,
@@ -93,6 +101,8 @@ export function useAuthTwofaActivate<TContext>(
     AuthTwofaActivateStatus200,
     ResponseErrorConfig<
       | AuthTwofaActivateStatus400
+      | AuthTwofaActivateStatus401
+      | AuthTwofaActivateStatus403
       | AuthTwofaActivateStatus422
       | AuthTwofaActivateStatus429
     >,
@@ -109,6 +119,8 @@ export function useAuthTwofaActivate<TContext>(
     AuthTwofaActivateStatus200,
     ResponseErrorConfig<
       | AuthTwofaActivateStatus400
+      | AuthTwofaActivateStatus401
+      | AuthTwofaActivateStatus403
       | AuthTwofaActivateStatus422
       | AuthTwofaActivateStatus429
     >,

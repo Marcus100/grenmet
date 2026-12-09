@@ -7,7 +7,8 @@ from typing import Annotated, Self
 from pydantic import Field, StrictInt, StringConstraints, model_validator
 
 from src.commerce.constants import MAX_AMOUNT_MINOR, Currency
-from src.commerce.salesbus.constants import (
+from src.models import BaseModel, UtcDateTime
+from src.salesbus.constants import (
     MAX_LINE_QUANTITY,
     MAX_LINES_PER_VISIT,
     MAX_STOPS_PER_ROUTE,
@@ -17,7 +18,6 @@ from src.commerce.salesbus.constants import (
     STOP_LABEL_MAX_LENGTH,
     VisitOutcome,
 )
-from src.models import BaseModel, UtcDateTime
 
 AmountMinor = Annotated[StrictInt, Field(ge=0, le=MAX_AMOUNT_MINOR)]
 

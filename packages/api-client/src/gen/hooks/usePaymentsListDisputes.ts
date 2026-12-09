@@ -15,6 +15,7 @@ import { paymentsListDisputes } from "../clients/paymentsListDisputes.js";
 import type {
   PaymentsListDisputesOptions,
   PaymentsListDisputesStatus200,
+  PaymentsListDisputesStatus400,
   PaymentsListDisputesStatus401,
   PaymentsListDisputesStatus403,
   PaymentsListDisputesStatus422,
@@ -42,6 +43,7 @@ export function paymentsListDisputesQueryOptions(
   return queryOptions<
     PaymentsListDisputesStatus200,
     ResponseErrorConfig<
+      | PaymentsListDisputesStatus400
       | PaymentsListDisputesStatus401
       | PaymentsListDisputesStatus403
       | PaymentsListDisputesStatus422
@@ -88,6 +90,7 @@ export function usePaymentsListDisputes<
       QueryObserverOptions<
         PaymentsListDisputesStatus200,
         ResponseErrorConfig<
+          | PaymentsListDisputesStatus400
           | PaymentsListDisputesStatus401
           | PaymentsListDisputesStatus403
           | PaymentsListDisputesStatus422
@@ -121,6 +124,7 @@ export function usePaymentsListDisputes<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | PaymentsListDisputesStatus400
       | PaymentsListDisputesStatus401
       | PaymentsListDisputesStatus403
       | PaymentsListDisputesStatus422

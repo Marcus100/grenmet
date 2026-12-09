@@ -15,6 +15,7 @@ import type {
   HrPreviewParkingPermitPdfOptions,
   HrPreviewParkingPermitPdfStatus200,
   HrPreviewParkingPermitPdfStatus400,
+  HrPreviewParkingPermitPdfStatus401,
   HrPreviewParkingPermitPdfStatus403,
   HrPreviewParkingPermitPdfStatus422,
 } from "../models/HrPreviewParkingPermitPdf.js";
@@ -32,6 +33,7 @@ export function hrPreviewParkingPermitPdfMutationOptions<TContext = unknown>(
     HrPreviewParkingPermitPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewParkingPermitPdfStatus400
+      | HrPreviewParkingPermitPdfStatus401
       | HrPreviewParkingPermitPdfStatus403
       | HrPreviewParkingPermitPdfStatus422
     >,
@@ -60,6 +62,7 @@ export function useHrPreviewParkingPermitPdf<TContext>(
       HrPreviewParkingPermitPdfStatus200,
       ResponseErrorConfig<
         | HrPreviewParkingPermitPdfStatus400
+        | HrPreviewParkingPermitPdfStatus401
         | HrPreviewParkingPermitPdfStatus403
         | HrPreviewParkingPermitPdfStatus422
       >,
@@ -82,6 +85,7 @@ export function useHrPreviewParkingPermitPdf<TContext>(
     HrPreviewParkingPermitPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewParkingPermitPdfStatus400
+      | HrPreviewParkingPermitPdfStatus401
       | HrPreviewParkingPermitPdfStatus403
       | HrPreviewParkingPermitPdfStatus422
     >,
@@ -93,6 +97,7 @@ export function useHrPreviewParkingPermitPdf<TContext>(
     HrPreviewParkingPermitPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewParkingPermitPdfStatus400
+      | HrPreviewParkingPermitPdfStatus401
       | HrPreviewParkingPermitPdfStatus403
       | HrPreviewParkingPermitPdfStatus422
     >,
@@ -109,6 +114,7 @@ export function useHrPreviewParkingPermitPdf<TContext>(
     HrPreviewParkingPermitPdfStatus200,
     ResponseErrorConfig<
       | HrPreviewParkingPermitPdfStatus400
+      | HrPreviewParkingPermitPdfStatus401
       | HrPreviewParkingPermitPdfStatus403
       | HrPreviewParkingPermitPdfStatus422
     >,

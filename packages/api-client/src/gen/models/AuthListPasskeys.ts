@@ -19,6 +19,12 @@ export type AuthListPasskeysStatus401 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthListPasskeysStatus403 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthListPasskeysStatus404 = ApiError;
 
 /**
@@ -37,6 +43,7 @@ export type AuthListPasskeysOptions = {
 export type AuthListPasskeysResponses = {
   "200": AuthListPasskeysStatus200;
   "401": AuthListPasskeysStatus401;
+  "403": AuthListPasskeysStatus403;
   "404": AuthListPasskeysStatus404;
   "422": AuthListPasskeysStatus422;
 };

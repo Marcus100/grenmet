@@ -15,6 +15,7 @@ import type {
   AuthCreateSuperuserInvitationOptions,
   AuthCreateSuperuserInvitationStatus201,
   AuthCreateSuperuserInvitationStatus400,
+  AuthCreateSuperuserInvitationStatus401,
   AuthCreateSuperuserInvitationStatus403,
   AuthCreateSuperuserInvitationStatus422,
   AuthCreateSuperuserInvitationStatus429,
@@ -35,6 +36,7 @@ export function authCreateSuperuserInvitationMutationOptions<
     AuthCreateSuperuserInvitationStatus201,
     ResponseErrorConfig<
       | AuthCreateSuperuserInvitationStatus400
+      | AuthCreateSuperuserInvitationStatus401
       | AuthCreateSuperuserInvitationStatus403
       | AuthCreateSuperuserInvitationStatus422
       | AuthCreateSuperuserInvitationStatus429
@@ -64,6 +66,7 @@ export function useAuthCreateSuperuserInvitation<TContext>(
       AuthCreateSuperuserInvitationStatus201,
       ResponseErrorConfig<
         | AuthCreateSuperuserInvitationStatus400
+        | AuthCreateSuperuserInvitationStatus401
         | AuthCreateSuperuserInvitationStatus403
         | AuthCreateSuperuserInvitationStatus422
         | AuthCreateSuperuserInvitationStatus429
@@ -87,6 +90,7 @@ export function useAuthCreateSuperuserInvitation<TContext>(
     AuthCreateSuperuserInvitationStatus201,
     ResponseErrorConfig<
       | AuthCreateSuperuserInvitationStatus400
+      | AuthCreateSuperuserInvitationStatus401
       | AuthCreateSuperuserInvitationStatus403
       | AuthCreateSuperuserInvitationStatus422
       | AuthCreateSuperuserInvitationStatus429
@@ -99,6 +103,7 @@ export function useAuthCreateSuperuserInvitation<TContext>(
     AuthCreateSuperuserInvitationStatus201,
     ResponseErrorConfig<
       | AuthCreateSuperuserInvitationStatus400
+      | AuthCreateSuperuserInvitationStatus401
       | AuthCreateSuperuserInvitationStatus403
       | AuthCreateSuperuserInvitationStatus422
       | AuthCreateSuperuserInvitationStatus429
@@ -116,6 +121,7 @@ export function useAuthCreateSuperuserInvitation<TContext>(
     AuthCreateSuperuserInvitationStatus201,
     ResponseErrorConfig<
       | AuthCreateSuperuserInvitationStatus400
+      | AuthCreateSuperuserInvitationStatus401
       | AuthCreateSuperuserInvitationStatus403
       | AuthCreateSuperuserInvitationStatus422
       | AuthCreateSuperuserInvitationStatus429

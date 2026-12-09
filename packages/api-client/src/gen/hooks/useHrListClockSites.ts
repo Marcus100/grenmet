@@ -15,6 +15,7 @@ import { hrListClockSites } from "../clients/hrListClockSites.js";
 import type {
   HrListClockSitesOptions,
   HrListClockSitesStatus200,
+  HrListClockSitesStatus401,
   HrListClockSitesStatus403,
   HrListClockSitesStatus404,
   HrListClockSitesStatus422,
@@ -40,6 +41,7 @@ export function hrListClockSitesQueryOptions(
   return queryOptions<
     HrListClockSitesStatus200,
     ResponseErrorConfig<
+      | HrListClockSitesStatus401
       | HrListClockSitesStatus403
       | HrListClockSitesStatus404
       | HrListClockSitesStatus422
@@ -81,6 +83,7 @@ export function useHrListClockSites<
       QueryObserverOptions<
         HrListClockSitesStatus200,
         ResponseErrorConfig<
+          | HrListClockSitesStatus401
           | HrListClockSitesStatus403
           | HrListClockSitesStatus404
           | HrListClockSitesStatus422
@@ -113,6 +116,7 @@ export function useHrListClockSites<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrListClockSitesStatus401
       | HrListClockSitesStatus403
       | HrListClockSitesStatus404
       | HrListClockSitesStatus422

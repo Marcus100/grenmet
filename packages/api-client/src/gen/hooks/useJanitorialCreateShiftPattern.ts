@@ -14,6 +14,7 @@ import { janitorialCreateShiftPattern } from "../clients/janitorialCreateShiftPa
 import type {
   JanitorialCreateShiftPatternOptions,
   JanitorialCreateShiftPatternStatus201,
+  JanitorialCreateShiftPatternStatus401,
   JanitorialCreateShiftPatternStatus403,
   JanitorialCreateShiftPatternStatus404,
   JanitorialCreateShiftPatternStatus409,
@@ -33,6 +34,7 @@ export function janitorialCreateShiftPatternMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialCreateShiftPatternStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateShiftPatternStatus401
       | JanitorialCreateShiftPatternStatus403
       | JanitorialCreateShiftPatternStatus404
       | JanitorialCreateShiftPatternStatus409
@@ -63,6 +65,7 @@ export function useJanitorialCreateShiftPattern<TContext>(
     mutation?: UseMutationOptions<
       JanitorialCreateShiftPatternStatus201,
       ResponseErrorConfig<
+        | JanitorialCreateShiftPatternStatus401
         | JanitorialCreateShiftPatternStatus403
         | JanitorialCreateShiftPatternStatus404
         | JanitorialCreateShiftPatternStatus409
@@ -87,6 +90,7 @@ export function useJanitorialCreateShiftPattern<TContext>(
   ) as UseMutationOptions<
     JanitorialCreateShiftPatternStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateShiftPatternStatus401
       | JanitorialCreateShiftPatternStatus403
       | JanitorialCreateShiftPatternStatus404
       | JanitorialCreateShiftPatternStatus409
@@ -100,6 +104,7 @@ export function useJanitorialCreateShiftPattern<TContext>(
   return useMutation<
     JanitorialCreateShiftPatternStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateShiftPatternStatus401
       | JanitorialCreateShiftPatternStatus403
       | JanitorialCreateShiftPatternStatus404
       | JanitorialCreateShiftPatternStatus409
@@ -118,6 +123,7 @@ export function useJanitorialCreateShiftPattern<TContext>(
   ) as UseMutationResult<
     JanitorialCreateShiftPatternStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateShiftPatternStatus401
       | JanitorialCreateShiftPatternStatus403
       | JanitorialCreateShiftPatternStatus404
       | JanitorialCreateShiftPatternStatus409

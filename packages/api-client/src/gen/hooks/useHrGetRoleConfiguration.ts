@@ -14,6 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrGetRoleConfiguration } from "../clients/hrGetRoleConfiguration.js";
 import type {
   HrGetRoleConfigurationStatus200,
+  HrGetRoleConfigurationStatus401,
   HrGetRoleConfigurationStatus403,
   HrGetRoleConfigurationStatus404,
   HrGetRoleConfigurationStatus409,
@@ -36,6 +37,7 @@ export function hrGetRoleConfigurationQueryOptions(
   return queryOptions<
     HrGetRoleConfigurationStatus200,
     ResponseErrorConfig<
+      | HrGetRoleConfigurationStatus401
       | HrGetRoleConfigurationStatus403
       | HrGetRoleConfigurationStatus404
       | HrGetRoleConfigurationStatus409
@@ -70,6 +72,7 @@ export function useHrGetRoleConfiguration<
       QueryObserverOptions<
         HrGetRoleConfigurationStatus200,
         ResponseErrorConfig<
+          | HrGetRoleConfigurationStatus401
           | HrGetRoleConfigurationStatus403
           | HrGetRoleConfigurationStatus404
           | HrGetRoleConfigurationStatus409
@@ -100,6 +103,7 @@ export function useHrGetRoleConfiguration<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetRoleConfigurationStatus401
       | HrGetRoleConfigurationStatus403
       | HrGetRoleConfigurationStatus404
       | HrGetRoleConfigurationStatus409

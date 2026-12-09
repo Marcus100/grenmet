@@ -15,6 +15,7 @@ import type {
   AuthRenamePasskeyOptions,
   AuthRenamePasskeyStatus200,
   AuthRenamePasskeyStatus401,
+  AuthRenamePasskeyStatus403,
   AuthRenamePasskeyStatus404,
   AuthRenamePasskeyStatus422,
 } from "../models/AuthRenamePasskey.js";
@@ -32,6 +33,7 @@ export function authRenamePasskeyMutationOptions<TContext = unknown>(
     AuthRenamePasskeyStatus200,
     ResponseErrorConfig<
       | AuthRenamePasskeyStatus401
+      | AuthRenamePasskeyStatus403
       | AuthRenamePasskeyStatus404
       | AuthRenamePasskeyStatus422
     >,
@@ -61,6 +63,7 @@ export function useAuthRenamePasskey<TContext>(
       AuthRenamePasskeyStatus200,
       ResponseErrorConfig<
         | AuthRenamePasskeyStatus401
+        | AuthRenamePasskeyStatus403
         | AuthRenamePasskeyStatus404
         | AuthRenamePasskeyStatus422
       >,
@@ -83,6 +86,7 @@ export function useAuthRenamePasskey<TContext>(
     AuthRenamePasskeyStatus200,
     ResponseErrorConfig<
       | AuthRenamePasskeyStatus401
+      | AuthRenamePasskeyStatus403
       | AuthRenamePasskeyStatus404
       | AuthRenamePasskeyStatus422
     >,
@@ -94,6 +98,7 @@ export function useAuthRenamePasskey<TContext>(
     AuthRenamePasskeyStatus200,
     ResponseErrorConfig<
       | AuthRenamePasskeyStatus401
+      | AuthRenamePasskeyStatus403
       | AuthRenamePasskeyStatus404
       | AuthRenamePasskeyStatus422
     >,
@@ -110,6 +115,7 @@ export function useAuthRenamePasskey<TContext>(
     AuthRenamePasskeyStatus200,
     ResponseErrorConfig<
       | AuthRenamePasskeyStatus401
+      | AuthRenamePasskeyStatus403
       | AuthRenamePasskeyStatus404
       | AuthRenamePasskeyStatus422
     >,

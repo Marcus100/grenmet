@@ -15,6 +15,7 @@ import { hrGetSetupGrades } from "../clients/hrGetSetupGrades.js";
 import type {
   HrGetSetupGradesOptions,
   HrGetSetupGradesStatus200,
+  HrGetSetupGradesStatus401,
   HrGetSetupGradesStatus403,
   HrGetSetupGradesStatus404,
   HrGetSetupGradesStatus409,
@@ -38,6 +39,7 @@ export function hrGetSetupGradesQueryOptions(
   return queryOptions<
     HrGetSetupGradesStatus200,
     ResponseErrorConfig<
+      | HrGetSetupGradesStatus401
       | HrGetSetupGradesStatus403
       | HrGetSetupGradesStatus404
       | HrGetSetupGradesStatus409
@@ -80,6 +82,7 @@ export function useHrGetSetupGrades<
       QueryObserverOptions<
         HrGetSetupGradesStatus200,
         ResponseErrorConfig<
+          | HrGetSetupGradesStatus401
           | HrGetSetupGradesStatus403
           | HrGetSetupGradesStatus404
           | HrGetSetupGradesStatus409
@@ -113,6 +116,7 @@ export function useHrGetSetupGrades<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | HrGetSetupGradesStatus401
       | HrGetSetupGradesStatus403
       | HrGetSetupGradesStatus404
       | HrGetSetupGradesStatus409

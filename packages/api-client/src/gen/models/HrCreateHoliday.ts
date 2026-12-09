@@ -22,6 +22,12 @@ export type HrCreateHolidayStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrCreateHolidayStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrCreateHolidayStatus403 = ApiError;
 
 /**
@@ -43,6 +49,7 @@ export type HrCreateHolidayResponses = {
   "200": HrCreateHolidayStatus200;
   "201": HrCreateHolidayStatus201;
   "400": HrCreateHolidayStatus400;
+  "401": HrCreateHolidayStatus401;
   "403": HrCreateHolidayStatus403;
   "422": HrCreateHolidayStatus422;
 };

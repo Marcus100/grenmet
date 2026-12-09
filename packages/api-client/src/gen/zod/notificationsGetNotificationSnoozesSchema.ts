@@ -16,6 +16,9 @@ export const notificationsGetNotificationSnoozesStatus200Schema = z.array(
   notificationSnoozePublicSchema
 );
 
+export const notificationsGetNotificationSnoozesStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const notificationsGetNotificationSnoozesStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -28,6 +31,7 @@ export const notificationsGetNotificationSnoozesResponseSchema =
   notificationsGetNotificationSnoozesStatus200Schema;
 
 export const notificationsGetNotificationSnoozesErrorSchema = z.union([
+  notificationsGetNotificationSnoozesStatus401Schema,
   notificationsGetNotificationSnoozesStatus403Schema,
   notificationsGetNotificationSnoozesStatus422Schema,
 ]);

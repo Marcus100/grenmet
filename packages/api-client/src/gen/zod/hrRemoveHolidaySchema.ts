@@ -11,6 +11,10 @@ export const hrRemoveHolidayPathHolidayIdSchema = z.uuid();
 
 export const hrRemoveHolidayStatus204Schema = z.unknown();
 
+export const hrRemoveHolidayStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrRemoveHolidayStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -27,6 +31,7 @@ export const hrRemoveHolidayStatus422Schema =
 export const hrRemoveHolidayResponseSchema = hrRemoveHolidayStatus204Schema;
 
 export const hrRemoveHolidayErrorSchema = z.union([
+  hrRemoveHolidayStatus401Schema,
   hrRemoveHolidayStatus403Schema,
   hrRemoveHolidayStatus404Schema,
   hrRemoveHolidayStatus422Schema,

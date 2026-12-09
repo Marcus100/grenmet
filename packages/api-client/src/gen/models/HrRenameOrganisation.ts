@@ -18,6 +18,12 @@ export type HrRenameOrganisationStatus200 = OrganisationPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrRenameOrganisationStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrRenameOrganisationStatus403 = ApiError;
 
 /**
@@ -43,6 +49,7 @@ export type HrRenameOrganisationOptions = {
 
 export type HrRenameOrganisationResponses = {
   "200": HrRenameOrganisationStatus200;
+  "401": HrRenameOrganisationStatus401;
   "403": HrRenameOrganisationStatus403;
   "404": HrRenameOrganisationStatus404;
   "422": HrRenameOrganisationStatus422;

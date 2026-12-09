@@ -870,3 +870,16 @@ def test_banned_mechanics_have_no_route_or_source() -> None:
     # A gift is its own table, never a ledger entry.
     assert Gift.__table__.name == "gift" and Gift.__table__.name != Entry.__table__.name
     assert "Entry" not in inspect.getsource(social.create_gift)
+
+
+def test_dark_social_routes_declare_the_flag_404() -> None:
+    """A member route that answers 404 while its flag is off lists it (#3090)."""
+    from src.main import app
+
+    paths = app.openapi()["paths"]
+    for path in (
+        "/api/v1/rewards/me/challenges",
+        "/api/v1/rewards/me/gifts/sent",
+        "/api/v1/rewards/me/gifts/received",
+    ):
+        assert "404" in paths[path]["get"]["responses"], path

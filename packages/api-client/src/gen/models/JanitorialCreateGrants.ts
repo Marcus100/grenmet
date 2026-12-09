@@ -13,6 +13,12 @@ export type JanitorialCreateGrantsStatus201 = JanitorialGrant[];
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialCreateGrantsStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialCreateGrantsStatus403 = ApiError;
 
 /**
@@ -50,6 +56,7 @@ export type JanitorialCreateGrantsOptions = {
 
 export type JanitorialCreateGrantsResponses = {
   "201": JanitorialCreateGrantsStatus201;
+  "401": JanitorialCreateGrantsStatus401;
   "403": JanitorialCreateGrantsStatus403;
   "404": JanitorialCreateGrantsStatus404;
   "409": JanitorialCreateGrantsStatus409;

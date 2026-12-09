@@ -15,6 +15,7 @@ import { hrGetInstance } from "../clients/hrGetInstance.js";
 import type {
   HrGetInstanceOptions,
   HrGetInstanceStatus200,
+  HrGetInstanceStatus401,
   HrGetInstanceStatus403,
   HrGetInstanceStatus404,
   HrGetInstanceStatus422,
@@ -39,7 +40,10 @@ export function hrGetInstanceQueryOptions(
   return queryOptions<
     HrGetInstanceStatus200,
     ResponseErrorConfig<
-      HrGetInstanceStatus403 | HrGetInstanceStatus404 | HrGetInstanceStatus422
+      | HrGetInstanceStatus401
+      | HrGetInstanceStatus403
+      | HrGetInstanceStatus404
+      | HrGetInstanceStatus422
     >,
     HrGetInstanceStatus200,
     typeof queryKey
@@ -76,6 +80,7 @@ export function useHrGetInstance<
       QueryObserverOptions<
         HrGetInstanceStatus200,
         ResponseErrorConfig<
+          | HrGetInstanceStatus401
           | HrGetInstanceStatus403
           | HrGetInstanceStatus404
           | HrGetInstanceStatus422
@@ -106,7 +111,10 @@ export function useHrGetInstance<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      HrGetInstanceStatus403 | HrGetInstanceStatus404 | HrGetInstanceStatus422
+      | HrGetInstanceStatus401
+      | HrGetInstanceStatus403
+      | HrGetInstanceStatus404
+      | HrGetInstanceStatus422
     >
   > & { queryKey: TQueryKey };
 

@@ -15,6 +15,7 @@ import type {
   HrBulkAssignmentsOptions,
   HrBulkAssignmentsStatus200,
   HrBulkAssignmentsStatus400,
+  HrBulkAssignmentsStatus401,
   HrBulkAssignmentsStatus403,
   HrBulkAssignmentsStatus404,
   HrBulkAssignmentsStatus409,
@@ -34,6 +35,7 @@ export function hrBulkAssignmentsMutationOptions<TContext = unknown>(
     HrBulkAssignmentsStatus200,
     ResponseErrorConfig<
       | HrBulkAssignmentsStatus400
+      | HrBulkAssignmentsStatus401
       | HrBulkAssignmentsStatus403
       | HrBulkAssignmentsStatus404
       | HrBulkAssignmentsStatus409
@@ -64,6 +66,7 @@ export function useHrBulkAssignments<TContext>(
       HrBulkAssignmentsStatus200,
       ResponseErrorConfig<
         | HrBulkAssignmentsStatus400
+        | HrBulkAssignmentsStatus401
         | HrBulkAssignmentsStatus403
         | HrBulkAssignmentsStatus404
         | HrBulkAssignmentsStatus409
@@ -88,6 +91,7 @@ export function useHrBulkAssignments<TContext>(
     HrBulkAssignmentsStatus200,
     ResponseErrorConfig<
       | HrBulkAssignmentsStatus400
+      | HrBulkAssignmentsStatus401
       | HrBulkAssignmentsStatus403
       | HrBulkAssignmentsStatus404
       | HrBulkAssignmentsStatus409
@@ -101,6 +105,7 @@ export function useHrBulkAssignments<TContext>(
     HrBulkAssignmentsStatus200,
     ResponseErrorConfig<
       | HrBulkAssignmentsStatus400
+      | HrBulkAssignmentsStatus401
       | HrBulkAssignmentsStatus403
       | HrBulkAssignmentsStatus404
       | HrBulkAssignmentsStatus409
@@ -119,6 +124,7 @@ export function useHrBulkAssignments<TContext>(
     HrBulkAssignmentsStatus200,
     ResponseErrorConfig<
       | HrBulkAssignmentsStatus400
+      | HrBulkAssignmentsStatus401
       | HrBulkAssignmentsStatus403
       | HrBulkAssignmentsStatus404
       | HrBulkAssignmentsStatus409
