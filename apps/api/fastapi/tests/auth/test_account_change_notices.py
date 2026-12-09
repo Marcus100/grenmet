@@ -4,6 +4,8 @@ Each notice is queued in the outbox in the same transaction as the change, to th
 address on file, and never for a refused attempt.
 """
 
+import time
+
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
@@ -143,6 +145,11 @@ async def test_turning_two_step_on_and_off_sends_notices(
     assert await service.activate_totp(session=db_async, user=user, code=code) is True
     assert await _subjects(db_async, user.email) == [SUBJECTS[CHANGE.TWO_STEP_ON]]
 
+    # Activating again while two-step is already on sends no second "turned on" notice.
+    later = pyotp.TOTP(secret).at(time.time() + 30)
+    assert await service.activate_totp(session=db_async, user=user, code=later) is True
+    assert await _subjects(db_async, user.email) == [SUBJECTS[CHANGE.TWO_STEP_ON]]
+
     await service.disable_totp(session=db_async, user=user)
     assert sorted(await _subjects(db_async, user.email)) == sorted(
         [SUBJECTS[CHANGE.TWO_STEP_ON], SUBJECTS[CHANGE.TWO_STEP_OFF]]
@@ -207,6 +214,9 @@ def test_the_notice_has_no_button_when_the_account_url_is_unusable(
     monkeypatch.setattr(auth_settings, "ACCOUNT_APP_URL", "")
     assert account_notices.card(CHANGE.TWO_STEP_OFF).primary is None
     monkeypatch.setattr(auth_settings, "ACCOUNT_APP_URL", "javascript:alert(1)")
+    assert account_notices.security_url() is None
+    # A malformed host must drop the button, not break the password change.
+    monkeypatch.setattr(auth_settings, "ACCOUNT_APP_URL", "https://[")
     assert account_notices.security_url() is None
 
 
