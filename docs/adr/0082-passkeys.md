@@ -56,7 +56,8 @@ only signs for the real website address.
   on `auth.barrels.gd` works on any `*.barrels.gd` host, so a person makes one
   and it works for every app.
 - Every ceremony (make, sign in) runs on the page at `auth.barrels.gd`. The
-  API accepts one expected origin: `https://auth.barrels.gd`. Other apps never
+  API accepts one expected origin, `https://auth.barrels.gd`, by exact string
+  match, and the list is never widened. Other apps never
   ask for a passkey themselves; they send the person to the auth site, as they
   do for every sign-in today. The account site's "Add a passkey" link goes to
   `auth.barrels.gd/passkeys/new` and returns.
@@ -66,7 +67,7 @@ only signs for the real website address.
   `auth.barrels.gd`, which is the rule already. Related Origin Requests
   (`/.well-known/webauthn` on `barrels.gd` listing other origins) would add a
   second place that decides who may use our passkeys, uneven browser support
-  and a limit on distinct labels, for no gain while sign-in is central.
+  Firefox does not support it (to verify), and a limit on distinct labels, for no gain while sign-in is central.
   Revisit only if an app on a foreign domain must show the passkey sheet in
   its own page.
 - The ID and origin come from settings: `barrels.gd` and
@@ -119,8 +120,10 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
 - Removing deletes the row. Account deletion deletes the person's rows with the
   other credentials (`delete_user`); an email change leaves them.
 - Sign-count rule: when either the stored or the new count is above zero and
-  the new one is not higher, refuse the sign-in, write an audit row and send
-  the notice (a possible copy). Many synced passkeys always report zero; that
+  the new one is not higher, refuse the sign-in, **disable the credential**, write an audit row and send
+  the notice (a possible copy); the person can remove it and make a new one.
+  The backup-eligible flag must be the same at sign-in as at make; a change is
+  refused and audited like a clone. Many synced passkeys always report zero; that
   is accepted.
 - Public keys and credential IDs are not secrets but are still kept out of
   logs (decision 8).
@@ -134,7 +137,8 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   fail closed here. Not signed and stateless: a stateless challenge cannot be
   made single-use.
 - Binding. The API returns the options and a random ceremony token. The auth
-  site stores the token in an httpOnly, Secure cookie for five minutes and
+  site stores the token in an `__Host-` prefixed cookie (Secure, HttpOnly, SameSite=Lax, path `/`) for five
+  minutes and
   sends it back with the browser's answer. The API stores only its hash and
   consumes it atomically (delete returning). A make ceremony is also bound to
   the signed-in user and session; a sign-in ceremony has no user until the
@@ -154,31 +158,49 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   follow the person to a new device.
 - Staff keep their authenticator app and recovery codes (decision 6). Passwords
   stay as they are; a passkey does not replace or remove them.
+- Plainly: because the email code stays, a passkey does not make an ordinary
+  account phishing-resistant; an attacker who phishes the emailed code still
+  gets in. Passkeys make sign-in faster and safer in daily use, not
+  unbreakable. Staff are covered by decision 6.
 - Revisit "passkey-only" once support is measured and the email-code path has a
   recovery story for a lost mailbox.
 
-### 6. Staff two-step: a passkey with user verification counts
+### 6. Staff two-step: a passkey with user verification counts, for staff but not superusers
 
 - A passkey is two factors in one step: something you have (the device) and
   something you are or know (the face, fingerprint or screen lock, verified by
   the device). It resists phishing, which a TOTP code does not. NIST SP
-  800-63B supplement 1 accepts syncable authenticators for authentication
-  assurance level 2; the sync account becomes part of the trust, so a
-  device-bound key or an authenticator app stays the stronger choice for
-  superusers.
-- So: a passkey sign-in with user verification satisfies the privileged
-  two-step rule with no further code. The session records it: `mfa_verified_at`
-  is set as for TOTP, and a new nullable `session.mfa_method` (`totp` or
-  `passkey`) says how, carried through rotation like `mfa_verified_at`.
-- A privileged person with a registered passkey counts as enrolled, so
-  "Set up two-step verification" no longer blocks them. After an email-code
-  or Google sign-in they are asked for a passkey assertion as the second step,
-  on the same failure budget as TOTP.
-- Step-up (ADR-0070): a verified passkey assertion also stamps
-  `step_up_verified_at`, same freshness. Recovery codes still never count.
-- Superusers still set up the authenticator app and recovery codes first
-  (ADR-0059); a passkey is added on top, and the last second factor of a
-  privileged account cannot be removed.
+  800-63B-4 (the syncable authenticator guidance is folded into it) accepts
+  syncable passkeys at authentication assurance level 2; the sync account
+  becomes part of the trust.
+- **Privileged staff (not superusers):** a passkey sign-in with user
+  verification satisfies the privileged two-step rule with no further code. The
+  session records it: `mfa_verified_at` is set as for TOTP, and a new nullable
+  `session.mfa_method` (`totp` or `passkey`) says how, carried through rotation
+  like `mfa_verified_at`. A privileged person with a registered passkey counts
+  as enrolled. After an email-code or Google sign-in they must pass a passkey
+  assertion (or TOTP) as the second step, on the same failure budget as TOTP.
+  That second-step ceremony is bound to the user who passed the code step
+  (the challenge row carries that user id and is refused for anyone else), so a
+  passkey of another account never completes it.
+- **Superusers keep the authenticator app as their required factor.** One rule:
+  a passkey never satisfies `require_superuser_mfa` or superuser step-up, and
+  `has_authenticator` does not count passkeys for superusers (slice #3095 must
+  not change that). Reason: a synced passkey in Google Password Manager plus
+  Google sign-in can put both factors behind one Google account. A superuser
+  may still register a passkey for convenient sign-in, but it is only a first
+  factor for them.
+- **Step-up (ADR-0070) across hosts.** Step-up needs a `barrels-admin`
+  session, but the passkey ceremony runs only on `auth.barrels.gd`, and the
+  allowed origin is never widened (exact match on `https://auth.barrels.gd`).
+  Mechanism: the admin app sends the person to `auth.barrels.gd/step-up` with a
+  single-use, five-minute step-up request id created by the admin session; the
+  auth site runs the ceremony, the API verifies it and attaches a stamp to that
+  request id; the admin app redeems the id once (bound to that session and
+  user) and the API sets `step_up_verified_at` on the admin session. Recovery
+  codes still never count. Step-up by passkey applies to privileged staff that
+  are not superusers (superusers use the authenticator app).
+- A privileged account cannot remove its last second factor.
 
 ### 7. Fresh proof to add or remove, and notices
 
@@ -186,6 +208,15 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
   itself (a passkey, code or Google sign-in) or the inline "Confirm it's you"
   of #3083. A stale session gets the same stable 403 code as step-up, and the
   page asks inline, then retries. Renaming needs only the session.
+- **Where two-step is required (privileged staff), the mailbox is not enough.**
+  Adding or removing a passkey, and enrolling or removing an authenticator app,
+  needs a session that has already passed two-step (`mfa_verified_at` set) as
+  well as the fresh proof. A fresh code or Google sign-in alone is refused.
+- **Removing a passkey takes back what it granted.** Sessions it verified lose
+  their two-step and step-up stamps (as `disable_totp` clears
+  `mfa_verified_at`), including `mfa_method="passkey"`. Passkeys join
+  `app_service.revoke_access_material` and `_retire_unverified_password`
+  (the account-squatter cleanup), which delete them.
 - Each add and each remove queues a notice email through `account_notices`
   (new changes `passkey_added`, `passkey_removed`), whoever made them, with a
   "Secure your account" button to the account Security page. No detail beyond
@@ -243,15 +274,22 @@ verify" were not re-checked against current pages in this session.
   https://web.dev/articles/passkey-form-autofill.
 - web.dev, Related Origin Requests:
   https://web.dev/articles/webauthn-related-origin-requests. Browser support
-  (Chrome 128 and later, Safari 18 and later; Firefox) is **to verify**; we do
+  (Chrome 128 and later, Safari 18 and later; Firefox lacks it) is **to verify**; we do
   not depend on it.
 - py_webauthn: https://github.com/duo-labs/py_webauthn (docs and examples).
   Python 3.14 support is **to verify** in the dependency slice.
 - SimpleWebAuthn: https://simplewebauthn.dev/docs/packages/browser.
-- NIST SP 800-63B-4 and its supplement on syncable authenticators:
-  https://pages.nist.gov/800-63-4/sp800-63b.html and
-  https://pages.nist.gov/800-63-4/sp800-63b/syncable/ (exact page address **to
-  verify**).
+- NIST SP 800-63B-4, Digital Identity Guidelines, Authentication and
+  Authenticator Management (syncable authenticators folded in):
+  https://pages.nist.gov/800-63-4/sp800-63b.html.
+
+## Checks for the builders
+
+- py_webauthn on Python 3.14, and that its `crossOrigin` check refuses
+  cross-origin pages.
+- The real client address reaches the rate limits through the auth site's
+  server (as `X-Visitor-IP` does for mail limits), not the web host's address.
+- `frame-ancestors 'none'` on the auth ceremony pages.
 
 ## Options rejected
 
@@ -285,7 +323,7 @@ verify" were not re-checked against current pages in this session.
 | 3 | API: model, migration, routes, client | #3092 | risk:high, security review |
 | 4 | Auth site: sign-in with conditional UI, upgrade prompt | #3093 | risk:high |
 | 5 | Account site: manage passkeys | #3094 | risk:high |
-| 6 | Staff: a passkey satisfies two-step and step-up | #3095 | risk:high |
+| 6 | Staff: a passkey satisfies two-step and step-up (not for superusers) | #3095 | risk:high |
 | 7 | End-to-end journey with the virtual authenticator | #3096 | Fits ADR-0081 |
 
 The flag stays off until the owner turns it on.
