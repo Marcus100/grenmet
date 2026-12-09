@@ -11,16 +11,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.commerce.constants import CATALOGUE_MANAGE_KEY
-from src.commerce.salesbus.constants import VANS_MANAGE_KEY
-from src.commerce.salesbus.models import SalesbusVisit, SalesbusVisitLine
-from tests.commerce.salesbus_support import (
-    ROUTES_URL,
-    RUNS_URL,
-    create_route,
-    route_and_run,
-    start_run,
-    visit_body,
-)
+from src.salesbus.constants import VANS_MANAGE_KEY
+from src.salesbus.models import SalesbusVisit, SalesbusVisitLine
 from tests.commerce.support import (
     PRODUCTS_URL,
     create_product,
@@ -28,6 +20,14 @@ from tests.commerce.support import (
     install_test_role_bundles,
     keyed_member,
     org_headers,
+)
+from tests.salesbus.salesbus_support import (
+    ROUTES_URL,
+    RUNS_URL,
+    create_route,
+    route_and_run,
+    start_run,
+    visit_body,
 )
 
 

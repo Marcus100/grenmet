@@ -12,10 +12,12 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.commerce.salesbus.models import SalesbusVisit
 from src.contacts.models import Contact
 from src.main import app
-from tests.commerce.salesbus_support import (
+from src.salesbus.models import SalesbusVisit
+from tests.commerce.support import create_product, entitled_org, org_headers
+from tests.organisations.support import headers_for
+from tests.salesbus.salesbus_support import (
     ROUTES_URL,
     RUNS_URL,
     SALESBUS_URL,
@@ -23,8 +25,6 @@ from tests.commerce.salesbus_support import (
     route_and_run,
     visit_body,
 )
-from tests.commerce.support import create_product, entitled_org, org_headers
-from tests.organisations.support import headers_for
 
 ROUTE_ID = "{route_id}"
 RUN_ID = "{run_id}"
