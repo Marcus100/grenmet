@@ -1,0 +1,201 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { findHeads, isGenerated, mergeDev } from "./merge-dev.mjs";
+
+const OPENAPI = "apps/api/fastapi/openapi.json";
+const GEN = "packages/api-client/src/gen/index.ts";
+const ROUTES = "docs/api/routes.md";
+const RE_NO_CONFLICTS = /no conflicts/u;
+const RE_REGENERATED = /regenerated 3 generated file/u;
+const RE_OPENAPI = /openapi/u;
+const RE_EXPORT_FAILED = /"openapi export" failed/u;
+const RE_TWO_HEADS = /two heads/u;
+const RE_IDS = /rev_dev and rev_task|rev_task and rev_dev/u;
+const RE_PARENT_KEPT = /down_revision = "rev_a"/u;
+const RE_HAND = /hand-written conflicts in: src\/app\.txt/u;
+const RE_REPARENT = /Re-parent .*b_task\.py/u;
+const HAND = "src/app.txt";
+const VERSIONS = "apps/api/fastapi/alembic/versions";
+
+function git(cwd, ...args) {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+  assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+  return r.stdout.trim();
+}
+
+function write(cwd, file, text) {
+  mkdirSync(dirname(join(cwd, file)), { recursive: true });
+  writeFileSync(join(cwd, file), text);
+}
+
+function migration(rev, down) {
+  return `revision = "${rev}"\ndown_revision = ${down === null ? "None" : `"${down}"`}\n`;
+}
+
+function commitAll(cwd, msg) {
+  git(cwd, "add", "-A");
+  git(cwd, "commit", "-q", "-m", msg);
+}
+
+// A bare origin with a seed, plus a clone on a task branch.
+function fixture(t) {
+  const root = mkdtempSync(join(tmpdir(), "merge-dev-"));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const origin = join(root, "origin.git");
+  git(root, "init", "-q", "--bare", "-b", "dev", origin);
+  const work = join(root, "work");
+  git(root, "clone", "-q", origin, work);
+  git(work, "config", "user.email", "t@example.com");
+  git(work, "config", "user.name", "t");
+  write(work, OPENAPI, '{"v":0}\n');
+  write(work, GEN, "gen 0\n");
+  write(work, ROUTES, "routes 0\n");
+  write(work, HAND, "line\n");
+  write(work, `${VERSIONS}/a.py`, migration("rev_a", null));
+  commitAll(work, "seed");
+  git(work, "push", "-q", "origin", "HEAD:dev");
+  git(work, "fetch", "-q", "origin");
+  git(work, "checkout", "-q", "-b", "task");
+  // Advance dev through a second clone.
+  const other = join(root, "other");
+  git(root, "clone", "-q", "-b", "dev", origin, other);
+  git(other, "config", "user.email", "t@example.com");
+  git(other, "config", "user.name", "t");
+  return { other, work };
+}
+
+function pushDev(other) {
+  git(other, "push", "-q", "origin", "HEAD:dev");
+}
+
+const stubRunner =
+  (calls) =>
+  (cmd, args, { cwd }) => {
+    calls.push(`${cmd} ${args[0]}`);
+    if (cmd === "pnpm" && args[0] === "generate:api-client") {
+      writeFileSync(join(cwd, GEN), "gen regenerated\n");
+    }
+    return 0;
+  };
+
+test("isGenerated knows the generated paths", () => {
+  assert.ok(isGenerated(OPENAPI));
+  assert.ok(isGenerated("packages/api-client/src/gen/x/y.ts"));
+  assert.ok(isGenerated(ROUTES));
+  assert.ok(!isGenerated("docs/api/contracts.md"));
+  assert.ok(!isGenerated(HAND));
+});
+
+test("clean merge needs no regeneration", (t) => {
+  const { other, work } = fixture(t);
+  write(other, "dev-only.txt", "x\n");
+  commitAll(other, "dev change");
+  pushDev(other);
+  write(work, "task-only.txt", "y\n");
+  commitAll(work, "task change");
+  const calls = [];
+  const r = mergeDev({ cwd: work, runner: stubRunner(calls) });
+  assert.equal(r.code, 0, r.message);
+  assert.match(r.message, RE_NO_CONFLICTS);
+  assert.deepEqual(calls, []);
+  assert.ok(existsSync(join(work, "dev-only.txt")));
+});
+
+test("generated-only conflict is resolved by regenerating", (t) => {
+  const { other, work } = fixture(t);
+  write(other, OPENAPI, '{"v":"dev"}\n');
+  write(other, GEN, "gen dev\n");
+  write(other, ROUTES, "routes dev\n");
+  commitAll(other, "dev contract");
+  pushDev(other);
+  write(work, OPENAPI, '{"v":"task"}\n');
+  write(work, GEN, "gen task\n");
+  write(work, ROUTES, "routes task\n");
+  commitAll(work, "task contract");
+  const calls = [];
+  const r = mergeDev({ cwd: work, runner: stubRunner(calls) });
+  assert.equal(r.code, 0, r.message);
+  assert.match(r.message, RE_REGENERATED);
+  assert.deepEqual(calls, [
+    "bash ../../../scripts/agents/api-env.sh",
+    "pnpm generate:api-client",
+    "pnpm generate:api-routes",
+    "node scripts/docs/env-reference.mjs",
+  ]);
+  assert.equal(readFileSync(join(work, GEN), "utf8"), "gen regenerated\n");
+  assert.equal(readFileSync(join(work, OPENAPI), "utf8"), '{"v":"dev"}\n');
+  assert.equal(git(work, "status", "--porcelain"), "");
+  assert.equal(
+    git(work, "rev-list", "--parents", "-n1", "HEAD").split(" ").length,
+    3
+  );
+});
+
+test("a hand-written conflict leaves the merge in progress", (t) => {
+  const { other, work } = fixture(t);
+  write(other, OPENAPI, '{"v":"dev"}\n');
+  write(other, HAND, "dev line\n");
+  commitAll(other, "dev");
+  pushDev(other);
+  write(work, OPENAPI, '{"v":"task"}\n');
+  write(work, HAND, "task line\n");
+  commitAll(work, "task");
+  const calls = [];
+  const r = mergeDev({ cwd: work, runner: stubRunner(calls) });
+  assert.equal(r.code, 1);
+  assert.match(r.message, RE_HAND);
+  assert.doesNotMatch(r.message, RE_OPENAPI);
+  assert.deepEqual(calls, []);
+  assert.ok(existsSync(join(work, ".git", "MERGE_HEAD")));
+});
+
+test("a failing generator leaves the merge in progress", (t) => {
+  const { other, work } = fixture(t);
+  write(other, ROUTES, "routes dev\n");
+  commitAll(other, "dev");
+  pushDev(other);
+  write(work, ROUTES, "routes task\n");
+  commitAll(work, "task");
+  const r = mergeDev({ cwd: work, runner: () => 1 });
+  assert.equal(r.code, 1);
+  assert.match(r.message, RE_EXPORT_FAILED);
+  assert.ok(existsSync(join(work, ".git", "MERGE_HEAD")));
+});
+
+test("two Alembic heads are reported, not edited", (t) => {
+  const { other, work } = fixture(t);
+  write(other, `${VERSIONS}/b_dev.py`, migration("rev_dev", "rev_a"));
+  commitAll(other, "dev migration");
+  pushDev(other);
+  write(work, `${VERSIONS}/b_task.py`, migration("rev_task", "rev_a"));
+  commitAll(work, "task migration");
+  const errors = [];
+  const original = console.error;
+  console.error = (m) => errors.push(m);
+  let r;
+  try {
+    r = mergeDev({ cwd: work, runner: () => 0 });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(r.code, 1);
+  assert.match(r.message, RE_TWO_HEADS);
+  assert.match(errors[0], RE_IDS);
+  assert.match(errors[0], RE_REPARENT);
+  assert.equal(findHeads(work).length, 1);
+  assert.match(
+    readFileSync(join(work, VERSIONS, "b_task.py"), "utf8"),
+    RE_PARENT_KEPT
+  );
+});
