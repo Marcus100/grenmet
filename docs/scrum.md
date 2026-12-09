@@ -2,7 +2,7 @@
 
 **Status:** Active  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-03 (staging automation and automatic rollback on; agents never open the staging pull request by hand)  
+**Last updated:** 2026-12-09 (Definition of Ready, backlog classes and intake rule after the first full refinement)  
 **Started:** Monday 30 November 2026
 
 Grenmet runs one-week Scrum sprints. This page records what the owner and the
@@ -114,7 +114,47 @@ bumps the patch number (`v1.18.1`).
   and says why, and `scripts/agents/sprint-share.mjs` reports the sprint share
   of closed issues and merged PRs for the Sunday review.
 - After two or three sprints, the average points done per week (velocity) sets
-  how much planning pulls in.
+  how much planning pulls in. Plan by what CI and review can absorb, not by how
+  fast agents can build: review and CI are the limit.
+
+## The backlog
+
+Open issues are the Product Backlog. Milestones are sprints only. Each open
+issue is in exactly one class, shown by its label (first full refinement:
+9 December 2026, all 401 open issues):
+
+| Class | Label | Meaning | Who picks it |
+| --- | --- | --- | --- |
+| Ready | `ready-for-agent` | Meets the Definition of Ready below | Builders and factory routines |
+| Needs shaping | `needs-shaping` | Wanted, but missing part of the Definition of Ready; a comment lists what | Thursday refinement |
+| Needs the owner | `ready-for-human` | A decision, credential, console action, money or client conversation; a comment names it | The owner |
+| Epic | `tracking` | A parent whose work is in its sub-issues | Nobody builds it directly |
+| Idea | `idea` | A possibility with no near-term commitment; no milestone | Nobody until refinement promotes it |
+
+### Definition of Ready
+
+An issue gets `ready-for-agent` only when an agent could build it without
+guessing:
+
+1. **Why:** who it is for, or the problem it solves.
+2. **Acceptance criteria** someone can check.
+3. **A size:** S, M or L. Bigger is split first.
+4. **Where it lives:** the app or module, its parent epic, and any ADR or doc
+   to read.
+5. **No open owner decision** blocks it.
+
+### Intake
+
+- New ideas from brainstorming, and follow-ups an agent finds, are filed with
+  `idea` or `needs-shaping`, never straight to `ready-for-agent`.
+- A small finding is fixed in the same pull request, or noted in
+  `docs/exec-plans/` for the work it belongs to, instead of becoming a new
+  issue. File an issue when it needs the owner or is bigger than S.
+- Work that spans several pull requests gets an execution plan in
+  `docs/exec-plans/` and an epic with sub-issues, so agents read the plan
+  for context.
+- Thursday refinement promotes `needs-shaping` and `idea` items to ready, and
+  closes what is done (with evidence), duplicated or obsolete.
 
 ## Definition of Done
 
