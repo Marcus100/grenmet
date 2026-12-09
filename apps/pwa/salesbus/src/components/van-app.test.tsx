@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VanApp } from "@/components/van-app";
 import { BUSINESS_STORAGE_KEY, SESSION_STORAGE_KEY } from "@/lib/session";
@@ -487,5 +488,25 @@ describe("Salesbus empty, error and offline states", () => {
     expect(await screen.findByText("East run")).toBeInTheDocument();
     expect(keys).toHaveLength(1);
     expect(keys[0]).toBeTruthy();
+  });
+});
+
+describe("Salesbus start-up", () => {
+  it("refreshes a saved session once when React runs the start-up twice", async () => {
+    signInAlready();
+    const spy = routeFetch({
+      ...SIGNED_IN_ROUTES,
+      [RUNS]: () => json(200, page([])),
+    });
+    // StrictMode runs effects twice in development; two sessions would send the
+    // same token twice, which the server treats as a replay (#3047).
+    render(
+      <StrictMode>
+        <VanApp />
+      </StrictMode>
+    );
+
+    await waitFor(() => expect(countCalls(spy, ROUTES)).toBeGreaterThan(0));
+    expect(countCalls(spy, REFRESH)).toBe(1);
   });
 });
