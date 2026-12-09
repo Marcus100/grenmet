@@ -39,6 +39,11 @@ class Change(str, Enum):
     TWO_STEP_ON = "two_step_on"
     TWO_STEP_OFF = "two_step_off"
     RECOVERY_CODES = "recovery_codes"
+    PASSKEY_ADDED = "passkey_added"
+    PASSKEY_REMOVED = "passkey_removed"
+    # A passkey sign-in was refused because its counter went backwards or its
+    # backup flag changed (a possible copy); the passkey may have been disabled.
+    PASSKEY_REFUSED = "passkey_refused"
 
 
 SUBJECTS = {
@@ -47,6 +52,9 @@ SUBJECTS = {
     Change.TWO_STEP_ON: "Two-step verification was turned on",
     Change.TWO_STEP_OFF: "Two-step verification was turned off",
     Change.RECOVERY_CODES: "Your recovery codes were replaced",
+    Change.PASSKEY_ADDED: "A passkey was added to your account",
+    Change.PASSKEY_REMOVED: "A passkey was removed from your account",
+    Change.PASSKEY_REFUSED: "A passkey sign-in was refused",
 }
 WHAT_HAPPENED = {
     Change.PASSWORD_CHANGED: "The password on your Barrels account was changed.",
@@ -58,6 +66,13 @@ WHAT_HAPPENED = {
     Change.RECOVERY_CODES: (
         "The recovery codes for your Barrels account were replaced. "
         "Your old codes no longer work."
+    ),
+    Change.PASSKEY_ADDED: "A passkey was added to your Barrels account.",
+    Change.PASSKEY_REMOVED: "A passkey was removed from your Barrels account.",
+    Change.PASSKEY_REFUSED: (
+        "A sign-in with one of your passkeys was refused because it looked like a "
+        "copy of the passkey was used. The passkey may have been turned off. You can "
+        "remove it and add a new one on the Security page."
     ),
 }
 IF_YOU_DID = "If you made this change, there is nothing to do."

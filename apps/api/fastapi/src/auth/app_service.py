@@ -506,6 +506,10 @@ async def revoke_access_material(session: AsyncSession, user: User) -> None:
     await session.execute(
         delete(ExternalIdentity).where(ExternalIdentity.user_id == user.id)
     )
+    # Passkeys too (ADR-0082): their rows go, and the sessions above go with them.
+    from src.auth.passkeys.service import delete_for_user
+
+    await delete_for_user(session, user.id)
     from src.organisations.models import ApiKey
 
     await session.execute(

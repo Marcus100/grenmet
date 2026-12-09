@@ -292,6 +292,34 @@ password_recovery_ip_limit = LoginLockout(
 )
 
 
+# Passkeys (ADR-0082 decision 8). Fail open without Redis like the limits above, so the
+# single-use challenge store is the real guard. Options are limited by the route (30 a
+# minute per client address).
+# Failed verifications: ten per ten minutes per client address, ten an hour per account.
+passkey_fail_ip_limit = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=10,
+    lockout_seconds=600,
+    window_seconds=600,
+    prefix="passkeyfailip",
+)
+passkey_fail_account_limit = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=10,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="passkeyfailacct",
+)
+# Make ceremonies started: ten an hour per account.
+passkey_make_limit = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=10,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="passkeymake",
+)
+
+
 def rate_limit_store_warning() -> str | None:
     """Name the fail-open state when Redis is not configured outside local work."""
     if redis_config.REDIS_URL or auth_settings.ENVIRONMENT == "local":

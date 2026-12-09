@@ -21,6 +21,7 @@ DOMAIN = Domain(
         Mount("auth.browser", "src.auth.browser:router"),
         Mount("auth.onboarding", "src.auth.onboarding_router:router"),
         Mount("auth.modern", "src.auth.modern:router"),
+        Mount("auth.passkeys", "src.auth.passkeys.router:router"),
         Mount("auth.app", "src.auth.app_router:router"),
         Mount("auth.account_apps", "src.auth.app_router:account_router"),
         Mount("auth.role_configuration", "src.auth.routers.governance:roles_router"),

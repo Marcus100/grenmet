@@ -23,6 +23,7 @@ LEGACY_MODEL_MODULES: tuple[str, ...] = (
     "src.audit.models",
     "src.auth.models",
     "src.auth.modern_models",
+    "src.auth.passkeys.models",
     "src.baseline.models",
     "src.billing.models",
     "src.bookings.models",
