@@ -178,7 +178,9 @@ function SectionHeading({
   title,
   href,
   linkLabel,
+  onMist = false,
 }: {
+  onMist?: boolean;
   eyebrow: string;
   title: string;
   href?: string;
@@ -187,7 +189,9 @@ function SectionHeading({
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p className="text-gaa-sea text-xs font-semibold tracking-[0.2em] uppercase">
+        <p
+          className={`${onMist ? "text-gaa-navy" : "text-gaa-sea"} text-xs font-semibold tracking-[0.2em] uppercase`}
+        >
           {eyebrow}
         </p>
         <h2 className="font-display text-gaa-navy mt-2 text-3xl font-bold sm:text-4xl">
@@ -197,7 +201,7 @@ function SectionHeading({
       </div>
       {href && linkLabel ? (
         <Link
-          className="text-gaa-sea hover:text-gaa-navy flex items-center gap-1.5 text-sm font-medium"
+          className={`${onMist ? "text-gaa-navy" : "text-gaa-sea hover:text-gaa-navy"} flex items-center gap-1.5 text-sm font-medium`}
           href={href as Route}
         >
           {linkLabel}
@@ -257,6 +261,7 @@ function Experience() {
           eyebrow="At the Airport"
           href="/at-the-airport"
           linkLabel="Everything at the airport"
+          onMist
           title="Arrive early, enjoy it"
         />
         <div className="grid gap-6 md:grid-cols-3">
@@ -326,6 +331,7 @@ function LatestNews() {
           eyebrow="News & Media"
           href="/news"
           linkLabel="All news"
+          onMist
           title="Latest from the GAA"
         />
         <div className="grid gap-6 md:grid-cols-3">
