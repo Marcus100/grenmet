@@ -44,16 +44,17 @@ Claude Code fills these in; in Codex, run the commands.
    updating the PR. Unattended scheduled runs (`docs/agents/routines.md`) do the
    same from their `agent/<n>-<slug>` branch. Then, one command per call, with
    long text written to a file first (no heredocs, no long inline `--body`):
-   1. Write the step 7 recap to a file, with `Author: claude` (or
-      `Author: codex`) alone on a line, and open the PR into `dev`:
-      `gh pr create --base dev --title "<title>" --body-file <file>`. Then run
-      exactly: `gh pr ready <num>`. A repository or account default can open the
-      PR as a draft, and a draft can never be merged; `gh pr create` has no
-      `--ready` flag, so `gh pr ready` is the only way back, and it exits 0 on a
-      PR that is already ready. A cloud sandbox cannot un-draft (`gh pr` is
-      blocked and REST cannot clear the flag), so read
+   1. Write the step 7 recap to a file with a `## Test plan` section, and open
+      the PR into `dev` with `node scripts/agents/pr-open.mjs --title "<title>"
+      --body-file <file>` (`--author codex` for Codex; extra `--label <name>`).
+      It sets the computed `risk:*` label, adds `Author:` and the footer, refuses
+      an empty test plan and runs `gh pr ready`; `--dry-run` previews. After a dev
+      merge, `pr-open.mjs --update <num>` fixes a stale risk label. Never use a
+      bare `gh pr create` (cloud: the `gh api` forms below). A default can open the
+      PR as a draft, and a draft can never be merged; `gh pr ready <num>` clears it
+      (a cloud sandbox cannot, so read
       `gh api repos/barrels-grenada/grenmet/pulls/<num> --jq .draft` there instead and
-      treat `true` as merge-blocked under step 6.
+      treat `true` as merge-blocked under step 6).
    2. Wait for CI: `gh pr checks <num> --watch --fail-fast` until it exits 0 on
       the PR head.
    3. Get the fresh-context review of that head, write it to a file and post it:
