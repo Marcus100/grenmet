@@ -79,9 +79,14 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:
-          # The default branch's journeys, never the commit under test, so a
-          # change on staging cannot read the staging secrets.
-          ref: ${{ github.event.repository.default_branch }}
+          # The journeys of the commit staging deployed, not the default
+          # branch's copy (#3063, ADR-0081): they must test what is served.
+          # Trade-off, accepted in ADR-0081: this commit's own test code can now
+          # read the staging secrets below. Staging holds only commits that
+          # already passed dev review and CI; this job has read-only contents and
+          # no packages permission; the secrets reach only a staging site. The
+          # trigger is limited to the Staging Pipeline on the staging branch.
+          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
       # Pinned actions only (staging-promotion guardrail), and only the root
       # package's tools: Playwright and axe, no app dependencies.
@@ -102,6 +107,10 @@ jobs:
           # Base32 authenticator secret of the test account, which keeps two-step
           # verification on so the code step is tested too (#2899).
           STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
+          # The commit under test: the run aborts untested if the API ready
+          # response reports another release, and fails as "staging changed" if
+          # it changes mid-run (tests/staging/global-setup.mjs, global-teardown.mjs).
+          STAGING_SHA: ${{ github.event.workflow_run.head_sha }}
         run: pnpm e2e:staging
       - name: Keep the report and traces of a failed run
         if: failure()

@@ -40,11 +40,18 @@ const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
  */
 export default defineConfig<StagingOptions>({
   testDir: ".",
+  // With STAGING_SHA set (the Staging Smoke workflow), stop untested when staging
+  // serves another commit, and fail as "staging changed" if a deploy lands
+  // mid-run (#3063, ADR-0081).
+  globalSetup: "./global-setup.mjs",
+  globalTeardown: "./global-teardown.mjs",
   timeout: 60_000,
   expect: { timeout: 15_000 },
   // One retry in CI only, for a cold staging container; a second failure is real.
   retries: process.env.CI ? 1 : 0,
   workers: 2,
+  // The commit under test; read by global-setup.mjs and global-teardown.mjs.
+  metadata: { stagingSha: process.env.STAGING_SHA },
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
     : "list",
