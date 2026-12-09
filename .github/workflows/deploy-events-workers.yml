@@ -11,8 +11,10 @@ name: Deploy Events to Cloudflare Workers
 # on a v* tag, behind the `production` environment's required reviewer. A manual
 # dispatch may only run from `staging` or a v* tag.
 #
-# Needs: secret CLOUDFLARE_API_TOKEN, variable CLOUDFLARE_ACCOUNT_ID, and the
-# optional public values below. The Worker's own secrets (TRUSTED_WEB_SECRET,
+# Needs, in each of the `staging` and `production` GitHub environments (never
+# repository secrets, and not the Pages-preview token): secret
+# CLOUDFLARE_API_TOKEN (Workers and R2 edit) and variable CLOUDFLARE_ACCOUNT_ID,
+# plus the optional public values below. The Worker's own secrets (TRUSTED_WEB_SECRET,
 # EVENTS_SSO_CLIENT_SECRET) are set once with `wrangler secret put`, never here.
 
 on:
@@ -37,27 +39,40 @@ permissions:
   contents: read
 
 jobs:
+  # Same trusted-reference gate as deploy.yml: production needs a v* tag whose
+  # commit is on main and a published release; staging needs the staging branch.
+  validate-ref:
+    name: Validate the reference
+    runs-on: ubuntu-latest
+    if: >-
+      ${{ github.event_name != 'pull_request' && github.event_name != 'pull_request_target'
+      && (github.ref == 'refs/heads/staging' || startsWith(github.ref, 'refs/tags/v')) }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate trusted reference
+        env:
+          DEPLOY_ENV: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/production/validate-ref.sh
+
   deploy:
-    name: Deploy ${{ github.event_name == 'release' && 'production' || 'staging' }}
+    name: Deploy ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+    needs: validate-ref
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: >-
-      ${{ (github.event_name == 'push' && github.ref == 'refs/heads/staging')
-      || (github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v'))
-      || (github.event_name == 'workflow_dispatch'
-      && (github.ref == 'refs/heads/staging' || startsWith(github.ref, 'refs/tags/v'))) }}
     environment:
-      name: ${{ github.event_name == 'release' && 'production' || (startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging') }}
+      name: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       NEXT_TELEMETRY_DISABLED: "1"
-      # Public by design; the same variables the Docker deploy reads.
+      # Public by design; the same values the Docker deploy reads.
       PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN_EVENTS }}
       PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
       PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
 
@@ -70,12 +85,12 @@ jobs:
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "wrangler_env=" >> "$GITHUB_OUTPUT"
-            echo "name=production" >> "$GITHUB_OUTPUT"
           else
             echo "wrangler_env=staging" >> "$GITHUB_OUTPUT"
-            echo "name=staging" >> "$GITHUB_OUTPUT"
           fi
 
+      # No Cloudflare credentials here: install scripts and the Next build
+      # never see the token.
       - name: Build the Worker
         working-directory: apps/web/events
         env:
@@ -85,6 +100,8 @@ jobs:
       - name: Deploy the Worker
         working-directory: apps/web/events
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_ENV: ${{ steps.target.outputs.wrangler_env }}
           RELEASE: sha-${{ github.sha }}
         run: |

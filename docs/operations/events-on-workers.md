@@ -36,7 +36,7 @@ rollback. Background: [ADR-0073](../adr/0073-web-front-ends-on-cloudflare.md).
 
 ## Owner steps before the first deploy
 
-1. Confirm the Actions secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID` exist (done 5 and 9 Dec 2026). The token needs Workers and R2 edit on the account.
+1. Store a Workers-deploy token as `CLOUDFLARE_API_TOKEN` in the GitHub environments `staging` and `production` (separate environment secrets), with the variable `CLOUDFLARE_ACCOUNT_ID` in each. Never a repository secret, and never widen the Pages-preview token (it lives in the `cloudflare-preview` environment). The token needs Workers and R2 edit on the account. The workflow gives it to the deploy step only, after `scripts/production/validate-ref.sh` (the same gate as `deploy.yml`) has passed.
 2. Create the cache buckets once (the token has R2 edit):
    ```bash
    pnpm --dir apps/web/events exec wrangler r2 bucket create events-web-opennext-cache
@@ -88,7 +88,7 @@ Workers have no `workers.dev` address here (`workers_dev` is off), so a deployed
 
 Do staging first, production only after staging passes the acceptance runbook ([events-staging-acceptance.md](events-staging-acceptance.md)).
 
-1. Staging: Cloudflare dashboard, Workers & Pages, `events-web-staging`, Settings, Domains & Routes, add Custom Domain `events.staging.barrels.gd`. Cloudflare replaces the existing DNS record for that name; the Docker service stops receiving traffic at that moment. Carry over the staging gate (Cloudflare Access or the basic-auth equivalent) in the same step.
+1. Staging: first create a Cloudflare Access application for `events.staging.barrels.gd` (the Worker skips Traefik's basic-auth, so without it staging would be open the moment the domain is attached), with the same allowed people as the staging gate. Then Workers & Pages, `events-web-staging`, Settings, Domains & Routes, add Custom Domain `events.staging.barrels.gd`. Cloudflare replaces the existing DNS record for that name; the Docker service stops receiving traffic at that moment.
 2. Check: `curl -sI https://events.staging.barrels.gd/api/health`, the home page, an event page, `/dash` (redirects to sign-in), sign-in with an email code, claim a free ticket, the ICS download, `/runtime-env.js` shows the staging values.
 3. Production: the same on `events-web`, Custom Domain `events.barrels.gd`. Do it at a quiet hour; the change is instant.
 4. Keep the Docker `web-events` service running (and its image deployed) for one release. After a clean release a follow-up PR removes it (ADR-0073, Rollback).
@@ -114,7 +114,7 @@ Do staging first, production only after staging passes the acceptance runbook ([
 
 - `events_session` and the other Events cookies are host-only and set by the server with `Secure`, `HttpOnly`, `SameSite=Lax`; nothing changes on the Worker. `/auth/start` was checked locally: it redirects to the account host and sets the one-time `events_session_sso` cookie.
 - The SSO callback (`/auth/callback`) redeems the code with `EVENTS_SSO_CLIENT_SECRET` through `AUTH_API_URL`, now the public API host. Not exercised end to end locally (needs a real code from the account host).
-- Visitor address: Cloudflare appends the visitor to `X-Forwarded-For`, so `VISITOR_IP_PROXY_HOPS` is `1` (one proxy in front of the Worker). Verify on staging that the API's rate limit buckets differ per visitor.
+- Visitor address: on Workers `visitorAddress` (`src/lib/visitor-headers.ts`) takes `CF-Connecting-IP`, which Cloudflare sets and overwrites; it is never read on Node.js, where a visitor could forge it. Without it the right-most `X-Forwarded-For` entry is used (`VISITOR_IP_PROXY_HOPS=1`). The Worker sends the address to the API as `X-Visitor-IP` with `X-Visitor-Secret` (`TRUSTED_WEB_SECRET`), so the API keys its rate limit on the visitor, not on the Worker's Cloudflare address; without the secret every visitor would share one bucket. Not verified: what the API sees for a Worker-to-API call (needs staging); check that two networks get separate rate-limit buckets before cutover.
 - The origin gate ([cloudflare-proxy.md](cloudflare-proxy.md), step 5): Traefik answers 403 to a Cloudflare-address connection without `X-Barrels-Origin`. A Worker's calls to `api.barrels.gd` reach the droplet from Cloudflare addresses. If staging shows 403 from the API in Worker logs, the zone's Transform Rule is not applied to Worker subrequests; send the header from the Worker (a Worker secret and a header in `src/lib/api.ts`) before production.
 
 ## Caching
