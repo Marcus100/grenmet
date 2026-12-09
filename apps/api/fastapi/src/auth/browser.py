@@ -44,7 +44,7 @@ async def get_cookie_user(
     if not secret:
         raise SignInAgainError()
     stored = await service.get_active_session_by_secret(
-        session=session, session_secret=secret
+        session=session, session_secret=secret, raise_on_lifetime=True
     )
     # App-scoped sessions (ADR-0016) only work on their own app's routes,
     # mirroring get_current_user's refusal of app-claim tokens.
@@ -61,6 +61,7 @@ async def get_cookie_user(
     from src.auth.privileged_mfa import require_privileged_mfa
 
     await require_privileged_mfa(session, user, login_session=stored)
+    await service.record_activity(session=session, db_session=stored)
     return user
 
 

@@ -10,6 +10,9 @@ import {
 import { capDeskDestination } from "@/lib/cap-desk-paths";
 import { getCapDeskCutoverUrl } from "@/lib/env";
 
+/** Request header the proxy sets so server layouts know where to return to. */
+export const RETURN_TO_HEADER = "x-return-to";
+
 const PUBLIC_PATHS = [
   "/signin",
   "/api",
@@ -75,7 +78,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(signInUrl);
   }
 
-  return NextResponse.next();
+  // The layout cannot see the address. When the session turns out to be over
+  // (absolute lifetime or idle timeout, #2915) it sends the person to sign in
+  // and back to this page, using this header.
+  const forwarded = new Headers(request.headers);
+  forwarded.set(RETURN_TO_HEADER, `${path}${search}`);
+  return NextResponse.next({ request: { headers: forwarded } });
 }
 
 /**

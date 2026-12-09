@@ -29,6 +29,7 @@ from src.auth.models import (
 from src.auth.schemas import (
     SessionCreate,
 )
+from src.auth.session_policy import SessionLifetimeError, absolute_end, end_reason
 from src.auth.user_queries import get_user_by_id
 from src.auth.utils import (
     create_access_token,
@@ -80,7 +81,9 @@ def issue_access_token_for_user(
 def is_session_active(db_session: AuthSession, now: Any | None = None) -> bool:
     """Return whether a stored session is active and usable."""
     current_time = now or utc_now()
-    return db_session.revoked_at is None and db_session.expires_at > current_time
+    return (
+        db_session.revoked_at is None and end_reason(db_session, current_time) is None
+    )
 
 
 async def create_session(
@@ -145,6 +148,9 @@ async def create_session(
     session.add(user)
     original_sign_in = signed_in_at or now
     expires_at = now + (expires_delta or get_session_expires_delta())
+    # Absolute lifetime (#2915): never later than the original sign-in plus the app's
+    # lifetime, so a refresh (which passes ``signed_in_at`` through) cannot extend it.
+    expires_at = min(expires_at, absolute_end(app_name, original_sign_in))
     cap = session_cap(app_name)
     if cap is not None:
         expires_at = min(expires_at, original_sign_in + cap)
@@ -185,9 +191,16 @@ async def get_session_by_secret(
 
 
 async def get_active_session_by_secret(
-    *, session: AsyncSession, session_secret: str
+    *,
+    session: AsyncSession,
+    session_secret: str,
+    raise_on_lifetime: bool = False,
 ) -> AuthSession | None:
     """Return an active session or None when the secret is invalid, expired, or revoked.
+
+    With ``raise_on_lifetime`` a session past its absolute lifetime or idle timeout is
+    revoked and refused with ``SessionLifetimeError`` (401 with a ``code``), so the
+    client can say why and send the person to sign in again (#2915).
 
     Every lookup of a session secret (cookies, access tokens, app handoff) comes through
     here, so a rotated secret replayed after the grace window ends its chain first
@@ -202,9 +215,27 @@ async def get_active_session_by_secret(
             session=session, secret=session_secret, db_session=db_session
         )
         return None
+    if raise_on_lifetime and db_session.revoked_at is None:
+        await end_session_past_lifetime(session=session, db_session=db_session)
     if not is_session_active(db_session):
         return None
     return db_session
+
+
+async def end_session_past_lifetime(
+    *, session: AsyncSession, db_session: AuthSession
+) -> None:
+    """Revoke a session whose absolute lifetime or idle timeout is over and refuse it.
+
+    Does nothing while the session is live. Raises ``SessionLifetimeError`` (401,
+    ``code`` ``session_expired`` or ``session_idle``) after the revoke is committed.
+    """
+    reason = end_reason(db_session, utc_now())
+    if reason is None:
+        return
+    if db_session.revoked_at is None:
+        await revoke_session(session=session, db_session=db_session)
+    raise SessionLifetimeError(reason)
 
 
 async def touch_session(
@@ -226,6 +257,24 @@ async def touch_session(
     await session.commit()
     await session.refresh(db_session)
     return db_session
+
+
+#: A cookie session's activity is recorded at most this often, so reads stay cheap.
+ACTIVITY_WRITE_INTERVAL = timedelta(seconds=60)
+
+
+async def record_activity(*, session: AsyncSession, db_session: AuthSession) -> None:
+    """Move the idle clock of a session used through its cookie (#2915).
+
+    Bearer clients move it on every access-token exchange; the cookie routes
+    (``browser.get_cookie_user``) never exchange, so they record it here."""
+    now = utc_now()
+    if now - db_session.last_used_at < ACTIVITY_WRITE_INTERVAL:
+        return
+    db_session.last_used_at = now
+    db_session.updated_at = now
+    session.add(db_session)
+    await session.commit()
 
 
 async def revoke_session(
@@ -344,7 +393,7 @@ async def exchange_session_for_access_token(
 ) -> tuple[AuthSession, User, str, Any] | None:
     """Validate a session, refresh its activity metadata, and mint a short-lived access token."""
     db_session = await get_active_session_by_secret(
-        session=session, session_secret=session_secret
+        session=session, session_secret=session_secret, raise_on_lifetime=True
     )
     if not db_session:
         return None
@@ -420,6 +469,8 @@ async def rotate_session(
     await session.refresh(db_session, with_for_update=True)
     if await end_refused_session(session=session, db_session=db_session, user=user):
         raise AppException("Sign in again", 401)
+    if db_session.revoked_at is None:
+        await end_session_past_lifetime(session=session, db_session=db_session)
     if not is_session_active(db_session):
         raise AppException("Sign in again", 401)
     original_sign_in = db_session.signed_in_at or db_session.created_at

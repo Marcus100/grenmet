@@ -1,0 +1,98 @@
+"""Session lifetimes in one place (#2915, NIST SP 800-63B-4 reauthentication).
+
+Every session has an absolute lifetime, counted from the original sign-in, and an
+idle timeout, counted from its last activity:
+
+- **Privileged** sessions (staff-scope apps, apps whose members are privileged, and
+  CMS): ``SESSION_PRIVILEGED_ABSOLUTE_HOURS`` (12) and
+  ``SESSION_PRIVILEGED_IDLE_MINUTES`` (30).
+- **Ordinary** sessions (account, self-service apps): ``SESSION_EXPIRE_DAYS`` (30)
+  and ``SESSION_IDLE_DAYS`` (14).
+- An app's own ``max_session_hours`` (ADR-0061) replaces the absolute lifetime.
+
+``rotate_session`` carries ``signed_in_at`` through each refresh, so refreshing
+never extends the absolute lifetime. The idle clock is ``last_used_at``, set by
+the server on every access-token exchange and refresh; a client cannot reset it.
+The decision is computed from the stored row, so sessions issued before this
+policy are held to it as well.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Final, Literal
+
+from src.auth.apps import find_app
+from src.auth.config import auth_settings
+from src.exceptions import AuthenticationError
+from src.utils.datetime import utc_now
+
+if TYPE_CHECKING:
+    from src.auth.models import Session as AuthSession
+
+EndReason = Literal["expired", "idle"]
+
+#: Stable ``code`` in the 401 body, next to the sentence in ``detail``.
+SESSION_EXPIRED_CODE: Final = "session_expired"
+SESSION_IDLE_CODE: Final = "session_idle"
+
+_MESSAGES: Final[dict[EndReason, tuple[str, str]]] = {
+    "expired": (SESSION_EXPIRED_CODE, "Your session has expired. Sign in again."),
+    "idle": (
+        SESSION_IDLE_CODE,
+        "You were signed out after a period of inactivity. Sign in again.",
+    ),
+}
+
+
+@dataclass(frozen=True)
+class SessionPolicy:
+    absolute: timedelta
+    idle: timedelta
+
+
+def session_policy(app_name: str | None) -> SessionPolicy:
+    """The lifetimes for a session of this app (None or unknown: an account session)."""
+    app = find_app(app_name)
+    privileged = app is not None and (
+        app.scope == "staff" or app.privileged_members or app.key == "cms"
+    )
+    if privileged:
+        absolute = timedelta(hours=auth_settings.SESSION_PRIVILEGED_ABSOLUTE_HOURS)
+        idle = timedelta(minutes=auth_settings.SESSION_PRIVILEGED_IDLE_MINUTES)
+    else:
+        absolute = timedelta(days=auth_settings.SESSION_EXPIRE_DAYS)
+        idle = timedelta(days=auth_settings.SESSION_IDLE_DAYS)
+    if app is not None and app.max_session_hours is not None:
+        absolute = min(absolute, timedelta(hours=app.max_session_hours))
+    return SessionPolicy(absolute=absolute, idle=idle)
+
+
+def absolute_end(app_name: str | None, signed_in_at: datetime) -> datetime:
+    """When a session that began at ``signed_in_at`` must end, however often refreshed."""
+    return signed_in_at + session_policy(app_name).absolute
+
+
+def end_reason(
+    db_session: AuthSession, now: datetime | None = None
+) -> EndReason | None:
+    """Why a not-revoked session is over by lifetime, or None while it is live."""
+    current = now or utc_now()
+    if db_session.expires_at <= current:
+        return "expired"
+    policy = session_policy(db_session.app_name)
+    started = db_session.signed_in_at or db_session.created_at
+    if current >= started + policy.absolute:
+        return "expired"
+    if current >= db_session.last_used_at + policy.idle:
+        return "idle"
+    return None
+
+
+class SessionLifetimeError(AuthenticationError):
+    """401 for a session past its absolute lifetime or idle timeout."""
+
+    def __init__(self, reason: EndReason) -> None:
+        code, message = _MESSAGES[reason]
+        super().__init__(message, headers={"WWW-Authenticate": "Bearer"})
+        self.extra = {"code": code}
+        self.reason = reason

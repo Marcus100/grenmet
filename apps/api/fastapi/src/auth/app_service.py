@@ -47,7 +47,6 @@ from src.auth.apps import (
     is_registered,
     registered_apps,
     require_method,
-    session_cap,
 )
 from src.auth.config import auth_settings
 from src.auth.devices import remember_device, schedule_new_sign_in_alert
@@ -74,6 +73,7 @@ from src.auth.modern_schemas import (
     GoogleStartPublic,
 )
 from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPublic
+from src.auth.session_policy import SessionLifetimeError, absolute_end
 from src.auth.sessions import revoke_user_app_sessions
 from src.auth.utils import get_password_hash_async
 from src.email import run_send, send_email
@@ -1040,9 +1040,11 @@ async def handoff_redeem(
     original_sign_in = source.signed_in_at or source.created_at
     if app.authenticator_required_of(user) and source.mfa_verified_at is None:
         raise authenticator_required_error(app, verify_again=True)
-    cap = session_cap(app.key)
-    if cap is not None and utc_now() >= original_sign_in + cap:
-        raise AppException("Sign in again", 401)
+    # The app's absolute lifetime counts from the account sign-in (#2915). Past it the
+    # account session is ended too, so the person signs in again rather than looping.
+    if utc_now() >= absolute_end(app.key, original_sign_in):
+        await service.revoke_session(session=session, db_session=source)
+        raise SessionLifetimeError("expired")
     return await _session_response(
         request,
         session,

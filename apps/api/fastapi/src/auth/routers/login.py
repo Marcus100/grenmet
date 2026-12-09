@@ -414,6 +414,10 @@ async def refresh_session(
         raise AuthenticationError(
             ERROR_INVALID_SESSION, headers={"WWW-Authenticate": "Bearer"}
         )
+    # #2915: past its absolute lifetime or idle timeout, the session is revoked and
+    # refused with a stable code the web apps turn into "sign in again".
+    if db_session.revoked_at is None:
+        await service.end_session_past_lifetime(session=session, db_session=db_session)
     if not service.is_session_active(db_session):
         raise AuthenticationError(
             ERROR_INVALID_SESSION, headers={"WWW-Authenticate": "Bearer"}
