@@ -10,18 +10,30 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  addedInterceptors: [] as ((r: { headers: object }) => { headers: object })[],
+  backgroundClient: {
+    interceptors: {
+      request: {
+        use(fn: (r: { headers: object }) => { headers: object }) {
+          mocks.addedInterceptors.push(fn);
+        },
+      },
+    },
+  },
   email: vi.fn(),
   list: vi.fn(),
   publish: vi.fn(),
 }));
 
 vi.mock("@barrelsgd/api-client", () => ({
+  createClient: () => mocks.backgroundClient,
   eregisterEmailRegisterObservation: mocks.email,
   eregisterListObservationSends: mocks.list,
   eregisterPublishRegisterObservation: mocks.publish,
 }));
 
 import {
+  backgroundClient,
   describeSends,
   failedReason,
   useObservationSends,
@@ -153,7 +165,7 @@ const emailButton = () => screen.getByRole("button", { name: EMAIL_BUTTON });
 const confirmButton = () => screen.getByRole("button", { name: "Confirm" });
 
 beforeEach(() => {
-  for (const mock of Object.values(mocks)) {
+  for (const mock of [mocks.email, mocks.list, mocks.publish]) {
     mock.mockReset();
   }
   mocks.list.mockResolvedValue({ data: { sends: [] }, error: undefined });
@@ -270,6 +282,15 @@ describe("send actions", () => {
 });
 
 describe("send history polling", () => {
+  it("gives the background client an interceptor that adds the header", () => {
+    expect(mocks.addedInterceptors).toHaveLength(1);
+    const [add] = mocks.addedInterceptors;
+    expect(add?.({ headers: { a: "b" } }).headers).toEqual({
+      a: "b",
+      "x-background-request": "1",
+    });
+  });
+
   it("marks its own timer polls as background and nothing else", async () => {
     vi.useFakeTimers();
     try {
@@ -283,15 +304,13 @@ describe("send history polling", () => {
       await act(async () => {
         await result.current.track(OBSERVATION);
       });
-      expect(mocks.list.mock.calls[0]?.[0].headers).toBeUndefined();
+      expect(mocks.list.mock.calls[0]?.[0].client).toBeUndefined();
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(10_000);
       });
       expect(mocks.list).toHaveBeenCalledTimes(2);
-      expect(mocks.list.mock.calls[1]?.[0].headers).toEqual({
-        "x-background-request": "1",
-      });
+      expect(mocks.list.mock.calls[1]?.[0].client).toBe(backgroundClient);
     } finally {
       vi.useRealTimers();
     }
