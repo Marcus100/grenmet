@@ -30,6 +30,21 @@ function printixRehearsal(): StagingOptions["printixRehearsal"] {
   return { emailCodeFile, totpFile, secondGateBrowser };
 }
 
+const productionOnly = process.env.SITE_SMOKE === "production";
+const PRODUCTION_SITE = /@production-site/u;
+const QUARANTINE =
+  /(?<=^|\s)@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}(?=\s|$)/u;
+const PRODUCTION_OR_QUARANTINE = new RegExp(
+  [PRODUCTION_SITE.source, QUARANTINE.source].join("|"),
+  "u"
+);
+
+function grepInvert(): RegExp | undefined {
+  const quarantine = process.env.CI ? QUARANTINE : undefined;
+  if (productionOnly) return quarantine;
+  return quarantine ? PRODUCTION_OR_QUARANTINE : PRODUCTION_SITE;
+}
+
 const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
 
 /**
@@ -55,9 +70,10 @@ export default defineConfig<StagingOptions>({
   // trace, it must not hide an intermittent real failure.
   failOnFlakyTests: Boolean(process.env.CI),
   // Only the full tag form skips a test (check-browser-tests.mjs enforces it).
-  grepInvert: process.env.CI
-    ? /(?<=^|\s)@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}(?=\s|$)/u
-    : undefined,
+  // The production Pages sites (@production-site, #3306) are outside the
+  // release gate: SITE_SMOKE=production runs only them, anything else skips them.
+  grep: productionOnly ? PRODUCTION_SITE : undefined,
+  grepInvert: grepInvert(),
   workers: 2,
   // The commit under test; read by global-setup.mjs and global-teardown.mjs.
   metadata: { stagingSha: process.env.STAGING_SHA },
