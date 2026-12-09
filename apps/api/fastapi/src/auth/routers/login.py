@@ -58,6 +58,8 @@ from src.auth.modern_models import AuthChallenge
 from src.auth.modern_schemas import EmailRequest
 from src.auth.schemas import (
     NewPassword,
+    PasswordResetSignIn,
+    PasswordResetSignInResponse,
     SessionAccessTokenResponse,
     SessionLoginRequest,
     SessionLoginResponse,
@@ -701,6 +703,89 @@ async def reset_password(
         audit_action=PASSWORD_RESET,
     )
     return Message(message=SUCCESS_PASSWORD_UPDATED)
+
+
+@router.post(
+    "/password/reset/sign-in",
+    response_model=PasswordResetSignInResponse,
+    summary="Reset the password and sign in",
+    description=(
+        "Same link and password rules as /auth/password/reset, then opens a "
+        "session so the person is signed in. Every other session ends. An account "
+        "with two-step verification must send totp_code: without a right one "
+        "nothing changes and the link stays usable (400, 'Two-factor "
+        "authentication code required or invalid'). An account still waiting to "
+        "set a password gets session null."
+    ),
+    responses={
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "Link expired or used, password refused, or "
+            "authenticator code missing or wrong",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Rate limit exceeded",
+        },
+    },
+)
+@limiter.limit("5/minute")
+async def reset_password_and_sign_in(
+    request: Request, session: SessionDep, body: PasswordResetSignIn
+) -> PasswordResetSignInResponse:
+    """Reset the password with the emailed link and open a session (#3085)."""
+    # A made-up or spent link, or a refused password, changes nothing and keeps the link.
+    peeked = await modern_service.peek(session, body.token, "password-reset")
+    await breached_passwords.refuse_if_breached(body.new_password)
+    user = await session.get(User, peeked.user_id)
+    if not user or not user.is_active or user.email != peeked.data.get("email"):
+        raise AppException(ERROR_INVALID_TOKEN, 400)
+    # The authenticator comes first: whoever holds the mailbox must still pass it
+    # before a session opens, and a wrong code leaves the password and link alone.
+    if user.totp_enabled and not user.password_setup_pending:
+        if await factor_lockout.is_locked(str(user.id)):
+            raise AccountLockedError()
+        if not await verify_factor(session, user, body.totp_code or ""):
+            if body.totp_code:
+                await record_factor_failure(session, user)
+            raise AppException(
+                "Two-factor authentication code required or invalid", 400
+            )
+        await factor_lockout.reset(str(user.id))
+    await modern_service.consume(session, body.token, "password-reset")
+    # Ends every session, the other devices included. The new one is opened after.
+    await service.set_password(
+        session=session, user=user, new_password=body.new_password
+    )
+    if user.password_setup_pending:
+        return PasswordResetSignInResponse(message=SUCCESS_PASSWORD_UPDATED)
+
+    user_agent, ip_address = _request_metadata(request)
+    db_session, session_token = await service.create_session(
+        session=session,
+        user=user,
+        client_type=body.client_type,
+        app_name=None if apps.is_registered(body.app_name) else body.app_name,
+        user_agent=user_agent,
+        ip_address=ip_address,
+        enforce_approval=False,
+        mfa_verified_at=utc_now() if user.totp_enabled else None,
+    )
+    access_token, access_token_expires_at = service.issue_access_token_for_user(
+        user=user,
+        expires_delta=service.get_session_access_token_expires_delta(),
+        db_session=db_session,
+    )
+    return PasswordResetSignInResponse(
+        message=SUCCESS_PASSWORD_UPDATED,
+        session=_session_auth_response(
+            access_token=access_token,
+            access_token_expires_at=access_token_expires_at,
+            session_token=session_token,
+            db_session=db_session,
+            user=user,
+        ),
+    )
 
 
 @router.post(

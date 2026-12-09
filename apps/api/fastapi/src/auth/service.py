@@ -10,7 +10,11 @@ from sqlalchemy.orm import Session as SQLAlchemySession
 
 from src.auth import account_notices, breached_passwords, placeholders, usernames
 from src.auth.account_deletion import AccountDeletion
-from src.auth.account_security import record_factor_failure, verify_factor
+from src.auth.account_security import (
+    has_usable_password,
+    record_factor_failure,
+    verify_factor,
+)
 from src.auth.assignments import (
     audit_assignment,
     create_user_role_assignment,
@@ -421,26 +425,47 @@ async def update_password(
 
 
 async def verify_disable_proof(
-    *, session: AsyncSession, user: User, password: str, code: str
+    *,
+    session: AsyncSession,
+    user: User,
+    password: str | None,
+    code: str,
+    email_code: str | None = None,
 ) -> None:
-    """Check the password and a factor code before two-step verification is turned off.
+    """Check the proof and a factor code before two-step verification is turned off.
 
-    A wrong password counts on the sign-in key for the account email (shared with
-    password sign-in). A wrong authenticator or recovery code counts on the separate
+    An account with a password proves it with the password. An account with none (it
+    signs in with email codes) proves it with a fresh ``email_code`` instead (#3080),
+    checked first and used up only once the factor code is right. A wrong password
+    counts on the sign-in key for the account email (shared with password sign-in). A
+    wrong authenticator or recovery code counts on the separate
     ``lockout.factor_lockout`` key by account id, so a stolen session cannot lock the
     owner's password sign-in by guessing codes (#1533). Both keys are checked before
     any hash or code check, so a locked account cannot tell whether its proof was right.
     """
+    # Lazy: security_proof imports app_service, which imports this module.
+    from src.auth import security_proof
+
     if await sign_in_locked(user.email, SIGNED_IN) or await factor_lockout.is_locked(
         str(user.id)
     ):
         raise AccountLockedError()
-    if not await authenticate(session=session, email=user.email, password=password):
-        await record_sign_in_failure(user.email, SIGNED_IN)
-        raise AppException("Incorrect password", 400)
+    challenge = None
+    if has_usable_password(user):
+        if not password or not await authenticate(
+            session=session, email=user.email, password=password
+        ):
+            await record_sign_in_failure(user.email, SIGNED_IN)
+            raise AppException("Incorrect password", 400)
+    else:
+        challenge = await security_proof.check_code(
+            session=session, user=user, email_code=email_code
+        )
     if not await verify_factor(session, user, code):
         await record_factor_failure(session, user)
         raise AppException("Authenticator or recovery code was not accepted", 400)
+    if challenge is not None:
+        await security_proof.use_up(session=session, challenge=challenge)
     await reset_sign_in(user.email, SIGNED_IN)
     await factor_lockout.reset(str(user.id))
 
