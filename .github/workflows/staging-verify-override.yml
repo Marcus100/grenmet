@@ -1,16 +1,21 @@
 name: Staging Verify Override
 
 # The owner's only manual escape from the release gate (ADR-0081, #3064): marks a
-# staging commit staging-verified although its journeys failed, so production can
+# staging commit journeys-verified although its journeys failed, so production can
 # take it. Use it only for a journey that is wrong, not for a product that is.
 # The smoke job must have passed on that commit (checked by the script), the
-# environment needs the owner's approval as required reviewer, and the reason is
-# written to the run summary. A normal fix rides the next cut (docs/scrum.md).
+# environment needs the owner's approval as required reviewer, and the reason and
+# the person are recorded durably before anything is tagged: an annotated git tag
+# `staging-override/<sha12>-<run id>` and a comment on the open issue labelled
+# `staging-override`. The run summary alone would expire. A normal fix rides the
+# next cut (docs/scrum.md).
 #
-# Setup (owner): Settings, Environments, create `staging-verify-override` with
-# the owner as required reviewer and the default branch as the only deployment
-# branch (docs/operations/environment-protection-setup.md). Until it exists,
-# GitHub creates it without a reviewer on first run, so create it first.
+# Setup (owner), BEFORE merging this workflow: Settings, Environments, create
+# `staging-verify-override` with the owner as required reviewer, "Prevent
+# self-review" on and the default branch as the only deployment branch
+# (docs/operations/environment-protection-setup.md). Otherwise GitHub creates it
+# unprotected on the first run. Agents use the owner's GitHub login, so only a
+# hook can stop an agent dispatching or approving this; see the follow-up issue.
 
 on:
   workflow_dispatch:
@@ -20,7 +25,7 @@ on:
         required: true
         type: string
       reason:
-        description: Why the journeys are wrong or may be ignored (recorded in the run summary)
+        description: Why the journeys are wrong or may be ignored (recorded durably)
         required: true
         type: string
 
@@ -33,7 +38,7 @@ permissions:
 
 jobs:
   override:
-    name: Mark staging-verified (owner override)
+    name: Mark journeys-verified (owner override)
     # Only the default branch's copy of this workflow runs: the environment is
     # what holds the approval.
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
@@ -41,13 +46,47 @@ jobs:
     timeout-minutes: 10
     environment: staging-verify-override
     permissions:
-      contents: read
+      contents: write # the annotated record tag, created through the API
       packages: write
       actions: read
+      issues: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:
           persist-credentials: false
+      - name: Check the commit and the reason
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STAGING_SHA: ${{ inputs.sha }}
+          OVERRIDE_REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          [[ "$STAGING_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full 40 character commit SHA"; exit 1; }
+          node scripts/ci/promote-images.mjs override-check
+      - name: Record who, why and what, durably
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STAGING_SHA: ${{ inputs.sha }}
+          OVERRIDE_REASON: ${{ inputs.reason }}
+          ACTOR: ${{ github.triggering_actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          TREE=$(gh api "repos/$GH_REPO/git/commits/$STAGING_SHA" --jq .tree.sha)
+          NAME="staging-override/${STAGING_SHA:0:12}-$RUN_ID"
+          MESSAGE=$(printf 'Staging verify override\n\nCommit: %s\nTree: %s\nBy: %s\nRun: %s\n\nReason: %s\n' "$STAGING_SHA" "$TREE" "$ACTOR" "$RUN_URL" "$OVERRIDE_REASON")
+          TAG_OBJECT=$(gh api -X POST "repos/$GH_REPO/git/tags" -f tag="$NAME" -f message="$MESSAGE" -f object="$STAGING_SHA" -f type=commit --jq .sha)
+          gh api -X POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$NAME" -f sha="$TAG_OBJECT" > /dev/null
+          gh label create staging-override --color b60205 --description "Staging verify overrides" 2>/dev/null || true
+          existing=$(gh issue list --label staging-override --state open --json number --jq '.[0].number // empty')
+          if [ -z "$existing" ]; then
+            existing=$(gh issue create --title "Staging verify overrides" --label staging-override --body "One comment per use of the release gate override (staging-verify-override.yml). Each also has an annotated tag staging-override/<sha>-<run>." | sed 's|.*/||')
+          fi
+          gh issue comment "$existing" --body "$MESSAGE"
+          echo "Recorded as tag \`$NAME\` and on issue #$existing." >> "$GITHUB_STEP_SUMMARY"
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -62,7 +101,6 @@ jobs:
           OVERRIDE_REASON: ${{ inputs.reason }}
         run: |
           set -euo pipefail
-          [[ "$STAGING_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full 40 character commit SHA"; exit 1; }
           TREE=$(gh api "repos/$GH_REPO/git/commits/$STAGING_SHA" --jq .tree.sha)
           export TREE
           node scripts/ci/promote-images.mjs verified-override

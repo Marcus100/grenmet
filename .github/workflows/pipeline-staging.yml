@@ -128,3 +128,29 @@ jobs:
     permissions:
       contents: read
       packages: read
+
+  # TRANSITION RELEASE ONLY (promote-images.mjs LEGACY_VERIFIED_TAG, #3064).
+  # workflow_run workflows run the default branch's copy, so until the release
+  # carrying the gate is on main, main's staging-smoke has no `verify` job and
+  # nothing would tag that release's tree. This job writes the OLD tag, which
+  # production accepts only while the transition switch is on. The follow-up PR
+  # after that release deletes this job and turns the switch off.
+  mark-verified:
+    name: Record legacy staging-verified images (transition)
+    needs: [promote, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - env:
+          TREE: ${{ needs.promote.outputs.tree }}
+          DEPLOY_IMAGE_DIGESTS: ${{ needs.promote.outputs.digests }}
+        run: node scripts/ci/promote-images.mjs verified-legacy

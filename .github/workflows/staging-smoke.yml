@@ -7,10 +7,10 @@ name: Staging Smoke
 # Docs: docs/operations/staging-promotion-automation.md
 #
 # Release gate (ADR-0081, #3064): the final `verify` job is the only thing that
-# tags the deployed digests `staging-verified-tree-<tree>`, which is all
+# tags the deployed digests `staging-journeys-verified-tree-<tree>`, which is all
 # the production pipeline promotes. It needs the smoke AND the journeys job green on
 # this commit; a red or aborted run leaves the tree unverified (production then
-# fails with "no staging-verified-tree digests") and never blocks the next
+# refuses it) and never blocks the next
 # 09:00/17:00 cut. Re-run on the same commit: `gh run rerun <run> --failed`.
 # The owner's only manual escape is staging-verify-override.yml.
 
@@ -87,6 +87,11 @@ jobs:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # This job runs the staging commit's own test code with the staging secrets,
+    # so it gets read access to the repository and nothing else (the workflow
+    # default also grants comment and issue writes).
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
         with:

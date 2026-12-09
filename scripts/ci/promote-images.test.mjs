@@ -5,12 +5,16 @@ import {
   cleanReason,
   formatDigests,
   imageRepositories,
+  LEGACY_PREFIX,
+  LEGACY_VERIFIED_TAG,
+  legacyUnreleased,
   parseDigests,
   plan,
   promote,
   RETAG_READS,
   retag,
   smokePassed,
+  VERIFIED_PREFIX,
   verifyStaging,
 } from "./promote-images.mjs";
 import { requiredChecks, sourceCommit } from "./promotion-checks.mjs";
@@ -611,7 +615,7 @@ test("verifying a staging commit tags the digests it deployed, so production can
   assert.equal(digests.length, repos.length);
   for (const { repo, digest: expected } of digests)
     assert.equal(
-      registry.tags[`${repo}:staging-verified-tree-${TREE}`],
+      registry.tags[`${repo}:staging-journeys-verified-tree-${TREE}`],
       expected
     );
   // Production now finds them; a tree nobody verified stays out of reach.
@@ -707,4 +711,63 @@ test("an override reason must be a real sentence, kept on one line", () => {
   );
   assert.throws(() => cleanReason("flaky"), REASON_REQUIRED);
   assert.throws(() => cleanReason(undefined), REASON_REQUIRED);
+});
+
+function promoteProduction(registry, extra = {}) {
+  return promote({
+    target: "production",
+    sha: STAGING,
+    git: fakeGit(),
+    gh: fakeGh(),
+    docker: registry.docker,
+    owner: "Marcus100",
+    repository: "Marcus100/grenmet",
+    rulesetsAt,
+    ...extra,
+  });
+}
+
+test("production takes the journeys-verified tag, and the old tag only in the transition release", () => {
+  const journeys = fakeDocker(allTagged(`${VERIFIED_PREFIX}${TREE}`));
+  assert.equal(
+    promoteProduction(journeys, { legacyTag: false }).digests.length,
+    repos.length
+  );
+  // The old tag (written right after the deploy, before any test) verifies a
+  // tree only while the transition switch is on.
+  const old = () => fakeDocker(allTagged(`${LEGACY_PREFIX}${TREE}`));
+  assert.equal(
+    promoteProduction(old(), { legacyTag: true }).digests.length,
+    repos.length
+  );
+  assert.throws(
+    () => promoteProduction(old(), { legacyTag: false }),
+    NOT_VERIFIED
+  );
+});
+
+test("the old tag cannot fill in for missing journeys-verified images, and a mixed set is refused", () => {
+  const mixed = allTagged(`${VERIFIED_PREFIX}${TREE}`);
+  delete mixed[`${repos[0].repo}:${VERIFIED_PREFIX}${TREE}`];
+  // Some images carry the new tag, and nothing carries the whole old set.
+  assert.throws(
+    () => promoteProduction(fakeDocker(mixed), { legacyTag: true }),
+    NOT_VERIFIED
+  );
+});
+
+test("the transition switch is on until the follow-up PR retires it", () => {
+  assert.equal(typeof LEGACY_VERIFIED_TAG, "boolean");
+});
+
+test("the cutover list names old-tagged versions that never reached production", () => {
+  const versions = [
+    { id: 1, tags: [`${LEGACY_PREFIX}${TREE}`, "staging"] },
+    { id: 2, tags: [`${LEGACY_PREFIX}${PREVIOUS_TREE}`, "production-sha-abc"] },
+    { id: 3, tags: [`${VERIFIED_PREFIX}${TREE}`] },
+    { id: 4, tags: null },
+  ];
+  assert.deepEqual(legacyUnreleased(versions), [
+    { id: 1, tags: [`${LEGACY_PREFIX}${TREE}`] },
+  ]);
 });

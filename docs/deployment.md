@@ -38,10 +38,10 @@ Images are built once, when a change lands on `dev`, and promoted by digest
   status checks passed on it (`infra/github/rulesets.json`), retags the exact
   `tree-<tree>` digests as `staging-sha-<commit>` and deploys them. Nothing is
   rebuilt or re-tested. After `staging-smoke.yml` passes both its smoke and its journeys on that commit (the end-to-end testing decision (#3077)), its final job tags the
-  digests `staging-verified-tree-<tree>`; a red or aborted run leaves the tree unverified and production refuses it.
+  digests `staging-journeys-verified-tree-<tree>`; a red or aborted run leaves the tree unverified and production refuses it.
 - Merging to `main` does not build deployment images or deploy production.
 - Publishing a release runs `pipeline-prod.yml`: it promotes only the
-  `staging-verified-tree-<tree>` digests for the release commit's tree, so
+  `staging-journeys-verified-tree-<tree>` digests for the release commit's tree, so
   production runs exactly what staging ran, and fails if staging never deployed
   that tree. `latest` and the release tag move after the production deploy.
 - `core.sh` refuses any image whose digest is not in the promotion's list

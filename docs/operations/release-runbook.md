@@ -169,10 +169,13 @@ skip.
 
 Production receives a commit only if the `Staging Smoke` run for it passed both
 the smoke and the journeys jobs (the end-to-end testing decision (#3077), owner decision 9 Dec 2026). Only the
-final `verify` job of that run adds `staging-verified-tree-<tree>`, so a red or
+final `verify` job of that run adds `staging-journeys-verified-tree-<tree>`, so a red or
 aborted run leaves the tree unverified and `promote production` fails with "no
-staging-verified-tree digests". It never blocks the next 09:00 or 17:00 staging
-cut: the next tree is verified on its own run.
+staging-journeys-verified-tree digests". It never blocks the next 09:00 or 17:00 staging
+cut: the next tree is verified on its own run. Residual risk: the journeys test the
+commit staging serves (checked by the ready `release` field), not a recorded list of
+digests; `verify` tags the digests in the `staging-sha-<commit>` tags that only
+`promote staging` writes and lists them in its summary.
 
 - **Journeys aborted** ("Aborted without testing" or "Staging changed during the
   run"): a deploy landed or staging was not serving that commit. Re-run on the
@@ -188,7 +191,44 @@ cut: the next tree is verified on its own run.
   SHA and a reason of at least 10 characters. The environment
   `staging-verify-override` needs the owner's approval as required reviewer; the
   script refuses a commit whose smoke job did not pass or that staging never
-  promoted, and the reason, the person and the digests go to the run summary.
+  promoted. The reason, the person and the tree are recorded before anything is
+  tagged, in an annotated tag `staging-override/<sha12>-<run>` and as a comment
+  on the open issue labelled `staging-override` (the run summary expires).
+  Before the workflow is merged the owner creates the environment with the
+  owner as required reviewer **and "Prevent self-review"**; otherwise GitHub
+  creates it unprotected on the first run. Agents use the owner's GitHub login,
+  so only a hook can stop an agent dispatching or approving the override.
+
+#### Rollout: the transition release and the owner cutover
+
+`workflow_run` workflows run the default branch's copy, so on the first staged
+tree that contains the gate, main's `staging-smoke.yml` still has no `verify`
+job and nothing writes the new tag. To let that release through:
+
+1. `pipeline-staging.yml` keeps `mark-verified` for one release, writing the old
+   `staging-verified-tree-<tree>` tag, and `promote-images.mjs` accepts the old
+   tag when the new one is absent (`LEGACY_VERIFIED_TAG = true`).
+2. After that release is published, a follow-up PR sets the switch to `false`,
+   deletes `mark-verified` and the old-tag code, and adds the merge-base guard
+   below. From then on only `staging-journeys-verified-tree-<tree>` verifies a
+   tree.
+3. **Owner cutover step** (a release tag cut on a commit from before the gate
+   runs that commit's own old workflows and scripts, which still accept the old
+   tag, so the old tags must go): after the first release that contains the
+   gate, list the old tags on trees that never reached production (read-only):
+
+   ```bash
+   GITHUB_REPOSITORY_OWNER=Marcus100 GITHUB_REPOSITORY=Marcus100/grenmet \
+     node scripts/ci/promote-images.mjs list-legacy-verified
+   ```
+
+   It prints each package version that carries `staging-verified-tree-*` and no
+   `production-sha-*` tag. Deleting those tags (or versions) is the owner's
+   decision and the owner's command; this runbook does not give one.
+4. Also recommended: a `v*` tag ruleset limiting who can create release tags,
+   so a release cannot be cut on a pre-gate commit. The merge-base guard in
+   `pipeline-prod.yml` (the release commit must contain the gate merge) is
+   defence in depth only: a pre-gate commit runs its own old copy.
 
 ## 3. Promote staging → main
 
@@ -418,7 +458,7 @@ that tree: what staging proved is exactly what production runs.
 | --- | --- | --- |
 | Push to `dev` | `dev-images.yml` | `promote-images.mjs plan` picks the images the change touches (`select-images.mjs`) plus any the previous tree lacks. Those are built, smoke-tested and scanned, then tagged `tree-<tree>`. Unchanged images get `tree-<tree>` on the previous digest. |
 | Push to `staging` | `pipeline-staging.yml` | `promote staging` finds the dev commit with the same tree, requires every required status check of the dev ruleset to have passed on it, waits up to 45 minutes for its dev images (dispatching Dev Images when none ran), verifies each image's labels name a passing dev ancestor, retags the digests `staging-sha-<commit>` and `staging`, and deploys. It does not mark them verified. `staging-smoke.yml` runs the smoke and the journeys of the deployed commit, and only its final `verify` job, which needs both green, adds `staging-verified-tree-<tree>`. |
-| Publish a release | `pipeline-prod.yml` | `promote production` takes only `staging-verified-tree-<tree>` digests, tags `production-sha-<commit>` and deploys. `latest` and the release tag move after the production deploy. |
+| Publish a release | `pipeline-prod.yml` | `promote production` takes only `staging-journeys-verified-tree-<tree>` (the old `staging-verified-tree-<tree>` too, during the transition release only) digests, tags `production-sha-<commit>` and deploys. `latest` and the release tag move after the production deploy. |
 | Deploy | `deploy.yml` / `core.sh` | The `image_digests` input becomes `DEPLOY_IMAGE_DIGESTS`; `core.sh` refuses any ghcr.io image not in the list. |
 
 **Server side (PR #1020).** `core.sh` pulls only images missing on the host
@@ -453,7 +493,7 @@ a settings change reaches browsers within a minute.
 | No dev commit with this tree | Something was pushed to `staging` or `main` that did not come from `dev` | Merge the change into `dev` first. Do not push around it. |
 | Required checks not green on the dev commit | CI failed or is still running on `dev` | Fix on `dev`, then promote again. Do not re-run blindly. |
 | Dev images missing for the tree | `dev-images.yml` failed or never ran | The pipeline dispatches **Dev Images** for that commit and waits up to 45 minutes. By hand: dispatch `dev-images.yml` with `sha` set to the dev commit, then re-run the pipeline. |
-| Production: no `staging-verified-tree` digests | Staging never deployed that tree, or its smoke or journeys were red or aborted on that commit (a deploy mid-run aborts them) | Open the `Staging Smoke` run for that commit. After a flaky or aborted run, re-run it on the same commit (`gh run rerun <run-id> --failed`); when green its `verify` job tags the tree and `promote production` works. A real failure rides the next cut: there is no override for a red product. The owner alone may mark a tree whose smoke passed and journeys are wrong with the `Staging Verify Override` workflow (below). |
+| Production: no `staging-journeys-verified-tree` digests | Staging never deployed that tree, or its smoke or journeys were red or aborted on that commit (a deploy mid-run aborts them) | Open the `Staging Smoke` run for that commit. After a flaky or aborted run, re-run it on the same commit (`gh run rerun <run-id> --failed`); when green its `verify` job tags the tree and `promote production` works. A real failure rides the next cut: there is no override for a red product. The owner alone may mark a tree whose smoke passed and journeys are wrong with the `Staging Verify Override` workflow (below). |
 
 ## Rollback / redeploy
 

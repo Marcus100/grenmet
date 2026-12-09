@@ -28,7 +28,7 @@ For each row choose **Deployment branches and tags → Selected branches and tag
 | Environment | Used by | Branch limit | Secrets |
 | --- | --- | --- | --- |
 | `staging-promotion` | `promote-staging.yml` (daily dev to staging PR) | `main` | `PROMOTE_STAGING_TOKEN` (fine-grained token: Pull requests read and write, Actions read, Metadata read; add Contents write if auto-merge needs it, see `staging-promotion-automation.md`) |
-| `staging-verify-override` | `staging-verify-override.yml` (owner escape from the release gate, the end-to-end testing decision (#3077)) | `main` | none. Required reviewer: the owner, so no run starts without approval. |
+| `staging-verify-override` | `staging-verify-override.yml` (owner escape from the release gate, the end-to-end testing decision (#3077)) | `main` | none. Required reviewer: the owner, with "Prevent self-review" on, created BEFORE the workflow merges (otherwise GitHub creates it unprotected on first run). |
 | `staging-monitoring` | `monitoring-daily.yml` (matrix `<env>-monitoring`) | `main` | the monitoring values that job reads |
 | `production-monitoring` | same | `main` | same |
 
