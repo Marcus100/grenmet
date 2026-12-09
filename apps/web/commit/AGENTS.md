@@ -50,3 +50,4 @@ detail, personal data or internal hostnames.
   product; never extract its components into a shared package or a starter.
 - Tests: `pnpm --filter @barrelsgd/web-commit test`. Dev: `pnpm dev:web:commit`
   (host only).
+- CSP violation reports (#2901): `scripts/pages-headers.mjs` runs after `next build` and, when the build has `NEXT_PUBLIC_SENTRY_DSN`, adds `report-uri`, `report-to` and `Reporting-Endpoints` (shared `scripts/ops/csp-report-headers.mjs`) to `out/_headers`. No Sentry SDK runs here; the policy stays Report-Only.
