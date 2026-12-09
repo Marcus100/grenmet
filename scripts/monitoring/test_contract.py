@@ -504,7 +504,7 @@ class ReviewedListTests(unittest.TestCase):
         self.assertEqual(
             sorted(r["path"] for r in roles["admin"]["results"]), sorted(scope)
         )
-        self.assertEqual(len(roles["member"]["results"]), report["planned"])
+        self.assertEqual(len(roles["member"]["results"]), report["planned"] + 1)
 
 
 HOSTILE_PATHS = (
@@ -639,7 +639,8 @@ class SweepTests(unittest.TestCase):
         report = self.run_sweep(api, MEMBER)
         self.assertEqual(sweep_failures(report), [])
         roles = {entry["role"]: entry for entry in report["roles"]}
-        self.assertEqual(len(roles["member"]["results"]), report["planned"])
+        # One more than planned: the account-token refusal check for Events.
+        self.assertEqual(len(roles["member"]["results"]), report["planned"] + 1)
         self.assertFalse(roles["staff"]["configured"])
         summary = render_sweep(report, environment="staging", contract_sha="a" * 40)
         self.assertIn("## Live API contract (staging): passed", summary)
@@ -713,11 +714,14 @@ class SweepTests(unittest.TestCase):
 
     def events_results(self, report, role="member"):
         entry = next(e for e in report["roles"] if e["role"] == role)
-        return {
-            r["path"]: r
-            for r in entry["results"]
-            if r["path"] in CONFIG["sweep"]["appSessions"]["events"]["paths"]
-        }
+        found = {}
+        for r in entry["results"]:
+            if (
+                r["path"] in CONFIG["sweep"]["appSessions"]["events"]["paths"]
+                and not r.get("accountToken")
+            ):
+                found[r["path"]] = r
+        return found
 
     def test_events_routes_are_checked_with_an_events_app_session(self):
         api = FakeApi()
@@ -730,7 +734,12 @@ class SweepTests(unittest.TestCase):
             self.assertEqual(member[path]["status"], expect[0], path)
         # Each path is called with the app token, never the account token.
         for _method, url, headers, _data in api.gets():
-            if urlsplit(url).path in paths and headers.get("Authorization"):
+            refusal = urlsplit(url).path == CONFIG["sweep"]["appSessions"]["events"][
+                "accountTokenRefused"
+            ]
+            if urlsplit(url).path in paths and headers.get("Authorization") and not (
+                refusal and headers["Authorization"] == f"Bearer {TOKEN}"
+            ):
                 self.assertEqual(headers["Authorization"], f"Bearer {APP_TOKEN}")
         # Sign-in is read-only and sends only the email and password.
         login = [c for c in api.calls if c[1].endswith(EVENTS_LOGIN)]
@@ -773,6 +782,55 @@ class SweepTests(unittest.TestCase):
         for _method, url, headers, _data in api.gets():
             if urlsplit(url).path in paths:
                 self.assertFalse(headers.get("Authorization"))
+
+    def test_a_crashing_app_sign_in_still_revokes_the_account_session(self):
+        api = FakeApi()
+        real = contract.sign_in
+
+        def crashing(spec, origin, creds, transport, app=""):
+            if app:
+                raise KeyError(app)
+            return real(spec, origin, creds, transport)
+
+        with patch.object(contract, "sign_in", crashing):
+            with self.assertRaises(KeyError):
+                self.run_sweep(api, MEMBER)
+        logouts = [c for c in api.calls if c[1].endswith(SIGN_OUT_PATH)]
+        self.assertEqual(len(logouts), 1)
+        self.assertEqual(json.loads(logouts[0][3]), {"session_token": SECRET})
+
+    def test_the_account_token_must_still_be_refused_by_events(self):
+        api = FakeApi()
+        report = self.run_sweep(api, MEMBER)
+        path = CONFIG["sweep"]["appSessions"]["events"]["accountTokenRefused"]
+        member = next(e for e in report["roles"] if e["role"] == "member")
+        refused = [r for r in member["results"] if r["path"] == path]
+        self.assertEqual([r["status"] for r in refused], [200, 401])
+        self.assertEqual([r["accountToken"] for r in refused], [False, True])
+        self.assertEqual(sweep_failures(report), [])
+        account_calls = [
+            c
+            for c in api.gets()
+            if urlsplit(c[1]).path == path
+            and c[2].get("Authorization") == f"Bearer {TOKEN}"
+        ]
+        self.assertEqual(len(account_calls), 1)
+
+    def test_events_accepting_an_account_token_fails_the_run(self):
+        class Open(FakeApi):
+            def __call__(self, method, url, headers, data=None):
+                if (
+                    method == "GET"
+                    and headers.get("Authorization") == f"Bearer {TOKEN}"
+                    and urlsplit(url).path.startswith("/api/v1/events/me/tickets")
+                ):
+                    operation = self.spec["paths"][urlsplit(url).path]["get"]
+                    return reply_for(operation, 200, spec=self.spec)
+                return super().__call__(method, url, headers, data)
+
+        failed = sweep_failures(self.run_sweep(Open(), MEMBER))
+        self.assertEqual(len(failed), 1)
+        self.assertIn("expected 401", failed[0][2][0])
 
     def test_an_unreachable_api_stops_after_three_requests(self):
         api = FakeApi(down=True)

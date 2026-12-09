@@ -523,6 +523,11 @@ def app_session_routes(config):
     return routes
 
 
+def refused_path(config, app):
+    """The one route per app that is also called with the account token."""
+    return config["sweep"]["appSessions"].get(app, {}).get("accountTokenRefused")
+
+
 def app_session_roles(config, app):
     return config["sweep"]["appSessions"][app].get("roles", [])
 
@@ -599,7 +604,11 @@ def call(
             sleep(pause)
     result["status"], result["latencyMs"] = reply.status, reply.latency_ms
     result["problems"], result["gaps"] = judge(
-        spec, operation, reply, signed_in=bool(token), expect=check.get("expectStatus")
+        spec,
+        operation,
+        reply,
+        signed_in=bool(token) and not check.get("expectRefusal"),
+        expect=check.get("expectStatus"),
     )
     result["ok"] = not result["problems"]
     return result
@@ -641,18 +650,35 @@ def run_sweep(
             organisation = creds["organisation"]
             held[""] = [session, clock()]
             entry["appSignIn"] = {}
-            for app in sorted({app for app, _ in routes.values()}):
-                if entry["role"] not in app_session_roles(config, app):
-                    continue
-                app_session = sign_in(spec, origin, creds, transport, app=app)
-                entry["appSignIn"][app] = app_session.problems
-                if not app_session.problems:
-                    held[app] = [app_session, clock()]
         try:
+            if session:
+                # Inside the try so a failing app sign-in still revokes every session.
+                for app in sorted({app for app, _ in routes.values()}):
+                    if entry["role"] not in app_session_roles(config, app):
+                        continue
+                    app_session = sign_in(spec, origin, creds, transport, app=app)
+                    entry["appSignIn"][app] = app_session.problems
+                    if not app_session.problems:
+                        held[app] = [app_session, clock()]
             unreachable = 0
+            checks = []
             for check in role_checks(planned, config, entry["role"]):
+                checks.append((check, False))
+                app = routes.get(check["path"], ("", None))[0]
+                if (
+                    session
+                    and app
+                    and entry["role"] in app_session_roles(config, app)
+                    and check["path"] == refused_path(config, app)
+                ):
+                    # ADR-0016: the account token must still be refused by the app.
+                    checks.append((check, True))
+            for check, account_token in checks:
                 app, expect = routes.get(check["path"], ("", None))
-                if session and app:
+                if account_token:
+                    check = dict(check, expectStatus=[401], expectRefusal=True)
+                    app = ""
+                elif session and app:
                     # Only the app's own session can call an app route; without
                     # one (not configured or its sign-in failed) it is not run.
                     if app not in held:
@@ -674,6 +700,7 @@ def run_sweep(
                     pause=pause,
                     sleep=sleep,
                 )
+                result["accountToken"] = account_token
                 entry["results"].append(result)
                 unreachable = unreachable + 1 if result["network"] else 0
                 if unreachable >= MAX_UNREACHABLE:

@@ -324,10 +324,11 @@
       "/api/v1/wxwatch/public/latest",
       "/api/v1/wxwatch/ready"
     ],
-    "_appSessionsComment": "appSessions: GETs that take an app session, not an account token (ADR-0016: Events refuses a token for another app with 401 on purpose). For each listed role the checker also signs in to the app with that role's own account (POST /api/v1/auth/apps/{app}/login, read-only, no extra secret) and calls these paths with that token; other signed-in roles do not call them. paths maps a route to the statuses it must answer: 200 for member routes, 403 for the organiser and moderator routes because the contract member is neither (a 200 there means the member gained privileges). Anonymous is judged as for any route.",
+    "_appSessionsComment": "appSessions: GETs that take an app session, not an account token (ADR-0016: Events refuses a token for another app with 401 on purpose). For each listed role the checker also signs in to the app with that role's own account (POST /api/v1/auth/apps/{app}/login, read-only, no extra secret) and calls these paths with that token; other signed-in roles do not call them. paths maps a route to the statuses it must answer: 200 for member routes, 403 for the organiser and moderator routes because the contract member is neither (a 200 there means the member gained privileges). One route (accountTokenRefused) is also called with the account token and must answer 401: the live signal that Events still refuses account tokens. Anonymous is judged as for any route.",
     "appSessions": {
       "events": {
         "roles": ["member"],
+        "accountTokenRefused": "/api/v1/events/me/tickets",
         "paths": {
           "/api/v1/events/groups": [200],
           "/api/v1/events/listings": [200],
