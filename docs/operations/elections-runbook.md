@@ -33,12 +33,12 @@ today; treat that as a document error until it is settled.
 | Build fails on data | `pnpm build` checks data fingerprints; derived data or CSV exports were edited by hand | Edit `src/data/source/`, run `pnpm data:build` and `pnpm data:check`; never edit `src/data/derived/` |
 | Host answers 302 to `https://barrels.gd/` | Host missing from the Cloudflare "Unbuilt and unknown hosts" allowlist | See [deployment](../deployment.md), "Unbuilt and unknown hosts" |
 | Domain not found or certificate error | The Pages custom domain or DNS record for `elections` is wrong | Check the Pages project domain and the zone record |
-| Share previews point at `localhost:3007` | `NEXT_PUBLIC_SITE_URL` not set in the Pages build variables | Set it to `https://elections.barrels.gd` and rebuild |
-| No errors reach Sentry | No DSN in the Pages build variables | Set `NEXT_PUBLIC_SENTRY_DSN` |
+| Share previews point at `localhost:3007` | `NEXT_PUBLIC_SITE_URL` not set in the Pages build variables | The owner sets it to `https://elections.barrels.gd` and rebuilds, with the owner's go |
+| No errors reach Sentry | No DSN in the Pages build variables | The owner sets `NEXT_PUBLIC_SENTRY_DSN`, with the owner's go |
 
 ## Roll back
 
 Roll back in the Cloudflare Pages project: open the Elections project, Deployments, and
 promote the previous good production deployment. No Docker release, migration or database
 is involved ([deployment guide](../web/elections-deployment.md), "Domain and verification").
-Record the deployed commit and result afterwards.
+Tell the owner before and after: production deploys need the owner's go. Record the deployed commit and result afterwards.

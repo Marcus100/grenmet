@@ -33,7 +33,7 @@ local port 3004. Service `web-signal`.
 | Sign-up says "Too many attempts" | FastAPI rate limit (429) | Wait a minute |
 | Sign-up says "Verification failed" | Turnstile token missing or invalid (400) | Reload and retry; check the Turnstile keys |
 | Confirmation link goes to "invalid" | The link redirects to `/subscribe/status?result=invalid` | Request a new link |
-| Account button does nothing | `SIGNAL_SSO_CLIENT_SECRET` empty (sign-in is off by design) or different from the API's | Set the same value on both |
+| Account button does nothing | `SIGNAL_SSO_CLIENT_SECRET` empty (sign-in is off by design) or different from the API's | The owner sets the same value on both, with the owner's go |
 | Build or tests fail on missing content module | Content Collections must build first | `content-collections build` (the `build` and `test` scripts do it) |
 | Search returns nothing | Search is browser-local; it needs JavaScript | Expected without scripts |
 

@@ -32,10 +32,10 @@ The catalogue health path for external probes is `/` (`packages/ui/src/lib/servi
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Contact form answers "Contact messages are not available right now." | The `mbia` public site is missing, inactive, or does not accept contact in the API | Fix the site record in the organisation admin |
+| Contact form answers "Contact messages are not available right now." | The `mbia` public site is missing, inactive, or does not accept contact in the API | Production data write: the owner fixes the site record in the organisation admin, with the owner's go |
 | Contact form "Verification failed" | Turnstile token missing or failed, or the site's Turnstile mode is enforcing | Check `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the site policy |
-| Rate limit hits every visitor | `TRUSTED_WEB_SECRET` unset or differs from the API's, so the visitor address is not forwarded | Set the same secret; check `VISITOR_IP_PROXY_HOPS` (1, or 2 behind Cloudflare) |
-| Messages not emailed | The site's `contact_recipient` is unset (set in the organisation admin, not an env var) | Set it |
+| Rate limit hits every visitor | `TRUSTED_WEB_SECRET` unset or differs from the API's, so the visitor address is not forwarded | The owner sets the same secret, with the owner's go; check `VISITOR_IP_PROXY_HOPS` (1, or 2 behind Cloudflare) |
+| Messages not emailed | The site's `contact_recipient` is unset (set in the organisation admin, not an env var) | Production data write: the owner sets it in the organisation admin, with the owner's go |
 | Flight board always says sample | `FLIGHTS_OPENSKY_ENABLED` is off (default) or the API says unavailable; live data is previous-day only and TGPY only | Expected; research-use licence limits apply |
 | A CSP report names `eval` on `/contact` | Zod's probe | Already handled by `src/lib/zod-csp.ts`; check it is still loaded |
 

@@ -32,7 +32,7 @@ only when `MODELS_GUIDANCE_ENABLED=true` on the worker.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `/auth/callback` answers 503, nobody can sign in | `GMSDASH_SSO_CLIENT_SECRET` empty or not equal to the API's | Set the same value on both ([env](../env.md)); empty keeps sign-in off by design |
+| `/auth/callback` answers 503, nobody can sign in | `GMSDASH_SSO_CLIENT_SECRET` empty or not equal to the API's | The owner sets the same value on both, with the owner's go ([env](../env.md)); empty keeps sign-in off by design |
 | "Sign-in did not finish" on the page | A failed hand-off (`?sign_in=expired`); the page stays put to avoid a redirect loop | Try again from `/signin`; check the secret and `GMSDASH_APP_URL` |
 | Signed in but no data, "no access" notice | The organisation has no approved `gmsdash` entitlement | Owner or admin requests it on `/access`; GMS staff approve (`gmsdash.access.review`) |
 | Meteogram is empty or old | The worker fetch is off or failing | Check `MODELS_GUIDANCE_ENABLED` and the worker logs |

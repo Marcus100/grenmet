@@ -33,7 +33,7 @@ the Barrels sign-in on auth.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | "Barrels staff only" after sign-in | The account is not a superuser or lacks an admitted console role | Grant through the owner's superuser process ([superuser invitations](superuser-invitations.md)) |
-| `/auth/callback` answers 503 | `BARRELS_ADMIN_SSO_CLIENT_SECRET` empty or different from the API's (empty also leaves the app out of single sign-on) | Set the same value on both ([env](../env.md)) |
+| `/auth/callback` answers 503 | `BARRELS_ADMIN_SSO_CLIENT_SECRET` empty or different from the API's (empty also leaves the app out of single sign-on) | The owner sets the same value on both, with the owner's go ([env](../env.md)) |
 | Page returns with `?notice=step-up-required` | A write needs fresh step-up | Complete the step-up prompt and repeat |
 | Approve or reject answers `mfa` | The superuser has no second step | Enrol one on the account page |
 | Cannot reach the host at all | Cloudflare Access policy, not the app | Check the Access application in Cloudflare |

@@ -33,7 +33,7 @@ Table: [ports](../ports.md#served-by-the-digitalocean-stack-traefik).
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `/auth/callback` answers 503 | `ACCOUNT_SSO_CLIENT_SECRET` empty or not equal to the API's | Set the same value for both and redeploy |
+| `/auth/callback` answers 503 | `ACCOUNT_SSO_CLIENT_SECRET` empty or not equal to the API's | The owner sets the same value for both, then redeploys with the owner's go |
 | Sign-in loop | Missing or wrong `AUTH_APP_URL`, or the account host not allowed on auth | See the [auth runbook](auth-runbook.md) |
 | A save or upload answers 403 | The proxy refuses writes whose `Origin` is not this host; or a privileged-MFA gate (`mfa_enrolment_required`) applies | Use the real host; enrol a second step |
 | Photo upload fails | Body over the 6 MB proxy cap | Use a smaller image |

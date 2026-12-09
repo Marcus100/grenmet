@@ -35,8 +35,8 @@ liveness and readiness rules: [infrastructure](../infrastructure.md#health-check
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| An app bounces between itself and auth, or its `/auth/callback` answers 503 | The app's `*_SSO_CLIENT_SECRET` is missing or differs between the API and the web app | Set the same value (at least 32 characters) for both; [troubleshooting](../troubleshooting.md#infinite-redirect-loop-on-sign-in) |
-| Sign-in loops after the code step | `AUTH_APP_URL` wrong, or `AUTH_ALLOWED_RETURN_HOSTS` on auth lacks the app's host | Correct the variable and redeploy ([env](../env.md)) |
+| An app bounces between itself and auth, or its `/auth/callback` answers 503 | The app's `*_SSO_CLIENT_SECRET` is missing or differs between the API and the web app | The owner sets the same value (at least 32 characters) for both; [troubleshooting](../troubleshooting.md#infinite-redirect-loop-on-sign-in) |
+| Sign-in loops after the code step | `AUTH_APP_URL` wrong, or `AUTH_ALLOWED_RETURN_HOSTS` on auth lacks the app's host | The owner corrects the variable and redeploys with the owner's go ([env](../env.md)) |
 | Return link goes to the account home instead of the app | `returnTo` failed the safe-return check (`src/lib/return-to.ts`) | The target host must be allowed; check the host list |
 | Emails look unstyled or are not sent | The email render endpoint fails or `EMAIL_RENDER_SECRET` differs from the API's | Check auth logs and the shared secret |
 | 401 from the session exchange | Session expired or revoked | Clear the cookie and sign in again |
@@ -50,6 +50,6 @@ It never undoes database migrations (see the same section). Tell the owner befor
 production deploys need the owner's go. For an incident, start with the
 [incident runbook](incident-runbook.md).
 
-Do not roll back the API image to a release from before authenticator enforcement without
+Do not roll back the API image to a release from before encrypted TOTP support without
 reading the warning in the incident runbook (Rollback). Signing out here signs the person
 out of every Barrels app.
