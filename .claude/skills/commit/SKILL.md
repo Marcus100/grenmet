@@ -104,9 +104,9 @@ Claude Code fills these in; in Codex, run the commands.
       to `blocked` or `manual` with that reason. Never end with an open PR
       nobody was told about. For an agent-rules PR send a separate alert that
       lists the files changed. Use `PushNotification` when the session has it.
-      There is no fallback until the owner creates the `factory-landed` issue
-      (`docs/agents/factory.md` → Follow-ups): without the tool, say in your
-      report that no alert was sent.
+      The fallback is the `factory-landed` issue, #2663
+      (`docs/agents/factory.md` → Follow-ups): without the tool, post the same
+      text as a comment on it (`docs/agents/workflow.md` → Phone alert).
 
    In a cloud session `gh pr` is blocked: use the `gh api` forms in
    `docs/agents/tool-usage.md` → GitHub from a cloud session (create the PR,

@@ -32,5 +32,10 @@ export type AccountSecurityPublic = {
   totp_enabled: boolean;
   password_changed_at?: string | null;
   has_password: boolean;
+  /**
+   * @default false
+   * @type boolean | undefined
+   */
+  password_proof_fresh?: boolean;
   sessions: SecuritySessionPublic[];
 };

@@ -91,17 +91,17 @@ in `public/icons/` are placeholders until Printix supplies artwork.
   `vite.config.ts`; tested), so the committed file stays production-only. A local API on
   `http://localhost` only works with `pnpm dev:pwa:printix` (or `vite preview`), which send no
   `_headers` CSP.
-- **Staging copy** (`https://scan.staging.barrels.gd`, planned; no project, DNS record or
-  deploy exists yet). The origin is already in `BACKEND_CORS_ORIGINS`
+- **Staging copy** (`https://scan.staging.barrels.gd`; it answered 200 on 8 Dec 2026, so
+  the DNS record exists; the steps below are kept for a rebuild). The origin is already in `BACKEND_CORS_ORIGINS`
   (`infra/docker/staging.env`) and the API's `PRINTIX_APP_URL` is `https://scan.${BASE_DOMAIN}`
-  (`docker-compose.deploy.yml`). Steps, run only after the owner approves the DNS record:
+  (`docker-compose.deploy.yml`). Steps for a rebuild:
   1. Create Pages project `printix-scanner-staging` through the Cloudflare API (production
      branch `main`).
   2. `VITE_API_URL=https://api.staging.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`,
      then check `out/_headers` names `https://api.staging.barrels.gd` and not `api.barrels.gd`.
   3. From `apps/pwa/printix`: `wrangler pages deploy out --project-name printix-scanner-staging
      --branch main`. Add custom domain `scan.staging.barrels.gd` to the project.
-  4. The one DNS record the owner must approve: CNAME `scan.staging` to
+  4. The DNS record (already in place): CNAME `scan.staging` to
      `printix-scanner-staging.pages.dev`, proxied.
   Never upload a staging build to `printix-scanner` (production).
 

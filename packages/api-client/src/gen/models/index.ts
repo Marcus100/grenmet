@@ -28,6 +28,7 @@ export type { ActivationLink } from "./ActivationLink.js";
 export type { ActivityEntry } from "./ActivityEntry.js";
 export type { ActivityEntryPropertiesActorCapacityEnum } from "./ActivityEntryPropertiesActorCapacityEnum.js";
 export { activityEntryPropertiesActorCapacityEnum } from "./ActivityEntryPropertiesActorCapacityEnum.js";
+export type { AddPassword } from "./AddPassword.js";
 export type { AddressPublic } from "./AddressPublic.js";
 export type { AddressUpdate } from "./AddressUpdate.js";
 export type { AdjustmentCreate } from "./AdjustmentCreate.js";
@@ -190,6 +191,17 @@ export type {
   AuthAccountEmailCodeVerifyStatus422,
   AuthAccountEmailCodeVerifyStatus429,
 } from "./AuthAccountEmailCodeVerify.js";
+export type {
+  AuthAddPasswordMeBody,
+  AuthAddPasswordMeOptions,
+  AuthAddPasswordMeResponse,
+  AuthAddPasswordMeResponses,
+  AuthAddPasswordMeStatus200,
+  AuthAddPasswordMeStatus400,
+  AuthAddPasswordMeStatus403,
+  AuthAddPasswordMeStatus422,
+  AuthAddPasswordMeStatus429,
+} from "./AuthAddPasswordMe.js";
 export type {
   AuthAdminActivateAccountBody,
   AuthAdminActivateAccountOptions,
@@ -1132,6 +1144,15 @@ export type {
   AuthRevokeSuperuserInvitationStatus409,
   AuthRevokeSuperuserInvitationStatus422,
 } from "./AuthRevokeSuperuserInvitation.js";
+export type {
+  AuthSendAddPasswordCodeOptions,
+  AuthSendAddPasswordCodeResponse,
+  AuthSendAddPasswordCodeResponses,
+  AuthSendAddPasswordCodeStatus200,
+  AuthSendAddPasswordCodeStatus400,
+  AuthSendAddPasswordCodeStatus422,
+  AuthSendAddPasswordCodeStatus429,
+} from "./AuthSendAddPasswordCode.js";
 export type {
   AuthSendEmailChangeCodeOptions,
   AuthSendEmailChangeCodeResponse,

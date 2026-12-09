@@ -156,8 +156,15 @@ export function InstallHint({
     if (!fromFirstLoad && afterVisits !== undefined) {
       recordInstallVisit(appId, Date.now());
     }
-    const refresh = () =>
-      setDue(installHintDue(appId, Date.now(), visitsNeeded));
+    const refresh = () => {
+      const next = installHintDue(appId, Date.now(), visitsNeeded);
+      // A "Not now" in another tab hides the hint under a focused button:
+      // hand the focus back first, so it does not drop to the page's top.
+      if (!next) {
+        handFocusBack(box.current);
+      }
+      setDue(next);
+    };
     refresh();
     setPhone({
       ios: isIos(navigator.userAgent, navigator.maxTouchPoints),

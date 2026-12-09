@@ -216,6 +216,29 @@ describe("what is stored", () => {
   });
 });
 
+describe("a browser that reads storage but refuses writes", () => {
+  it("is never due, even with a moment already kept", () => {
+    localStorage.setItem(
+      installStateKey(APP),
+      JSON.stringify({
+        dismissals: 0,
+        lastVisitAt: null,
+        snoozedUntil: null,
+        valued: true,
+        visits: 0,
+      })
+    );
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException(
+        "The quota has been exceeded.",
+        "QuotaExceededError"
+      );
+    });
+
+    expect(installHintDue(APP, START)).toBe(false);
+  });
+});
+
 describe("a browser that refuses storage", () => {
   it("never throws and is never due", () => {
     const refuse = () => {

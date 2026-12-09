@@ -429,11 +429,10 @@ it only holds for an agent that does not write a line it did not earn. The
 enforcement lane stays unconditionally owner-merge.
 
 **Phone alert.** Use the session's push-notification tool when it has one
-(Claude Code: `PushNotification`). There is no fallback yet: the
-`factory-landed` issue (and label) the alert was meant to fall back to does not
-exist until the owner creates it ([factory.md](factory.md) → Follow-ups), so a
-session without the tool says in its report that no alert was sent. Once the
-issue exists, post the same text as a comment on it: write the text to a file
+(Claude Code: `PushNotification`). The fallback is the
+`factory-landed` issue, #2663
+([factory.md](factory.md) → Follow-ups). A session without the tool posts the
+same text as a comment on it: write the text to a file
 and run
 `gh api repos/Marcus100/grenmet/issues/<n>/comments -F body=@<file>`.
 
