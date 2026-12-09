@@ -1,12 +1,14 @@
 import { type BrowserContext, expect, test } from "@playwright/test";
-import { storageStatePath } from "../../../../tests/kit";
+import { processEnv, storageStatePath } from "../../../../tests/kit";
 import { APPROVER_INDEX, REQUESTER_INDEX } from "./hr-accounts";
+import { isJourneyStack } from "./journey-stack";
 
 // The requester and the approver are two seeded accounts (hr-accounts.ts) signed
 // in by hr.setup.ts. The leave request itself is made through the pages: the
 // employee submits, the approver approves, the employee sees the outcome. The
 // approved request also emails HR; that part waits for the mail catcher (#3150).
 
+const API_URL = processEnv.E2E_API_URL ?? "http://127.0.0.1:8000/api/v1";
 const TODAY_BUTTON = /^Today,/u;
 const LEAVE_REQUEST_ROW = /Leave request.*Rhea Requester/u;
 const APPROVED_ROW = /Approved/u;
@@ -23,6 +25,10 @@ async function approvedCount(context: BrowserContext): Promise<number> {
 test("an employee's leave request is approved and the employee sees it", {
   tag: "@journey-hr-request-approval",
 }, async ({ browser }) => {
+  test.skip(
+    !(await isJourneyStack(API_URL)),
+    "Runs only against the browser-journeys API (scripts/verification/e2e-api.sh)."
+  );
   const requester = await browser.newContext({
     storageState: storageStatePath(REQUESTER_INDEX),
   });

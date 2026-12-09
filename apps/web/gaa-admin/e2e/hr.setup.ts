@@ -9,6 +9,7 @@ import {
 } from "../../../../tests/kit";
 import { isLoopbackApi } from "../../../../tests/kit/accounts";
 import { ACCOUNTS, ORIGIN, REQUESTER_INDEX } from "./hr-accounts";
+import { isJourneyStack } from "./journey-stack";
 
 // Signs the two accounts of the HR request journey in through the API and saves
 // their sessions as storage state (tests/kit, #3072). The accounts are created by
@@ -25,6 +26,9 @@ setup("the HR journey accounts are signed in through the API", async () => {
   if (!isLoopbackApi(API_URL)) {
     throw new Error("The HR journey accounts exist only in a local database.");
   }
+  // Not the journey stack (a developer's own API): sign nobody in, so the journey
+  // skips instead of approving and emailing there.
+  setup.skip(!(await isJourneyStack(API_URL)), "Not the browser-journeys API.");
   for (const [index, account] of ACCOUNTS.entries()) {
     const session = await signInViaApi(API_URL, account);
     await writeStorageState(
