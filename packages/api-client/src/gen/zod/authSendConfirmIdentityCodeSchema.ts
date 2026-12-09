@@ -13,6 +13,12 @@ export const authSendConfirmIdentityCodeStatus200Schema = messageSchema;
 export const authSendConfirmIdentityCodeStatus400Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
+export const authSendConfirmIdentityCodeStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
+export const authSendConfirmIdentityCodeStatus403Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const authSendConfirmIdentityCodeStatus422Schema =
   validationErrorResponseSchema.describe(
     "Validation error envelope returned for malformed requests."
@@ -26,6 +32,8 @@ export const authSendConfirmIdentityCodeResponseSchema =
 
 export const authSendConfirmIdentityCodeErrorSchema = z.union([
   authSendConfirmIdentityCodeStatus400Schema,
+  authSendConfirmIdentityCodeStatus401Schema,
+  authSendConfirmIdentityCodeStatus403Schema,
   authSendConfirmIdentityCodeStatus422Schema,
   authSendConfirmIdentityCodeStatus429Schema,
 ]);

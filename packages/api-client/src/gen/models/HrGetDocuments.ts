@@ -42,6 +42,12 @@ export type HrGetDocumentsStatus200 = EmployeeDocumentListPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetDocumentsStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetDocumentsStatus403 = ApiError;
 
 /**
@@ -59,6 +65,7 @@ export type HrGetDocumentsOptions = {
 
 export type HrGetDocumentsResponses = {
   "200": HrGetDocumentsStatus200;
+  "401": HrGetDocumentsStatus401;
   "403": HrGetDocumentsStatus403;
   "422": HrGetDocumentsStatus422;
 };

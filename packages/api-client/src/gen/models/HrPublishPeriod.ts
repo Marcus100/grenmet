@@ -30,6 +30,12 @@ export type HrPublishPeriodStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrPublishPeriodStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrPublishPeriodStatus403 = ApiError;
 
 /**
@@ -68,6 +74,7 @@ export type HrPublishPeriodOptions = {
 export type HrPublishPeriodResponses = {
   "200": HrPublishPeriodStatus200;
   "400": HrPublishPeriodStatus400;
+  "401": HrPublishPeriodStatus401;
   "403": HrPublishPeriodStatus403;
   "404": HrPublishPeriodStatus404;
   "409": HrPublishPeriodStatus409;

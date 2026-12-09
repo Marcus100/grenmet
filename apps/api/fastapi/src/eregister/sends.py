@@ -670,8 +670,8 @@ async def _record_refused(
 
     ``detail.policy`` marks a refusal by design (the hour belongs to the automatic
     source, another station, a replaced observation): the failed-send duty alert
-    skips those. The daily send monitoring counts them, because its database
-    role cannot read ``detail``. A missing configuration is not marked, so duty
+    skips those, and so does the daily send monitoring, through the
+    ``refused_by_policy`` column (its database role cannot read ``detail``). A missing configuration is not marked, so duty
     still hears about it (#2789).
     """
     session.add(
@@ -684,6 +684,7 @@ async def _record_refused(
             attempts=0,
             last_error=reason[:1000],
             detail={"refused": True, "policy": by_policy},
+            refused_by_policy=by_policy,
             created_by=actor_id,
         )
     )

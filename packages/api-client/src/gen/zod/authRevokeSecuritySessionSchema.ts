@@ -12,6 +12,14 @@ export const authRevokeSecuritySessionPathSessionIdSchema = z.uuid();
 
 export const authRevokeSecuritySessionStatus200Schema = messageSchema;
 
+export const authRevokeSecuritySessionStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
+export const authRevokeSecuritySessionStatus403Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authRevokeSecuritySessionStatus404Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -25,6 +33,8 @@ export const authRevokeSecuritySessionResponseSchema =
   authRevokeSecuritySessionStatus200Schema;
 
 export const authRevokeSecuritySessionErrorSchema = z.union([
+  authRevokeSecuritySessionStatus401Schema,
+  authRevokeSecuritySessionStatus403Schema,
   authRevokeSecuritySessionStatus404Schema,
   authRevokeSecuritySessionStatus422Schema,
 ]);

@@ -15,6 +15,7 @@ import type {
   HrUpdateCalendarEventOptions,
   HrUpdateCalendarEventStatus200,
   HrUpdateCalendarEventStatus400,
+  HrUpdateCalendarEventStatus401,
   HrUpdateCalendarEventStatus403,
   HrUpdateCalendarEventStatus404,
   HrUpdateCalendarEventStatus422,
@@ -33,6 +34,7 @@ export function hrUpdateCalendarEventMutationOptions<TContext = unknown>(
     HrUpdateCalendarEventStatus200,
     ResponseErrorConfig<
       | HrUpdateCalendarEventStatus400
+      | HrUpdateCalendarEventStatus401
       | HrUpdateCalendarEventStatus403
       | HrUpdateCalendarEventStatus404
       | HrUpdateCalendarEventStatus422
@@ -63,6 +65,7 @@ export function useHrUpdateCalendarEvent<TContext>(
       HrUpdateCalendarEventStatus200,
       ResponseErrorConfig<
         | HrUpdateCalendarEventStatus400
+        | HrUpdateCalendarEventStatus401
         | HrUpdateCalendarEventStatus403
         | HrUpdateCalendarEventStatus404
         | HrUpdateCalendarEventStatus422
@@ -86,6 +89,7 @@ export function useHrUpdateCalendarEvent<TContext>(
     HrUpdateCalendarEventStatus200,
     ResponseErrorConfig<
       | HrUpdateCalendarEventStatus400
+      | HrUpdateCalendarEventStatus401
       | HrUpdateCalendarEventStatus403
       | HrUpdateCalendarEventStatus404
       | HrUpdateCalendarEventStatus422
@@ -98,6 +102,7 @@ export function useHrUpdateCalendarEvent<TContext>(
     HrUpdateCalendarEventStatus200,
     ResponseErrorConfig<
       | HrUpdateCalendarEventStatus400
+      | HrUpdateCalendarEventStatus401
       | HrUpdateCalendarEventStatus403
       | HrUpdateCalendarEventStatus404
       | HrUpdateCalendarEventStatus422
@@ -115,6 +120,7 @@ export function useHrUpdateCalendarEvent<TContext>(
     HrUpdateCalendarEventStatus200,
     ResponseErrorConfig<
       | HrUpdateCalendarEventStatus400
+      | HrUpdateCalendarEventStatus401
       | HrUpdateCalendarEventStatus403
       | HrUpdateCalendarEventStatus404
       | HrUpdateCalendarEventStatus422

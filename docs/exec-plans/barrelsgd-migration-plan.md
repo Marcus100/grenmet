@@ -67,8 +67,8 @@ image list, DNS map, and Sentry project list never have to be re-cut later.
 
 | Application | Package | Port | Production host | Image |
 | --- | --- | ---: | --- | --- |
-| Barrels Shop | `@barrelsgd/web-shop` | 3008 | `shop.barrels.gd` | `ghcr.io/marcus100/barrelsgd-web-shop` |
-| Weather-data proxy (HonoAPI) | `@barrelsgd/api-hono` | 4000 | `proxy.barrels.gd` | `ghcr.io/marcus100/barrelsgd-api-hono` |
+| Barrels Shop | `@barrelsgd/web-shop` | 3008 | `shop.barrels.gd` | `ghcr.io/barrels-grenada/barrelsgd-web-shop` |
+| Weather-data proxy (HonoAPI) | `@barrelsgd/api-hono` | 4000 | `proxy.barrels.gd` | `ghcr.io/barrels-grenada/barrelsgd-api-hono` |
 
 Port 3008 follows 3007 (GAA) in the `3000–3099` Next.js tier defined by
 [docs/ports.md](../ports.md); 4000 is HonoAPI's existing allocation in the Node

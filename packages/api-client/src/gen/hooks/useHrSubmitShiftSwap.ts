@@ -15,6 +15,7 @@ import type {
   HrSubmitShiftSwapOptions,
   HrSubmitShiftSwapStatus200,
   HrSubmitShiftSwapStatus400,
+  HrSubmitShiftSwapStatus401,
   HrSubmitShiftSwapStatus403,
   HrSubmitShiftSwapStatus404,
   HrSubmitShiftSwapStatus422,
@@ -33,6 +34,7 @@ export function hrSubmitShiftSwapMutationOptions<TContext = unknown>(
     HrSubmitShiftSwapStatus200,
     ResponseErrorConfig<
       | HrSubmitShiftSwapStatus400
+      | HrSubmitShiftSwapStatus401
       | HrSubmitShiftSwapStatus403
       | HrSubmitShiftSwapStatus404
       | HrSubmitShiftSwapStatus422
@@ -63,6 +65,7 @@ export function useHrSubmitShiftSwap<TContext>(
       HrSubmitShiftSwapStatus200,
       ResponseErrorConfig<
         | HrSubmitShiftSwapStatus400
+        | HrSubmitShiftSwapStatus401
         | HrSubmitShiftSwapStatus403
         | HrSubmitShiftSwapStatus404
         | HrSubmitShiftSwapStatus422
@@ -86,6 +89,7 @@ export function useHrSubmitShiftSwap<TContext>(
     HrSubmitShiftSwapStatus200,
     ResponseErrorConfig<
       | HrSubmitShiftSwapStatus400
+      | HrSubmitShiftSwapStatus401
       | HrSubmitShiftSwapStatus403
       | HrSubmitShiftSwapStatus404
       | HrSubmitShiftSwapStatus422
@@ -98,6 +102,7 @@ export function useHrSubmitShiftSwap<TContext>(
     HrSubmitShiftSwapStatus200,
     ResponseErrorConfig<
       | HrSubmitShiftSwapStatus400
+      | HrSubmitShiftSwapStatus401
       | HrSubmitShiftSwapStatus403
       | HrSubmitShiftSwapStatus404
       | HrSubmitShiftSwapStatus422
@@ -115,6 +120,7 @@ export function useHrSubmitShiftSwap<TContext>(
     HrSubmitShiftSwapStatus200,
     ResponseErrorConfig<
       | HrSubmitShiftSwapStatus400
+      | HrSubmitShiftSwapStatus401
       | HrSubmitShiftSwapStatus403
       | HrSubmitShiftSwapStatus404
       | HrSubmitShiftSwapStatus422

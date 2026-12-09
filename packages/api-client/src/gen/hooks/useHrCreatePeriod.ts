@@ -15,6 +15,7 @@ import type {
   HrCreatePeriodOptions,
   HrCreatePeriodStatus201,
   HrCreatePeriodStatus400,
+  HrCreatePeriodStatus401,
   HrCreatePeriodStatus403,
   HrCreatePeriodStatus422,
 } from "../models/HrCreatePeriod.js";
@@ -32,6 +33,7 @@ export function hrCreatePeriodMutationOptions<TContext = unknown>(
     HrCreatePeriodStatus201,
     ResponseErrorConfig<
       | HrCreatePeriodStatus400
+      | HrCreatePeriodStatus401
       | HrCreatePeriodStatus403
       | HrCreatePeriodStatus422
     >,
@@ -56,6 +58,7 @@ export function useHrCreatePeriod<TContext>(
       HrCreatePeriodStatus201,
       ResponseErrorConfig<
         | HrCreatePeriodStatus400
+        | HrCreatePeriodStatus401
         | HrCreatePeriodStatus403
         | HrCreatePeriodStatus422
       >,
@@ -78,6 +81,7 @@ export function useHrCreatePeriod<TContext>(
     HrCreatePeriodStatus201,
     ResponseErrorConfig<
       | HrCreatePeriodStatus400
+      | HrCreatePeriodStatus401
       | HrCreatePeriodStatus403
       | HrCreatePeriodStatus422
     >,
@@ -89,6 +93,7 @@ export function useHrCreatePeriod<TContext>(
     HrCreatePeriodStatus201,
     ResponseErrorConfig<
       | HrCreatePeriodStatus400
+      | HrCreatePeriodStatus401
       | HrCreatePeriodStatus403
       | HrCreatePeriodStatus422
     >,
@@ -105,6 +110,7 @@ export function useHrCreatePeriod<TContext>(
     HrCreatePeriodStatus201,
     ResponseErrorConfig<
       | HrCreatePeriodStatus400
+      | HrCreatePeriodStatus401
       | HrCreatePeriodStatus403
       | HrCreatePeriodStatus422
     >,

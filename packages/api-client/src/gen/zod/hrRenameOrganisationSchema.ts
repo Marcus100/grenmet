@@ -13,6 +13,10 @@ export const hrRenameOrganisationPathOrganisationIdSchema = z.string();
 
 export const hrRenameOrganisationStatus200Schema = organisationPublicSchema;
 
+export const hrRenameOrganisationStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrRenameOrganisationStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -30,6 +34,7 @@ export const hrRenameOrganisationResponseSchema =
   hrRenameOrganisationStatus200Schema;
 
 export const hrRenameOrganisationErrorSchema = z.union([
+  hrRenameOrganisationStatus401Schema,
   hrRenameOrganisationStatus403Schema,
   hrRenameOrganisationStatus404Schema,
   hrRenameOrganisationStatus422Schema,

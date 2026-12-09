@@ -20,6 +20,12 @@ export type CommerceOrgGetSettingsStatus200 = VatSettingsPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type CommerceOrgGetSettingsStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type CommerceOrgGetSettingsStatus401 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type CommerceOrgGetSettingsOptions = {
 
 export type CommerceOrgGetSettingsResponses = {
   "200": CommerceOrgGetSettingsStatus200;
+  "400": CommerceOrgGetSettingsStatus400;
   "401": CommerceOrgGetSettingsStatus401;
   "403": CommerceOrgGetSettingsStatus403;
   "404": CommerceOrgGetSettingsStatus404;

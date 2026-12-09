@@ -7,7 +7,7 @@ allowed-tools: Bash(gh pr *), Bash(gh run *), Bash(gh api *), Bash(git branch *)
 ## CI Triage
 
 **Step 1 — List failures**
-Run `gh pr checks` on the current PR and list every failing check by name. For a push-triggered run with no PR, use `gh run list --branch <branch> --limit 5` instead. In a cloud session `gh pr` is blocked: list the check runs of the head with `gh api repos/Marcus100/grenmet/commits/<sha>/check-runs` (`docs/agents/tool-usage.md` → GitHub from a cloud session).
+Run `gh pr checks` on the current PR and list every failing check by name. For a push-triggered run with no PR, use `gh run list --branch <branch> --limit 5` instead. In a cloud session `gh pr` is blocked: list the check runs of the head with `gh api repos/barrels-grenada/grenmet/commits/<sha>/check-runs` (`docs/agents/tool-usage.md` → GitHub from a cloud session).
 
 **Step 2 — Hypotheses first**
 For each failing check, enumerate your top 3 hypotheses with the single fastest command to falsify each (usually starting with `gh run view <id> --log-failed`). Show this list to the user, then start testing; wait for an answer only when a hypothesis needs a decision only they can make.

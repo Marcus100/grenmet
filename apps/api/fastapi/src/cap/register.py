@@ -51,11 +51,12 @@ DOMAIN = Domain(
         PermissionDef("cap.alert.create", "Create CAP alerts"),
         PermissionDef("cap.alert.edit", "Edit CAP alerts"),
         PermissionDef("cap.alert.submit", "Submit CAP alerts for approval"),
-        PermissionDef("cap.alert.approve", "Approve CAP alerts"),
-        PermissionDef("cap.alert.publish", "Publish CAP alerts"),
+        PermissionDef("cap.alert.approve", "Approve CAP alerts", risk="elevated"),
+        PermissionDef("cap.alert.publish", "Publish CAP alerts", risk="elevated"),
         PermissionDef(
             "cap.alert.publish_emergency",
             "Emergency-publish CAP alerts without approval (duty supervisor; audited)",
+            risk="elevated",
         ),
         PermissionDef("cap.alert.read", "Read CAP alerts"),
         # CAP — administration
@@ -64,6 +65,7 @@ DOMAIN = Domain(
         PermissionDef(
             "cap.library.manage",
             "Edit the hazard library and impact-based matrix (impacts, responses, thresholds); approval needs a different reviewer holding cap.library.manage and cap.alert.approve",
+            risk="elevated",
         ),
         PermissionDef("cap.feed.manage", "Manage external CAP feed sources"),
     ),

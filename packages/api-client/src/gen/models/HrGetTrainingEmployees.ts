@@ -39,6 +39,12 @@ export type HrGetTrainingEmployeesStatus200 = TrainingEmployeeList;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrGetTrainingEmployeesStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrGetTrainingEmployeesStatus403 = ApiError;
 
 /**
@@ -56,6 +62,7 @@ export type HrGetTrainingEmployeesOptions = {
 
 export type HrGetTrainingEmployeesResponses = {
   "200": HrGetTrainingEmployeesStatus200;
+  "401": HrGetTrainingEmployeesStatus401;
   "403": HrGetTrainingEmployeesStatus403;
   "422": HrGetTrainingEmployeesStatus422;
 };

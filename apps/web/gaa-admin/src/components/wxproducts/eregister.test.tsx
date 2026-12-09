@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@barrelsgd/api-client", () => ({
+  // eregister-send builds its background poll client at import time.
+  createClient: () => ({ interceptors: { request: { use: vi.fn() } } }),
   eregisterListRegisterObservations: mocks.list,
   eregisterCreateRegisterObservation: mocks.create,
   eregisterValidateSynopObservation: mocks.validate,

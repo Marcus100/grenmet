@@ -1,0 +1,86 @@
+"""Two-step sign-in follows each key's declared risk (ADR-0080, slice S1)."""
+
+from __future__ import annotations
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.auth import permissions
+from src.auth.permissions import DECLARED_PERMISSIONS, TWO_STEP_PERMISSION_KEYS
+from src.auth.privileged_mfa import PRIVILEGED_PERMISSION_KEYS
+from src.organisations import grants, role_bundles
+from src.organisations.models import Membership, MembershipRole
+from tests.factories import make_user
+from tests.organisations.support import make_org
+
+# The list privileged_mfa.py named by hand before S1. Raising another key's risk is
+# a behaviour change (it makes its holders use two-step sign-in): it belongs to
+# slice S6, with its own review, and updates this list on purpose.
+SIX_KEYS = {
+    "user.manage",
+    "cap.alert.approve",
+    "cap.alert.publish",
+    "cap.alert.publish_emergency",
+    "cap.library.manage",
+    "app.barrels-admin.access",
+}
+
+
+def test_the_two_step_list_derived_from_risk_is_the_six_keys_it_replaced() -> None:
+    assert set(TWO_STEP_PERMISSION_KEYS) == SIX_KEYS
+    assert len(TWO_STEP_PERMISSION_KEYS) == len(SIX_KEYS)
+    assert set(PRIVILEGED_PERMISSION_KEYS) == SIX_KEYS
+
+
+def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
+    risky = {p.key: p.risk for p in DECLARED_PERMISSIONS if p.risk != "standard"}
+    assert risky == {
+        "user.manage": "privileged",
+        "app.barrels-admin.access": "privileged",
+        "cap.alert.approve": "elevated",
+        "cap.alert.publish": "elevated",
+        "cap.alert.publish_emergency": "elevated",
+        "cap.library.manage": "elevated",
+    }
+
+
+def test_no_key_is_grant_only_or_audited_yet() -> None:
+    """Both fields are declared for S5 and S7; setting one now would claim a
+    behaviour nothing implements."""
+    assert not [p.key for p in DECLARED_PERMISSIONS if p.grant_only]
+    assert not [p.key for p in DECLARED_PERMISSIONS if p.audit_reads]
+
+
+def test_a_risky_key_is_never_organisation_bound() -> None:
+    """``is_privileged`` reads global roles; an organisation key would never be seen."""
+    organisation_bound = permissions.ORGANISATION_BOUND_KEYS
+    assert not set(TWO_STEP_PERMISSION_KEYS) & organisation_bound
+
+
+async def test_the_resolver_ignores_a_key_outside_the_active_catalogue(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = await make_user(db_async)
+    org = await make_org(
+        db_async, "A", members=((owner, MembershipRole.OWNER),), apps=("events",)
+    )
+    membership = (
+        await db_async.execute(
+            select(Membership).where(
+                Membership.organisation_id == org.id, Membership.user_id == owner.id
+            )
+        )
+    ).scalar_one()
+    held = await grants.effective_keys(db_async, membership=membership)
+    assert "events.door.scan" in held
+
+    without = grants.ALL_PERMISSION_KEYS - {"events.door.scan"}
+    monkeypatch.setattr(grants, "ALL_PERMISSION_KEYS", without)
+    narrowed = await grants.effective_keys(db_async, membership=membership)
+    assert narrowed == held - {"events.door.scan"}
+
+
+def test_the_entitlement_comes_from_the_manifest() -> None:
+    assert role_bundles.product_of_key("events.door.scan") == "events"
+    assert role_bundles.product_of_key("unknown.key.here") == "unknown"

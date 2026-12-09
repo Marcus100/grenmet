@@ -15,6 +15,7 @@ import type {
   HrUploadDocumentOptions,
   HrUploadDocumentStatus201,
   HrUploadDocumentStatus400,
+  HrUploadDocumentStatus401,
   HrUploadDocumentStatus403,
   HrUploadDocumentStatus422,
   HrUploadDocumentStatus503,
@@ -33,6 +34,7 @@ export function hrUploadDocumentMutationOptions<TContext = unknown>(
     HrUploadDocumentStatus201,
     ResponseErrorConfig<
       | HrUploadDocumentStatus400
+      | HrUploadDocumentStatus401
       | HrUploadDocumentStatus403
       | HrUploadDocumentStatus422
       | HrUploadDocumentStatus503
@@ -58,6 +60,7 @@ export function useHrUploadDocument<TContext>(
       HrUploadDocumentStatus201,
       ResponseErrorConfig<
         | HrUploadDocumentStatus400
+        | HrUploadDocumentStatus401
         | HrUploadDocumentStatus403
         | HrUploadDocumentStatus422
         | HrUploadDocumentStatus503
@@ -81,6 +84,7 @@ export function useHrUploadDocument<TContext>(
     HrUploadDocumentStatus201,
     ResponseErrorConfig<
       | HrUploadDocumentStatus400
+      | HrUploadDocumentStatus401
       | HrUploadDocumentStatus403
       | HrUploadDocumentStatus422
       | HrUploadDocumentStatus503
@@ -93,6 +97,7 @@ export function useHrUploadDocument<TContext>(
     HrUploadDocumentStatus201,
     ResponseErrorConfig<
       | HrUploadDocumentStatus400
+      | HrUploadDocumentStatus401
       | HrUploadDocumentStatus403
       | HrUploadDocumentStatus422
       | HrUploadDocumentStatus503
@@ -110,6 +115,7 @@ export function useHrUploadDocument<TContext>(
     HrUploadDocumentStatus201,
     ResponseErrorConfig<
       | HrUploadDocumentStatus400
+      | HrUploadDocumentStatus401
       | HrUploadDocumentStatus403
       | HrUploadDocumentStatus422
       | HrUploadDocumentStatus503

@@ -20,6 +20,12 @@ export type JanitorialGetCatalogueStatus200 = JanitorialCatalogue;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type JanitorialGetCatalogueStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type JanitorialGetCatalogueStatus403 = ApiError;
 
 /**
@@ -49,6 +55,7 @@ export type JanitorialGetCatalogueOptions = {
 
 export type JanitorialGetCatalogueResponses = {
   "200": JanitorialGetCatalogueStatus200;
+  "401": JanitorialGetCatalogueStatus401;
   "403": JanitorialGetCatalogueStatus403;
   "404": JanitorialGetCatalogueStatus404;
   "422": JanitorialGetCatalogueStatus422;

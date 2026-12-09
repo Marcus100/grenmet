@@ -15,6 +15,7 @@ import { paymentsGetConnectStatus } from "../clients/paymentsGetConnectStatus.js
 import type {
   PaymentsGetConnectStatusOptions,
   PaymentsGetConnectStatusStatus200,
+  PaymentsGetConnectStatusStatus400,
   PaymentsGetConnectStatusStatus401,
   PaymentsGetConnectStatusStatus403,
   PaymentsGetConnectStatusStatus422,
@@ -39,6 +40,7 @@ export function paymentsGetConnectStatusQueryOptions(
   return queryOptions<
     PaymentsGetConnectStatusStatus200,
     ResponseErrorConfig<
+      | PaymentsGetConnectStatusStatus400
       | PaymentsGetConnectStatusStatus401
       | PaymentsGetConnectStatusStatus403
       | PaymentsGetConnectStatusStatus422
@@ -82,6 +84,7 @@ export function usePaymentsGetConnectStatus<
       QueryObserverOptions<
         PaymentsGetConnectStatusStatus200,
         ResponseErrorConfig<
+          | PaymentsGetConnectStatusStatus400
           | PaymentsGetConnectStatusStatus401
           | PaymentsGetConnectStatusStatus403
           | PaymentsGetConnectStatusStatus422
@@ -116,6 +119,7 @@ export function usePaymentsGetConnectStatus<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | PaymentsGetConnectStatusStatus400
       | PaymentsGetConnectStatusStatus401
       | PaymentsGetConnectStatusStatus403
       | PaymentsGetConnectStatusStatus422

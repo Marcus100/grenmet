@@ -14,6 +14,7 @@ import { storageCompleteUpload } from "../clients/storageCompleteUpload.js";
 import type {
   StorageCompleteUploadOptions,
   StorageCompleteUploadStatus200,
+  StorageCompleteUploadStatus400,
   StorageCompleteUploadStatus401,
   StorageCompleteUploadStatus403,
   StorageCompleteUploadStatus404,
@@ -35,6 +36,7 @@ export function storageCompleteUploadMutationOptions<TContext = unknown>(
   return mutationOptions<
     StorageCompleteUploadStatus200,
     ResponseErrorConfig<
+      | StorageCompleteUploadStatus400
       | StorageCompleteUploadStatus401
       | StorageCompleteUploadStatus403
       | StorageCompleteUploadStatus404
@@ -68,6 +70,7 @@ export function useStorageCompleteUpload<TContext>(
     mutation?: UseMutationOptions<
       StorageCompleteUploadStatus200,
       ResponseErrorConfig<
+        | StorageCompleteUploadStatus400
         | StorageCompleteUploadStatus401
         | StorageCompleteUploadStatus403
         | StorageCompleteUploadStatus404
@@ -94,6 +97,7 @@ export function useStorageCompleteUpload<TContext>(
   ) as UseMutationOptions<
     StorageCompleteUploadStatus200,
     ResponseErrorConfig<
+      | StorageCompleteUploadStatus400
       | StorageCompleteUploadStatus401
       | StorageCompleteUploadStatus403
       | StorageCompleteUploadStatus404
@@ -109,6 +113,7 @@ export function useStorageCompleteUpload<TContext>(
   return useMutation<
     StorageCompleteUploadStatus200,
     ResponseErrorConfig<
+      | StorageCompleteUploadStatus400
       | StorageCompleteUploadStatus401
       | StorageCompleteUploadStatus403
       | StorageCompleteUploadStatus404
@@ -129,6 +134,7 @@ export function useStorageCompleteUpload<TContext>(
   ) as UseMutationResult<
     StorageCompleteUploadStatus200,
     ResponseErrorConfig<
+      | StorageCompleteUploadStatus400
       | StorageCompleteUploadStatus401
       | StorageCompleteUploadStatus403
       | StorageCompleteUploadStatus404

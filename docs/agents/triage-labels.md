@@ -21,8 +21,8 @@ When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the 
 ## External pull requests
 
 `/triage` covers external pull requests as well as issues. A pull request is
-external when its author has no write access to `Marcus100/grenmet`:
-`gh api repos/Marcus100/grenmet/collaborators/<login>/permission --jq .permission`
+external when its author has no write access to `barrels-grenada/grenmet`:
+`gh api repos/barrels-grenada/grenmet/collaborators/<login>/permission --jq .permission`
 returns anything below `write` (`none`, `read` or `triage`). Bot pull requests (Dependabot) are not triage work.
 
 ## Agent workflow labels
@@ -35,6 +35,7 @@ returns anything below `write` (`none`, `read` or `triage`). Bot pull requests (
 | `friction`                               | Something an agent worked around; filed by the `file-friction` skill     |
 | `agent-claimed`                          | An agent is working on it now; others skip it (see `routines.md`)        |
 | `risk:low`, `risk:standard`, `risk:high` | PR risk tier from `scripts/guardrails/risk-tier.mjs`, set by the Labeler workflow on every PR push (never by hand); high needs a clean `security-reviewer` pass (cross-family review is advisory); an enforcement-file PR goes to the owner to merge |
+| `flaky` | A browser or API test that passed only after a retry; one issue per test, from `scripts/testing/flaky-report.mjs` (ADR-0081 step 7) |
 | `breaking-change`                        | PR intentionally breaks the API contract; lets `api-breaking-changes` pass |
 
 ## Who may apply `ready-for-agent`

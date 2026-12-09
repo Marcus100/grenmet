@@ -15,6 +15,7 @@ import { paymentsGetBalance } from "../clients/paymentsGetBalance.js";
 import type {
   PaymentsGetBalanceOptions,
   PaymentsGetBalanceStatus200,
+  PaymentsGetBalanceStatus400,
   PaymentsGetBalanceStatus401,
   PaymentsGetBalanceStatus403,
   PaymentsGetBalanceStatus422,
@@ -35,6 +36,7 @@ export function paymentsGetBalanceQueryOptions(
   return queryOptions<
     PaymentsGetBalanceStatus200,
     ResponseErrorConfig<
+      | PaymentsGetBalanceStatus400
       | PaymentsGetBalanceStatus401
       | PaymentsGetBalanceStatus403
       | PaymentsGetBalanceStatus422
@@ -76,6 +78,7 @@ export function usePaymentsGetBalance<
       QueryObserverOptions<
         PaymentsGetBalanceStatus200,
         ResponseErrorConfig<
+          | PaymentsGetBalanceStatus400
           | PaymentsGetBalanceStatus401
           | PaymentsGetBalanceStatus403
           | PaymentsGetBalanceStatus422
@@ -107,6 +110,7 @@ export function usePaymentsGetBalance<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | PaymentsGetBalanceStatus400
       | PaymentsGetBalanceStatus401
       | PaymentsGetBalanceStatus403
       | PaymentsGetBalanceStatus422

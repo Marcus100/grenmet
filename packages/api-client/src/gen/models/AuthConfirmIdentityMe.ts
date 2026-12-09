@@ -22,6 +22,18 @@ export type AuthConfirmIdentityMeStatus200 = IdentityConfirmed;
 export type AuthConfirmIdentityMeStatus400 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthConfirmIdentityMeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthConfirmIdentityMeStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -46,6 +58,8 @@ export type AuthConfirmIdentityMeOptions = {
 export type AuthConfirmIdentityMeResponses = {
   "200": AuthConfirmIdentityMeStatus200;
   "400": AuthConfirmIdentityMeStatus400;
+  "401": AuthConfirmIdentityMeStatus401;
+  "403": AuthConfirmIdentityMeStatus403;
   "422": AuthConfirmIdentityMeStatus422;
   "429": AuthConfirmIdentityMeStatus429;
 };

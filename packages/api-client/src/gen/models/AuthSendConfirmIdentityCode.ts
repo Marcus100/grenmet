@@ -16,6 +16,18 @@ export type AuthSendConfirmIdentityCodeStatus200 = Message;
 export type AuthSendConfirmIdentityCodeStatus400 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthSendConfirmIdentityCodeStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type AuthSendConfirmIdentityCodeStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -37,6 +49,8 @@ export type AuthSendConfirmIdentityCodeOptions = {
 export type AuthSendConfirmIdentityCodeResponses = {
   "200": AuthSendConfirmIdentityCodeStatus200;
   "400": AuthSendConfirmIdentityCodeStatus400;
+  "401": AuthSendConfirmIdentityCodeStatus401;
+  "403": AuthSendConfirmIdentityCodeStatus403;
   "422": AuthSendConfirmIdentityCodeStatus422;
   "429": AuthSendConfirmIdentityCodeStatus429;
 };

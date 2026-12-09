@@ -15,6 +15,7 @@ import { authGetUserById } from "../clients/authGetUserById.js";
 import type {
   AuthGetUserByIdOptions,
   AuthGetUserByIdStatus200,
+  AuthGetUserByIdStatus401,
   AuthGetUserByIdStatus403,
   AuthGetUserByIdStatus422,
 } from "../models/AuthGetUserById.js";
@@ -35,7 +36,11 @@ export function authGetUserByIdQueryOptions(
   const queryKey = authGetUserByIdQueryKey({ path });
   return queryOptions<
     AuthGetUserByIdStatus200,
-    ResponseErrorConfig<AuthGetUserByIdStatus403 | AuthGetUserByIdStatus422>,
+    ResponseErrorConfig<
+      | AuthGetUserByIdStatus401
+      | AuthGetUserByIdStatus403
+      | AuthGetUserByIdStatus422
+    >,
     AuthGetUserByIdStatus200,
     typeof queryKey
   >({
@@ -73,7 +78,9 @@ export function useAuthGetUserById<
       QueryObserverOptions<
         AuthGetUserByIdStatus200,
         ResponseErrorConfig<
-          AuthGetUserByIdStatus403 | AuthGetUserByIdStatus422
+          | AuthGetUserByIdStatus401
+          | AuthGetUserByIdStatus403
+          | AuthGetUserByIdStatus422
         >,
         TData,
         TQueryData,
@@ -100,7 +107,11 @@ export function useAuthGetUserById<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<AuthGetUserByIdStatus403 | AuthGetUserByIdStatus422>
+    ResponseErrorConfig<
+      | AuthGetUserByIdStatus401
+      | AuthGetUserByIdStatus403
+      | AuthGetUserByIdStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

@@ -16,6 +16,7 @@ import type {
   HrGetDepartmentTimesheetsOptions,
   HrGetDepartmentTimesheetsStatus200,
   HrGetDepartmentTimesheetsStatus400,
+  HrGetDepartmentTimesheetsStatus401,
   HrGetDepartmentTimesheetsStatus403,
   HrGetDepartmentTimesheetsStatus422,
 } from "../models/HrGetDepartmentTimesheets.js";
@@ -43,6 +44,7 @@ export function hrGetDepartmentTimesheetsQueryOptions(
     HrGetDepartmentTimesheetsStatus200,
     ResponseErrorConfig<
       | HrGetDepartmentTimesheetsStatus400
+      | HrGetDepartmentTimesheetsStatus401
       | HrGetDepartmentTimesheetsStatus403
       | HrGetDepartmentTimesheetsStatus422
     >,
@@ -84,6 +86,7 @@ export function useHrGetDepartmentTimesheets<
         HrGetDepartmentTimesheetsStatus200,
         ResponseErrorConfig<
           | HrGetDepartmentTimesheetsStatus400
+          | HrGetDepartmentTimesheetsStatus401
           | HrGetDepartmentTimesheetsStatus403
           | HrGetDepartmentTimesheetsStatus422
         >,
@@ -117,6 +120,7 @@ export function useHrGetDepartmentTimesheets<
     TData,
     ResponseErrorConfig<
       | HrGetDepartmentTimesheetsStatus400
+      | HrGetDepartmentTimesheetsStatus401
       | HrGetDepartmentTimesheetsStatus403
       | HrGetDepartmentTimesheetsStatus422
     >

@@ -15,6 +15,7 @@ import { eventsOrgListAttendees } from "../clients/eventsOrgListAttendees.js";
 import type {
   EventsOrgListAttendeesOptions,
   EventsOrgListAttendeesStatus200,
+  EventsOrgListAttendeesStatus400,
   EventsOrgListAttendeesStatus401,
   EventsOrgListAttendeesStatus403,
   EventsOrgListAttendeesStatus404,
@@ -44,6 +45,7 @@ export function eventsOrgListAttendeesQueryOptions(
   return queryOptions<
     EventsOrgListAttendeesStatus200,
     ResponseErrorConfig<
+      | EventsOrgListAttendeesStatus400
       | EventsOrgListAttendeesStatus401
       | EventsOrgListAttendeesStatus403
       | EventsOrgListAttendeesStatus404
@@ -96,6 +98,7 @@ export function useEventsOrgListAttendees<
       QueryObserverOptions<
         EventsOrgListAttendeesStatus200,
         ResponseErrorConfig<
+          | EventsOrgListAttendeesStatus400
           | EventsOrgListAttendeesStatus401
           | EventsOrgListAttendeesStatus403
           | EventsOrgListAttendeesStatus404
@@ -131,6 +134,7 @@ export function useEventsOrgListAttendees<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | EventsOrgListAttendeesStatus400
       | EventsOrgListAttendeesStatus401
       | EventsOrgListAttendeesStatus403
       | EventsOrgListAttendeesStatus404

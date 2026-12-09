@@ -14,6 +14,8 @@ import { authSendConfirmIdentityCode } from "../clients/authSendConfirmIdentityC
 import type {
   AuthSendConfirmIdentityCodeStatus200,
   AuthSendConfirmIdentityCodeStatus400,
+  AuthSendConfirmIdentityCodeStatus401,
+  AuthSendConfirmIdentityCodeStatus403,
   AuthSendConfirmIdentityCodeStatus422,
   AuthSendConfirmIdentityCodeStatus429,
 } from "../models/AuthSendConfirmIdentityCode.js";
@@ -31,6 +33,8 @@ export function authSendConfirmIdentityCodeMutationOptions<TContext = unknown>(
     AuthSendConfirmIdentityCodeStatus200,
     ResponseErrorConfig<
       | AuthSendConfirmIdentityCodeStatus400
+      | AuthSendConfirmIdentityCodeStatus401
+      | AuthSendConfirmIdentityCodeStatus403
       | AuthSendConfirmIdentityCodeStatus422
       | AuthSendConfirmIdentityCodeStatus429
     >,
@@ -58,6 +62,8 @@ export function useAuthSendConfirmIdentityCode<TContext>(
       AuthSendConfirmIdentityCodeStatus200,
       ResponseErrorConfig<
         | AuthSendConfirmIdentityCodeStatus400
+        | AuthSendConfirmIdentityCodeStatus401
+        | AuthSendConfirmIdentityCodeStatus403
         | AuthSendConfirmIdentityCodeStatus422
         | AuthSendConfirmIdentityCodeStatus429
       >,
@@ -80,6 +86,8 @@ export function useAuthSendConfirmIdentityCode<TContext>(
     AuthSendConfirmIdentityCodeStatus200,
     ResponseErrorConfig<
       | AuthSendConfirmIdentityCodeStatus400
+      | AuthSendConfirmIdentityCodeStatus401
+      | AuthSendConfirmIdentityCodeStatus403
       | AuthSendConfirmIdentityCodeStatus422
       | AuthSendConfirmIdentityCodeStatus429
     >,
@@ -91,6 +99,8 @@ export function useAuthSendConfirmIdentityCode<TContext>(
     AuthSendConfirmIdentityCodeStatus200,
     ResponseErrorConfig<
       | AuthSendConfirmIdentityCodeStatus400
+      | AuthSendConfirmIdentityCodeStatus401
+      | AuthSendConfirmIdentityCodeStatus403
       | AuthSendConfirmIdentityCodeStatus422
       | AuthSendConfirmIdentityCodeStatus429
     >,
@@ -107,6 +117,8 @@ export function useAuthSendConfirmIdentityCode<TContext>(
     AuthSendConfirmIdentityCodeStatus200,
     ResponseErrorConfig<
       | AuthSendConfirmIdentityCodeStatus400
+      | AuthSendConfirmIdentityCodeStatus401
+      | AuthSendConfirmIdentityCodeStatus403
       | AuthSendConfirmIdentityCodeStatus422
       | AuthSendConfirmIdentityCodeStatus429
     >,

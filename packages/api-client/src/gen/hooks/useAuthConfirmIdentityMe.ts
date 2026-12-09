@@ -15,6 +15,8 @@ import type {
   AuthConfirmIdentityMeOptions,
   AuthConfirmIdentityMeStatus200,
   AuthConfirmIdentityMeStatus400,
+  AuthConfirmIdentityMeStatus401,
+  AuthConfirmIdentityMeStatus403,
   AuthConfirmIdentityMeStatus422,
   AuthConfirmIdentityMeStatus429,
 } from "../models/AuthConfirmIdentityMe.js";
@@ -32,6 +34,8 @@ export function authConfirmIdentityMeMutationOptions<TContext = unknown>(
     AuthConfirmIdentityMeStatus200,
     ResponseErrorConfig<
       | AuthConfirmIdentityMeStatus400
+      | AuthConfirmIdentityMeStatus401
+      | AuthConfirmIdentityMeStatus403
       | AuthConfirmIdentityMeStatus422
       | AuthConfirmIdentityMeStatus429
     >,
@@ -60,6 +64,8 @@ export function useAuthConfirmIdentityMe<TContext>(
       AuthConfirmIdentityMeStatus200,
       ResponseErrorConfig<
         | AuthConfirmIdentityMeStatus400
+        | AuthConfirmIdentityMeStatus401
+        | AuthConfirmIdentityMeStatus403
         | AuthConfirmIdentityMeStatus422
         | AuthConfirmIdentityMeStatus429
       >,
@@ -82,6 +88,8 @@ export function useAuthConfirmIdentityMe<TContext>(
     AuthConfirmIdentityMeStatus200,
     ResponseErrorConfig<
       | AuthConfirmIdentityMeStatus400
+      | AuthConfirmIdentityMeStatus401
+      | AuthConfirmIdentityMeStatus403
       | AuthConfirmIdentityMeStatus422
       | AuthConfirmIdentityMeStatus429
     >,
@@ -93,6 +101,8 @@ export function useAuthConfirmIdentityMe<TContext>(
     AuthConfirmIdentityMeStatus200,
     ResponseErrorConfig<
       | AuthConfirmIdentityMeStatus400
+      | AuthConfirmIdentityMeStatus401
+      | AuthConfirmIdentityMeStatus403
       | AuthConfirmIdentityMeStatus422
       | AuthConfirmIdentityMeStatus429
     >,
@@ -109,6 +119,8 @@ export function useAuthConfirmIdentityMe<TContext>(
     AuthConfirmIdentityMeStatus200,
     ResponseErrorConfig<
       | AuthConfirmIdentityMeStatus400
+      | AuthConfirmIdentityMeStatus401
+      | AuthConfirmIdentityMeStatus403
       | AuthConfirmIdentityMeStatus422
       | AuthConfirmIdentityMeStatus429
     >,

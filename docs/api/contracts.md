@@ -237,7 +237,8 @@ site key), never a secret. Superusers manage sites through
   of soon ids are kept in step with `packages/ui/src/lib/app-status.ts` by `scripts/guardrails/app-waitlist-parity.test.mjs`.
 
 - `POST /api/v1/subscriptions` (`subscriptionsSubscribe`, **deprecated**; use the site route): double opt-in sign-up
-  for a list key (`signal`, `barrels`, `gms-alerts`, `gms-newsletter`); the reply is identical for every address state.
+  for a list key (`signal`, `barrels`, `gms-alerts`, `gms-newsletter`); the reply is identical for every address state. Notify-me keys (`app-open-*`) are refused
+  with the same 422 as an unknown list; use the app notify route (#3215).
   `GET /subscriptions/confirm` takes a signed `token` and 303-redirects to the list's site.
 - Unsubscribe (additive, ADR-0052): `GET /subscriptions/unsubscribe?token=` (`subscriptionsUnsubscribe`)
   **no longer changes anything**; it 303-redirects to `GET /subscriptions/unsubscribe/confirm?token=`
@@ -711,6 +712,19 @@ again." on every bearer route, without waiting for `exp`. Since v1.16.0 (#2187)
 and every bearer verifier refuses another type. Tokens minted before v1.16.0 (no
 `typ`, no `sid`) keep working until they expire, at most 60 minutes, while
 `ACCEPT_UNTYPED_ACCESS_TOKENS` is on (switch-off: #2189).
+Session lifetimes (#2915): privileged sessions (superusers, holders of a privileged
+permission, staff-scope apps, apps with `privileged_members`, CMS) last 12 hours from sign-in
+with a 30-minute idle timeout; other sessions last 30 days with a 14-day idle timeout. These
+are the configurable defaults (`SESSION_*` settings), and an app's `max_session_hours` can
+shorten the absolute limit (Shopkeeper and Salesbus: 12 hours), so clients must not assume
+30 days for every app. Refresh never extends the
+absolute limit. Past either limit, `/auth/sessions/access-token`, `/auth/sessions/refresh`,
+the cookie routes and bearer tokens answer 401 with `code` `session_expired` or
+`session_idle`, and the session is revoked. The code is on the first refusal only: a repeat
+exchange of the revoked session is a plain 401 without it, and an expired bearer JWT fails
+validation (plain 401) before the session check, so clients must not rely on the code being
+present on every refusal. On the access-token exchange and the cookie routes, a request with `X-Background-Request: 1` is
+checked but does not move the idle clock; refresh always rotates the session and counts as activity. Details: `docs/api/app-session-safeguards.md`.
 Single sign-on is available only for apps with a configured client secret
 (`EVENTS_SSO_CLIENT_SECRET`, `GAA_ADMIN_SSO_CLIENT_SECRET`, `CMS_SSO_CLIENT_SECRET`).
 Only the account session from auth.barrels.gd (a session belonging to no registered
@@ -823,6 +837,8 @@ Implemented examples:
 | Rate limit exceeded (SlowAPI) | `{"error": "Rate limit exceeded: ..."}` (429); routes without their own limit share a default of `DEFAULT_RATE_LIMIT_PER_MINUTE` (1000) a minute per client address (answered only when `DEFAULT_RATE_LIMIT_MODE` is `enforce`; `log` by default), never applied to probes, webhooks or internal hooks |
 | Account lockout after failed sign-ins (5 from one client address, or 10 from anywhere, within 15 minutes; unknown emails alike; expires after 15 minutes) | `{"detail": ...}` (429) |
 | Public weather product feed (`/wxproducts/public/*`) | `{"error": "..."}` (400, 404, 503) |
+
+Shared statuses are declared once, not per route (`declare_shared_errors` in `src/openapi_responses.py`, applied when the document is built; #3090): every operation that takes `X-Barrels-Organisation` lists 400 (header missing or blank); every operation with a bearer security requirement lists 401, and 403 for account sign-ins (`OAuth2PasswordBearer`; Events app sessions are not accounts, and a route with its own 403 keeps it). A route's own entry for the same status wins. Events routes take an Events app session and refuse an account token with 401 (ADR-0016).
 
 An `AppException` body may also carry an optional `code` next to `detail`: a stable
 machine-readable reason that clients match on instead of the wording of `detail`
@@ -1350,7 +1366,7 @@ Some older auth endpoints still use `skip` and `limit`. New list endpoints shoul
 | Endpoint | Meaning | Expected response |
 | --- | --- | --- |
 | `GET /api/v1/utils/health-check/` | Liveness | JSON `true` |
-| `GET /api/v1/utils/ready/` | Database and bot check readiness | `{"status":"ready"}` or 503 `{"detail":"Database unreachable"}`, `{"detail":"Database schema is behind this release"}` or `{"detail":"Not ready"}`. "Not ready" means the bot check configuration is incomplete: an enabled Turnstile switch has no `TURNSTILE_SECRET_KEY`, or in production `TURNSTILE_ENABLED` is not true or `TURNSTILE_SECRET_KEY` or `AUTH_TURNSTILE_SECRET_KEY` is unset, or in production either secret is a Cloudflare Turnstile test key (#2635; the emergency switch never waives that). The probe is anonymous, so the answer never names the setting; `scripts/production/render-env.py` names it at deploy time. While production runs with `TURNSTILE_EMERGENCY_OFF` true, the production requirement is waived and the 200 answer is `{"status":"ready","bot_check":"emergency_off"}` (the key is absent otherwise; every value stays a string, so the response schema is unchanged and only the route descriptions in `openapi.json` mention the bot check) |
+| `GET /api/v1/utils/ready/` | Database and bot check readiness | `{"status":"ready"}`, plus `"release":"<commit SHA>"` when the deploy sets `SENTRY_RELEASE` (the staging journeys read it to test the commit staging serves, #3063; a string, so the schema is unchanged), or 503 `{"detail":"Database unreachable"}`, `{"detail":"Database schema is behind this release"}` or `{"detail":"Not ready"}`. "Not ready" means the bot check configuration is incomplete: an enabled Turnstile switch has no `TURNSTILE_SECRET_KEY`, or in production `TURNSTILE_ENABLED` is not true or `TURNSTILE_SECRET_KEY` or `AUTH_TURNSTILE_SECRET_KEY` is unset, or in production either secret is a Cloudflare Turnstile test key (#2635; the emergency switch never waives that). The probe is anonymous, so the answer never names the setting; `scripts/production/render-env.py` names it at deploy time. While production runs with `TURNSTILE_EMERGENCY_OFF` true, the production requirement is waived and the 200 answer is `{"status":"ready","bot_check":"emergency_off"}` (the key is absent otherwise; every value stays a string, so the response schema is unchanged and only the route descriptions in `openapi.json` mention the bot check) |
 
 Readiness returns the 503 as a response, not a raised exception, so expected not-ready probes are not reported to Sentry. Only database (SQLAlchemy and asyncpg, including connect-time errors), I/O, timeout and schema-revision failures map to 503; any other exception stays a reported 500 (including a failure to read the migration heads).
 
@@ -2302,6 +2318,8 @@ An assignment's organisation is immutable, department/org mismatches are rejecte
 and explicit null scope returns 400. Employment derives organisation from its
 department; transfers and supervisors across organisations are rejected.
 
+
+`approval_authority` (the `can_approve_*` flags) on `UserProfilePublic` and on the body of `PATCH /api/v1/hr/employment/{user_id}` is **deprecated** (#3244): no approval reads it, permission keys and named approvers decide. Responses still carry the stored values; the PATCH accepts the field and ignores it. It is removed, with its column, one release later.
 
 ### CAP hazard profiles
 
@@ -3640,7 +3658,7 @@ Four route zones, all under `/api/v1/ticketing/`.
   `page`, `size` 1 to 100, default 20; each item has time, gate, printed number or null, outcome,
   typed, offline) and `GET /org/events/{id}/scans/export` (`text/csv` stream of every scan,
   oldest first, printed numbers only, cells that start with `=`, `+`, `-` or `@` get a leading
-  apostrophe, also after leading spaces; ends with the line `# end,<rows> rows` (a completeness check: the organiser screen verifies it and saves the file without it); read in batches of 5,000, each on a database session of its own that is closed before the batch is sent, so a slow download holds no connection (#2700); every scan in the log when the download began appears exactly once, and a scan logged meanwhile appears only if it sorts after the last row read; 60 s database timeout a batch and 600 s for the whole download, also when the client has stopped reading, after which the file is cut short with no end line; 413 above 200,000 scans; its own limit of 6 a minute and at most 2 downloads open at once per organiser, a third is 429; when Redis is down the cap is counted per API process instead of lifted).
+  apostrophe, also after leading spaces; ends with the line `# end,<rows> rows` (a completeness check: the organiser screen verifies it and saves the file without it); read in batches of 5,000, each on a database session of its own that is closed before the batch is sent, so a slow download holds no connection (#2700); every scan in the log when the download began appears exactly once, and a scan logged meanwhile appears only if it sorts after the last row read; 60 s database timeout a batch and 600 s for the whole download, also when the client has stopped reading, after which the file is cut short with no end line; 413 above 200,000 scans; its own limit of 6 a minute and at most 2 downloads open at once per organiser, a third is 429; when Redis is down the cap is counted per API process instead of lifted). For events too large to stream within the edge's 100 s and 120 s limits (#3061), `POST /org/events/{id}/scans/exports` (202, `TicketingScanExportPublic`, same key and `exports` bucket) queues a worker job and `GET /org/events/{id}/scans/exports/{export_id}` reports `queued`, `building`, `ready`, `failed` (`failure`: `incomplete`, `storage`, `interrupted`, `unexpected`) or `expired`; `ready` carries `download_url`, a presigned link that works for at most 300 s (a new one each call) to the same CSV the stream returns, byte for byte; the file is deleted an hour after it is built. An export of another organisation, or of another event, is 404; the same event already waiting returns the same export; a third waiting export of one organiser, or a fourth of one organisation, is 429; over 200,000 scans 413; storage not configured 503. Additive: the stream route is unchanged.
   Review fixes: only an organiser (`ticketing.events.manage`) may set `allow_typed_numbers`
   (a gate lead gets 403 with `PrintixTypedNumbersNotAllowed`); an event holds at most 20 active
   gate codes (a 409 when full; a revoked or expired code frees its place); a pairing create

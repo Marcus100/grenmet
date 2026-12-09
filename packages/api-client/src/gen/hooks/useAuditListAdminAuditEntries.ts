@@ -15,6 +15,7 @@ import { auditListAdminAuditEntries } from "../clients/auditListAdminAuditEntrie
 import type {
   AuditListAdminAuditEntriesOptions,
   AuditListAdminAuditEntriesStatus200,
+  AuditListAdminAuditEntriesStatus401,
   AuditListAdminAuditEntriesStatus403,
   AuditListAdminAuditEntriesStatus422,
 } from "../models/AuditListAdminAuditEntries.js";
@@ -38,7 +39,9 @@ export function auditListAdminAuditEntriesQueryOptions(
   return queryOptions<
     AuditListAdminAuditEntriesStatus200,
     ResponseErrorConfig<
-      AuditListAdminAuditEntriesStatus403 | AuditListAdminAuditEntriesStatus422
+      | AuditListAdminAuditEntriesStatus401
+      | AuditListAdminAuditEntriesStatus403
+      | AuditListAdminAuditEntriesStatus422
     >,
     AuditListAdminAuditEntriesStatus200,
     typeof queryKey
@@ -77,6 +80,7 @@ export function useAuditListAdminAuditEntries<
       QueryObserverOptions<
         AuditListAdminAuditEntriesStatus200,
         ResponseErrorConfig<
+          | AuditListAdminAuditEntriesStatus401
           | AuditListAdminAuditEntriesStatus403
           | AuditListAdminAuditEntriesStatus422
         >,
@@ -109,7 +113,9 @@ export function useAuditListAdminAuditEntries<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      AuditListAdminAuditEntriesStatus403 | AuditListAdminAuditEntriesStatus422
+      | AuditListAdminAuditEntriesStatus401
+      | AuditListAdminAuditEntriesStatus403
+      | AuditListAdminAuditEntriesStatus422
     >
   > & { queryKey: TQueryKey };
 

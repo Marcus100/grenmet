@@ -14,6 +14,8 @@ import { authDeleteRoleAssignment } from "../clients/authDeleteRoleAssignment.js
 import type {
   AuthDeleteRoleAssignmentOptions,
   AuthDeleteRoleAssignmentStatus204,
+  AuthDeleteRoleAssignmentStatus401,
+  AuthDeleteRoleAssignmentStatus403,
   AuthDeleteRoleAssignmentStatus404,
   AuthDeleteRoleAssignmentStatus422,
 } from "../models/AuthDeleteRoleAssignment.js";
@@ -30,7 +32,10 @@ export function authDeleteRoleAssignmentMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthDeleteRoleAssignmentStatus204,
     ResponseErrorConfig<
-      AuthDeleteRoleAssignmentStatus404 | AuthDeleteRoleAssignmentStatus422
+      | AuthDeleteRoleAssignmentStatus401
+      | AuthDeleteRoleAssignmentStatus403
+      | AuthDeleteRoleAssignmentStatus404
+      | AuthDeleteRoleAssignmentStatus422
     >,
     AuthDeleteRoleAssignmentOptions,
     TContext
@@ -56,7 +61,10 @@ export function useAuthDeleteRoleAssignment<TContext>(
     mutation?: UseMutationOptions<
       AuthDeleteRoleAssignmentStatus204,
       ResponseErrorConfig<
-        AuthDeleteRoleAssignmentStatus404 | AuthDeleteRoleAssignmentStatus422
+        | AuthDeleteRoleAssignmentStatus401
+        | AuthDeleteRoleAssignmentStatus403
+        | AuthDeleteRoleAssignmentStatus404
+        | AuthDeleteRoleAssignmentStatus422
       >,
       AuthDeleteRoleAssignmentOptions,
       TContext
@@ -76,7 +84,10 @@ export function useAuthDeleteRoleAssignment<TContext>(
   ) as UseMutationOptions<
     AuthDeleteRoleAssignmentStatus204,
     ResponseErrorConfig<
-      AuthDeleteRoleAssignmentStatus404 | AuthDeleteRoleAssignmentStatus422
+      | AuthDeleteRoleAssignmentStatus401
+      | AuthDeleteRoleAssignmentStatus403
+      | AuthDeleteRoleAssignmentStatus404
+      | AuthDeleteRoleAssignmentStatus422
     >,
     AuthDeleteRoleAssignmentOptions,
     TContext
@@ -85,7 +96,10 @@ export function useAuthDeleteRoleAssignment<TContext>(
   return useMutation<
     AuthDeleteRoleAssignmentStatus204,
     ResponseErrorConfig<
-      AuthDeleteRoleAssignmentStatus404 | AuthDeleteRoleAssignmentStatus422
+      | AuthDeleteRoleAssignmentStatus401
+      | AuthDeleteRoleAssignmentStatus403
+      | AuthDeleteRoleAssignmentStatus404
+      | AuthDeleteRoleAssignmentStatus422
     >,
     AuthDeleteRoleAssignmentOptions,
     TContext
@@ -99,7 +113,10 @@ export function useAuthDeleteRoleAssignment<TContext>(
   ) as UseMutationResult<
     AuthDeleteRoleAssignmentStatus204,
     ResponseErrorConfig<
-      AuthDeleteRoleAssignmentStatus404 | AuthDeleteRoleAssignmentStatus422
+      | AuthDeleteRoleAssignmentStatus401
+      | AuthDeleteRoleAssignmentStatus403
+      | AuthDeleteRoleAssignmentStatus404
+      | AuthDeleteRoleAssignmentStatus422
     >,
     AuthDeleteRoleAssignmentOptions,
     TContext

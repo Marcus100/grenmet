@@ -16,6 +16,7 @@ import type {
   HrGetAttendanceWeekPdfOptions,
   HrGetAttendanceWeekPdfStatus200,
   HrGetAttendanceWeekPdfStatus400,
+  HrGetAttendanceWeekPdfStatus401,
   HrGetAttendanceWeekPdfStatus403,
   HrGetAttendanceWeekPdfStatus404,
   HrGetAttendanceWeekPdfStatus409,
@@ -45,6 +46,7 @@ export function hrGetAttendanceWeekPdfQueryOptions(
     HrGetAttendanceWeekPdfStatus200,
     ResponseErrorConfig<
       | HrGetAttendanceWeekPdfStatus400
+      | HrGetAttendanceWeekPdfStatus401
       | HrGetAttendanceWeekPdfStatus403
       | HrGetAttendanceWeekPdfStatus404
       | HrGetAttendanceWeekPdfStatus409
@@ -88,6 +90,7 @@ export function useHrGetAttendanceWeekPdf<
         HrGetAttendanceWeekPdfStatus200,
         ResponseErrorConfig<
           | HrGetAttendanceWeekPdfStatus400
+          | HrGetAttendanceWeekPdfStatus401
           | HrGetAttendanceWeekPdfStatus403
           | HrGetAttendanceWeekPdfStatus404
           | HrGetAttendanceWeekPdfStatus409
@@ -122,6 +125,7 @@ export function useHrGetAttendanceWeekPdf<
     TData,
     ResponseErrorConfig<
       | HrGetAttendanceWeekPdfStatus400
+      | HrGetAttendanceWeekPdfStatus401
       | HrGetAttendanceWeekPdfStatus403
       | HrGetAttendanceWeekPdfStatus404
       | HrGetAttendanceWeekPdfStatus409

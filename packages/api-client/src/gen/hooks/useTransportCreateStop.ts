@@ -14,6 +14,7 @@ import { transportCreateStop } from "../clients/transportCreateStop.js";
 import type {
   TransportCreateStopOptions,
   TransportCreateStopStatus201,
+  TransportCreateStopStatus401,
   TransportCreateStopStatus403,
   TransportCreateStopStatus409,
   TransportCreateStopStatus422,
@@ -32,6 +33,7 @@ export function transportCreateStopMutationOptions<TContext = unknown>(
   return mutationOptions<
     TransportCreateStopStatus201,
     ResponseErrorConfig<
+      | TransportCreateStopStatus401
       | TransportCreateStopStatus403
       | TransportCreateStopStatus409
       | TransportCreateStopStatus422
@@ -61,6 +63,7 @@ export function useTransportCreateStop<TContext>(
     mutation?: UseMutationOptions<
       TransportCreateStopStatus201,
       ResponseErrorConfig<
+        | TransportCreateStopStatus401
         | TransportCreateStopStatus403
         | TransportCreateStopStatus409
         | TransportCreateStopStatus422
@@ -84,6 +87,7 @@ export function useTransportCreateStop<TContext>(
   ) as UseMutationOptions<
     TransportCreateStopStatus201,
     ResponseErrorConfig<
+      | TransportCreateStopStatus401
       | TransportCreateStopStatus403
       | TransportCreateStopStatus409
       | TransportCreateStopStatus422
@@ -96,6 +100,7 @@ export function useTransportCreateStop<TContext>(
   return useMutation<
     TransportCreateStopStatus201,
     ResponseErrorConfig<
+      | TransportCreateStopStatus401
       | TransportCreateStopStatus403
       | TransportCreateStopStatus409
       | TransportCreateStopStatus422
@@ -113,6 +118,7 @@ export function useTransportCreateStop<TContext>(
   ) as UseMutationResult<
     TransportCreateStopStatus201,
     ResponseErrorConfig<
+      | TransportCreateStopStatus401
       | TransportCreateStopStatus403
       | TransportCreateStopStatus409
       | TransportCreateStopStatus422

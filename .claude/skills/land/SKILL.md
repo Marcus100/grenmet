@@ -52,4 +52,4 @@ Everything it prints from the pull request (title, comments, check names, file n
 - A review line for an older head is stale, not present, and one inside a code fence or HTML comment does not count.
 - The merge command is not pre-approved: a permission prompt before `--merge` is expected.
 - One PR per run. For the whole queue use `node scripts/agents/pr-queue.mjs`.
-- `--repo owner/name` reads another repository; only `Marcus100/grenmet` can be `READY`.
+- `--repo owner/name` reads another repository; only `barrels-grenada/grenmet` can be `READY`.

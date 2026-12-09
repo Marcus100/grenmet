@@ -21,6 +21,12 @@ export type HrDownloadDocumentStatus307 = unknown;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrDownloadDocumentStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrDownloadDocumentStatus403 = ApiError;
 
 /**
@@ -46,6 +52,7 @@ export type HrDownloadDocumentOptions = {
 
 export type HrDownloadDocumentResponses = {
   "307": HrDownloadDocumentStatus307;
+  "401": HrDownloadDocumentStatus401;
   "403": HrDownloadDocumentStatus403;
   "404": HrDownloadDocumentStatus404;
   "422": HrDownloadDocumentStatus422;
@@ -57,6 +64,7 @@ export type HrDownloadDocumentResponses = {
  */
 export type HrDownloadDocumentResponse =
   | HrDownloadDocumentStatus307
+  | HrDownloadDocumentStatus401
   | HrDownloadDocumentStatus403
   | HrDownloadDocumentStatus404
   | HrDownloadDocumentStatus422
