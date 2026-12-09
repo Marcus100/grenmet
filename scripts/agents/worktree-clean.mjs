@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import {
   lstatSync,
   readdirSync,
+  readFileSync,
   readlinkSync,
   realpathSync,
   statSync,
@@ -78,7 +79,92 @@ function inside(root, path) {
   );
 }
 
-export function processDirectories(procRoot = "/proc") {
+const OCTAL = /\\([0-7]{3})/gu;
+const USER_MANAGER =
+  /^0::\/user\.slice\/user-\d+\.slice\/user@\d+\.service\/init\.scope$/mu;
+
+function unescapeMount(text) {
+  return text.replace(OCTAL, (_, code) =>
+    String.fromCharCode(Number.parseInt(code, 8))
+  );
+}
+
+function parseMountinfo(text) {
+  return text
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [id, parent, dev, root, mount] = line.split(" ");
+      return {
+        id,
+        parent,
+        dev,
+        root: unescapeMount(root),
+        mount: unescapeMount(mount),
+      };
+    });
+}
+
+export function deviceName(dev) {
+  // Linux's dev_t layout, written with arithmetic (no bitwise operators).
+  const high = dev / 4294967296n;
+  const major = ((dev / 256n) % 4096n) + (high - (high % 4096n));
+  const mid = dev / 4096n;
+  const minor = (dev % 256n) + (mid - (mid % 256n));
+  return `${major}:${minor}`;
+}
+
+function related(a, b) {
+  return a === b || inside(a, b) || inside(b, a);
+}
+
+// Why a process whose cwd cannot be read is provably not inside `target`, or
+// null when we cannot prove it (the caller then fails closed).
+//  - The systemd user manager chdirs to "/" and runs no user commands.
+//  - A process in another mount namespace (a container) reaches the worktree
+//    only through a mount of the same device whose root contains or lies
+//    inside the worktree's path on that device.
+// A same-namespace process that cannot be inspected is never excused.
+function provablySafe(procRoot, name, target) {
+  try {
+    const cgroup = readFileSync(join(procRoot, name, "cgroup"), "utf8");
+    if (USER_MANAGER.test(cgroup.trim())) return true;
+    if (!target) return false;
+    const theirs = parseMountinfo(
+      readFileSync(join(procRoot, name, "mountinfo"), "utf8")
+    );
+    const ours = parseMountinfo(
+      readFileSync(join(procRoot, "self", "mountinfo"), "utf8")
+    );
+    const mine = ours.find((item) => item.mount === "/");
+    const other = theirs.find((item) => item.mount === "/");
+    if (
+      !(mine && other) ||
+      (mine.id === other.id && mine.parent === other.parent)
+    )
+      return false;
+    const path = realpathSync(target);
+    const dev = deviceName(statSync(path, { bigint: true }).dev);
+    const holder = ours
+      .filter(
+        (item) =>
+          item.dev === dev && (item.mount === path || inside(item.mount, path))
+      )
+      .sort((x, y) => y.mount.length - x.mount.length)[0];
+    if (!holder) return false;
+    const onDevice = resolve(holder.root, relative(holder.mount, path) || ".");
+    return !theirs.some(
+      (item) => item.dev === dev && related(item.root, onDevice)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function processDirectories(
+  procRoot = "/proc",
+  { target, read = readlinkSync } = {}
+) {
   if (!process.getuid) throw new Error("Process inspection requires Linux");
   const directories = [];
   for (const name of readdirSync(procRoot)) {
@@ -86,13 +172,14 @@ export function processDirectories(procRoot = "/proc") {
     try {
       const processPath = join(procRoot, name);
       if (statSync(processPath).uid !== process.getuid()) continue;
-      directories.push(readlinkSync(join(processPath, "cwd")));
+      directories.push(read(join(processPath, "cwd")));
     } catch (error) {
-      // The uid check ran first, so an unreadable process here is ours: fail closed.
-      if (error.code !== "ENOENT" && error.code !== "ESRCH")
-        throw new Error(
-          `Cannot verify whether process ${name} owns a worktree`
-        );
+      if (error.code === "ENOENT" || error.code === "ESRCH") continue;
+      const denied = error.code === "EACCES" || error.code === "EPERM";
+      // The uid check ran first, so an unreadable process is ours: fail closed
+      // unless it is provably elsewhere.
+      if (denied && provablySafe(procRoot, name, target)) continue;
+      throw new Error(`Cannot verify whether process ${name} owns a worktree`);
     }
   }
   return directories;
@@ -311,7 +398,7 @@ export function judgeMerged(
   {
     gh = defaultGh,
     repo = GRENMET_REPO,
-    directories = processDirectories,
+    directories = (target) => processDirectories("/proc", { target }),
     minAgeMs = 0,
   } = {}
 ) {
@@ -355,7 +442,7 @@ export function judgeMerged(
       return keep("a stash references this branch");
     let cwds;
     try {
-      cwds = directories();
+      cwds = directories(path);
     } catch {
       return keep("process not inspectable");
     }
@@ -384,7 +471,11 @@ export function cleanOne(root, entry, options = {}) {
   // Re-read and re-judge immediately before the normal Git removal.
   const latest = worktrees(root).find((item) => item.path === entry.path);
   const again = latest ? judgeMerged(root, latest, options) : null;
-  if (!again?.remove || latest.head !== entry.head)
+  if (
+    !again?.remove ||
+    latest.head !== entry.head ||
+    latest.branch !== entry.branch
+  )
     return { removed: false, line: `kept ${name}: changed during inspection` };
   try {
     git(root, ["worktree", "remove", "--", entry.path]);

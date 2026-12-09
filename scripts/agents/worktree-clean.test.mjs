@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -287,6 +288,7 @@ test("a manual root cannot be relative, a symlink, or overlap the main checkout"
 import {
   cleanOne,
   cleanupAfterMerge,
+  deviceName,
   judgeMerged,
   sweepMerged,
 } from "./worktree-clean.mjs";
@@ -487,4 +489,76 @@ test("sweep keeps recently active and locked worktrees and skips other roots", (
     roots: [parent],
   });
   assert.ok(locked.some((l) => l.includes("worktree is locked")));
+});
+
+const CANNOT_VERIFY = /Cannot verify/u;
+// ---- uninspectable processes (#2402) ----
+function fakeProc(t, { theirs, cgroup = "0::/system.slice/docker-x.scope" }) {
+  const parent = mkdtempSync(join(tmpdir(), "fake-proc-"));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const target = join(parent, "worktree");
+  mkdirSync(target);
+  const dev = deviceName(statSync(target, { bigint: true }).dev);
+  const proc = join(parent, "proc");
+  mkdirSync(join(proc, "self"), { recursive: true });
+  mkdirSync(join(proc, "4242"));
+  writeFileSync(
+    join(proc, "self/mountinfo"),
+    `10 1 ${dev} / / rw - ext4 /dev/x rw\n`
+  );
+  writeFileSync(join(proc, "4242/mountinfo"), theirs(dev));
+  writeFileSync(join(proc, "4242/cgroup"), `${cgroup}\n`);
+  const denied = () => {
+    throw Object.assign(new Error("denied"), { code: "EACCES" });
+  };
+  return { proc, target, denied };
+}
+
+test("an unreadable process in the same mount namespace keeps the worktree", (t) => {
+  const f = fakeProc(t, {
+    theirs: (dev) => `10 1 ${dev} / / rw - ext4 /dev/x rw\n`,
+  });
+  assert.throws(
+    () => processDirectories(f.proc, { target: f.target, read: f.denied }),
+    CANNOT_VERIFY
+  );
+});
+
+test("an unreadable process in another namespace is excused unless it can see the worktree", (t) => {
+  const apart = fakeProc(t, {
+    theirs: (dev) =>
+      `500 1 0:99 / / rw - overlay o rw\n501 500 ${dev} /elsewhere /app rw - ext4 /dev/x rw\n`,
+  });
+  assert.deepEqual(
+    processDirectories(apart.proc, {
+      target: apart.target,
+      read: apart.denied,
+    }),
+    []
+  );
+  const sees = fakeProc(t, {
+    theirs: (dev) =>
+      `500 1 0:99 / / rw - overlay o rw\n501 500 ${dev} / /host rw - ext4 /dev/x rw\n`,
+  });
+  assert.throws(
+    () =>
+      processDirectories(sees.proc, { target: sees.target, read: sees.denied }),
+    CANNOT_VERIFY
+  );
+  // Without a target nothing can be proven.
+  assert.throws(
+    () => processDirectories(apart.proc, { read: apart.denied }),
+    CANNOT_VERIFY
+  );
+});
+
+test("the systemd user manager is excused by its cgroup", (t) => {
+  const f = fakeProc(t, {
+    theirs: (dev) => `10 1 ${dev} / / rw - ext4 /dev/x rw\n`,
+    cgroup: "0::/user.slice/user-1000.slice/user@1000.service/init.scope",
+  });
+  assert.deepEqual(
+    processDirectories(f.proc, { target: f.target, read: f.denied }),
+    []
+  );
 });
