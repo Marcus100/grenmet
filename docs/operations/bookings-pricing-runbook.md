@@ -10,7 +10,7 @@ Do this after slice 2 ships the Stripe wiring, and not before the email notice b
 1. Check test mode first: create the three prices in Stripe test mode and run a checkout.
 2. In the live dashboard (NZ account), on the Bookings product create three recurring
    monthly XCD prices: base 2000 minor units; per extra staff login 1000 (used as the
-   subscription item quantity, logstaff logins minus one); Premium add-on 3000.
+   subscription item quantity, staff logins minus one); Premium add-on 3000.
 3. Put the new price ids in the production `BILLING_STRIPE_PRICES` secret as slice 2
    documents, then redeploy. Do not edit or delete the old price: existing subscriptions
    keep it until they are moved.
@@ -20,6 +20,10 @@ Do this after slice 2 ships the Stripe wiring, and not before the email notice b
 
 ## Notice before the first new invoice
 
-Teams with three or more logins pay more. Send every Bookings business owner an email
+Who pays more: teams with three or more logins (XCD 20 + 10 for each login beyond
+the first, against the old flat 30). Nobody else, unless they choose Premium: a
+one-login business pays XCD 20, down from 30, and a two-login one pays 30, the same.
+Email reminders, brand colour and the waitlist stay in the base plan; nothing that
+exists today is gated. Send every Bookings business owner an email
 at least 14 days before the first new invoice, stating the new prices and the date.
 Do not move subscriptions before the notice date.

@@ -57,3 +57,37 @@ async def test_quote_rejects_out_of_range_logins(
 ) -> None:
     resp = await async_client.get(_URL, params={"staff_logins": logins})
     assert resp.status_code == 422
+
+
+async def test_hundred_logins_is_the_limit(async_client: httpx.AsyncClient) -> None:
+    resp = await async_client.get(_URL, params={"staff_logins": 100})
+    assert resp.status_code == 200
+    assert resp.json()["quote"]["total_minor"] == 2000 + 99 * 1000
+
+
+async def test_fractional_logins_are_refused(async_client: httpx.AsyncClient) -> None:
+    resp = await async_client.get(_URL, params={"staff_logins": 1.5})
+    assert resp.status_code == 422
+
+
+async def test_premium_without_logins_is_refused(
+    async_client: httpx.AsyncClient,
+) -> None:
+    resp = await async_client.get(_URL, params={"premium": True})
+    assert resp.status_code == 422
+
+
+async def test_premium_features_are_new_features_only(
+    async_client: httpx.AsyncClient,
+) -> None:
+    resp = await async_client.get(_URL)
+    body = resp.json()
+    assert body["premium_features"] == [
+        "text_whatsapp_reminders",
+        "full_branding",
+        "locations",
+        "marketing",
+    ]
+    for existing in ("reminders", "waitlist", "branding"):
+        assert existing not in body["premium_features"]
+    assert "max-age" in resp.headers["cache-control"]

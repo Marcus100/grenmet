@@ -1666,8 +1666,8 @@ format are provisional settings (`docs/env.md`).
 minute per address) is the one source of the Bookings price, in XCD minor units:
 `base_monthly_minor` (2000), `extra_login_monthly_minor` (1000, for every staff login
 beyond the first, front-desk logins included), `premium_monthly_minor` (3000, flat),
-`premium_messages_included` (200 a month) and `premium_features`. With
-`staff_logins` (1 to 100, else 422) and optionally `premium`, `quote` holds the worked
+`premium_messages_included` (200 a month) and `premium_features` (new features only: `text_whatsapp_reminders`, `full_branding`, `locations`, `marketing`). Cacheable (`Cache-Control` public, 5 minutes in the browser, an hour at the edge). With
+`staff_logins` (1 to 100, else 422) and optionally `premium` (422 without `staff_logins`), `quote` holds the worked
 monthly total; otherwise it is null. Clients render these values and never hard-code a
 price. Premium features and keys may be added (additive).
 

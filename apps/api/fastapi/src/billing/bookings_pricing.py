@@ -2,7 +2,7 @@
 
 Owner decisions, 10 Dec 2026 (ADR-0065 amendment): XCD 20 a month, XCD 10 a month for
 every staff login beyond the first (front-desk logins included), and a flat Premium
-add-on of XCD 30 a month with 200 messages included. All amounts are XCD minor units.
+add-on of XCD 30 a month with 200 messages included, for new features only. All amounts are XCD minor units.
 The web reads this through ``GET /billing/public/plans/bookings`` and never holds a
 price of its own. The Stripe prices that charge these amounts are an owner action.
 """
@@ -15,12 +15,12 @@ EXTRA_LOGIN_MONTHLY_MINOR = 1000
 PREMIUM_MONTHLY_MINOR = 3000
 PREMIUM_MESSAGES_INCLUDED = 200
 
-#: What Premium unlocks, as stable keys the web can label.
+#: What Premium unlocks, as stable keys the web can label. Only NEW features (owner,
+#: 10 Dec): email reminders, brand colour and the waitlist stay in the base plan.
 PREMIUM_FEATURES: tuple[str, ...] = (
-    "reminders",
-    "branding",
+    "text_whatsapp_reminders",
+    "full_branding",
     "locations",
-    "waitlist",
     "marketing",
 )
 

@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
 from src.dependencies import CurrentUser, SessionDep
 from src.models import ApiError
@@ -21,6 +21,8 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/billing")
+
+_CACHE_PRICING = "public, max-age=300, s-maxage=3600, stale-while-revalidate=3600"
 
 _APP_SUBSCRIPTION_WRITE_ERRORS = {
     **AUTHENTICATED,
@@ -77,7 +79,7 @@ def create_subscription_checkout(
         "The one source of the Bookings price in XCD minor units (#2898, ADR-0065 "
         "amendment): the base plan, each staff login beyond the first, and the flat "
         "Premium add-on with its included messages. Public. Give `staff_logins` (1 to "
-        "100) to get a worked monthly `quote`, with `premium` to include the add-on."
+        "100) to get a worked monthly `quote`, with `premium` to include the add-on; `premium` without `staff_logins` is 422. Cacheable."
     ),
     operation_id="billingGetBookingsPricing",
     tags=["billing"],
@@ -86,10 +88,17 @@ def create_subscription_checkout(
 async def get_bookings_pricing(
     *,
     request: Request,
+    response: Response,
     staff_logins: Annotated[int | None, Query(ge=1, le=100)] = None,
     premium: bool = False,
 ) -> Any:
     _ = request
+    if premium and staff_logins is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="premium needs staff_logins",
+        )
+    response.headers["Cache-Control"] = _CACHE_PRICING
     quote = None
     if staff_logins is not None:
         quote = BookingsPriceQuote.model_validate(

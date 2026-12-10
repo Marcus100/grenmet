@@ -11,7 +11,7 @@ import type {
 } from "../models/BillingGetBookingsPricing.js";
 
 /**
- * @description The one source of the Bookings price in XCD minor units (#2898, ADR-0065 amendment): the base plan, each staff login beyond the first, and the flat Premium add-on with its included messages. Public. Give `staff_logins` (1 to 100) to get a worked monthly `quote`, with `premium` to include the add-on.
+ * @description The one source of the Bookings price in XCD minor units (#2898, ADR-0065 amendment): the base plan, each staff login beyond the first, and the flat Premium add-on with its included messages. Public. Give `staff_logins` (1 to 100) to get a worked monthly `quote`, with `premium` to include the add-on; `premium` without `staff_logins` is 422. Cacheable.
  * @summary The Bookings price list
  * {@link /api/v1/billing/public/plans/bookings}
  */
