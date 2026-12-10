@@ -1493,7 +1493,7 @@ CASES: list[Case] = [
     ),
     # aviationmet
     Case("GET", AW, aviationmet_draft),
-    Case("PUT", AW, aviationmet_owned_draft, _warning_body()),
+    Case("PUT", AW, aviationmet_owned_draft, lambda _params: _warning_body()),
     Case("POST", f"{AW}/check", aviationmet_draft, {"revision": 1}),
     Case("POST", f"{AW}/issue", aviationmet_checked),
     Case("POST", f"{AW}/cancel", aviationmet_issued),
