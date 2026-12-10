@@ -999,26 +999,27 @@ async def update_employment_for_user(
             raise HRPermissionDeniedError(
                 hr_constants.ERROR_END_DATE_NEEDS_ORGANISATION_AUTHORITY
             )
-        # A transfer, a status change or an end date that is today or past stops the
-        # person's roles (the end date gates every assignment at once, and the daily
-        # job then ends them). A console role among them needs console step-up,
-        # checked here under the locks and before the first write (#3344).
-        end_date_stops_roles = (
-            end_date_changed
-            and resulting_end_date is not None
-            and resulting_end_date <= local_today()
-        )
-        employment_stops = end_date_stops_roles or (
+        # A transfer, a status change, or setting or moving an end date stops the
+        # person's roles. A console role among them needs console step-up, checked
+        # here under the locks and before the first write (#3344). Any end date
+        # counts, whatever the day: the daily job ends the roles later with no actor.
+        # Clearing an end date is not checked here.
+        end_date_set = end_date_changed and resulting_end_date is not None
+        employment_stops = end_date_set or (
             status_changed and employment_update.status != EmploymentStatus.ACTIVE
         )
-        if transfer or status_changed or end_date_stops_roles:
+        if transfer or status_changed or end_date_set:
             await check_console_roles(
                 console_guard,
                 await roles_ended_by_employment_change(
                     session,
                     user_id=target_user_id,
                     organisation_id=employment.organisation_id,
-                    organisation_wide=organisation_wide or reinstated_employment,
+                    # Employment that stops being live stops organisation-wide roles
+                    # too (paused roles fail the read-time gate), whoever acts.
+                    organisation_wide=organisation_wide
+                    or reinstated_employment
+                    or employment_stops,
                     employment_stops=employment_stops,
                 ),
             )

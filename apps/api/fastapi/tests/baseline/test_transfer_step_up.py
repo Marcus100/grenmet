@@ -2,6 +2,7 @@
 
 import inspect
 import uuid
+from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any
 
@@ -22,7 +23,8 @@ from src.baseline import service as baseline_service
 from src.exceptions import AppException
 from src.hr import service as hr_service
 from src.hr.models import Grade
-from src.staff.models import StaffCredential
+from src.hr.schemas import EmploymentUpdate
+from src.staff.models import EmploymentStatus, StaffCredential
 from src.staff.service import employment_for
 from src.utils.timezones import local_today
 from tests.factories import (
@@ -427,8 +429,30 @@ async def test_a_past_end_date_succeeds_once_step_up_passes(
 
 
 @pytest.mark.asyncio
-async def test_a_future_end_date_needs_no_step_up(
+async def test_a_future_end_date_that_will_stop_a_console_role_needs_step_up(
     async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    """The daily job ends the roles later under TRUSTED, so the date does not matter."""
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+    future = (local_today() + timedelta(days=30)).isoformat()
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"end_date": future}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    db_async.expire_all()
+    record = await employment_for(db_async, pid)
+    assert record is not None and record.end_date is None
+
+
+@pytest.mark.asyncio
+async def test_a_future_end_date_succeeds_once_step_up_passes(
+    async_client: AsyncClient, db_async: AsyncSession, passing_gate: list[str]
 ) -> None:
     caller, person, _ = await _person(db_async, "console-tsu")
     future = (local_today() + timedelta(days=30)).isoformat()
@@ -440,7 +464,88 @@ async def test_a_future_end_date_needs_no_step_up(
     )
 
     assert response.status_code == 200, response.text
+    assert passing_gate == ["step-up"]
+
+
+@pytest.mark.asyncio
+async def test_a_future_end_date_on_ordinary_roles_needs_no_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "tsu-ordinary")
+    future = (local_today() + timedelta(days=30)).isoformat()
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(person.id),
+        json={"employment": {"end_date": future}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 200, response.text
     assert real_gate == []
+
+
+@pytest.mark.asyncio
+async def test_clearing_an_end_date_needs_no_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    record = await employment_for(db_async, person.id)
+    assert record is not None
+    record.end_date = local_today() + timedelta(days=30)
+    db_async.add(record)
+    await db_async.commit()
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(person.id),
+        json={"employment": {"end_date": None}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 200, response.text
+    assert real_gate == []
+
+
+@pytest.mark.asyncio
+async def test_a_department_admin_status_change_checks_organisation_wide_console_roles(
+    db_async: AsyncSession,
+) -> None:
+    """Going not-live pauses organisation-wide (ALL) roles too, and the read-time gate
+    stops them, so the guard sees them even when the actor is department-scope."""
+    _, person, _ = await _person(db_async, "tsu-ordinary")
+    console_all, _ = await make_role_with_permission(
+        db_async, "profile.read", role_name="console-all-tsu"
+    )
+    await assign_role(
+        db_async,
+        user=person,
+        role=console_all,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="gaa",
+    )
+    admin = await make_user(db_async)
+    hr_role, _ = await make_role_with_permission(db_async, "hr.employment.manage")
+    await assign_role(
+        db_async,
+        user=admin,
+        role=hr_role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=FROM_DEPT,
+        organisation_id="gaa",
+    )
+    seen: list[list[uuid.UUID]] = []
+
+    async def record(role_ids: Sequence[uuid.UUID]) -> None:
+        seen.append(list(role_ids))
+
+    await hr_service.update_employment_for_user(
+        session=db_async,
+        current_user=admin,
+        target_user_id=person.id,
+        employment_update=EmploymentUpdate(status=EmploymentStatus.INACTIVE),
+        console_guard=record,
+    )
+
+    assert len(seen) == 1 and console_all.id in seen[0]
 
 
 @pytest.mark.asyncio

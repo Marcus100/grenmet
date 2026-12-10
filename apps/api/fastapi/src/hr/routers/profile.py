@@ -397,7 +397,7 @@ async def update_hr_profile_me(
     "/employment/{user_id}",
     response_model=UserProfilePublic,
     summary="Update employment (admin)",
-    description="Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change or an end date of today or earlier stops the person's roles; stopping a console role needs a fresh console step-up (403).",
+    description="Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; stopping a console role needs a fresh console step-up (403).",
     responses={
         status.HTTP_200_OK: {"description": "Employment updated"},
         status.HTTP_400_BAD_REQUEST: {
