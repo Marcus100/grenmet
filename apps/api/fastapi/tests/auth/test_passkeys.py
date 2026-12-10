@@ -489,6 +489,8 @@ async def test_a_passkey_does_not_skip_the_authenticator_of_an_ordinary_account(
     refused = await sign_in_with(async_client, device)
     assert refused.status_code == 400
     assert "Two-factor" in refused.json()["detail"]
+    # The page learns it must ask for the code (the challenge is spent: fresh ceremony).
+    assert refused.json()["code"] == "totp_code_required"
 
 
 # --- Sign count ---------------------------------------------------------------------------
@@ -1102,3 +1104,34 @@ async def test_a_confirm_stamp_does_not_open_passkey_changes(
     assert removed.json()["code"] == "recent_sign_in_required"
     assert notices == []
     assert len((await async_client.get(BASE, headers=person.headers)).json()) == 1
+
+
+async def test_a_revoked_session_cannot_save_a_passkey_after_the_route_check(
+    async_client, db_async: AsyncSession
+) -> None:
+    """The route checks the session is live, then the account lock is taken. A sign-out
+    in between must still stop the passkey (CodeRabbit 4858361623)."""
+    from src.auth.passkeys import service as passkey_service
+    from src.auth.passkeys.schemas import PasskeyRegisterVerify
+    from src.exceptions import AppException
+
+    person = await pilot_person(db_async)
+    options = (
+        await async_client.post(f"{BASE}/register/options", headers=person.headers)
+    ).json()
+    body = PasskeyRegisterVerify(
+        ceremony_token=options["ceremony_token"],
+        credential=authenticator().create(options["options"]),
+    )
+    person.row.revoked_at = utc_now()
+    db_async.add(person.row)
+    await db_async.commit()
+    with pytest.raises(AppException) as refused:
+        await passkey_service.registration_verify(
+            db_async, person.user, person.headers["Authorization"][7:], body
+        )
+    assert refused.value.status_code == 403
+    rows = await db_async.scalars(
+        select(PasskeyCredential).where(PasskeyCredential.user_id == person.user.id)
+    )
+    assert rows.all() == []

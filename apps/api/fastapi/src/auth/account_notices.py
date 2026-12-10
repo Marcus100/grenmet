@@ -82,6 +82,18 @@ IF_NOT_YOU = (
     "your other sessions on the Security page of your Barrels account."
 )
 
+#: A password change never removes a passkey and removing a passkey never ends the
+#: sessions already open, so the passkey notice asks for both.
+IF_NOT_YOU_PASSKEY = (
+    "If this was not you, secure your account now. On the Security page of your "
+    "Barrels account, remove the passkey you do not recognise (or contact the Barrels "
+    "team to have it removed), then sign out your other sessions and, if your "
+    "password may be compromised, change it. Removing the passkey alone does not "
+    "end a session that is already signed in, and changing your password does not "
+    "remove a passkey, so do all of these."
+)
+_IF_NOT_YOU_BY_CHANGE = {Change.PASSKEY_ADDED: IF_NOT_YOU_PASSKEY}
+
 
 def security_url() -> str | None:
     """The account site's Security page, or None when the setting is not a usable URL."""
@@ -96,7 +108,11 @@ def card(change: Change) -> layout.EmailCard:
         subject,
         layout.EmailCard(
             title=subject,
-            paragraphs=(WHAT_HAPPENED[change], IF_YOU_DID, IF_NOT_YOU),
+            paragraphs=(
+                WHAT_HAPPENED[change],
+                IF_YOU_DID,
+                _IF_NOT_YOU_BY_CHANGE.get(change, IF_NOT_YOU),
+            ),
             primary=layout.Action(SECURE_LABEL, url) if url else None,
             footer=(
                 "You are getting this email because the sign-in security of your "

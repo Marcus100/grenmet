@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import type { EmailCodeState } from "@/app/actions-types";
 import { getAuthConfig } from "@/lib/auth-config";
 import { EMAIL_CODE_RESEND_SECONDS } from "@/lib/email-code";
+import { passkeyUpgradeDestination } from "@/lib/passkey-offer";
 import { reportError } from "@/lib/report-error";
 import { getSafeReturnTo } from "@/lib/return-to";
 import { isAuthApiError, writeSessionCookie } from "@/lib/session";
@@ -87,6 +88,7 @@ export async function emailCodeAction(
     return await sendCode(email, read(formData, "turnstile_token"), previous);
   }
 
+  let accessToken: string | null = null;
   try {
     const session = await authApiFetch(
       getAuthConfig(),
@@ -98,6 +100,7 @@ export async function emailCodeAction(
       }
     );
     await writeSessionCookie(session.session_token, session.session_expires_at);
+    accessToken = session.access_token;
   } catch (error) {
     if (isAuthApiError(error) && error.detail === MFA_REQUIRED) {
       return {
@@ -117,5 +120,9 @@ export async function emailCodeAction(
       step: previous.step,
     };
   }
-  redirect(returnTo ?? "/");
+  // Once per browser, and only to an account with no passkey (ADR-0082).
+  const upgrade = accessToken
+    ? await passkeyUpgradeDestination(accessToken, returnTo)
+    : null;
+  redirect(upgrade ?? returnTo ?? "/");
 }
