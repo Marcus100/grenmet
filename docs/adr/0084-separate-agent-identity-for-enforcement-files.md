@@ -4,8 +4,8 @@
 
 Proposed 10 Dec 2026 (refs #3273; the 10 Dec factory review named this the most
 important gap). Nothing here is built. It waits for the owner's choice of
-option and for the organisation move to GitHub Team (#2678, owner decision of
-10 Dec 2026). Related: [ADR-0041](0041-agent-autonomy.md),
+option. The organisation is already on a paid GitHub plan, so there is no
+plan move to wait for. Related: [ADR-0041](0041-agent-autonomy.md),
 [ADR-0042](0042-agents-merge-into-dev.md).
 
 ## Context
@@ -42,14 +42,17 @@ that leaves the owner's token in an agent's shell fixes nothing.
   bypass actors and no review count. The merge limit lives in the hook and the
   gate (read in this session).
 - **Facts from other issues:** runner limits already cap the factory at about
-  40 concurrent jobs, which Team raises to 60 (#3141). Codex hooks fail open
+  40 concurrent jobs, which a higher plan raises (#3141). Codex hooks fail open
   (#3287).
-- **Not verified:** the exact current GitHub prices; whether push rulesets are
-  offered on public repositories on the Free plan; whether the organisation's
-  current plan is Free. `gh api orgs/barrels-grenada` reported `enterprise` in
-  its plan field on 10 Dec 2026, which does not match the owner's decision to
-  move to Team, so the owner should read the plan on the billing page before
-  relying on any plan limit below.
+- **Plan, as observed:** `gh api orgs/barrels-grenada` reported the plan
+  `enterprise` with one seat filled on 10 Dec 2026. So the organisation is on
+  GitHub Enterprise Cloud today, and is not moving to Team. Whether this is a
+  trial is **not verified**; the owner should read the billing page. The
+  earlier plan to move to Team (#2678) is therefore not a step in this ADR.
+- **Features:** push rulesets (option C) and code-owner review in rulesets are
+  features of the paid plans; I read them as available on Enterprise Cloud for
+  this repository. **Not verified** against GitHub's documentation or by
+  creating one. The exact prices are not verified either.
 
 ## Options considered
 
@@ -60,7 +63,7 @@ I could not confirm them today.
 
 **Setup (owner, about an hour):**
 
-1. Move the organisation to GitHub Team (#2678) first.
+1. Check the organisation plan on the billing page (see Evidence).
 2. Create a GitHub App owned by the organisation. Permissions: Contents
    write, Pull requests write, Issues write, Checks and Statuses read,
    Metadata read. No Administration, no Workflows, no Secrets. Install it on
@@ -77,9 +80,8 @@ I could not confirm them today.
 6. Remove the owner's own `gh auth` login and any personal token from every
    agent shell, hook environment and routine.
 
-**Cost:** the App itself is free. The organisation on Team costs a per-seat
-price (about 4 US dollars a month per seat, not verified); the App takes no
-seat. The work is the owner's hour and one helper script.
+**Cost:** the App itself is free. The organisation is already on a paid plan
+(see Evidence); the App takes no seat. The work is the owner's hour and one helper script.
 
 **Merge speed:** no change for ordinary PRs. Minting a token adds about a
 second per session. A PR on an enforcement path waits for the owner, as it does
@@ -117,7 +119,7 @@ Write on this repository, create a fine-grained token limited to this
 repository with Contents, Pull requests and Issues write, and do steps 5 and
 6 above. Store the token in a secret store, not in the repo.
 
-**Cost:** one paid seat on Team (per-seat price, not verified) plus the token
+**Cost:** one more paid seat (per-seat price, not verified) plus the token
 renewal chore. The token lives up to a year.
 
 **Merge speed:** the same as A. No per-session minting is needed.
@@ -143,12 +145,12 @@ file path restriction listing the enforcement paths, with the owner as the
 only bypass actor. Agents would still push under the owner's account, so the
 owner would need a second login for agents anyway (A or B).
 
-**Availability:** I could not confirm that push rulesets and file path
-restrictions are offered on a public repository on the Free plan. GitHub
-documents them for private and internal repositories on paid plans, so I read
-that as "not available on a public repository on Free and Team". **Not
-verified.** The owner should open the ruleset page and see whether "Push
-rulesets" appears before counting on this option.
+**Availability:** push rulesets with file path restrictions are a paid-plan
+feature. On Enterprise Cloud I expect them to be available for this
+repository, but that is **not verified**: the owner should open the ruleset
+page and see whether "Push rulesets" appears. If the organisation falls back
+to Free (see the plan lapse risk below), I do not expect them on
+a public repository.
 
 **Cost:** if offered, no extra cost beyond the plan.
 
@@ -199,8 +201,8 @@ agent cannot edit, and it keeps the hook as the second layer.
 
 ## Decision (proposed)
 
-1. **Prerequisite.** The organisation moves to GitHub Team (#2678). No phase
-   below starts before that.
+1. **Prerequisite.** The owner confirms the plan on the billing page and
+   whether it is a trial, and writes the answer under Open items.
 2. **Identity.** Create the App `barrels-factory`, installed on this
    repository only, with the permissions listed under A and no bypass role.
 3. **CODEOWNERS.** One block naming the owner on the enforcement paths, copied
@@ -217,11 +219,30 @@ agent cannot edit, and it keeps the hook as the second layer.
 
 | Phase | When | Work | Done when |
 | --- | --- | --- | --- |
-| 0 | Before Sprint 3 | Organisation on Team (#2678); owner reads the plan on the billing page | Plan confirmed |
+| 0 | Before Sprint 3 | Owner reads the plan on the billing page: trial or paid, end date | Plan and any trial end date written down |
 | 1 | Sprint 3, first half | Owner creates the App and key; helper script lands (owner-merge); one docs-only PR opened and merged as the App | A PR shows the App as author and merges |
 | 2 | Sprint 3, second half | CODEOWNERS block and the `dev` ruleset in evaluate mode (if the plan offers it), watching which agent PRs it would have blocked | Two days of runs with no false blocks |
 | 3 | Sprint 4 | Switch the ruleset to active. Move Claude, Codex and the routines to the App token. Remove the owner's login and tokens from agent shells | An agent PR on `.github/` shows "review required" and cannot merge |
 | 4 | Two weeks after phase 3 | Review: counts of blocks, wait times, any near miss. Decide on a push ruleset (C) if offered | Written in this ADR |
+
+## Risk: the Enterprise trial lapses
+
+If the plan is a trial and it ends, the organisation falls back to Free (not
+verified; the owner should confirm what GitHub does at the end). What I expect
+to still work on a public repository on Free: branch rulesets with required
+status checks, required pull requests, a CODEOWNERS file, and GitHub Apps with
+installation tokens. What I expect to stop or change: push rulesets (option C),
+and possibly required code-owner review and some ruleset settings, which are
+paid features on private repositories and may or may not apply to public ones.
+**Not verified**; check against GitHub's plan comparison.
+
+Option A does not depend on the plan. A GitHub App and its short-lived tokens
+are free on every plan, and the separate identity alone means the owner can
+review and merge enforcement PRs by hand and the owner's login is no longer in
+the agents' shells. What the plan decides is only whether GitHub itself blocks
+the merge (code-owner review) or the hook and the review gate still do. So
+phases 1 and 3 hold on any plan; phase 2 and the blocking ruleset are the only
+parts that need the paid features. Option B shares that property; C does not.
 
 ## Consequences
 
@@ -233,7 +254,8 @@ agent cannot edit, and it keeps the hook as the second layer.
 
 ## Open items
 
-- Current plan and price (see Evidence).
+- Whether the Enterprise plan is a trial, and when it ends (see Evidence).
+- Prices (not verified).
 - Whether push rulesets exist for this repository (option C).
 - Whether evaluate mode for rulesets is available on the plan the organisation
   ends up on.
