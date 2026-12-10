@@ -432,3 +432,146 @@ async def test_a_shift_crossing_midnight_works_from_its_start_and_end(
     async with api(*WORK, user_id=ids["maria"]) as client:
         sent = await client.post(f"{BASE}/me/visits", json={"qrToken": token})
     assert sent.status_code == (201 if allowed else 403)
+
+
+async def _assignment(api: Callable[..., httpx.AsyncClient], user_id: UUID) -> str:
+    async with api(*WORK, user_id=user_id) as client:
+        return (await client.get(f"{BASE}/me/shift-assignments")).json()[0]["id"]
+
+
+def _clock_path(assignment_id: str) -> str:
+    return f"{BASE}/me/shift-assignments/{assignment_id}/clock-in"
+
+
+async def test_a_cleaner_clocks_in_with_server_time(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    shift = await _assignment(api, ids["maria"])
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        sent = await client.post(
+            _clock_path(shift), json={"deviceTime": "2001-01-01T00:00:00Z"}
+        )
+    assert sent.status_code == 201, sent.text
+    body = sent.json()
+    assert body["shiftAssignmentId"] == shift and body["duplicate"] is False
+    assert body["clockedInAt"].startswith(str(TODAY.year))
+
+
+async def test_a_retry_returns_the_same_record(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    shift = await _assignment(api, ids["maria"])
+    key = {"idempotencyKey": "outbox-key-0001"}
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        first = await client.post(_clock_path(shift), json=key)
+        again = await client.post(_clock_path(shift), json=key)
+        keyless = await client.post(_clock_path(shift), json={})
+    assert first.status_code == 201
+    assert again.status_code == keyless.status_code == 200
+    assert again.json()["id"] == keyless.json()["id"] == first.json()["id"]
+    assert again.json()["clockedInAt"] == first.json()["clockedInAt"]
+    assert again.json()["duplicate"] is True
+
+
+async def test_a_key_cannot_be_reused_for_another_shift(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    shift = await _assignment(api, ids["maria"])
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        await client.post(
+            _clock_path(shift), json={"idempotencyKey": "outbox-key-0001"}
+        )
+        other = await client.post(
+            _clock_path(str(UUID(int=5))), json={"idempotencyKey": "outbox-key-0001"}
+        )
+    assert other.status_code == 409
+
+
+async def test_another_cleaners_shift_is_refused_and_nothing_is_written(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    marias = await _assignment(api, ids["maria"])
+    async with api(*WORK, user_id=ids["sam"]) as client:
+        stolen = await client.post(_clock_path(marias), json={})
+        unknown = await client.post(_clock_path(str(UUID(int=7))), json={})
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        mine = await client.post(_clock_path(marias), json={})
+    assert stolen.status_code == unknown.status_code == 404
+    # Nothing was recorded for Maria by Sam's attempt: hers is a first clock-in.
+    assert mine.status_code == 201 and mine.json()["duplicate"] is False
+
+
+@pytest.mark.parametrize(
+    ("now", "allowed"),
+    [
+        (time(5, 44), False),
+        (time(5, 45), True),
+        (time(14, 30), True),
+        (time(14, 31), False),
+    ],
+)
+async def test_clock_in_respects_the_shift_window(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    clock: Callable[[datetime], None],
+    now: time,
+    allowed: bool,
+) -> None:
+    ids = await _roster(api, accounts)
+    shift = await _assignment(api, ids["maria"])
+    clock(_at(TODAY, now))
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        sent = await client.post(_clock_path(shift), json={})
+    assert sent.status_code == (201 if allowed else 403)
+
+
+async def test_clock_in_needs_the_work_key_and_a_staff_record(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    shift = await _assignment(api, ids["maria"])
+    async with api("janitorial.view", *MANAGER[1:], user_id=ids["maria"]) as client:
+        no_key = await client.post(_clock_path(shift), json={})
+    async with api(*WORK) as client:
+        no_staff = await client.post(_clock_path(shift), json={})
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        signed_out = await client.post(_clock_path(shift), json={})
+    assert no_key.status_code == no_staff.status_code == 403
+    assert signed_out.status_code in (401, 403)  # POST: CSRF check may answer first
+
+
+async def test_a_cancelled_shift_cannot_be_clocked_in(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    shift = await _assignment(api, ids["maria"])
+    async with api(*MANAGER) as client:
+        board = (
+            await client.get(
+                f"{BASE}/shifts",
+                params={
+                    "site": "GND",
+                    "from": TODAY.isoformat(),
+                    "to": TODAY.isoformat(),
+                },
+            )
+        ).json()
+        row = next(r for r in board["assignments"] if r["id"] == shift)
+        await client.patch(
+            f"{BASE}/shift-assignments/{shift}",
+            json={
+                "shiftPatternId": row["shiftPatternId"],
+                "zoneId": row["zoneId"],
+                "status": "cancelled",
+                "expectedRevision": row["revision"],
+            },
+        )
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        sent = await client.post(_clock_path(shift), json={})
+    assert sent.status_code == 404

@@ -66541,6 +66541,119 @@
         }
       }
     },
+    "/api/v1/janitorial/me/shift-assignments/{assignment_id}/clock-in": {
+      "post": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Clock in on my shift",
+        "description": "Clocks the signed-in cleaner in on their own scheduled shift, for contractor cleaners who have no HR employment. The server sets the time; the phone's clock is stored as evidence only. Allowed from 15 minutes before the start to 30 after the end (Grenada time), else 403. Repeating the call, or retrying with the same idempotencyKey, returns the same record with duplicate=true (200 instead of 201). Another cleaner's shift is a 404.",
+        "operationId": "janitorialClockIn",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assignment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Assignment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClockInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanerClockIn"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/janitorial/me/visits": {
       "get": {
         "tags": [
@@ -117344,6 +117457,37 @@
         ],
         "title": "CleanerArea"
       },
+      "CleanerClockIn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "shiftAssignmentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shiftassignmentid"
+          },
+          "clockedInAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Clockedinat"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "shiftAssignmentId",
+          "clockedInAt",
+          "duplicate"
+        ],
+        "title": "CleanerClockIn"
+      },
       "CleanerProblem": {
         "properties": {
           "id": {
@@ -117531,6 +117675,38 @@
           "completedAt"
         ],
         "title": "CleanerVisit"
+      },
+      "ClockInRequest": {
+        "properties": {
+          "idempotencyKey": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 8,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotencykey"
+          },
+          "deviceTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Devicetime"
+          }
+        },
+        "type": "object",
+        "title": "ClockInRequest"
       },
       "ClockPunchApprove": {
         "properties": {

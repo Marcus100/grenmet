@@ -4150,6 +4150,7 @@ export { checkInCreateSchema } from "./checkInCreateSchema.js";
 export { checkInPublicSchema } from "./checkInPublicSchema.js";
 export { checkoutSessionPublicSchema } from "./checkoutSessionPublicSchema.js";
 export { cleanerAreaSchema } from "./cleanerAreaSchema.js";
+export { cleanerClockInSchema } from "./cleanerClockInSchema.js";
 export { cleanerProblemPropertiesCategoryEnumSchema } from "./cleanerProblemPropertiesCategoryEnumSchema.js";
 export { cleanerProblemPropertiesStatusEnumSchema } from "./cleanerProblemPropertiesStatusEnumSchema.js";
 export { cleanerProblemSchema } from "./cleanerProblemSchema.js";
@@ -4157,6 +4158,7 @@ export { cleanerShiftSchema } from "./cleanerShiftSchema.js";
 export { cleanerVisitSchema } from "./cleanerVisitSchema.js";
 export { clientErrorAppSchema } from "./clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./clientErrorReportSchema.js";
+export { clockInRequestSchema } from "./clockInRequestSchema.js";
 export { clockPunchApproveBodySchema } from "./clockPunchApproveBodySchema.js";
 export { clockPunchApproveSchema } from "./clockPunchApproveSchema.js";
 export { clockPunchesPublicSchema } from "./clockPunchesPublicSchema.js";
@@ -9164,6 +9166,20 @@ export { janitorialBuildingSchema } from "./janitorialBuildingSchema.js";
 export { janitorialBundleItemSchema } from "./janitorialBundleItemSchema.js";
 export { janitorialBundleSchema } from "./janitorialBundleSchema.js";
 export { janitorialCatalogueSchema } from "./janitorialCatalogueSchema.js";
+export {
+  janitorialClockInBodySchema,
+  janitorialClockInErrorSchema,
+  janitorialClockInPathAssignmentIdSchema,
+  janitorialClockInPathSchema,
+  janitorialClockInResponseSchema,
+  janitorialClockInStatus201Schema,
+  janitorialClockInStatus401Schema,
+  janitorialClockInStatus403Schema,
+  janitorialClockInStatus404Schema,
+  janitorialClockInStatus409Schema,
+  janitorialClockInStatus422Schema,
+  janitorialClockInStatus503Schema,
+} from "./janitorialClockInSchema.js";
 export {
   janitorialCompleteVisitErrorSchema,
   janitorialCompleteVisitPathSchema,

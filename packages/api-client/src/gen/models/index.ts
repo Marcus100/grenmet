@@ -4144,6 +4144,7 @@ export type { CheckInCreate } from "./CheckInCreate.js";
 export type { CheckInPublic } from "./CheckInPublic.js";
 export type { CheckoutSessionPublic } from "./CheckoutSessionPublic.js";
 export type { CleanerArea } from "./CleanerArea.js";
+export type { CleanerClockIn } from "./CleanerClockIn.js";
 export type { CleanerProblem } from "./CleanerProblem.js";
 export type { CleanerProblemPropertiesCategoryEnum } from "./CleanerProblemPropertiesCategoryEnum.js";
 export { cleanerProblemPropertiesCategoryEnum } from "./CleanerProblemPropertiesCategoryEnum.js";
@@ -4154,6 +4155,7 @@ export type { CleanerVisit } from "./CleanerVisit.js";
 export type { ClientErrorApp } from "./ClientErrorApp.js";
 export { clientErrorApp } from "./ClientErrorApp.js";
 export type { ClientErrorReport } from "./ClientErrorReport.js";
+export type { ClockInRequest } from "./ClockInRequest.js";
 export type { ClockPunchApprove } from "./ClockPunchApprove.js";
 export type { ClockPunchApproveBody } from "./ClockPunchApproveBody.js";
 export type { ClockPunchesPublic } from "./ClockPunchesPublic.js";
@@ -9092,6 +9094,20 @@ export type { JanitorialBuilding } from "./JanitorialBuilding.js";
 export type { JanitorialBundle } from "./JanitorialBundle.js";
 export type { JanitorialBundleItem } from "./JanitorialBundleItem.js";
 export type { JanitorialCatalogue } from "./JanitorialCatalogue.js";
+export type {
+  JanitorialClockInBody,
+  JanitorialClockInOptions,
+  JanitorialClockInPath,
+  JanitorialClockInResponse,
+  JanitorialClockInResponses,
+  JanitorialClockInStatus201,
+  JanitorialClockInStatus401,
+  JanitorialClockInStatus403,
+  JanitorialClockInStatus404,
+  JanitorialClockInStatus409,
+  JanitorialClockInStatus422,
+  JanitorialClockInStatus503,
+} from "./JanitorialClockIn.js";
 export type {
   JanitorialCompleteVisitOptions,
   JanitorialCompleteVisitPath,

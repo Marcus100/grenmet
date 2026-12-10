@@ -55,6 +55,26 @@ class CleanerVisit(BaseModel):
     completedAt: UtcDateTime | None
 
 
+class ClockInRequest(BaseModel):
+    # A retry with the same key answers with the original record. The phone's
+    # clock is stored as evidence only; the clock-in time is the server's.
+    idempotencyKey: Annotated[
+        str | None,
+        Field(
+            default=None, min_length=8, max_length=100, pattern=r"^[A-Za-z0-9._:-]+$"
+        ),
+    ]
+    deviceTime: UtcDateTime | None = None
+
+
+class CleanerClockIn(BaseModel):
+    id: UUID
+    shiftAssignmentId: UUID
+    clockedInAt: UtcDateTime
+    # True when this call returned an earlier clock-in instead of making one.
+    duplicate: bool
+
+
 class AreaQr(BaseModel):
     areaId: int
     areaCode: str
