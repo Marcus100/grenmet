@@ -21,6 +21,7 @@ updates:
       - /
       - /.github/actions/*
     target-branch: dev
+    open-pull-requests-limit: 2
     schedule:
       interval: weekly
     commit-message:
@@ -120,13 +121,14 @@ updates:
   - package-ecosystem: docker
     directory: /infra/weather
     target-branch: dev
+    open-pull-requests-limit: 2
     schedule:
       interval: weekly
     commit-message:
       prefix: ⬆
     ignore:
       # Standardized on the uv workspace interpreter; see the API image above.
-      - dependency-name: ghcr.io/marcus100/base/python
+      - dependency-name: marcus100/base/python
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
@@ -135,6 +137,7 @@ updates:
   - package-ecosystem: docker
     directory: /.devcontainer
     target-branch: dev
+    open-pull-requests-limit: 2
     schedule:
       interval: weekly
     commit-message:
@@ -153,6 +156,7 @@ updates:
       - /surface/api
       - /surface/nginx
     target-branch: dev
+    open-pull-requests-limit: 2
     schedule:
       interval: weekly
     commit-message:
@@ -167,23 +171,48 @@ updates:
           - version-update:semver-major
           - version-update:semver-minor
 
-  # Docker Compose (weather stack, wis2box, SURFACE, verification harness)
+  # Docker Compose (wis2box). Images are deliberately pinned to wis2box 1.3.0
+  # (Elasticsearch 8, Loki 2, Prometheus 2, Traefik v2): no major bumps by bot.
   - package-ecosystem: docker-compose
-    directories:
-      - /infra/weather
-      - /wis2box
-      - /surface
-      - /scripts/verification
+    directory: /wis2box
     target-branch: dev
+    open-pull-requests-limit: 2
     schedule:
       interval: weekly
     commit-message:
       prefix: ⬆
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
 
-  # Dev container features and image reference (devcontainer.json)
+  # Docker Compose (weather stack, SURFACE, verification harness)
+  - package-ecosystem: docker-compose
+    directories:
+      - /infra/weather
+      - /surface
+      - /scripts/verification
+    target-branch: dev
+    open-pull-requests-limit: 2
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ⬆
+    ignore:
+      # PostgreSQL majors are planned by hand (#2650, #2588).
+      - dependency-name: postgres
+        update-types:
+          - version-update:semver-major
+      - dependency-name: timescale/timescaledb-ha
+        update-types:
+          - version-update:semver-major
+
+  # Dev container features. devcontainer.json has none today, so this is idle until
+  # one is added; kept so a future feature is not missed.
   - package-ecosystem: devcontainers
     directory: /
     target-branch: dev
+    open-pull-requests-limit: 2
     schedule:
       interval: weekly
     commit-message:
@@ -193,6 +222,7 @@ updates:
   - package-ecosystem: pre-commit
     directory: /apps/api/fastapi
     target-branch: dev
+    open-pull-requests-limit: 2
     schedule:
       interval: weekly
     commit-message:
