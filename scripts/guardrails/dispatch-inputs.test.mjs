@@ -11,7 +11,35 @@ const WORKFLOWS = new URL(".github/workflows/", ROOT);
 const PINNED_DIGEST = /@sha256:[0-9a-f]{64}$/u;
 const YAML_FILE = /\.ya?ml$/u;
 const NEWLINE = /\r?\n/u;
-const TRAILING_COMMENT = /\s+#.*$/u;
+const OPENS_VALUE = /[:-]$/u;
+const WHITESPACE = /\s/u;
+
+// Drops a trailing ` # comment`, but never text inside a quoted value: a quote
+// opens only where a value starts (after `:` or `-`), and `#` ends the line only
+// outside quotes and after whitespace.
+export function stripComment(line) {
+  let quote = "";
+  let last = "";
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (quote) {
+      if (char === quote) {
+        quote = "";
+      }
+    } else if (
+      (char === '"' || char === "'") &&
+      (last === "" || OPENS_VALUE.test(last))
+    ) {
+      quote = char;
+    } else if (char === "#" && i > 0 && WHITESPACE.test(line[i - 1])) {
+      return line.slice(0, i).trimEnd();
+    }
+    if (!WHITESPACE.test(char)) {
+      last = char;
+    }
+  }
+  return line;
+}
 const LOOSE_INPUTS_KEY = /^ {4}inputs:\s*$/u;
 const INPUT_NAME = /^ {6}([\w-]+):\s*$/u;
 const INPUT_TYPE = /^ {8}type:\s*(\S+)\s*$/u;
@@ -71,6 +99,8 @@ const ODD_DISPATCH =
 const FLOW_ON = /^["']?on["']?\s*:\s*[{[].*workflow_dispatch.*\{/u;
 const QUOTE_START = /^[^:]+:\s*(["'])(?:(?!\1).)*$/u;
 const SPELLING = /spelling/u;
+const NEVER_CLOSED = /never closed/u;
+const UNSUPPORTED_RUN = /unsupported run/u;
 const DISPATCH_ANY = /^( *)workflow_dispatch:(.*)$/u;
 const PROPERTY = /^ {8}[\w-]+:(\s.*)?$/u;
 const EMPTY_VALUE = /^\s*(\{\s*\}|null|~)?\s*$/u;
@@ -81,7 +111,7 @@ const EMPTY_VALUE = /^\s*(\{\s*\}|null|~)?\s*$/u;
 export function dispatchInputs(source) {
   const lines = source
     .split(NEWLINE)
-    .map((line) => line.replace(TRAILING_COMMENT, ""))
+    .map(stripComment)
     .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"));
   for (const line of lines) {
     if (ODD_DISPATCH.test(line) || FLOW_ON.test(line)) {
@@ -133,6 +163,7 @@ export function dispatchInputs(source) {
       assert.ok(indent >= 10, `unexpected indentation: ${line}`);
     }
   }
+  assert.equal(openQuote, "", "a quoted value is never closed");
   assert.ok(
     !inInputs || inputs.length > 0,
     "workflow_dispatch declares inputs but none were parsed"
@@ -295,31 +326,69 @@ test("the parser refuses other spellings of the key and skips quoted multi-line 
   assert.deepEqual(dispatchInputs(quoted), [{ name: "a", type: "boolean" }]);
 });
 
+test("a hash inside a quoted value is not a comment", () => {
+  const source = [
+    "on:",
+    "  workflow_dispatch:",
+    "    inputs:",
+    "      a:",
+    "        type: boolean",
+    "        description: 'see issue #12'",
+    '        default: "x # y" # real comment',
+    "      b:",
+    "        type: string",
+    "",
+  ].join("\n");
+  assert.deepEqual(dispatchInputs(source), [
+    { name: "a", type: "boolean" },
+    { name: "b", type: "string" },
+  ]);
+  assert.equal(stripComment("k: 'a #b' # c"), "k: 'a #b'");
+  assert.equal(stripComment("k: v # c"), "k: v");
+  assert.equal(stripComment("k: don't # c"), "k: don't");
+  const open = [
+    "on:",
+    "  workflow_dispatch:",
+    "    inputs:",
+    "      a:",
+    "        description: 'never closed",
+    "",
+  ].join("\n");
+  assert.throws(() => dispatchInputs(open), NEVER_CLOSED);
+});
+
 // Inputs reach scripts through env: only, never inside a run: block, where an
 // expression is substituted into the shell text before it runs.
 const RUN_LINE = /^(\s*)(?:-\s+)?run:\s*(.*)$/u;
-const BLOCK_SCALAR = /^[|>][+-]?\d*$/u;
+// A run key spelled any other way (quoted, spaced, or inside a flow mapping) is
+// not read by the scan, so it is refused outright.
+const ODD_RUN =
+  /(?:^|[{,])\s*(?:-\s+)?(?:["']run["']\s*:|run\s+:)|[{,]\s*run\s*:/u;
 const INPUT_EXPRESSION =
-  /\$\{\{[^}]*\b(?:github\.event\.inputs|inputs)\b[^}]*\}\}|github\.event\.inputs/u;
+  /\$\{\{(?:(?!\}\}).)*?\b(?:github\.event\.inputs|inputs)\b|github\.event\.inputs/su;
 
 export function runBlocks(source) {
   const lines = source.split(NEWLINE);
   const blocks = [];
   for (const [index, line] of lines.entries()) {
-    const match = RUN_LINE.exec(line);
+    const code = line.trimStart().startsWith("#") ? "" : line;
+    if (ODD_RUN.test(code)) {
+      assert.fail(`unsupported run: spelling: ${line.trim()}`);
+    }
+    const match = RUN_LINE.exec(code);
     if (!match) {
       continue;
     }
-    const indent = match[1].length + (line.trimStart().startsWith("-") ? 2 : 0);
+    const indent = match[1].length + (code.trimStart().startsWith("-") ? 2 : 0);
+    // The value and every more-indented line after it: block scalars, plain or
+    // quoted multi-line values and a value on the next line.
     const body = [match[2]];
-    if (BLOCK_SCALAR.test(match[2].trim())) {
-      for (const next of lines.slice(index + 1)) {
-        const nextIndent = INDENT.exec(next)?.[1].length ?? 0;
-        if (next.trim() !== "" && nextIndent <= indent) {
-          break;
-        }
-        body.push(next);
+    for (const next of lines.slice(index + 1)) {
+      const nextIndent = INDENT.exec(next)?.[1].length ?? 0;
+      if (next.trim() !== "" && nextIndent <= indent) {
+        break;
       }
+      body.push(next);
     }
     blocks.push(body.join("\n"));
   }
@@ -331,20 +400,30 @@ test("no run: block interpolates an inputs expression", () => {
     file,
     readFileSync(new URL(file, WORKFLOWS), "utf8"),
   ]);
+  assert.ok(sources.length >= 30, "read the workflows");
   const actions = new URL(".github/actions/", ROOT);
-  for (const dir of readdirSync(actions)) {
+  let actionFiles = 0;
+  for (const entry of readdirSync(actions, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
     for (const name of ["action.yml", "action.yaml"]) {
+      const url = new URL(`${entry.name}/${name}`, actions);
+      let text;
       try {
-        sources.push([
-          `actions/${dir}/${name}`,
-          readFileSync(new URL(`${dir}/${name}`, actions), "utf8"),
-        ]);
-      } catch {
-        // No file under this spelling.
+        text = readFileSync(url, "utf8");
+      } catch (error) {
+        if (error.code === "ENOENT") {
+          // This directory uses the other spelling.
+          continue;
+        }
+        throw error;
       }
+      sources.push([`actions/${entry.name}/${name}`, text]);
+      actionFiles += 1;
     }
   }
-  assert.ok(sources.length > 30);
+  assert.ok(actionFiles >= 1, "read at least one composite action file");
   for (const [file, source] of sources) {
     for (const block of runBlocks(source)) {
       assert.doesNotMatch(
@@ -362,4 +441,31 @@ test("the run-block scan sees an inputs expression", () => {
   assert.equal(runBlocks(bad).length, 2);
   assert.match(runBlocks(bad)[0], INPUT_EXPRESSION);
   assert.doesNotMatch(runBlocks(bad)[1], INPUT_EXPRESSION);
+});
+
+test("the run-block scan reads every spelling of a run body", () => {
+  const expr = (inner) => `\${{ ${inner} }}`;
+  for (const text of [
+    `steps:\n  - run: | # note\n      echo ${expr("inputs.x")}\n`,
+    `steps:\n  - run: |2-\n      echo ${expr("inputs.x")}\n`,
+    `steps:\n  - run:\n      echo ${expr("inputs.x")}\n`,
+    `steps:\n  - run: echo a\n      ${expr("inputs.x")}\n`,
+    `  - run: "echo a\n      ${expr("inputs.x")}"\n`,
+    `steps:\n  - run: echo ${expr("format('{0}', inputs.x)")}\n`,
+    `steps:\n  - run: echo ${expr("github.event.inputs.x")}\n`,
+  ]) {
+    assert.match(runBlocks(text).join("\n"), INPUT_EXPRESSION, text);
+  }
+  assert.doesNotMatch(
+    runBlocks(`steps:\n  - run: echo ${expr("matrix.x")} inputs\n`).join("\n"),
+    INPUT_EXPRESSION
+  );
+  for (const text of [
+    "steps: [{ run: echo hi }]",
+    '  - "run": echo hi',
+    "  - run : echo hi",
+    "steps:\n  - { name: a, run: echo hi }",
+  ]) {
+    assert.throws(() => runBlocks(text), UNSUPPORTED_RUN, text);
+  }
 });
