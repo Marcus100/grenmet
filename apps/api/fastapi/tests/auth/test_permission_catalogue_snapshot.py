@@ -100,7 +100,7 @@ def test_organisation_bound_keys_match_the_snapshot() -> None:
         for key, entry in _snapshot()["permissions"].items()
         if entry["binding"] == "organisation"
     }
-    assert ORGANISATION_BOUND_KEYS == bound
+    assert bound == ORGANISATION_BOUND_KEYS
 
 
 async def test_seeded_roles_hold_the_snapshot_keys(db_async: AsyncSession) -> None:

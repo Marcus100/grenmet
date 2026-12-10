@@ -17,6 +17,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src.app_waitlists import app_open, app_waitlist
+from src.app_waitlists import service as app_waitlists_service
 from src.audit.models import AuditEntry
 from src.database import async_session_factory
 from src.email_layout import CARD_TEMPLATE
@@ -27,7 +29,7 @@ from src.notifications.models import (
     OutboundEmailStatus,
     SuppressionReason,
 )
-from src.subscriptions import app_open, app_waitlist, constants, service
+from src.subscriptions import constants, service
 from src.subscriptions.config import subscriptions_settings
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
@@ -350,7 +352,7 @@ async def test_the_list_name_survives_launch(
 
 def test_a_cap_of_three_is_the_sign_up_limit() -> None:
     # The production limit: three sign-up mails an hour.
-    assert service.APP_NOTICE_EMAIL_LIMIT_PER_HOUR == 3
+    assert app_waitlists_service.APP_NOTICE_EMAIL_LIMIT_PER_HOUR == 3
 
 
 # ── Send-time re-check, erasure, pacing, audit, one chain (#2495 review) ──────

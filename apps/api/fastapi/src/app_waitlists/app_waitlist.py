@@ -3,7 +3,7 @@
 Each coming-soon app has one mailing list, keyed ``app-open-<app id>``, in the
 existing ``list_subscription`` table. Sign-up, double opt-in, one-list
 unsubscribe, preferences and the pending-row purge all come from the
-subscriptions domain.
+subscriptions module.
 
 The app ids and names here mirror the shared catalogue: ``status: "soon"`` in
 ``packages/ui/src/lib/app-status.ts`` and the ``name`` in

@@ -26,13 +26,13 @@ Claude Code fills these in; in Codex, run the commands.
    before a risky merge. Review the final diff and resolve failures before
    committing. Then run
    `node scripts/guardrails/risk-tier.mjs --base origin/dev`: for `standard` or
-   `high` risk, run `/code-review` first (Codex: `/review`; a fresh-context reviewer) unless it
+   `high` risk, run a fresh-context review first (the `team-roles` skill, `code-reviewer` role) unless it
    already ran on this diff, and fix or answer each finding. If a gate fails twice
    on the same error, stop and report it (failure budget in `AGENTS.md`).
    For web UI changes in `gms` or `gaa-admin`, also run `pnpm e2e` (a SKIP
    means no dev server is running; say so in the recap). Tests, builds,
    commits and pushes are heavy commands: on the shared machine they run through
-   `~/.local/bin/heavy`, one at a time (the hooks enforce it;
+   `~/.local/bin/heavy`, within its `HEAVY_SLOTS` limit (the hooks enforce it;
    `docs/agents/tool-usage.md` → Heavy commands).
 
 3. Stage only authorized changes, preserving unrelated staged and unstaged work.
@@ -68,7 +68,7 @@ Claude Code fills these in; in Codex, run the commands.
       `CodeRabbit <comment id>: Won't fix: <reason>`. A `risk:high` PR also
       needs a clean `security-reviewer` pass, named in the PR body; a
       cross-family review is advisory and never gates the merge
-      (`docs/agents/workflow.md` → Cross-family review for risk:high). For a cross-tool review, post the block from
+      (`docs/agents/workflow.md` → Review layers). For a cross-tool review, post the block from
       `pnpm agents:handoff` as a PR comment the same way.
    4. Enforcement files stop after CI and review: the hook refuses an agent
       merge of one outright. An agent-rules file merges once its security line
@@ -110,7 +110,7 @@ Claude Code fills these in; in Codex, run the commands.
       lists the files changed. Use `PushNotification` when the session has it.
       The fallback is the `factory-landed` issue, #2663
       (`docs/agents/factory.md` → Follow-ups): without the tool, post the same
-      text as a comment on it (`docs/agents/workflow.md` → Phone alert).
+      text as a comment on it (`docs/agents/workflow.md` → Merging into dev step 4).
 
    In a cloud session `gh pr` is blocked: use the `gh api` forms in
    `docs/agents/tool-usage.md` → GitHub from a cloud session (create the PR,

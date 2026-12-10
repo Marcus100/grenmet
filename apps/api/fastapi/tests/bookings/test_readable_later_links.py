@@ -21,8 +21,8 @@ from src.bookings import manage_link, manage_secret, reminders
 from src.bookings.models import Booking
 from tests.bookings.test_deposits import _paid_booking
 from tests.bookings.test_manage_links import (
-    _manage_token,
     _mail_html,
+    _manage_token,
     _open,
 )
 from tests.bookings.test_public_bookings import (
@@ -38,7 +38,9 @@ from tests.bookings.test_readable_manage_link import _other_secret, _split
 NAIVE = datetime(2026, 12, 1, 10, 0)
 
 
-async def _later_token(db: AsyncSession, org_id: str, prefix: str, reference: str) -> str:
+async def _later_token(
+    db: AsyncSession, org_id: str, prefix: str, reference: str
+) -> str:
     """The manage link of the mail with this dedupe prefix: readable, not signed."""
     token = _manage_token(await _mail_html(db, org_id, prefix))
     assert not manage_link.is_signed(token), token
@@ -67,9 +69,7 @@ async def _minted(db: AsyncSession, booking_id: str) -> str:
 
 
 def test_a_later_token_is_the_reference_and_22_url_safe_characters() -> None:
-    token = manage_link.mint_readable(
-        "BBB-1001", uuid.uuid4(), "org-one", "a" * 64
-    )
+    token = manage_link.mint_readable("BBB-1001", uuid.uuid4(), "org-one", "a" * 64)
     assert manage_secret.parse(token) == ("BBB-1001", _tag_of(token, "BBB-1001"))
     assert not manage_link.is_signed(token)
     assert manage_secret.SECRET_LENGTH == len(_tag_of(token, "BBB-1001")) == 22
@@ -157,8 +157,7 @@ async def test_every_later_mail_carries_a_readable_link(
 
     queued = await reminders.enqueue_due_reminders(
         db_async,
-        now=(await _booking_for(db_async, booking_id)).starts_at
-        - timedelta(hours=20),
+        now=(await _booking_for(db_async, booking_id)).starts_at - timedelta(hours=20),
         organisation_id=studio.org_id,
     )
     assert queued == 1

@@ -636,7 +636,7 @@ export function selfCheck({ keep = false, repo = repoRoot, root, task }) {
 // measured (Codex defaulted to gpt-6-astra in the first pilot, Claude to Opus).
 // Tiers pair comparable models so agents are compared like for like.
 export const MODEL_TIERS = {
-  balanced: { claude: "claude-sonnet-5-5", codex: "gpt-6.1-sol" },
+  balanced: { claude: "claude-sonnet-5-5", codex: "gpt-6-luna" },
   cheap: { claude: "claude-haiku-5-5", codex: "gpt-6-luna" },
 };
 
