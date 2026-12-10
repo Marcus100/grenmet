@@ -31,9 +31,11 @@
     "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "production",
     "AUTH_API_URL": "https://api.barrels.gd",
     "AUTH_API_V1_STR": "/api/v1",
-    "AUTH_APP_URL": "https://auth.barrels.gd"
+    "AUTH_APP_URL": "https://auth.barrels.gd",
+    // Cloudflare is the only proxy in front of a Worker and appends the visitor.
+    "VISITOR_IP_PROXY_HOPS": "1"
   },
-  // Secret (never in this file): GMSDASH_SSO_CLIENT_SECRET.
+  // Secrets (never in this file): GMSDASH_SSO_CLIENT_SECRET, TRUSTED_WEB_SECRET.
   "env": {
     "staging": {
       "name": "gmsdash-web-staging",
@@ -57,7 +59,8 @@
         "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "staging",
         "AUTH_API_URL": "https://api.staging.barrels.gd",
         "AUTH_API_V1_STR": "/api/v1",
-        "AUTH_APP_URL": "https://auth.staging.barrels.gd"
+        "AUTH_APP_URL": "https://auth.staging.barrels.gd",
+        "VISITOR_IP_PROXY_HOPS": "1"
       }
     }
   }

@@ -13,7 +13,7 @@ only what differs for gmsdash.
 ## Differences from Events
 
 - Workers `gmsdash-web` (production) and `gmsdash-web-staging`; R2 buckets `gmsdash-web-opennext-cache` and `gmsdash-web-staging-opennext-cache`.
-- One Worker secret: `GMSDASH_SSO_CLIENT_SECRET` (same value as the API; unset keeps sign-in off). No `TRUSTED_WEB_SECRET`: gmsdash does not forward a visitor address.
+- Two Worker secrets: `GMSDASH_SSO_CLIENT_SECRET` (same value as the API; unset keeps sign-in off) and `TRUSTED_WEB_SECRET` (same value as the API; lets the Worker send the visitor address on the sign-in hand-off).
 - Vars in `wrangler.jsonc`: `AUTH_API_URL`, `AUTH_API_V1_STR`, `AUTH_APP_URL`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`. The deploy passes `NEXT_PUBLIC_RELEASE` and, when set, `NEXT_PUBLIC_SENTRY_DSN` (variable `SENTRY_DSN_GMSDASH`).
 - Security headers: the Report-Only CSP is sent by the app (`next.config.ts` `headers()`), so it does not depend on Traefik. Traefik's other headers do not apply to a Worker; Cloudflare adds HSTS only if enabled on the zone, so check `curl -sI` on staging against the Docker response before cutover.
 - The staging Access gate (Traefik basic-auth today) does not apply: create a Cloudflare Access application for `gmsdash.staging.barrels.gd` before attaching the domain.
@@ -27,11 +27,13 @@ only what differs for gmsdash.
    pnpm --dir apps/web/gmsdash exec wrangler r2 bucket create gmsdash-web-opennext-cache
    pnpm --dir apps/web/gmsdash exec wrangler r2 bucket create gmsdash-web-staging-opennext-cache
    ```
-3. Set the secret per Worker (paste when asked):
+3. Set the secrets per Worker (paste when asked; `TRUSTED_WEB_SECRET` is the same value as the API's, and lets the Worker send the visitor's address on the sign-in hand-off so one visitor cannot use up the API's limit for everyone behind Cloudflare; set it before cutover):
    ```bash
    cd apps/web/gmsdash
    pnpm exec wrangler secret put GMSDASH_SSO_CLIENT_SECRET --env staging
+   pnpm exec wrangler secret put TRUSTED_WEB_SECRET --env staging
    pnpm exec wrangler secret put GMSDASH_SSO_CLIENT_SECRET   # production
+   pnpm exec wrangler secret put TRUSTED_WEB_SECRET          # production
    ```
 4. Run the workflow for staging, create the Access application for `gmsdash.staging.barrels.gd`, then add the Custom Domain to `gmsdash-web-staging` (Cloudflare replaces the DNS record; Docker stops receiving traffic). Check `/api/health`, `/`, `/signin`, a meteogram as an entitled member, and `/runtime-env.js`.
 5. Production: first get the production bundle onto `gmsdash-web`. `wrangler secret put` can create an empty placeholder Worker, and staging passing does not deploy production. Run the workflow for production (a published `v*` release from `main`, approved by the `production` reviewer, or a manual run from the tag) and wait for it to succeed. Only then attach the Custom Domain `gmsdash.barrels.gd` to `gmsdash-web`. Keep Docker `web-gmsdash` for one release.
