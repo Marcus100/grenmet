@@ -5,11 +5,19 @@ marks every value sensitive so a reader without ``audit.view_sensitive`` sees it
 masked. An edit that changes nothing writes nothing.
 """
 
+from datetime import timedelta
+
+import pytest
 from sqlalchemy import select
 
+from src.audit import service as audit_service
 from src.audit.models import AuditEntry
-from src.auth.schemas import AccountProfileUpdate, UserUpdateMe
+from src.auth import service, usernames
+from src.auth.config import auth_settings
+from src.auth.models import User
+from src.auth.schemas import AccountProfileUpdate, UserUpdate, UserUpdateMe
 from src.auth.service import update_account_profile, update_user_me
+from src.auth.utils import create_access_token
 from tests.factories import make_user
 from tests.utils.utils import random_email
 
@@ -92,3 +100,147 @@ async def test_me_update_of_name_is_audited_without_email_row(db_async):
     )
     assert len(await _rows(db_async, user, "account_profile")) == 1
     assert await _rows(db_async, user, "account_email") == []
+
+
+async def _all_rows(db, user_id):
+    db.expire_all()
+    return list(
+        (
+            await db.scalars(
+                select(AuditEntry).where(
+                    AuditEntry.entity_type == "account",
+                    AuditEntry.entity_id == str(user_id),
+                    AuditEntry.record_type.in_(["account_profile", "account_email"]),
+                )
+            )
+        ).all()
+    )
+
+
+async def test_title_edit_is_audited(db_async):
+    user = await make_user(db_async)
+    await update_account_profile(
+        session=db_async, user=user, profile_in=AccountProfileUpdate(title="DR")
+    )
+    (row,) = await _all_rows(db_async, user.id)
+    (change,) = row.changes
+    assert change["field"] == "title" and change["new"] == "DR"
+    assert change["sensitive"] is True
+
+
+async def test_email_and_name_edit_writes_one_row_for_each(db_async):
+    user = await make_user(db_async)
+    await update_user_me(
+        session=db_async,
+        current_user=user,
+        user_in=UserUpdateMe(
+            email=random_email(), first_name="Grace", current_password="password123"
+        ),
+    )
+    kinds = sorted(r.record_type for r in await _all_rows(db_async, user.id))
+    assert kinds == ["account_email", "account_profile"]
+
+
+async def test_a_reader_without_view_sensitive_sees_the_values_masked(db_async):
+    user = await make_user(db_async)
+    await update_account_profile(
+        session=db_async,
+        user=user,
+        profile_in=AccountProfileUpdate(first_name="Ada"),
+    )
+    reader = await make_user(db_async)
+    page = await audit_service.list_admin_entries(
+        session=db_async, actor=reader, entity_type="account"
+    )
+    mine = [e for e in page.data if e.entity_id == str(user.id)]
+    assert mine
+    changes = [c for e in mine for c in e.changes]
+    assert changes and all(c.masked for c in changes)
+    assert all(c.old is None and c.new is None for c in changes)
+    admin = await make_user(db_async, superuser=True)
+    seen = await audit_service.list_admin_entries(
+        session=db_async, actor=admin, entity_type="account"
+    )
+    values = [
+        c.new for e in seen.data if e.entity_id == str(user.id) for c in e.changes
+    ]
+    assert "Ada" in values
+
+
+async def test_a_failed_commit_keeps_neither_the_edit_nor_its_audit_row(
+    db_async, monkeypatch
+):
+    user = await make_user(db_async)
+    user_id, first = user.id, user.first_name
+
+    async def broken():
+        raise RuntimeError("commit failed")
+
+    monkeypatch.setattr(db_async, "commit", broken)
+    with pytest.raises(RuntimeError):
+        await update_account_profile(
+            session=db_async,
+            user=user,
+            profile_in=AccountProfileUpdate(first_name="Lost"),
+        )
+    monkeypatch.undo()
+    await db_async.rollback()
+    assert await _all_rows(db_async, user_id) == []
+    reloaded = await db_async.get(User, user_id)
+    assert reloaded.first_name == first
+
+
+async def test_deleting_the_account_redacts_the_edit_rows(db_async):
+    user = await make_user(db_async)
+    user_id = user.id
+    await update_user_me(
+        session=db_async,
+        current_user=user,
+        user_in=UserUpdateMe(
+            email=random_email(), first_name="Grace", current_password="password123"
+        ),
+    )
+    await service.delete_user(session=db_async, user=user)
+    rows = await _all_rows(db_async, user_id)
+    assert len(rows) == 2
+    for row in rows:
+        for change in row.changes:
+            assert change["old"] == usernames.REDACTED
+            assert change["new"] == usernames.REDACTED
+    # Fields, actors and times stay.
+    assert {c["field"] for r in rows for c in r.changes} == {"email", "first_name"}
+    assert all(r.actor_user_id == user_id for r in rows)
+
+
+async def test_an_admin_edit_is_audited_under_the_admin(db_async):
+    target = await make_user(db_async)
+    admin = await make_user(db_async, superuser=True)
+    target_id, admin_id = target.id, admin.id
+    audit_service.set_actor(db_async, admin_id)
+    await service.update_user(
+        session=db_async,
+        db_user=target,
+        user_in=UserUpdate(first_name="Edited", last_name="Person"),
+    )
+    (row,) = await _all_rows(db_async, target_id)
+    assert row.actor_user_id == admin_id
+    assert {c["field"] for c in row.changes} == {"first_name", "last_name"}
+    assert all(c["sensitive"] for c in row.changes)
+
+
+async def test_patch_me_route_audits_the_edit(async_client, db_async):
+    user = await make_user(db_async)
+    user_id = user.id
+    token = create_access_token(
+        user_id,
+        expires_delta=timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+    response = await async_client.patch(
+        "/api/v1/auth/users/me",
+        json={"first_name": "Routed"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    (row,) = await _all_rows(db_async, user_id)
+    assert row.actor_user_id == user_id
+    assert row.changes[0]["new"] == "Routed"
