@@ -150,6 +150,9 @@ async def _refuse_second_step(
 async def second_step_options(
     session: AsyncSession, user: User, token: str
 ) -> PasskeyOptionsPublic:
+    # Lock order of every passkey path: the account row first (held to the commit),
+    # so options and verification never wait on each other in a cycle.
+    await session.refresh(user, with_for_update=True)
     if await factor_lockout.is_locked(str(user.id)):
         raise AccountLockedError()
     login_session = await _second_step_session(session, user, token)
@@ -158,6 +161,9 @@ async def second_step_options(
         for row in await service._credentials(session, user)
         if row.disabled_at is None
     ]
+    if not credentials:
+        # allowCredentials is never empty here: the account is already known.
+        raise AppException("Add a passkey in account security first.", 403)
     options = webauthn.generate_authentication_options(
         rp_id=auth_settings.PASSKEY_RP_ID,
         allow_credentials=[
@@ -255,7 +261,9 @@ async def second_step_verify(
     if row is None:
         raise await _refuse_second_step(session, user)
     try:
-        verified = service.verify_assertion(body.credential, challenge, row)
+        verified = service.verify_assertion(
+            body.credential, challenge, row, handle_optional=True
+        )
     except Exception as exc:
         raise await _refuse_second_step(session, user, row, exc)
     await _accept_assertion(session, user, row, verified)
@@ -415,6 +423,9 @@ async def step_up_options(
     """Start the ceremony for request R. The signed-in auth-site account must be the
     request's user: another account, a spent or expired request and a locked account
     all use R up and answer the same way."""
+    # Lock order of verification: the account row, then request R (held to the commit),
+    # so options and verify cannot each hold one and wait for the other.
+    await session.refresh(user, with_for_update=True)
     request = await _load_request(session, request_id)
     if request is None:
         raise _gone()
@@ -512,7 +523,9 @@ async def _verify_step_up_ceremony(
     if row is None:
         raise await _refuse_second_step(session, user)
     try:
-        verified = service.verify_assertion(body.credential, challenge, row)
+        verified = service.verify_assertion(
+            body.credential, challenge, row, handle_optional=True
+        )
     except Exception as exc:
         raise await _refuse_second_step(session, user, row, exc)
     await _accept_assertion(session, user, row, verified)

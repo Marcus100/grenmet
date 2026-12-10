@@ -978,3 +978,147 @@ async def test_a_second_passkey_for_someone_whose_passkey_is_only_a_first_factor
         f"{BASE}/register/options", headers=mailbox.headers
     )
     assert allowed.status_code == 200, allowed.text
+
+
+# --- An absent user handle (WebAuthn: allowCredentials names the account) -----------------
+
+
+def without_handle(credential: dict[str, Any]) -> dict[str, Any]:
+    credential["response"].pop("userHandle", None)
+    return credential
+
+
+async def test_a_second_step_assertion_without_a_user_handle_is_accepted(
+    async_client, db_async: AsyncSession
+) -> None:
+    person, device = await staff_with_passkey(async_client, db_async)
+    session = await code_session(db_async, person.user)
+    options = (
+        await async_client.post(f"{BASE}/second-step/options", headers=session.headers)
+    ).json()
+    done = await async_client.post(
+        f"{BASE}/second-step/verify",
+        headers=session.headers,
+        json={
+            "ceremony_token": options["ceremony_token"],
+            "credential": without_handle(device.get(options["options"])),
+        },
+    )
+    assert done.status_code == 200, done.text
+    await db_async.refresh(session.row)
+    assert session.row.mfa_verified_at is not None
+
+
+async def test_a_second_step_assertion_with_the_wrong_user_handle_is_refused(
+    async_client, db_async: AsyncSession
+) -> None:
+    person, device = await staff_with_passkey(async_client, db_async)
+    session = await code_session(db_async, person.user)
+    refused = await second_step(
+        async_client, session, device, user_handle=b"someone-elses-handle-01"
+    )
+    assert refused.status_code == 400
+    await db_async.refresh(session.row)
+    assert session.row.mfa_verified_at is None
+
+
+async def test_a_step_up_assertion_without_a_user_handle_is_accepted(
+    async_client, db_async: AsyncSession
+) -> None:
+    _, device, _, admin, auth_site = await stepped_setup(async_client, db_async)
+    request_id = await make_request(async_client, admin)
+    options = (
+        await async_client.post(
+            f"{BASE}/step-up/options",
+            headers=auth_site.headers,
+            json={"request_id": request_id},
+        )
+    ).json()
+    done = await async_client.post(
+        f"{BASE}/step-up/verify",
+        headers=auth_site.headers,
+        json={
+            "request_id": request_id,
+            "ceremony_token": options["ceremony_token"],
+            "credential": without_handle(device.get(options["options"])),
+        },
+    )
+    assert done.status_code == 200, done.text
+    assert (await redeem(async_client, admin, request_id)).status_code == 200
+
+
+async def test_a_step_up_assertion_with_the_wrong_user_handle_uses_the_request_up(
+    async_client, db_async: AsyncSession
+) -> None:
+    _, device, _, admin, auth_site = await stepped_setup(async_client, db_async)
+    request_id = await make_request(async_client, admin)
+    refused = await approve(
+        async_client, auth_site, device, request_id, user_handle=b"someone-elses-hd-01"
+    )
+    assert refused.status_code == 400
+    assert (await redeem(async_client, admin, request_id)).status_code == 400
+
+
+async def test_discoverable_sign_in_still_needs_the_user_handle(
+    async_client, db_async: AsyncSession
+) -> None:
+    person, device = await staff_with_passkey(async_client, db_async)
+    options = (await async_client.post(f"{BASE}/sign-in/options")).json()
+    refused = await async_client.post(
+        f"{BASE}/sign-in/verify",
+        json={
+            "ceremony_token": options["ceremony_token"],
+            "credential": without_handle(device.get(options["options"])),
+        },
+    )
+    assert refused.status_code == 400
+    _ = person
+
+
+async def test_second_step_options_are_refused_when_no_passkey_is_active(
+    async_client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    person, _ = await staff_with_passkey(async_client, db_async)
+    session = await code_session(db_async, person.user)
+
+    async def none_left(*_a: Any, **_k: Any) -> list[PasskeyCredential]:
+        return []
+
+    monkeypatch.setattr(two_step.service, "_credentials", none_left)
+    refused = await async_client.post(
+        f"{BASE}/second-step/options", headers=session.headers
+    )
+    assert refused.status_code == 403
+    issued = await db_async.scalars(
+        select(AuthChallenge).where(
+            AuthChallenge.purpose == two_step.SECOND_STEP_PURPOSE
+        )
+    )
+    assert issued.first() is None
+
+
+async def test_step_up_options_lock_the_account_before_the_request(
+    async_client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lock order of verification: account row, then request R (so options and
+    verify cannot wait on each other in a cycle)."""
+    _, device, _, admin, auth_site = await stepped_setup(async_client, db_async)
+    request_id = await make_request(async_client, admin)
+    order: list[str] = []
+    real_refresh = AsyncSession.refresh
+    real_load = two_step._load_request
+
+    async def refresh(self: AsyncSession, instance: Any, *a: Any, **k: Any) -> None:
+        if isinstance(instance, User) and k.get("with_for_update"):
+            order.append("account")
+        await real_refresh(self, instance, *a, **k)
+
+    async def load(*a: Any, **k: Any) -> Any:
+        order.append("request")
+        return await real_load(*a, **k)
+
+    monkeypatch.setattr(AsyncSession, "refresh", refresh)
+    monkeypatch.setattr(two_step, "_load_request", load)
+    done = await approve(async_client, auth_site, device, request_id)
+    assert done.status_code == 200, done.text
+    assert order[:2] == ["account", "request"]

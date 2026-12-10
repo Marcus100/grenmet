@@ -386,7 +386,11 @@ def _challenge_bytes(challenge: AuthChallenge) -> bytes:
 
 
 def verify_assertion(
-    credential: dict[str, Any], challenge: AuthChallenge, row: PasskeyCredential
+    credential: dict[str, Any],
+    challenge: AuthChallenge,
+    row: PasskeyCredential,
+    *,
+    handle_optional: bool = False,
 ) -> Any:
     """Check one assertion against the stored challenge and credential: not from a
     cross-origin frame, the user handle of this credential, and the library's checks of
@@ -394,11 +398,18 @@ def verify_assertion(
     failure; the caller turns that into the one generic 400.
 
     The library's own count check is left out (current count 0): the clone rule
-    (``_apply_sign_count``) also disables the credential, audits it and sends the notice."""
+    (``_apply_sign_count``) also disables the credential, audits it and sends the notice.
+
+    The handle is mandatory on anonymous discoverable sign-in (it names the account).
+    ``handle_optional`` is for the two paths where the account is already known and
+    ``allowCredentials`` lists its passkeys: WebAuthn lets the authenticator omit the
+    handle there, so an absent one passes once the caller confirmed the credential is
+    the user's; a supplied one must still match."""
     _check_not_cross_origin(credential)
     handle = credential["response"].get("userHandle")
-    if not handle or not secrets.compare_digest(
-        base64url_to_bytes(handle), row.user_handle
+    if (handle or not handle_optional) and (
+        not handle
+        or not secrets.compare_digest(base64url_to_bytes(handle), row.user_handle)
     ):
         raise ValueError("user handle")
     return webauthn.verify_authentication_response(
