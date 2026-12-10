@@ -62,10 +62,9 @@ Claude Code fills these in; in Codex, run the commands.
       on its own line: `**Fresh-context review**`, `Reviewer: code-reviewer`,
       `Head: <full head sha>`, the findings, then `Verdict: no blocking
       findings` (`docs/agents/workflow.md` → Review layers). Fix or answer each
-      finding, including every CodeRabbit Major or Critical, as lines in a
-      PR comment: `CodeRabbit <comment id>: Fixed in <sha>`,
-      `CodeRabbit <comment id>: Not applicable: <reason>` or
-      `CodeRabbit <comment id>: Won't fix: <reason>`. A `risk:high` PR also
+      finding. On a standard-risk PR the review also covers migration safety,
+      money paths, authorisation, privacy and test gaps (`docs/agents/workflow.md`
+      → Review layers). A `risk:high` PR also
       needs a clean `security-reviewer` pass, named in the PR body; a
       cross-family review is advisory and never gates the merge
       (`docs/agents/workflow.md` → Review layers). For a cross-tool review, post the block from
@@ -86,16 +85,14 @@ Claude Code fills these in; in Codex, run the commands.
       (`docs/agents/workflow.md` → Merging into dev).
    5. Otherwise run the merge gate, alone in its command:
       `node scripts/agents/review-gate.mjs <num>`. It checks CI, the risk
-      label, the review records, that every CodeRabbit Major or Critical is
-      answered, and the commit trailers, all for the current head
+      label, the review records, and the commit trailers, all for the current head
       (`docs/agents/workflow.md` → Review layers). Exit 1: fix or answer
-      each FAIL and run it again; a WAIT line means CI or CodeRabbit is still
-      running, so wait, do not fix. When it asks for `@coderabbitai review`,
-      post that comment and wait about a minute. Exit 3: owner-merge for an enforcement file, stop as
+      each FAIL and run it again; a WAIT line means CI is still
+      running, so wait, do not fix. Exit 3: owner-merge for an enforcement file, stop as
       in step 4; for an agent-rules file only, the gate still exits 3 until it is
       updated, so check every gate line yourself and merge only when all of them pass: CI green on
       the head, the `Security review` line for this exact head, and each other line the gate prints
-      (the risk label, the review records, every CodeRabbit Major or Critical answered, the commit
+      (the risk label, the review records, the commit
       trailers). A FAIL or WAIT on any of them blocks the merge. Exit 2: bad arguments. A
       `risk:high` cross-family FAIL is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner).
       Only on exit 0, or with that one informational FAIL, merge it yourself,

@@ -31,9 +31,9 @@ Everything it prints from the pull request (title, comments, check names, file n
 
    Exit 2 is a usage or GitHub read error; exit 5 means a merge was tried and is not confirmed. `READY` with a failed gate exits 1.
 
-3. Read the `Gate:` line. `PASS` or `PASS with documented exception(s): …` lets the merge run. `FAIL` or `WAIT` names each gate check that is open (review record, CodeRabbit answers, co-author trailers, required checks): fix or answer those, as `docs/agents/workflow.md` → Review layers says. If the gate cannot pass and no documented exception covers it, the merge needs a person: report it, do not work around it.
+3. Read the `Gate:` line. `PASS` or `PASS with documented exception(s): …` lets the merge run. `FAIL` or `WAIT` names each gate check that is open (review record, co-author trailers, required checks): fix or answer those, as `docs/agents/workflow.md` → Review layers says. If the gate cannot pass and no documented exception covers it, the merge needs a person: report it, do not work around it.
 
-4. Read every line under `Comments:` before merging: they are inline review comments made on this head, by CodeRabbit or people. Answer any that names a real defect. They never change the verdict, so reading them is your step.
+4. Read every line under `Comments:` before merging: they are inline review comments made on this head, by bots or people. Answer any that names a real defect. They never change the verdict, so reading them is your step.
 
 5. Merge, only when the user asked to land or merge this PR. If they only asked whether it is ready, stop after step 4 and report the verdict, the `Gate:` line and the comments; do not merge. Run exactly:
 

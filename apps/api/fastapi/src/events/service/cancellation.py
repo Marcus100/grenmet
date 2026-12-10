@@ -97,7 +97,7 @@ async def cancel_locked_event(
             "starts_at": listing.starts_at.isoformat(),
         },
     )
-    activity.record(
+    await activity.record(
         db,
         actor_id=user.id,
         action="listing.cancelled",
@@ -165,7 +165,7 @@ async def postpone_event(
         dedupe_key=f"listing.postponed:{key}:{after['starts_at']}",
         payload={"actor_id": str(user.id), "starts_at": after["starts_at"]},
     )
-    activity.record(
+    await activity.record(
         db,
         actor_id=user.id,
         action="listing.rescheduled",
@@ -249,7 +249,7 @@ async def refund_ticket(
     except IntegrityError:
         await db.rollback()
         raise EventsConflict("This ticket was already refunded") from None
-    activity.record(
+    await activity.record(
         db,
         actor_id=user.id,
         action="ticket.refunded",

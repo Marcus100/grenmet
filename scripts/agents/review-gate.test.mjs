@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -1112,15 +1113,21 @@ test("coderabbit waits until CodeRabbit has reviewed the head", () => {
   assert.equal(checkCodeRabbit(failed).status, "FAIL");
 });
 
-test("CodeRabbit off in the base branch config is an explicit SKIP, findings still count", () => {
+test("CodeRabbit off in the base branch config is an explicit SKIP, its findings are not read", () => {
   const off = data({ checkRuns: [], config: { coderabbit: "off" } });
   assert.equal(checkCodeRabbit(off).status, "SKIP");
   const offWithMajor = data({
     checkRuns: [],
     config: { coderabbit: "off" },
+    reviewComments: [finding(1, "Major"), finding(2, "Critical")],
+  });
+  assert.equal(checkCodeRabbit(offWithMajor).status, "SKIP");
+  const requiredWithMajor = data({
+    checkRuns: [],
+    config: { coderabbit: "required" },
     reviewComments: [finding(1, "Major")],
   });
-  assert.equal(checkCodeRabbit(offWithMajor).status, "FAIL");
+  assert.equal(checkCodeRabbit(requiredWithMajor).status, "FAIL");
 });
 
 const ADDITIONAL = `<summary><picture><img src="https://example.test/message.svg" alt=""></picture> Additional comments: 1</summary><blockquote>
@@ -1677,4 +1684,72 @@ test("'Fixed in <sha>' cannot settle a finding that names no file", () => {
     reviewComments: [pathless, reply(2, 1, `Fixed in ${FIX} (${PATH})`)],
   });
   assert.notEqual(answer(pathless, named, ["1"]), null);
+});
+
+// CodeRabbit retired 10 Dec 2026 (cost): the base-branch setting is "off".
+const NO_RABBIT_CONFIG = {
+  "contents/scripts/agents/review-gate.json": {
+    content: Buffer.from(JSON.stringify({ coderabbit: "off" })).toString(
+      "base64"
+    ),
+  },
+};
+const withoutRabbit = (overrides = {}) => {
+  const base = pagesFor();
+  return {
+    ...base,
+    ...NO_RABBIT_CONFIG,
+    [`commits/${HEAD}/check-runs`]: base[`commits/${HEAD}/check-runs`].filter(
+      (check) => check.name !== CODERABBIT_RUN.name
+    ),
+    ...overrides,
+  };
+};
+
+test("the committed review-gate.json has CodeRabbit off", () => {
+  const file = fileURLToPath(new URL("./review-gate.json", import.meta.url));
+  assert.equal(JSON.parse(readFileSync(file, "utf8")).coderabbit, "off");
+});
+
+test("with CodeRabbit off, a PR with no CodeRabbit review passes the whole gate", () => {
+  const outcome = runGate(7, { api: fakeApi(withoutRabbit()) });
+  assert.equal(outcome.exitCode, 0, render(7, outcome));
+  assert.equal(
+    outcome.results.find((r) => r.name === "coderabbit").status,
+    "SKIP"
+  );
+});
+
+test("with CodeRabbit off, every other check stays as strict", () => {
+  const exitOf = (overrides) =>
+    runGate(7, { api: fakeApi(withoutRabbit(overrides)) });
+  // fresh-review: no review record.
+  const noReview = exitOf({ "issues/7/comments": [] });
+  assert.equal(noReview.exitCode, EXIT_FAIL);
+  assert.equal(
+    noReview.results.find((r) => r.name === "fresh-review").status,
+    "FAIL"
+  );
+  // ci: a required check still failing.
+  const failing = exitOf({
+    [`commits/${HEAD}/check-runs`]: [
+      run("Biome Check"),
+      { ...run("CI Success"), conclusion: "failure" },
+    ],
+  });
+  assert.equal(failing.exitCode, EXIT_FAIL);
+  // owner-paths: enforcement files still stop at owner-merge.
+  const owner = exitOf({
+    "pulls/7/files": [{ filename: ".github/workflows/ci.yml" }],
+  });
+  assert.equal(owner.exitCode, EXIT_OWNER_MERGE);
+  // high-risk: risk:high without the security reviewer still fails.
+  const high = exitOf({
+    "pulls/7": { ...pagesFor()["pulls/7"], labels: [{ name: "risk:high" }] },
+  });
+  assert.equal(high.exitCode, EXIT_FAIL);
+  assert.equal(
+    high.results.find((r) => r.name === "high-risk").status,
+    "FAIL"
+  );
 });

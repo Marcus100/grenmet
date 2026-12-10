@@ -25,6 +25,10 @@ Typed env in `src/lib/env.ts` (`docs/env.md` -> gmsdash). Sentry is wired (`inst
 
 Compose service `web-gmsdash` with its own Traefik router and certificate (`gmsdash.${BASE_DOMAIN}`), release scope entry in `scripts/ci/release-scope.mjs`, API env `GMSDASH_APP_URL` / `GMSDASH_SSO_CLIENT_SECRET`. Needs a DNS record for `gmsdash.*` and the GitHub environment secret `GMSDASH_SSO_CLIENT_SECRET` (optional: empty keeps sign-in off). The worker fetch is off until `MODELS_GUIDANCE_ENABLED=true` on the worker.
 
+## Cloudflare Workers (ADR-0073, #2653)
+
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-gmsdash-workers.yml`; Docker stays the live service until the owner cuts the domain over. Runbook: `docs/operations/gmsdash-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

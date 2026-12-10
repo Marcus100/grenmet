@@ -824,7 +824,7 @@ Totals: 847 paths and 1028 operations.
 | POST | `/api/v1/janitorial/me/problems` | me | yes | Report a problem at an area | `janitorialReportProblem` |
 | POST | `/api/v1/janitorial/me/problems/{problem_id}/photos` | me | yes | Attach a photo to my problem report | `janitorialAttachProblemPhoto` |
 | GET | `/api/v1/janitorial/me/shift-assignments` | me | yes | List my shifts | `janitorialListMyShifts` |
-| GET | `/api/v1/janitorial/me/visits` | me | yes | List my visits today | `janitorialListMyVisits` |
+| GET | `/api/v1/janitorial/me/visits` | me | yes | List my recent visits | `janitorialListMyVisits` |
 | POST | `/api/v1/janitorial/me/visits` | me | yes | Start an area visit | `janitorialStartVisit` |
 | POST | `/api/v1/janitorial/me/visits/{visit_id}/complete` | me | yes | Mark an area visit done | `janitorialCompleteVisit` |
 | POST | `/api/v1/janitorial/me/visits/{visit_id}/photos` | me | yes | Attach photo proof to my visit | `janitorialAttachVisitPhoto` |

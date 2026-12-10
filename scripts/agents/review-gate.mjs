@@ -1028,6 +1028,15 @@ function sortFindings(findings) {
 }
 
 export function checkCodeRabbit(data) {
+  // Retired (10 Dec 2026): "off" reads no CodeRabbit comment, review or check,
+  // so nothing CodeRabbit says (even from a stray run) can block a merge.
+  if (coderabbitSetting(data.config?.coderabbit) === "off")
+    return result(
+      "coderabbit",
+      "SKIP",
+      `CodeRabbit is off in scripts/agents/review-gate.json on ${data.pull.base.ref}; its comments are not read`,
+      []
+    );
   const sorted = sortFindings(coderabbitFindings(data));
   const { info, summary } = sorted;
   const failures = [...sorted.failures];

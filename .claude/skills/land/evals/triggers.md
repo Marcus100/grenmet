@@ -7,7 +7,7 @@ Checked by hand in fresh Claude Code and Codex sessions; see docs/agents/skill-s
 - Is PR 2674 ready to merge?
 - What is #2707 waiting on?
 - Land 2702 into dev once it is green.
-- Check the checks, review line and CodeRabbit comments on PR 2664.
+- Check the checks, review line and inline review comments on PR 2664.
 
 ## Should not trigger
 

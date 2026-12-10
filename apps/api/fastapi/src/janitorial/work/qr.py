@@ -11,11 +11,8 @@ refused. A scan is a record of a label, not proof of presence: the label never
 changes, so anyone with a photo of it can produce the same token.
 """
 
-import base64
-import hashlib
-import hmac
-
 from src.auth.config import auth_settings
+from src.utils import signed_token
 
 CURRENT_VERSION = "v1"
 _KEY_INFO = {"v1": b"janitorial-area-qr-key-v1"}
@@ -23,24 +20,15 @@ _CONTEXT = b"janitorial-area-qr:"
 _SIGNATURE_BYTES = 12
 
 
-def hkdf(ikm: bytes, *, info: bytes, length: int = 32) -> bytes:
-    prk = hmac.new(bytes(32), ikm, hashlib.sha256).digest()
-    output, block, counter = b"", b"", 1
-    while len(output) < length:
-        block = hmac.new(prk, block + info + bytes([counter]), hashlib.sha256).digest()
-        output += block
-        counter += 1
-    return output[:length]
-
-
 def _signature(version: str, code: str) -> str:
-    key = hkdf(
-        auth_settings.SECRET_KEY.get_secret_value().encode(), info=_KEY_INFO[version]
+    key = signed_token.derive_key(
+        auth_settings.SECRET_KEY.get_secret_value(), info=_KEY_INFO[version]
     )
-    digest = hmac.new(
-        key, _CONTEXT + version.encode() + b":" + code.encode(), hashlib.sha256
-    ).digest()
-    return base64.urlsafe_b64encode(digest[:_SIGNATURE_BYTES]).decode().rstrip("=")
+    return signed_token.tag(
+        key,
+        _CONTEXT + version.encode() + b":" + code.encode(),
+        length=_SIGNATURE_BYTES,
+    )
 
 
 def sign_area(code: str) -> str:
@@ -55,6 +43,6 @@ def verify_area(token: str) -> str | None:
     version, code, signature = parts
     if version not in _KEY_INFO or not code:
         return None
-    if hmac.compare_digest(signature.encode(), _signature(version, code).encode()):
+    if signed_token.matches(_signature(version, code), signature):
         return code
     return None

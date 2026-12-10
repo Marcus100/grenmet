@@ -18,6 +18,16 @@ export const env = createEnv({
       (value) => value || undefined,
       z.string().min(32).optional()
     ),
+    // Shared with the API's TRUSTED_WEB_SECRET. Set only on the Cloudflare
+    // Worker (a Worker reaches the API from shared Cloudflare addresses, so the
+    // API needs the visitor's address to rate-limit the sign-in hand-off per
+    // visitor). Unset: no visitor address is forwarded, as on Docker.
+    TRUSTED_WEB_SECRET: z.preprocess(
+      (value) => value || undefined,
+      z.string().min(32).optional()
+    ),
+    // Trusted proxies in front of this server that append to x-forwarded-for.
+    VISITOR_IP_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
   },
   client: {
     NEXT_PUBLIC_SENTRY_DSN: z.string().optional(),
@@ -33,6 +43,8 @@ export const env = createEnv({
     AUTH_APP_URL: process.env.AUTH_APP_URL,
     GMSDASH_SESSION_COOKIE_NAME: process.env.GMSDASH_SESSION_COOKIE_NAME,
     GMSDASH_SSO_CLIENT_SECRET: process.env.GMSDASH_SSO_CLIENT_SECRET,
+    TRUSTED_WEB_SECRET: process.env.TRUSTED_WEB_SECRET,
+    VISITOR_IP_PROXY_HOPS: process.env.VISITOR_IP_PROXY_HOPS,
     NEXT_PUBLIC_SENTRY_DSN: readPublicEnv("NEXT_PUBLIC_SENTRY_DSN"),
     NEXT_PUBLIC_SENTRY_ENVIRONMENT: readPublicEnv(
       "NEXT_PUBLIC_SENTRY_ENVIRONMENT"

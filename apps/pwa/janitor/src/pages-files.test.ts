@@ -34,9 +34,9 @@ describe("Cloudflare Pages files", () => {
     expect(all.get("X-Frame-Options")).toBe("DENY");
     expect(all.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(all.get("Strict-Transport-Security")).toBe("max-age=31536000");
-    // Janitor uses no camera, microphone or location yet (area scans with photo proof, #2893, will need the camera).
+    // The camera is for this site only, to scan area labels (#2893).
     expect(all.get("Permissions-Policy")).toBe(
-      "camera=(), microphone=(), geolocation=()"
+      "camera=(self), microphone=(), geolocation=()"
     );
   });
 
