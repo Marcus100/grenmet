@@ -573,6 +573,7 @@ jobs:
         if: always()
         with:
           sarif_file: "trivy-results.sarif"
+          category: trivy-test-image-fixable
 
       - name: Validate Docker image
         run: |
