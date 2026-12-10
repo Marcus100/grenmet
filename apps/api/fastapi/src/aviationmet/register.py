@@ -3,10 +3,25 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.aviationmet.event_names import EVENTS
-from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
 
 _ENTITLEMENT = "aviationmet"
+
+PUBLISHER = "aviationmet"
+#: Warning kind (``WarningKind`` value) to the event noun.
+_NOUNS = {"aerodrome": "aerodrome_warning", "wind_shear": "wind_shear_warning"}
+#: Step (a ``TransmissionAction`` value, or "expire") to the past tense.
+_STEPS = {"issue": "issued", "cancel": "cancelled", "expire": "expired"}
+#: Event name per (kind, step); ``events.py`` publishes by it.
+EVENT_NAMES: dict[tuple[str, str], str] = {
+    (kind, step): f"{PUBLISHER}.{noun}_{past}"
+    for kind, noun in _NOUNS.items()
+    for step, past in _STEPS.items()
+}
+EVENTS = tuple(
+    EventDef(name, "src.aviationmet.events:WarningEvent")
+    for name in EVENT_NAMES.values()
+)
 
 DOMAIN = Domain(
     name="aviationmet",

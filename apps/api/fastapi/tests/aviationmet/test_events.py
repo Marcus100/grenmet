@@ -4,13 +4,15 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox
 from src.aviationmet import events, service
-from src.aviationmet.models import AviationWarning, TransmissionAction
+from src.aviationmet.models import AviationWarning, Transmission, TransmissionAction
 from src.aviationmet.register import DOMAIN
+from src.domains import DOMAINS
+from src.integration_events import EventCatalogue
 from src.utils.datetime import utc_now
 from tests.aviationmet.test_warning_routes import API, _draft, _world
 
@@ -43,10 +45,12 @@ async def test_issue_cancel_and_expiry_each_publish_one_event(
     world = await _world(db_async)
     shown = await _draft(async_client, world)
     url = f"{API}/warnings/{shown['id']}"
-    await async_client.post(
+    checked = await async_client.post(
         f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
     )
-    await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
+    assert checked.status_code == 200, checked.text
+    issued = await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
+    assert issued.status_code == 200, issued.text
     rows = await _rows(db_async, str(shown["id"]))
     assert [r.topic for r in rows] == ["event:spy:aviationmet.aerodrome_warning_issued"]
     row = rows[0]
@@ -58,14 +62,47 @@ async def test_issue_cancel_and_expiry_each_publish_one_event(
     assert data["sequence"] == 1
     assert data["text"].startswith("TGPY AD WRNG 1 VALID ")
 
-    await async_client.post(
+    cancelled = await async_client.post(
         f"{url}/cancel", headers=world.h(world.forecaster), json={"reason": "Cleared"}
     )
-    topics = sorted(r.topic for r in await _rows(db_async, str(shown["id"])))
-    assert topics == [
+    assert cancelled.status_code == 200, cancelled.text
+    found = {r.topic: r for r in await _rows(db_async, str(shown["id"]))}
+    assert sorted(found) == [
         "event:spy:aviationmet.aerodrome_warning_cancelled",
         "event:spy:aviationmet.aerodrome_warning_issued",
     ]
+    cancel = found["event:spy:aviationmet.aerodrome_warning_cancelled"].payload["data"]
+    stored = await db_async.get(AviationWarning, shown["id"])
+    assert stored is not None
+    assert cancel["sequence"] == stored.cancel_sequence == 2
+    assert cancel["text"] == cancelled.json()["cancel_text"]
+    assert cancel["text"].startswith("TGPY AD WRNG 2 VALID ")
+
+
+@pytest.mark.asyncio
+async def test_without_a_consumer_no_row_is_written(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    live = EventCatalogue.from_domains(DOMAINS)
+    monkeypatch.setattr(integration_events, "catalogue", lambda: live)
+    world = await _world(db_async)
+    shown = await _draft(async_client, world)
+    url = f"{API}/warnings/{shown['id']}"
+    checked = await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
+    assert checked.status_code == 200, checked.text
+    issued = await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
+    assert issued.status_code == 200, issued.text
+    assert await _rows(db_async, str(shown["id"])) == []
+    logged = await db_async.scalar(
+        select(func.count())
+        .select_from(Transmission)
+        .where(Transmission.warning_id == shown["id"])
+    )
+    assert logged == 1
 
 
 @pytest.mark.asyncio
@@ -115,8 +152,8 @@ async def test_publishing_the_same_occurrence_again_adds_nothing(
 
 
 def test_event_names_cover_every_kind_and_step() -> None:
-    from src.aviationmet.event_names import EVENT_NAMES
     from src.aviationmet.models import TransmissionAction, WarningKind
+    from src.aviationmet.register import EVENT_NAMES
 
     steps = {TransmissionAction.ISSUE.value, TransmissionAction.CANCEL.value, "expire"}
     assert set(EVENT_NAMES) == {(k.value, s) for k in WarningKind for s in steps}

@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import integration_events
 from src.models import BaseModel, UtcDateTime
 
-from .event_names import EVENT_NAMES, PUBLISHER
 from .models import AviationWarning, TransmissionAction
+from .register import EVENT_NAMES, PUBLISHER
 
 
 class WarningEvent(BaseModel):
