@@ -10,7 +10,6 @@ from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
-from src.dependencies import SessionDep
 from src.exceptions import NotFoundError
 from src.utils.pdf_response import pdf_response
 from src.utils.query_types import SqlDatetime, SqlText
@@ -415,14 +414,13 @@ async def load_history(
     *,
     author: AuthorDep,
     session: AuthoringSessionDep,
-    main_session: SessionDep,
     response: Response,
     product_id: UUID,
 ) -> ProductHistory:
     response.headers.update(NO_STORE)
     try:
         rows = await service.history(session, product_id, author.allowed_kinds)
-        names = await service.actor_names(main_session, rows)
+        names = await service.actor_names(author.main_session, rows)
         return ProductHistory(
             history=[
                 ProductHistoryEntry.model_validate(
@@ -603,7 +601,6 @@ async def load_aviation_history(
     *,
     author: AuthorDep,
     session: AuthoringSessionDep,
-    main_session: SessionDep,
     response: Response,
     draft_id: UUID,
 ) -> AviationHistory:
@@ -611,7 +608,7 @@ async def load_aviation_history(
     author.require_kind("aviation")
     try:
         rows = await service.aviation_history(session, draft_id)
-        names = await service.actor_names(main_session, rows)
+        names = await service.actor_names(author.main_session, rows)
         return AviationHistory(
             revisions=[
                 AviationRevisionRead(

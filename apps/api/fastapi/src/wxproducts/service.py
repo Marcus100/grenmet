@@ -244,7 +244,7 @@ async def list_authored(
 
 
 async def actor_names(
-    main_session: AsyncSession,
+    main_session: AsyncSession | None,
     rows: list[ProductRevision] | list[AviationDraftRevision],
 ) -> dict[str, str]:
     """Names for the actors of history rows, looked up in the main database.
@@ -262,7 +262,7 @@ async def actor_names(
         (await main_session.execute(select(User).where(User.id.in_(ids.values()))))
         .scalars()
         .all()
-        if ids
+        if ids and main_session is not None
         else []
     )
     found = {str(user.id): user.full_name or user.email for user in users}

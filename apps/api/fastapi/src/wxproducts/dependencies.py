@@ -33,6 +33,9 @@ AdvisorySessionDep = Annotated[AsyncSession, Depends(get_db, use_cache=False)]
 class ProductAuthor:
     user: User
     allowed_kinds: list[str]
+    # Main-database session, so history reads can resolve actor names without a
+    # second route parameter.
+    main_session: AsyncSession | None = None
 
     def require_kind(self, kind: str) -> None:
         if kind not in self.allowed_kinds:
@@ -47,7 +50,7 @@ async def get_author(user: BrowserUser, session: SessionDep) -> ProductAuthor:
         raise AuthorizationError(
             "Your account is not authorized to author GMS products."
         )
-    return ProductAuthor(user, kinds)
+    return ProductAuthor(user, kinds, session)
 
 
 async def require_session(session: WxProductsSessionDep) -> AsyncSession:
