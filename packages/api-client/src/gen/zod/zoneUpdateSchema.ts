@@ -9,5 +9,5 @@ export const zoneUpdateSchema = z.object({
   name: z.string().min(1).max(100),
   areaIds: z.array(z.int()).max(1000),
   active: z.boolean(),
-  expectedRevision: z.int().min(1),
+  expectedRevision: z.int().min(1).max(2147483647),
 });

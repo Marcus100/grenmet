@@ -683,6 +683,47 @@ async def test_photos_attach_only_to_the_cleaners_own_records_once_and_up_to_a_c
     assert len(listed[0]["photos"]) == 5
 
 
+@pytest.mark.usefixtures("usable")
+async def test_parallel_photo_attaches_cannot_exceed_the_cap(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    fresh_weather_engine: Engine,
+) -> None:
+    ids = await _roster(api, accounts)
+    _own(fresh_weather_engine, "CleanCo", "org-cleanco")
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        problem = (await client.post(f"{BASE}/me/problems", json=REPORT)).json()["id"]
+        sent = await asyncio.gather(
+            *(
+                client.post(
+                    f"{BASE}/me/problems/{problem}/photos",
+                    json={"fileId": str(uuid4())},
+                )
+                for _ in range(9)
+            )
+        )
+    codes = [response.status_code for response in sent]
+    assert codes.count(201) == 5
+    assert codes.count(409) == 4
+    stored = _rows(fresh_weather_engine, "SELECT count(*) FROM proof_photos")[0][0]
+    assert stored == 5
+
+
+async def test_an_oversized_area_id_is_a_validation_error_not_a_server_error(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+) -> None:
+    ids = await _roster(api, accounts)
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        report = await client.post(
+            f"{BASE}/me/problems", json={**REPORT, "areaId": 2**31}
+        )
+    async with api(*MANAGER) as client:
+        qr_code = await client.get(f"{BASE}/areas/{2**31}/qr")
+    assert report.status_code == 422
+    assert qr_code.status_code == 422
+
+
 def test_the_janitor_photo_purpose_is_private_and_owned_by_an_organisation_product() -> (
     None
 ):

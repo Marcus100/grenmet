@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, status
 
 from src.auth.browser import BrowserUser
 from src.janitorial.dependencies import JanitorialSession
+from src.janitorial.ids import RowId
 from src.janitorial.responses import (
     CONFLICT,
     FORBIDDEN,
@@ -83,6 +84,6 @@ async def complete_visit(
     responses={**FORBIDDEN, **NOT_FOUND, **UNAVAILABLE},
 )
 async def get_area_qr(
-    *, user: BrowserUser, session: JanitorialSession, area_id: int
+    *, user: BrowserUser, session: JanitorialSession, area_id: RowId
 ) -> Any:
     return await service.area_qr(session, user, area_id)

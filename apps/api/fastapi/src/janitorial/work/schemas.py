@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, Field, StringConstraints
 
+from src.janitorial.ids import RowId
 from src.models import BaseModel, UtcDateTime
 
 
@@ -94,7 +95,7 @@ Note = Annotated[
 
 
 class ProblemCreate(BaseModel):
-    areaId: int
+    areaId: RowId
     category: ProblemCategory
     description: Description
 

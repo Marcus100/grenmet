@@ -7,7 +7,7 @@ import * as z from "zod";
 import { cleanerProblemPropertiesCategoryEnumSchema } from "./cleanerProblemPropertiesCategoryEnumSchema.js";
 
 export const problemCreateSchema = z.object({
-  areaId: z.int(),
+  areaId: z.int().min(1).max(2147483647),
   category: cleanerProblemPropertiesCategoryEnumSchema,
   description: z.string().min(1).max(1000),
 });

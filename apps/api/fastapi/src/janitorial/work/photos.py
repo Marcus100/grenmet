@@ -65,6 +65,15 @@ async def _attach(
         uploader_id=staff.user_id,
     ):
         raise AppValidationError("The photo is not a finished upload for your company")
+    # Lock the parent record so two parallel attaches count one after the other and
+    # cannot both pass the cap. It is the only row this transaction locks.
+    parent = (
+        select(Visit.id).where(Visit.id == visit_id)
+        if visit_id
+        else select(Problem.id).where(Problem.id == problem_id)
+    )
+    if await session.scalar(parent.with_for_update()) is None:
+        raise NotFoundError("Record not found")
     owner = ProofPhoto.visit_id if visit_id else ProofPhoto.problem_id
     count = await session.scalar(
         select(func.count())

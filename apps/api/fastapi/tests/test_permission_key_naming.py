@@ -40,7 +40,12 @@ SCOPE_WORDS = frozenset({"self", "own", "department", "all"})
 def nonconformity(permission: PermissionDef) -> str | None:
     """Why the key breaks the naming rule, or ``None`` when it conforms."""
     parts = permission.key.split(".")
-    if len(parts) == 2 and parts[0] in PRODUCTS and parts[1] in ACCESS_LEVELS:
+    if (
+        len(parts) == 2
+        and parts[0] in PRODUCTS
+        and parts[1] in ACCESS_LEVELS
+        and permission.binding == "organisation"
+    ):
         # The API key scope of a platform product, ``<product>.<read|write>``: its
         # vocabulary is fixed by ADR-0029 (``api_key_scopes``), so it stays two parts.
         return None
@@ -53,6 +58,17 @@ def nonconformity(permission: PermissionDef) -> str | None:
     if parts[-1] in SCOPE_WORDS:
         return f"scope {parts[-1]!r} in the key"
     return None
+
+
+def test_a_global_two_part_product_key_is_not_exempt() -> None:
+    product, level = sorted(PRODUCTS)[0], sorted(ACCESS_LEVELS)[0]
+    key = f"{product}.{level}"
+    held_by_organisation = PermissionDef(
+        key=key, description="x", binding="organisation"
+    )
+    held_globally = PermissionDef(key=key, description="x", binding="global")
+    assert nonconformity(held_by_organisation) is None
+    assert nonconformity(held_globally) == "2 parts, not 3"
 
 
 def _current() -> dict[str, str]:

@@ -63149,6 +63149,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Building Id"
             }
           }
@@ -63362,6 +63364,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Section Id"
             }
           }
@@ -63575,6 +63579,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Area Id"
             }
           }
@@ -63687,6 +63693,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Area Id"
             }
           }
@@ -63799,6 +63807,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Task Id"
             }
           }
@@ -64896,6 +64906,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Pattern Id"
             }
           }
@@ -65109,6 +65121,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Zone Id"
             }
           }
@@ -66601,6 +66615,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Area Id"
             }
           }
@@ -100951,12 +100967,16 @@
         "properties": {
           "buildingId": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
             "title": "Buildingid"
           },
           "sectionId": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
               },
               {
                 "type": "null"
@@ -101042,7 +101062,9 @@
           "sectionId": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
               },
               {
                 "type": "null"
@@ -101084,6 +101106,7 @@
           },
           "expectedRevision": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Expectedrevision"
           }
@@ -109616,6 +109639,8 @@
         "properties": {
           "siteId": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
             "title": "Siteid"
           },
           "name": {
@@ -109652,6 +109677,7 @@
           },
           "expectedRevision": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Expectedrevision"
           }
@@ -116815,6 +116841,7 @@
           },
           "expectedRevision": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Expectedrevision"
           }
@@ -121893,7 +121920,9 @@
           },
           "buildingIds": {
             "items": {
-              "type": "integer"
+              "type": "integer",
+              "maximum": 2147483647.0,
+              "minimum": 1.0
             },
             "type": "array",
             "maxItems": 500,
@@ -140235,6 +140264,8 @@
         "properties": {
           "areaId": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
             "title": "Areaid"
           },
           "category": {
@@ -149197,6 +149228,8 @@
         "properties": {
           "buildingId": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
             "title": "Buildingid"
           },
           "name": {
@@ -149251,6 +149284,7 @@
           },
           "expectedRevision": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Expectedrevision"
           }
@@ -150439,6 +150473,8 @@
           },
           "shiftPatternId": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
             "title": "Shiftpatternid"
           },
           "staffId": {
@@ -150448,6 +150484,8 @@
           },
           "zoneId": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
             "title": "Zoneid"
           },
           "note": {
@@ -150476,10 +150514,14 @@
         "properties": {
           "shiftPatternId": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
             "title": "Shiftpatternid"
           },
           "zoneId": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
             "title": "Zoneid"
           },
           "status": {
@@ -150499,6 +150541,7 @@
           },
           "expectedRevision": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Expectedrevision"
           }
@@ -150883,6 +150926,8 @@
         "properties": {
           "siteId": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
             "title": "Siteid"
           },
           "name": {
@@ -150935,6 +150980,7 @@
           },
           "expectedRevision": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Expectedrevision"
           }
@@ -152662,6 +152708,7 @@
           },
           "expectedRevision": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Expectedrevision"
           }
@@ -156354,6 +156401,7 @@
           },
           "expectedRevision": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Expectedrevision"
           }
@@ -165694,6 +165742,8 @@
         "properties": {
           "siteId": {
             "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
             "title": "Siteid"
           },
           "name": {
@@ -165741,6 +165791,7 @@
           },
           "expectedRevision": {
             "type": "integer",
+            "maximum": 2147483647.0,
             "minimum": 1.0,
             "title": "Expectedrevision"
           }

@@ -6,6 +6,11 @@
 import type { CleanerProblemPropertiesCategoryEnum } from "./CleanerProblemPropertiesCategoryEnum.js";
 
 export type ProblemCreate = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   areaId: number;
   category: CleanerProblemPropertiesCategoryEnum;
   /**
