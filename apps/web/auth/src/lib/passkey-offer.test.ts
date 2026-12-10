@@ -75,4 +75,19 @@ describe("passkeyUpgradeDestination", () => {
     expect(await passkeyUpgradeDestination("access", "/")).toBeNull();
     expect(reportError).toHaveBeenCalledTimes(1);
   });
+
+  it("does not wrap a sign-in already headed for the prompt", async () => {
+    listPasskeys.mockResolvedValue([]);
+    expect(
+      await passkeyUpgradeDestination(
+        "access",
+        "/passkeys/new?returnTo=%2Fcontinue"
+      )
+    ).toBeNull();
+    expect(
+      await passkeyUpgradeDestination("access", "/passkeys/new")
+    ).toBeNull();
+    expect(listPasskeys).not.toHaveBeenCalled();
+    expect(rememberPasskeyOffer).not.toHaveBeenCalled();
+  });
 });

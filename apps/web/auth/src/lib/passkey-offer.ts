@@ -14,12 +14,15 @@ import { isAuthApiError } from "./session";
  * it is offered, and dismissing it keeps it set for 90 days) and only to an
  * account with no passkey. A flag that is off (404), a failed lookup or any
  * other problem means no prompt: sign-in itself must never fail because of
- * the upgrade. Browser support is checked on the prompt page, not here.
+ * the upgrade. Browser support is checked on the prompt page, not here. A
+ * sign-in already headed for the prompt (a signed-out visit to it) is not
+ * wrapped in a second one.
  */
 export async function passkeyUpgradeDestination(
   accessToken: string,
   returnTo: Route | null
 ): Promise<Route | null> {
+  if (returnTo !== null && isPasskeyPromptPath(returnTo)) return null;
   try {
     if (await hasPasskeyOffer()) return null;
     const passkeys = await listPasskeys(accessToken);
@@ -32,4 +35,12 @@ export async function passkeyUpgradeDestination(
     }
     return null;
   }
+}
+
+const PASSKEY_PROMPT_PATH = "/passkeys/new";
+const QUERY_OR_HASH = /[?#]/u;
+
+function isPasskeyPromptPath(returnTo: string): boolean {
+  const path = returnTo.split(QUERY_OR_HASH, 1)[0];
+  return path === PASSKEY_PROMPT_PATH || path === `${PASSKEY_PROMPT_PATH}/`;
 }
