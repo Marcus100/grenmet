@@ -9144,6 +9144,18 @@ export type {
   JanitorialPhotoUploadSetupStatus503,
 } from "./JanitorialPhotoUploadSetup.js";
 export type {
+  JanitorialProblemPhotoLinkOptions,
+  JanitorialProblemPhotoLinkPath,
+  JanitorialProblemPhotoLinkResponse,
+  JanitorialProblemPhotoLinkResponses,
+  JanitorialProblemPhotoLinkStatus200,
+  JanitorialProblemPhotoLinkStatus401,
+  JanitorialProblemPhotoLinkStatus403,
+  JanitorialProblemPhotoLinkStatus404,
+  JanitorialProblemPhotoLinkStatus422,
+  JanitorialProblemPhotoLinkStatus503,
+} from "./JanitorialProblemPhotoLink.js";
+export type {
   JanitorialReportProblemBody,
   JanitorialReportProblemOptions,
   JanitorialReportProblemResponse,
@@ -10886,6 +10898,7 @@ export type { PersonnelStatus } from "./PersonnelStatus.js";
 export { personnelStatus } from "./PersonnelStatus.js";
 export type { PersonSuggestion } from "./PersonSuggestion.js";
 export type { PhotoAttach } from "./PhotoAttach.js";
+export type { PhotoLink } from "./PhotoLink.js";
 export type { PhotoUploadSetup } from "./PhotoUploadSetup.js";
 export type { PlansPublic } from "./PlansPublic.js";
 export type { PlatformMemberAdd } from "./PlatformMemberAdd.js";

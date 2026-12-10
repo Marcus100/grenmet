@@ -3484,6 +3484,11 @@ export {
   useJanitorialPhotoUploadSetup,
 } from "./useJanitorialPhotoUploadSetup.js";
 export {
+  janitorialProblemPhotoLinkQueryKey,
+  janitorialProblemPhotoLinkQueryOptions,
+  useJanitorialProblemPhotoLink,
+} from "./useJanitorialProblemPhotoLink.js";
+export {
   janitorialReportProblemMutationKey,
   janitorialReportProblemMutationOptions,
   useJanitorialReportProblem,

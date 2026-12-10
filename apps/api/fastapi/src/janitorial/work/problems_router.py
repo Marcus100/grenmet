@@ -13,7 +13,7 @@ from src.janitorial.responses import (
     UNAVAILABLE,
 )
 from src.openapi_responses import BAD_REQUEST, RateLimitedBody
-from src.rate_limit import limiter, visitor_address
+from src.rate_limit import account_address, limiter, visitor_address
 from src.turnstile import require_turnstile
 
 from . import photos, problems, schemas
@@ -22,6 +22,7 @@ router = APIRouter(tags=["janitorial"])
 
 PUBLIC_REPORT_LIMIT = "5/minute"
 PUBLIC_REPORT_HOURLY_LIMIT = "30/hour"
+PHOTO_LINK_LIMIT = "120/minute"
 
 
 @router.post(
@@ -162,3 +163,25 @@ async def resolve_problem(
     payload: schemas.ProblemResolve,
 ) -> Any:
     return await problems.resolve(session, user, problem_id, payload)
+
+
+@router.get(
+    "/problems/{problem_id}/photos/{photo_id}/link",
+    response_model=schemas.PhotoLink,
+    summary="Get a short-lived link to a problem photo",
+    description="Returns a signed link (5 minutes) to one photo of a problem report. Same audience as the problem list: needs janitorial.shifts.manage and the area's building in scope; it does not need membership of the contractor's organisation. Anything else, including an unknown photo, is a 404. At most 120 a minute per account.",
+    responses={**FORBIDDEN, **NOT_FOUND, **UNAVAILABLE},
+)
+@limiter.limit(
+    PHOTO_LINK_LIMIT, key_func=account_address, scope="janitorial-photo-link"
+)
+async def problem_photo_link(
+    *,
+    request: Request,
+    user: BrowserUser,
+    session: JanitorialSession,
+    problem_id: UUID,
+    photo_id: UUID,
+) -> Any:
+    _ = request
+    return await problems.photo_link(session, user, problem_id, photo_id)

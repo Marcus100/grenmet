@@ -9204,6 +9204,19 @@ export {
   janitorialPhotoUploadSetupStatus503Schema,
 } from "./janitorialPhotoUploadSetupSchema.js";
 export {
+  janitorialProblemPhotoLinkErrorSchema,
+  janitorialProblemPhotoLinkPathPhotoIdSchema,
+  janitorialProblemPhotoLinkPathProblemIdSchema,
+  janitorialProblemPhotoLinkPathSchema,
+  janitorialProblemPhotoLinkResponseSchema,
+  janitorialProblemPhotoLinkStatus200Schema,
+  janitorialProblemPhotoLinkStatus401Schema,
+  janitorialProblemPhotoLinkStatus403Schema,
+  janitorialProblemPhotoLinkStatus404Schema,
+  janitorialProblemPhotoLinkStatus422Schema,
+  janitorialProblemPhotoLinkStatus503Schema,
+} from "./janitorialProblemPhotoLinkSchema.js";
+export {
   janitorialReportProblemBodySchema,
   janitorialReportProblemErrorSchema,
   janitorialReportProblemResponseSchema,
@@ -10955,6 +10968,7 @@ export { personChipSchema } from "./personChipSchema.js";
 export { personnelStatusSchema } from "./personnelStatusSchema.js";
 export { personSuggestionSchema } from "./personSuggestionSchema.js";
 export { photoAttachSchema } from "./photoAttachSchema.js";
+export { photoLinkSchema } from "./photoLinkSchema.js";
 export { photoUploadSetupSchema } from "./photoUploadSetupSchema.js";
 export { plansPublicSchema } from "./plansPublicSchema.js";
 export { platformMemberAddSchema } from "./platformMemberAddSchema.js";

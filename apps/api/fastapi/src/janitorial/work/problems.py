@@ -24,7 +24,9 @@ from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.janitorial import access, history
 from src.janitorial.exceptions import JanitorialConflict, TooManyReports
 from src.janitorial.models import Area, Building, Problem, ProofPhoto
+from src.storage import uploads
 
+from . import photos as photos_module
 from . import qr, schemas, service
 from .qr import hkdf
 
@@ -299,3 +301,32 @@ async def resolve(
     await session.refresh(problem)
     photos = await _photos(session, [problem.id])
     return _supervisor_view(problem, area, photos.get(problem.id, []))
+
+
+async def photo_link(
+    session: AsyncSession, user: User, problem_id: UUID, photo_id: UUID
+) -> schemas.PhotoLink:
+    """A short-lived link to one photo of a problem the supervisor can see.
+
+    Same rule as the list: ``janitorial.shifts.manage`` and the area's building in
+    scope. Anything else, including a photo of another problem, is the same 404.
+    """
+    access.require_shifts(user)
+    found = (
+        await session.execute(
+            select(ProofPhoto, Area)
+            .join(Problem, Problem.id == ProofPhoto.problem_id)
+            .join(Area, Area.id == Problem.area_id)
+            .where(ProofPhoto.id == photo_id, ProofPhoto.problem_id == problem_id)
+        )
+    ).first()
+    scope = await access.building_scope(session, user)
+    if found is None or (scope is not None and found[1].building_id not in scope):
+        raise NotFoundError("Photo not found")
+    photo = found[0]
+    url = await uploads.authorised_private_link(
+        photo.file_id,
+        organisation_id=photo.organisation_id,
+        purpose=photos_module.PURPOSE,
+    )
+    return schemas.PhotoLink(url=url, expiresIn=uploads.PRIVATE_READ_SECONDS)

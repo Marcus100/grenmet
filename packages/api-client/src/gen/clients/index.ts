@@ -695,6 +695,7 @@ export { janitorialListMyVisits } from "./janitorialListMyVisits.js";
 export { janitorialListProblems } from "./janitorialListProblems.js";
 export { janitorialListStaff } from "./janitorialListStaff.js";
 export { janitorialPhotoUploadSetup } from "./janitorialPhotoUploadSetup.js";
+export { janitorialProblemPhotoLink } from "./janitorialProblemPhotoLink.js";
 export { janitorialReportProblem } from "./janitorialReportProblem.js";
 export { janitorialReportPublicProblem } from "./janitorialReportPublicProblem.js";
 export { janitorialResolveProblem } from "./janitorialResolveProblem.js";

@@ -36,8 +36,9 @@ class VisitStart(BaseModel):
 
 class ProofPhoto(BaseModel):
     id: UUID
-    # The storage upload; read it with GET /storage/files/{fileId} under the
-    # owning organisation (a short-lived signed link, never a public URL).
+    # The storage upload. A cleaner of the contractor reads it with
+    # GET /storage/files/{fileId}; a supervisor uses the problem's photo link route
+    # (a short-lived signed link, never a public URL).
     fileId: UUID
     organisationId: str
     createdAt: UtcDateTime
@@ -115,6 +116,11 @@ class PublicProblemAccepted(BaseModel):
 
 class ProblemResolve(BaseModel):
     note: Note | None = None
+
+
+class PhotoLink(BaseModel):
+    url: str
+    expiresIn: int
 
 
 class PhotoAttach(BaseModel):

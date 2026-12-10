@@ -405,6 +405,34 @@ async def private_read_url(
     return row
 
 
+async def authorised_private_link(
+    file_id: uuid.UUID, *, organisation_id: str, purpose: str
+) -> str:
+    """Presigned GET for a completed private file whose reader the *caller* has
+    already authorised, else 404.
+
+    For a domain that decides who may see its own records' files (janitorial problem
+    photos: a supervisor with building access is not a member of the contractor's
+    organisation). It skips the organisation-membership and ``read_key`` checks of
+    ``private_read_url`` and nothing else: the file must belong to ``organisation_id``,
+    be of ``purpose`` and be complete, and the caller must have checked access to the
+    record that holds the reference first. Never call it with a file id from a client.
+    """
+    async with async_session_factory() as session:
+        row = await session.get(OrgUpload, file_id)
+    if (
+        row is None
+        or row.organisation_id != organisation_id
+        or row.purpose != purpose
+        or row.status != UploadStatus.COMPLETE.value
+    ):
+        raise NotFoundError("File not found")
+    _require_configured()
+    return storage.storage_service.presigned_download_url(
+        row.object_key, expires_in=PRIVATE_READ_SECONDS
+    )
+
+
 async def public_read_url(session: AsyncSession, file_id: uuid.UUID) -> str:
     """Presigned GET for a completed file of a public purpose, else 404.
 
