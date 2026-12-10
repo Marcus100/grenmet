@@ -39,23 +39,78 @@ function signal(): AbortSignal {
   return AbortSignal.timeout(REQUEST_TIMEOUT_MS);
 }
 
-/** The phone's own calendar date as YYYY-MM-DD (the shift list takes a date). */
-export function localDate(now: Date): string {
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
+/** Grenada is UTC-4 all year (no daylight saving); the API judges shifts in its time. */
+const GRENADA_OFFSET_MS = 4 * 60 * 60 * 1000;
+const MINUTE_MS = 60_000;
+const DAY_MINUTES = 24 * 60;
+// The API's window for a shift being on: 15 minutes before the start to 30 after the end.
+const GRACE_BEFORE_MINUTES = 15;
+const GRACE_AFTER_MINUTES = 30;
+
+function isoDate(epochMs: number): string {
+  return new Date(epochMs).toISOString().slice(0, 10);
 }
 
-/** Today's shifts with their areas, and today's visits (since local midnight). */
+/** Grenada's calendar date as YYYY-MM-DD, and the day before it. */
+export function grenadaDates(now: Date): { today: string; yesterday: string } {
+  const local = now.getTime() - GRENADA_OFFSET_MS;
+  return {
+    today: isoDate(local),
+    yesterday: isoDate(local - DAY_MINUTES * MINUTE_MS),
+  };
+}
+
+function clockMinutes(hhmm: string): number {
+  const [hours, minutes] = hhmm.split(":").map(Number);
+  return (hours ?? 0) * 60 + (minutes ?? 0);
+}
+
+/** Whether the API counts this shift as on now (the same window as a visit). */
+export function shiftIsOn(shift: CleanerShift, now: Date): boolean {
+  const day = Date.parse(`${shift.workDate}T00:00:00Z`) / MINUTE_MS;
+  const start = day + clockMinutes(shift.startsAt);
+  let end = day + clockMinutes(shift.endsAt);
+  if (clockMinutes(shift.endsAt) <= clockMinutes(shift.startsAt)) {
+    end += DAY_MINUTES;
+  }
+  const current = Math.floor((now.getTime() - GRENADA_OFFSET_MS) / MINUTE_MS);
+  return (
+    start - GRACE_BEFORE_MINUTES <= current &&
+    current <= end + GRACE_AFTER_MINUTES
+  );
+}
+
+/**
+ * Today's shifts, plus yesterday's while the API still counts them as on (an
+ * overnight shift after midnight) or while a visit on them is still open.
+ */
+export function relevantShifts(
+  shifts: readonly CleanerShift[],
+  visits: readonly CleanerVisit[],
+  now: Date
+): CleanerShift[] {
+  const { today } = grenadaDates(now);
+  return shifts.filter(
+    (shift) =>
+      shift.workDate === today ||
+      shiftIsOn(shift, now) ||
+      visits.some(
+        (visit) => visit.shiftAssignmentId === shift.id && !visit.completedAt
+      )
+  );
+}
+
+/** Today's and yesterday's shifts with their areas (filtered to what is relevant), and today's visits. */
 export async function loadToday(
   session: JanitorSession,
-  today: string
+  now: Date
 ): Promise<Outcome<TodayData>> {
+  const { today, yesterday } = grenadaDates(now);
   try {
     const [shifts, visits] = await Promise.all([
       session.call(async () => {
         const response = await janitorialListMyShifts({
-          query: { from: today, to: today },
+          query: { from: yesterday, to: today },
           signal: signal(),
         });
         return response.data;
@@ -72,7 +127,10 @@ export async function loadToday(
     }
     return {
       ok: true,
-      value: { shifts: parsedShifts.data, visits: parsedVisits.data },
+      value: {
+        shifts: relevantShifts(parsedShifts.data, parsedVisits.data, now),
+        visits: parsedVisits.data,
+      },
     };
   } catch (error) {
     return failed(error, "janitor-today");

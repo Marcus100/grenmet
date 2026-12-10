@@ -10,7 +10,6 @@ import { ScanPanel } from "@/components/scan-panel";
 import {
   completeVisit,
   loadToday,
-  localDate,
   reportProblem,
   startVisit,
   type TodayData,
@@ -67,8 +66,7 @@ export function TodayTab(props: {
   const busy = useRef(false);
 
   const refresh = useCallback(async () => {
-    const today = localDate(clock ? clock() : new Date());
-    const outcome = await loadToday(session, today);
+    const outcome = await loadToday(session, clock ? clock() : new Date());
     if (outcome.ok) {
       setActionProblem(null);
     }

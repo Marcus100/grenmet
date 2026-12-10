@@ -311,4 +311,54 @@ describe("Today tab", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Done")).toBeNull();
   });
+
+  it("keeps yesterday's overnight shift after midnight and lets its open visit be marked done", async () => {
+    const overnight = {
+      ...shift,
+      workDate: "2026-12-09",
+      startsAt: "22:00",
+      endsAt: "06:00",
+    };
+    const open = { ...visit(null), startedAt: "2026-12-10T04:30:00Z" };
+    const spy = routeFetch({
+      [SHIFTS]: () => json(200, [overnight]),
+      [VISITS]: () => json(200, [open]),
+      [`${COMPLETE}${VISIT_ID}/complete`]: () =>
+        json(200, visit("2026-12-10T06:10:00Z")),
+    });
+    // 01:00 in Grenada on 10 December is 05:00 UTC.
+    render(
+      <TodayTab
+        now={() => new Date("2026-12-10T05:00:00Z")}
+        session={session()}
+      />
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Mark Washroom 1 done" })
+    );
+    await waitFor(() =>
+      expect(countCalls(spy, `${COMPLETE}${VISIT_ID}/complete`)).toBe(1)
+    );
+    const asked = new URL(
+      spy.mock.calls.find(([r]) => r.url.includes("shift-assignments"))?.[0]
+        .url ?? ""
+    ).searchParams;
+    expect(asked.get("from")).toBe("2026-12-09");
+    expect(asked.get("to")).toBe("2026-12-10");
+  });
+
+  it("drops yesterday's finished shift with no open visit", async () => {
+    const finished = { ...shift, workDate: "2026-12-09" };
+    routeFetch({
+      [SHIFTS]: () => json(200, [finished]),
+      [VISITS]: () => json(200, []),
+    });
+    render(
+      <TodayTab
+        now={() => new Date("2026-12-10T05:00:00Z")}
+        session={session()}
+      />
+    );
+    expect(await screen.findByText(RE_NO_SHIFT)).toBeInTheDocument();
+  });
 });
