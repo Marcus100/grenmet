@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.database import async_session_factory
 from src.utils.export_stream import (
     BATCH_SIZE,
     ExportFormat,
@@ -24,7 +25,7 @@ from src.utils.export_stream import (
     scrub_personal,
 )
 
-from . import database
+from . import database, service
 from .exceptions import WeatherUnavailable
 from .models import AuthoredProduct, ProductRevision
 
@@ -78,10 +79,9 @@ def batch_session() -> AbstractAsyncContextManager[AsyncSession]:
     return _batch_session()
 
 
-def _row(revision: ProductRevision, kind: str) -> dict[str, Any]:
+def _row(revision: ProductRevision, kind: str, name: str) -> dict[str, Any]:
     raw = revision.content.get("values", {})
     fields = scrub_personal(raw)
-    name = revision.actor_name
     return {
         "product_id": str(revision.product_id),
         "kind": kind,
@@ -115,7 +115,11 @@ async def _batches(
         if not rows:
             return
         after = rows[-1][0].id
-        yield [_row(revision, kind) for revision, kind in rows]
+        revisions = [revision for revision, _ in rows]
+        # The trail holds the user id only; names come from the main database.
+        async with async_session_factory() as main:
+            names = await service.actor_names(main, revisions)
+        yield [_row(r, kind, names[r.actor_id]) for r, kind in rows]
 
 
 def stream(

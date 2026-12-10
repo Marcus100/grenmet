@@ -52,7 +52,12 @@ async def _headers(db: AsyncSession, *keys: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-async def _seed(sessions, *, count: int = 3) -> None:
+async def _seed(sessions, db, *, count: int = 3, name: str = "Duty Forecaster") -> None:
+    first, _, last = name.partition(" ")
+    user = await make_user(db)
+    user.first_name, user.last_name = first, last or "X"
+    await db.commit()
+    user_id = str(user.id)
     async with sessions() as session:
         for index in range(count):
             product = uuid4()
@@ -63,16 +68,22 @@ async def _seed(sessions, *, count: int = 3) -> None:
                 ),
                 {"id": product},
             )
-            for revision, action, name in (
-                (1, "draft", "Draft Person"),
-                (2, "publish", "Duty Forecaster" if index else "a@example.test"),
+            legacy = index == 0
+            for revision, action, actor_id, actor_name in (
+                (1, "draft", "secret-id", "Draft Person"),
+                (
+                    2,
+                    "publish",
+                    "legacy-id" if legacy else user_id,
+                    "a@example.test" if legacy else None,
+                ),
             ):
                 await session.execute(
                     text(
                         "INSERT INTO authored_product_revisions"
                         " (product_id, revision, action, content, actor_id, actor_name,"
                         "  change_summary, created_at)"
-                        " VALUES (:p, :r, :a, CAST(:c AS jsonb), 'secret-id', :n, '',"
+                        " VALUES (:p, :r, :a, CAST(:c AS jsonb), :i, :n, '',"
                         "  :at)"
                     ),
                     {
@@ -82,7 +93,8 @@ async def _seed(sessions, *, count: int = 3) -> None:
                         "c": json.dumps(
                             {"values": {"issuedAt": "2026-10-05T05:00", "wind": "E 15"}}
                         ),
-                        "n": name,
+                        "i": actor_id,
+                        "n": actor_name,
                         "at": START + timedelta(days=index + 1),
                     },
                 )
@@ -147,7 +159,7 @@ async def test_range_over_366_days_is_422(async_client, db_async, batch_sessions
 
 
 async def test_csv_header_and_rows_are_stable(async_client, db_async, batch_sessions):
-    await _seed(batch_sessions)
+    await _seed(batch_sessions, db_async)
     headers = await _headers(db_async, "wxproducts.products.export")
     response = await async_client.get(URL, params=params(), headers=headers)
     assert response.status_code == 200
@@ -164,7 +176,7 @@ async def test_csv_header_and_rows_are_stable(async_client, db_async, batch_sess
 
 
 async def test_json_has_the_same_rows_as_csv(async_client, db_async, batch_sessions):
-    await _seed(batch_sessions, count=4)
+    await _seed(batch_sessions, db_async, count=4)
     headers = await _headers(db_async, "wxproducts.products.export")
     as_csv = await async_client.get(URL, params=params(format="csv"), headers=headers)
     as_json = await async_client.get(URL, params=params(format="json"), headers=headers)
@@ -193,7 +205,7 @@ async def _audit(db, action):
 async def test_each_export_writes_a_start_and_a_finish_row(
     async_client, db_async, batch_sessions
 ):
-    await _seed(batch_sessions)
+    await _seed(batch_sessions, db_async)
     headers = await _headers(db_async, "wxproducts.products.export")
     starts = len(await _audit(db_async, "export"))
     response = await async_client.get(URL, params=params(), headers=headers)
@@ -215,7 +227,7 @@ async def test_each_export_writes_a_start_and_a_finish_row(
 async def test_a_kind_the_person_may_not_author_is_left_out(
     async_client, db_async, batch_sessions, monkeypatch
 ):
-    await _seed(batch_sessions)
+    await _seed(batch_sessions, db_async)
 
     async def other(*_args):
         return ["outlook"]
@@ -273,26 +285,18 @@ async def test_forecaster_and_email_shaped_text_inside_fields_are_blanked(
 async def test_a_spreadsheet_formula_in_a_cell_is_neutralised(
     async_client, db_async, batch_sessions
 ):
-    await _seed(batch_sessions, count=1)
-    async with batch_sessions() as session:
-        await session.execute(
-            text(
-                "UPDATE authored_product_revisions SET actor_name = '=HYPERLINK(1)'"
-                " WHERE action = 'publish'"
-            )
-        )
-        await session.commit()
+    await _seed(batch_sessions, db_async, count=2, name="=HYPERLINK(1)")
     headers = await _headers(db_async, "wxproducts.products.export")
     response = await async_client.get(URL, params=params(), headers=headers)
-    cells = list(csv.reader(io.StringIO(response.text)))[1]
-    assert "'=HYPERLINK(1)" in cells
-    assert "=HYPERLINK(1)" not in cells
+    cells = [c for row in csv.reader(io.StringIO(response.text)) for c in row]
+    assert "'=HYPERLINK(1) X" in cells
+    assert "=HYPERLINK(1) X" not in cells
 
 
 async def test_too_many_rows_is_413_and_audits_nothing(
     async_client, db_async, batch_sessions, monkeypatch
 ):
-    await _seed(batch_sessions)
+    await _seed(batch_sessions, db_async)
     monkeypatch.setattr(export_stream, "MAX_ROWS", 2)
     headers = await _headers(db_async, "wxproducts.products.export")
     starts = len(await _audit(db_async, "export"))
@@ -301,9 +305,9 @@ async def test_too_many_rows_is_413_and_audits_nothing(
     assert len(await _audit(db_async, "export")) == starts
 
 
-async def test_the_cap_holds_inside_the_stream(batch_sessions):
+async def test_the_cap_holds_inside_the_stream(db_async, batch_sessions):
     kinds = ["marine-forecast"]
-    await _seed(batch_sessions, count=3)
+    await _seed(batch_sessions, db_async, count=3)
     done: list[int] = []
 
     async def finished(rows: int) -> None:
@@ -321,8 +325,10 @@ async def test_the_cap_holds_inside_the_stream(batch_sessions):
     assert done == []
 
 
-async def test_a_failed_batch_never_reports_completion(batch_sessions, monkeypatch):
-    await _seed(batch_sessions)
+async def test_a_failed_batch_never_reports_completion(
+    db_async, batch_sessions, monkeypatch
+):
+    await _seed(batch_sessions, db_async)
     done: list[int] = []
 
     async def finished(rows: int) -> None:
