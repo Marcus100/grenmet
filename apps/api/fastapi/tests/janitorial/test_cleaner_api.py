@@ -556,9 +556,13 @@ async def test_device_time_far_from_now_is_a_422(
             (
                 await client.post(_clock_path(shift), json={"deviceTime": value})
             ).status_code
-            for value in ("0001-01-01T00:00:00Z", "9999-12-31T23:59:59Z")
+            for value in (
+                "0001-01-01T00:00:00Z",
+                "9999-12-31T23:59:59Z",
+                "2026-12-10T10:00:00",
+            )
         ]
-    assert results == [422, 422]
+    assert results == [422, 422, 422]
 
 
 async def test_a_cancelled_shift_cannot_be_clocked_in(

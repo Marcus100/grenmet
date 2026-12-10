@@ -69,7 +69,10 @@ class ClockInRequest(BaseModel):
     @field_validator("deviceTime")
     @classmethod
     def _device_time_near_now(cls, value: datetime | None) -> datetime | None:
-        # Evidence only, but a year-1 or year-9999 value must be a 422, not a 503.
+        # Evidence only, but a year-1 or year-9999 value must be a 422, not a 503,
+        # and a value with no offset must be a 422, not a 500.
+        if value is not None and value.tzinfo is None:
+            raise ValueError("deviceTime needs a time zone offset")
         if value is not None and abs(value - datetime.now(UTC)) > timedelta(days=1):
             raise ValueError("deviceTime must be within a day of the server's time")
         return value
