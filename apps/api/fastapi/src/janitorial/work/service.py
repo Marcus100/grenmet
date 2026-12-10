@@ -256,17 +256,30 @@ async def complete_visit(
 
 
 async def my_visits(session: AsyncSession, user: User) -> list[schemas.CleanerVisit]:
-    """The cleaner's visits since local midnight, newest first."""
+    """The cleaner's visits since local midnight plus every unfinished one.
+
+    Grenada time defines the day. An unfinished visit stays listed after
+    midnight (an overnight shift) so the cleaner can still complete it; the
+    partial unique index keeps that set small, so it is never row-limited.
+    Newest first.
+    """
     staff = await _cleaner(session, user)
     midnight = datetime.combine(_today(), datetime.min.time(), tzinfo=SITE_ZONE)
-    rows = await session.execute(
+    unfinished = await session.execute(
+        select(Visit, Area)
+        .join(Area, Area.id == Visit.area_id)
+        .where(Visit.staff_id == staff.id, Visit.completed_at.is_(None))
+    )
+    today = await session.execute(
         select(Visit, Area)
         .join(Area, Area.id == Visit.area_id)
         .where(Visit.staff_id == staff.id, Visit.started_at >= midnight)
         .order_by(Visit.started_at.desc())
         .limit(200)
     )
-    return [_visit(visit, area) for visit, area in rows]
+    merged = {visit.id: (visit, area) for visit, area in [*today, *unfinished]}
+    ordered = sorted(merged.values(), key=lambda pair: pair[0].started_at, reverse=True)
+    return [_visit(visit, area) for visit, area in ordered]
 
 
 async def area_qr(session: AsyncSession, user: User, area_id: int) -> schemas.AreaQr:

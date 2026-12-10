@@ -218,6 +218,26 @@ async def test_scanning_a_signed_code_records_a_visit_with_server_time(
     assert [row["id"] for row in listed] == [visit["id"]]
 
 
+async def test_an_unfinished_visit_stays_listed_after_midnight(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    clock: Callable[[datetime], None],
+) -> None:
+    ids = await _roster(api, accounts)
+    token = await _area_code(api, 10)
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        started = (
+            await client.post(f"{BASE}/me/visits", json={"qrToken": token})
+        ).json()
+        clock(_at(TODAY + timedelta(days=1), time(0, 30)))
+        listed = (await client.get(f"{BASE}/me/visits")).json()
+        done = await client.post(f"{BASE}/me/visits/{started['id']}/complete")
+        after = (await client.get(f"{BASE}/me/visits")).json()
+    assert [row["id"] for row in listed] == [started["id"]]
+    assert done.status_code == 200
+    assert after == []
+
+
 async def test_a_second_open_visit_at_the_same_area_conflicts(
     api: Callable[..., httpx.AsyncClient], accounts: Accounts
 ) -> None:
