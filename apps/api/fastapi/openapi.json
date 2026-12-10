@@ -28318,7 +28318,7 @@
           "hr-attendance"
         ],
         "summary": "Clock in or out at a clock point",
-        "description": "Records a PENDING punch for the caller's rostered work shift (arrival, or departure when a shift is already open). The token proves presence at a department clock point. A phone punch is not attendance, hours or timesheet input until a supervisor approves it (ADR-0040). Late, early-departure and overtime minutes are informational only.",
+        "description": "Records a PENDING punch for the caller's rostered work shift (arrival, or departure when a shift is already open). The token proves presence at a department clock point. A phone punch is not attendance, hours or timesheet input until a supervisor approves it (ADR-0040). Late, early-departure and overtime minutes are informational only. An optional idempotency key makes a retried punch answer with the original result and duplicate=true instead of a second punch; the key is scoped to the caller, and a key first used at another clock point is refused with 409. Device time and location accuracy are stored as evidence only.",
         "operationId": "hrClock",
         "requestBody": {
           "content": {
@@ -114273,6 +114273,45 @@
             "maxLength": 200,
             "minLength": 8,
             "title": "Token"
+          },
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 8,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          },
+          "device_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Time"
+          },
+          "location_accuracy_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Accuracy M"
           }
         },
         "type": "object",
@@ -114310,6 +114349,11 @@
             "type": "integer",
             "title": "Overtime Minutes",
             "default": 0
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate",
+            "default": false
           }
         },
         "type": "object",
