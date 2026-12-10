@@ -1582,6 +1582,104 @@ export type { AviationHistory } from "./AviationHistory.js";
 export type { AviationIssue } from "./AviationIssue.js";
 export type { AviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSeverityEnum.js";
 export { aviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSeverityEnum.js";
+export type {
+  AviationmetCancelWarningBody,
+  AviationmetCancelWarningHeaders,
+  AviationmetCancelWarningOptions,
+  AviationmetCancelWarningPath,
+  AviationmetCancelWarningResponse,
+  AviationmetCancelWarningResponses,
+  AviationmetCancelWarningStatus200,
+  AviationmetCancelWarningStatus400,
+  AviationmetCancelWarningStatus401,
+  AviationmetCancelWarningStatus403,
+  AviationmetCancelWarningStatus404,
+  AviationmetCancelWarningStatus409,
+  AviationmetCancelWarningStatus422,
+} from "./AviationmetCancelWarning.js";
+export type {
+  AviationmetCheckWarningBody,
+  AviationmetCheckWarningHeaders,
+  AviationmetCheckWarningOptions,
+  AviationmetCheckWarningPath,
+  AviationmetCheckWarningResponse,
+  AviationmetCheckWarningResponses,
+  AviationmetCheckWarningStatus200,
+  AviationmetCheckWarningStatus400,
+  AviationmetCheckWarningStatus401,
+  AviationmetCheckWarningStatus403,
+  AviationmetCheckWarningStatus404,
+  AviationmetCheckWarningStatus409,
+  AviationmetCheckWarningStatus422,
+} from "./AviationmetCheckWarning.js";
+export type {
+  AviationmetCreateWarningBody,
+  AviationmetCreateWarningHeaders,
+  AviationmetCreateWarningOptions,
+  AviationmetCreateWarningResponse,
+  AviationmetCreateWarningResponses,
+  AviationmetCreateWarningStatus201,
+  AviationmetCreateWarningStatus400,
+  AviationmetCreateWarningStatus401,
+  AviationmetCreateWarningStatus403,
+  AviationmetCreateWarningStatus404,
+  AviationmetCreateWarningStatus422,
+} from "./AviationmetCreateWarning.js";
+export type {
+  AviationmetGetWarningHeaders,
+  AviationmetGetWarningOptions,
+  AviationmetGetWarningPath,
+  AviationmetGetWarningResponse,
+  AviationmetGetWarningResponses,
+  AviationmetGetWarningStatus200,
+  AviationmetGetWarningStatus400,
+  AviationmetGetWarningStatus401,
+  AviationmetGetWarningStatus403,
+  AviationmetGetWarningStatus404,
+  AviationmetGetWarningStatus422,
+} from "./AviationmetGetWarning.js";
+export type {
+  AviationmetIssueWarningHeaders,
+  AviationmetIssueWarningOptions,
+  AviationmetIssueWarningPath,
+  AviationmetIssueWarningResponse,
+  AviationmetIssueWarningResponses,
+  AviationmetIssueWarningStatus200,
+  AviationmetIssueWarningStatus400,
+  AviationmetIssueWarningStatus401,
+  AviationmetIssueWarningStatus403,
+  AviationmetIssueWarningStatus404,
+  AviationmetIssueWarningStatus409,
+  AviationmetIssueWarningStatus422,
+} from "./AviationmetIssueWarning.js";
+export type {
+  AviationmetListWarningsHeaders,
+  AviationmetListWarningsOptions,
+  AviationmetListWarningsQuery,
+  AviationmetListWarningsResponse,
+  AviationmetListWarningsResponses,
+  AviationmetListWarningsStatus200,
+  AviationmetListWarningsStatus400,
+  AviationmetListWarningsStatus401,
+  AviationmetListWarningsStatus403,
+  AviationmetListWarningsStatus404,
+  AviationmetListWarningsStatus422,
+} from "./AviationmetListWarnings.js";
+export type {
+  AviationmetUpdateWarningBody,
+  AviationmetUpdateWarningHeaders,
+  AviationmetUpdateWarningOptions,
+  AviationmetUpdateWarningPath,
+  AviationmetUpdateWarningResponse,
+  AviationmetUpdateWarningResponses,
+  AviationmetUpdateWarningStatus200,
+  AviationmetUpdateWarningStatus400,
+  AviationmetUpdateWarningStatus401,
+  AviationmetUpdateWarningStatus403,
+  AviationmetUpdateWarningStatus404,
+  AviationmetUpdateWarningStatus409,
+  AviationmetUpdateWarningStatus422,
+} from "./AviationmetUpdateWarning.js";
 export type { AviationRevisionRead } from "./AviationRevisionRead.js";
 export type { AviationValidationRequest } from "./AviationValidationRequest.js";
 export type { AviationValidationResponse } from "./AviationValidationResponse.js";
@@ -10900,6 +10998,8 @@ export type { PersonChip } from "./PersonChip.js";
 export type { PersonnelStatus } from "./PersonnelStatus.js";
 export { personnelStatus } from "./PersonnelStatus.js";
 export type { PersonSuggestion } from "./PersonSuggestion.js";
+export type { Phenomenon } from "./Phenomenon.js";
+export { phenomenon } from "./Phenomenon.js";
 export type { PlansPublic } from "./PlansPublic.js";
 export type { PlatformMemberAdd } from "./PlatformMemberAdd.js";
 export type { PlatformMemberRemove } from "./PlatformMemberRemove.js";
@@ -12997,6 +13097,13 @@ export type { TrainingRecordInputPropertiesResultEnum } from "./TrainingRecordIn
 export { trainingRecordInputPropertiesResultEnum } from "./TrainingRecordInputPropertiesResultEnum.js";
 export type { TrainingRecordList } from "./TrainingRecordList.js";
 export type { TrainingRecordPublic } from "./TrainingRecordPublic.js";
+export type { TransmissionAction } from "./TransmissionAction.js";
+export { transmissionAction } from "./TransmissionAction.js";
+export type { TransmissionChannel } from "./TransmissionChannel.js";
+export { transmissionChannel } from "./TransmissionChannel.js";
+export type { TransmissionPublic } from "./TransmissionPublic.js";
+export type { TransmissionResult } from "./TransmissionResult.js";
+export { transmissionResult } from "./TransmissionResult.js";
 export type { TransportAccess } from "./TransportAccess.js";
 export type {
   TransportAddTimetableTripBody,
@@ -13215,6 +13322,8 @@ export type {
 } from "./TransportUpdateTimetableDraft.js";
 export type { TransportWeekday } from "./TransportWeekday.js";
 export { transportWeekday } from "./TransportWeekday.js";
+export type { Trend } from "./Trend.js";
+export { trend } from "./Trend.js";
 export type { TripView } from "./TripView.js";
 export type { TropicalSystemCreate } from "./TropicalSystemCreate.js";
 export type { TropicalSystemEntryRead } from "./TropicalSystemEntryRead.js";
@@ -13310,6 +13419,17 @@ export { verificationStatus } from "./VerificationStatus.js";
 export type { VisitOutcome } from "./VisitOutcome.js";
 export { visitOutcome } from "./VisitOutcome.js";
 export type { VisitStart } from "./VisitStart.js";
+export type { WarningCancel } from "./WarningCancel.js";
+export type { WarningCheck } from "./WarningCheck.js";
+export type { WarningCreate } from "./WarningCreate.js";
+export type { WarningDetail } from "./WarningDetail.js";
+export type { WarningKind } from "./WarningKind.js";
+export { warningKind } from "./WarningKind.js";
+export type { WarningPage } from "./WarningPage.js";
+export type { WarningPublic } from "./WarningPublic.js";
+export type { WarningStatus } from "./WarningStatus.js";
+export { warningStatus } from "./WarningStatus.js";
+export type { WarningUpdate } from "./WarningUpdate.js";
 export type { WeatherImage } from "./WeatherImage.js";
 export type { WebhookAdminDisable } from "./WebhookAdminDisable.js";
 export type { WebhookDeliveryList } from "./WebhookDeliveryList.js";

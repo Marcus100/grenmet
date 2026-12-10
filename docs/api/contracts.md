@@ -3902,3 +3902,7 @@ Code: `apps/api/fastapi/src/auth/passkeys/` (model, service, router; library `we
 ## Joining a self-service app (#3081)
 
 `POST /auth/apps/{app}/handoff` never answers 409 "Join" for a self-service app: it issues the code and marks it. `handoff_redeem`, after the app proves the `state`, grants the default role (audited `role_auto_grant`); the one exception is `account`, whose role is granted at handoff start. A `/continue` link someone else wrote joins nobody. Opening any self-service app's own sign-in link (for example `/auth/start`) while signed in does join you, with that app's default role only, never more, audited as `role_auto_grant`. Leaving a self-service app lasts only until the next sign-in to it. Explicit `join=true` still grants at once; staff apps still answer 409 "Request access".
+
+## Aviation met warnings (`/aviationmet/org/warnings`, ADR-0079, #2884)
+
+New in this branch, not yet on dev, so no client depends on it. The cancel route's body is a named `WarningCancel` object with an optional `reason` (an empty object cancels with no reason); it was briefly typed as nullable while the first slice was in review. A check posts `{"revision": n}` (the revision it read); an edit since answers 409. Free text (`remarks`, `runway`) is limited to the AFTN character set and answers 422 otherwise.
