@@ -105,7 +105,7 @@ account builds for Workers like Events. Workers observability is off (an
 invitation token travels in the sign-in `returnTo` query). Additive and off
 until the owner deploys it. Runbook: `docs/operations/account-on-workers.md`.
 
-### Phase 5, bookings (9 December 2026, #2654)
+### Phase 4, bookings (9 December 2026, #2654)
 
 bookings builds for Workers like Events. Differences: Workers observability is
 off (private booking links carry a token in the path, and Traefik turns access
