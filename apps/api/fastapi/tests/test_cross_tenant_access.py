@@ -67,11 +67,11 @@ from src.organisations.models import (
 from src.orm import Base
 from src.profile_images import service as photo_service
 from src.rate_limit import limiter
-from src.rewards import gamification
 from src.rewards import service as rewards_service
 from src.rewards.config import rewards_settings
-from src.rewards.models_gamification import CheckIn, Trail
 from src.rewards.schemas import ProgramCreate
+from src.rewards_gamification import service as gamification
+from src.rewards_gamification.models import CheckIn, Trail
 from src.rewards_social import service as social
 from src.rewards_social.models import Challenge, ChallengeMetric, Gift
 from src.storage import service as storage
@@ -199,6 +199,12 @@ ALLOWED: dict[tuple[str, str], str] = {
         "/auth/apps/{app}/me",
     ): "the parameter is an app name, not a record; the answer is the caller's own "
     "identity in that app",
+    (
+        "POST",
+        "/janitorial/me/visits/{visit_id}/complete",
+    ): "janitorial is a separate database with no organisations; the visit is "
+    "matched to the caller's own staff record in the query, and another cleaner's "
+    "visit answers 404 (tests/janitorial/test_cleaner_api.py)",
     ("GET", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("POST", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("GET", "/cases/org/{programme}/contributing-factors"): PROGRAMME + "factors",

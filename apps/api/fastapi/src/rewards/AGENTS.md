@@ -27,7 +27,11 @@
 
 ## Social layer
 
-Moved to the `rewards_social` module (#2995): leaderboards, challenges and gifting. See `src/rewards_social/AGENTS.md`. `rewards` does not import it; it imports `rewards`, including `rewards.gamification` until that split.
+Moved to the `rewards_social` module (#2995): leaderboards, challenges and gifting. See `src/rewards_social/AGENTS.md`. `rewards` does not import it; it imports `rewards` and `rewards_gamification`.
+
+## Gamification
+
+Moved to the `rewards_gamification` module (#2995): venues, trails, check-ins, achievements, QR (`qr.py`), sample seed. See `src/rewards_gamification/AGENTS.md`. `rewards` imports none of it; the venue check-in summary reader is installed from that module's manifest `registrations`. The organisation ledger views (`/rewards/org/entries`, `/rewards/org/redemptions`) stay here.
 
 ## Integration with Events (no Events code is edited)
 
@@ -44,7 +48,7 @@ Events admissions credit stamps in the admission's own transaction: `events/rewa
 - Nothing is stored. A test asserts the statement count does not grow with activity.
 
 ## Tests
-`tests/rewards/test_gamification.py` (+ `test_gamification_migration.py`): sources catalogue, idempotent replay, QR validity/expiry/tamper, Grenada-midnight check-in boundary, streaks, trail progress, achievement idempotency, isolation and entitlement, organisation ledger views, seed. `tests/rewards/test_rewards.py`: ledger invariants (append-only trigger, idempotent earn, reversal, uniqueness), pending/confirmed, velocity flag, redemption flow and cross-organisation denial, caps, programme roles, `rewards.manage` permission and audit, adjustments, flag review, badge derivation and degradation, tickets bridge. `tests/rewards/test_product_sources.py`: Events and Bookings install their readers and badge counters; a badge without its product is unavailable. `tests/rewards/conftest.py` reuses the Events disposable database fixture.
+`tests/rewards_gamification/test_gamification.py` (+ `test_gamification_migration.py`): sources catalogue, idempotent replay, QR validity/expiry/tamper, Grenada-midnight check-in boundary, streaks, trail progress, achievement idempotency, isolation and entitlement, organisation ledger views, seed. `tests/rewards/test_rewards.py`: ledger invariants (append-only trigger, idempotent earn, reversal, uniqueness), pending/confirmed, velocity flag, redemption flow and cross-organisation denial, caps, programme roles, `rewards.manage` permission and audit, adjustments, flag review, badge derivation and degradation, tickets bridge. `tests/rewards/test_product_sources.py`: Events and Bookings install their readers and badge counters; a badge without its product is unavailable. `tests/rewards/conftest.py` reuses the Events disposable database fixture.
 
 ## Related
 `docs/strategy/barrels-product-strategy.md` (Loyalty and responsible gamification), `docs/strategy/loyalty-reference-study.md`, `src/organisations/AGENTS.md`, `src/events/AGENTS.md`, `src/audit/AGENTS.md`.
