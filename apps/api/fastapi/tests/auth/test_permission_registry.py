@@ -61,7 +61,7 @@ async def test_catalog_is_seeded(db_async: AsyncSession) -> None:
     await seed_permissions_and_roles_async(db_async)
     result = await db_async.execute(select(Permission.key))
     seeded = set(result.scalars().all())
-    assert ALL_PERMISSION_KEYS <= seeded
+    assert seeded >= ALL_PERMISSION_KEYS
 
 
 async def test_default_roles_are_seeded(db_async: AsyncSession) -> None:

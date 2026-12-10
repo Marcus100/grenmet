@@ -364,3 +364,7 @@ Fields:
 | `admin-gms` | `SessionUserProvider`, `useSessionUser`, `signOut` | `readSessionCookie`, `exchangeSessionForAccessToken`, `authApiFetch` |
 | `wxwatch` | `SessionUserProvider`, `useSessionUser`, `signOut` | `readSessionCookie`, `exchangeSessionForAccessToken`, `buildSharedSignInUrl` |
 | `hr`, `docs`, `gms` | `signOut` | `readSessionCookie`, `buildSharedSignInUrl` |
+
+## Mutation testing
+
+`pnpm --filter @barrelsgd/auth test:mutation` runs StrykerJS from `packages/mutation-testing` (separate so Stryker's Babel 8 does not fork how next resolves its peers) (weekly in CI, `.github/workflows/mutation-testing.yml`). It runs in place: run on a clean tree; a killed run can leave mutated src files, restore them with `git checkout -- packages/auth/src`.

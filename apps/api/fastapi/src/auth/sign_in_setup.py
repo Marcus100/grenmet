@@ -319,6 +319,14 @@ async def issue(
     await _lock_in_id_order(session, actor.id, user_id)
     target = await _in_scope(session, actor, user_id)
     await _check_eligible(session, actor, target)
+    if target.email_verified_at is None and not actor.is_superuser:
+        # A code sign-in verifies the address and retires any password set before
+        # it, so only a superuser may set one up for an address nobody has proven.
+        raise AppException(
+            "This person hasn't confirmed their email yet. Ask them to sign in "
+            "with the code we emailed them.",
+            409,
+        )
     delivery_problem = _has_delivery_problem(target)
     if not delivery_problem and (reason is None or len(reason) < REASON_MIN_VERIFIED):
         raise AppException(

@@ -142,7 +142,7 @@ def _undeclared(catalogue: Iterable[PermissionDef]) -> dict[str, list[str]]:
 
 
 def test_the_catalogue_is_the_manifests_keys() -> None:
-    assert PERMISSIONS == permission_catalogue(DOMAINS)
+    assert permission_catalogue(DOMAINS) == PERMISSIONS
     assert len(ALL_PERMISSION_KEYS) == len(PERMISSIONS)
 
 
@@ -261,14 +261,14 @@ def test_every_manifest_on_disk_is_declared() -> None:
     assert [domain.name for domain in declared_domains()] == on_disk
     # Every manifest is registered today; switching one off is deliberate.
     assert sorted(domain.name for domain in DOMAINS) == on_disk
-    assert DECLARED_PERMISSIONS == permission_catalogue(declared_domains())
+    assert permission_catalogue(declared_domains()) == DECLARED_PERMISSIONS
 
 
 def test_bindings_come_from_every_declared_manifest() -> None:
     """A key keeps its binding whether or not its module is switched on."""
-    assert ORGANISATION_BOUND_KEYS == {
+    assert {
         p.key for p in DECLARED_PERMISSIONS if p.binding == "organisation"
-    }
+    } == ORGANISATION_BOUND_KEYS
     off = next(d for d in DOMAINS if d.name == ORG_BOUND_OFF)
     own_org = {p.key for p in off.permissions if p.binding == "organisation"}
     assert ORG_BOUND_KEY in own_org

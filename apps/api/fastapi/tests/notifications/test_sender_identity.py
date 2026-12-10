@@ -174,7 +174,7 @@ def test_a_valid_reply_to_is_kept(value: str) -> None:
     assert safe_reply_to(value) == value.strip()
 
 
-@pytest.mark.parametrize("value", HOSTILE_REPLY_TO + [None])
+@pytest.mark.parametrize("value", [*HOSTILE_REPLY_TO, None])
 def test_an_invalid_reply_to_is_dropped(value: str | None) -> None:
     assert safe_reply_to(value) is None
 

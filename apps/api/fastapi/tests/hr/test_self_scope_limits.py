@@ -11,9 +11,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
 from src.auth.organisation_scope import permitted_departments
-from src.hr.roster.service import read_roster_calendar
+from src.exceptions import AppException
+from src.hr.roster.rule_service import check_period_rules
+from src.hr.roster.service import (
+    list_roster_periods,
+    list_roster_revisions,
+    read_roster_calendar,
+    read_roster_period_details,
+)
 from src.stores import access
-from tests.hr.test_roster_calendar import _rostered_department
 from tests.factories import (
     assign_role,
     make_department,
@@ -21,6 +27,7 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+from tests.hr.test_roster_calendar import _rostered_department
 
 
 async def _holder(
@@ -41,12 +48,16 @@ async def _holder(
     return user
 
 
-@pytest.mark.parametrize("key", [
+@pytest.mark.parametrize(
+    "key",
+    [
         "roster.view",
+        "workflow.instance.view",
         "calendar.view",
         "calendar.event.create",
         "status.report.create",
-    ])
+    ],
+)
 async def test_self_view_key_still_sees_own_department(
     db_async: AsyncSession, key: str
 ) -> None:
@@ -150,3 +161,60 @@ async def test_roster_drafts_need_roster_manage_over_that_department(
 
     assert foreign_rows == []
     assert local_rows
+
+
+async def test_draft_periods_are_listed_and_read_only_for_a_roster_manager(
+    db_async: AsyncSession,
+) -> None:
+    department, _, colleague = await _rostered_department(
+        db_async, "self_scope_draft_list", publish=False
+    )
+    reader_role, _ = await make_role_with_permission(db_async, "roster.view")
+    await assign_role(db_async, user=colleague, role=reader_role)
+    manager_role, _ = await make_role_with_permission(
+        db_async, "roster.view", "roster.manage"
+    )
+    manager = await make_user(db_async)
+    await make_employee(db_async, user=manager, department_id=department.id)
+    await assign_role(
+        db_async,
+        user=manager,
+        role=manager_role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id=department.id,
+    )
+
+    seen_by_reader = await list_roster_periods(
+        session=db_async, current_user=colleague, department_id=department.id
+    )
+    seen_by_manager = await list_roster_periods(
+        session=db_async, current_user=manager, department_id=department.id
+    )
+    assert seen_by_reader == []
+    assert len(seen_by_manager) == 1
+    draft = seen_by_manager[0]
+    assert (
+        await list_roster_periods(
+            session=db_async,
+            current_user=colleague,
+            department_id=department.id,
+            period_status=draft.status,
+        )
+        == []
+    )
+    with pytest.raises(AppException) as refused:
+        await read_roster_period_details(
+            session=db_async, current_user=colleague, period_id=draft.id
+        )
+    assert refused.value.status_code == 403
+    period, assignments = await read_roster_period_details(
+        session=db_async, current_user=manager, period_id=draft.id
+    )
+    assert period.id == draft.id
+    assert assignments
+
+    for read in (list_roster_revisions, check_period_rules):
+        with pytest.raises(AppException) as refused_read:
+            await read(session=db_async, current_user=colleague, period_id=draft.id)
+        assert refused_read.value.status_code == 403
+        assert await read(session=db_async, current_user=manager, period_id=draft.id)

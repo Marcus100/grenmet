@@ -49,7 +49,7 @@ def test_runtime_catalogue_matches_ingested_grades():
     profile = (
         Path(__file__).resolve().parents[5] / "scripts/gms-roster/profiles/gms.json"
     )
-    assert catalogue.GRADE_SPECS == json.loads(profile.read_text())["grades"]
+    assert json.loads(profile.read_text())["grades"] == catalogue.GRADE_SPECS
 
 
 @pytest.mark.asyncio

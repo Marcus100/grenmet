@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-05 (Shop Keeper and Salesbus are ready for Cloudflare Pages; not live)
+**Last updated:** 2026-12-09 (Shop Keeper and Salesbus live on Cloudflare Pages)
 
 Canonical port map for the monorepo. **This file is the single source of truth** —
 when a port changes, update it here first, then propagate to the locations listed
@@ -68,7 +68,7 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3008 | `@barrelsgd/web-shop` (`shop.barrels.gd`) | Reserved; see `docs/exec-plans/barrelsgd-migration-plan.md` |
 | 3017 | `@barrelsgd/web-business` | Reserved |
 | 3020 | `@barrelsgd/web-developers` (`developers.barrels.gd`) | Reserved (platform) |
-| 3030 | `@barrelsgd/pwa-salesbus` (Salesbus PWA, `apps/pwa/salesbus`) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
+| 3030 | `@barrelsgd/pwa-salesbus` (Salesbus PWA, `apps/pwa/salesbus`) | Live on Cloudflare Pages, staging and production (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3031 | `@barrelsgd/web-tickets` | Reserved (product) |
 | 3032 | `@barrelsgd/web-passport` | Reserved (product) |
 | 3033 | `@barrelsgd/web-pay` | Reserved (product) |
@@ -81,7 +81,7 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3040 | `@barrelsgd/web-taxi` (`taxi.barrels.gd`) | Reserved (sector product, not built) |
 | 3041 | `@barrelsgd/web-homegrown` (`homegrown.barrels.gd`) | Reserved (sector product, not built) |
 | 3042 | `@barrelsgd/web-health` (Barrels Health, ADR-0062) | Reserved (product, not built; the host and reserved-name move land with ADR-0062 build step 1) |
-| 3043 | `@barrelsgd/pwa-shopkeeper` (Shop Keeper PWA, `apps/pwa/shopkeeper`) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
+| 3043 | `@barrelsgd/pwa-shopkeeper` (Shop Keeper PWA, `apps/pwa/shopkeeper`) | Live on Cloudflare Pages, staging and production (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3060 | `@barrelsgd/web-gaa` (GAA corporate site) | Reserved (client) |
 | 3061 | `@barrelsgd/pwa-janitor` (Janitor PWA, `apps/pwa/janitor`, `janitor.barrels.gd/<org>`, ADR-0079) | Built; ready for Cloudflare Pages, not live (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3062 | `@barrelsgd/pwa-bus` (Bus PWA, `apps/pwa/bus`, `bus.barrels.gd/<org>`, ADR-0079) | Reserved (Barrels product) |
@@ -202,8 +202,8 @@ the Status says so.
 | `gms.barrels.gd` | Met office staff portal (today's gaa-admin) | 3001 | Live: the GMS/GAA staff portal (`apps/web/gaa-admin`). Old `gms.*` links meant the retired public weather site (now `weather.*`) |
 | `hr.barrels.gd` | Barrels HR: separate multi-organisation app, organisation in the path (`hr.barrels.gd/<orgSlug>/...`) | 3016 | Scaffolded (`apps/web/hr`), not deployed. HR screens stay in gaa-admin until they move. Redirects to the homepage at the Cloudflare edge (302) until it launches; `hr` and `hr.staging` join the redirect rule's allowlist then (`docs/deployment.md`, "hr.barrels.gd 403 (resolved)") |
 | `shop.barrels.gd` | Shopkeeping: the merchant-facing shop and stores app | 3008 | Reserved; redirects to the homepage until built (#1657) |
-| `shopkeeper.barrels.gd` | Shop Keeper: the till app for shops (ADR-0063), browser-only, `apps/pwa/shopkeeper` | 3043 | Built and ready for Cloudflare Pages; not live. Production and staging (`shopkeeper.staging.barrels.gd`) redirect to the homepage at the Cloudflare edge (302, re-checked 5 Dec 2026) until the owner creates the Pages projects, custom domains and allowlist entries (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2697) |
-| `salesbus.barrels.gd` | Salesbus: the van-sales app (ADR-0063, ADR-0073), browser-only, `apps/pwa/salesbus` | 3030 | Built and ready for Cloudflare Pages; not live. Production and staging (`salesbus.staging.barrels.gd`) redirect to the homepage at the Cloudflare edge (302, re-checked 5 Dec 2026) until the owner creates the Pages projects, custom domains and allowlist entries (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2697) |
+| `shopkeeper.barrels.gd` | Shop Keeper: the till app for shops (ADR-0063), browser-only, `apps/pwa/shopkeeper` | 3043 | Live on Cloudflare Pages (`barrels-shopkeeper`); staging is `shopkeeper.staging.barrels.gd` (`barrels-shopkeeper-staging`). Both answer 200, 9 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2697) |
+| `salesbus.barrels.gd` | Salesbus: the van-sales app (ADR-0063, ADR-0073), browser-only, `apps/pwa/salesbus` | 3030 | Live on Cloudflare Pages (`barrels-salesbus`); staging is `salesbus.staging.barrels.gd` (`barrels-salesbus-staging`). Both answer 200, 9 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)"; #2697) |
 | `education.barrels.gd` | Sector product (Education cluster) | 3035 | Reserved; building is gated on validated demand |
 | `automotive.barrels.gd` | Sector product (Automotive cluster) | 3036 | Reserved; building is gated on validated demand |
 | `delivery.barrels.gd` | Sector product (Mobility cluster) | 3037 | Reserved; building is gated on validated demand |

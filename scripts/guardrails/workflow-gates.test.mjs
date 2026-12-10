@@ -689,3 +689,13 @@ test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () 
   assert.equal(hasSafePermissions("permissions:\n  contents: read\n"), true);
   assert.equal(hasSafePermissions("permissions: {}\n"), true);
 });
+
+test("a label edit never cancels the API breaking-changes run for a push (#3146)", () => {
+  const workflow = readWorkflow("api-breaking-changes.yml");
+  const group = /^ {2}group: (.*)$/mu.exec(workflow)?.[1] ?? "";
+  assert.match(group, /pull_request\.number/u);
+  assert.match(group, /action == 'labeled'/u);
+  assert.match(group, /action == 'unlabeled'/u);
+  assert.match(group, /&& 'label' \|\| 'code'/u);
+  assert.match(workflow, /^ {2}cancel-in-progress: true$/mu);
+});

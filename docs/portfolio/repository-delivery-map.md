@@ -91,6 +91,7 @@ transition:
 | `packages/api-client` | Barrels platform generated client | Generated | Regenerate from FastAPI OpenAPI; never edit generated output manually |
 | `packages/email-templates` | Barrels platform messaging | Active | Product/client branding supplied by caller |
 | `packages/tsconfig` | Barrels engineering configuration | Active | Shared compile policy only |
+| `packages/mutation-testing` | Barrels engineering configuration | Active | Weekly mutation-test tooling only (#3277); no runtime code |
 
 ## FastAPI domains and data responsibility
 

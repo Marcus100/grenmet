@@ -115,6 +115,8 @@
     "source=grenmet-${devcontainerId}-packages-email-templates-node_modules,target=${localWorkspaceFolder}/packages/email-templates/node_modules,type=volume,volume-nocopy",
     "source=grenmet-${devcontainerId}-packages-gms-node_modules,target=/workspace/packages/gms/node_modules,type=volume,volume-nocopy",
     "source=grenmet-${devcontainerId}-packages-gms-node_modules,target=${localWorkspaceFolder}/packages/gms/node_modules,type=volume,volume-nocopy",
+    "source=grenmet-${devcontainerId}-packages-mutation-testing-node_modules,target=/workspace/packages/mutation-testing/node_modules,type=volume,volume-nocopy",
+    "source=grenmet-${devcontainerId}-packages-mutation-testing-node_modules,target=${localWorkspaceFolder}/packages/mutation-testing/node_modules,type=volume,volume-nocopy",
     "source=grenmet-${devcontainerId}-packages-theme-node_modules,target=/workspace/packages/theme/node_modules,type=volume,volume-nocopy",
     "source=grenmet-${devcontainerId}-packages-theme-node_modules,target=${localWorkspaceFolder}/packages/theme/node_modules,type=volume,volume-nocopy",
     "source=grenmet-${devcontainerId}-packages-tsconfig-node_modules,target=/workspace/packages/tsconfig/node_modules,type=volume,volume-nocopy",

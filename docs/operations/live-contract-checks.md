@@ -158,7 +158,16 @@ the default branch to run the sweep in GitHub.
 ## Owner steps to switch it on
 
 1. Create the staging accounts above (member, staff; admin optional) and add
-   their repository secrets.
+   their repository secrets. Add the staff account with **Users → Add staff**
+   ([staff onboarding](staff-onboarding.md#add-staff-in-one-step)): one form
+   covers the account, department, approval and roles.
+   That account signs in with an emailed code and has no password, but the checker
+   needs one (`CONTRACT_STAFF_PASSWORD`; without it the staff role is skipped, not
+   failed). Sign in once with the emailed code, then use **Users → Manage → Set up
+   sign-in for this person** ([set up
+   sign-in](staff-onboarding.md#set-up-sign-in-for-someone-who-cannot-receive-email-codes)):
+   the account holder chooses the password through the link. Store it as the
+   `STAGING_CONTRACT_STAFF_PASSWORD` repository secret.
 2. Create the member accounts on staging and production and add
    `CONTRACT_MEMBER_EMAIL` and `CONTRACT_MEMBER_PASSWORD` to the `staging` and
    `production` environments.

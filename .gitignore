@@ -253,3 +253,7 @@ notebooks/metpy/sources/
 
 # Redis snapshots (a local redis-server started in the repo writes this)
 dump.rdb
+
+# Mutation testing output (#3277)
+.stryker-tmp/
+/packages/auth/reports/

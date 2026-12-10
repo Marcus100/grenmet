@@ -279,8 +279,20 @@ async def list_staff(
 
 
 async def save_staff(
-    session: AsyncSession, actor: User, user_id: uuid.UUID, body: StaffInput
+    session: AsyncSession,
+    actor: User,
+    user_id: uuid.UUID,
+    body: StaffInput,
+    *,
+    commit: bool = True,
+    claim_unassigned: bool = False,
 ) -> None:
+    """Save the department, grade and credential.
+
+    ``commit=False`` flushes only, so Add staff can commit once. ``claim_unassigned``
+    lets an organisation's HR administrator place an account that has no
+    organisation yet (the Add staff action, which also needs the other permissions);
+    superuser accounts are never claimable."""
     user = (
         (
             await session.execute(
@@ -298,7 +310,7 @@ async def save_staff(
     department = await department_for(session, body.department_id)
     subject_organisation_id = await staff_organisation_id(session, user_id)
     if not actor.is_superuser and (
-        subject_organisation_id is None or user.is_superuser
+        (subject_organisation_id is None and not claim_unassigned) or user.is_superuser
     ):
         # An account with no organisation yet is only listed to platform
         # administrators (the unassigned list is superuser only), so claiming it
@@ -369,12 +381,30 @@ async def save_staff(
     # A department move re-assigns everything: the person's live roles in the
     # organisation end (the baseline SELF-scope staff role stays) and an
     # administrator re-grants at the destination. Same rule as the HR route
-    # (#797); only a superuser reaches here, so organisation-wide roles end too (#1055).
+    # (#797). Organisation-wide roles end too (#1055), so a caller who is not a
+    # superuser needs organisation-wide `hr.employment.manage` to move someone who
+    # holds one, exactly as the HR employment route requires (#794, #3278).
     moved_department = (
         employment.department_id is not None
         and employment.department_id != body.department_id
     )
     if moved_department:
+        if (
+            not actor.is_superuser
+            and not await auth_assignments.has_organisation_wide_hr_authority(
+                session, actor, employment.organisation_id
+            )
+            and await auth_assignments.holds_live_organisation_wide_assignment(
+                session,
+                user_id=user_id,
+                organisation_id=employment.organisation_id,
+            )
+        ):
+            raise AppException(
+                "Moving someone who holds organisation-wide roles needs "
+                "organisation-wide HR employment authority",
+                403,
+            )
         await auth_assignments.end_assignments_for_employment(
             session=session,
             user_id=user_id,
@@ -408,7 +438,10 @@ async def save_staff(
             details=body.model_dump(mode="json"),
         )
     )
-    await session.commit()
+    if commit:
+        await session.commit()
+    else:
+        await session.flush()
 
 
 async def save_grade(
@@ -618,11 +651,92 @@ def identity_ready_for_approval(user: User) -> bool:
     return user.is_active
 
 
-async def approve_registration(
-    session: AsyncSession, actor: User, user_id: uuid.UUID
+async def ensure_staff_access(
+    session: AsyncSession, actor: User, user_id: uuid.UUID, organisation_id: str
 ) -> None:
+    """Give the ordinary staff role (link and SELF assignment) in the organisation.
+
+    Shared by approval and by Add staff for an account that is not pending. The
+    person must be in live employment: a staff role an administrator deliberately
+    ended is not restored for someone who has left (#3284)."""
     from src.auth.models import RoleAssignmentScope, UserRoleLink
 
+    # Read the row fresh and locked: the object loaded earlier in this request may
+    # predate a termination another administrator has since committed.
+    employment = (
+        (
+            await session.execute(
+                select(EmploymentRecord)
+                .where(EmploymentRecord.user_id == user_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if (
+        employment is None
+        or employment.status != EmploymentStatus.ACTIVE
+        or employment.organisation_id != organisation_id
+    ):
+        raise AppException(
+            "Staff access needs active employment in this organisation", 409
+        )
+
+    role = (
+        (await session.execute(select(Role).where(Role.name == "staff")))
+        .scalars()
+        .first()
+    )
+    if role is None:
+        raise AppException(
+            "Configure the staff role before approving registrations", 409
+        )
+    if await session.get(UserRoleLink, (user_id, role.id)) is None:
+        session.add(UserRoleLink(user_id=user_id, role_id=role.id))
+    assignment = (
+        (
+            await session.execute(
+                select(UserRoleAssignment).where(
+                    UserRoleAssignment.user_id == user_id,
+                    UserRoleAssignment.role_id == role.id,
+                    UserRoleAssignment.organisation_id == organisation_id,
+                    UserRoleAssignment.scope == RoleAssignmentScope.SELF,
+                )
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if assignment is None:
+        assignment = UserRoleAssignment(
+            user_id=user_id,
+            role_id=role.id,
+            scope=RoleAssignmentScope.SELF,
+            organisation_id=organisation_id,
+        )
+        session.add(assignment)
+        grant_action = "CREATE"
+    else:
+        grant_action = "UPDATE"
+    # Explicit approval is independent of expired/revoked departmental grants.
+    assignment.authority_assignment_id = None
+    assignment.effective_from = utc_now()
+    assignment.effective_to = None
+    from src.audit import service as audit_service
+
+    audit_service.set_actor(session, actor.id)
+    await auth_service.audit_assignment(session, assignment, grant_action)
+
+
+async def approve_registration(
+    session: AsyncSession,
+    actor: User,
+    user_id: uuid.UUID,
+    *,
+    commit: bool = True,
+) -> None:
     user = (
         (
             await session.execute(
@@ -663,50 +777,7 @@ async def approve_registration(
         raise AppException(
             "Save an active department and grade in staff setup before approval", 409
         )
-    role = (
-        (await session.execute(select(Role).where(Role.name == "staff")))
-        .scalars()
-        .first()
-    )
-    if role is None:
-        raise AppException(
-            "Configure the staff role before approving registrations", 409
-        )
-    if await session.get(UserRoleLink, (user_id, role.id)) is None:
-        session.add(UserRoleLink(user_id=user_id, role_id=role.id))
-    assignment = (
-        (
-            await session.execute(
-                select(UserRoleAssignment).where(
-                    UserRoleAssignment.user_id == user_id,
-                    UserRoleAssignment.role_id == role.id,
-                    UserRoleAssignment.organisation_id == employment.organisation_id,
-                    UserRoleAssignment.scope == RoleAssignmentScope.SELF,
-                )
-            )
-        )
-        .scalars()
-        .first()
-    )
-    if assignment is None:
-        assignment = UserRoleAssignment(
-            user_id=user_id,
-            role_id=role.id,
-            scope=RoleAssignmentScope.SELF,
-            organisation_id=employment.organisation_id,
-        )
-        session.add(assignment)
-        grant_action = "CREATE"
-    else:
-        grant_action = "UPDATE"
-    # Explicit approval is independent of expired/revoked departmental grants.
-    assignment.authority_assignment_id = None
-    assignment.effective_from = utc_now()
-    assignment.effective_to = None
-    from src.audit import service as audit_service
-
-    audit_service.set_actor(session, actor.id)
-    await auth_service.audit_assignment(session, assignment, grant_action)
+    await ensure_staff_access(session, actor, user_id, employment.organisation_id)
     user.registration_pending = False
     session.add(user)
     session.add(
@@ -720,4 +791,7 @@ async def approve_registration(
             },
         )
     )
-    await session.commit()
+    if commit:
+        await session.commit()
+    else:
+        await session.flush()

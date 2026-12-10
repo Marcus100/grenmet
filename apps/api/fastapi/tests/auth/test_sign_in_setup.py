@@ -24,6 +24,7 @@ from src.hr.models import EmploymentRecord, EmploymentStatus
 from src.notifications.models import OutboundEmail
 from src.organisations.models import Membership, MembershipRole, MembershipStatus
 from src.utils.datetime import utc_now
+from tests.email_payload import payload_html
 from tests.factories import (
     assign_role,
     make_employee,
@@ -31,7 +32,6 @@ from tests.factories import (
     make_supervised_pair,
     make_user,
 )
-from tests.email_payload import payload_html
 
 BASE = "/api/v1/auth/onboarding"
 PASSWORD = "My-new-password-123!"
@@ -683,23 +683,60 @@ async def test_invisible_characters_never_count_toward_the_reason(
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("db_async", "encryption_keys")
-async def test_no_reason_needed_when_email_is_unverified_or_setup_pending(
-    async_client, db_async
-):
+async def test_no_reason_needed_when_setup_is_pending(async_client, db_async):
     supervisor, _, dept, _ = await make_supervised_pair(db_async, MANAGE)
-    unverified = await make_employee(
-        db_async, user=await make_user(db_async, verified=False), department_id=dept.id
-    )
     pending_user = await make_user(db_async)
     pending_user.password_setup_pending = True
     await db_async.commit()
     pending = await make_employee(db_async, user=pending_user, department_id=dept.id)
+    response = await issue_status(
+        async_client,
+        await mfa_headers(db_async, supervisor),
+        pending.user_id,
+        {"identity_confirmed": True},
+    )
+    assert response.status_code == 201, response.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("db_async", "encryption_keys")
+async def test_unverified_email_is_refused_for_a_manager_until_verified(
+    async_client, db_async
+):
+    supervisor, _, dept, _ = await make_supervised_pair(db_async, MANAGE)
+    person = await make_user(db_async, verified=False)
+    await make_employee(db_async, user=person, department_id=dept.id)
     headers = await mfa_headers(db_async, supervisor)
-    for target in (unverified.user_id, pending.user_id):
-        response = await issue_status(
-            async_client, headers, target, {"identity_confirmed": True}
-        )
-        assert response.status_code == 201, response.text
+    refused = await issue_status(
+        async_client, headers, person.id, {"identity_confirmed": True}
+    )
+    assert refused.status_code == 409
+    assert "hasn't confirmed their email" in refused.text
+    person.email_verified_at = utc_now()
+    await db_async.commit()
+    allowed = await issue_status(
+        async_client,
+        headers,
+        person.id,
+        {"identity_confirmed": True, "reason": "ten chars!!"},
+    )
+    assert allowed.status_code == 201, allowed.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("db_async", "encryption_keys")
+async def test_superuser_may_set_up_an_unverified_email(async_client, db_async):
+    _, _, dept, _ = await make_supervised_pair(db_async, MANAGE)
+    person = await make_user(db_async, verified=False)
+    await make_employee(db_async, user=person, department_id=dept.id)
+    superuser = await make_user(db_async, superuser=True)
+    response = await issue_status(
+        async_client,
+        await mfa_headers(db_async, superuser),
+        person.id,
+        {"identity_confirmed": True},
+    )
+    assert response.status_code == 201, response.text
 
 
 @pytest.mark.asyncio

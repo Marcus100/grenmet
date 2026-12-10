@@ -2014,7 +2014,7 @@
         },
         "staging": {
           "origin": "https://shopkeeper.staging.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2041,7 +2041,7 @@
         },
         "production": {
           "origin": "https://shopkeeper.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2106,7 +2106,7 @@
         },
         "staging": {
           "origin": "https://salesbus.staging.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2133,7 +2133,7 @@
         },
         "production": {
           "origin": "https://salesbus.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
