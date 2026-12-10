@@ -146,6 +146,22 @@ events tickets, not for Barrels' subscriptions.
   ignored with 200 so that rows from another environment do not retry for days. The row lookups for webhook events
   take a row lock (`FOR UPDATE`), so a concurrent pair for one subscription waits
   instead of hitting the unique index on `stripe_subscription_id`.
+- **Bookings pricing (amended 10 Dec, #2898):** the 22 November flat XCD 30 is
+  replaced for everyone at once. The price list is XCD 20 a month base, XCD 10 a month
+  for every staff login beyond the first (front-desk logins included), and a flat
+  Premium add-on of XCD 30 a month with 200 messages a month included (extra at cost;
+  Premium covers text and WhatsApp reminders, branding, multiple locations, waitlist and
+  marketing). Deposits and no-show fees, reports and commissions, packages and gift
+  cards and the rewards stamp card are not Premium for now. The one source of the
+  amounts is `src/billing/bookings_pricing.py`, served by the public
+  `GET /billing/public/plans/bookings` (with an optional worked `quote`); the web reads
+  it and holds no price. Slices: (1) price model, calculation and endpoint (done);
+  (2) Stripe wiring for the per-seat quantity and the Premium add-on, and the Premium
+  entitlement, gating only features that already exist; (3) the web plan page reads the
+  endpoint, and the notice email goes out before the first new invoice, because teams
+  with three or more logins pay more. The `plan_price` row of `bookings-monthly`
+  (XCD 3000) stays until slice 2 moves it. Changing the live Stripe prices is an owner
+  action (`docs/operations/bookings-pricing-runbook.md`).
 - **Naming:** the domain is `billing`. The word "subscriptions" in routes is the
   product name; it does not belong to `src/subscriptions` (mailing lists).
 

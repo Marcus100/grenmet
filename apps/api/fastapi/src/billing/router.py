@@ -1,18 +1,21 @@
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, Query, Request, status
 
 from src.dependencies import CurrentUser, SessionDep
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
+from src.rate_limit import limiter
 
-from . import app_subscriptions, service
+from . import app_subscriptions, bookings_pricing, service
 from .dependencies import BillingOrgAdmin, StripeGatewayDep
 from .schemas import (
     AppSubscriptionCheckoutCreate,
     AppSubscriptionCheckoutPublic,
     AppSubscriptionListPublic,
     BillingPortalSessionPublic,
+    BookingsPriceQuote,
+    BookingsPricing,
     CheckoutSessionPublic,
     WebhookReceivedPublic,
 )
@@ -62,6 +65,45 @@ def create_subscription_checkout(
     return service.create_subscription_checkout(
         current_user=current_user,
         gateway=gateway,
+    )
+
+
+@router.get(
+    "/public/plans/bookings",
+    response_model=BookingsPricing,
+    status_code=status.HTTP_200_OK,
+    summary="The Bookings price list",
+    description=(
+        "The one source of the Bookings price in XCD minor units (#2898, ADR-0065 "
+        "amendment): the base plan, each staff login beyond the first, and the flat "
+        "Premium add-on with its included messages. Public. Give `staff_logins` (1 to "
+        "100) to get a worked monthly `quote`, with `premium` to include the add-on."
+    ),
+    operation_id="billingGetBookingsPricing",
+    tags=["billing"],
+)
+@limiter.limit("60/minute")
+async def get_bookings_pricing(
+    *,
+    request: Request,
+    staff_logins: Annotated[int | None, Query(ge=1, le=100)] = None,
+    premium: bool = False,
+) -> Any:
+    _ = request
+    quote = None
+    if staff_logins is not None:
+        quote = BookingsPriceQuote.model_validate(
+            bookings_pricing.quote(staff_logins=staff_logins, premium=premium),
+            from_attributes=True,
+        )
+    return BookingsPricing(
+        currency="XCD",
+        base_monthly_minor=bookings_pricing.BASE_MONTHLY_MINOR,
+        extra_login_monthly_minor=bookings_pricing.EXTRA_LOGIN_MONTHLY_MINOR,
+        premium_monthly_minor=bookings_pricing.PREMIUM_MONTHLY_MINOR,
+        premium_messages_included=bookings_pricing.PREMIUM_MESSAGES_INCLUDED,
+        premium_features=list(bookings_pricing.PREMIUM_FEATURES),
+        quote=quote,
     )
 
 

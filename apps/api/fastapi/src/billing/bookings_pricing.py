@@ -1,0 +1,58 @@
+"""The Bookings price list: the one source of truth for what a business pays (#2898).
+
+Owner decisions, 10 Dec 2026 (ADR-0065 amendment): XCD 20 a month, XCD 10 a month for
+every staff login beyond the first (front-desk logins included), and a flat Premium
+add-on of XCD 30 a month with 200 messages included. All amounts are XCD minor units.
+The web reads this through ``GET /billing/public/plans/bookings`` and never holds a
+price of its own. The Stripe prices that charge these amounts are an owner action.
+"""
+
+from dataclasses import dataclass
+
+CURRENCY = "XCD"
+BASE_MONTHLY_MINOR = 2000
+EXTRA_LOGIN_MONTHLY_MINOR = 1000
+PREMIUM_MONTHLY_MINOR = 3000
+PREMIUM_MESSAGES_INCLUDED = 200
+
+#: What Premium unlocks, as stable keys the web can label.
+PREMIUM_FEATURES: tuple[str, ...] = (
+    "reminders",
+    "branding",
+    "locations",
+    "waitlist",
+    "marketing",
+)
+
+
+@dataclass(frozen=True)
+class Quote:
+    staff_logins: int
+    extra_logins: int
+    premium: bool
+    base_minor: int
+    extra_logins_minor: int
+    premium_minor: int
+    total_minor: int
+
+
+def extra_logins(staff_logins: int) -> int:
+    """Logins billed per seat: every one beyond the first (the owner's own is free)."""
+    if staff_logins < 1:
+        raise ValueError("A business has at least one staff login")
+    return staff_logins - 1
+
+
+def quote(*, staff_logins: int, premium: bool) -> Quote:
+    extra = extra_logins(staff_logins)
+    extra_minor = extra * EXTRA_LOGIN_MONTHLY_MINOR
+    premium_minor = PREMIUM_MONTHLY_MINOR if premium else 0
+    return Quote(
+        staff_logins=staff_logins,
+        extra_logins=extra,
+        premium=premium,
+        base_minor=BASE_MONTHLY_MINOR,
+        extra_logins_minor=extra_minor,
+        premium_minor=premium_minor,
+        total_minor=BASE_MONTHLY_MINOR + extra_minor + premium_minor,
+    )
