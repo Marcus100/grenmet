@@ -17,6 +17,7 @@ from alembic import command
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import Permission, Role, User
 from src.dependencies import get_db
+from src.janitorial.dependencies import get_cleaner_user
 from src.janitorial.people import service as people_service
 from src.janitorial.router import get_session
 from src.main import app
@@ -122,6 +123,7 @@ async def api(
     def client(*keys: str, user_id: UUID | None = None) -> httpx.AsyncClient:
         user = _user(*keys, user_id=user_id)
         app.dependency_overrides[get_browser_or_token_user] = lambda: user
+        app.dependency_overrides[get_cleaner_user] = lambda: user
         return httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         )
@@ -129,7 +131,12 @@ async def api(
     try:
         yield client
     finally:
-        for dependency in (get_session, get_db, get_browser_or_token_user):
+        for dependency in (
+            get_session,
+            get_db,
+            get_browser_or_token_user,
+            get_cleaner_user,
+        ):
             app.dependency_overrides.pop(dependency, None)
         await engine.dispose()
 

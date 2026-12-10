@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request, status
 
 from src.auth.browser import BrowserUser
-from src.janitorial.dependencies import JanitorialSession
+from src.janitorial.dependencies import CleanerUser, JanitorialSession
 from src.janitorial.responses import (
     CONFLICT,
     FORBIDDEN,
@@ -34,7 +34,7 @@ PHOTO_LINK_LIMIT = "120/minute"
     responses={**FORBIDDEN, **NOT_FOUND, **INVALID, **UNAVAILABLE},
 )
 async def report_problem(
-    *, user: BrowserUser, session: JanitorialSession, payload: schemas.ProblemCreate
+    *, user: CleanerUser, session: JanitorialSession, payload: schemas.ProblemCreate
 ) -> Any:
     return await problems.report_as_cleaner(session, user, payload)
 
@@ -46,7 +46,7 @@ async def report_problem(
     description="Returns the signed-in cleaner's own latest 50 problem reports, newest first.",
     responses={**FORBIDDEN, **UNAVAILABLE},
 )
-async def list_my_problems(*, user: BrowserUser, session: JanitorialSession) -> Any:
+async def list_my_problems(*, user: CleanerUser, session: JanitorialSession) -> Any:
     return await problems.my_problems(session, user)
 
 
@@ -57,7 +57,7 @@ async def list_my_problems(*, user: BrowserUser, session: JanitorialSession) -> 
     description="Returns whether the cleaner's contractor has an organisation to own uploads and its id, to send as X-Organisation when uploading with purpose janitorial-photo. When not ready, attaching a photo is refused (409).",
     responses={**FORBIDDEN, **UNAVAILABLE},
 )
-async def photo_upload_setup(*, user: BrowserUser, session: JanitorialSession) -> Any:
+async def photo_upload_setup(*, user: CleanerUser, session: JanitorialSession) -> Any:
     return await photos.upload_setup(session, user)
 
 
@@ -71,7 +71,7 @@ async def photo_upload_setup(*, user: BrowserUser, session: JanitorialSession) -
 )
 async def attach_visit_photo(
     *,
-    user: BrowserUser,
+    user: CleanerUser,
     session: JanitorialSession,
     visit_id: UUID,
     payload: schemas.PhotoAttach,
@@ -89,7 +89,7 @@ async def attach_visit_photo(
 )
 async def attach_problem_photo(
     *,
-    user: BrowserUser,
+    user: CleanerUser,
     session: JanitorialSession,
     problem_id: UUID,
     payload: schemas.PhotoAttach,

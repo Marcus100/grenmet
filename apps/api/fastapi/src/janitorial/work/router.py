@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, status
 
 from src.auth.browser import BrowserUser
-from src.janitorial.dependencies import JanitorialSession
+from src.janitorial.dependencies import CleanerUser, JanitorialSession
 from src.janitorial.ids import RowId
 from src.janitorial.responses import (
     CONFLICT,
@@ -30,7 +30,7 @@ router.include_router(problems_router.router)
 )
 async def list_my_shifts(
     *,
-    user: BrowserUser,
+    user: CleanerUser,
     session: JanitorialSession,
     start: Annotated[date | None, Query(alias="from")] = None,
     end: Annotated[date | None, Query(alias="to")] = None,
@@ -47,7 +47,7 @@ async def list_my_shifts(
     responses={**FORBIDDEN, **CONFLICT, **INVALID, **UNAVAILABLE},
 )
 async def start_visit(
-    *, user: BrowserUser, session: JanitorialSession, payload: schemas.VisitStart
+    *, user: CleanerUser, session: JanitorialSession, payload: schemas.VisitStart
 ) -> Any:
     return await service.start_visit(session, user, payload)
 
@@ -59,7 +59,7 @@ async def start_visit(
     description="Returns the signed-in cleaner's own visits since local midnight, newest first.",
     responses={**FORBIDDEN, **UNAVAILABLE},
 )
-async def list_my_visits(*, user: BrowserUser, session: JanitorialSession) -> Any:
+async def list_my_visits(*, user: CleanerUser, session: JanitorialSession) -> Any:
     return await service.my_visits(session, user)
 
 
@@ -71,7 +71,7 @@ async def list_my_visits(*, user: BrowserUser, session: JanitorialSession) -> An
     responses={**FORBIDDEN, **NOT_FOUND, **UNAVAILABLE},
 )
 async def complete_visit(
-    *, user: BrowserUser, session: JanitorialSession, visit_id: UUID
+    *, user: CleanerUser, session: JanitorialSession, visit_id: UUID
 ) -> Any:
     return await service.complete_visit(session, user, visit_id)
 
