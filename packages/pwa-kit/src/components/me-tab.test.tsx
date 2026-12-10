@@ -78,6 +78,61 @@ describe("MeTab", () => {
     expect(await screen.findByText("November")).toBeInTheDocument();
   });
 
+  it("says Loading in every loaded section, then 'Nothing to show' when each is empty", async () => {
+    const { outbox } = makeOutbox(true);
+    const never = () => new Promise<never>(() => undefined);
+    const view = render(
+      <MeTab
+        outbox={outbox}
+        source={{
+          workerKind: "employee",
+          loadRoster: never,
+          loadLeave: never,
+          loadPayslips: never,
+          loadNotices: never,
+          loadWarnings: never,
+        }}
+      />
+    );
+    expect(screen.getAllByText("Loading")).toHaveLength(5);
+    view.unmount();
+    render(
+      <MeTab
+        outbox={outbox}
+        source={{
+          workerKind: "employee",
+          loadRoster: async () => [],
+          loadLeave: async () => ({ balances: [], requests: [] }),
+          loadPayslips: async () => [],
+          loadNotices: async () => [],
+          loadWarnings: async () => [],
+        }}
+      />
+    );
+    await waitFor(() =>
+      expect(screen.getAllByText("Nothing to show")).toHaveLength(5)
+    );
+  });
+
+  it("shows an error alert in each section that fails", async () => {
+    const { outbox } = makeOutbox(true);
+    const fail = () => Promise.reject(new Error("x"));
+    render(
+      <MeTab
+        outbox={outbox}
+        source={{
+          workerKind: "employee",
+          loadRoster: fail,
+          loadLeave: fail,
+          loadPayslips: fail,
+          loadNotices: fail,
+          loadWarnings: fail,
+        }}
+      />
+    );
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(5));
+  });
+
   it("says 'Not available yet' for a section with no loader", () => {
     const { outbox } = makeOutbox(true);
     render(<MeTab outbox={outbox} source={{ workerKind: "employee" }} />);

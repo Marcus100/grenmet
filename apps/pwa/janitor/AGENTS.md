@@ -34,9 +34,12 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   Online only. Not yet built (#2893): photo proof (`GET /me/photo-upload` first;
   `ready: false` must still allow "Mark done"), "My reports", and opening a label
   with the phone's own camera (the `/a/<code>` link still lands on `/`).
-- **Me** (`me-tab.tsx`): name, email, Sign out, and "Coming to Me" (clock-in,
-  roster, leave, payslip, notices) shown as not yet available. The shared Me tab is
-  built once in `packages/pwa-kit` (#2890) and replaces this list.
+- **Me** (`me-tab.tsx`, `src/lib/me-source.ts`): name, email, Sign out, and the shared Me tab
+  from `packages/pwa-kit` (#2890): clock-in (`POST /hr/attendance/clock`, offline outbox
+  kept in `sessionStorage`, cleared on sign-out), my shifts (`/janitorial/me/shift-assignments`),
+  notices (`GET /notifications`) and active warnings (`/api/cap/warnings`). Janitor is a
+  contractor worker kind: no payslips or leave. Telling employees apart needs
+  `/hr/me/employment` with an organisation id (#2892).
 - **Addresses:** the app has one page. Every other path, including `/<org>` and an
   area label's `/a/<code>`, is the export's `404.html` (`src/app/not-found.tsx`),
   which opens `/`. Reading the organisation or the area code is #2892 and #2893

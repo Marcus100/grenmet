@@ -159,11 +159,12 @@ export function JanitorApp() {
         {screen.name === "signed-in" && session && tab === "today" ? (
           <TodayTab session={session} />
         ) : null}
-        {screen.name === "signed-in" && tab === "me" ? (
+        {screen.name === "signed-in" && session && tab === "me" ? (
           <MeTab
             busy={signingOut}
             onSignOut={() => void signOut()}
             person={screen.person}
+            session={session}
           />
         ) : null}
       </main>

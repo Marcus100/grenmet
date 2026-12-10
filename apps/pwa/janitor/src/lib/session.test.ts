@@ -54,6 +54,7 @@ describe("JanitorSession storage", () => {
 
     expect([...storage.map.entries()]).toEqual([[SESSION_STORAGE_KEY, "s-1"]]);
     expect(session.person()).toEqual({
+      id: "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
       email: "cleaner@example.test",
       fullName: "Test Cleaner",
     });
