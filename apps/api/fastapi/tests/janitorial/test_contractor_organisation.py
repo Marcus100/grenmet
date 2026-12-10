@@ -1,18 +1,36 @@
 """Linking a contractor to the organisation that owns its uploads (#2926 slice 1)."""
 
+import asyncio
 from collections.abc import Callable
-from uuid import uuid4
+from datetime import timedelta
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, text, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
 
-from src.janitorial.work import qr
+from src.auth.models import User
+from src.database import async_session_factory
+from src.janitorial.exceptions import JanitorialConflict
+from src.janitorial.people import schemas as people_schemas
+from src.janitorial.people import service as people_service
+from src.janitorial.work import photos, qr
+from src.janitorial.work import schemas as work_schemas
+from src.organisations import service as organisations_service
+from src.organisations.models import MembershipRole
+from src.storage import service as storage
 from src.storage import uploads
+from src.storage.models import OrgUpload, UploadStatus
+from src.utils.datetime import utc_now
+from tests.factories import make_user
+from tests.organisations.support import headers_for
+from tests.storage.test_uploads import FakeStore
 
 from .test_cleaner_api import WORK, _roster
-from .test_portal_api import BASE, MANAGER, Accounts
+from .test_portal_api import BASE, MANAGER, Accounts, _user
 
 # Staff managers who are not scope managers, and a viewer.
 STAFF_ONLY = ("janitorial.view", "janitorial.staff.manage")
@@ -373,23 +391,188 @@ async def test_an_organisation_without_janitorial_is_refused(
     assert after["organisationId"] is None
 
 
-@pytest.mark.usefixtures("orgs")
-async def test_a_cleaner_outside_the_linked_organisation_cannot_attach_a_real_upload(
-    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+async def _complete_upload(
+    db: AsyncSession, organisation_id: str, creator: UUID
+) -> UUID:
+    upload_id = uuid4()
+    now = utc_now()
+    db.add(
+        OrgUpload(
+            id=upload_id,
+            organisation_id=organisation_id,
+            app="janitorial",
+            purpose="janitorial-photo",
+            object_key=(
+                f"org/{organisation_id}/janitorial/janitorial-photo/{upload_id}.jpg"
+            ),
+            content_type="image/jpeg",
+            size_bytes=10,
+            status=UploadStatus.COMPLETE.value,
+            created_by_user_id=creator,
+            created_at=now,
+            expires_at=now + timedelta(minutes=15),
+            completed_at=now,
+        )
+    )
+    await db.commit()
+    return upload_id
+
+
+async def test_a_user_outside_the_linked_organisation_cannot_start_an_upload_for_it(
+    api: Callable[..., httpx.AsyncClient],
+    orgs: dict[str, str],
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Nothing is mocked: storage looks the file up for the contractor's
-    # organisation, and the cleaner has no upload there, so it is refused.
+    # Real storage routes, real token: a cleaner who is not a member of the
+    # contractor's organisation cannot begin an upload there.
+    async with api(*MANAGER) as client:
+        made = (
+            await client.post(f"{BASE}/contractors", json={"name": "CleanCo"})
+        ).json()
+        assert (await _put(client, made, "cleanco")).status_code == 200
+    monkeypatch.setattr(storage, "storage_service", FakeStore())
+    outsider = await make_user(db_async)
+    member = await make_user(db_async)
+    await organisations_service.add_member(
+        db_async,
+        organisation_id=orgs["cleanco"],
+        user_id=member.id,
+        role=MembershipRole.MEMBER,
+    )
+    await db_async.commit()
+    body = {
+        "app": "janitorial",
+        "purpose": "janitorial-photo",
+        "content_type": "image/png",
+        "size_bytes": 1234,
+    }
+
+    async def start(user: User) -> httpx.Response:
+        return await async_client.post(
+            "/api/v1/storage/uploads",
+            json=body,
+            headers=headers_for(user, orgs["cleanco"]),
+        )
+
+    refused = await start(outsider)
+    allowed = await start(member)
+    # Storage hides an organisation from non-members: 404, never an upload ticket.
+    assert refused.status_code == 404, refused.text
+    assert allowed.status_code == 201, allowed.text  # control: a member may
+
+
+async def test_only_the_cleaners_own_upload_in_the_contractors_organisation_attaches(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    orgs: dict[str, str],
+    db_async: AsyncSession,
+) -> None:
+    # Real completed upload rows, nothing mocked: storage's own check decides.
     ids = await _roster(api, accounts)
     async with api(*MANAGER) as client:
         contractor = await _contractor(client, "CleanCo")
         assert (await _put(client, contractor, "cleanco")).status_code == 200
+    colleague = await make_user(db_async)
+    cleaner = await make_user(db_async)
+    # Give the real account the cleaner's id so the upload can be hers.
+    await db_async.execute(
+        update(User).where(User.id == cleaner.id).values(id=ids["maria"])
+    )
+    await db_async.commit()
+    elsewhere = await _complete_upload(db_async, orgs["other-cleaners"], ids["maria"])
+    not_hers = await _complete_upload(db_async, orgs["cleanco"], colleague.id)
+    hers = await _complete_upload(db_async, orgs["cleanco"], ids["maria"])
     async with api(*WORK, user_id=ids["maria"]) as client:
         visit = (
             await client.post(
                 f"{BASE}/me/visits", json={"qrToken": qr.sign_area("GND-A0010")}
             )
         ).json()["id"]
-        refused = await client.post(
-            f"{BASE}/me/visits/{visit}/photos", json={"fileId": str(uuid4())}
+        sent = {
+            name: await client.post(
+                f"{BASE}/me/visits/{visit}/photos", json={"fileId": str(file_id)}
+            )
+            for name, file_id in (
+                ("elsewhere", elsewhere),
+                ("not_hers", not_hers),
+                ("hers", hers),
+            )
+        }
+    assert sent["elsewhere"].status_code == 422  # another organisation's upload
+    assert sent["not_hers"].status_code == 422  # started by someone else
+    assert sent["hers"].status_code == 201  # control: the same checks let hers in
+
+
+async def test_an_attach_in_flight_holds_the_link_until_it_commits(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    orgs: dict[str, str],
+    fresh_weather_engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two sessions: the attach has read the contractor's organisation and waits in
+    storage; a PUT started meanwhile waits for it, then sees the photo and is refused,
+    so no photo can end up owned by an organisation the contractor has left."""
+    entered, gate = asyncio.Event(), asyncio.Event()
+
+    async def slow_storage(*_a: object, **_k: object) -> bool:
+        entered.set()
+        await gate.wait()
+        return True
+
+    ids = await _roster(api, accounts)
+    async with api(*MANAGER) as client:
+        contractor = await _contractor(client, "CleanCo")
+        linked = (await _put(client, contractor, "cleanco")).json()
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        visit = (
+            await client.post(
+                f"{BASE}/me/visits", json={"qrToken": qr.sign_area("GND-A0010")}
+            )
+        ).json()["id"]
+    monkeypatch.setattr(uploads, "file_is_usable", slow_storage)
+    engine = create_async_engine(
+        fresh_weather_engine.url.set(drivername="postgresql+asyncpg"),
+        poolclass=NullPool,
+    )
+    async with (
+        AsyncSession(engine, expire_on_commit=False) as attach_session,
+        AsyncSession(engine, expire_on_commit=False) as link_session,
+        async_session_factory() as main,
+    ):
+        attach = asyncio.create_task(
+            photos.attach_to_visit(
+                attach_session,
+                _user(*WORK, user_id=ids["maria"]),
+                UUID(visit),
+                work_schemas.PhotoAttach(fileId=uuid4()),
+            )
         )
-    assert refused.status_code == 422
+        await asyncio.wait_for(entered.wait(), 10)
+        link = asyncio.create_task(
+            people_service.set_contractor_organisation(
+                link_session,
+                main,
+                _user(*MANAGER),
+                UUID(linked["id"]),
+                people_schemas.ContractorOrganisationSet(
+                    organisationSlug="third-cleaners",
+                    expectedRevision=linked["revision"],
+                ),
+            )
+        )
+        await asyncio.sleep(0.5)
+        waiting = not link.done()
+        gate.set()
+        photo = await attach
+        with pytest.raises(JanitorialConflict):
+            await link
+    await engine.dispose()
+    assert waiting  # the PUT could not overtake the attach
+    assert photo.organisationId == orgs["cleanco"]
+    async with api(*MANAGER) as client:
+        assert (await _contractor(client, "CleanCo"))["organisationId"] == orgs[
+            "cleanco"
+        ]

@@ -31,7 +31,7 @@ async def list_staff(
     response_model=schemas.JanitorialContractor,
     status_code=status.HTTP_201_CREATED,
     summary="Add a cleaning contractor",
-    description="Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug 422; one contractor per organisation, 409).",
+    description="Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409).",
     responses=WRITE,
 )
 async def create_contractor(
@@ -66,7 +66,7 @@ async def update_contractor(
     "/contractors/{contractor_id}/organisation",
     response_model=schemas.JanitorialContractor,
     summary="Link a cleaning contractor to its organisation",
-    description="Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).",
+    description="Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).",
     responses=WRITE,
 )
 async def set_contractor_organisation(
