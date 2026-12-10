@@ -21,6 +21,8 @@ from src.turnstile import VerificationFailedError
 from .test_cleaner_api import TODAY, WORK, _at, _roster
 from .test_portal_api import BASE, MANAGER, SUPERVISOR, Accounts
 
+pytestmark = pytest.mark.usefixtures("clock")
+
 REPORT = {"areaId": 10, "category": "spill", "description": "Water on the floor"}
 PUBLIC = "/public/problems"
 

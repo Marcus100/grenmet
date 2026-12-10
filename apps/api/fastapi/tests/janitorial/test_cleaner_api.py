@@ -14,6 +14,8 @@ from src.main import app
 
 from .test_portal_api import BASE, MANAGER, Accounts
 
+pytestmark = pytest.mark.usefixtures("clock")
+
 TODAY = datetime.now(ZoneInfo("America/Grenada")).date()
 WORK = ("janitorial.work",)
 
@@ -22,7 +24,7 @@ def _at(day: date, clock: time) -> datetime:
     return datetime.combine(day, clock, tzinfo=ZoneInfo("America/Grenada"))
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> Callable[[datetime], None]:
     """Fix the server's Grenada clock; defaults to 10:00 today."""
 
