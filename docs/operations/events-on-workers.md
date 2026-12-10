@@ -19,7 +19,7 @@ rollback. Background: [ADR-0073](../adr/0073-web-front-ends-on-cloudflare.md).
 | Public settings (`/runtime-env.js`) | Container environment | Worker `vars` in `apps/web/events/wrangler.jsonc`; `nodejs_compat` fills `process.env`, so `env.ts` and `readPublicEnv()` are unchanged |
 | API calls | `http://api:8000` on the Docker network | `https://api.barrels.gd` and `https://api.staging.barrels.gd` (`AUTH_API_URL`) |
 | Secrets | Compose environment | Worker secrets (below) |
-| CSP and headers | `next.config.ts` `headers()` | Same file, same output (checked with `curl`) |
+| CSP and headers | `next.config.ts` `headers()`; HSTS, nosniff, X-Frame-Options and Referrer-Policy come from Traefik | Same file also sends those four (`baselineSecurityHeaders()` in `packages/ui/src/lib/security-headers.ts`, Traefik's exact values), because a Worker has no Traefik (#3366) |
 | Not-found status for a missing event | `src/proxy.ts` (Node middleware) | Same file; OpenNext bundles Node middleware, which it marks experimental (see risks) |
 | Sentry | `@sentry/nextjs` | Same SDK, see "Sentry" |
 | Images | `next/image` with `unoptimized` | Same; no Cloudflare Images binding, so no transformation cost |
@@ -88,10 +88,12 @@ Workers have no `workers.dev` address here (`workers_dev` is off), so a deployed
 
 Do staging first, production only after staging passes the acceptance runbook ([events-staging-acceptance.md](events-staging-acceptance.md)).
 
-1. Staging: first create a Cloudflare Access application for `events.staging.barrels.gd` (the Worker skips Traefik's basic-auth, so without it staging would be open the moment the domain is attached), with the same allowed people as the staging gate. Then Workers & Pages, `events-web-staging`, Settings, Domains & Routes, add Custom Domain `events.staging.barrels.gd`. Cloudflare replaces the existing DNS record for that name; the Docker service stops receiving traffic at that moment.
-2. Check: `curl -sI https://events.staging.barrels.gd/api/health`, the home page, an event page, `/dash` (redirects to sign-in), sign-in with an email code, claim a free ticket, the ICS download, `/runtime-env.js` shows the staging values.
-3. Production: the same on `events-web`, Custom Domain `events.barrels.gd`. Do it at a quiet hour; the change is instant.
-4. Keep the Docker `web-events` service running (and its image deployed) for one release. After a clean release a follow-up PR removes it (ADR-0073, Rollback).
+1. Before any DNS moves, check the security headers locally (the Worker has no address of its own, `workers_dev` and `preview_urls` are off): `pnpm --filter @barrelsgd/web-events preview:cf`, then `curl -sI http://localhost:3009/` and `curl -sI http://localhost:3009/favicon.ico` (and a `/_next/static/...` file from the page source). All must show `strict-transport-security`, `x-content-type-options`, `x-frame-options` and `referrer-policy`. Pages get them from `next.config.ts`; static assets are served before the Worker runs, so they get them from `apps/web/events/public/_headers`. GMS (#3322) must do the same (helper plus `_headers`) before its cutover; `gms-on-workers.md` is not on `dev` yet.
+2. Staging: first create a Cloudflare Access application for `events.staging.barrels.gd` (the Worker skips Traefik's basic-auth, so without it staging would be open the moment the domain is attached), with the same allowed people as the staging gate. Then Workers & Pages, `events-web-staging`, Settings, Domains & Routes, add Custom Domain `events.staging.barrels.gd`. Cloudflare replaces the existing DNS record for that name; the Docker service stops receiving traffic at that moment.
+3. Staging headers check: `curl -sI -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" https://events.staging.barrels.gd/`, and the same for `/favicon.ico` and a `/_next/static/...` file (the static file is the one that proves `_headers` works). Use the Cloudflare Access service token for this application (create one in Zero Trust, Access, Service Auth, and add a Service Auth policy to the application; keep the values in your shell, never in the repo). Without the token Access answers first and shows no app headers. All four headers must be on every response; if static paths miss them, stop before production.
+4. Check: `curl -sI https://events.staging.barrels.gd/api/health`, the home page, an event page, `/dash` (redirects to sign-in), sign-in with an email code, claim a free ticket, the ICS download, `/runtime-env.js` shows the staging values.
+5. Production (only after step 3 passes; check the headers again with `curl -sI https://events.barrels.gd/` and a `/_next/static/...` file right after the domain is attached): the same on `events-web`, Custom Domain `events.barrels.gd`. Do it at a quiet hour; the change is instant.
+6. Keep the Docker `web-events` service running (and its image deployed) for one release. After a clean release a follow-up PR removes it (ADR-0073, Rollback).
 
 ## Rollback
 

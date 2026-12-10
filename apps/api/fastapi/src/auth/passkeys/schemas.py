@@ -1,7 +1,7 @@
 """Request and response bodies of the passkey routes (ADR-0082)."""
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field, field_validator
 
@@ -78,4 +78,76 @@ class PasskeyRegistered(BaseModel):
         default=None,
         description="Eight recovery codes, shown once, with the first passkey of a "
         "privileged account that is not a superuser. Only hashes are stored.",
+    )
+
+
+class PasskeyCeremonyVerify(BaseModel):
+    """The browser's answer to a second-step ceremony."""
+
+    ceremony_token: str = Field(min_length=32, max_length=256)
+    credential: dict[str, Any] = Field(
+        description="The credential the browser returned from credentials.get()."
+    )
+
+
+class SecondStepRecovery(BaseModel):
+    code: str = Field(min_length=6, max_length=32)
+
+
+class TwoStepPassed(BaseModel):
+    """The session now counts as two-step verified."""
+
+    mfa_verified_at: UtcDateTime
+    method: str = Field(
+        description="passkey, or totp for a recovery code (the stamp of the authenticator app path)."
+    )
+
+
+StepUpAction = Literal[
+    "change_access",
+    "change_users",
+    "change_secrets",
+    "move_money",
+    "other_admin",
+]
+
+
+class StepUpRequestCreate(BaseModel):
+    action: StepUpAction = Field(
+        description="A registered action key. The approval page shows fixed wording "
+        "for it; the caller never supplies the text. Unknown keys are refused."
+    )
+
+
+class StepUpRequestCreated(BaseModel):
+    request_id: str = Field(
+        description="Single use, five minutes, bound to the admin session that made it."
+    )
+    auth_url: str = Field(
+        description="The page on the auth site that runs the passkey ceremony. The "
+        "request id is not part of it: the admin app passes it on."
+    )
+    expires_in_seconds: int
+
+
+class StepUpRequestRef(BaseModel):
+    request_id: str = Field(min_length=32, max_length=256)
+
+
+class StepUpRequestInfo(BaseModel):
+    """What the auth page shows before the person approves."""
+
+    app_label: str
+    action: str | None
+    expires_in_seconds: int
+
+
+class StepUpCeremonyVerify(PasskeyCeremonyVerify):
+    request_id: str = Field(min_length=32, max_length=256)
+
+
+class StepUpCompleted(BaseModel):
+    return_url: str = Field(
+        description="Where the auth page sends the person back, stored when the "
+        "request was made."
     )

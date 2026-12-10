@@ -154,6 +154,18 @@ async def sign_in_with(client, device: SoftwareAuthenticator, **kwargs: Any):
     )
 
 
+async def pass_two_step(
+    db: AsyncSession, person: Person, passkey_id: str, *, tied: bool = True
+) -> None:
+    """Mark the person's session as two-step verified by that passkey, as a passkey
+    second step does (a mailbox-only session never changes an account's factors)."""
+    person.row.mfa_verified_at = utc_now()
+    person.row.mfa_method = "passkey" if tied else "totp"
+    person.row.mfa_credential_id = uuid.UUID(passkey_id) if tied else None
+    db.add(person.row)
+    await db.commit()
+
+
 async def audit_actions(db: AsyncSession, user: User) -> list[str]:
     return list(
         await db.scalars(
@@ -813,6 +825,7 @@ async def test_a_privileged_account_cannot_remove_its_last_second_factor(
 ) -> None:
     person = await staff_person(db_async, mailbox=True)
     made = await add_passkey(async_client, person, authenticator())
+    await pass_two_step(db_async, person, made.json()["passkey"]["id"])
     removed = await async_client.delete(
         f"{BASE}/{made.json()['passkey']['id']}", headers=person.headers
     )
@@ -1011,6 +1024,7 @@ async def test_two_removals_cannot_take_a_privileged_accounts_last_two_passkeys(
     person = await staff_person(db_async, mailbox=True)
     first = await add_passkey(async_client, person, authenticator())
     assert first.status_code == 201
+    await pass_two_step(db_async, person, first.json()["passkey"]["id"], tied=False)
     second = await add_passkey(async_client, person, authenticator())
     assert second.status_code == 201, second.text
     ids = [first.json()["passkey"]["id"], second.json()["passkey"]["id"]]
