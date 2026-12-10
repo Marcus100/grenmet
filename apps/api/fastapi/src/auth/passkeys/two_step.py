@@ -67,7 +67,12 @@ from src.auth.privileged_mfa import (
     session_id_from_token,
 )
 from src.auth.schemas import StepUpPublic
-from src.auth.second_factor import METHOD_PASSKEY, METHOD_TOTP, has_passkey_factor
+from src.auth.second_factor import (
+    METHOD_PASSKEY,
+    METHOD_RECOVERY,
+    METHOD_TOTP,
+    has_passkey_factor,
+)
 from src.auth.sessions import is_session_active
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
@@ -297,9 +302,9 @@ async def second_step_recovery(
     session.add(user)
     stamp = utc_now()
     login_session.mfa_verified_at = stamp
-    # The authenticator-path stamp: it stands on no passkey, so removing one does not
-    # take it back.
-    login_session.mfa_method = METHOD_TOTP
+    # Recorded as what it is: it stands on no one passkey, so removing one does not
+    # take it back, yet rotation drops it once the account has no second factor left.
+    login_session.mfa_method = METHOD_RECOVERY
     login_session.mfa_credential_id = None
     session.add(login_session)
     await factor_lockout.reset(str(user.id))

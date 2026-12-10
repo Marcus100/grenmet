@@ -30,7 +30,7 @@ from src.auth.models import (
 from src.auth.schemas import (
     SessionCreate,
 )
-from src.auth.second_factor import METHOD_TOTP, passkey_counts
+from src.auth.second_factor import METHOD_RECOVERY, METHOD_TOTP, passkey_counts
 from src.auth.session_policy import SessionLifetimeError, absolute_end, end_reason
 from src.auth.user_queries import get_user_by_id
 from src.auth.utils import (
@@ -136,7 +136,15 @@ async def create_session(
         await session.refresh(user, with_for_update=True)
         # A passkey stamp (ADR-0082 decision 6) stands on the passkey, not on the
         # authenticator app, so it survives an account that has no app.
-        if mfa_method != "passkey" and (
+        if mfa_method == METHOD_RECOVERY:
+            # A recovery code given to passkey staff stands on the account's second
+            # factor: kept while an authenticator app or a counting passkey remains.
+            if not (
+                (user.totp_enabled and user.totp_secret == verified_secret)
+                or await passkey_counts(session, user)
+            ):
+                mfa_verified_at = None
+        elif mfa_method != "passkey" and (
             not user.totp_enabled or user.totp_secret != verified_secret
         ):
             mfa_verified_at = None

@@ -348,6 +348,58 @@ async def test_a_recovery_code_is_the_second_step_when_the_passkey_is_lost(
     assert reused.status_code == 400
 
 
+async def _recovered_session(
+    async_client, db_async: AsyncSession
+) -> tuple[Person, Person]:
+    """Passkey-only staff whose emailed-code session passed two-step by recovery code."""
+    person, _ = await staff_with_passkey(async_client, db_async)
+    session = await code_session(db_async, person.user)
+    code = "ABCDEF123456ABCDEF123456"
+    person.user.mfa_recovery_hashes = [recovery_hash(code)]
+    db_async.add(person.user)
+    await db_async.commit()
+    done = await async_client.post(
+        f"{BASE}/second-step/recovery", headers=session.headers, json={"code": code}
+    )
+    assert done.status_code == 200, done.text
+    await db_async.refresh(session.row)
+    return person, session
+
+
+async def test_a_recovery_stamp_survives_rotation_for_passkey_only_staff(
+    async_client, db_async: AsyncSession
+) -> None:
+    person, session = await _recovered_session(async_client, db_async)
+    assert person.user.totp_enabled is False
+    assert session.row.mfa_method == "recovery_code"
+    rotated, _secret = await sessions.rotate_session(
+        session=db_async, db_session=session.row, user=person.user
+    )
+    assert rotated.mfa_verified_at is not None
+    assert rotated.mfa_method == "recovery_code"
+    token, _ = auth_service.issue_access_token_for_user(
+        user=person.user,
+        expires_delta=auth_service.get_session_access_token_expires_delta(),
+        db_session=rotated,
+    )
+    got = await async_client.get(STAFF_ME, headers={"Authorization": f"Bearer {token}"})
+    assert got.status_code == 200, got.text
+
+
+async def test_a_recovery_stamp_is_dropped_on_rotation_once_the_passkey_is_gone(
+    async_client, db_async: AsyncSession
+) -> None:
+    person, session = await _recovered_session(async_client, db_async)
+    credential = await stored(db_async, person.user)
+    credential.disabled_at = utc_now()
+    db_async.add(credential)
+    await db_async.commit()
+    rotated, _secret = await sessions.rotate_session(
+        session=db_async, db_session=session.row, user=person.user
+    )
+    assert rotated.mfa_verified_at is None and rotated.mfa_method is None
+
+
 # --- Superusers keep the authenticator app --------------------------------------------------
 
 

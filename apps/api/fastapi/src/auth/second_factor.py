@@ -18,6 +18,10 @@ from src.auth.superuser_mfa import has_authenticator
 #: stamp given before the column existed (read as ``METHOD_TOTP``).
 METHOD_TOTP = "totp"
 METHOD_PASSKEY = "passkey"
+#: A recovery code given as the second step of passkey staff. It stands on the account
+#: holding a second factor (an authenticator app or a counting passkey), not on one
+#: passkey, so rotation keeps it while a factor remains and drops it once none does.
+METHOD_RECOVERY = "recovery_code"
 
 
 async def has_passkey_factor(session: AsyncSession, user: User) -> bool:
