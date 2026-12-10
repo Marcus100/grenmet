@@ -1,13 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { processEnv } from "../../../../tests/kit";
+import { isStagingOrLocalOrigin } from "../src/lib/aviationmet/staging-origin";
 
 // Aerodrome warning journey on the Met desk (/wxproducts/warnings): forecaster A
 // drafts, forecaster B checks, A issues, A cancels. Written for staging and NOT
 // run yet: it needs two forecasters on the GMS organisation (aviationmet
 // entitlement and keys granted, ADR-0080 grants) and their signed-in storage
-// states. Production keeps aviation warnings off until GMS names a safety
-// approver, so this spec never targets production. It skips unless both storage
-// state paths are set.
+// states. Issuing writes a transmission and an outbox record, so when both
+// storage states are set the spec fails hard (beforeAll) unless the origin is a
+// staging host (*.staging.barrels.gd) or a local one (localhost, 127.0.0.1,
+// [::1], *.localhost); see src/lib/aviationmet/staging-origin.ts. With no storage
+// states set it skips.
 
 const STATE_A = processEnv.E2E_AVIATION_STATE_A;
 const STATE_B = processEnv.E2E_AVIATION_STATE_B;
@@ -15,6 +18,14 @@ const ORIGIN = processEnv.E2E_GMS_ORIGIN ?? "https://gms.staging.barrels.gd";
 const PATH = "/wxproducts/warnings";
 const MARKER = `E2E ${Date.now().toString(36)}`;
 const ROW = new RegExp(MARKER, "u");
+
+test.beforeAll(() => {
+  if (STATE_A && STATE_B && !isStagingOrLocalOrigin(ORIGIN)) {
+    throw new Error(
+      `Refusing to run the aviation warnings journey against ${ORIGIN}: it must be a staging or local host.`
+    );
+  }
+});
 
 test("a warning is drafted, checked by a second forecaster, issued and cancelled", {
   tag: "@journey-aviation-warnings",
