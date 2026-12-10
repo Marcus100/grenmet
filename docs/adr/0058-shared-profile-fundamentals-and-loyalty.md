@@ -10,6 +10,10 @@ Amended 10 Dec 2026 by [ADR-0085](0085-barrels-game-layer.md) (#3416):
 decision 4's scope gains a Barrels-funded programme (Barrels Points) beside
 each business's own, the platform tier is XP, and decision 5's bans stay with
 one allowance (a streak freeze bought with Points, never with money).
+Nothing in ADR-0085 is built. Its stages are gated: a business's points wait
+for an accountant's sign-off of the liability report, Barrels Points wait for
+a lawyer, an accountant and the earning and abuse rules, and spending across
+businesses is forbidden until the owner holds written legal advice.
 
 ## Progress (14 November 2026)
 

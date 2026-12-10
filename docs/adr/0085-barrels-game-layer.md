@@ -194,7 +194,9 @@ Still banned, for XP, Points and stamps alike:
 - random or mystery rewards and loot mechanics;
 - rewards, XP or streak credit for opening the app;
 - boards ranked by spending, and any XP or rank that grows with the size of a
-  payment.
+  payment;
+- anything that acts as stored value: a balance that works like money a
+  person has put aside, whatever it is called.
 
 What changes from ADR-0030 and ADR-0058:
 
@@ -289,13 +291,21 @@ birth, until the person adds one: unknown counts as under 13.
 - **The defaults end on the 13th birthday,** by themselves, because age is
   worked out from the date of birth on each read. Nothing is stored about
   age beyond the date.
-- **Who can change it.** The date of birth is self-declared, and moving it
-  older lifts every default and a parent's off switch. So a person can always
-  add a date of birth, remove it, or move it to make themselves younger. A
-  change that makes an account 13 or over is refused for the person and can
-  be made only by Barrels staff holding a dedicated global permission key
-  (section 8). Every change is audited, without the date itself in the audit
-  payload.
+- **Who can change it.** The date of birth is self-declared, and an earlier
+  date lifts every default and a parent's off switch. The rules below are
+  chosen to close a self-unlock path, following the owner's kid-safe
+  principle:
+  - A person can add a date of birth once, when the account has never had
+    one.
+  - Once a date has been set, the person can only move it later, which makes
+    them younger. That holds even when the earlier date would still leave
+    them under 13, so nobody can bring a 13th birthday forward.
+  - A person can remove the date. The account then returns to the defaults.
+    The account remembers that a date was once set, without keeping the date.
+  - Setting an earlier date, or adding a date again after a removal, is
+    refused for the person. Only Barrels staff holding the dedicated global
+    permission key can do it (section 8).
+  - Every change is audited, without the date itself in the audit payload.
 - **The parent link.** A parent is linked only when the request is confirmed
   from the child's own signed-in account, and the link, every view through
   it, by a parent or by staff, and its removal are audited. A link shows
@@ -386,19 +396,34 @@ own, declared by the module that owns the action and registered in
 because #3424 lets an organisation grant its own keys and these must not all
 be grantable by a business.
 
-| Action | Binding | Risk | Also |
-| --- | --- | --- | --- |
-| Seeing a date of birth, or changing one so an account becomes 13 or over | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Barrels staff only; every use audited |
-| Viewing or removing a parent link as Barrels staff | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Every view and removal audited |
-| Managing the Barrels Points programme and its catalogue | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited |
-| Reviewing abuse flags and making adjustments (today both under `rewards.manage`) | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited, reason required |
-| Confirming a redemption at a business | Organisation-bound | Standard | Needs the `rewards` entitlement |
-| Managing a business's points programme, earning rules and rewards list | Organisation-bound | Standard | Needs the `rewards` entitlement |
-| Reading a business's liability report | Organisation-bound | Standard | Needs the `rewards` entitlement |
+One key per action. The seven staff actions are seven keys, and the three
+business actions are three keys.
 
-A business can never grant, hold or be given any of the four global keys. The
-key names are chosen when each slice is built. Existing keys keep working
-until their slice splits them.
+| # | Action, one key each | Binding | Risk | Also |
+| --- | --- | --- | --- | --- |
+| 1 | Seeing a person's date of birth | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Barrels staff only; every view audited |
+| 2 | Setting an earlier date of birth, or adding one again after a removal | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Barrels staff only; audited, without the date |
+| 3 | Viewing a parent link as Barrels staff | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Every view audited |
+| 4 | Removing a parent link as Barrels staff | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited, reason required |
+| 5 | Managing the Barrels Points programme and its catalogue | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited |
+| 6 | Reviewing abuse flags | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited |
+| 7 | Making a ledger adjustment | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited, reason required |
+| 8 | Confirming a redemption at a business | Organisation-bound | Standard | Needs the `rewards` entitlement |
+| 9 | Managing a business's points programme, earning rules and rewards list | Organisation-bound | Standard | Needs the `rewards` entitlement |
+| 10 | Reading a business's liability report | Organisation-bound | Standard | Needs the `rewards` entitlement |
+
+A business can never grant, hold or be given any of the seven global keys.
+
+Flag review and adjustments both sit under `rewards.manage` today, at
+standard risk. They are split into keys 6 and 7, and adjustments move off
+`rewards.manage` and gain the higher risk level, **before any points
+programme goes live**, a business's or Barrels' own. An adjustment can create
+Points, so it is the most sensitive write in the ledger.
+
+Step-up per key and audited reads are not built yet (ADR-0080). Each route
+that uses keys 1 to 7 is checked for both when its slice is built; the table
+states the requirement, not what exists. The key names are chosen then.
+Other existing keys keep working until their slice splits them.
 
 ### 9. Slice order
 
@@ -476,7 +501,9 @@ person under 13 can be credited Points (slices 7 and 8).
    13th birthday. Only staff with a dedicated global key can change a date of
    birth so that an account becomes 13 or over; a person can always add it or
    move it younger. This replaces the "are you under 13?" question and the
-   earlier ageing rule.
+   earlier ageing rule. Section 5 tightens this to close a self-unlock path:
+   once a date has been set, any earlier date, and adding a date again after
+   a removal, is staff-only.
 
 ## Proposed, awaiting owner confirmation
 
@@ -501,7 +528,12 @@ this record's reading, not owner decisions, until the owner confirms them.
    - how a parent asks to be linked;
    - how a parent is verified as the child's parent;
    - who may remove a link: the child, the parent, staff, or each of them;
-   - whether "Points off" survives a removal of the link by the child.
+   - whether "Points off" survives a removal of the link by the child;
+   - how to stop a coerced link: an account with no date of birth counts as
+     under 13, so an adult's account could be linked and its Points activity
+     watched after a confirmation given under pressure;
+   - what ends the link, the parent's view and the off switch when the child
+     turns 13.
 3. **Any further power for a linked parent.** None is given by this record
    beyond seeing Points activity and turning Points off. Any other power is a
    new owner decision, made after the point above is settled.
