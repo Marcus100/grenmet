@@ -26,7 +26,6 @@ from sqlalchemy.types import Text
 
 from . import sources
 from .models import Entry, EntryKind, EntryStatus
-from .models_gamification import CheckIn
 from .schemas import (
     RewardsSummaryActionPublic,
     RewardsSummaryAppPublic,
@@ -96,23 +95,13 @@ def source_label(value: str) -> Any:
     return cast(literal(value), Text)
 
 
-def _venue_check_in(user_id: uuid.UUID) -> Select[Any]:
-    return select(
-        source_label(sources.VENUE_CHECK_IN).label("source_type"),
-        cast(CheckIn.id, Text).label("source_id"),
-        CheckIn.created_at.label("occurred_at"),
-    ).where(CheckIn.user_id == user_id)
-
-
 Reader = Callable[[uuid.UUID], Select[Any]]
 
 #: Sources read from their own record. Any other catalogue source is read from the
 #: qualifying-action ledger, so a source added to the catalogue counts without a
 #: change to this module. Products add theirs with ``register_reader`` from their
 #: manifest's ``registrations`` (#2873), so rewards imports no product.
-DIRECT_READERS: Final[dict[str, Reader]] = {
-    sources.VENUE_CHECK_IN: _venue_check_in,
-}
+DIRECT_READERS: Final[dict[str, Reader]] = {}
 
 
 def register_reader(source_type: str, reader: Reader) -> None:
