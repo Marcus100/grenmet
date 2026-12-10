@@ -361,4 +361,25 @@ describe("Today tab", () => {
     );
     expect(await screen.findByText(RE_NO_SHIFT)).toBeInTheDocument();
   });
+
+  it("shows an open visit from days ago, with no shift on screen, and lets it be marked done", async () => {
+    const old = { ...visit(null), startedAt: "2026-12-07T10:00:00Z" };
+    const spy = routeFetch({
+      [SHIFTS]: () => json(200, []),
+      [VISITS]: () => json(200, [old]),
+      [`${COMPLETE}${VISIT_ID}/complete`]: () =>
+        json(200, visit("2026-12-10T10:20:00Z")),
+    });
+    render(<TodayTab session={session()} />);
+    expect(
+      await screen.findByText("Still open from earlier")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(RE_NO_SHIFT)).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mark Washroom 1 done" })
+    );
+    await waitFor(() =>
+      expect(countCalls(spy, `${COMPLETE}${VISIT_ID}/complete`)).toBe(1)
+    );
+  });
 });

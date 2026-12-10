@@ -46,6 +46,17 @@ function visitFor(
 }
 
 /**
+ * Open visits whose shift is not on screen (an old visit left open). The visit
+ * itself names the area, so it can always be shown and marked done.
+ */
+function orphans(data: TodayData): CleanerVisit[] {
+  const shown = new Set(data.shifts.map((shift) => shift.id));
+  return data.visits.filter(
+    (visit) => !(visit.completedAt || shown.has(visit.shiftAssignmentId))
+  );
+}
+
+/**
  * Today: the signed-in cleaner's shifts and areas, scanning an area's label to
  * record a visit, and reporting a problem. Online only; nothing is stored on the
  * phone. A failed load says so with "Try again" and never shows sample data.
@@ -173,7 +184,9 @@ export function TodayTab(props: {
         </p>
       ) : null}
 
-      {load.name === "ready" && load.data.shifts.length === 0 ? (
+      {load.name === "ready" &&
+      load.data.shifts.length === 0 &&
+      orphans(load.data).length === 0 ? (
         <section className="bg-pwa-surface flex flex-col gap-2 rounded-xl p-4">
           <p className="text-lg font-semibold" role="status">
             No shift today
@@ -181,6 +194,34 @@ export function TodayTab(props: {
           <p className="text-pwa-muted text-base">
             If you expected one, ask your supervisor.
           </p>
+        </section>
+      ) : null}
+
+      {load.name === "ready" && orphans(load.data).length > 0 ? (
+        <section
+          aria-labelledby="earlier-title"
+          className="bg-pwa-surface flex flex-col gap-3 rounded-xl p-4"
+        >
+          <h3 className="text-lg font-semibold" id="earlier-title">
+            Still open from earlier
+          </h3>
+          <ul className="flex flex-col gap-2">
+            {orphans(load.data).map((visit) => (
+              <li className="flex flex-col gap-2" key={visit.id}>
+                <span className="text-lg">{visit.areaName}</span>
+                <button
+                  className={PRIMARY_BUTTON}
+                  disabled={doneId !== null}
+                  onClick={() => void markDone(visit)}
+                  type="button"
+                >
+                  {doneId === visit.id
+                    ? "Saving…"
+                    : `Mark ${visit.areaName} done`}
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 
