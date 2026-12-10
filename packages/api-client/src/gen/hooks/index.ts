@@ -439,6 +439,11 @@ export {
   useAuthLogoutSession,
 } from "./useAuthLogoutSession.js";
 export {
+  authPasskeyEligibilityQueryKey,
+  authPasskeyEligibilityQueryOptions,
+  useAuthPasskeyEligibility,
+} from "./useAuthPasskeyEligibility.js";
+export {
   authRecordAccessReviewMutationKey,
   authRecordAccessReviewMutationOptions,
   useAuthRecordAccessReview,
