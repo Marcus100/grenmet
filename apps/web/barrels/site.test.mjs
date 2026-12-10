@@ -1506,6 +1506,9 @@ test("old products address redirects to the store home", () => {
   );
 });
 
+const WORK_WITH_US_LLMS = /\(https:\/\/barrels\.gd\/work-with-us\/\)/u;
+const WORK_WITH_US_SITEMAP =
+  /<loc>https:\/\/barrels\.gd\/work-with-us\/<\/loc>/u;
 const SIGNUP_ACTION =
   /class="button-link"\s+href="https:\/\/bookings\.barrels\.gd\/studio\/signup"\s*>Start taking bookings/u;
 test("the business sections lead with self-serve bookings signup (#3348)", () => {
@@ -1519,11 +1522,12 @@ test("the business sections lead with self-serve bookings signup (#3348)", () =>
       `${page} signup sits in the business section`
     );
   }
-  assert.ok(
-    read("llms.txt").includes("barrels.gd/work-with-us/"),
+  assert.match(
+    read("llms.txt"),
+    WORK_WITH_US_LLMS,
     "llms.txt still lists work with us"
   );
-  assert.ok(read("sitemap.xml").includes("https://barrels.gd/work-with-us/"));
+  assert.match(read("sitemap.xml"), WORK_WITH_US_SITEMAP);
 });
 test("header and footer link to work with us and the services page on every page", () => {
   for (const page of PAGES) {
