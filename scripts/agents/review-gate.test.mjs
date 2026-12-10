@@ -1113,15 +1113,21 @@ test("coderabbit waits until CodeRabbit has reviewed the head", () => {
   assert.equal(checkCodeRabbit(failed).status, "FAIL");
 });
 
-test("CodeRabbit off in the base branch config is an explicit SKIP, findings still count", () => {
+test("CodeRabbit off in the base branch config is an explicit SKIP, its findings are not read", () => {
   const off = data({ checkRuns: [], config: { coderabbit: "off" } });
   assert.equal(checkCodeRabbit(off).status, "SKIP");
   const offWithMajor = data({
     checkRuns: [],
     config: { coderabbit: "off" },
+    reviewComments: [finding(1, "Major"), finding(2, "Critical")],
+  });
+  assert.equal(checkCodeRabbit(offWithMajor).status, "SKIP");
+  const requiredWithMajor = data({
+    checkRuns: [],
+    config: { coderabbit: "required" },
     reviewComments: [finding(1, "Major")],
   });
-  assert.equal(checkCodeRabbit(offWithMajor).status, "FAIL");
+  assert.equal(checkCodeRabbit(requiredWithMajor).status, "FAIL");
 });
 
 const ADDITIONAL = `<summary><picture><img src="https://example.test/message.svg" alt=""></picture> Additional comments: 1</summary><blockquote>
