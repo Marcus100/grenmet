@@ -8,11 +8,11 @@ screen refreshes the code, so a photographed code stops working within
 minutes; daily uniqueness is enforced separately by the check-in table.
 """
 
-import hashlib
-import hmac
 import secrets
 import uuid
 from dataclasses import dataclass
+
+from src.utils import signed_token
 
 VERSION = "v1"
 WINDOW_SECONDS = 60
@@ -37,8 +37,9 @@ def window_for(timestamp: float) -> int:
 
 def _mac(secret: str, venue_id: uuid.UUID, window: int) -> str:
     message = f"{VERSION}.{venue_id}.{window}".encode()
-    digest = hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
-    return digest[:_MAC_LENGTH]
+    return signed_token.tag(
+        secret.encode(), message, length=_MAC_LENGTH, encoding="hex"
+    )
 
 
 def make_token(secret: str, venue_id: uuid.UUID, timestamp: float) -> str:
@@ -64,4 +65,4 @@ def verify_token(parsed: ParsedToken, secret: str, timestamp: float) -> bool:
     if abs(parsed.window - window_for(timestamp)) > TOLERANCE_WINDOWS:
         return False
     expected = _mac(secret, parsed.venue_id, parsed.window)
-    return hmac.compare_digest(expected.encode(), parsed.mac.encode())
+    return signed_token.matches(expected, parsed.mac)

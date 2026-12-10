@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bookings import manage_link, manage_secret, reminders
 from src.bookings.models import Booking
+from src.utils import signed_token
 from tests.bookings.test_deposits import _paid_booking
 from tests.bookings.test_manage_links import (
     _mail_html,
@@ -122,13 +123,13 @@ def test_the_tag_is_compared_in_constant_time(monkeypatch: pytest.MonkeyPatch) -
         manage_link.mint_readable("BBB-1001", booking, "org-one", "a" * 64), "BBB-1001"
     )
     calls: list[tuple[bytes, bytes]] = []
-    real = manage_link.compare_digest
+    real = signed_token.hmac.compare_digest
 
     def spy(a: bytes, b: bytes) -> bool:
         calls.append((a, b))
         return real(a, b)
 
-    monkeypatch.setattr(manage_link, "compare_digest", spy)
+    monkeypatch.setattr(signed_token.hmac, "compare_digest", spy)
     args = {
         "booking_id": booking,
         "reference": "BBB-1001",
