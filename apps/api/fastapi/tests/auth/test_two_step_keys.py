@@ -25,6 +25,8 @@ TWO_STEP_KEYS = {
     "cap.alert.publish_emergency",
     "cap.library.manage",
     "app.barrels-admin.access",
+    "user.date_of_birth.read",  # elevated for #3425
+    "user.date_of_birth.override",
 }
 
 
@@ -46,6 +48,8 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "cap.alert.publish_emergency": "elevated",
         "cap.library.manage": "elevated",
         "janitorial.scope.manage": "elevated",
+        "user.date_of_birth.read": "elevated",
+        "user.date_of_birth.override": "elevated",
     }
 
 

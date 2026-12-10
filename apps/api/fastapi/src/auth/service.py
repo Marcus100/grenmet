@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as SQLAlchemySession
 
-from src.auth import account_notices, breached_passwords, placeholders, usernames
+from src.auth import account_notices, breached_passwords, dob, placeholders, usernames
 from src.auth.account_deletion import AccountDeletion
 from src.auth.account_security import (
     has_usable_password,
@@ -364,6 +364,9 @@ async def update_account_profile(
     read or written here.
     """
     fields = profile_in.model_fields_set
+    if "date_of_birth" in fields:
+        # Checked first: a refusal saves nothing else from this request.
+        await dob.apply_own(session=session, user=user, new=profile_in.date_of_birth)
     if "first_name" in fields and profile_in.first_name is not None:
         user.first_name = profile_in.first_name
     if "last_name" in fields and profile_in.last_name is not None:
@@ -610,6 +613,7 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.last_name = "user"
     user.middle_name = None
     user.title = None
+    user.date_of_birth = None  # the marker stays: it holds no date (#3425)
     user.phone_e164 = None
     user.phone_verified_at = None
     # contact_phone is cleared with a Core statement in delete_user (an ORM change here

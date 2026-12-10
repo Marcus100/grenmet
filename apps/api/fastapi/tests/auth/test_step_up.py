@@ -326,6 +326,11 @@ ROUTES = [
         f"/api/v1/auth/admin/people/{ID}/username",
         {"username": "new.name", "reason": REASON},
     ),
+    (
+        "PUT",
+        f"/api/v1/auth/admin/people/{ID}/date-of-birth",
+        {"date_of_birth": "1990-01-01", "reason": REASON},
+    ),
     ("POST", "/api/v1/payments/admin/payouts", {}),
     ("POST", f"/api/v1/payments/admin/connect/accounts/{ID}/platform-fee", {}),
     ("POST", f"/api/v1/payments/admin/merchant-accounts/{ID}/wipay/live-approval", {}),
