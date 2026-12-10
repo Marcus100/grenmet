@@ -218,7 +218,7 @@ INVENTORY: dict[str, Decision] = {
         "a programme is active or paused by the organisation, either way round"
     ),
     "src/rewards/models.py:Entry.status": _table("src/rewards/transitions.py"),
-    "src/rewards/models_gamification.py:Trail.status": _attribute(
+    "src/rewards_gamification/models.py:Trail.status": _attribute(
         "set from the trail form with the rest of its fields"
     ),
     "src/rewards_social/models.py:Challenge.status": _switch(

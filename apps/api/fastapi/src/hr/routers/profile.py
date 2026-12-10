@@ -1,9 +1,11 @@
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
 from fastapi import APIRouter, status
 
-from src.dependencies import CurrentUser, SessionDep
+from src.auth import step_up
+from src.dependencies import CurrentUser, SessionDep, TokenDep
 from src.hr import organisations
 from src.hr.schemas import (
     HrMeEmploymentPublic,
@@ -395,7 +397,7 @@ async def update_hr_profile_me(
     "/employment/{user_id}",
     response_model=UserProfilePublic,
     summary="Update employment (admin)",
-    description="Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility.",
+    description="Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; stopping a console role needs a fresh console step-up (403).",
     responses={
         status.HTTP_200_OK: {"description": "Employment updated"},
         status.HTTP_400_BAD_REQUEST: {
@@ -416,12 +418,21 @@ async def update_hr_employment(
     *,
     session: SessionDep,
     current_user: CurrentUser,
+    token: TokenDep,
     user_id: uuid.UUID,
     payload: EmploymentAdminUpdate,
 ) -> Any:
+    async def console_guard(role_ids: Sequence[uuid.UUID]) -> None:
+        # Ending a console role is a console change: real step-up, no GMS portal
+        # exception (#3344).
+        await step_up.require_step_up_for_console_roles(
+            session, current_user, token, role_ids=role_ids
+        )
+
     return await service.update_employment_for_user(
         session=session,
         current_user=current_user,
         target_user_id=user_id,
         employment_update=payload.employment,
+        console_guard=console_guard,
     )

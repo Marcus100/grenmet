@@ -83,11 +83,20 @@ export default async function ContinuePage({ searchParams }: PageProps) {
         <AuthShell>
           <AuthHeading title="Confirm your two-step sign-in">
             You signed in without your authenticator code. Sign in again using
-            your authenticator or a saved recovery code.
+            your authenticator or a saved recovery code, or confirm with your
+            passkey.
           </AuthHeading>
-          <a className="text-sm underline" href={signInPath(request, true)}>
-            Sign in again
-          </a>
+          <div className="grid gap-3">
+            <a
+              className="text-sm underline"
+              href={`/second-step?${new URLSearchParams({ returnTo: continuePath(request) })}`}
+            >
+              Use your passkey or a recovery code
+            </a>
+            <a className="text-sm underline" href={signInPath(request, true)}>
+              Sign in again
+            </a>
+          </div>
         </AuthShell>
       );
     case "unavailable":

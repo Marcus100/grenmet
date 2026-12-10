@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from src.auth.models import Role, User, UserRoleAssignment
 from src.auth.permissions import seed_permissions_and_roles_async
+from src.baseline.console_guard import TRUSTED
 from src.baseline.seed import seed_baseline
 from src.database import engine
 from src.staff.models import StaffCredential
@@ -120,6 +121,7 @@ async def test_pending_staff_grade_edit_updates_profile_source_and_preserves_log
         StaffInput(
             department_id=grade.department_id, grade_id=grade.id, mailbox_ready=True
         ),
+        console_guard=TRUSTED,
     )
     await db_async.refresh(employment)
     assert employment.grade_id == grade.id and employment.employee_number is None

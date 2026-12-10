@@ -6,6 +6,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.baseline.console_guard import TRUSTED
 from src.hr import service
 from src.hr.models import ApprovalAuthority
 from src.hr.schemas import (
@@ -78,6 +79,7 @@ async def test_writing_the_flags_is_accepted_and_changes_nothing(
         current_user=superuser,
         target_user_id=target.id,
         employment_update=payload.employment,
+        console_guard=TRUSTED,
     )
     profile = await service.read_profile_for_user(session=db_async, current_user=target)
 

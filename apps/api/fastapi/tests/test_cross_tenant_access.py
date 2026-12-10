@@ -67,11 +67,11 @@ from src.organisations.models import (
 from src.orm import Base
 from src.profile_images import service as photo_service
 from src.rate_limit import limiter
-from src.rewards import gamification
 from src.rewards import service as rewards_service
 from src.rewards.config import rewards_settings
-from src.rewards.models_gamification import CheckIn, Trail
 from src.rewards.schemas import ProgramCreate
+from src.rewards_gamification import service as gamification
+from src.rewards_gamification.models import CheckIn, Trail
 from src.rewards_social import service as social
 from src.rewards_social.models import Challenge, ChallengeMetric, Gift
 from src.storage import service as storage
