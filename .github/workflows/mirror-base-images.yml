@@ -7,7 +7,8 @@ name: Mirror base images
 # What to mirror is derived from the repository files by
 # scripts/ci/base-images.mjs; see docs/operations/ci-base-images.md.
 #
-# Schedules and workflow_dispatch only run from the default branch (main). The
+# Schedules only run from the default branch (main); a manual dispatch runs the copy of
+# this file on the ref it is started from, which is why extra_ref is checked below. The
 # push trigger runs the version of this file on dev and staging as well, so the
 # mirror is populated before the Dockerfiles that reference it reach main.
 on:

@@ -9,6 +9,7 @@ import test from "node:test";
 const ROOT = new URL("../../", import.meta.url);
 const WORKFLOWS = new URL(".github/workflows/", ROOT);
 const PINNED_DIGEST = /@sha256:[0-9a-f]{64}$/u;
+const YAML_FILE = /\.ya?ml$/u;
 const NEWLINE = /\r?\n/u;
 const TRAILING_COMMENT = /\s+#.*$/u;
 const LOOSE_INPUTS_KEY = /^ {4}inputs:\s*$/u;
@@ -63,6 +64,13 @@ const VALIDATED_STRINGS = {
   ],
 };
 
+// Any spelling of the key other than the plain block one: quoted, a space before
+// the colon, or flow style under `on:`.
+const ODD_DISPATCH =
+  /^\s*(?:-\s*)?(?:["']workflow_dispatch["']\s*:|workflow_dispatch\s+:)/u;
+const FLOW_ON = /^["']?on["']?\s*:\s*[{[].*workflow_dispatch.*\{/u;
+const QUOTE_START = /^[^:]+:\s*(["'])(?:(?!\1).)*$/u;
+const SPELLING = /spelling/u;
 const DISPATCH_ANY = /^( *)workflow_dispatch:(.*)$/u;
 const PROPERTY = /^ {8}[\w-]+:(\s.*)?$/u;
 const EMPTY_VALUE = /^\s*(\{\s*\}|null|~)?\s*$/u;
@@ -75,6 +83,11 @@ export function dispatchInputs(source) {
     .split(NEWLINE)
     .map((line) => line.replace(TRAILING_COMMENT, ""))
     .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"));
+  for (const line of lines) {
+    if (ODD_DISPATCH.test(line) || FLOW_ON.test(line)) {
+      assert.fail(`unsupported workflow_dispatch spelling: ${line.trim()}`);
+    }
+  }
   const start = lines.findIndex((line) => DISPATCH_ANY.test(line));
   if (start === -1) {
     return [];
@@ -82,33 +95,42 @@ export function dispatchInputs(source) {
   const [, lead, rest] = DISPATCH_ANY.exec(lines[start]);
   assert.equal(lead.length, 2, "workflow_dispatch must be indented 2 spaces");
   if (!EMPTY_VALUE.test(rest)) {
-    assert.fail("workflow_dispatch must use block style, got: ");
+    assert.fail(`workflow_dispatch must use block style, got: ${rest.trim()}`);
   }
   const inputs = [];
   let inInputs = false;
+  let openQuote = "";
   for (const line of lines.slice(start + 1)) {
+    if (openQuote) {
+      // Inside a quoted multi-line value: its text is not YAML structure.
+      if (line.includes(openQuote)) {
+        openQuote = "";
+      }
+      continue;
+    }
     const indent = INDENT.exec(line)?.[1].length ?? 0;
     if (indent <= 2) {
       break;
     }
     if (indent === 4) {
-      assert.match(line, LOOSE_INPUTS_KEY, "unrecognised line: ");
+      assert.match(line, LOOSE_INPUTS_KEY, `unrecognised line: ${line}`);
       inInputs = true;
       continue;
     }
-    assert.ok(inInputs, "unrecognised line: ");
+    assert.ok(inInputs, `unrecognised line: ${line}`);
     if (indent === 6) {
       const name = INPUT_NAME.exec(line)?.[1];
-      assert.ok(name, "unrecognised input line: ");
+      assert.ok(name, `unrecognised input line: ${line}`);
       inputs.push({ name, type: "string" });
     } else if (indent === 8) {
-      assert.match(line, PROPERTY, "unrecognised input property: ");
+      assert.match(line, PROPERTY, `unrecognised input property: ${line}`);
+      openQuote = QUOTE_START.exec(line)?.[1] ?? "";
       const type = INPUT_TYPE.exec(line)?.[1];
       if (type) {
         inputs.at(-1).type = type.replace(QUOTES, "");
       }
     } else {
-      assert.ok(indent >= 10, "unexpected indentation: ");
+      assert.ok(indent >= 10, `unexpected indentation: ${line}`);
     }
   }
   assert.ok(
@@ -118,7 +140,7 @@ export function dispatchInputs(source) {
   return inputs;
 }
 
-const files = readdirSync(WORKFLOWS).filter((name) => name.endsWith(".yml"));
+const files = readdirSync(WORKFLOWS).filter((name) => YAML_FILE.test(name));
 
 test("the scan finds the dispatch inputs it is meant to police", () => {
   const all = files.flatMap((file) =>
@@ -239,4 +261,105 @@ test("the parser throws on flow style, other indentation and quoted names", () =
     assert.throws(() => dispatchInputs(source), source);
   }
   assert.deepEqual(dispatchInputs("on:\n  workflow_dispatch: {}\n"), []);
+});
+
+test("the parser refuses other spellings of the key and skips quoted multi-line text", () => {
+  for (const key of [
+    '  "workflow_dispatch":',
+    "  'workflow_dispatch':",
+    "  workflow_dispatch :",
+  ]) {
+    assert.throws(
+      () =>
+        dispatchInputs(
+          `on:\n${key}\n    inputs:\n      a:\n        type: string\n`
+        ),
+      SPELLING
+    );
+  }
+  assert.throws(
+    () => dispatchInputs("on: { workflow_dispatch: { inputs: { a: {} } } }\n"),
+    SPELLING
+  );
+  const quoted = [
+    "on:",
+    "  workflow_dispatch:",
+    "    inputs:",
+    "      a:",
+    '        description: "first line',
+    "        type: choice",
+    '        end"',
+    "        type: boolean",
+    "",
+  ].join("\n");
+  assert.deepEqual(dispatchInputs(quoted), [{ name: "a", type: "boolean" }]);
+});
+
+// Inputs reach scripts through env: only, never inside a run: block, where an
+// expression is substituted into the shell text before it runs.
+const RUN_LINE = /^(\s*)(?:-\s+)?run:\s*(.*)$/u;
+const BLOCK_SCALAR = /^[|>][+-]?\d*$/u;
+const INPUT_EXPRESSION =
+  /\$\{\{[^}]*\b(?:github\.event\.inputs|inputs)\b[^}]*\}\}|github\.event\.inputs/u;
+
+export function runBlocks(source) {
+  const lines = source.split(NEWLINE);
+  const blocks = [];
+  for (const [index, line] of lines.entries()) {
+    const match = RUN_LINE.exec(line);
+    if (!match) {
+      continue;
+    }
+    const indent = match[1].length + (line.trimStart().startsWith("-") ? 2 : 0);
+    const body = [match[2]];
+    if (BLOCK_SCALAR.test(match[2].trim())) {
+      for (const next of lines.slice(index + 1)) {
+        const nextIndent = INDENT.exec(next)?.[1].length ?? 0;
+        if (next.trim() !== "" && nextIndent <= indent) {
+          break;
+        }
+        body.push(next);
+      }
+    }
+    blocks.push(body.join("\n"));
+  }
+  return blocks;
+}
+
+test("no run: block interpolates an inputs expression", () => {
+  const sources = files.map((file) => [
+    file,
+    readFileSync(new URL(file, WORKFLOWS), "utf8"),
+  ]);
+  const actions = new URL(".github/actions/", ROOT);
+  for (const dir of readdirSync(actions)) {
+    for (const name of ["action.yml", "action.yaml"]) {
+      try {
+        sources.push([
+          `actions/${dir}/${name}`,
+          readFileSync(new URL(`${dir}/${name}`, actions), "utf8"),
+        ]);
+      } catch {
+        // No file under this spelling.
+      }
+    }
+  }
+  assert.ok(sources.length > 30);
+  for (const [file, source] of sources) {
+    for (const block of runBlocks(source)) {
+      assert.doesNotMatch(
+        block,
+        INPUT_EXPRESSION,
+        `${file}: pass it through env:`
+      );
+    }
+  }
+});
+
+test("the run-block scan sees an inputs expression", () => {
+  const bad =
+    "steps:\n  - run: |\n      echo $" + "{{ inputs.x }}\n  - run: echo ok\n";
+  assert.equal(runBlocks(bad).length, 2);
+  assert.match(runBlocks(bad)[0], INPUT_EXPRESSION);
+  assert.doesNotMatch(runBlocks(bad)[1], INPUT_EXPRESSION);
 });
