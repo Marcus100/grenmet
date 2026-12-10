@@ -156,7 +156,9 @@ export function JanitorApp() {
           </section>
         ) : null}
 
-        {screen.name === "signed-in" && tab === "today" ? <TodayTab /> : null}
+        {screen.name === "signed-in" && session && tab === "today" ? (
+          <TodayTab session={session} />
+        ) : null}
         {screen.name === "signed-in" && tab === "me" ? (
           <MeTab
             busy={signingOut}

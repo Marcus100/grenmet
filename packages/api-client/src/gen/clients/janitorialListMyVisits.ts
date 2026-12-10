@@ -11,8 +11,8 @@ import type {
 } from "../models/JanitorialListMyVisits.js";
 
 /**
- * @description Returns the signed-in cleaner's own visits since local midnight, newest first.
- * @summary List my visits today
+ * @description Returns the signed-in cleaner's own visits since local midnight yesterday (so an overnight shift keeps its finished areas) and every unfinished one, newest first.
+ * @summary List my recent visits
  * {@link /api/v1/janitorial/me/visits}
  */
 export function janitorialListMyVisits<ThrowOnError extends boolean = true>(

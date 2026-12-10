@@ -10,8 +10,9 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 - Routes in the `org` zone only (`/aviationmet/org/warnings`), each behind one
   `aviationmet.warnings.*` organisation key declared in `register.py`. No
   superuser bypass, no API keys: the product is in `entitlements.NO_API_KEY_PRODUCTS`.
-- Cooperates by outbox topics (`met.*`) and stored ids; never imports another
-  product (ADR-0077).
+- Cooperates by six integration events (`aviationmet.{aerodrome,wind_shear}_warning_{issued,cancelled,expired}`,
+  declared in `register.py`, published by `events.py`) and stored ids; never imports
+  another product (ADR-0077).
 
 ## Invariants
 
@@ -27,8 +28,10 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   ahead (`schemas.MAX_LEAD`) and at most 10 minutes ago (`schemas.PAST_TOLERANCE`); times need a zone. Check and issue refuse a warning
   whose validity has ended. An issued warning that has ended is not cancelled; the
   worker job `expire_warnings` (every five minutes) moves it to `expired`.
-- **Issue and cancel** each write one `transmission` row and one outbox row in the
-  caller's transaction, with the text as sent kept on the warning.
+- **Issue and cancel** each write one `transmission` row and publish one
+  `aviationmet.*` integration event in the caller's transaction (expiry publishes
+  the `_expired` event); the key is `<warning id>:<issue|cancel|expire>`,
+  so a repeat adds nothing. Nothing consumes them yet, so no outbox row exists. The text as sent is kept on the warning.
 - **Transmission log is insert only:** a database trigger refuses UPDATE and DELETE,
   and its foreign keys restrict. Test cleanup lifts the trigger in `tests/conftest.py`.
 - **Free text** (`remarks`, `runway`, the cancel reason) is limited to the AFTN character set (no `=`,
