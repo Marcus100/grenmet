@@ -1,0 +1,88 @@
+"""Refs #3245: what a CAP webhook receiver (a GMS partner) sees on the wire is frozen.
+
+CAP signs the raw body as ``X-Cap-Signature: sha256=<hex>`` (no timestamp). The shared
+signer and pinned post (``src.utils.signing``, ``src.webhooks_out.pinned_post``) serve
+both CAP and ``webhooks_out``; the organisation format (``Barrels-Signature: t=...,v1=...``)
+must never leak into CAP's request. The expected values below are literals computed
+outside the code under test (``openssl dgst -sha256 -hmac``), so a change to either
+signer or to the request shape fails here.
+"""
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.cap.models import CapIntegrationStatus, CapJobEvent, CapWebhook
+from src.cap.publish import publishers
+from src.webhooks_out import ssrf
+
+KEY = "golden-cap-signing-secret-01"
+URL = "https://hooks.test:8443/cap/receive?partner=gms"
+ADDRESS = "93.184.216.34"
+PAYLOAD = {"event": "published", "alert_id": "cap-golden-0001", "count": 2}
+#: ``json.dumps(PAYLOAD, default=str)``: default separators, key order kept.
+BODY = b'{"event": "published", "alert_id": "cap-golden-0001", "count": 2}'
+SIGNATURE = "sha256=b08e588cce44f452ab2e22529bc031e1ba526aae4e98ce179747faf2fda06971"
+
+
+async def _send(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch, *, secret: str | None
+) -> httpx.Request:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200)
+
+    def factory() -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            transport=httpx.MockTransport(handler),
+            follow_redirects=False,
+            trust_env=False,
+        )
+
+    async def resolve(_host: str) -> list[str]:
+        return [ADDRESS]
+
+    monkeypatch.setattr(ssrf, "resolve_host", resolve)
+    monkeypatch.setattr(publishers, "webhook_client_factory", factory)
+    db.add(
+        CapWebhook(
+            name="golden",
+            url=URL,
+            secret_ref=secret,
+            status=CapIntegrationStatus.ACTIVE,
+        )
+    )
+    await db.commit()
+    job = CapJobEvent(kind="publish.webhooks", payload=PAYLOAD)
+    await publishers.publish_webhooks(session=db, job=job, http_client=factory())
+    assert len(seen) == 1
+    return seen[0]
+
+
+async def test_signed_request_is_byte_identical(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    request = await _send(db_async, monkeypatch, secret=KEY)
+    assert request.method == "POST"
+    assert str(request.url) == f"https://{ADDRESS}:8443/cap/receive?partner=gms"
+    assert request.content == BODY
+    assert request.headers["Content-Type"] == "application/json"
+    assert request.headers["X-Cap-Signature"] == SIGNATURE
+    assert request.headers["Host"] == "hooks.test:8443"
+    assert request.extensions["sni_hostname"] == "hooks.test"
+    assert request.extensions["timeout"]["read"] == 10.0
+    # Only these headers carry meaning for a receiver; none from the organisation format.
+    names = {name.lower() for name in request.headers}
+    assert not {n for n in names if n.startswith("barrels-")}
+    assert "x-cap-timestamp" not in names
+
+
+async def test_unsigned_hook_sends_no_signature(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    request = await _send(db_async, monkeypatch, secret=None)
+    assert request.content == BODY
+    assert request.headers["Content-Type"] == "application/json"
+    assert "X-Cap-Signature" not in request.headers
