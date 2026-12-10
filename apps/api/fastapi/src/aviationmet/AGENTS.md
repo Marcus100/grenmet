@@ -28,6 +28,9 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   ahead (`schemas.MAX_LEAD`) and at most 10 minutes ago (`schemas.PAST_TOLERANCE`); times need a zone. Check and issue refuse a warning
   whose validity has ended. An issued warning that has ended is not cancelled; the
   worker job `expire_warnings` (every five minutes) moves it to `expired`.
+- **Cancel has its own key** (`aviationmet.warnings.cancel`), separate from issue.
+  Every default bundle holding issue also holds cancel (a test enforces it), so a
+  false warning is always cancellable; a custom role with issue only cannot cancel.
 - **Issue and cancel** each write one `transmission` row and publish one
   `aviationmet.*` integration event in the caller's transaction (expiry publishes
   the `_expired` event); the key is `<warning id>:<issue|cancel|expire>`,

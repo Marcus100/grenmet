@@ -413,8 +413,6 @@ export interface DeskAccess {
 export function deskAccess(keys: readonly string[] | undefined): DeskAccess {
   const held = new Set((keys ?? []).map((key) => key.toLowerCase()));
   const canIssue = held.has(ISSUE_KEY);
-  // TODO(#3424): until the separate cancel key lands (#3434), the issue key
-  // also covers cancelling; then only CANCEL_KEY should.
-  const canCancel = held.has(CANCEL_KEY) || canIssue;
+  const canCancel = held.has(CANCEL_KEY);
   return { canCancel, canCheck: held.has(CHECK_KEY), canIssue };
 }

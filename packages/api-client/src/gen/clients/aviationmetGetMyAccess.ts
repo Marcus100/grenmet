@@ -11,7 +11,7 @@ import type {
 } from "../models/AviationmetGetMyAccess.js";
 
 /**
- * @description The `aviationmet.*` keys the caller holds in the organisation named in `X-Barrels-Organisation` (role bundle plus live grants). Other modules' keys are never listed. The desk uses it to show only the actions the caller may take; the server still checks every call.
+ * @description The `aviationmet.*` keys the caller holds in the organisation named in `X-Barrels-Organisation` (role bundle plus live grants), for example issue and cancel. Other modules' keys are never listed. The desk uses it to show only the actions the caller may take; the server still checks every call.
  * @summary My aviation met keys
  * {@link /api/v1/aviationmet/org/access/me}
  */

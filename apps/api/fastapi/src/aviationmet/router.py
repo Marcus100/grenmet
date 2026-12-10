@@ -6,7 +6,10 @@ needs the ``aviationmet`` entitlement and the caller the key each route names:
 - ``aviationmet.warnings.read``: list and read warnings and their transmissions;
 - ``aviationmet.warnings.write``: draft and edit warnings;
 - ``aviationmet.warnings.check``: the second-person check;
-- ``aviationmet.warnings.issue``: issue and cancel.
+- ``aviationmet.warnings.issue``: issue a checked warning;
+- ``aviationmet.warnings.cancel``: cancel an issued warning. Every default
+  bundle that holds issue also holds cancel, so a false warning can always be
+  withdrawn.
 
 Owners and admins hold every key. No superuser bypass. Routers commit; service
 functions flush.
@@ -50,6 +53,9 @@ Checker = Annotated[
 Issuer = Annotated[
     OrgContext, Depends(require_org_permission("aviationmet.warnings.issue"))
 ]
+Canceller = Annotated[
+    OrgContext, Depends(require_org_permission("aviationmet.warnings.cancel"))
+]
 
 NO_REASON = WarningCancel()
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
@@ -89,7 +95,8 @@ async def _detailed(session: SessionDep, warning: AviationWarning) -> WarningDet
     summary="My aviation met keys",
     description=(
         "The `aviationmet.*` keys the caller holds in the organisation named in "
-        "`X-Barrels-Organisation` (role bundle plus live grants). Other modules' "
+        "`X-Barrels-Organisation` (role bundle plus live grants), for example "
+        "issue and cancel. Other modules' "
         "keys are never listed. The desk uses it to show only the actions the "
         "caller may take; the server still checks every call."
     ),
@@ -266,7 +273,7 @@ async def issue_warning(*, session: SessionDep, org: Issuer, warning_id: str) ->
 async def cancel_warning(
     *,
     session: SessionDep,
-    org: Issuer,
+    org: Canceller,
     warning_id: str,
     payload: WarningCancel = NO_REASON,
 ) -> Any:

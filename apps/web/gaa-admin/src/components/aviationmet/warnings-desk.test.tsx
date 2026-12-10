@@ -119,6 +119,7 @@ let keys: string[] = [
   "aviationmet.warnings.read",
   "aviationmet.warnings.check",
   "aviationmet.warnings.issue",
+  "aviationmet.warnings.cancel",
 ];
 const server = setupServer(
   http.get("http://localhost/api/v1/aviationmet/org/access/me", () =>
@@ -148,6 +149,7 @@ afterEach(() => {
     "aviationmet.warnings.read",
     "aviationmet.warnings.check",
     "aviationmet.warnings.issue",
+    "aviationmet.warnings.cancel",
   ];
 });
 afterAll(() => server.close());
@@ -445,6 +447,22 @@ describe("WarningsDesk check and issue", () => {
     fireEvent.click(await screen.findByText(RE_4));
     await screen.findByText("Transmission log");
     expect(screen.queryByLabelText("Cancel reason")).toBeNull();
+  });
+
+  it("shows Cancel to a cancel-only holder and not to an issue-only holder", async () => {
+    me = "carol";
+    keys = ["aviationmet.warnings.read", "aviationmet.warnings.issue"];
+    open("issued", { issued_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    await screen.findByText("Transmission log");
+    expect(screen.queryByLabelText("Cancel reason")).toBeNull();
+    cleanup();
+    keys = ["aviationmet.warnings.read", "aviationmet.warnings.cancel"];
+    open("issued", { issued_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    expect(await screen.findByLabelText("Cancel reason")).toBeTruthy();
   });
 
   it("hides Check from a user without the check key", async () => {

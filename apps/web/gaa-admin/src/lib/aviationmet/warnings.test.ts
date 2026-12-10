@@ -254,9 +254,13 @@ describe("deskAccess", () => {
       canIssue: false,
     });
   });
-  it("needs the issue key to issue", () => {
+  it("needs the issue key to issue, and the issue key does not cancel", () => {
     expect(deskAccess(["aviationmet.warnings.check"]).canIssue).toBe(false);
-    expect(deskAccess(["aviationmet.warnings.issue"]).canIssue).toBe(true);
+    expect(deskAccess(["aviationmet.warnings.issue"])).toEqual({
+      canCancel: false,
+      canCheck: false,
+      canIssue: true,
+    });
   });
   it("needs the check key to check", () => {
     expect(deskAccess(["aviationmet.warnings.issue"]).canCheck).toBe(false);
