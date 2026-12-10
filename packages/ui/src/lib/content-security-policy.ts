@@ -3,7 +3,8 @@
  * Report-Only header; the apps in `ENFORCED_APPS` also enforce it.
  *
  * Traefik already sends HSTS, nosniff, X-Frame-Options and Referrer-Policy on
- * every host, so this module only produces the CSP headers (and the
+ * every Docker-hosted host; Worker-hosted apps send them from `security-headers.ts`
+ * (#3366). This module only produces the CSP headers (and the
  * Reporting-Endpoints header when a report URL exists). Apps in
  * `ENFORCED_APPS` also send an enforcing Content-Security-Policy.
  *
@@ -104,9 +105,15 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     img: GA_IMG,
     frame: [TURNSTILE],
   },
+  // The static signal site posts its newsletter sign-up from the browser to the API.
   signal: {
     script: [...GA_SCRIPT, TURNSTILE],
-    connect: [...GA_CONNECT, TURNSTILE, ...POSTHOG_INGEST_HOSTS],
+    connect: [
+      ...GA_CONNECT,
+      TURNSTILE,
+      ...API_ORIGINS,
+      ...POSTHOG_INGEST_HOSTS,
+    ],
     img: GA_IMG,
     frame: [TURNSTILE],
   },
@@ -135,10 +142,11 @@ export const APP_SOURCES: Record<CspApp, AppSources> = {
     frame: [],
   },
   // GA4 in production (service-catalogue `mbia`); no PostHog project. The
-  // contact form's Turnstile widget is the only third party besides GA.
+  // static site calls the API from the browser (flight board, contact form);
+  // the contact form's Turnstile widget is the only third party besides GA.
   mbia: {
     script: [...GA_SCRIPT, TURNSTILE],
-    connect: [...GA_CONNECT, TURNSTILE],
+    connect: [...GA_CONNECT, TURNSTILE, ...API_ORIGINS],
     img: GA_IMG,
     frame: [TURNSTILE],
   },

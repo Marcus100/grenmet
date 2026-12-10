@@ -5,6 +5,7 @@ import { getAppDisplayName } from "@/components/app-directory";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { EmailCodeForm } from "@/components/EmailCodeForm";
 import { OrDivider } from "@/components/or-divider";
+import { PasskeySignIn } from "@/components/passkey-sign-in";
 import { SignInForm } from "@/components/SignInForm";
 import {
   GoogleSignInLink,
@@ -224,6 +225,7 @@ export default async function Home({ searchParams }: PageProps) {
       ) : null}
 
       <EmailCodeForm returnTo={returnTo} />
+      <PasskeySignIn returnTo={returnTo} />
       <OrDivider />
       <GoogleSignInLink returnTo={returnTo} />
       <MoreWaysToSignIn

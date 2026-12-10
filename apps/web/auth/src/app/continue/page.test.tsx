@@ -212,3 +212,17 @@ it("offers an explicit fresh challenge while preserving the handoff", async () =
     `/continue?app=gaa-admin&state=${STATE}`
   );
 });
+
+it("offers the passkey second step and returns to the same handoff", async () => {
+  readSessionCookie.mockResolvedValue("code-only-session");
+  startHandoff.mockResolvedValue({ kind: "mfa-sign-in" });
+  render(await page({ app: "barrels-admin", state: STATE }));
+  const href = screen
+    .getByRole("link", { name: "Use your passkey or a recovery code" })
+    .getAttribute("href");
+  const target = new URL(href ?? "", "https://auth.example.com");
+  expect(target.pathname).toBe("/second-step");
+  expect(target.searchParams.get("returnTo")).toBe(
+    `/continue?app=barrels-admin&state=${STATE}`
+  );
+});

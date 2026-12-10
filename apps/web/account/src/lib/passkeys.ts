@@ -35,14 +35,7 @@ export function passkeyDate(iso: string): string {
   return Number.isNaN(date.getTime()) ? "unknown" : DATE.format(date);
 }
 
-/** The account's own origin for `returnTo`, from the request's host headers. */
-export function ownOrigin(headers: {
-  readonly get: (name: string) => string | null;
-}): string | null {
-  const host = headers.get("x-forwarded-host") ?? headers.get("host");
-  if (!host) return null;
-  const forwarded = headers.get("x-forwarded-proto");
-  let proto = host.startsWith("localhost") ? "http" : "https";
-  if (forwarded === "http" || forwarded === "https") proto = forwarded;
-  return `${proto}://${host}`;
+/** The account app's own origin for `returnTo`, from configuration (never request headers). */
+export function ownOrigin(appUrl: string): string {
+  return new URL(appUrl).origin;
 }

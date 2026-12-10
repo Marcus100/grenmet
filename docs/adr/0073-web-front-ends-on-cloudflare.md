@@ -92,6 +92,13 @@ header and Sentry delivery. Findings:
   Worker calls to the API, and edge caching of public pages. Runbook:
   `docs/operations/events-on-workers.md`.
 
+### Phase 3, gms (9 December 2026, #2653)
+
+gms (weather) builds for Workers like Events. Differences: no sign-in; the CMS
+is reached on its public host (Payload stays on Docker); image optimisation is
+off in the Workers build. Additive and off until the owner deploys it.
+Runbook: `docs/operations/gms-on-workers.md`.
+
 ### Phase 3, gmsdash (9 December 2026, #2653)
 
 gmsdash builds for Workers with the same config as Events (`wrangler.jsonc`,
@@ -142,3 +149,19 @@ sized separately and not changed by this ADR.
 - Apps that sign in now run outside the droplets; sessions and data still live
   in the API on the droplets (ADR-0061 principle).
 - The CAP desk and Payload CMS stay on Docker until a separate decision.
+
+## Amendment, 10 Dec 2026
+
+Refs #2697; configuration method in [ADR-0083](0083-cloudflare-configuration-as-code.md).
+
+- **Object storage and backups** move from DigitalOcean Spaces to R2, after a
+  processing notice to GAA and GMS (ADR-0033). Spaces is kept 30 days after
+  the move, then cancelled. CMS media moves to R2 later.
+- **Sizing.** After ADR-0073 phase 4, staging is rebuilt on a 2 GB droplet. This answers and supersedes the follow-up question in [Bill reduction](#bill-reduction). Production
+  stays at 4 GB until measured headroom is at least 40% across a deploy.
+- **Cutovers and rollbacks** are infrastructure-as-code PRs: changing a host's
+  target is the cutover and reverting the PR is the rollback.
+- **Explicitly not moving:** api, worker, nhc-worker, Postgres, Redis, the CAP
+  desk, the weather hosts and Traefik. No D1, KV, Queues or Hyperdrive for
+  domain data.
+- **Payload CMS on Workers** needs its own decision.

@@ -7,14 +7,14 @@ import pytest
 from PIL import Image
 from pydantic import ValidationError
 
-from src.wxproducts import forecast_pdf, guidance, validation
-from src.wxwatch.nhc_schemas import (
+from src.nhc.schemas import (
     GuidanceFact,
     GuidanceGraphic,
     GuidanceSource,
     GuidanceSystem,
     ProductGuidance,
 )
+from src.wxproducts import forecast_pdf, guidance, validation
 from tests.wxproducts.test_validation import NOW, body, complete
 
 

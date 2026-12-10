@@ -1913,6 +1913,17 @@ separate as-of column yet.
 | `POST /api/v1/hr/attendance/clock-sites/{site_id}/rotate` | `roster.manage` in the department scope | Replace the token; the old one stops working |
 | `PUT /api/v1/hr/attendance/clock-sites/{site_id}/active` | `roster.manage` in the department scope | Activate or deactivate a clock point |
 
+`POST .../clock` takes an optional `idempotency_key` (8 to 100 characters), `device_time`
+and `location_accuracy_m` (#3309). A repeat of the same key by the same user answers the
+original result with `duplicate: true` and records nothing; another user's identical key
+is independent, and a key is forgotten after 48 hours. Every key that receives a punch
+result is kept (`hr.clock_punch_key`, #3351): a second key sent within the 60-second
+double-scan window answers the existing punch with `duplicate: false`, and a retry of that
+second key at any time inside the 48 hours answers the same punch with `duplicate: true`,
+never a new punch. Retrying a key at a different clock point answers 409. `device_time` and the accuracy are
+stored as evidence only: the punch time is always the server's receipt time. A request
+with no key behaves as before.
+
 A clock point proves presence with a static token on an NFC tag or QR poster; only
 its SHA-256 hash is stored. A phone punch is **pending** until a supervisor approves
 it (ADR-0040): the scan stores a `hr.clock_punch` row and writes no attendance, so
@@ -2320,6 +2331,8 @@ department; transfers and supervisors across organisations are rejected.
 
 
 `approval_authority` (the `can_approve_*` flags) on `UserProfilePublic` and on the body of `PATCH /api/v1/hr/employment/{user_id}` is **deprecated** (#3244): no approval reads it, permission keys and named approvers decide. Responses still carry the stored values; the PATCH accepts the field and ignores it. It is removed, with its column, one release later.
+
+`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; clearing one is not checked; a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307).
 
 ### CAP hazard profiles
 
@@ -3184,6 +3197,15 @@ anyone else only on granted buildings (none by default).
 | `POST/PATCH /janitorial/shift-patterns[/{id}]` | `janitorial.shifts.manage` | `HH:MM`; a shift ending before it starts runs past midnight |
 | `POST/PATCH /janitorial/zones[/{id}]` | `janitorial.shifts.manage` + every area in scope | Areas must be at the zone's site (422) |
 | `POST/PATCH /janitorial/shift-assignments[/{id}]` | `janitorial.shifts.manage` + zone in scope | One scheduled assignment per person, shift and date (409); cancel via `status` |
+| `GET /janitorial/me/shift-assignments?from&to` | `janitorial.work` + own active staff record | The caller's own scheduled shifts with zone and areas (default today + 6 days, range ≤ 31); identity comes from the session only |
+| `POST /janitorial/me/visits` | `janitorial.work` + own active staff record | Body `qrToken` only; server time is the record. 422 for an unsigned or altered code, 403 when the area is not in a zone on a shift that is on now (15 min before start to 30 min after end, Grenada time), 409 for a second open visit at the area |
+| `GET /janitorial/me/visits`, `POST /janitorial/me/visits/{id}/complete` | `janitorial.work` + own active staff record | Own visits since local midnight; completing is idempotent; another cleaner's visit is 404 |
+| `GET /janitorial/areas/{id}/qr` | `janitorial.shifts.manage` + area's building in scope | Signed label value (`v1.<code>.<signature>`) and `/a/<token>` path; the printed area code alone is never accepted |
+| `POST /janitorial/me/problems`, `GET /janitorial/me/problems` | `janitorial.work` + own active staff record | Report a problem (area, fixed `category`, text up to 1000); the area must be on the caller's current shift window as for a visit (403), an unknown area is also a 403. The list is the caller's own latest 50 |
+| `POST /janitorial/public/problems` | public | Report through an area's QR label: body `qrToken`, `category`, `description`, `turnstileToken`; no personal data, no reporter stored. Turnstile, 5/minute and 30/hour per address, 10 public reports per area per hour (429); any unusable label is the same 422 (no area enumeration). Answers 202 `{received}` |
+| `GET /janitorial/problems?status&buildingId&limit&offset`, `POST /janitorial/problems/{id}/resolve` | `janitorial.shifts.manage` + building in scope | Supervisor list (SQL-filtered to granted buildings, newest first) and one-way resolve with an optional note; out-of-scope is a 404, a second resolve is 409 |
+| `GET /janitorial/me/photo-upload` | `janitorial.work` + own active staff record | `ready` and the contractor's organisation id (send as `X-Organisation` when uploading `janitorial-photo`); not ready when the contractor has no organisation recorded |
+| `POST /janitorial/me/visits/{id}/photos`, `POST /janitorial/me/problems/{id}/photos` | `janitorial.work` + own record | Attach a finished `janitorial-photo` upload owned by the contractor's organisation (at most 5 per record); another cleaner's record 404, no organisation recorded 409 `PHOTO_PROOF_UNAVAILABLE`, an upload storage does not accept 422. A cleaner's problem list shows each photo's id and time, not the image: only the contractor's organisation (`janitorial.photos.read`, through `GET /storage/files/{id}`) and building supervisors (through the problem's photo link route) open photos |
 
 ### Approved timestamp/input corrections
 
@@ -3880,7 +3902,12 @@ Code: `apps/api/fastapi/src/auth/passkeys/` (model, service, router; library `we
 - Sign count: when either count is above zero the new one must be higher, else the credential is disabled, its stamps cleared, an audit row (`passkey_clone`) written and a notice sent; one 30-second late-arrival exception (counted from `last_used_at`) per stored write refuses only that sign-in. A changed backup-eligible flag disables like a clone.
 - Every session a passkey opens records it in `sign_in_credential_id`, written in the same transaction (credential row locked) as the new sign count. Removing or disabling a passkey ends those sessions and the ones its stamps name, and takes back `mfa_verified_at`, `mfa_method` and `step_up_verified_at` where `mfa_credential_id` or `step_up_credential_id` names it. `require_mfa_session` refuses `mfa_method="passkey"` for a superuser (decision 6). `revoke_access_material` (account deletion, squatter cleanup) deletes passkeys; an email change leaves them. A privileged account cannot remove its last second factor (409).
 - Limits: options and verify 30 a minute per address (route limit); failed verifications 10 an hour per account, counted only after a valid challenge and credential were found, and a locked account answers with the same 400; makes 10 an hour per account (429). Removal locks the credential row, then the account row, before counting the remaining passkeys, so two removals cannot take a privileged account's last two. Audit rows carry the credential row id only; no credential data reaches logs or Sentry.
+- Staff two-step (#3095): `POST /second-step/{options,verify,recovery}` stamp an account session; `POST /step-up/requests` takes a required `action` key (`change_access`, `change_users`, `change_secrets`, `move_money`, `other_admin`; anything else is 422, and the approval page shows fixed wording, never caller text), then `/step-up/{describe,options,verify,redeem}`. The routes are new in this PR, so the required `action` is not a break against `dev`. A mailbox-only session never adds a passkey or an authenticator app beside an existing second factor (403 `two_step_session_required`), in every `AUTH_PRIVILEGED_MFA_MODE`.
 
 ## Joining a self-service app (#3081)
 
 `POST /auth/apps/{app}/handoff` never answers 409 "Join" for a self-service app: it issues the code and marks it. `handoff_redeem`, after the app proves the `state`, grants the default role (audited `role_auto_grant`); the one exception is `account`, whose role is granted at handoff start. A `/continue` link someone else wrote joins nobody. Opening any self-service app's own sign-in link (for example `/auth/start`) while signed in does join you, with that app's default role only, never more, audited as `role_auto_grant`. Leaving a self-service app lasts only until the next sign-in to it. Explicit `join=true` still grants at once; staff apps still answer 409 "Request access".
+
+## Aviation met warnings (`/aviationmet/org/warnings`, ADR-0079, #2884)
+
+New in this branch, not yet on dev, so no client depends on it. The cancel route's body is a named `WarningCancel` object with an optional `reason` (an empty object cancels with no reason); it was briefly typed as nullable while the first slice was in review. A check posts `{"revision": n}` (the revision it read); an edit since answers 409. Free text (`remarks`, `runway`) is limited to the AFTN character set and answers 422 otherwise.

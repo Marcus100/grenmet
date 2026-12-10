@@ -115,7 +115,12 @@ export async function startHandoff(
       case 403:
         if (error.detail.startsWith("Set up two-step verification"))
           return { kind: "mfa-enrol" };
-        if (error.detail.startsWith("Sign in again with your authenticator"))
+        if (
+          error.detail.startsWith("Sign in again with your authenticator") ||
+          // A passkey holder with no authenticator app (a code sign-in has no stamp).
+          (error.code === "authenticator_required" &&
+            error.detail.startsWith("Sign in on auth.barrels.gd with your"))
+        )
           return { kind: "mfa-sign-in" };
         if (error.detail.startsWith(STAFF_REQUEST_PENDING)) {
           return { kind: "pending", label: await appLabel(request.app) };

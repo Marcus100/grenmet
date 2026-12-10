@@ -1,11 +1,15 @@
 import uuid
+from collections.abc import Sequence
 
 from fastapi import APIRouter, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import step_up
 from src.auth.access import require_admin
+from src.auth.models import User
 from src.auth.routers.governance import SETUP_RESPONSES
 from src.baseline import add_staff, catalogue, product_access, service
+from src.baseline.console_guard import ConsoleGuard
 from src.baseline.dependencies import AdminUser, HrSetupUser
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import (
@@ -95,9 +99,28 @@ async def update_staff_setup(
     current_user: HrSetupUser,
     user_id: uuid.UUID,
     body: StaffInput,
+    token: TokenDep,
 ) -> Message:
-    await service.save_staff(session, current_user, user_id, body)
+    await service.save_staff(
+        session,
+        current_user,
+        user_id,
+        body,
+        console_guard=_console_guard(session, current_user, token),
+    )
     return Message(message="Staff setup saved")
+
+
+def _console_guard(session: AsyncSession, user: User, token: str) -> ConsoleGuard:
+    """Step-up check for the roles a change ends, with no GMS portal exception: a
+    console role among them needs a fresh step-up (#3307, #3344)."""
+
+    async def guard(role_ids: Sequence[uuid.UUID]) -> None:
+        await step_up.require_step_up_for_console_roles(
+            session, user, token, role_ids=role_ids
+        )
+
+    return guard
 
 
 @router.post(
@@ -105,7 +128,7 @@ async def update_staff_setup(
     response_model=Message,
     summary="Invalidate staff credential and revoke access",
     status_code=200,
-    description="Invalidate staff credential and revoke access. Needs hr.setup.manage for the organisation; superusers may act for any organisation. Offboarding a superuser needs a superuser whose session passed two-step sign-in (403 otherwise). The last active superuser cannot be offboarded (409, generic text).",
+    description="Invalidate staff credential and revoke access. Needs hr.setup.manage for the organisation; superusers may act for any organisation. Offboarding a superuser needs a superuser whose session passed two-step sign-in (403 otherwise). The last active superuser cannot be offboarded (409, generic text). Offboarding someone who holds a console role needs a fresh console step-up (403).",
     responses={
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
@@ -120,7 +143,13 @@ async def offboard_staff(
     user_id: uuid.UUID,
     token: TokenDep,
 ) -> Message:
-    await service.offboard(session, current_user, user_id, token=token)
+    await service.offboard(
+        session,
+        current_user,
+        user_id,
+        token=token,
+        console_guard=_console_guard(session, current_user, token),
+    )
     return Message(
         message="Staff access revoked. Verify linked SURFACE and wis2box accounts are disabled."
     )
@@ -265,7 +294,14 @@ async def add_staff_member(
         await step_up.require_step_up_for_console_roles(
             session, current_user, token, role_ids=body.role_ids
         )
-    return await add_staff.add_staff(session, current_user, body)
+    # A department transfer ends the person's live roles; add_staff checks the ones
+    # it ends, under the row lock, with the same guard (#3307, #3344).
+    return await add_staff.add_staff(
+        session,
+        current_user,
+        body,
+        console_guard=_console_guard(session, current_user, token),
+    )
 
 
 @registration_router.get(

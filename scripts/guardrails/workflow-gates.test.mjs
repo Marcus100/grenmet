@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { MODULE_TIERS_PATH } from "./risk-tier.mjs";
 
-const GHCR_BASE_IMAGE = /image: ghcr\.io\/marcus100\/base\//u;
+const GHCR_BASE_IMAGE =
+  /image: ghcr\.io\/(?:marcus100|barrels-grenada)\/base\//u;
 const DEPLOY_WORKFLOW_NAME = /deploy|promot|release|pipeline|smoke/iu;
 const MONTHLY_DRILL_SCHEDULE = /schedule:\n\s+- cron: "30 5 1 \* \*"/u;
 const RAW_ENVIRONMENT_INPUT = /\$\{\{ inputs\.environment \}\}/u;
@@ -504,7 +505,10 @@ test("the risk label job's sparse checkout holds every file risk-tier.mjs reads"
   const paths = block
     .split("\n")
     .map((line) => line.trim())
-    .slice(0, block.split("\n").findIndex((line) => !line.trim() || line.includes(":")))
+    .slice(
+      0,
+      block.split("\n").findIndex((line) => !line.trim() || line.includes(":"))
+    )
     .filter(Boolean);
   assert.ok(paths.includes("scripts/guardrails"), paths.join(","));
   assert.ok(paths.includes(MODULE_TIERS_PATH), paths.join(","));
@@ -666,8 +670,9 @@ const hasSafePermissions = (source) =>
   EMPTY_PERMISSIONS.test(source) || MAPPING_PERMISSIONS.test(source);
 
 test("every workflow declares top-level permissions (#2372)", () => {
-  const names = readdirSync(new URL("../../.github/workflows/", import.meta.url))
-    .filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"));
+  const names = readdirSync(
+    new URL("../../.github/workflows/", import.meta.url)
+  ).filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"));
   assert.ok(names.length > 0);
   const missing = names.filter(
     (name) => !hasSafePermissions(readWorkflow(name))
@@ -685,7 +690,20 @@ test("environment drift check fails, never skips, without its token (#2372)", ()
 test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () => {
   assert.equal(hasSafePermissions("permissions: write-all\njobs:\n"), false);
   assert.equal(hasSafePermissions("permissions: read-all\njobs:\n"), false);
-  assert.equal(hasSafePermissions("jobs:\n  permissions:\n    contents: read\n"), false);
+  assert.equal(
+    hasSafePermissions("jobs:\n  permissions:\n    contents: read\n"),
+    false
+  );
   assert.equal(hasSafePermissions("permissions:\n  contents: read\n"), true);
   assert.equal(hasSafePermissions("permissions: {}\n"), true);
+});
+
+test("a label edit never cancels the API breaking-changes run for a push (#3146)", () => {
+  const workflow = readWorkflow("api-breaking-changes.yml");
+  const group = /^ {2}group: (.*)$/mu.exec(workflow)?.[1] ?? "";
+  assert.match(group, /pull_request\.number/u);
+  assert.match(group, /action == 'labeled'/u);
+  assert.match(group, /action == 'unlabeled'/u);
+  assert.match(group, /&& 'label' \|\| 'code'/u);
+  assert.match(workflow, /^ {2}cancel-in-progress: true$/mu);
 });

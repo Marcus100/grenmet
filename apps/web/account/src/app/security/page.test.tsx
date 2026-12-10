@@ -11,8 +11,8 @@ const { getMyPasskeys, loadSecurity } = vi.hoisted(() => ({
   loadSecurity: vi.fn(),
 }));
 
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ host: "account.test" }),
+vi.mock("@/env", () => ({
+  env: { ACCOUNT_APP_URL: "https://account.test" },
 }));
 vi.mock("@/lib/passkeys-api", () => ({ getMyPasskeys }));
 vi.mock("@/components/passkeys/passkeys-section", () => ({
