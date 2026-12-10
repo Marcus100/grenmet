@@ -134,12 +134,15 @@ and enabled weather images are covered; required branch-check names remain
 unchanged. Production build workflows run the scan again with database updates
 enabled. This is not yet manifest-based promotion or a provenance verifier.
 
-Trivy v0.70.0 is installed through a SHA-pinned action. All vulnerability
-severities are retained in JSON and SARIF artifacts; the gate blocks HIGH or
-CRITICAL findings with a nonempty `FixedVersion`. Unfixed and lower-severity
-findings remain visible and are not treated as exceptions. Scanner failures,
-missing/unsupported reports and invalid policy documents fail closed. Artifact
-retention follows repository defaults and is not a durable release archive.
+Trivy v0.70.0 is installed through a SHA-pinned action. The full
+`trivy-results.json` artifact retains every severity, unfixed criticals
+included, and is the complete record. The SARIF artifact and the Security tab
+hold fixable findings only (a filtered copy, `trivy-fixable.json`, is
+converted); unfixed findings are not listed there and are not treated as
+exceptions. The gate reads the full JSON and blocks HIGH or CRITICAL findings
+with a nonempty `FixedVersion`. Scanner failures, missing/unsupported reports
+and invalid policy documents fail closed. Artifact retention follows
+repository defaults and is not a durable release archive.
 
 The scanner exits zero for findings so evidence can be retained before the
 separate policy step rejects the image. This does not suppress scanner errors.

@@ -3,7 +3,7 @@
 Port **3016**. Host `hr.barrels.gd`, planned and not deployed (S1 scaffold). Barrels
 HR is a separate multi-organisation app: the organisation is in the path
 (`hr.barrels.gd/<orgSlug>/...`). HR screens still live in `apps/web/gaa-admin`
-(`/hr`) until a later slice moves them here. Backend and contract:
+(`/hr`) until a later slice moves them here; the portal's HR dashboard links here when `HR_APP_URL` is set (#2273). Redirects of old portal paths wait until each screen is live in production. Backend and contract:
 `apps/api/fastapi/src/hr/AGENTS.md` and `docs/api/contracts.md` ("HR organisation
 ownership").
 

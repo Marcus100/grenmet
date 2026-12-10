@@ -817,6 +817,7 @@ Totals: 848 paths and 1029 operations.
 | GET | `/api/v1/janitorial/catalogue` | — | yes | Get the cleaning catalogue | `janitorialGetCatalogue` |
 | POST | `/api/v1/janitorial/contractors` | — | yes | Add a cleaning contractor | `janitorialCreateContractor` |
 | PATCH | `/api/v1/janitorial/contractors/{contractor_id}` | — | yes | Update a cleaning contractor | `janitorialUpdateContractor` |
+| PUT | `/api/v1/janitorial/contractors/{contractor_id}/organisation` | — | yes | Link a cleaning contractor to its organisation | `janitorialSetContractorOrganisation` |
 | GET | `/api/v1/janitorial/grants` | — | yes | List building grants | `janitorialListGrants` |
 | POST | `/api/v1/janitorial/grants` | — | yes | Grant buildings to a person | `janitorialCreateGrants` |
 | POST | `/api/v1/janitorial/grants/{grant_id}/revoke` | — | yes | Revoke a building grant | `janitorialRevokeGrant` |

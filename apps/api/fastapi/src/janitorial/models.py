@@ -14,10 +14,12 @@ from sqlalchemy import (
     DateTime,
     FetchedValue,
     ForeignKey,
+    Index,
     MetaData,
     Text,
     Time,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ENUM, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -109,11 +111,20 @@ class AreaTask(JanitorialModel):
 
 class Contractor(JanitorialModel):
     __tablename__ = "contractors"
+    __table_args__ = (
+        Index(
+            "contractors_organisation_id_key",
+            "organisation_id",
+            unique=True,
+            postgresql_where=text("organisation_id IS NOT NULL"),
+        ),
+    )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(Text, unique=True)
     active: Mapped[bool] = mapped_column(default=True)
     #: Main-database organisation that owns this contractor's uploads; empty until
-    #: known, and a cleaner without one cannot attach a photo (fail closed).
+    #: linked (``PUT /contractors/{id}/organisation``), and a cleaner without one
+    #: cannot attach a photo (fail closed). One contractor per organisation.
     organisation_id: Mapped[str | None] = mapped_column(Text)
     revision: Mapped[int] = mapped_column(default=1)
     created_by: Mapped[UUID]
