@@ -55,8 +55,8 @@ async def start_visit(
 @router.get(
     "/me/visits",
     response_model=list[schemas.CleanerVisit],
-    summary="List my visits today",
-    description="Returns the signed-in cleaner's own visits since local midnight, newest first.",
+    summary="List my recent visits",
+    description="Returns the signed-in cleaner's own visits since local midnight yesterday (so an overnight shift keeps its finished areas) and every unfinished one, newest first.",
     responses={**FORBIDDEN, **UNAVAILABLE},
 )
 async def list_my_visits(*, user: CleanerUser, session: JanitorialSession) -> Any:

@@ -235,7 +235,9 @@ async def test_an_unfinished_visit_stays_listed_after_midnight(
         after = (await client.get(f"{BASE}/me/visits")).json()
     assert [row["id"] for row in listed] == [started["id"]]
     assert done.status_code == 200
-    assert after == []
+    # Finished after midnight, it is still listed so the overnight shift shows Done.
+    assert [row["id"] for row in after] == [started["id"]]
+    assert after[0]["completedAt"] is not None
 
 
 async def test_a_second_open_visit_at_the_same_area_conflicts(

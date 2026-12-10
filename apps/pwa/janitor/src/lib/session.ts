@@ -160,6 +160,9 @@ export class JanitorSession {
   async call<T>(run: () => Promise<T>): Promise<T> {
     this.prepare();
     await this.renewIfNeeded();
+    // The call belongs to the person signed in now; a retry must not run for
+    // whoever signs in while it is pending.
+    const epoch = this.epoch;
     const used = this.access?.token ?? null;
     try {
       return await run();
@@ -168,12 +171,15 @@ export class JanitorSession {
         throw error;
       }
       await this.refresh(used);
+      if (epoch !== this.epoch) {
+        throw sessionEnded();
+      }
       this.prepare();
       try {
         return await run();
       } catch (retryError) {
         if (isUnauthorised(retryError)) {
-          this.end(this.epoch);
+          this.end(epoch);
           throw sessionEnded();
         }
         throw retryError;

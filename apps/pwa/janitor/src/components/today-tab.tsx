@@ -46,14 +46,30 @@ function visitFor(
 }
 
 /**
- * Open visits whose shift is not on screen (an old visit left open). The visit
+ * Open visits whose shift or area is not on screen (an old visit left open, or
+ * an area taken off the zone). The visit
  * itself names the area, so it can always be shown and marked done.
  */
 function orphans(data: TodayData): CleanerVisit[] {
-  const shown = new Set(data.shifts.map((shift) => shift.id));
-  return data.visits.filter(
-    (visit) => !(visit.completedAt || shown.has(visit.shiftAssignmentId))
+  // Compare shift and area together: a visit at an area taken off its shift's
+  // zone has no row on screen, so it must be listed here.
+  const shown = new Set(
+    data.shifts.flatMap((shift) =>
+      shift.areas.map((area) => `${shift.id}:${area.id}`)
+    )
   );
+  return data.visits.filter(
+    (visit) =>
+      !(
+        visit.completedAt ||
+        shown.has(`${visit.shiftAssignmentId}:${visit.areaId}`)
+      )
+  );
+}
+
+/** Areas a problem can be reported against: those on today's shifts. */
+function reportableAreas(data: TodayData) {
+  return data.shifts.flatMap((shift) => shift.areas);
 }
 
 /**
@@ -293,7 +309,7 @@ export function TodayTab(props: {
 
       {panel === "problem" && load.name === "ready" ? (
         <ProblemForm
-          areas={load.data.shifts.flatMap((shift) => shift.areas)}
+          areas={reportableAreas(load.data)}
           onCancel={() => setPanel("none")}
           onSend={sendReport}
         />
@@ -312,16 +328,22 @@ export function TodayTab(props: {
           >
             Scan an area label
           </button>
-          <button
-            className={SECONDARY_BUTTON}
-            onClick={() => {
-              setNotice(null);
-              setPanel("problem");
-            }}
-            type="button"
-          >
-            Report a problem
-          </button>
+          {reportableAreas(load.data).length > 0 ? (
+            <button
+              className={SECONDARY_BUTTON}
+              onClick={() => {
+                setNotice(null);
+                setPanel("problem");
+              }}
+              type="button"
+            >
+              Report a problem
+            </button>
+          ) : (
+            <p className="text-pwa-muted text-base">
+              You can report a problem when you have a shift with areas.
+            </p>
+          )}
         </div>
       ) : null}
 

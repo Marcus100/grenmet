@@ -268,15 +268,17 @@ async def complete_visit(
 
 
 async def my_visits(session: AsyncSession, user: User) -> list[schemas.CleanerVisit]:
-    """The cleaner's visits since local midnight plus every unfinished one.
+    """The cleaner's visits since local midnight yesterday plus every unfinished one.
 
-    Grenada time defines the day. An unfinished visit stays listed after
-    midnight (an overnight shift) so the cleaner can still complete it; the
-    partial unique index keeps that set small, so it is never row-limited.
-    Newest first.
+    Grenada time defines the day. Yesterday's visits stay listed so an overnight
+    shift shows its finished areas as Done after midnight, and an unfinished
+    visit stays listed so the cleaner can still complete it; the partial unique
+    index keeps that set small, so it is never row-limited. Newest first.
     """
     staff = await cleaner(session, user)
-    midnight = datetime.combine(_today(), datetime.min.time(), tzinfo=SITE_ZONE)
+    midnight = datetime.combine(
+        _today() - timedelta(days=1), datetime.min.time(), tzinfo=SITE_ZONE
+    )
     unfinished = await session.execute(
         select(Visit, Area)
         .join(Area, Area.id == Visit.area_id)

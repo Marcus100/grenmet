@@ -37,6 +37,9 @@ const COMPLETE = "POST /api/v1/janitorial/me/visits/";
 const VISIT_ID = "11111111-2222-4333-8444-555555555555";
 const SHIFT_ID = "99999999-2222-4333-8444-555555555555";
 
+// Noon in Grenada on the fixtures' work date, so the tests do not depend on the real date.
+const NOW = () => new Date("2026-12-10T16:00:00Z");
+
 const RE_NO_SHIFT = /No shift today/u;
 const RE_NOT_ON_SHIFT = /not on your shift now/u;
 const RE_NOT_RECOGNISED = /label was not recognised/u;
@@ -91,7 +94,7 @@ describe("Today tab", () => {
       [SHIFTS]: () => json(200, []),
       [VISITS]: () => json(200, []),
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     expect(await screen.findByText(RE_NO_SHIFT)).toBeInTheDocument();
   });
 
@@ -100,7 +103,7 @@ describe("Today tab", () => {
       [SHIFTS]: () => json(200, [shift]),
       [VISITS]: () => json(200, [visit("2026-12-10T10:20:00Z")]),
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     expect(await screen.findByText("Morning")).toBeInTheDocument();
     expect(screen.getByText("06:00 to 14:00 · Terminal")).toBeInTheDocument();
     expect(screen.getByText("Washroom 1")).toBeInTheDocument();
@@ -114,7 +117,7 @@ describe("Today tab", () => {
       [SHIFTS]: () => (fail ? json(500, { detail: "x" }) : json(200, [])),
       [VISITS]: () => json(200, []),
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     fireEvent.click(await screen.findByRole("button", { name: RE_TRY_AGAIN }));
     fail = false;
     expect(await screen.findByText(RE_NO_SHIFT)).toBeInTheDocument();
@@ -125,7 +128,7 @@ describe("Today tab", () => {
       [SHIFTS]: () => json(200, [{ id: "not-a-uuid" }]),
       [VISITS]: () => json(200, []),
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     expect(
       await screen.findByRole("button", { name: RE_TRY_AGAIN })
     ).toBeInTheDocument();
@@ -152,7 +155,7 @@ describe("Today tab", () => {
         return json(200, visit("2026-12-10T10:20:00Z"));
       },
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Scan an area label" })
     );
@@ -176,7 +179,7 @@ describe("Today tab", () => {
       [VISITS]: () => json(200, []),
       [START]: () => json(403, { detail: "no" }),
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Scan an area label" })
     );
@@ -193,7 +196,7 @@ describe("Today tab", () => {
       [VISITS]: () => json(200, []),
       [START]: () => json(422, { detail: "bad" }),
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Scan an area label" })
     );
@@ -225,7 +228,7 @@ describe("Today tab", () => {
         });
       },
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Report a problem" })
     );
@@ -252,7 +255,7 @@ describe("Today tab", () => {
       [VISITS]: () => json(200, []),
       [PROBLEMS]: () => json(403, { detail: "no" }),
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Report a problem" })
     );
@@ -274,7 +277,7 @@ describe("Today tab", () => {
       [VISITS]: () => json(200, []),
       [PROBLEMS]: () => json(422, { detail: "bad" }),
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     fireEvent.click(
       await screen.findByRole("button", { name: "Report a problem" })
     );
@@ -305,7 +308,7 @@ describe("Today tab", () => {
       [SHIFTS]: () => json(200, [shift]),
       [VISITS]: () => json(200, [older, visit(null)]),
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     expect(
       await screen.findByRole("button", { name: "Mark Washroom 1 done" })
     ).toBeInTheDocument();
@@ -370,7 +373,7 @@ describe("Today tab", () => {
       [`${COMPLETE}${VISIT_ID}/complete`]: () =>
         json(200, visit("2026-12-10T10:20:00Z")),
     });
-    render(<TodayTab session={session()} />);
+    render(<TodayTab now={NOW} session={session()} />);
     expect(
       await screen.findByText("Still open from earlier")
     ).toBeInTheDocument();
@@ -381,5 +384,51 @@ describe("Today tab", () => {
     await waitFor(() =>
       expect(countCalls(spy, `${COMPLETE}${VISIT_ID}/complete`)).toBe(1)
     );
+  });
+
+  it("lists an open visit at an area taken off its shift, so it can be marked done", async () => {
+    const removed = { ...visit(null), areaId: 99, areaName: "Old store room" };
+    routeFetch({
+      [SHIFTS]: () => json(200, [shift]),
+      [VISITS]: () => json(200, [removed]),
+    });
+    render(<TodayTab now={NOW} session={session()} />);
+    expect(
+      await screen.findByText("Still open from earlier")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Mark Old store room done" })
+    ).toBeInTheDocument();
+  });
+
+  it("offers Report a problem when the shift has areas", async () => {
+    routeFetch({
+      [SHIFTS]: () => json(200, [shift]),
+      [VISITS]: () => json(200, []),
+    });
+    render(<TodayTab now={NOW} session={session()} />);
+    expect(
+      await screen.findByRole("button", { name: "Report a problem" })
+    ).toBeInTheDocument();
+  });
+
+  it("hides Report a problem, with a reason, when there are no areas to report on", async () => {
+    const old = { ...visit(null), startedAt: "2026-12-07T10:00:00Z" };
+    routeFetch({
+      [SHIFTS]: () => json(200, []),
+      [VISITS]: () => json(200, [old]),
+    });
+    render(<TodayTab now={NOW} session={session()} />);
+    expect(
+      await screen.findByText("Still open from earlier")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Report a problem" })
+    ).toBeNull();
+    expect(
+      screen.getByText(
+        "You can report a problem when you have a shift with areas."
+      )
+    ).toBeInTheDocument();
   });
 });
