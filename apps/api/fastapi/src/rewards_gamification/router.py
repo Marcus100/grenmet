@@ -15,10 +15,11 @@ from src.openapi_responses import (
     NOT_FOUND,
     ResponseMap,
 )
+from src.rewards.dependencies import RewardsOrgAdmin, RewardsOrgMember
 
-from . import gamification, qr
-from .dependencies import RewardsOrgAdmin, RewardsOrgMember
-from .schemas_gamification import (
+from . import qr
+from . import service as gamification
+from .schemas import (
     CheckInCreate,
     CheckInPublic,
     PassportTrailPublic,
@@ -36,7 +37,7 @@ from .schemas_gamification import (
     StreakPublic,
 )
 
-router = APIRouter()
+router = APIRouter(prefix="/rewards", tags=["rewards"])
 
 WRITE_ERRORS: ResponseMap = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
 UNAVAILABLE: ResponseMap = {503: {"description": "Secret storage is not configured"}}
