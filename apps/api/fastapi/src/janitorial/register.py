@@ -30,6 +30,19 @@ DOMAIN = Domain(
             "Grant buildings to supervisors; act on every building",
         ),
         PermissionDef("janitorial.work", "Record cleaning work in the janitor app"),
+        # API key scopes every platform product has (ADR-0029): janitorial is one.
+        PermissionDef(
+            "janitorial.read",
+            "API key: read Barrels Janitor data",
+            binding="organisation",
+            entitlement="janitorial",
+        ),
+        PermissionDef(
+            "janitorial.write",
+            "API key: change Barrels Janitor data",
+            binding="organisation",
+            entitlement="janitorial",
+        ),
         # Organisation key of the contractor's organisation (#2892): who may read the
         # photo proof its cleaners upload.
         PermissionDef(
