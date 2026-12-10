@@ -1,7 +1,7 @@
 // Build command OpenNext runs for the Workers bundle (open-next.config.ts).
 //
 // `next build`, then a copy that works around a gap between Next 16.4
-// (Turbopack) and @opennextjs/cloudflare 1.20.18: the standalone output omits
+// (Turbopack) and @opennextjs/cloudflare 1.20.x: the standalone output omits
 // the chunks that only `instrumentation.js` uses, OpenNext copies files from
 // the standalone folder only, and so the Worker fails on its first request with
 // "ChunkLoadError ... server/instrumentation.js". The trace file next to the
