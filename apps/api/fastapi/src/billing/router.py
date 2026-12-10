@@ -1,8 +1,9 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Query, Request, Response, status
 
 from src.dependencies import CurrentUser, SessionDep
+from src.exceptions import AppValidationError
 from src.models import ApiError
 from src.openapi_responses import AUTHENTICATED, CONFLICT, NOT_FOUND
 from src.rate_limit import limiter
@@ -94,10 +95,7 @@ async def get_bookings_pricing(
 ) -> Any:
     _ = request
     if premium and staff_logins is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="premium needs staff_logins",
-        )
+        raise AppValidationError("premium needs staff_logins")
     response.headers["Cache-Control"] = _CACHE_PRICING
     quote = None
     if staff_logins is not None:

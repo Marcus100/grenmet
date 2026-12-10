@@ -1,7 +1,10 @@
 # Bookings pricing: owner runbook (#2898)
 
-Owner: Barrels platform. Agents never touch live Stripe; these steps are the owner's.
-Amounts: `apps/api/fastapi/src/billing/bookings_pricing.py` (ADR-0065 amendment, 10 Dec 2026).
+**Status:** Active runbook (owner actions; nothing here has been applied yet)  
+**Owner:** Barrels platform  
+**Last updated:** 2026-12-10
+
+Agents never touch live Stripe; these steps are the owner's. Amounts: `apps/api/fastapi/src/billing/bookings_pricing.py` (ADR-0065 amendment, 10 Dec 2026).
 
 ## Change the live Stripe prices
 
