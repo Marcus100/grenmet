@@ -65411,6 +65411,466 @@
         }
       }
     },
+    "/api/v1/janitorial/me/shift-assignments": {
+      "get": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "List my shifts",
+        "description": "Returns the signed-in cleaner's own scheduled shifts with the zone and areas to clean, from today for a week by default (at most 31 days). Cancelled shifts are left out.",
+        "operationId": "janitorialListMyShifts",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CleanerShift"
+                  },
+                  "title": "Response Janitoriallistmyshifts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/me/visits": {
+      "get": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "List my visits today",
+        "description": "Returns the signed-in cleaner's own visits since local midnight, newest first.",
+        "operationId": "janitorialListMyVisits",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CleanerVisit"
+                  },
+                  "type": "array",
+                  "title": "Response Janitoriallistmyvisits"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Start an area visit",
+        "description": "Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409).",
+        "operationId": "janitorialStartVisit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanerVisit"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/janitorial/me/visits/{visit_id}/complete": {
+      "post": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Mark an area visit done",
+        "description": "Marks the cleaner's own visit done at the server time. Repeating the call returns the same record. Another cleaner's visit is a 404.",
+        "operationId": "janitorialCompleteVisit",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Visit Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanerVisit"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/areas/{area_id}/qr": {
+      "get": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Get the signed QR label for an area",
+        "description": "Returns the signed value and path to print on an area's QR label. Needs janitorial.shifts.manage and the area's building in scope.",
+        "operationId": "janitorialGetAreaQr",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "area_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Area Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AreaQr"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/janitorial/access": {
       "get": {
         "tags": [
@@ -99751,6 +100211,34 @@
         ],
         "title": "AreaCreate"
       },
+      "AreaQr": {
+        "properties": {
+          "areaId": {
+            "type": "integer",
+            "title": "Areaid"
+          },
+          "areaCode": {
+            "type": "string",
+            "title": "Areacode"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "areaId",
+          "areaCode",
+          "token",
+          "path"
+        ],
+        "title": "AreaQr"
+      },
       "AreaUpdate": {
         "properties": {
           "sectionId": {
@@ -114001,6 +114489,153 @@
           "url"
         ],
         "title": "CheckoutSessionPublic"
+      },
+      "CleanerArea": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "buildingId": {
+            "type": "integer",
+            "title": "Buildingid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "buildingId"
+        ],
+        "title": "CleanerArea"
+      },
+      "CleanerShift": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "workDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Workdate"
+          },
+          "shiftName": {
+            "type": "string",
+            "title": "Shiftname"
+          },
+          "startsAt": {
+            "type": "string",
+            "title": "Startsat"
+          },
+          "endsAt": {
+            "type": "string",
+            "title": "Endsat"
+          },
+          "zoneId": {
+            "type": "integer",
+            "title": "Zoneid"
+          },
+          "zoneName": {
+            "type": "string",
+            "title": "Zonename"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/CleanerArea"
+            },
+            "type": "array",
+            "title": "Areas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "workDate",
+          "shiftName",
+          "startsAt",
+          "endsAt",
+          "zoneId",
+          "zoneName",
+          "note",
+          "areas"
+        ],
+        "title": "CleanerShift"
+      },
+      "CleanerVisit": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "areaId": {
+            "type": "integer",
+            "title": "Areaid"
+          },
+          "areaCode": {
+            "type": "string",
+            "title": "Areacode"
+          },
+          "areaName": {
+            "type": "string",
+            "title": "Areaname"
+          },
+          "shiftAssignmentId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Shiftassignmentid"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Startedat"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "areaId",
+          "areaCode",
+          "areaName",
+          "shiftAssignmentId",
+          "startedAt",
+          "completedAt"
+        ],
+        "title": "CleanerVisit"
       },
       "ClockPunchApprove": {
         "properties": {
@@ -162129,6 +162764,20 @@
           "skipped"
         ],
         "title": "VisitOutcome"
+      },
+      "VisitStart": {
+        "properties": {
+          "qrToken": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Qrtoken"
+          }
+        },
+        "type": "object",
+        "required": [
+          "qrToken"
+        ],
+        "title": "VisitStart"
       },
       "WeatherImage": {
         "properties": {

@@ -3195,6 +3195,10 @@ anyone else only on granted buildings (none by default).
 | `POST/PATCH /janitorial/shift-patterns[/{id}]` | `janitorial.shifts.manage` | `HH:MM`; a shift ending before it starts runs past midnight |
 | `POST/PATCH /janitorial/zones[/{id}]` | `janitorial.shifts.manage` + every area in scope | Areas must be at the zone's site (422) |
 | `POST/PATCH /janitorial/shift-assignments[/{id}]` | `janitorial.shifts.manage` + zone in scope | One scheduled assignment per person, shift and date (409); cancel via `status` |
+| `GET /janitorial/me/shift-assignments?from&to` | `janitorial.work` + own active staff record | The caller's own scheduled shifts with zone and areas (default today + 6 days, range ≤ 31); identity comes from the session only |
+| `POST /janitorial/me/visits` | `janitorial.work` + own active staff record | Body `qrToken` only; server time is the record. 422 for an unsigned or altered code, 403 when the area is not in a zone on a shift that is on now (15 min before start to 30 min after end, Grenada time), 409 for a second open visit at the area |
+| `GET /janitorial/me/visits`, `POST /janitorial/me/visits/{id}/complete` | `janitorial.work` + own active staff record | Own visits since local midnight; completing is idempotent; another cleaner's visit is 404 |
+| `GET /janitorial/areas/{id}/qr` | `janitorial.shifts.manage` + area's building in scope | Signed label value (`v1.<code>.<signature>`) and `/a/<token>` path; the printed area code alone is never accepted |
 
 ### Approved timestamp/input corrections
 

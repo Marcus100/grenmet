@@ -989,7 +989,7 @@ never a value).
 
 | Secret | Interval | Last rotated | Owner of the step | How to rotate |
 |---|---|---|---|---|
-| `SECRET_KEY` | 12 months | not recorded | Owner | Generate a new value, update the environment secret, redeploy |
+| `SECRET_KEY` | 12 months | not recorded | Owner | Generate a new value, update the environment secret, redeploy; this invalidates every printed janitorial area QR label (and bookings manage links), so reprint the labels from the supervisor QR endpoint straight after |
 | `PAYLOAD_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters |
 | `TRUSTED_WEB_SECRET` | 12 months | not recorded | Owner | Same; 32+ characters, shared by the API and visitor-forwarding web hosts in one deploy |
 | `EMAIL_HASH_PEPPER` | Only on exposure | not recorded | Owner | Rotating makes every stored suppression and unsubscribe hash unmatchable (FastAPI table above); keep a backed-up copy |
