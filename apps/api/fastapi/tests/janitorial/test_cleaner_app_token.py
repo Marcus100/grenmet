@@ -217,14 +217,21 @@ async def test_a_privileged_account_needs_its_authenticator_on_a_cleaner_route(
     row.totp_secret = totp.encrypt_secret(totp.generate_secret())
     row.totp_enabled = True
     await db_async.commit()
+    # Enrolled, but this Janitor session never passed the authenticator.
+    unverified, _ = await _session_token(db_async, admin, mfa=False)
+    again = await real_auth.get(
+        route, headers={"Authorization": f"Bearer {unverified}"}
+    )
+    assert again.status_code == 403, again.text
+    assert "Sign in again with your authenticator" in again.json()["detail"]
+
     verified, _ = await _session_token(db_async, admin, mfa=True)
     passed = await real_auth.get(route, headers={"Authorization": f"Bearer {verified}"})
     # Past the gate: the domain's own refusal (no staff record), not the MFA one.
     assert passed.status_code == 403, passed.text
-    assert (
-        "staff" in passed.json()["detail"].lower()
-        or "janitorial" in passed.text.lower()
-    )
+    assert "not on the active cleaning staff list" in passed.json()["detail"]
+    assert "authenticator" not in passed.text.lower()
+    assert "mfa_enrolment_required" not in passed.text
 
 
 @pytest.mark.parametrize("route", ROUTES)
