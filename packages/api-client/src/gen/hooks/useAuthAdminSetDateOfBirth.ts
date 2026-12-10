@@ -18,6 +18,7 @@ import type {
   AuthAdminSetDateOfBirthStatus403,
   AuthAdminSetDateOfBirthStatus404,
   AuthAdminSetDateOfBirthStatus422,
+  AuthAdminSetDateOfBirthStatus429,
 } from "../models/AuthAdminSetDateOfBirth.js";
 
 export const authAdminSetDateOfBirthMutationKey = () =>
@@ -36,6 +37,7 @@ export function authAdminSetDateOfBirthMutationOptions<TContext = unknown>(
       | AuthAdminSetDateOfBirthStatus403
       | AuthAdminSetDateOfBirthStatus404
       | AuthAdminSetDateOfBirthStatus422
+      | AuthAdminSetDateOfBirthStatus429
     >,
     AuthAdminSetDateOfBirthOptions,
     TContext
@@ -66,6 +68,7 @@ export function useAuthAdminSetDateOfBirth<TContext>(
         | AuthAdminSetDateOfBirthStatus403
         | AuthAdminSetDateOfBirthStatus404
         | AuthAdminSetDateOfBirthStatus422
+        | AuthAdminSetDateOfBirthStatus429
       >,
       AuthAdminSetDateOfBirthOptions,
       TContext
@@ -89,6 +92,7 @@ export function useAuthAdminSetDateOfBirth<TContext>(
       | AuthAdminSetDateOfBirthStatus403
       | AuthAdminSetDateOfBirthStatus404
       | AuthAdminSetDateOfBirthStatus422
+      | AuthAdminSetDateOfBirthStatus429
     >,
     AuthAdminSetDateOfBirthOptions,
     TContext
@@ -101,6 +105,7 @@ export function useAuthAdminSetDateOfBirth<TContext>(
       | AuthAdminSetDateOfBirthStatus403
       | AuthAdminSetDateOfBirthStatus404
       | AuthAdminSetDateOfBirthStatus422
+      | AuthAdminSetDateOfBirthStatus429
     >,
     AuthAdminSetDateOfBirthOptions,
     TContext
@@ -118,6 +123,7 @@ export function useAuthAdminSetDateOfBirth<TContext>(
       | AuthAdminSetDateOfBirthStatus403
       | AuthAdminSetDateOfBirthStatus404
       | AuthAdminSetDateOfBirthStatus422
+      | AuthAdminSetDateOfBirthStatus429
     >,
     AuthAdminSetDateOfBirthOptions,
     TContext

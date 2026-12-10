@@ -341,6 +341,7 @@ export {
   authAdminReadDateOfBirthStatus403Schema,
   authAdminReadDateOfBirthStatus404Schema,
   authAdminReadDateOfBirthStatus422Schema,
+  authAdminReadDateOfBirthStatus429Schema,
 } from "./authAdminReadDateOfBirthSchema.js";
 export {
   authAdminReadPersonErrorSchema,
@@ -411,6 +412,7 @@ export {
   authAdminSetDateOfBirthStatus403Schema,
   authAdminSetDateOfBirthStatus404Schema,
   authAdminSetDateOfBirthStatus422Schema,
+  authAdminSetDateOfBirthStatus429Schema,
 } from "./authAdminSetDateOfBirthSchema.js";
 export {
   authAdminUpdateRoleBodySchema,

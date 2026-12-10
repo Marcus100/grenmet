@@ -114,7 +114,12 @@ async def staff_set(
     *, session: AsyncSession, actor: User, target: User, new: date, reason: str
 ) -> None:
     """Staff set any date, including an earlier one or a re-add; audited, caller commits."""
-    action = "staff_readded" if target.date_of_birth is None else "staff_set"
+    if target.date_of_birth is not None:
+        action = "staff_set"
+    elif target.date_of_birth_ever_set:
+        action = "staff_readded"
+    else:
+        action = "staff_added"
     target.date_of_birth = new
     target.date_of_birth_ever_set = True
     await _audit(

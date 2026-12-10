@@ -5,6 +5,7 @@
 
 import type { ApiError } from "./ApiError.js";
 import type { DateOfBirthStaffView } from "./DateOfBirthStaffView.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type AuthAdminReadDateOfBirthPath = {
@@ -42,6 +43,8 @@ export type AuthAdminReadDateOfBirthStatus404 = ApiError;
  */
 export type AuthAdminReadDateOfBirthStatus422 = ValidationErrorResponse;
 
+export type AuthAdminReadDateOfBirthStatus429 = ApiError | ErrorMessage;
+
 export type AuthAdminReadDateOfBirthOptions = {
   body?: never;
   path: AuthAdminReadDateOfBirthPath;
@@ -55,6 +58,7 @@ export type AuthAdminReadDateOfBirthResponses = {
   "403": AuthAdminReadDateOfBirthStatus403;
   "404": AuthAdminReadDateOfBirthStatus404;
   "422": AuthAdminReadDateOfBirthStatus422;
+  "429": AuthAdminReadDateOfBirthStatus429;
 };
 
 /**

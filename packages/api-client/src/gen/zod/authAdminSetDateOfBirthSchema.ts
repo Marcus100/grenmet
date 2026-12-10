@@ -7,6 +7,7 @@ import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { dateOfBirthStaffSetSchema } from "./dateOfBirthStaffSetSchema.js";
 import { dateOfBirthStaffViewSchema } from "./dateOfBirthStaffViewSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 
 export const authAdminSetDateOfBirthPathUserIdSchema = z.uuid();
 
@@ -29,6 +30,11 @@ export const authAdminSetDateOfBirthStatus422Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const authAdminSetDateOfBirthStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const authAdminSetDateOfBirthResponseSchema =
   authAdminSetDateOfBirthStatus200Schema;
 
@@ -37,6 +43,7 @@ export const authAdminSetDateOfBirthErrorSchema = z.union([
   authAdminSetDateOfBirthStatus403Schema,
   authAdminSetDateOfBirthStatus404Schema,
   authAdminSetDateOfBirthStatus422Schema,
+  authAdminSetDateOfBirthStatus429Schema,
 ]);
 
 export const authAdminSetDateOfBirthBodySchema =

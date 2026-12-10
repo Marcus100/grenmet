@@ -19,6 +19,7 @@ import type {
   AuthAdminReadDateOfBirthStatus403,
   AuthAdminReadDateOfBirthStatus404,
   AuthAdminReadDateOfBirthStatus422,
+  AuthAdminReadDateOfBirthStatus429,
 } from "../models/AuthAdminReadDateOfBirth.js";
 
 export const authAdminReadDateOfBirthQueryKey = ({
@@ -46,6 +47,7 @@ export function authAdminReadDateOfBirthQueryOptions(
       | AuthAdminReadDateOfBirthStatus403
       | AuthAdminReadDateOfBirthStatus404
       | AuthAdminReadDateOfBirthStatus422
+      | AuthAdminReadDateOfBirthStatus429
     >,
     AuthAdminReadDateOfBirthStatus200,
     typeof queryKey
@@ -63,7 +65,7 @@ export function authAdminReadDateOfBirthQueryOptions(
 }
 
 /**
- * @description Needs the `user.date_of_birth.read` permission. Each view is audited, without the date. Not available for the caller's own account.
+ * @description Needs the `user.date_of_birth.read` permission and a fresh step-up sign-in. Each view is audited, without the date. Not available for the caller's own account, an erased account or a superuser (unless the caller is one). At most 20 a minute (429).
  * @summary View a person's date of birth (support)
  * {@link /api/v1/auth/admin/people/:user_id/date-of-birth}
  */
@@ -88,6 +90,7 @@ export function useAuthAdminReadDateOfBirth<
           | AuthAdminReadDateOfBirthStatus403
           | AuthAdminReadDateOfBirthStatus404
           | AuthAdminReadDateOfBirthStatus422
+          | AuthAdminReadDateOfBirthStatus429
         >,
         TData,
         TQueryData,
@@ -120,6 +123,7 @@ export function useAuthAdminReadDateOfBirth<
       | AuthAdminReadDateOfBirthStatus403
       | AuthAdminReadDateOfBirthStatus404
       | AuthAdminReadDateOfBirthStatus422
+      | AuthAdminReadDateOfBirthStatus429
     >
   > & { queryKey: TQueryKey };
 

@@ -6,6 +6,7 @@
 import type { ApiError } from "./ApiError.js";
 import type { DateOfBirthStaffSet } from "./DateOfBirthStaffSet.js";
 import type { DateOfBirthStaffView } from "./DateOfBirthStaffView.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 
 export type AuthAdminSetDateOfBirthPath = {
   /**
@@ -42,6 +43,8 @@ export type AuthAdminSetDateOfBirthStatus404 = ApiError;
  */
 export type AuthAdminSetDateOfBirthStatus422 = ApiError;
 
+export type AuthAdminSetDateOfBirthStatus429 = ApiError | ErrorMessage;
+
 /**
  * @description Staff set a date on someone's behalf (earlier date or re-add).
  * @type object
@@ -61,6 +64,7 @@ export type AuthAdminSetDateOfBirthResponses = {
   "403": AuthAdminSetDateOfBirthStatus403;
   "404": AuthAdminSetDateOfBirthStatus404;
   "422": AuthAdminSetDateOfBirthStatus422;
+  "429": AuthAdminSetDateOfBirthStatus429;
 };
 
 /**

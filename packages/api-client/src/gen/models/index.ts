@@ -338,6 +338,7 @@ export type {
   AuthAdminReadDateOfBirthStatus403,
   AuthAdminReadDateOfBirthStatus404,
   AuthAdminReadDateOfBirthStatus422,
+  AuthAdminReadDateOfBirthStatus429,
 } from "./AuthAdminReadDateOfBirth.js";
 export type {
   AuthAdminReadPersonOptions,
@@ -407,6 +408,7 @@ export type {
   AuthAdminSetDateOfBirthStatus403,
   AuthAdminSetDateOfBirthStatus404,
   AuthAdminSetDateOfBirthStatus422,
+  AuthAdminSetDateOfBirthStatus429,
 } from "./AuthAdminSetDateOfBirth.js";
 export type {
   AuthAdminUpdateRoleBody,

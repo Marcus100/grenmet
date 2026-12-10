@@ -63,6 +63,21 @@ export type NameFormState = ProfileFormState<(typeof NAME_FIELDS)[number]>;
 export const PHONE_FIELDS = ["phone"] as const;
 export type PhoneFormState = ProfileFormState<(typeof PHONE_FIELDS)[number]>;
 
+export const DOB_FIELDS = ["date_of_birth"] as const;
+export type DateOfBirthFormState = ProfileFormState<
+  (typeof DOB_FIELDS)[number]
+>;
+
+/** The later-only rule (ADR-0085 s5), said before the first save. */
+export const DOB_RULES =
+  "You can move your date of birth to a later date or remove it. You cannot move it earlier, and once you remove it you cannot add one again yourself. Contact Barrels support if a date is wrong.";
+
+export const DOB_PURPOSE =
+  "Optional. Accounts with no date of birth, or under 13, get safer settings by default.";
+
+export const DOB_REFUSED =
+  "A date of birth can only move to a later date. Contact Barrels support to correct it.";
+
 export const USERNAME_FIELDS = ["username"] as const;
 export type UsernameFormState = ProfileFormState<
   (typeof USERNAME_FIELDS)[number]
@@ -84,5 +99,7 @@ export const SAVED_NOTICES: Readonly<Record<string, string>> = {
   name: "Name saved.",
   phone: "Phone number saved.",
   username: "Username saved.",
+  "date-of-birth": "Date of birth saved.",
+  "date-of-birth-removed": "Date of birth removed.",
   "phone-removed": "Phone number removed.",
 };

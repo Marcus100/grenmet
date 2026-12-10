@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { dateOfBirthStaffViewSchema } from "./dateOfBirthStaffViewSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 export const authAdminReadDateOfBirthPathUserIdSchema = z.uuid();
@@ -30,6 +31,11 @@ export const authAdminReadDateOfBirthStatus422Schema =
     "Validation error envelope returned for malformed requests."
   );
 
+export const authAdminReadDateOfBirthStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const authAdminReadDateOfBirthResponseSchema =
   authAdminReadDateOfBirthStatus200Schema;
 
@@ -38,6 +44,7 @@ export const authAdminReadDateOfBirthErrorSchema = z.union([
   authAdminReadDateOfBirthStatus403Schema,
   authAdminReadDateOfBirthStatus404Schema,
   authAdminReadDateOfBirthStatus422Schema,
+  authAdminReadDateOfBirthStatus429Schema,
 ]);
 
 export const authAdminReadDateOfBirthPathSchema = z.object({

@@ -4923,7 +4923,7 @@
           "admin-roles"
         ],
         "summary": "View a person's date of birth (support)",
-        "description": "Needs the `user.date_of_birth.read` permission. Each view is audited, without the date. Not available for the caller's own account.",
+        "description": "Needs the `user.date_of_birth.read` permission and a fresh step-up sign-in. Each view is audited, without the date. Not available for the caller's own account, an erased account or a superuser (unless the caller is one). At most 20 a minute (429).",
         "operationId": "authAdminReadDateOfBirth",
         "security": [
           {
@@ -4979,6 +4979,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authadminreaddateofbirth"
                 }
               }
             }
@@ -5066,6 +5084,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authadminsetdateofbirth"
                 }
               }
             }

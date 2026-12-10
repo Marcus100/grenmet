@@ -464,8 +464,10 @@ async def _dob_target(session: SessionDep, actor: User, user_id: uuid.UUID) -> U
     if user_id == actor.id:
         raise AuthorizationError("Use your own profile for your own date of birth.")
     target = await session.get(User, user_id)
-    if target is None:
+    if target is None or service.is_anonymised(target):
         raise NotFoundError("Person not found")
+    if target.is_superuser and not actor.is_superuser:
+        raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
     return target
 
 
@@ -474,8 +476,10 @@ async def _dob_target(session: SessionDep, actor: User, user_id: uuid.UUID) -> U
     response_model=DateOfBirthStaffView,
     summary="View a person's date of birth (support)",
     description=(
-        "Needs the `user.date_of_birth.read` permission. Each view is audited, "
-        "without the date. Not available for the caller's own account."
+        "Needs the `user.date_of_birth.read` permission and a fresh step-up sign-in. "
+        "Each view is audited, without the date. Not available for the caller's own "
+        "account, an erased account or a superuser (unless the caller is one). "
+        "At most 20 a minute (429)."
     ),
     responses={
         **AUTHENTICATED,
@@ -483,15 +487,27 @@ async def _dob_target(session: SessionDep, actor: User, user_id: uuid.UUID) -> U
             "model": ApiError,
             "description": "Missing user.date_of_birth.read, or the caller's own account",
         },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many requests",
+        },
         status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Not found"},
     },
 )
+@limiter.limit("20/minute", key_func=account_address)
 async def admin_read_date_of_birth(
-    *, session: SessionDep, current_user: CurrentUser, user_id: uuid.UUID
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    token: TokenDep,
+    user_id: uuid.UUID,
 ) -> Any:
+    _ = request  # the rate limiter reads it
     require_permission(
         current_user=current_user, permission_key="user.date_of_birth.read"
     )
+    await step_up.require_step_up(session, current_user, token)
     target = await _dob_target(session, current_user, user_id)
     await dob.staff_viewed(session=session, actor=current_user, target=target)
     await session.commit()
@@ -514,6 +530,10 @@ async def admin_read_date_of_birth(
             "model": ApiError,
             "description": "Missing user.date_of_birth.override, or the caller's own account",
         },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many requests",
+        },
         status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "Not found"},
         status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "model": ApiError,
@@ -521,14 +541,17 @@ async def admin_read_date_of_birth(
         },
     },
 )
+@limiter.limit("20/minute", key_func=account_address)
 async def admin_set_date_of_birth(
     *,
+    request: Request,
     session: SessionDep,
     current_user: CurrentUser,
     token: TokenDep,
     user_id: uuid.UUID,
     body: DateOfBirthStaffSet,
 ) -> Any:
+    _ = request  # the rate limiter reads it
     require_permission(
         current_user=current_user, permission_key="user.date_of_birth.override"
     )

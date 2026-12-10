@@ -42,13 +42,13 @@ DOMAIN = Domain(
         # Date of birth (ADR-0085 s5, #3425): global keys, one action each.
         PermissionDef(
             "user.date_of_birth.read",
-            "View a person's date of birth (each view is audited, without the date)",
-            risk="elevated",
+            "View a person's date of birth (each view is audited, without the date; needs a fresh step-up sign-in)",
+            risk="privileged",
         ),
         PermissionDef(
             "user.date_of_birth.override",
             "Set an earlier date of birth, or add one again after removal, for a person (audited, without the date)",
-            risk="elevated",
+            risk="privileged",
         ),
         # Admin console (ADR-0070). Held through the console-* roles; superusers pass
         # everywhere. The new admin-zone people route honours user.read.all only while

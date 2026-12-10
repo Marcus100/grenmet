@@ -153,7 +153,14 @@ describe("PersonalInfoPage", () => {
       within(details)
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent)
-    ).toEqual(["Name", "Email", "Phone number", "Username", "Member since"]);
+    ).toEqual([
+      "Name",
+      "Email",
+      "Phone number",
+      "Date of birth",
+      "Username",
+      "Member since",
+    ]);
 
     expect(detail("Name")).toHaveTextContent("Kezia Mitchell");
     expect(

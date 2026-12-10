@@ -7,6 +7,9 @@ import { updateMyProfile } from "@/lib/account-profile-api";
 import { getMyUsernameStatus, setMyUsername } from "@/lib/account-username-api";
 import {
   apiFieldErrors,
+  type DateOfBirthFormState,
+  DOB_FIELDS,
+  DOB_REFUSED,
   isRateLimited,
   isSignedOut,
   NAME_FIELDS,
@@ -135,6 +138,63 @@ export async function savePhoneAction(
   revalidateProfilePages();
   redirect(
     values.phone ? "/profile?saved=phone" : "/profile?saved=phone-removed"
+  );
+}
+
+const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/u;
+
+/**
+ * Save or remove the person's own date of birth. The "remove" button posts
+ * `intent=remove`. The API judges the date and the later-only rule (a 403 is
+ * that rule, not a sign-out); the date is never reported or logged.
+ */
+export async function saveDateOfBirthAction(
+  _previous: DateOfBirthFormState,
+  formData: FormData
+): Promise<DateOfBirthFormState> {
+  const removing = readField(formData, "intent") === "remove";
+  const values = {
+    date_of_birth: removing ? "" : readField(formData, "date_of_birth"),
+  };
+  if (!(removing || DATE_SHAPE.test(values.date_of_birth))) {
+    return {
+      fieldErrors: { date_of_birth: "Enter a date of birth." },
+      formError: null,
+      values,
+    };
+  }
+
+  const session = await requireSession("/profile/date-of-birth");
+  try {
+    await updateMyProfile(session.accessToken, {
+      date_of_birth: removing ? null : values.date_of_birth,
+    });
+  } catch (error) {
+    const fieldErrors = apiFieldErrors(error, DOB_FIELDS);
+    if (Object.keys(fieldErrors).length > 0) {
+      return { fieldErrors, formError: null, values };
+    }
+    if (isAuthApiError(error) && error.status === 403) {
+      return { fieldErrors: {}, formError: DOB_REFUSED, values };
+    }
+    if (isRateLimited(error)) {
+      return { fieldErrors: {}, formError: TOO_MANY_CHANGES, values };
+    }
+    if (isSignedOut(error)) {
+      return { fieldErrors: {}, formError: SIGN_IN_AGAIN, values };
+    }
+    reportError(error, "account-profile-date-of-birth");
+    return {
+      fieldErrors: {},
+      formError: "Your date of birth could not be saved. Try again.",
+      values,
+    };
+  }
+  revalidateProfilePages();
+  redirect(
+    removing
+      ? "/profile?saved=date-of-birth-removed"
+      : "/profile?saved=date-of-birth"
   );
 }
 

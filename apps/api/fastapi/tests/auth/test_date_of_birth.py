@@ -61,13 +61,13 @@ async def _audit_rows(db: AsyncSession, user: User) -> list[AuditEntry]:
 # Defaults ---------------------------------------------------------------------
 
 
-def test_the_staff_keys_are_declared_global_and_elevated() -> None:
+def test_the_staff_keys_are_declared_global_and_privileged() -> None:
     from src.auth.permissions import DECLARED_PERMISSIONS
 
     for key in (READ, OVERRIDE):
         assert key in ALL_PERMISSION_KEYS
     risk = {p.key: p.risk for p in DECLARED_PERMISSIONS}
-    assert risk[READ] == risk[OVERRIDE] == "elevated"
+    assert risk[READ] == risk[OVERRIDE] == "privileged"
 
 
 async def test_no_date_means_the_kid_safe_defaults(
@@ -254,6 +254,59 @@ async def test_staff_override_sets_an_earlier_date_and_a_re_add(
         assert row.actor_user_id in {agent.id, target.id}
 
 
+async def test_a_staff_first_add_is_audited_as_an_add(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    target = await make_user(db_async)
+    agent = await _staff(db_async, OVERRIDE)
+    done = await async_client.put(
+        _admin(target),
+        headers=headers_for(agent),
+        json={"date_of_birth": "1990-01-01", "reason": "Birth certificate seen"},
+    )
+    assert done.status_code == 200, done.text
+    rows = await _audit_rows(db_async, target)
+    assert [r.action for r in rows] == ["staff_added"]
+
+
+async def test_staff_cannot_reach_an_erased_account_or_a_superuser_without_being_one(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    reader = await _staff(db_async, READ, OVERRIDE)
+    erased = await make_user(db_async)
+    await service.delete_user(session=db_async, user=erased)
+    body = {"date_of_birth": "1990-01-01", "reason": "Checked"}
+    assert (
+        await async_client.get(_admin(erased), headers=headers_for(reader))
+    ).status_code == 404
+    assert (
+        await async_client.put(_admin(erased), headers=headers_for(reader), json=body)
+    ).status_code == 404
+    await db_async.refresh(erased)
+    assert erased.date_of_birth is None
+
+    boss = await make_user(db_async)
+    boss.is_superuser = True
+    await db_async.commit()
+    assert (
+        await async_client.get(_admin(boss), headers=headers_for(reader))
+    ).status_code == 403
+    assert (
+        await async_client.put(_admin(boss), headers=headers_for(reader), json=body)
+    ).status_code == 403
+
+
+@pytest.mark.real_step_up
+async def test_the_staff_view_needs_a_fresh_step_up(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    target = await make_user(db_async)
+    reader = await _staff(db_async, READ)
+    refused = await async_client.get(_admin(target), headers=headers_for(reader))
+    assert refused.status_code == 403, refused.text
+    assert not [r for r in await _audit_rows(db_async, target) if r.action == "viewed"]
+
+
 async def test_staff_without_the_override_key_are_refused(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -338,6 +391,7 @@ async def test_account_deletion_removes_the_date_and_keeps_only_the_marker(
     gone = await db_async.get(User, user_id)
     assert gone is not None
     assert gone.date_of_birth is None
+    assert gone.date_of_birth_ever_set is True
 
 
 @pytest.mark.real_step_up
