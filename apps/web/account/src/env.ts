@@ -1,6 +1,7 @@
 import { readPublicEnv } from "@barrelsgd/ui/lib/public-env";
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
+import { isAcceptableAppUrl } from "@/lib/app-url";
 
 export const env = createEnv({
   server: {
@@ -13,6 +14,22 @@ export const env = createEnv({
     // own host-only cookie; the secret redeems single sign-on codes (unset
     // switches sign-in off).
     AUTH_APP_URL: z.string().url().optional().default("http://localhost:3000"),
+    // This app's own public origin: the "Add a passkey" returnTo is built from
+    // it, never from request headers (#3312).
+    ACCOUNT_APP_URL: z
+      .string()
+      .url()
+      .optional()
+      .default("http://localhost:3018")
+      .refine(
+        (value) =>
+          isAcceptableAppUrl(
+            value,
+            process.env.NODE_ENV,
+            process.env.NEXT_PHASE
+          ),
+        "ACCOUNT_APP_URL must be a non-local https URL in production"
+      ),
     ACCOUNT_SESSION_COOKIE_NAME: z
       .string()
       .optional()
@@ -47,6 +64,7 @@ export const env = createEnv({
     AUTH_API_URL: process.env.AUTH_API_URL,
     AUTH_API_V1_STR: process.env.AUTH_API_V1_STR,
     AUTH_APP_URL: process.env.AUTH_APP_URL,
+    ACCOUNT_APP_URL: process.env.ACCOUNT_APP_URL,
     ACCOUNT_SESSION_COOKIE_NAME: process.env.ACCOUNT_SESSION_COOKIE_NAME,
     BOOKINGS_APP_URL: process.env.BOOKINGS_APP_URL,
     EVENTS_APP_URL: process.env.EVENTS_APP_URL,

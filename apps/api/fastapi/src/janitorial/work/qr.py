@@ -4,7 +4,8 @@ The printed area code (``GND-A0010``) is public and guessable, so a label
 carries ``v1.<code>.<signature>`` instead: an HMAC of the code under a key
 derived (HKDF-SHA256, RFC 5869) from ``SECRET_KEY`` with a domain-separated
 info string, the same approach as the bookings manage links. The leading key id
-lets a later rotation keep old labels valid by listing more than one key. A
+lets a later change add a new derivation; rotating ``SECRET_KEY`` itself
+invalidates every printed label, so labels are reprinted with it (docs/env.md). A
 scan with an unknown key id, or a missing, edited or moved signature, is
 refused. A scan is a record of a label, not proof of presence: the label never
 changes, so anyone with a photo of it can produce the same token.

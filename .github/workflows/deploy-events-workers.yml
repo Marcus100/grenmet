@@ -32,7 +32,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: events-workers-${{ github.event_name == 'release' && 'production' || 'staging' }}
+  group: events-workers-${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
   cancel-in-progress: false
 
 permissions:
