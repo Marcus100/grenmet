@@ -122,11 +122,17 @@ if (existsSync(out) && statSync(out).isDirectory()) {
   });
   const files = walk(out);
   const bundled = files
-    .filter((file) => file.endsWith(".js"))
+    // Client chunks only: out/runtime-env.js is written from the same value, so it
+    // would match even when every chunk Next built carries a different origin.
+    .filter(
+      (file) =>
+        file.endsWith(".js") &&
+        path.relative(out, file).split(path.sep)[0] === "_next"
+    )
     .some((file) => readFileSync(file, "utf8").includes(expectedApi));
   if (!bundled) {
     problems.push(
-      `the client bundle does not contain the build API origin ${expectedApi}`
+      `the client bundle does not contain the build API origin ${expectedApi} (set NEXT_PUBLIC_API_URL in the shell or the Pages variables: a value only in .env.local reaches the bundle but not the scripts)`
     );
   }
   for (const page of files.filter((file) => file.endsWith(".html"))) {

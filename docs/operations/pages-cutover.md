@@ -23,7 +23,7 @@ root directory the repository root, `NODE_VERSION=24` (the build scripts use
 | `barrels-mbia` | `mbia.barrels.gd` | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-mbia...' && pnpm --filter '@barrelsgd/web-mbia^...' run --if-present build && pnpm --filter @barrelsgd/web-mbia build` | `apps/web/mbia/out` |
 
 Watch paths for each: `apps/web/<app>/**`, `packages/ui/**`, `packages/api-client/**`,
-`packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml`.
+`packages/tsconfig/**`, `packages/gms/**` (Docs imports its styles), `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml`.
 
 Build variables (production and preview; the API address is not a variable: the build picks
 it from the branch, `CF_PAGES_BRANCH=main` is `https://api.barrels.gd`, every other branch is
@@ -56,7 +56,8 @@ Details per site: `docs/deployment.md` ("Docs static export", "Signal static exp
 ## Cutover, per site (one at a time, docs first)
 
 1. Create the Pages project with the settings above. Open the `<project>.pages.dev` build.
-   Confirm: pages render, `/runtime-env.js` loads, headers (`curl -sI`), the form posts
+   Confirm: pages render, `/runtime-env.js` loads (Signal and MBIA only; the Docs export must not
+   ship it), headers (`curl -sI`), the form posts
    from the custom domain only (`*.pages.dev` is not on the API CORS list, so a preview cannot
    submit a form).
 2. Add the custom domain in Pages and switch the DNS record (`<site>.barrels.gd`) from the
@@ -66,13 +67,17 @@ Details per site: `docs/deployment.md` ("Docs static export", "Signal static exp
 4. Run one release with the containers still defined. They are behind the `rollback` compose
    profile (`infra/docker/docker-compose.deploy.yml`) and run only while `COMPOSE_PROFILES`
    lists `rollback` (`infra/docker/production.env`, `infra/docker/staging.env`).
-5. After the release is clean, remove `rollback` from `COMPOSE_PROFILES` (the three containers
-   stop on the next deploy), and one release later delete the three services, their
-   `.github` image-build entries and the unused secrets (`DOCS_SSO_CLIENT_SECRET`,
-   `SIGNAL_SSO_CLIENT_SECRET`, `MBIA_SSO_CLIENT_SECRET`).
+5. After the release is clean, retire the three services in one change, in this order: remove
+   them from `appServices` in `scripts/ci/release-scope.mjs` (the release check,
+   `check-release-scope.mjs --compose`, otherwise fails with "Required core service missing from
+   deployment" once they leave the rendered Compose model), from `infra/docker/docker-compose.deploy.yml`
+   and from the `.github` image-build matrix, and delete the unused secrets
+   (`DOCS_SSO_CLIENT_SECRET`, `SIGNAL_SSO_CLIENT_SECRET`, `MBIA_SSO_CLIENT_SECRET`). Until that
+   change has merged, keep `rollback` in `COMPOSE_PROFILES`: removing it alone drops the three
+   services from the model and blocks every production deploy at the release check.
 
 ## Rollback
 
 Switch the DNS record back to the droplet. While `rollback` is in `COMPOSE_PROFILES` the
 container still serves the same `out/`. If it was already stopped, add `rollback` back and
-redeploy (`docker compose --profile rollback up -d web-<app>` on the host for a quick start).
+redeploy (run the Deploy workflow, or on the host `docker compose --env-file <env>.env --env-file runtime/.env.local -f docker-compose.deploy.yml -p <project> --profile rollback up -d web-<app>`, the invocation at the top of the Compose file).
