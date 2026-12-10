@@ -649,6 +649,17 @@ export {
   authCreateRoleStatus422Schema,
 } from "./authCreateRoleSchema.js";
 export {
+  authCreateStepUpRequestBodySchema,
+  authCreateStepUpRequestErrorSchema,
+  authCreateStepUpRequestResponseSchema,
+  authCreateStepUpRequestStatus201Schema,
+  authCreateStepUpRequestStatus401Schema,
+  authCreateStepUpRequestStatus403Schema,
+  authCreateStepUpRequestStatus404Schema,
+  authCreateStepUpRequestStatus422Schema,
+  authCreateStepUpRequestStatus429Schema,
+} from "./authCreateStepUpRequestSchema.js";
+export {
   authCreateSuperuserInvitationBodySchema,
   authCreateSuperuserInvitationErrorSchema,
   authCreateSuperuserInvitationResponseSchema,
@@ -713,6 +724,18 @@ export {
   authDeleteUserStatus409Schema,
   authDeleteUserStatus422Schema,
 } from "./authDeleteUserSchema.js";
+export {
+  authDescribeStepUpBodySchema,
+  authDescribeStepUpErrorSchema,
+  authDescribeStepUpResponseSchema,
+  authDescribeStepUpStatus200Schema,
+  authDescribeStepUpStatus400Schema,
+  authDescribeStepUpStatus401Schema,
+  authDescribeStepUpStatus403Schema,
+  authDescribeStepUpStatus404Schema,
+  authDescribeStepUpStatus422Schema,
+  authDescribeStepUpStatus429Schema,
+} from "./authDescribeStepUpSchema.js";
 export {
   authEmailConfirmBodySchema,
   authEmailConfirmErrorSchema,
@@ -1051,6 +1074,15 @@ export {
 export { authoredProductsSchema } from "./authoredProductsSchema.js";
 export { authoringErrorSchema } from "./authoringErrorSchema.js";
 export {
+  authPasskeyEligibilityErrorSchema,
+  authPasskeyEligibilityResponseSchema,
+  authPasskeyEligibilityStatus200Schema,
+  authPasskeyEligibilityStatus401Schema,
+  authPasskeyEligibilityStatus403Schema,
+  authPasskeyEligibilityStatus404Schema,
+  authPasskeyEligibilityStatus422Schema,
+} from "./authPasskeyEligibilitySchema.js";
+export {
   authRecordAccessReviewBodySchema,
   authRecordAccessReviewErrorSchema,
   authRecordAccessReviewPathAssignmentIdSchema,
@@ -1080,6 +1112,18 @@ export {
   authRecoverPasswordStatus422Schema,
   authRecoverPasswordStatus429Schema,
 } from "./authRecoverPasswordSchema.js";
+export {
+  authRedeemStepUpBodySchema,
+  authRedeemStepUpErrorSchema,
+  authRedeemStepUpResponseSchema,
+  authRedeemStepUpStatus200Schema,
+  authRedeemStepUpStatus400Schema,
+  authRedeemStepUpStatus401Schema,
+  authRedeemStepUpStatus403Schema,
+  authRedeemStepUpStatus404Schema,
+  authRedeemStepUpStatus422Schema,
+  authRedeemStepUpStatus429Schema,
+} from "./authRedeemStepUpSchema.js";
 export {
   authRefreshSessionBodySchema,
   authRefreshSessionErrorSchema,
@@ -1225,6 +1269,43 @@ export {
   authRevokeSuperuserInvitationStatus422Schema,
 } from "./authRevokeSuperuserInvitationSchema.js";
 export {
+  authSecondStepOptionsErrorSchema,
+  authSecondStepOptionsResponseSchema,
+  authSecondStepOptionsStatus200Schema,
+  authSecondStepOptionsStatus401Schema,
+  authSecondStepOptionsStatus403Schema,
+  authSecondStepOptionsStatus404Schema,
+  authSecondStepOptionsStatus409Schema,
+  authSecondStepOptionsStatus422Schema,
+  authSecondStepOptionsStatus429Schema,
+} from "./authSecondStepOptionsSchema.js";
+export {
+  authSecondStepRecoveryBodySchema,
+  authSecondStepRecoveryErrorSchema,
+  authSecondStepRecoveryResponseSchema,
+  authSecondStepRecoveryStatus200Schema,
+  authSecondStepRecoveryStatus400Schema,
+  authSecondStepRecoveryStatus401Schema,
+  authSecondStepRecoveryStatus403Schema,
+  authSecondStepRecoveryStatus404Schema,
+  authSecondStepRecoveryStatus409Schema,
+  authSecondStepRecoveryStatus422Schema,
+  authSecondStepRecoveryStatus429Schema,
+} from "./authSecondStepRecoverySchema.js";
+export {
+  authSecondStepVerifyBodySchema,
+  authSecondStepVerifyErrorSchema,
+  authSecondStepVerifyResponseSchema,
+  authSecondStepVerifyStatus200Schema,
+  authSecondStepVerifyStatus400Schema,
+  authSecondStepVerifyStatus401Schema,
+  authSecondStepVerifyStatus403Schema,
+  authSecondStepVerifyStatus404Schema,
+  authSecondStepVerifyStatus409Schema,
+  authSecondStepVerifyStatus422Schema,
+  authSecondStepVerifyStatus429Schema,
+} from "./authSecondStepVerifySchema.js";
+export {
   authSendAddPasswordCodeErrorSchema,
   authSendAddPasswordCodeResponseSchema,
   authSendAddPasswordCodeStatus200Schema,
@@ -1273,6 +1354,18 @@ export {
   authSignInVerifyStatus429Schema,
 } from "./authSignInVerifySchema.js";
 export {
+  authStepUpOptionsBodySchema,
+  authStepUpOptionsErrorSchema,
+  authStepUpOptionsResponseSchema,
+  authStepUpOptionsStatus200Schema,
+  authStepUpOptionsStatus400Schema,
+  authStepUpOptionsStatus401Schema,
+  authStepUpOptionsStatus403Schema,
+  authStepUpOptionsStatus404Schema,
+  authStepUpOptionsStatus422Schema,
+  authStepUpOptionsStatus429Schema,
+} from "./authStepUpOptionsSchema.js";
+export {
   authStepUpSessionBodySchema,
   authStepUpSessionErrorSchema,
   authStepUpSessionResponseSchema,
@@ -1283,6 +1376,18 @@ export {
   authStepUpSessionStatus422Schema,
   authStepUpSessionStatus429Schema,
 } from "./authStepUpSessionSchema.js";
+export {
+  authStepUpVerifyBodySchema,
+  authStepUpVerifyErrorSchema,
+  authStepUpVerifyResponseSchema,
+  authStepUpVerifyStatus200Schema,
+  authStepUpVerifyStatus400Schema,
+  authStepUpVerifyStatus401Schema,
+  authStepUpVerifyStatus403Schema,
+  authStepUpVerifyStatus404Schema,
+  authStepUpVerifyStatus422Schema,
+  authStepUpVerifyStatus429Schema,
+} from "./authStepUpVerifySchema.js";
 export {
   authSuperuserInvitationCodeBodySchema,
   authSuperuserInvitationCodeErrorSchema,
@@ -10498,6 +10603,8 @@ export { parkingPermitIssueSchema } from "./parkingPermitIssueSchema.js";
 export { parkingPermitListPublicSchema } from "./parkingPermitListPublicSchema.js";
 export { parkingPermitPublicSchema } from "./parkingPermitPublicSchema.js";
 export { parkingPermitSubmitSchema } from "./parkingPermitSubmitSchema.js";
+export { passkeyCeremonyVerifySchema } from "./passkeyCeremonyVerifySchema.js";
+export { passkeyEligibilitySchema } from "./passkeyEligibilitySchema.js";
 export { passkeyOptionsPublicSchema } from "./passkeyOptionsPublicSchema.js";
 export { passkeyPublicSchema } from "./passkeyPublicSchema.js";
 export { passkeyRegisteredSchema } from "./passkeyRegisteredSchema.js";
@@ -11751,6 +11858,7 @@ export { salesbusVisitLinePublicSchema } from "./salesbusVisitLinePublicSchema.j
 export { salesbusVisitPublicSchema } from "./salesbusVisitPublicSchema.js";
 export { saleVoidCreateSchema } from "./saleVoidCreateSchema.js";
 export { scopeKindSchema } from "./scopeKindSchema.js";
+export { secondStepRecoverySchema } from "./secondStepRecoverySchema.js";
 export { sectionCreateSchema } from "./sectionCreateSchema.js";
 export { sectionUpdateSchema } from "./sectionUpdateSchema.js";
 export { sectionViewSchema } from "./sectionViewSchema.js";
@@ -11837,7 +11945,14 @@ export { statusReportSubmitSchema } from "./statusReportSubmitSchema.js";
 export { statusStaffingEntrySchema } from "./statusStaffingEntrySchema.js";
 export { statusStaffingPublicSchema } from "./statusStaffingPublicSchema.js";
 export { statutoryTablesPublicSchema } from "./statutoryTablesPublicSchema.js";
+export { stepUpCeremonyVerifySchema } from "./stepUpCeremonyVerifySchema.js";
+export { stepUpCompletedSchema } from "./stepUpCompletedSchema.js";
 export { stepUpPublicSchema } from "./stepUpPublicSchema.js";
+export { stepUpRequestCreatedSchema } from "./stepUpRequestCreatedSchema.js";
+export { stepUpRequestCreatePropertiesActionEnumSchema } from "./stepUpRequestCreatePropertiesActionEnumSchema.js";
+export { stepUpRequestCreateSchema } from "./stepUpRequestCreateSchema.js";
+export { stepUpRequestInfoSchema } from "./stepUpRequestInfoSchema.js";
+export { stepUpRequestRefSchema } from "./stepUpRequestRefSchema.js";
 export { stepUpRequestSchema } from "./stepUpRequestSchema.js";
 export { stockLevelListPublicSchema } from "./stockLevelListPublicSchema.js";
 export { stockLevelPublicSchema } from "./stockLevelPublicSchema.js";
@@ -13145,6 +13260,7 @@ export { twoFactorCodeRequestSchema } from "./twoFactorCodeRequestSchema.js";
 export { twoFactorDisableRequestSchema } from "./twoFactorDisableRequestSchema.js";
 export { twoFactorSetupResponseSchema } from "./twoFactorSetupResponseSchema.js";
 export { twoFactorStatusPublicSchema } from "./twoFactorStatusPublicSchema.js";
+export { twoStepPassedSchema } from "./twoStepPassedSchema.js";
 export { unitSpecSchema } from "./unitSpecSchema.js";
 export { unreachableRecipientPublicSchema } from "./unreachableRecipientPublicSchema.js";
 export { unreadCountPublicSchema } from "./unreadCountPublicSchema.js";

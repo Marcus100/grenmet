@@ -30,6 +30,7 @@ from src.auth.models import (
 from src.auth.schemas import (
     SessionCreate,
 )
+from src.auth.second_factor import METHOD_RECOVERY, METHOD_TOTP, passkey_counts
 from src.auth.session_policy import SessionLifetimeError, absolute_end, end_reason
 from src.auth.user_queries import get_user_by_id
 from src.auth.utils import (
@@ -135,7 +136,15 @@ async def create_session(
         await session.refresh(user, with_for_update=True)
         # A passkey stamp (ADR-0082 decision 6) stands on the passkey, not on the
         # authenticator app, so it survives an account that has no app.
-        if mfa_method != "passkey" and (
+        if mfa_method == METHOD_RECOVERY:
+            # A recovery code given to passkey staff stands on the account's second
+            # factor: kept while an authenticator app or a counting passkey remains.
+            if not (
+                (user.totp_enabled and user.totp_secret == verified_secret)
+                or await passkey_counts(session, user)
+            ):
+                mfa_verified_at = None
+        elif mfa_method != "passkey" and (
             not user.totp_enabled or user.totp_secret != verified_secret
         ):
             mfa_verified_at = None
@@ -160,6 +169,10 @@ async def create_session(
         # A step-up stands on the factor check; without one it cannot be carried.
         step_up_verified_at = None
         mfa_method = mfa_credential_id = None
+    elif mfa_method is None:
+        # Wherever ``mfa_verified_at`` is set without a passkey, the authenticator app
+        # (or a recovery code) gave it (ADR-0082 decision 6).
+        mfa_method = METHOD_TOTP
     if step_up_verified_at is None:
         step_up_credential_id = None
     if enforce_approval:
@@ -435,11 +448,15 @@ async def revoke_user_app_sessions(
     return revoked
 
 
-def app_refuses(db_session: AuthSession, user: User | None) -> bool:
+def app_refuses(
+    db_session: AuthSession, user: User | None, *, passkey_counts: bool = False
+) -> bool:
     """Whether the session's app now refuses it (ADR-0061).
 
     True when the app's cap has passed since the original sign-in, or when the app
-    requires an authenticator and this person no longer has one.
+    requires an authenticator and this person no longer has one. ``passkey_counts``
+    says a passkey stands in for the authenticator app for this person (ADR-0082
+    decision 6, ``second_factor.passkey_counts``).
     """
     app = find_app(db_session.app_name)
     if app is None:
@@ -452,6 +469,7 @@ def app_refuses(db_session: AuthSession, user: User | None) -> bool:
         user is not None
         and app.authenticator_required_of(user)
         and not user.totp_enabled
+        and not passkey_counts
     )
 
 
@@ -459,7 +477,12 @@ async def end_refused_session(
     *, session: AsyncSession, db_session: AuthSession, user: User | None
 ) -> bool:
     """Revoke the session if its app refuses it now. True when it was refused."""
-    if not app_refuses(db_session, user):
+    passkey = False
+    if user is not None and not user.totp_enabled and app_refuses(db_session, user):
+        # The only thing left to refuse on may be a missing authenticator: ask whether a
+        # passkey stands in for it before ending the session.
+        passkey = await passkey_counts(session, user)
+    if not app_refuses(db_session, user, passkey_counts=passkey):
         return False
     if db_session.revoked_at is None:
         await revoke_session(session=session, db_session=db_session)

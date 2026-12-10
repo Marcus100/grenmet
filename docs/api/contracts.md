@@ -2332,6 +2332,8 @@ department; transfers and supervisors across organisations are rejected.
 
 `approval_authority` (the `can_approve_*` flags) on `UserProfilePublic` and on the body of `PATCH /api/v1/hr/employment/{user_id}` is **deprecated** (#3244): no approval reads it, permission keys and named approvers decide. Responses still carry the stored values; the PATCH accepts the field and ignores it. It is removed, with its column, one release later.
 
+`PATCH /api/v1/hr/employment/{user_id}` (a department transfer, any status change, or setting an end date on any day; clearing one is not checked; a status change checks organisation-wide roles too) and `POST /api/v1/hr/setup/staff/{user_id}/offboard` end the person's roles; when an ended role is a console role they answer 403 unless the session passed console step-up (no GMS portal exception), checked before any write (#3344). The same holds for `POST /api/v1/hr/org/staff` and `PUT /api/v1/hr/setup/staff/{user_id}` on a department transfer (#3307).
+
 ### CAP hazard profiles
 
 Authenticated `/api/v1/cap/hazard-profiles` provides version history (GET),
@@ -3895,6 +3897,7 @@ Code: `apps/api/fastapi/src/auth/passkeys/` (model, service, router; library `we
 - Sign count: when either count is above zero the new one must be higher, else the credential is disabled, its stamps cleared, an audit row (`passkey_clone`) written and a notice sent; one 30-second late-arrival exception (counted from `last_used_at`) per stored write refuses only that sign-in. A changed backup-eligible flag disables like a clone.
 - Every session a passkey opens records it in `sign_in_credential_id`, written in the same transaction (credential row locked) as the new sign count. Removing or disabling a passkey ends those sessions and the ones its stamps name, and takes back `mfa_verified_at`, `mfa_method` and `step_up_verified_at` where `mfa_credential_id` or `step_up_credential_id` names it. `require_mfa_session` refuses `mfa_method="passkey"` for a superuser (decision 6). `revoke_access_material` (account deletion, squatter cleanup) deletes passkeys; an email change leaves them. A privileged account cannot remove its last second factor (409).
 - Limits: options and verify 30 a minute per address (route limit); failed verifications 10 an hour per account, counted only after a valid challenge and credential were found, and a locked account answers with the same 400; makes 10 an hour per account (429). Removal locks the credential row, then the account row, before counting the remaining passkeys, so two removals cannot take a privileged account's last two. Audit rows carry the credential row id only; no credential data reaches logs or Sentry.
+- Staff two-step (#3095): `POST /second-step/{options,verify,recovery}` stamp an account session; `POST /step-up/requests` takes a required `action` key (`change_access`, `change_users`, `change_secrets`, `move_money`, `other_admin`; anything else is 422, and the approval page shows fixed wording, never caller text), then `/step-up/{describe,options,verify,redeem}`. The routes are new in this PR, so the required `action` is not a break against `dev`. A mailbox-only session never adds a passkey or an authenticator app beside an existing second factor (403 `two_step_session_required`), in every `AUTH_PRIVILEGED_MFA_MODE`.
 
 ## Joining a self-service app (#3081)
 

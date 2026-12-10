@@ -65,6 +65,10 @@ ENV NEXT_PUBLIC_RELEASE=$NEXT_PUBLIC_RELEASE
 ARG NEXT_PUBLIC_SENTRY_DSN=""
 ARG NEXT_PUBLIC_SENTRY_ENVIRONMENT="production"
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
+# Build-time fallback only: the container serves /runtime-env.js from its own
+# environment (NEXT_PUBLIC_API_URL in the deploy compose file), which wins.
+ARG NEXT_PUBLIC_API_URL="https://api.barrels.gd"
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV SENTRY_PROJECT=$SENTRY_PROJECT
 ENV NEXT_PUBLIC_POSTHOG_KEY=$NEXT_PUBLIC_POSTHOG_KEY
 ENV NEXT_PUBLIC_POSTHOG_HOST=$NEXT_PUBLIC_POSTHOG_HOST
@@ -90,12 +94,15 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/signal/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/signal/.next/static ./apps/web/signal/.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/signal/public ./apps/web/signal/public
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/signal/out ./apps/web/signal/out
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/signal/scripts/serve-out.mjs ./apps/web/signal/scripts/serve-out.mjs
+# serve-out.mjs imports the Node guard from static-export.mjs and writes
+# /runtime-env.js with runtime-env.mjs (no dependencies).
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/signal/scripts/static-export.mjs ./apps/web/signal/scripts/static-export.mjs
+COPY --from=builder --chown=nextjs:nodejs /app/apps/web/signal/scripts/runtime-env.mjs ./apps/web/signal/scripts/runtime-env.mjs
 
 USER nextjs
 EXPOSE 3004
 ENV PORT=3004
 ENV HOSTNAME=0.0.0.0
-CMD ["node", "apps/web/signal/server.js"]
+CMD ["node", "apps/web/signal/scripts/serve-out.mjs"]

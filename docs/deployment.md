@@ -632,6 +632,110 @@ Salesbus are listed there as not yet.
 Cleanup: nothing needs to run for previews to work. Pages keeps every preview deployment;
 delete old ones in the dashboard or through the Pages deployments API if the list grows.
 
+## Signal static export (Cloudflare Pages)
+
+`apps/web/signal` (signal.barrels.gd) is a static export (`output: "export"`), like Docs
+above. It is ready for Pages (ADR-0073 phase 1, #2658); the Pages project is not created
+yet and the `web-signal` container keeps serving the same `out/` until the cutover.
+
+| Setting | Value |
+| --- | --- |
+| Pages project | `barrels-signal` (production only; previews come from branch builds) |
+| Root directory | repository root |
+| Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-signal...' && pnpm --filter '@barrelsgd/web-signal^...' run --if-present build && pnpm --filter @barrelsgd/web-signal build` |
+| Build output directory | `apps/web/signal/out` |
+| `NODE_VERSION` | `24` (the build scripts use `import.meta.main`, Node 24.2 or later) |
+| Production branch | `main` (signal.barrels.gd) |
+| Preview branch | `dev` (and other branches as previews) |
+| Watch paths | `apps/web/signal/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
+| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://signal.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_RELEASE`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret, source-map upload only) |
+
+The API address is chosen at build time (`apps/web/signal/scripts/static-export.mjs`), the
+same rule as Docs: `CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`, every
+other build against `https://api.staging.barrels.gd`; `NEXT_PUBLIC_API_URL` overrides both.
+The newsletter form posts from the browser to FastAPI `POST /api/v1/subscriptions`
+(Turnstile and rate limits are checked by the API). `signal.barrels.gd` and
+`signal.staging.barrels.gd` are already on the API's CORS lists; `*.pages.dev` previews are
+not, so sign-up fails there.
+
+Headers live in `apps/web/signal/public/_headers`: the same security headers Traefik
+sends today (HSTS one year, `X-Frame-Options: DENY`, nosniff, referrer and permissions
+policy) and the shared report-only Content-Security-Policy (`app: "signal"`, still
+report-only, never enforced). `pnpm build` runs `scripts/pages-headers.mjs` (Sentry report
+endpoint in `out/_headers`) and `scripts/verify-static-export.mjs`, which fails the build
+when a page or header is missing, a sign-in, API or runtime-config route was produced, or a
+source map would ship. `scripts/static-export.test.mjs` fails when any route handler other
+than the prerendered `llms.txt`, a server action, `cookies()` or `next/headers` appears.
+
+Known gaps, accepted for the interim:
+
+- **Sign-in is removed** (owner decision, 30 Nov 2026): no `/auth/*`, no account button.
+  `SIGNAL_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
+- **Run-time settings.** The page loads `/runtime-env.js` like the other apps, and
+  `src/lib/env.ts` prefers it over the value inlined at build time. The container writes it
+  at start-up from its own `NEXT_PUBLIC_*` environment (API origin, PostHog key and host,
+  release, Turnstile key, Sentry), served `no-store`, so one image serves staging and
+  production and no API build argument is needed. The Pages build writes a static copy from
+  its build variables (`scripts/pages-headers.mjs`), so add `NEXT_PUBLIC_POSTHOG_KEY` and
+  `NEXT_PUBLIC_POSTHOG_HOST` (and `NEXT_PUBLIC_RELEASE`) to the Pages build variables to keep
+  analytics on. Only the listed public keys are written, never another setting.
+- **Security headers in the container.** Traefik's `secure-headers` middleware sets HSTS,
+  `X-Frame-Options`, nosniff, referrer and permissions policy on every response, so
+  `serve-out.mjs` sends only the report-only CSP from `_headers`. Pages sends all of them from
+  `_headers`.
+
+**Cutover (owner steps)** are listed in the pull request for #2658: create the Pages
+project, set the variables above, point DNS, then disable the `web-signal` service.
+
+## MBIA static export (Cloudflare Pages)
+
+`apps/web/mbia` (mbia.barrels.gd) is a static export (`output: "export"`), like Signal above
+(ADR-0073 phase 1, #2658). The Pages project is not created yet and the `web-mbia`
+container keeps serving the same `out/` until the cutover. Full cutover steps and rollback:
+[`operations/pages-cutover.md`](operations/pages-cutover.md).
+
+| Setting | Value |
+| --- | --- |
+| Pages project | `barrels-mbia` |
+| Root directory | repository root |
+| Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-mbia...' && pnpm --filter '@barrelsgd/web-mbia^...' run --if-present build && pnpm --filter @barrelsgd/web-mbia build` |
+| Build output directory | `apps/web/mbia/out` |
+| `NODE_VERSION` | `24` |
+| Production branch | `main` (mbia.barrels.gd) |
+| Preview branch | `dev` (and other branches as previews) |
+| Watch paths | `apps/web/mbia/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
+| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://mbia.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_RELEASE`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret, source-map upload only) |
+
+The API address is chosen at build time (`apps/web/mbia/scripts/static-export.mjs`), the
+same rule as Docs and Signal: `CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`,
+every other build against `https://api.staging.barrels.gd`; `NEXT_PUBLIC_API_URL` overrides
+both. The browser calls the API directly for the flight board and the contact form;
+`mbia.barrels.gd` and `mbia.staging.barrels.gd` are already on the API's CORS lists,
+`*.pages.dev` previews are not.
+
+What changed from the container build, all accepted for Pages:
+
+- **Sign-in removed** (owner decision, 30 Nov 2026): no `/auth/*`, no account button.
+  `MBIA_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
+- **Flight board is fetched in the browser.** `/` and `/flights` are prerendered with the
+  labelled sample board; `useFlightData` then fetches `GET /api/v1/flights/board` and swaps in
+  live rows when the API says they are available. Visitors with scripts off, or while the API
+  is down, see the labelled sample board (never presented as live).
+- **Contact form posts from the browser** to `POST /api/v1/contact/public/mbia/messages`
+  (`src/lib/contact-api.ts`); Turnstile and the per-site rate limit are checked by the API,
+  which now sees the visitor's own address. `/api/contact`, `TRUSTED_WEB_SECRET` and
+  `VISITOR_IP_PROXY_HOPS` are no longer used by this site. The form needs scripts on (it
+  already did).
+- **Run-time settings** work as for Signal: the container writes `/runtime-env.js` from its
+  environment; the Pages build writes a static copy from its build variables.
+- `sitemap`, `robots` and `llms.txt` are prerendered (`force-static`) from
+  `NEXT_PUBLIC_SITE_URL`, so a Pages preview lists its own build-time address.
+- Headers live in `apps/web/mbia/public/_headers` (Traefik's security headers and the shared
+  report-only CSP, `app: "mbia"`, which now lists the API origins in `connect-src`).
+  `pnpm build` runs `scripts/pages-headers.mjs` and `scripts/verify-static-export.mjs`, which
+  fails the build if a page or header is missing, a sign-in, API or runtime-config route was
+  produced, or a source map would ship.
+
 ## Shop Keeper and Salesbus (Cloudflare Pages)
 
 `apps/pwa/shopkeeper` and `apps/pwa/salesbus` are static exports (`output: "export"`):
@@ -891,7 +995,7 @@ the end of this section after a host change.
 | FastAPI | 8000 | https://api.barrels.gd | https://api.staging.barrels.gd | Barrels | DigitalOcean | Live: 404 at `/` (health is `/api/v1/utils/health-check/`); staging 404 at `/` |
 | Barrels Bookings (`apps/web/bookings`) | 3015 | https://bookings.barrels.gd | https://bookings.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
 | Barrels Events (`apps/web/events`) | 3009 | https://events.barrels.gd | https://events.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
-| Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
+| Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean; static export ready for Cloudflare Pages (`barrels-signal`, not created, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging 401 |
 | Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
 | Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
 | Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging 200 from Pages |

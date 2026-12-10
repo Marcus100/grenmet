@@ -8,6 +8,8 @@ export default defineConfig({
     hookTimeout: 30_000,
     // Turbo runs two test tasks at once; half the cores each keeps them from starving each other.
     maxWorkers: "50%",
+    // scripts/*.test.mjs run under node --test, not here.
+    include: ["src/**/*.test.{ts,tsx}"],
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],

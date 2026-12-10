@@ -32,9 +32,10 @@ from src.database import async_engine
 from src.events.models import Admission, Listing, Order, Organiser, Ticket, TicketTier
 from src.organisations.config import organisations_settings
 from src.organisations.models import Membership, MembershipRole, MembershipStatus
-from src.rewards import gamification, service, sources, summary
-from src.rewards.models_gamification import CheckIn
+from src.rewards import service, sources, summary
 from src.rewards.schemas import ProgramCreate
+from src.rewards_gamification import service as gamification
+from src.rewards_gamification.models import CheckIn
 from src.utils.datetime import utc_now
 from tests.events.support import SessionFactory
 from tests.factories import assign_role, make_role_with_permission, make_user
