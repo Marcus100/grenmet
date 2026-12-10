@@ -287,6 +287,44 @@ async def update_user(
     return db_user
 
 
+PROFILE_AUDIT_FIELDS = ("first_name", "middle_name", "last_name", "title")
+
+
+async def _audit_own_edit(
+    session: AsyncSession,
+    user: User,
+    *,
+    record_type: str,
+    before: dict[str, Any],
+    after: dict[str, Any],
+) -> None:
+    """One audit row under the account for the person's own edit (#2906).
+
+    Only fields whose value changed are listed, and every value is ``sensitive`` so a
+    reader without ``audit.view_sensitive`` sees it masked. The phone is never copied
+    (the HR audit already tracks ``contact_phone``). Joins the caller's transaction."""
+    changes = {
+        field: (before[field], after[field])
+        for field in after
+        if before[field] != after[field]
+    }
+    if not changes:
+        return
+    from src.audit import service as audit
+
+    audit.set_actor(session, user.id)
+    await audit.record_change(
+        session,
+        entity_type="account",
+        entity_id=str(user.id),
+        record_type=record_type,
+        record_id=str(user.id),
+        action="updated",
+        changes=changes,
+        sensitive=frozenset(changes),
+    )
+
+
 async def update_user_me(
     *, session: AsyncSession, current_user: User, user_in: UserUpdateMe
 ) -> User:
@@ -320,8 +358,8 @@ async def update_user_me(
         raise AppException(
             "Change your username with PUT /auth/users/me/username.", 400
         )
+    old_email = current_user.email
     if changes_email:
-        old_email = current_user.email
         await ensure_email_change_allowed(session=session, user=current_user)
         current_user.email_verified_at = None
         current_user.email_verification_required = True
@@ -330,8 +368,23 @@ async def update_user_me(
             delete(AuthSession).where(AuthSession.user_id == current_user.id)
         )
         email_change.notify_old_address(session, old_email=old_email)
+    before = {key: getattr(current_user, key) for key in user_data}
     for key, value in user_data.items():
         setattr(current_user, key, value)
+    await _audit_own_edit(
+        session,
+        current_user,
+        record_type="account_email",
+        before={"email": old_email},
+        after={"email": current_user.email},
+    )
+    await _audit_own_edit(
+        session,
+        current_user,
+        record_type="account_profile",
+        before={k: v for k, v in before.items() if k in PROFILE_AUDIT_FIELDS},
+        after={k: v for k, v in user_data.items() if k in PROFILE_AUDIT_FIELDS},
+    )
     session.add(current_user)
     await session.commit()
     await session.refresh(current_user)
@@ -364,6 +417,7 @@ async def update_account_profile(
     read or written here.
     """
     fields = profile_in.model_fields_set
+    before = {key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS}
     if "first_name" in fields and profile_in.first_name is not None:
         user.first_name = profile_in.first_name
     if "last_name" in fields and profile_in.last_name is not None:
@@ -374,6 +428,13 @@ async def update_account_profile(
         user.middle_name = profile_in.middle_name
     if "phone" in fields:
         user.contact_phone = profile_in.phone
+    await _audit_own_edit(
+        session,
+        user,
+        record_type="account_profile",
+        before=before,
+        after={key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS},
+    )
     session.add(user)
     await session.commit()
     await session.refresh(user)
