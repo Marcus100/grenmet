@@ -1913,6 +1913,17 @@ separate as-of column yet.
 | `POST /api/v1/hr/attendance/clock-sites/{site_id}/rotate` | `roster.manage` in the department scope | Replace the token; the old one stops working |
 | `PUT /api/v1/hr/attendance/clock-sites/{site_id}/active` | `roster.manage` in the department scope | Activate or deactivate a clock point |
 
+`POST .../clock` takes an optional `idempotency_key` (8 to 100 characters), `device_time`
+and `location_accuracy_m` (#3309). A repeat of the same key by the same user answers the
+original result with `duplicate: true` and records nothing; another user's identical key
+is independent, and a key is forgotten after 48 hours. Every key that receives a punch
+result is kept (`hr.clock_punch_key`, #3351): a second key sent within the 60-second
+double-scan window answers the existing punch with `duplicate: false`, and a retry of that
+second key at any time inside the 48 hours answers the same punch with `duplicate: true`,
+never a new punch. Retrying a key at a different clock point answers 409. `device_time` and the accuracy are
+stored as evidence only: the punch time is always the server's receipt time. A request
+with no key behaves as before.
+
 A clock point proves presence with a static token on an NFC tag or QR poster; only
 its SHA-256 hash is stored. A phone punch is **pending** until a supervisor approves
 it (ADR-0040): the scan stores a `hr.clock_punch` row and writes no attendance, so
@@ -3184,6 +3195,10 @@ anyone else only on granted buildings (none by default).
 | `POST/PATCH /janitorial/shift-patterns[/{id}]` | `janitorial.shifts.manage` | `HH:MM`; a shift ending before it starts runs past midnight |
 | `POST/PATCH /janitorial/zones[/{id}]` | `janitorial.shifts.manage` + every area in scope | Areas must be at the zone's site (422) |
 | `POST/PATCH /janitorial/shift-assignments[/{id}]` | `janitorial.shifts.manage` + zone in scope | One scheduled assignment per person, shift and date (409); cancel via `status` |
+| `GET /janitorial/me/shift-assignments?from&to` | `janitorial.work` + own active staff record | The caller's own scheduled shifts with zone and areas (default today + 6 days, range ≤ 31); identity comes from the session only |
+| `POST /janitorial/me/visits` | `janitorial.work` + own active staff record | Body `qrToken` only; server time is the record. 422 for an unsigned or altered code, 403 when the area is not in a zone on a shift that is on now (15 min before start to 30 min after end, Grenada time), 409 for a second open visit at the area |
+| `GET /janitorial/me/visits`, `POST /janitorial/me/visits/{id}/complete` | `janitorial.work` + own active staff record | Own visits since local midnight; completing is idempotent; another cleaner's visit is 404 |
+| `GET /janitorial/areas/{id}/qr` | `janitorial.shifts.manage` + area's building in scope | Signed label value (`v1.<code>.<signature>`) and `/a/<token>` path; the printed area code alone is never accepted |
 
 ### Approved timestamp/input corrections
 

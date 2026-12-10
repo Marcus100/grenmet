@@ -38,6 +38,7 @@ This guide records the current Barrels Grenada security posture and the rules th
 - Use generated `@barrelsgd/api-client` code for FastAPI calls from web apps.
 - Protect new FastAPI endpoints with `CurrentUser`, `CurrentSuperUser`, or explicit permission checks unless the endpoint is intentionally public.
 - Keep public endpoints documented in `docs/api/contracts.md`.
+- No export of audit rows exists today, and history renders as escaped React text. A future audit export (CSV, PDF or any file) must keep the masking the history views apply and must escape cell values (a leading `=`, `+`, `-` or `@` must not run as a spreadsheet formula), so an export is never a way round either (#3318, ADR-0080).
 - Add rate limiting to new password, login, token, webhook, or public write endpoints.
 - If a webhook has a signing secret available, rejecting unsigned payloads must be the default.
 - Fetch a URL a user, customer or organisation can influence only through `webhooks_out.ssrf.check_url` (or `cap.validation.ensure_public_host`) plus a pinned, no-redirect request (`webhooks_out.pinned_post`, `webhooks_out.pinned_fetch`; CAP calls the latter through `cap.safe_fetch`); list the module in `tests/test_outbound_http_inventory.py`.

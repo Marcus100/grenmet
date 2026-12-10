@@ -123,6 +123,7 @@ export type { ArchiveRetrieval } from "./ArchiveRetrieval.js";
 export type { AreaCreate } from "./AreaCreate.js";
 export type { AreaCreatePropertiesSpaceTypeAnyOfEnum } from "./AreaCreatePropertiesSpaceTypeAnyOfEnum.js";
 export { areaCreatePropertiesSpaceTypeAnyOfEnum } from "./AreaCreatePropertiesSpaceTypeAnyOfEnum.js";
+export type { AreaQr } from "./AreaQr.js";
 export type { AreaUpdate } from "./AreaUpdate.js";
 export type { AreaView } from "./AreaView.js";
 export type { AstronomyDay } from "./AstronomyDay.js";
@@ -4034,6 +4035,9 @@ export { challengeStatus } from "./ChallengeStatus.js";
 export type { CheckInCreate } from "./CheckInCreate.js";
 export type { CheckInPublic } from "./CheckInPublic.js";
 export type { CheckoutSessionPublic } from "./CheckoutSessionPublic.js";
+export type { CleanerArea } from "./CleanerArea.js";
+export type { CleanerShift } from "./CleanerShift.js";
+export type { CleanerVisit } from "./CleanerVisit.js";
 export type { ClientErrorApp } from "./ClientErrorApp.js";
 export { clientErrorApp } from "./ClientErrorApp.js";
 export type { ClientErrorReport } from "./ClientErrorReport.js";
@@ -8946,6 +8950,18 @@ export type { JanitorialBuilding } from "./JanitorialBuilding.js";
 export type { JanitorialBundle } from "./JanitorialBundle.js";
 export type { JanitorialBundleItem } from "./JanitorialBundleItem.js";
 export type { JanitorialCatalogue } from "./JanitorialCatalogue.js";
+export type {
+  JanitorialCompleteVisitOptions,
+  JanitorialCompleteVisitPath,
+  JanitorialCompleteVisitResponse,
+  JanitorialCompleteVisitResponses,
+  JanitorialCompleteVisitStatus200,
+  JanitorialCompleteVisitStatus401,
+  JanitorialCompleteVisitStatus403,
+  JanitorialCompleteVisitStatus404,
+  JanitorialCompleteVisitStatus422,
+  JanitorialCompleteVisitStatus503,
+} from "./JanitorialCompleteVisit.js";
 export type { JanitorialContractor } from "./JanitorialContractor.js";
 export type {
   JanitorialCreateAreaBody,
@@ -9090,6 +9106,18 @@ export type {
   JanitorialGetAccessStatus422,
 } from "./JanitorialGetAccess.js";
 export type {
+  JanitorialGetAreaQrOptions,
+  JanitorialGetAreaQrPath,
+  JanitorialGetAreaQrResponse,
+  JanitorialGetAreaQrResponses,
+  JanitorialGetAreaQrStatus200,
+  JanitorialGetAreaQrStatus401,
+  JanitorialGetAreaQrStatus403,
+  JanitorialGetAreaQrStatus404,
+  JanitorialGetAreaQrStatus422,
+  JanitorialGetAreaQrStatus503,
+} from "./JanitorialGetAreaQr.js";
+export type {
   JanitorialGetCatalogueOptions,
   JanitorialGetCatalogueQuery,
   JanitorialGetCatalogueResponse,
@@ -9124,6 +9152,27 @@ export type {
   JanitorialListGrantsStatus422,
   JanitorialListGrantsStatus503,
 } from "./JanitorialListGrants.js";
+export type {
+  JanitorialListMyShiftsOptions,
+  JanitorialListMyShiftsQuery,
+  JanitorialListMyShiftsResponse,
+  JanitorialListMyShiftsResponses,
+  JanitorialListMyShiftsStatus200,
+  JanitorialListMyShiftsStatus401,
+  JanitorialListMyShiftsStatus403,
+  JanitorialListMyShiftsStatus422,
+  JanitorialListMyShiftsStatus503,
+} from "./JanitorialListMyShifts.js";
+export type {
+  JanitorialListMyVisitsOptions,
+  JanitorialListMyVisitsResponse,
+  JanitorialListMyVisitsResponses,
+  JanitorialListMyVisitsStatus200,
+  JanitorialListMyVisitsStatus401,
+  JanitorialListMyVisitsStatus403,
+  JanitorialListMyVisitsStatus422,
+  JanitorialListMyVisitsStatus503,
+} from "./JanitorialListMyVisits.js";
 export type {
   JanitorialListStaffOptions,
   JanitorialListStaffResponse,
@@ -9167,6 +9216,18 @@ export type { JanitorialStaffList } from "./JanitorialStaffList.js";
 export type { JanitorialStaffMember } from "./JanitorialStaffMember.js";
 export type { JanitorialStaffMemberPropertiesRoleEnum } from "./JanitorialStaffMemberPropertiesRoleEnum.js";
 export { janitorialStaffMemberPropertiesRoleEnum } from "./JanitorialStaffMemberPropertiesRoleEnum.js";
+export type {
+  JanitorialStartVisitBody,
+  JanitorialStartVisitOptions,
+  JanitorialStartVisitResponse,
+  JanitorialStartVisitResponses,
+  JanitorialStartVisitStatus201,
+  JanitorialStartVisitStatus401,
+  JanitorialStartVisitStatus403,
+  JanitorialStartVisitStatus409,
+  JanitorialStartVisitStatus422,
+  JanitorialStartVisitStatus503,
+} from "./JanitorialStartVisit.js";
 export type { JanitorialTask } from "./JanitorialTask.js";
 export type {
   JanitorialUpdateAreaBody,
@@ -13237,6 +13298,7 @@ export type { VerificationStatus } from "./VerificationStatus.js";
 export { verificationStatus } from "./VerificationStatus.js";
 export type { VisitOutcome } from "./VisitOutcome.js";
 export { visitOutcome } from "./VisitOutcome.js";
+export type { VisitStart } from "./VisitStart.js";
 export type { WeatherImage } from "./WeatherImage.js";
 export type { WebhookAdminDisable } from "./WebhookAdminDisable.js";
 export type { WebhookDeliveryList } from "./WebhookDeliveryList.js";

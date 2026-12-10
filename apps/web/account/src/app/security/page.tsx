@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
 import { PasskeysSection } from "@/components/passkeys/passkeys-section";
@@ -10,6 +9,7 @@ import {
   StatusBadge,
 } from "@/components/settings-rows";
 import { SignInAgainForm } from "@/components/sign-in-again-form";
+import { env } from "@/env";
 import { authPageUrl } from "@/lib/auth-links";
 import { ownOrigin } from "@/lib/passkeys";
 import { getMyPasskeys } from "@/lib/passkeys-api";
@@ -80,9 +80,9 @@ async function PasskeysArea({ accessToken }: { readonly accessToken: string }) {
       </SettingsSection>
     );
   }
-  const origin = ownOrigin(await headers());
+  const origin = ownOrigin(env.ACCOUNT_APP_URL);
   const addUrl = `${authPageUrl("/passkeys/new")}?${new URLSearchParams({
-    returnTo: origin ? `${origin}/security` : "/security",
+    returnTo: `${origin}/security`,
   })}`;
   return (
     <SettingsSection title="Passkeys">

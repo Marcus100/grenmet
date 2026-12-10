@@ -195,3 +195,17 @@ class ChangeEvent(JanitorialModel):
     actor_id: Mapped[UUID]
     recorded_at: Mapped[datetime] = _now()
     changes: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+
+class Visit(JanitorialModel):
+    """One cleaner at one area; both times come from the database clock."""
+
+    __tablename__ = "visits"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    area_id: Mapped[int] = mapped_column(ForeignKey("areas.id"))
+    staff_id: Mapped[UUID] = mapped_column(ForeignKey("staff.id"))
+    shift_assignment_id: Mapped[UUID] = mapped_column(
+        ForeignKey("shift_assignments.id")
+    )
+    started_at: Mapped[datetime] = _now()
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

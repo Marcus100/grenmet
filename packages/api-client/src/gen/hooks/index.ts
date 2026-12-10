@@ -3404,6 +3404,11 @@ export {
   useIncidentsUpdateParty,
 } from "./useIncidentsUpdateParty.js";
 export {
+  janitorialCompleteVisitMutationKey,
+  janitorialCompleteVisitMutationOptions,
+  useJanitorialCompleteVisit,
+} from "./useJanitorialCompleteVisit.js";
+export {
   janitorialCreateAreaMutationKey,
   janitorialCreateAreaMutationOptions,
   useJanitorialCreateArea,
@@ -3459,6 +3464,11 @@ export {
   useJanitorialGetAccess,
 } from "./useJanitorialGetAccess.js";
 export {
+  janitorialGetAreaQrQueryKey,
+  janitorialGetAreaQrQueryOptions,
+  useJanitorialGetAreaQr,
+} from "./useJanitorialGetAreaQr.js";
+export {
   janitorialGetCatalogueQueryKey,
   janitorialGetCatalogueQueryOptions,
   useJanitorialGetCatalogue,
@@ -3474,6 +3484,16 @@ export {
   useJanitorialListGrants,
 } from "./useJanitorialListGrants.js";
 export {
+  janitorialListMyShiftsQueryKey,
+  janitorialListMyShiftsQueryOptions,
+  useJanitorialListMyShifts,
+} from "./useJanitorialListMyShifts.js";
+export {
+  janitorialListMyVisitsQueryKey,
+  janitorialListMyVisitsQueryOptions,
+  useJanitorialListMyVisits,
+} from "./useJanitorialListMyVisits.js";
+export {
   janitorialListStaffQueryKey,
   janitorialListStaffQueryOptions,
   useJanitorialListStaff,
@@ -3488,6 +3508,11 @@ export {
   janitorialSpecQueryOptions,
   useJanitorialSpec,
 } from "./useJanitorialSpec.js";
+export {
+  janitorialStartVisitMutationKey,
+  janitorialStartVisitMutationOptions,
+  useJanitorialStartVisit,
+} from "./useJanitorialStartVisit.js";
 export {
   janitorialUpdateAreaMutationKey,
   janitorialUpdateAreaMutationOptions,
