@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { securityReviewsFor } from "../agents/review-lines.mjs";
+import { prRiskTier } from "../guardrails/risk-tier.mjs";
 
 export const BASE = "staging";
 export const HEAD = "dev";
@@ -127,10 +128,34 @@ export function hasSecurityReview(body, headSha) {
   return securityReviewsFor(body, headSha).length > 0;
 }
 
+const RISK_RANK = { "risk:low": 0, "risk:standard": 1, "risk:high": 2 };
+
+/**
+ * The tier a promotion trusts: the higher of the stored risk label(s) and the
+ * tier recomputed from the PR's files (computedTier, "low"|"standard"|"high").
+ * A missing or unknown label, several labels, or no recomputed tier are all
+ * ambiguous and count as high, so removing a label can only raise the tier
+ * the promotion checks, never lower it (#3408).
+ */
+export function effectiveRisk(labels, computedTier) {
+  const stored = labels.filter((name) => name.startsWith("risk:"));
+  const computed = `risk:${computedTier}`;
+  if (
+    stored.length === 0 ||
+    !stored.every((name) => Object.hasOwn(RISK_RANK, name)) ||
+    !Object.hasOwn(RISK_RANK, computed)
+  ) {
+    return "risk:high";
+  }
+  return [...stored, computed].reduce((a, b) =>
+    RISK_RANK[b] > RISK_RANK[a] ? b : a
+  );
+}
+
 export function describePull(pr) {
   const labels = labelNames(pr);
   const area = labels.find((name) => name.startsWith("area:")) ?? "other";
-  const risk = labels.find((name) => name.startsWith("risk:")) ?? "unlabelled";
+  const risk = effectiveRisk(labels, pr.computedTier);
   return {
     number: pr.number,
     title: pr.title,
@@ -138,6 +163,30 @@ export function describePull(pr) {
     risk,
     securitySection: hasSecurityReview(pr.body, pr.headRefOid),
   };
+}
+
+/**
+ * Recomputes a merged PR's tier from its files with the same classifier as the
+ * labeler and pr-open.mjs. Any failure to read the files is "high".
+ */
+export function recomputeTier(number, changedFiles) {
+  try {
+    const repo = process.env.GH_REPO || "{owner}/{repo}";
+    const pages = JSON.parse(
+      gh([
+        "api",
+        "--paginate",
+        "--slurp",
+        `repos/${repo}/pulls/${number}/files?per_page=100`,
+      ])
+    );
+    const expected = Number.isInteger(changedFiles)
+      ? changedFiles
+      : Number.MAX_SAFE_INTEGER;
+    return prRiskTier(pages, expected).tier;
+  } catch {
+    return "high";
+  }
 }
 
 export function buildBody({ date, sha, pulls, migrations, unlistedCommits }) {
@@ -287,17 +336,18 @@ function plan({ waitForCi = false } = {}) {
   const total = Number(git(["rev-list", "--count", range]));
   const pulls = pullNumbers(
     lines(git(["log", "--merges", "--format=%s", range]))
-  ).map((number) =>
-    JSON.parse(
+  ).map((number) => {
+    const pr = JSON.parse(
       gh([
         "pr",
         "view",
         String(number),
         "--json",
-        "number,title,labels,body,headRefOid",
+        "number,title,labels,body,headRefOid,changedFiles",
       ])
-    )
-  );
+    );
+    return { ...pr, computedTier: recomputeTier(number, pr.changedFiles) };
+  });
   const migrations = migrationsFromDiff(
     lines(
       git([
