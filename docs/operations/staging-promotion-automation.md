@@ -109,9 +109,11 @@ holder can dispatch any `workflow_dispatch` workflow in this repository, with
 any inputs, on any branch, and can cancel or re-run runs. A dispatched
 workflow that targets an environment with no required reviewers runs with that
 environment's secrets without a human click (check Settings, Environments for
-which ones have reviewers; without reviewers today: `build`, `staging`,
-`production-backup` and `production-monitoring`, the last two limited to the
-`main` branch policy). The restore-drill dispatch input risk is tracked in
+which ones have reviewers; every environment except `production` has no
+required reviewers, with these branch policies: `build` (dev), `staging`
+(staging), and `cloudflare-preview`, `production-backup`,
+`production-monitoring`, `staging-backup`, `staging-monitoring` and
+`staging-promotion` (main)). The restore-drill dispatch input risk is tracked in
 #3426. The Worker only ever sends `{"ref":"main"}` to
 `promote-staging.yml`, but anyone with Workers edit rights on the Cloudflare
 account can redeploy the Worker or read the secret's use, so treat that
