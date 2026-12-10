@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import itertools
 import uuid
+from datetime import timedelta
 from typing import cast
 
 import pytest
@@ -31,10 +32,8 @@ from src.auth.policy import (
     is_organisation_bound,
 )
 from src.exceptions import AppException
-from datetime import timedelta
-
-from src.utils.timezones import local_today
 from src.staff.models import EmploymentStatus, Organisation
+from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
     make_department,
@@ -245,6 +244,56 @@ async def test_acting_on_a_person_matches(db_async: AsyncSession) -> None:
     assert seen == {True, False}, "the matrix must contain both answers"
 
 
+#: (holder, target, allow_self) -> answer for KEY, written out so that a change
+#: in the legacy copy and in ``can`` together cannot move it unnoticed.
+ACT_ON_USER_PINNED = {
+    ("superuser", "target_in_a", False): True,
+    ("superuser", "target_in_b", False): True,
+    ("superuser", "nobody", False): True,
+    ("all", "target_in_a", False): True,
+    ("all", "target_in_b", False): True,
+    ("all", "nobody", False): False,
+    ("department_a", "target_in_a", False): True,
+    ("department_a", "target_in_b", False): False,
+    ("department_b", "target_in_a", False): False,
+    ("department_b", "target_in_b", False): True,
+    ("self", "target_in_a", False): False,
+    ("self", "target_in_b", False): False,
+    ("self", "self", False): True,
+    ("self", "self", True): True,
+    ("wrong_key", "target_in_a", False): False,
+    ("other_organisation", "target_in_a", False): False,
+    ("nobody", "target_in_a", False): False,
+}
+
+
+async def test_acting_on_a_person_has_pinned_answers(db_async: AsyncSession) -> None:
+    people = await _people(db_async)
+    for (holder, target, allow_self), expected in ACT_ON_USER_PINNED.items():
+        target_user = people[holder if target == "self" else target]
+        assert (
+            await can_act_on_user(
+                session=db_async,
+                current_user=people[holder],
+                target_user_id=target_user.id,
+                permission_key=KEY,
+                allow_self=allow_self,
+            )
+            is expected
+        ), (holder, target, allow_self)
+        assert (
+            await can(
+                db_async,
+                people[holder],
+                KEY,
+                scope=AccessScope(
+                    target_user_id=target_user.id, allow_self=allow_self
+                ),
+            )
+            is expected
+        ), (holder, target, allow_self)
+
+
 async def test_an_organisation_scoped_question_matches(db_async: AsyncSession) -> None:
     people = await _people(db_async)
     holders = [p for name, p in people.items() if not name.startswith("target")]
@@ -318,6 +367,13 @@ async def test_a_question_that_lost_its_organisation_is_refused(
             KEY,
         )
     assert refused.value.status_code == 403
+    # A department id with no organisation is the same lost question: 403, not a
+    # ValueError (a 500). ``can`` itself still refuses it loudly (#3318).
+    with pytest.raises(AppException) as no_organisation:
+        await organisation_scope.require_organisation_permission(
+            db_async, holder, cast("str", None), KEY, "can_dept_a"
+        )
+    assert no_organisation.value.status_code == 403
 
 
 async def test_holders_whose_employment_ended_match(db_async: AsyncSession) -> None:
