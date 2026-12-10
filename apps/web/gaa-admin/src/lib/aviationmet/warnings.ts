@@ -393,3 +393,25 @@ export function actionErrorMessage(error: unknown): string {
       return "Something went wrong. Try again.";
   }
 }
+
+export const ISSUE_KEY = "aviationmet.warnings.issue";
+export const CANCEL_KEY = "aviationmet.warnings.cancel";
+
+export interface DeskAccess {
+  canCancel: boolean;
+  canIssue: boolean;
+}
+
+/**
+ * What the desk shows. It only hides buttons; the API checks the key on every
+ * call. Unknown access (not loaded, or failed) shows nothing: no superuser
+ * bypass, the product has none.
+ */
+export function deskAccess(keys: readonly string[] | undefined): DeskAccess {
+  const held = new Set((keys ?? []).map((key) => key.toLowerCase()));
+  const canIssue = held.has(ISSUE_KEY);
+  // TODO(#3424): until the separate cancel key lands (#3434), the issue key
+  // also covers cancelling; then only CANCEL_KEY should.
+  const canCancel = held.has(CANCEL_KEY) || canIssue;
+  return { canCancel, canIssue };
+}

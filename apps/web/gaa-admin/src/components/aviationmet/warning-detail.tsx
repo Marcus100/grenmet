@@ -9,6 +9,15 @@ import {
   useAviationmetIssueWarning,
   type WarningDetail,
 } from "@barrelsgd/api-client";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+} from "@barrelsgd/ui/components/ui/alert-dialog";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
@@ -16,6 +25,7 @@ import { useState } from "react";
 import {
   actionErrorMessage,
   checkRule,
+  type DeskAccess,
   errorStatus,
   formatDesk,
   issueRule,
@@ -95,12 +105,14 @@ export function TransmissionLog({ items }: { items: TransmissionPublic[] }) {
 }
 
 export function WarningPanel({
+  access,
   me,
   now,
   onChanged,
   organisationId,
   warningId,
 }: {
+  access: DeskAccess;
   me: string | null;
   now: Date;
   onChanged: () => void;
@@ -128,6 +140,7 @@ export function WarningPanel({
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   if (query.isPending) {
     return <p role="status">Loading warning…</p>;
@@ -147,7 +160,9 @@ export function WarningPanel({
   const issueState = issueRule(warning, me, now);
   const busy = check.isPending || issue.isPending || cancel.isPending;
   const canCancel =
-    warning.status === "issued" && new Date(warning.valid_to) > now;
+    access.canCancel &&
+    warning.status === "issued" &&
+    new Date(warning.valid_to) > now;
 
   function done() {
     setMessage(null);
@@ -209,18 +224,20 @@ export function WarningPanel({
             >
               Check
             </Button>
-            <Button
-              disabled={!issueState.allowed || busy}
-              onClick={() => issue.mutate({ headers, path }, options)}
-              type="button"
-            >
-              Issue
-            </Button>
+            {access.canIssue ? (
+              <Button
+                disabled={!issueState.allowed || busy}
+                onClick={() => issue.mutate({ headers, path }, options)}
+                type="button"
+              >
+                Issue
+              </Button>
+            ) : null}
           </div>
           {checkState.reason ? (
             <p className="text-muted-foreground text-xs">{checkState.reason}</p>
           ) : null}
-          {issueState.reason ? (
+          {access.canIssue && issueState.reason ? (
             <p className="text-muted-foreground text-xs">{issueState.reason}</p>
           ) : null}
         </div>
@@ -233,15 +250,7 @@ export function WarningPanel({
             event.preventDefault();
             const problem = validateCancelReason(reason);
             setReasonError(problem);
-            if (problem) return;
-            cancel.mutate(
-              {
-                body: { reason: reason.trim() === "" ? null : reason.trim() },
-                headers,
-                path,
-              },
-              options
-            );
+            if (!problem) setConfirming(true);
           }}
         >
           <Label htmlFor="cancel-reason">Cancel reason</Label>
@@ -260,6 +269,35 @@ export function WarningPanel({
           <Button disabled={busy} type="submit" variant="destructive">
             Cancel warning
           </Button>
+          <AlertDialog onOpenChange={setConfirming} open={confirming}>
+            <AlertDialogContent>
+              <AlertDialogTitle>Cancel this warning?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {warning.aerodrome} {warning.phenomenon.replaceAll("_", " ")} is
+                withdrawn and a cancellation message is queued for transmission.
+                This cannot be undone.
+              </AlertDialogDescription>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Keep warning</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() =>
+                    cancel.mutate(
+                      {
+                        body: {
+                          reason: reason.trim() === "" ? null : reason.trim(),
+                        },
+                        headers,
+                        path,
+                      },
+                      options
+                    )
+                  }
+                >
+                  Confirm cancel
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </form>
       ) : null}
 
