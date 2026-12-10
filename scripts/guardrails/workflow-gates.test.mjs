@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { MODULE_TIERS_PATH } from "./risk-tier.mjs";
 
-const GHCR_BASE_IMAGE = /image: ghcr\.io\/marcus100\/base\//u;
+const GHCR_BASE_IMAGE = /image: ghcr\.io\/(?:marcus100|barrels-grenada)\/base\//u;
 const DEPLOY_WORKFLOW_NAME = /deploy|promot|release|pipeline|smoke/iu;
 const MONTHLY_DRILL_SCHEDULE = /schedule:\n\s+- cron: "30 5 1 \* \*"/u;
 const RAW_ENVIRONMENT_INPUT = /\$\{\{ inputs\.environment \}\}/u;
