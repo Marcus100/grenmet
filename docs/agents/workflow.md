@@ -123,7 +123,7 @@ Every PR, in this order:
    web app the gate does not read the UI smoke comment: check it for that head
    (`land-flow.mjs` does) before merging. The script is the only rule: it reads the
    cross-family review as advisory and CodeRabbit as set in `review-gate.json`
-   (required), and no prose overrides it (#3269, #3282). Merge pinned to the reviewed head, alone in its command:
+   (`off`, retired), and no prose overrides it (#3269, #3282). Merge pinned to the reviewed head, alone in its command:
    `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`
    (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`;
    other REST forms: [tool-usage.md](tool-usage.md) → Cloud sessions).
@@ -207,12 +207,37 @@ Each layer checks something the others miss; every result lives on GitHub,
 pinned to the PR head.
 
 - **CI:** required checks, `CI Success` and `Build Web Apps` green.
-- **CodeRabbit:** must have reviewed the head (after about five reviews it
-  pauses: comment `@coderabbitai review`, wait a minute, rerun the gate). Every
-  Major or Critical finding is answered before the merge; Minor and Trivial are
-  advisory.
 - **`code-reviewer`:** intent, scope, tests. **`security-reviewer`:** abuse;
   required for `risk:high` and agent-rules PRs.
+- **CodeRabbit was retired on 10 Dec 2026 for cost** (owner decision; its
+  trial ends 23 Dec). `review-gate.json` sets `coderabbit` to `off`, so a PR
+  with no CodeRabbit review passes that line; every other gate check is
+  unchanged. On standard-risk PRs the fresh-context `code-reviewer` now also
+  covers what CodeRabbit used to catch, by path:
+  - **Migrations** (`apps/api/fastapi/**/alembic/versions/**`): production
+    safety. `lock_timeout` set, CHECK constraints added `NOT VALID` then
+    validated, indexes built `CONCURRENTLY`, backfills batched in short
+    transactions, exactly one Alembic head, and a downgrade honest about what
+    it cannot undo. Flag anything that rewrites or locks a large table.
+  - **Money paths** (`src/payments`, `src/billing`, `src/bookings`): money and
+    booking correctness before style. Idempotency keys, double credit or double
+    charge, a booking confirmed without payment, holds and expiry, refunds,
+    webhook signature checks before any write, credit only from a verified
+    source, the merchant configuration used for an intent, currency handling.
+  - **Authorisation** (`src/auth`, `src/organisations`): permission checks
+    (`require_permission` and organisation-bound keys), tenant isolation between
+    businesses, nothing that widens access; flag any route that skips a
+    permission or trusts client input for identity.
+  - **Privacy and API code** (`apps/api/fastapi/src/**`): no personal data or
+    secrets in logs, Sentry, exceptions or audit payloads (ADR-0037); no
+    synchronous network calls inside async functions; thin routers, logic in
+    `service.py`.
+  - **API tests** (`apps/api/fastapi/tests/**`): test gaps. Each test can
+    actually fail, asserting on the real client or response, not on a mock the
+    code never calls.
+  - **Web** (`apps/web/**`): no `any`, no `process.env` outside the app's env
+    module, no personal data sent to Sentry, types from `@barrelsgd/api-client`
+    rather than hand-written response types.
 - **Cross-family reviewer** (Codex for a Claude-authored PR, Claude for a
   Codex-authored one): advisory since 3 Dec 2026, never blocks (the Codex GitHub
   app is not connected, #1991). Run `node scripts/agents/codex-pr-review.mjs
@@ -226,8 +251,8 @@ pinned to the PR head.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
 
 Verify a reviewer's "blocking" claim against the code before acting. Records
-are the author's own attestations; the independent signals are CI, CodeRabbit
-and the owner.
+are the author's own attestations; the independent signals are CI and the
+owner.
 
 **Review record.** One PR comment per reviewer, from a repository member
 (OWNER, MEMBER or COLLABORATOR), each line on its own:
@@ -244,23 +269,6 @@ A clean verdict is one of: no blocking findings, no open findings, clean,
 approve(d), pass, LGTM, optionally with `(head <40-hex>)`; anything added or
 another head's sha blocks. The gate ignores HTML comments and takes each
 reviewer's latest record for the head. A new push needs new records.
-
-**Answering CodeRabbit.** The hook refuses writes to
-`pulls/<num>/comments/<id>/replies`, so answer in a PR comment, one line per
-finding, keyed by inline comment id, a body finding's `path:lines`, or the
-`architecture:<review id>:<n>` key the gate prints:
-
-```text
-CodeRabbit 4734888930: Fixed in <sha>
-CodeRabbit packages/ui/src/lib/sentry-privacy.ts:96-105: Not applicable: <reason>
-CodeRabbit architecture:6116421233:1: Won't fix: <reason>
-```
-
-`Fixed in <sha>` counts only for a PR commit dated at or after the finding that
-changed the finding's file (another file: `Fixed in <sha> (<path>)`). An
-escalated finding needs a new answer. A body the gate cannot parse fails as
-`unparsed CodeRabbit body`: answer the whole body with `CodeRabbit review <id>: ...`
-and file the format as friction.
 
 ## Session handoff
 

@@ -91,7 +91,7 @@ const AGENT_RULES_ROW =
 const COMMENTS_ROW =
   /^Comments: 1 inline on this head \(1 replies, 1 on earlier heads\)$/mu;
 const COMMENT_LINE =
-  /- coderabbitai\[bot\] apps\/web\/gms\/src\/app\/page\.tsx:12 _Potential issue_ \| _Major_$/mu;
+  /- review-bot\[bot\] apps\/web\/gms\/src\/app\/page\.tsx:12 _Potential issue_ \| _Major_$/mu;
 const REPO_RULE = /owner\/name/u;
 
 const PAGE = 100;
@@ -835,7 +835,7 @@ test("inline comments on the head are counted and their first lines shown", () =
       line: 12,
       original_commit_id: HEAD,
       path: ORDINARY,
-      user: { login: "coderabbitai[bot]" },
+      user: { login: "review-bot[bot]" },
     },
     {
       body: "Agreed, fixed.",
