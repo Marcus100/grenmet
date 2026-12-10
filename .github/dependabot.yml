@@ -99,6 +99,14 @@ updates:
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
+      - dependency-name: marcus100/base/python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: barrels-grenada/base/python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
 
   # Docker (Web apps — keeps the pinned node:24-alpine digest fresh)
   - package-ecosystem: docker
@@ -116,6 +124,12 @@ updates:
       - dependency-name: node
         update-types:
           - version-update:semver-major
+      - dependency-name: marcus100/base/node
+        update-types:
+          - version-update:semver-major
+      - dependency-name: barrels-grenada/base/node
+        update-types:
+          - version-update:semver-major
 
   # Docker (weather collectors image — same Python as the API)
   - package-ecosystem: docker
@@ -128,7 +142,15 @@ updates:
       prefix: ⬆
     ignore:
       # Standardized on the uv workspace interpreter; see the API image above.
+      - dependency-name: python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
       - dependency-name: marcus100/base/python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: barrels-grenada/base/python
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
@@ -145,6 +167,12 @@ updates:
     ignore:
       # Same Node hold as the web images (#1437).
       - dependency-name: node
+        update-types:
+          - version-update:semver-major
+      - dependency-name: marcus100/base/node
+        update-types:
+          - version-update:semver-major
+      - dependency-name: barrels-grenada/base/node
         update-types:
           - version-update:semver-major
 
@@ -166,7 +194,23 @@ updates:
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
+      - dependency-name: marcus100/base/python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: barrels-grenada/base/python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
       - dependency-name: nginx
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: marcus100/base/nginx
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: barrels-grenada/base/nginx
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
@@ -203,7 +247,19 @@ updates:
       - dependency-name: postgres
         update-types:
           - version-update:semver-major
+      - dependency-name: marcus100/base/postgres
+        update-types:
+          - version-update:semver-major
+      - dependency-name: barrels-grenada/base/postgres
+        update-types:
+          - version-update:semver-major
       - dependency-name: timescale/timescaledb-ha
+        update-types:
+          - version-update:semver-major
+      - dependency-name: marcus100/base/timescaledb-ha
+        update-types:
+          - version-update:semver-major
+      - dependency-name: barrels-grenada/base/timescaledb-ha
         update-types:
           - version-update:semver-major
 
