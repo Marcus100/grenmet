@@ -505,6 +505,7 @@ async def sell_tickets(
         entity_type="listing",
         entity_id=str(listing.id),
         organiser_id=listing.organiser_id,
+        record_noun="order",
         summary={
             "order_id": str(order.id),
             "tickets": len(issued),

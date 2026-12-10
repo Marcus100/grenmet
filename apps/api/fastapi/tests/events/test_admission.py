@@ -119,6 +119,11 @@ async def test_scanning_admits_once_and_names_who_let_them_in(
     assert len(rows) == 2
     assert {row.actor_id for row in rows} == {staff.id}
     assert all("Ana" not in str(row.summary) for row in rows)
+    # The history write (with its organiser lookup) ran inside the door path.
+    assert {row.record_type for row in rows} == {"events.ticket"}
+    assert {row.record_id for row in rows} == {
+        t["id"] for t in ana_tickets
+    }
 
     async with client_as(ana) as client:
         mine = (await client.get(f"{BASE}/me/tickets")).json()

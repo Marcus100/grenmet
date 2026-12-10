@@ -73,12 +73,14 @@ async def record(
     entity_id: str,
     organiser_id: uuid.UUID | None = None,
     summary: Mapping[str, object] | None = None,
+    record_noun: str | None = None,
 ) -> None:
     """Add a history row to the caller's transaction (no commit).
 
     The row records the capacity the request acts in (``member`` or Barrels
     ``staff``, ADR-0050) from ``db.info``, set by the route's dependency."""
     noun, _, verb = action.partition(".")
+    noun = record_noun or noun
     verb = verb or action
     if len(verb) > MAX_VERB:
         raise ValueError(f"Activity action {action!r} is too long for audit_entry")

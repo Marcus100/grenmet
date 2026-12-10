@@ -142,6 +142,11 @@ async def test_outlet_sale_issues_scannable_tickets_without_an_account(
     rows = await activity_rows(events_db, action=["till.opened", "ticket.sold_outlet"])
     assert {row.action for row in rows} == {"till.opened", "ticket.sold_outlet"}
     assert all(row.actor_id == staff.id for row in rows)
+    sale = next(row for row in rows if row.action == "ticket.sold_outlet")
+    assert (sale.record_type, sale.record_id) == (
+        "events.order",
+        sale.summary["order_id"],
+    )
     assert all("Marcia" not in str(row.summary) for row in rows)
     # The phone number itself, not "555": the summary holds random UUIDs that can
     # contain those digits by chance.
