@@ -76,4 +76,4 @@ A derived, non-redeemable Barrels-wide level and points now exist. `GET /rewards
 
 ## Amendment (#3416, 10 Dec 2026): Barrels game layer
 
-[ADR-0085](0085-barrels-game-layer.md) renames the derived total above to XP and decides that it never expires, which answers the open question. It adds a spendable Points balance in stages, a weekly streak with freezes, capped referrals and a 13-and-over rule. The bans above still hold; the one new allowance is a streak freeze bought with Points, never with money.
+[ADR-0085](0085-barrels-game-layer.md) renames the derived total above to XP and decides that it never expires, which answers the open question. It adds a spendable Points balance in stages, a weekly streak with freezes, capped referrals and kid-safe defaults for people under 13 (every feature stays open to all ages). The bans above still hold; the one new allowance is a streak freeze bought with Points, never with money.

@@ -10,9 +10,10 @@ of points, and decision 5, gamification). Everything in those two records that
 is not named here still holds. Uses
 [ADR-0075](0075-analytics-event-vocabulary-and-daily-counts.md) and
 [ADR-0077](0077-module-boundaries.md) and changes neither. The owner answered
-five follow-up questions the same day; the answers are written into the
-decision below and listed under "Owner answers". One point stays open: the
-price of a streak freeze, which is set in slice 8.
+follow-up questions the same day, and replaced the 13-and-over rule in
+decision 8 with "design for everyone at all ages"; the answers are written
+into the decision below and listed under "Owner answers". The open points at
+the end do not block slices 2 to 5.
 
 ## Context
 
@@ -68,6 +69,10 @@ not do.
   - Whether Points that can be spent across businesses need a licence or other
     permission in Grenada. Written legal advice settles it; until then that
     stage is not built. (low)
+  - What the law requires when a person under 13, or any minor, holds and
+    spends Points or appears on a leaderboard. This is a question for the
+    lawyer; the kid-safe defaults in section 5 are the starting position, not
+    the legal answer. (low)
   - How an accountant wants the amounts owed for Barrels Points and for each
     business's points reported. (low)
 
@@ -77,7 +82,7 @@ not do.
 | --- | --- | --- | --- |
 | A. Keep one derived number; nothing spendable beyond stamp cards | Nothing to build, no new exposure | No reason to come back, businesses cannot shape their own rewards, and "points" keeps two meanings | No |
 | B. One currency that is both status and spendable | Simple to explain | Spending lowers a person's level; expiry and refunds would take status away; a status score becomes something owed | No |
-| C. Two currencies, spending opened in stages, each party funds its own (this record) | Status is safe and permanent; value owed stays small, named and reported; each stage has its own gate | Two words to teach; more ledger kinds; an age check | Yes |
+| C. Two currencies, spending opened in stages, each party funds its own (this record) | Status is safe and permanent; value owed stays small, named and reported; each stage has its own gate | Two words to teach; more ledger kinds; an age question and kid-safe defaults | Yes |
 | D. Open spending at any business now, with a shared pool | Most attractive to people | Looks like stored value before any legal advice; settlement disputes between businesses | No |
 
 ## Decision
@@ -93,7 +98,7 @@ not do.
 | 5 | Streak protection | A freeze is earned: one for every 4 active weeks. A freeze can also be bought with Barrels Points, never with money; buying switches on when Barrels Points launch. At most 2 freezes are held, earned and bought together. A lapse never removes anything already earned |
 | 6 | Referrals | Rewarded when the friend takes a first real action, not when the friend signs up. Both people get XP and an achievement, and Points once Barrels Points exist. Phone-verified, at most 10 rewarded invites a month, and an existing account does not count |
 | 7 | Expiry | XP never expires. Points expire after 12 months with no activity, with a reminder 30 days before |
-| 8 | Age | 13 and over for spendable Points, referral rewards and leaderboards. XP, the passport, badges and stamp cards are for everyone. This needs an age check at sign-up |
+| 8 | Age | Designed for everyone, at all ages. Every feature is open to all ages: XP, the passport, badges, stamp cards, spendable Points, referral rewards and leaderboards. People under 13 get kid-safe defaults (section 5). Sign-up asks "are you under 13?", which only drives those defaults. (Replaces the 13-and-over rule first recorded in #3416) |
 
 ### 2. XP and Points
 
@@ -105,7 +110,7 @@ not do.
 | Goes down | Never by decay, expiry, lapse or spending. Only when the action that earned it is refunded or cancelled | By spending, expiry, forfeit, or reversal of the action that earned them |
 | Expires | Never | After 12 months with no activity, reminder 30 days before |
 | Who owes it | Nobody; it has no value | The funder of the programme: the business, or Barrels |
-| Age | Everyone | 13 and over |
+| Age | Everyone | Everyone; kid-safe defaults for people under 13 |
 
 **XP.** The derived Barrels-wide number added to ADR-0030 on 5 Dec 2026 is XP
 from now on. The name "points" on the summary and in the account app changes
@@ -167,7 +172,7 @@ What changes from ADR-0030 and ADR-0058:
 | Streaks counted days with a venue check-in | The headline streak counts weeks with any real action. Daily streaks stay for festivals and trails only |
 | A missed day ended a streak | A freeze covers a missed week. Freezes are earned, and can be bought with Points |
 | No referral reward | A capped referral reward, paid on the friend's first real action |
-| No age rule | 13 and over for Points, referral rewards and leaderboards |
+| No age rule | Every feature is open to all ages, with kid-safe defaults for people under 13 |
 | Expiry of the derived total was undecided | XP never expires; Points follow the 12-month rule |
 
 Gifting does not change: it stays limited to passport stamps and off in
@@ -208,31 +213,37 @@ it is allowed is written down:
    earned in any case.
 
 A freeze purchase is a real `redeem` entry, so it is audited, it counts as
-activity on the balance, and it is refused for anyone under 13 because Points
-are.
+activity on the balance.
 
-### 5. The 13 and over rule
+### 5. Everyone, at all ages
 
-- Spendable Points (earning, holding and spending them, in a business's
-  points programme or in Barrels Points), referral rewards and leaderboards
-  need a person who is 13 or over.
-- Everything else is for everyone: XP, levels, the passport, badges,
-  achievements, streaks and earned freezes.
-- **Stamp cards are open to all ages.** A person under 13 can collect stamps
-  on a business's stamp card and redeem a full card. The rule covers only
-  spendable Points, referral rewards and leaderboards.
-- Sign-up asks for what is needed to decide this and no more
+The game is designed for everyone. No feature has a minimum age: XP, levels,
+the passport, badges, achievements, streaks and freezes, stamp cards,
+spendable Points, referral rewards and leaderboards are all open to all ages.
+
+People under 13 get kid-safe defaults:
+
+| Area | Default for a person under 13 |
+| --- | --- |
+| Leaderboards | Always shown by an alias, never a name. The `show_name` choice is not offered and is ignored if sent |
+| Referrals | They cannot send invites. They can still be invited, and both rewards are then issued as usual |
+| Notifications | No marketing and no nudge notifications. Messages about their own activity, such as a redemption code or the expiry reminder, still arrive |
+| Points | A parent can see their Points activity, and can turn Points off for them |
+
+- **The question.** Sign-up asks "are you under 13?". The answer only drives
+  the defaults above; it never blocks sign-up or a feature. The account keeps
+  the answer and when it was given, not a date of birth
   ([ADR-0072](0072-barrels-id-and-app-store.md): a field is asked for when it
-  is needed). The account keeps the answer to "13 or over" and when it was
-  given, not a full date of birth, unless another feature already needs one.
-- **Unknown is treated as under 13.** An account with no answer gets XP and
-  badges and is asked the question the first time it reaches a 13-and-over
-  feature. That covers accounts created before the check exists.
-- The API enforces the rule, not the page: a points programme does not credit,
-  a redemption is refused, a referral reward is not issued and a leaderboard
-  opt-in is refused.
-- The leaderboards that already exist behind flags gain this gate before any
-  flag is turned on in production.
+  is needed).
+- **The API applies the defaults, not the page.** The leaderboard reader
+  returns the alias, the invite route refuses, and the nudge sender skips the
+  person, whatever a client sends.
+- **Points turned off** by a parent stops new Points from being credited and
+  spent for that person. It removes nothing: the balance already earned stays
+  and follows the ordinary expiry rule. XP, badges and stamp cards carry on.
+- **The legal question about minors stays with the lawyer.** These defaults
+  are the product position. They are not advice that minors may hold Points,
+  and the lawyer's review before stage 2 covers it.
 - ADR-0075 already sends no behavioural events for anything aimed at children
   under 13. Game events follow its vocabulary and that rule.
 
@@ -274,17 +285,17 @@ Rules for every stage:
   real action, never at sign-up. The invited person's phone must be verified
   (#2571) and the account must be new. At most 10 invites are rewarded per
   person per month; more can be sent, and they earn nothing. Both people get
-  XP and an achievement. Points are added once Barrels Points exist, and only
-  for people who are 13 or over.
+  XP and an achievement. Points are added once Barrels Points exist. A person
+  under 13 cannot send invites and can be invited (section 5).
 - **Nudges.** Game notifications are capped at one nudge a week per person
-  (slice 9), and a person can turn them off.
+  (slice 9), and a person can turn them off. A person under 13 gets none.
 
 ### 8. Where the code goes
 
 `rewards` keeps the ledger, programmes, earning rules, the rewards list,
 expiry and the summary. `rewards_gamification` keeps streaks, freezes,
 achievements, trails and check-ins. `rewards_social` keeps leaderboards,
-challenges and gifting. Referrals and the age answer are placed when their
+challenges and gifting. Referrals, the under-13 answer and the parent's view are placed when their
 slices are designed. Products still only emit `rewards.qualifying_action`
 through the outbox; `rewards` imports no product (ADR-0077). Every schema
 change is additive.
@@ -298,15 +309,18 @@ change is additive.
 | 3 | Weekly streak and earned freezes. The freeze bought with Points moves to slice 8 | None |
 | 4 | More earn sources: payments, invoices, a commerce sale | None |
 | 5 | Achievement rule types, tiers and personal quests | None |
-| 6 | Referrals | Phone verification (#2571) and the age check |
-| 7 | Per-business points: earning rules, rewards list, expiry job, liability report, and the organisation admin page (ADR-0058 slice 3) | The age check; an accountant |
-| 8 | Barrels Points: the platform programme and its catalogue, including the streak freeze purchase and its price | A lawyer and an accountant; the age check |
-| 9 | Game notifications: bell and email, at most one nudge a week | None |
+| 6 | Referrals | Phone verification (#2571) and the under-13 question |
+| 7 | Per-business points: earning rules, rewards list, expiry job, liability report, and the organisation admin page (ADR-0058 slice 3) | An accountant; the parent's view and off switch (open point 2) |
+| 8 | Barrels Points: the platform programme and its catalogue, including the streak freeze purchase and its price | A lawyer and an accountant; the parent's view and off switch |
+| 9 | Game notifications: bell and email, at most one nudge a week | The under-13 question |
 | 10 | Partner-funded spending across businesses | Written legal advice (stage 3) |
 
-The age check has no slice of its own in #3416. It must land before the first
-slice that credits Points or rewards a referral, so it is built with slice 6
-or 7, whichever comes first.
+The under-13 question has no slice of its own in #3416. It blocks nothing, so
+it does not hold up a slice, but each default must be in place before the
+feature it covers reaches production: the alias rule before the
+`rewards-leaderboards` flag is turned on, the invite rule with slice 6, the
+notification rule with slice 9, and the parent's view and off switch before a
+person under 13 can be credited Points (slices 7 and 8).
 
 ## Consequences
 
@@ -319,8 +333,12 @@ or 7, whichever comes first.
 - Barrels takes on something it owes: unspent Barrels Points. It needs the
   liability report, a budget for perks and an accountant's view before
   stage 2.
-- Sign-up gains an age question, and the account gains one more piece of
-  personal data with its own line in the retention table.
+- Sign-up gains one question, "are you under 13?", and the account gains one
+  more piece of personal data with its own line in the retention table. Nobody
+  is turned away by the answer.
+- Minors can hold something of value, so Barrels needs a way to link a parent
+  to a child's account, which does not exist, and the lawyer's answer on
+  minors before stage 2.
 - The ledger gains three entry kinds and the `points` programme kind, and a
   daily expiry job that also sends the reminder.
 - The bans become easier to test: no route accepts money for Points, stamps,
@@ -340,10 +358,24 @@ or 7, whichever comes first.
    Buying with Points switches on when Barrels Points launch (slice 8);
    slice 3 ships earned freezes only.
 3. **The week.** Monday to Sunday, Grenada time.
-4. **Stamp cards** are open to all ages. The 13-and-over rule covers only
-   spendable Points, referral rewards and leaderboards.
+4. **Design for everyone, at all ages.** This replaces the 13-and-over rule.
+   Every feature, including spendable Points, stamp cards, referral rewards
+   and leaderboards, is open to all ages. People under 13 get kid-safe
+   defaults: always an alias on leaderboards; no sending referral invites
+   (they can be invited); no marketing or nudge notifications; a parent can
+   see their Points activity or turn Points off. The sign-up question becomes
+   "are you under 13?" and only drives those defaults.
 
-## Open point
+## Open points
 
-- **The price of a streak freeze** in Barrels Points, and whether it is the
-  same for everyone. Decided in slice 8.
+1. **The price of a streak freeze** in Barrels Points, and whether it is the
+   same for everyone. Decided in slice 8.
+2. **How a parent is linked to a child's account,** so the parent can see
+   Points activity or turn Points off. Nothing links two accounts as parent
+   and child today. Needed before a person under 13 is credited Points.
+3. **Accounts that have not answered the question,** which is every account
+   created before it exists. Recommended: ask at the next sign-in, and until
+   then apply the alias rule and send no nudges, because those two cost the
+   person nothing.
+4. **The law on minors** holding and spending Points and appearing on
+   leaderboards. For the lawyer, before stage 2.
