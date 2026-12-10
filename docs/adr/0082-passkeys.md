@@ -290,8 +290,11 @@ auth owns the user and the session, and ADR-0077 keeps one owner per table).
 - Limits (`lockout.py`, per client address and per account, same fail-open
   caveat as the other mail-free limits, so the challenge store is the real
   guard): options 30 a minute per address; failed verifications 10 per
-  10 minutes per address and 10 per hour per account; makes 10 per hour per
-  account.
+  hour per account (failures count per account, after a valid challenge and
+  credential were found; a per-address failure limit was removed in #3138, so
+  the route's own rate limit is the per-address guard); makes 10 per hour per
+  account. The staff second step and step-up share the authenticator-code
+  budget (`factor_lockout`).
 - Audit rows (`audit_entry.action` is 20 characters or fewer):
   `passkey_added`, `passkey_removed`, `passkey_renamed`, `passkey_sign_in`,
   `passkey_failed`, `passkey_clone`. They carry the credential row id and

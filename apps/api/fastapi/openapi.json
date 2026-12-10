@@ -77685,6 +77685,846 @@
         ]
       }
     },
+    "/api/v1/auth/passkeys/second-step/options": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Start the passkey second step",
+        "description": "For privileged staff who are not superusers, on an account session opened by an emailed code, Google or a password that has not passed two-step. Returns the options for navigator.credentials.get (user verification required, only this person's passkeys) and a ceremony token bound to this person and session. 429 while the account is locked by repeated wrong answers (the budget of authenticator codes).",
+        "operationId": "authSecondStepOptions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptionsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No passkey second step for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This sign-in already passed two-step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Account temporarily locked after repeated wrong answers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authsecondstepoptions"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/second-step/verify": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Finish the passkey second step",
+        "description": "A passkey assertion with user verification gives this session its two-step stamp (method passkey). Another account's passkey, another session's ceremony, a replayed challenge, a wrong origin and missing user verification all give the same 400 and count on the factor lockout (429 when locked). An emailed code or password never gives the stamp.",
+        "operationId": "authSecondStepVerify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyCeremonyVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoStepPassed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The passkey could not be used (one answer for every reason)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No passkey second step for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This sign-in already passed two-step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Account temporarily locked after repeated wrong answers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authsecondstepverify"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/second-step/recovery": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Pass the second step with a recovery code",
+        "description": "For a passkey account whose passkey is lost: one unused recovery code gives this session its two-step stamp. The code is used up. A wrong code counts on the factor lockout (429 when locked).",
+        "operationId": "authSecondStepRecovery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondStepRecovery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoStepPassed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Recovery code was not accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No passkey second step for this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This sign-in already passed two-step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Account temporarily locked after repeated wrong answers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authsecondsteprecovery"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/step-up/requests": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Ask for a passkey step-up of this admin session",
+        "description": "Called by the admin app on a barrels-admin session that passed two-step, for privileged staff who are not superusers (superusers step up with the authenticator app). Returns a single-use request id valid for five minutes, bound to this session and person, and the auth page that runs the ceremony. The return address is stored here, never taken from a query. A new request replaces this session's open one.",
+        "operationId": "authCreateStepUpRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpRequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequestCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not available for this session or account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authcreatestepuprequest"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/step-up/describe": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Name the app and action of a step-up request",
+        "description": "For the auth page, which must show what is being approved. The signed-in account must be the request's person; another account gets 400 and the request is not used up by reading it.",
+        "operationId": "authDescribeStepUp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpRequestRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequestInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Expired, used or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authdescribestepup"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/step-up/options": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Start the passkey ceremony for a step-up request",
+        "description": "The signed-in auth-site account must be the request's person, else 400 and the request is used up. A signed-out browser is 401. Returns the options for navigator.credentials.get and a ceremony token bound to this request.",
+        "operationId": "authStepUpOptions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpRequestRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyOptionsPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Expired, used or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Account temporarily locked after repeated wrong answers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authstepupoptions"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/step-up/verify": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Finish the passkey ceremony for a step-up request",
+        "description": "Checks the assertion (user verification required) against a passkey of the request's person and marks the request verified. Any failure, including another account's passkey or session, uses the request up. Returns the stored return address.",
+        "operationId": "authStepUpVerify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpCeremonyVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpCompleted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The passkey could not be used (one answer for every reason)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Account temporarily locked after repeated wrong answers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authstepupverify"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/passkeys/step-up/redeem": {
+      "post": {
+        "tags": [
+          "passkeys"
+        ],
+        "summary": "Redeem a verified step-up request",
+        "description": "Called by the admin app on the session that made the request. Works once, within five minutes, only for the same session and person, and only while the passkey that verified it is still active. Stamps the session's step-up for AUTH_STEP_UP_MAX_AGE_MINUTES. Every refusal uses the request up.",
+        "operationId": "authRedeemStepUp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpRequestRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Expired, used, not verified or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a two-step admin session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Passkeys are not switched on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authredeemstepup"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/passkeys": {
       "get": {
         "tags": [
@@ -135658,6 +136498,29 @@
         "type": "object",
         "title": "ParkingPermitSubmit"
       },
+      "PasskeyCeremonyVerify": {
+        "properties": {
+          "ceremony_token": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 32,
+            "title": "Ceremony Token"
+          },
+          "credential": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Credential",
+            "description": "The credential the browser returned from credentials.get()."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ceremony_token",
+          "credential"
+        ],
+        "title": "PasskeyCeremonyVerify",
+        "description": "The browser's answer to a second-step ceremony."
+      },
       "PasskeyOptionsPublic": {
         "properties": {
           "options": {
@@ -148162,6 +149025,21 @@
         ],
         "title": "ScopeKind"
       },
+      "SecondStepRecovery": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "SecondStepRecovery"
+      },
       "SectionCreate": {
         "properties": {
           "buildingId": {
@@ -152959,6 +153837,49 @@
         ],
         "title": "StatutoryTablesPublic"
       },
+      "StepUpCeremonyVerify": {
+        "properties": {
+          "ceremony_token": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 32,
+            "title": "Ceremony Token"
+          },
+          "credential": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Credential",
+            "description": "The credential the browser returned from credentials.get()."
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 32,
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ceremony_token",
+          "credential",
+          "request_id"
+        ],
+        "title": "StepUpCeremonyVerify"
+      },
+      "StepUpCompleted": {
+        "properties": {
+          "return_url": {
+            "type": "string",
+            "title": "Return Url",
+            "description": "Where the auth page sends the person back, stored when the request was made."
+          }
+        },
+        "type": "object",
+        "required": [
+          "return_url"
+        ],
+        "title": "StepUpCompleted"
+      },
       "StepUpPublic": {
         "properties": {
           "step_up_verified_at": {
@@ -152994,6 +153915,89 @@
         ],
         "title": "StepUpRequest",
         "description": "An authenticator (TOTP) code. Recovery codes are not accepted (ADR-0070)."
+      },
+      "StepUpRequestCreate": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/StepUpRequestCreatePropertiesActionEnum"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "StepUpRequestCreate"
+      },
+      "StepUpRequestCreated": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "description": "Single use, five minutes, bound to the admin session that made it."
+          },
+          "auth_url": {
+            "type": "string",
+            "title": "Auth Url",
+            "description": "The page on the auth site that runs the passkey ceremony. The request id is not part of it: the admin app passes it on."
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "title": "Expires In Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "auth_url",
+          "expires_in_seconds"
+        ],
+        "title": "StepUpRequestCreated"
+      },
+      "StepUpRequestInfo": {
+        "properties": {
+          "app_label": {
+            "type": "string",
+            "title": "App Label"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "title": "Expires In Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app_label",
+          "action",
+          "expires_in_seconds"
+        ],
+        "title": "StepUpRequestInfo",
+        "description": "What the auth page shows before the person approves."
+      },
+      "StepUpRequestRef": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 32,
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id"
+        ],
+        "title": "StepUpRequestRef"
       },
       "StockLevelListPublic": {
         "properties": {
@@ -161277,6 +162281,27 @@
         ],
         "title": "TwoFactorStatusPublic"
       },
+      "TwoStepPassed": {
+        "properties": {
+          "mfa_verified_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Mfa Verified At"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method",
+            "description": "passkey, or totp for a recovery code (the stamp of the authenticator app path)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mfa_verified_at",
+          "method"
+        ],
+        "title": "TwoStepPassed",
+        "description": "The session now counts as two-step verified."
+      },
       "UnitSpec": {
         "properties": {
           "id": {
@@ -165548,6 +166573,17 @@
           "sea_level_offset_hpa",
           "qnh_offset_hpa"
         ]
+      },
+      "StepUpRequestCreatePropertiesActionEnum": {
+        "type": "string",
+        "enum": [
+          "change_access",
+          "change_users",
+          "change_secrets",
+          "move_money",
+          "other_admin"
+        ],
+        "description": "A registered action key. The approval page shows fixed wording for it; the caller never supplies the text. Unknown keys are refused."
       },
       "StoredFilePropertiesStatusEnum": {
         "type": "string",
