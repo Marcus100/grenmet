@@ -66,7 +66,8 @@ export async function verifyStepUpAction(
 // the server reads, and sends the person to the auth page with the id in the
 // #fragment (never sent to a server). The return redeems it once.
 
-const PASSKEY_REQUEST_COOKIE = "admin_passkey_step_up";
+// `__Host-`: Secure, path /, no Domain, so no sibling host can set or shadow it.
+const PASSKEY_REQUEST_COOKIE = "__Host-admin_passkey_step_up";
 const PASSKEY_REQUEST_SECONDS = 5 * 60;
 const FORBIDDEN = 403;
 const NOT_FOUND = 404;

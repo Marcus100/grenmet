@@ -13,7 +13,6 @@ import {
   stepUpVerifyAction,
 } from "./actions";
 import {
-  actionWording,
   FAILED_TEXT,
   MISSING_TEXT,
   readRequestId,
@@ -125,8 +124,9 @@ export function StepUpForm() {
   return (
     <div className="space-y-4">
       <p className={noticeBoxClass}>
-        <strong>{stage.appLabel}</strong> wants to {actionWording(stage.action)}
-        . Approve it only if you started this just now.
+        <strong>{stage.appLabel}</strong> asks you to approve:{" "}
+        {stage.action ?? "a high-impact admin action"}. Approve it only if you
+        started this just now.
       </p>
       <button
         className={primaryButtonClass}

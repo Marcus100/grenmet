@@ -120,7 +120,7 @@ describe("passkey step-up", () => {
       action: "other_admin",
     });
     expect(jar.set).toHaveBeenCalledWith(
-      "admin_passkey_step_up",
+      "__Host-admin_passkey_step_up",
       REQUEST_ID,
       expect.objectContaining({ httpOnly: true })
     );
@@ -158,7 +158,7 @@ describe("passkey step-up", () => {
     expect(api.redeemPasskeyStepUp).toHaveBeenCalledWith("tok", {
       request_id: REQUEST_ID,
     });
-    expect(jar.delete).toHaveBeenCalledWith("admin_passkey_step_up");
+    expect(jar.delete).toHaveBeenCalledWith("__Host-admin_passkey_step_up");
   });
 
   it("redeems nothing without the cookie", async () => {

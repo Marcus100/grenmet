@@ -20,7 +20,7 @@ vi.mock("@simplewebauthn/browser", () => ({
 }));
 
 const REQUEST_ID = "q".repeat(40);
-const WANTS = /wants to change who has access/u;
+const WANTS = /asks you to approve: Change who has access to Barrels apps/u;
 const NEEDS_LINK = /needs the approval link/u;
 const assign = vi.fn();
 
@@ -34,7 +34,7 @@ beforeEach(() => {
   calls.describeStepUpAction.mockResolvedValue({
     ok: true,
     appLabel: "Barrels admin",
-    action: "change_access",
+    action: "Change who has access to Barrels apps or roles",
   });
 });
 
