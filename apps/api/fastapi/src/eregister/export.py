@@ -79,14 +79,24 @@ def batch_session() -> AbstractAsyncContextManager[AsyncSession]:
     return _batch_session()
 
 
+def _squash(key: object) -> str:
+    """A key without case or ``_``/``-`` separators, so observerInitials,
+    OBSERVER_INITIALS and observer_initials compare equal."""
+    return str(key).lower().replace("_", "").replace("-", "")
+
+
+_PERSONAL_SQUASHED = frozenset(_squash(k) for k in PERSONAL_ENTRIES)
+
+
 def _without_personal(value: Any) -> Any:
     """A copy with every personal entry removed at any depth: a body can nest the
-    coded entries under ``workbook`` (derive, encode, public)."""
+    coded entries under ``workbook`` (derive, encode, public). Keys match ignoring
+    case and ``_``/``-`` separators."""
     if isinstance(value, dict):
         return {
             k: _without_personal(v)
             for k, v in value.items()
-            if k not in PERSONAL_ENTRIES
+            if _squash(k) not in _PERSONAL_SQUASHED
         }
     if isinstance(value, list):
         return [_without_personal(v) for v in value]

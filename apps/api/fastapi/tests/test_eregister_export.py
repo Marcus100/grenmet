@@ -336,6 +336,10 @@ async def test_personal_entries_nested_under_workbook_are_dropped(
                 "notes": "NESTEDNOTE",
                 "metar_text": "NESTEDMETAR",
                 "inner": [{"s5_national": "NESTEDLIST", "ok": "1"}],
+                "observerInitials": "NESTEDCAMEL",
+                "OBSERVER_INITIALS": "NESTEDUPPER",
+                "s3-remarks": "NESTEDDASH",
+                "Metar_Text": "NESTEDMIXED",
             },
         },
     )
@@ -343,5 +347,6 @@ async def test_personal_entries_nested_under_workbook_are_dropped(
     for fmt in ("json", "csv"):
         text = (await client.get(URL, params=params(format=fmt), headers=headers)).text
         assert "NESTED" not in text
-        assert "observer_initials" not in text
+        assert "observer_initials" not in text.lower()
+        assert "observerinitials" not in text.lower()
         assert "1012.0" in text
