@@ -115,6 +115,41 @@ describe("JanitorSession refresh", () => {
     expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("new");
   });
 
+  it("does not retry a call for a cleaner who signed in after it started", async () => {
+    const session = sessionWith(null);
+    session.adopt(parseLogin(loginBody({ sessionToken: "first" })));
+    const spy = routeFetch({
+      [LOGOUT]: () => json(204, null),
+    });
+    const refused = Object.assign(new Error("refused"), {
+      name: "ResponseError",
+      status: 401,
+      response: new Response(null, { status: 401 }),
+    });
+    let runs = 0;
+    const reasons: EndReason[] = [];
+    session.onEnded((reason) => reasons.push(reason));
+
+    await expect(
+      session.call(async () => {
+        runs += 1;
+        // While the first request is pending, one cleaner leaves and another arrives.
+        await session.signOut();
+        session.adopt(
+          parseLogin(
+            loginBody({ sessionToken: "second", accessToken: "access-second" })
+          )
+        );
+        throw refused;
+      })
+    ).rejects.toThrow();
+
+    expect(runs).toBe(1);
+    expect(countCalls(spy, REFRESH)).toBe(0);
+    expect(session.hasSession()).toBe(true);
+    expect(reasons).toEqual([]);
+  });
+
   it("returns to sign-in when the server refuses the session", async () => {
     const storage = fakeStorage();
     const session = sessionWith(storage);
