@@ -94,8 +94,7 @@ The owner can still call an extra release at any time (first used on
 29 November 2026 for `v1.15.0`). It follows the same gates in one sitting:
 
 1. **Land what is ready.** The Scrum Master merges every pull request into
-   `dev` that has green CI and a clean review, including CodeRabbit's comments
-   read (owner, 29 November 2026). Work still being built waits.
+   `dev` that has green CI and a clean review (owner, 29 November 2026). Work still being built waits.
 2. **Cut.** Run `promote-staging.yml` by hand, or, while it is off, open the
    `dev → staging` pull request **ready for review, not as a draft** (GitHub
    hides the merge button on a draft).
@@ -180,10 +179,8 @@ An item is done only when all of these are true:
    configuration change says what was checked instead.
 3. GitHub CI is green on the pull request's head.
 4. A fresh-context review has no open blocking finding (`security-reviewer` as
-   well for `risk:high`). CodeRabbit's comments on the pull request have been
-   read, and each real finding is fixed or filed as an issue. CodeRabbit is
-   advisory and never blocks a merge, but on 29 November 2026 it found 17 real
-   defects our own reviewers missed (#2124).
+   well for `risk:high`). CodeRabbit was retired on 10 December 2026 for cost; the
+   fresh-context review covers what it used to catch.
 5. Any API change has a regenerated `openapi.json`, generated client and route
    list.
 6. It is merged into `dev`.
