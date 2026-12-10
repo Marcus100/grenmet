@@ -96,7 +96,10 @@ prompt for each value, so no secret enters shell history.
    `write:packages`: untick `repo` before generating. Set an expiry (90 days at
    most) and put a reminder in the calendar. `base-mirror` admits `dev` and
    `staging` as well as `main`, so this token is only as safe as workflow
-   changes on those branches: keep the expiry short.
+   changes on those branches: keep the expiry short. Give the bot account no
+   repository or team role: a classic `write:packages` token reaches every
+   package the account can write, so the account must be able to write only
+   the `base/*` packages (granted in step 7).
 
    Then add the secrets (same values as today; `gh` cannot
    read the repository copy, so use your password store):
@@ -108,7 +111,8 @@ prompt for each value, so no secret enters shell history.
      gh secret set "$s" --env staging-e2e
    done
    # Install the bot token only after step 7 (package access) grants the bot
-   # Write; until then new digests fail to mirror. Skip this line for now:
+   # Write. Until then the workflow still pushes with its GITHUB_TOKEN
+   # fallback, so mirroring keeps working. Skip this line for now:
    # gh secret set GHCR_MIRROR_TOKEN --env base-mirror
    gh variable set GHCR_MIRROR_USER --env base-mirror --body "<bot account name>"
    gh secret set SMOKESHOW_AUTH_KEY --env smokeshow      # only if you use it
@@ -147,7 +151,7 @@ prompt for each value, so no secret enters shell history.
    | `live-contract.yml` | `gh workflow run live-contract.yml --ref main`; the `sweep` job signs in as member and staff (it now fails, not skips, if either is missing) | the `STAGING_CONTRACT_*` secrets |
    | `staging-smoke.yml` | no dispatch exists; wait for the next fresh Staging Pipeline run on `staging` (the 09:00 or 17:00 cut). `smoke` and `journeys` must pass with zero skipped tests; they now fail when a secret is empty | `STAGING_BASIC_AUTH`, `STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`, `STAGING_E2E_TOTP_SECRET` |
    | `image-scan-daily.yml` | `gh workflow run image-scan-daily.yml --ref main`; `publish` only runs when a fix is needed, so if it is skipped keep the repository copy until the first real fix PR succeeds | `IMAGE_FIX_APP_PRIVATE_KEY` |
-   | `mirror-base-images.yml` | `gh workflow run mirror-base-images.yml --ref main`; the `mirror` job shows `base-mirror` (until step 7 installs the token, new digests fail to mirror; that is expected). Proof of closure is step 7, not this run | nothing (the token is new) |
+   | `mirror-base-images.yml` | `gh workflow run mirror-base-images.yml --ref main`; the `mirror` job shows `base-mirror` and passes (until step 7 it pushes with the `GITHUB_TOKEN` fallback, so a red run here is not expected). Proof of closure is step 7, not this run | nothing (the token is new) |
    | `smokeshow.yml` | the next CI run on `main`; skip if you do not use the key | nothing |
 
    Also delete the unused `ANTHROPIC_API_KEY` now: `gh secret delete
@@ -177,16 +181,23 @@ prompt for each value, so no secret enters shell history.
    2. Now install the token: `gh secret set GHCR_MIRROR_TOKEN --env
       base-mirror`. The login name comes from `vars.GHCR_MIRROR_USER`, whichever
       password is used, so a login line naming the bot proves nothing.
-   3. Positive test: dispatch `mirror-base-images.yml --ref main` with
-      `extra_ref` set to one digest that is not yet mirrored; the copy must
-      succeed (it pushes with `GHCR_MIRROR_TOKEN`). A run where every image is
-      already present never pushes and proves nothing.
-   4. Negative test: dispatch a tag created before this PR merged (the old
-      workflow, which pushes with `GITHUB_TOKEN`) with `extra_ref` adding one
-      other not-yet-mirrored digest. The copy must be **denied** (403 on push).
-      If it succeeds, the package still grants this repository Write: fix the
-      package settings and repeat.
-   5. A follow-up change then removes `packages: write` and the `GITHUB_TOKEN`
+   3. Prepare two throwaway branches. `extra_ref` names a branch that the
+      `plan` job checks out (not a digest): each branch pins a new, not yet
+      mirrored digest of an image that is **already** mirrored under `base/*`
+      (a new image name would create a new package and succeed, which is the
+      accepted residual below). Use a different digest on each branch.
+   4. Positive test: dispatch `mirror-base-images.yml --ref main` with
+      `extra_ref` set to the first branch. The `Copy images by digest` step
+      must push that digest (with `GHCR_MIRROR_TOKEN`). A run where every
+      image is already present never pushes and proves nothing.
+   5. Negative test: dispatch a tag created before this PR merged (the old
+      workflow, which pushes with `GITHUB_TOKEN`) with `extra_ref` set to the
+      second branch. It passes only when the `Copy images by digest` step logs
+      `denied` or 403 for that target. A run that fails earlier (for example in
+      `plan`) proves nothing: fix the input and repeat. If the copy succeeds,
+      the package still grants this repository Write: fix the package
+      settings and repeat. Delete both throwaway branches afterwards.
+   6. A follow-up change then removes `packages: write` and the `GITHUB_TOKEN`
       fallback from `mirror-base-images.yml` (the TODO in that file).
 
    Accepted residual risk, pending the owner's package settings: an old ref can

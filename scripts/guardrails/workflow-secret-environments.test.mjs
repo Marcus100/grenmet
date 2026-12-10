@@ -179,6 +179,8 @@ test("the release gate fails closed on empty staging secrets", () => {
 test("smokeshow only reaches its secret from a push run", () => {
   const source = readFileSync(new URL("smokeshow.yml", WORKFLOWS), "utf8");
   // A fork pull request whose branch is named main matches `branches: [main]`.
-  assert.match(source, /github\.event\.workflow_run\.event == 'push'/u);
-  assert.match(source, /workflow_run\.conclusion == 'success'/u);
+  // Match the job's `if:` line only, so a comment cannot satisfy the test.
+  const condition = source.match(/^\s*if:\s*(.+)$/mu)?.[1] ?? "";
+  assert.match(condition, /github\.event\.workflow_run\.event == 'push'/u);
+  assert.match(condition, /workflow_run\.conclusion == 'success'/u);
 });
