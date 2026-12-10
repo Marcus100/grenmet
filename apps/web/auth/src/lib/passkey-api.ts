@@ -34,11 +34,13 @@ export function passkeySignInOptions(): Promise<PasskeyOptionsPublic> {
 
 export function passkeySignInVerify(
   ceremonyToken: string,
-  credential: PasskeyAssertion
+  credential: PasskeyAssertion,
+  totpCode?: string
 ): Promise<SessionLoginResponse> {
   const body: PasskeySignInVerify = {
     ceremony_token: ceremonyToken,
     credential: { ...credential },
+    ...(totpCode ? { totp_code: totpCode } : {}),
   };
   return authApiFetch(
     getAuthConfig(),

@@ -5,7 +5,11 @@ import {
   beginPasskeySignIn,
   finishPasskeySignIn,
 } from "@/app/passkeys/actions";
-import { secondaryButtonClass } from "@/components/form-styles";
+import {
+  inputClass,
+  labelClass,
+  secondaryButtonClass,
+} from "@/components/form-styles";
 import { captureClientException } from "@/lib/client-error-monitor";
 import {
   isCancelledCeremony,
@@ -35,6 +39,9 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Set when the API says the account also needs an authenticator code.
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -50,7 +57,10 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
         });
         if (!active) return;
         const result = await finishPasskeySignIn(credential, returnTo);
-        if (active && !result.ok) setNotice(result.error);
+        if (active && !result.ok) {
+          setNotice(result.error);
+          if (result.needsCode) setNeedsCode(true);
+        }
       } catch (error) {
         if (active && !isCancelledCeremony(error)) {
           captureClientException(error);
@@ -90,8 +100,11 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
       const credential = await webauthn.startAuthentication({
         optionsJSON: requestOptions(started.options),
       });
-      const result = await finishPasskeySignIn(credential, returnTo);
-      if (!result.ok) setNotice(result.error);
+      const result = await finishPasskeySignIn(credential, returnTo, code);
+      if (!result.ok) {
+        setNotice(result.error);
+        if (result.needsCode) setNeedsCode(true);
+      }
     } catch (error) {
       if (!isCancelledCeremony(error)) {
         captureClientException(error);
@@ -106,6 +119,22 @@ export function PasskeySignIn({ returnTo }: PasskeySignInProps) {
 
   return (
     <div className="space-y-2">
+      {needsCode ? (
+        <div className="space-y-2">
+          <label className={labelClass} htmlFor="passkey-totp-code">
+            Authenticator or recovery code
+          </label>
+          <input
+            autoComplete="one-time-code"
+            className={inputClass}
+            id="passkey-totp-code"
+            maxLength={64}
+            onChange={(event) => setCode(event.target.value)}
+            spellCheck={false}
+            value={code}
+          />
+        </div>
+      ) : null}
       <button
         className={secondaryButtonClass}
         disabled={busy}

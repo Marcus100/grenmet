@@ -55,6 +55,7 @@ vi.mock("next/navigation", () => ({
 import type { PasskeyAssertion, PasskeyAttestation } from "@/lib/passkey-types";
 import {
   PASSKEY_ADD_FAILED,
+  PASSKEY_CODE_NEEDED,
   PASSKEY_SIGN_IN_AGAIN,
   PASSKEY_SIGN_IN_FAILED,
   PASSKEY_UNAVAILABLE,
@@ -144,7 +145,11 @@ describe("finishPasskeySignIn", () => {
     const result = await outcome(
       finishPasskeySignIn(CREDENTIAL, "/continue?app=events")
     );
-    expect(api.passkeySignInVerify).toHaveBeenCalledWith("token-1", CREDENTIAL);
+    expect(api.passkeySignInVerify).toHaveBeenCalledWith(
+      "token-1",
+      CREDENTIAL,
+      undefined
+    );
     expect(session.writeSessionCookie).toHaveBeenCalledWith(
       "account-session",
       "2030-01-01T00:00:00Z"
@@ -163,6 +168,33 @@ describe("finishPasskeySignIn", () => {
     expect(session.writeSessionCookie).not.toHaveBeenCalled();
     expect(reportError).not.toHaveBeenCalled();
     expect(jar.has("__Host-passkey_sign_in")).toBe(false);
+  });
+
+  it("sends the authenticator code, and asks for it when the account needs one", async () => {
+    jar.set("__Host-passkey_sign_in", "token-1");
+    api.passkeySignInVerify.mockRejectedValue(
+      new AuthApiError(400, "Code required", [], "totp_code_required")
+    );
+    expect(await finishPasskeySignIn(CREDENTIAL, null)).toEqual({
+      ok: false,
+      error: PASSKEY_CODE_NEEDED,
+      needsCode: true,
+    });
+    expect(reportError).not.toHaveBeenCalled();
+    // The ceremony is spent: the cookie is gone, so the retry needs a new one.
+    expect(jar.has("__Host-passkey_sign_in")).toBe(false);
+
+    jar.set("__Host-passkey_sign_in", "token-2");
+    api.passkeySignInVerify.mockResolvedValue({
+      session_token: "account-session",
+      session_expires_at: "2030-01-01T00:00:00Z",
+    });
+    await outcome(finishPasskeySignIn(CREDENTIAL, "/", " 123456 "));
+    expect(api.passkeySignInVerify).toHaveBeenLastCalledWith(
+      "token-2",
+      CREDENTIAL,
+      "123456"
+    );
   });
 
   it("reports a server fault and still falls back to the email code", async () => {

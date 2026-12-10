@@ -1,4 +1,3 @@
-# ruff: noqa: ARG001  (pytest fixtures requested for their side effects)
 """Retries and double clicks on the org refund route and the Stripe webhook.
 
 API level, real database, Stripe over the ``httpx.MockTransport`` stub. Concurrent

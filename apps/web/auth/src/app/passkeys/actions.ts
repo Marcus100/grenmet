@@ -23,6 +23,7 @@ import type {
 } from "@/lib/passkey-types";
 import {
   PASSKEY_ADD_FAILED,
+  PASSKEY_CODE_NEEDED,
   PASSKEY_SIGN_IN_AGAIN,
   PASSKEY_SIGN_IN_FAILED,
   PASSKEY_TOO_MANY_TRIES,
@@ -42,6 +43,9 @@ import {
  * (navigator.credentials); these actions keep the ceremony token in an
  * httpOnly cookie, so scripts never hold it, and they clear it after use.
  */
+
+/** `code` of the API's 400 when a passkey sign-in also needs an authenticator code. */
+const TOTP_CODE_REQUIRED = "totp_code_required";
 
 /** A passkey failure that is the person's own (a refusal), not a fault of ours. */
 function isRefusal(error: unknown): boolean {
@@ -94,16 +98,28 @@ export async function beginPasskeySignIn(): Promise<PasskeyStartResult> {
 
 export async function finishPasskeySignIn(
   credential: PasskeyAssertion,
-  returnTo: string | null
+  returnTo: string | null,
+  totpCode?: string
 ): Promise<PasskeySignInResult> {
   const ceremonyToken = await takeCeremonyToken(PASSKEY_SIGN_IN_COOKIE);
   if (!ceremonyToken || typeof credential !== "object" || !credential) {
     return { ok: false, error: PASSKEY_SIGN_IN_FAILED };
   }
   try {
-    const session = await passkeySignInVerify(ceremonyToken, credential);
+    const session = await passkeySignInVerify(
+      ceremonyToken,
+      credential,
+      typeof totpCode === "string" && totpCode.trim()
+        ? totpCode.trim()
+        : undefined
+    );
     await writeSessionCookie(session.session_token, session.session_expires_at);
   } catch (error) {
+    // The passkey was good but the account also needs a code (the API spent the
+    // ceremony): ask for it, and the next try starts a fresh ceremony.
+    if (isAuthApiError(error) && error.code === TOTP_CODE_REQUIRED) {
+      return { ok: false, error: PASSKEY_CODE_NEEDED, needsCode: true };
+    }
     if (!isRefusal(error)) reportError(error, "auth-passkey");
     return { ok: false, error: PASSKEY_SIGN_IN_FAILED };
   }

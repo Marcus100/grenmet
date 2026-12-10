@@ -1328,8 +1328,6 @@ async def test_feed_parsing_runs_off_the_event_loop_thread(
         return original(body, zone_name, now)
 
     monkeypatch.setattr(external_calendar, "_read_busy", read)
-    outcome = await external_calendar.read_target(
-        URL, "America/Grenada", utc_now()
-    )
+    outcome = await external_calendar.read_target(URL, "America/Grenada", utc_now())
     assert outcome.error is None and outcome.reading is not None
     assert threads and threads[0] != threading.get_ident()

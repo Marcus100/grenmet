@@ -18,7 +18,10 @@ vi.mock("@simplewebauthn/browser", () => webauthn);
 const captureClientException = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/client-error-monitor", () => ({ captureClientException }));
 
-import { PASSKEY_SIGN_IN_FAILED } from "@/lib/passkey-types";
+import {
+  PASSKEY_CODE_NEEDED,
+  PASSKEY_SIGN_IN_FAILED,
+} from "@/lib/passkey-types";
 import { PasskeySignIn } from "./passkey-sign-in";
 
 const OPTIONS = { challenge: "abc", rpId: "barrels.gd" };
@@ -28,6 +31,7 @@ const CREDENTIAL = {
   response: {},
   type: "public-key",
 };
+const CODE_LABEL = /authenticator or recovery code/iu;
 const BUTTON = { name: "Sign in with a passkey" };
 
 /** Conditional UI stays pending until someone picks a passkey, as in a browser. */
@@ -91,12 +95,43 @@ describe("PasskeySignIn", () => {
     await waitFor(() =>
       expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(
         CREDENTIAL,
-        "/continue?app=events"
+        "/continue?app=events",
+        ""
       )
     );
     expect(webauthn.startAuthentication).toHaveBeenCalledWith({
       optionsJSON: OPTIONS,
     });
+  });
+
+  it("asks for the authenticator code, then sends it with a fresh ceremony", async () => {
+    supportedBrowser({ autofill: false });
+    actions.finishPasskeySignIn.mockResolvedValueOnce({
+      ok: false,
+      error: PASSKEY_CODE_NEEDED,
+      needsCode: true,
+    });
+    actions.finishPasskeySignIn.mockResolvedValue({
+      ok: false,
+      error: PASSKEY_SIGN_IN_FAILED,
+    });
+    render(<PasskeySignIn returnTo={null} />);
+    expect(screen.queryByLabelText(CODE_LABEL)).toBeNull();
+
+    fireEvent.click(await screen.findByRole("button", BUTTON));
+    const field = await screen.findByLabelText(CODE_LABEL);
+    fireEvent.change(field, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", BUTTON));
+
+    await waitFor(() =>
+      expect(actions.finishPasskeySignIn).toHaveBeenLastCalledWith(
+        CREDENTIAL,
+        null,
+        "123456"
+      )
+    );
+    // Each try is a fresh ceremony: the first one was spent by the refusal.
+    expect(actions.beginPasskeySignIn).toHaveBeenCalledTimes(3);
   });
 
   it("starts the email-box autofill once, when the browser supports it", async () => {
