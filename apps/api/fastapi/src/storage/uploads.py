@@ -97,6 +97,11 @@ class Purpose:
     #: since lost the key (or never had it) could still fetch a file whose id they
     #: once saw. ``None`` keeps the organisation-member rule (Events and Bookings).
     read_key: str | None = None
+    #: Sign-in apps (``auth.apps`` keys) whose app-scoped tokens may also upload this
+    #: purpose, for a product whose phone app signs in under its own key: the cleaner
+    #: signs in to ``janitor`` and uploads for the ``janitorial`` product. Empty means
+    #: only a token for ``app`` itself (or a general account token).
+    sign_in_apps: frozenset[str] = frozenset()
 
 
 PURPOSES: dict[str, Purpose] = {
@@ -157,6 +162,7 @@ PURPOSES: dict[str, Purpose] = {
         strip_metadata=True,
         max_pixels=OPS_PHOTO_MAX_PIXELS,
         read_key="janitorial.photos.read",
+        sign_in_apps=frozenset({"janitor"}),
     ),
 }
 
@@ -223,14 +229,23 @@ def validate_request(body: UploadRequest) -> Purpose:
     return purpose
 
 
+def _require_token_app(context: UploadContext, purpose: Purpose) -> None:
+    """An app-scoped token uploads only for its own app, or for a purpose that names
+    its sign-in app (``Purpose.sign_in_apps``)."""
+    token_app = context.token_app
+    if token_app is None or token_app == purpose.app:
+        return
+    if token_app not in purpose.sign_in_apps:
+        raise UploadAppError()
+
+
 async def create_upload(
     session: AsyncSession, context: UploadContext, body: UploadRequest
 ) -> tuple[OrgUpload, str]:
     """Record a pending upload and return it with its presigned PUT URL."""
     _require_configured()
-    validate_request(body)
-    if context.token_app is not None and context.token_app != body.app:
-        raise UploadAppError()
+    purpose = validate_request(body)
+    _require_token_app(context, purpose)
     if not auth_apps.is_registered(body.app):
         # A platform product has no sign-in of its own; the organisation must hold it.
         await org_service.require_app_enabled(
@@ -329,8 +344,12 @@ async def complete_upload(
     router has committed (``None`` when there is nothing to discard)."""
     _require_configured()
     row = await _own_upload(session, context.org.organisation_id, upload_id, lock=True)
-    if context.token_app is not None and context.token_app != row.app:
-        raise UploadAppError()
+    purpose = PURPOSES.get(row.purpose)
+    if purpose is None:
+        if context.token_app is not None and context.token_app != row.app:
+            raise UploadAppError()
+    else:
+        _require_token_app(context, purpose)
     if row.status == UploadStatus.COMPLETE.value:
         return row, None
     if row.expires_at < utc_now():

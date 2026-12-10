@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.audit.models import AuditEntry
 from src.auth.utils import create_access_token
-from src.organisations.models import MembershipRole
+from src.organisations.models import MembershipRole, OrganisationApp
 from src.storage import dependencies as storage_deps
 from src.storage import service as storage
 from src.storage import uploads
@@ -382,6 +382,41 @@ async def test_events_scoped_token_uploads_for_events_only(
         headers={"Authorization": f"Bearer {other}", "X-Barrels-Organisation": org.id},
     )
     assert refused.status_code == 401
+
+
+async def test_janitor_app_token_uploads_janitorial_photo_proof(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+):
+    """#2892: the cleaner signs in to the Janitor app (sign-in app ``janitor``) and
+    uploads photo proof for the janitorial product; a token for another app cannot."""
+    cleaner = await user_with_role(db_async, "janitor-member")
+    org = await make_org(
+        db_async, "Clean Co", members=((cleaner, MembershipRole.MEMBER),)
+    )
+    db_async.add(
+        OrganisationApp(organisation_id=org.id, app_key="janitorial", enabled=True)
+    )
+    await db_async.commit()
+    photo = _body(app="janitorial", purpose="janitorial-photo")
+
+    def headers(app: str) -> dict[str, str]:
+        token = create_access_token(cleaner.id, timedelta(minutes=5), app=app)
+        return {"Authorization": f"Bearer {token}", "X-Barrels-Organisation": org.id}
+
+    ok = await async_client.post(UPLOADS, json=photo, headers=headers("janitor"))
+    assert ok.status_code == 201, ok.text
+    complete = f"{UPLOADS}/{ok.json()['id']}/complete"
+    # Completing passes the app check too (409 only because nothing was uploaded).
+    waiting = await async_client.post(complete, headers=headers("janitor"))
+    assert waiting.status_code == 409, waiting.text
+    # Another app's token cannot complete the photo.
+    other_app = await async_client.post(complete, headers=headers("events"))
+    assert other_app.status_code in {401, 403}, other_app.text
+    refused = await async_client.post(UPLOADS, json=photo, headers=headers("events"))
+    assert refused.status_code in {401, 403}, refused.text
+    # The Janitor token is not a general pass: it cannot upload another app's files.
+    other = await async_client.post(UPLOADS, json=_body(), headers=headers("janitor"))
+    assert other.status_code in {401, 403}, other.text
 
 
 async def test_events_token_caller_is_the_audit_actor(db_async: AsyncSession):
