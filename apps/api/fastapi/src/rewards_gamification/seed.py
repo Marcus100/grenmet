@@ -8,9 +8,9 @@ an admin task; it is idempotent.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import gamification
-from .models_gamification import AchievementRule, Trail, TrailKind
-from .schemas_gamification import (
+from . import service as gamification
+from .models import AchievementRule, Trail, TrailKind
+from .schemas import (
     RewardsAchievementCreate,
     RewardsTrailCreate,
     RewardsTrailStopCreate,
