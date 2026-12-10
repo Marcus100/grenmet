@@ -37,6 +37,8 @@ permissions:
 jobs:
   smoke:
     name: Smoke test staging
+    # Branch-locked environment holds these secrets (#3436, docs/operations/secrets-to-environments.md).
+    environment: staging-e2e
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -83,6 +85,8 @@ jobs:
 
   journeys:
     name: Staging journeys
+    # Branch-locked environment holds these secrets (#3436, docs/operations/secrets-to-environments.md).
+    environment: staging-e2e
     # Browser journeys and WCAG 2.1 A/AA checks on the deployed stack (testing
     # plan, 11 Nov 2026). Read-only; signed-in journeys skip until the staging
     # test account secrets exist (#933). Reports only, like the smoke job.
