@@ -18,6 +18,7 @@ from src.auth.models import User
 from src.auth.schemas import AccountProfileUpdate, UserUpdate, UserUpdateMe
 from src.auth.service import update_account_profile, update_user_me
 from src.auth.utils import create_access_token
+from src.exceptions import AppException
 from tests.factories import make_user
 from tests.utils.utils import random_email
 
@@ -244,3 +245,43 @@ async def test_patch_me_route_audits_the_edit(async_client, db_async):
     (row,) = await _all_rows(db_async, user_id)
     assert row.actor_user_id == user_id
     assert row.changes[0]["new"] == "Routed"
+
+
+async def test_hr_profile_patch_audits_a_name_and_title_edit(async_client, db_async):
+    user = await make_user(db_async)
+    user_id = user.id
+    token = create_access_token(
+        user_id,
+        expires_delta=timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+    response = await async_client.patch(
+        "/api/v1/hr/profile/me",
+        json={"profile": {"first_name": "Hrnamed", "title": "DR"}},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    (row,) = await _all_rows(db_async, user_id)
+    assert row.record_type == "account_profile"
+    assert row.actor_user_id == user_id
+    assert {c["field"] for c in row.changes} == {"first_name", "title"}
+    assert all(c["sensitive"] for c in row.changes)
+
+
+async def test_an_edit_of_an_anonymised_account_is_refused(db_async):
+    user = await make_user(db_async)
+    await service.delete_user(session=db_async, user=user)
+    with pytest.raises(AppException) as raised:
+        await update_account_profile(
+            session=db_async,
+            user=user,
+            profile_in=AccountProfileUpdate(first_name="Late"),
+        )
+    assert raised.value.status_code == 409
+    with pytest.raises(AppException):
+        await update_user_me(
+            session=db_async,
+            current_user=user,
+            user_in=UserUpdateMe(first_name="Late"),
+        )
+    await db_async.refresh(user)
+    assert user.first_name != "Late"

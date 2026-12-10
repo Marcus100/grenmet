@@ -822,9 +822,13 @@ async def update_profile_for_current_user(
             if key in {"title", "first_name", "middle_name", "last_name"}
         }
         if auth_updates:
-            for key, value in auth_updates.items():
-                setattr(current_user, key, value)
-            session.add(current_user)
+            # Same lock, deletion refusal and audit row as the account's own edit
+            # (#2906); it joins this transaction and the commit below.
+            from src.auth.service import update_profile_names
+
+            await update_profile_names(
+                session=session, user=current_user, values=auth_updates
+            )
 
     await session.commit()
     await session.refresh(current_user)

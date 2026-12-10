@@ -227,6 +227,7 @@ async def update_user(
 ) -> Any:
     """Update user with optional password hashing."""
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
+    await _lock_for_edit(session, db_user)
     user_data = user_in.model_dump(exclude_unset=True)
     if user_data.get("username") not in (None, db_user.username):
         # A change goes through the audited route, which holds the old name (#2680).
@@ -309,6 +310,39 @@ async def update_user(
 PROFILE_AUDIT_FIELDS = ("first_name", "middle_name", "last_name", "title")
 
 
+async def _lock_for_edit(session: AsyncSession, user: User) -> None:
+    """Take the account row lock deletion takes, re-read the edited fields, and refuse
+    an account anonymised while this edit waited (#2906), so no edit commits clear
+    values after the redaction."""
+    await session.refresh(
+        user,
+        attribute_names=["username", "email", *PROFILE_AUDIT_FIELDS],
+        with_for_update=True,
+    )
+    if placeholders.is_placeholder_username(user.username):
+        raise AppException(usernames.DELETED_MESSAGE, 409)
+
+
+async def update_profile_names(
+    *, session: AsyncSession, user: User, values: dict[str, Any]
+) -> None:
+    """Set name and title fields for the HR profile save and audit them like
+    ``update_account_profile``. Does not commit: the caller's transaction does."""
+    await _lock_for_edit(session, user)
+    before = {key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS}
+    for key, value in values.items():
+        if key in PROFILE_AUDIT_FIELDS:
+            setattr(user, key, value)
+    await _audit_own_edit(
+        session,
+        user,
+        record_type="account_profile",
+        before=before,
+        after={key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS},
+    )
+    session.add(user)
+
+
 async def _audit_own_edit(
     session: AsyncSession,
     user: User,
@@ -388,6 +422,7 @@ async def update_user_me(
     *, session: AsyncSession, current_user: User, user_in: UserUpdateMe
 ) -> User:
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
+    await _lock_for_edit(session, current_user)
     changes_email = bool(user_in.email) and user_in.email != current_user.email
     if changes_email:
         # Proof comes first, so another address is not revealed without it (#1535).
@@ -475,6 +510,7 @@ async def update_account_profile(
     verified. The sign-in number (``phone_e164``, ``phone_verified_at``) is not
     read or written here.
     """
+    await _lock_for_edit(session, user)
     fields = profile_in.model_fields_set
     before = {key: getattr(user, key) for key in PROFILE_AUDIT_FIELDS}
     if "first_name" in fields and profile_in.first_name is not None:
