@@ -6,7 +6,6 @@ import {
   localStorageOutboxStore,
   type OutboxStore,
   PENDING_PUNCH_MAX_AGE_MS,
-  PUNCH_CLOCK_SKEW_MS,
   PUNCH_SEND_LEASE_MS,
   type QueuedPunch,
   REJECTED_PUNCH_MAX_AGE_MS,
@@ -50,6 +49,7 @@ describe("punch outbox", () => {
         key: "punch-key-1",
         token: "site-token-01",
         deviceTime: "2026-12-10T08:00:00.000Z",
+        storedAt: "2026-12-10T08:00:00.000Z",
         accuracyMeters: 12,
         ownerId: "user-a",
         status: "pending",
@@ -382,19 +382,55 @@ describe("punch outbox", () => {
     }
   });
 
-  it("drops a punch whose device time is ahead of now (clock set back)", () => {
-    const now = new Date("2026-12-10T08:00:00.000Z");
-    const make = (offsetMs: number): QueuedPunch => ({
-      key: `k-${offsetMs}`,
+  it("still sends a punch after the clock is stepped back", async () => {
+    let clock = new Date("2026-12-10T08:00:00.000Z");
+    const sent: string[] = [];
+    const store = memoryStore();
+    const outbox = createPunchOutbox({
+      ownerId: "user-a",
+      store,
+      now: () => clock,
+      newKey: () => "back-1",
+      isOnline: () => false,
+      send: (p) => {
+        sent.push(p.key);
+        return Promise.resolve({ outcome: "sent" });
+      },
+    });
+    await outbox.enqueue({ token: "t", accuracyMeters: null });
+    expect(store.saved[0]?.storedAt).toBe("2026-12-10T08:00:00.000Z");
+    clock = new Date("2026-12-10T05:00:00.000Z");
+    const online = createPunchOutbox({
+      ownerId: "user-a",
+      store,
+      now: () => clock,
+      isOnline: () => true,
+      send: (p) => {
+        sent.push(p.key);
+        return Promise.resolve({ outcome: "sent" });
+      },
+    });
+    expect(online.list()).toHaveLength(1);
+    await online.flush();
+    expect(sent).toEqual(["back-1"]);
+  });
+
+  it("expires by stored-at time, falling back to device time for old entries", () => {
+    const now = new Date("2026-12-10T20:00:00.000Z");
+    const base = {
       token: "t",
       ownerId: "user-a",
-      deviceTime: new Date(now.getTime() + offsetMs).toISOString(),
       accuracyMeters: null,
-      status: "pending",
-    });
+      status: "pending" as const,
+    };
     const store = memoryStore([
-      make(PUNCH_CLOCK_SKEW_MS + 1000),
-      make(PUNCH_CLOCK_SKEW_MS - 1000),
+      { ...base, key: "old", deviceTime: "2026-12-10T01:00:00.000Z" },
+      {
+        ...base,
+        key: "recent-store",
+        deviceTime: "2026-12-10T01:00:00.000Z",
+        storedAt: "2026-12-10T19:00:00.000Z",
+      },
     ]);
     const outbox = createPunchOutbox({
       ownerId: "user-a",
@@ -402,9 +438,77 @@ describe("punch outbox", () => {
       now: () => now,
       send: async () => ({ outcome: "sent" }),
     });
-    expect(outbox.list().map((p) => p.key)).toEqual([
-      `k-${PUNCH_CLOCK_SKEW_MS - 1000}`,
-    ]);
+    expect(outbox.list().map((p) => p.key)).toEqual(["recent-store"]);
+  });
+
+  it("sends after a dead tab's lease ends, with no new event", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-10T08:00:00.000Z"));
+      const store = memoryStore([
+        {
+          key: "stale-1",
+          token: "t",
+          ownerId: "user-a",
+          deviceTime: "2026-12-10T08:00:00.000Z",
+          accuracyMeters: null,
+          status: "pending",
+          sendingSince: "2026-12-10T08:00:00.000Z",
+        },
+      ]);
+      const send = vi.fn(
+        async (): Promise<SendResult> => ({ outcome: "sent" })
+      );
+      const outbox = createPunchOutbox({
+        ownerId: "user-a",
+        store,
+        isOnline: () => true,
+        send,
+      });
+      const stop = outbox.start(new EventTarget() as unknown as Window);
+      await vi.advanceTimersByTimeAsync(PUNCH_SEND_LEASE_MS - 1000);
+      expect(send).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(store.saved).toEqual([]);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stop cancels the pending lease wake-up", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-10T08:00:00.000Z"));
+      const store = memoryStore([
+        {
+          key: "stale-2",
+          token: "t",
+          ownerId: "user-a",
+          deviceTime: "2026-12-10T08:00:00.000Z",
+          accuracyMeters: null,
+          status: "pending",
+          sendingSince: "2026-12-10T08:00:00.000Z",
+        },
+      ]);
+      const send = vi.fn(
+        async (): Promise<SendResult> => ({ outcome: "sent" })
+      );
+      const outbox = createPunchOutbox({
+        ownerId: "user-a",
+        store,
+        isOnline: () => true,
+        send,
+      });
+      const stop = outbox.start(new EventTarget() as unknown as Window);
+      await vi.advanceTimersByTimeAsync(10);
+      stop();
+      await vi.advanceTimersByTimeAsync(PUNCH_SEND_LEASE_MS * 2);
+      expect(send).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("two tabs on one store send a punch once, and the lease expires", async () => {
