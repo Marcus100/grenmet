@@ -13,9 +13,12 @@ is not named here still holds. Uses
 follow-up questions the same day, and replaced the 13-and-over rule in
 decision 8 with "design for everyone at all ages"; the answers are written
 into the decision below and listed under "Owner answers". Some details here
-go beyond what #3416 and those answers say; each is marked "proposed, awaiting
-owner confirmation" and listed at the end. The open points do not block
-slices 2 to 5.
+go beyond what #3416 and those answers say. Those that allow something are
+marked "proposed, awaiting owner confirmation" and listed at the end. The
+rest only tighten: the earning and abuse rules for Barrels Points, the
+generated alias, the rules on changing the under-13 answer, the parent link
+and the analytics rule came from the security reviews of this record. The
+open points do not block slices 2 to 5.
 
 ## Context
 
@@ -161,10 +164,11 @@ for by Barrels, so they get tighter rules:
   earning rule gives a fixed amount for a kind of action. The size of a
   payment never changes it. Points per currency unit stays available only to
   a business's own programme.
-- **No Barrels Points from a person's own business.** A payment, booking,
-  ticket or sale at a business where the person is an owner, a member or
-  staff earns no Barrels Points. This closes paying one's own business to
-  collect Barrels-funded fee waivers.
+- **No Barrels Points from a person's own business.** Any action at a
+  business where the person is an owner, member or staff earns no Barrels
+  Points. That covers payments, bookings, tickets, sales, invoices and venue
+  check-ins. This closes paying one's own business, or scanning one's own
+  venue code, to collect Barrels-funded fee waivers.
 - **Pending until the refund window closes,** as ADR-0058 set for points, and
   reversed with the action. Points already spent become a `debt`.
 - **Limits.** The existing velocity flag applies, with a daily cap per person
@@ -258,7 +262,7 @@ People under 13 get kid-safe defaults:
 | Area | Default for a person under 13 |
 | --- | --- |
 | Leaderboards | Always shown by an alias that Barrels generates, never a name. They cannot type their own alias, and the `show_name` choice is not offered and is ignored if sent |
-| Referrals | They cannot send invites. They can still be invited; whether the person who invited them is then rewarded is proposed, awaiting owner confirmation |
+| Referrals | They cannot send invites. That they can still be invited, and that the person who invited them is then rewarded, is proposed, awaiting owner confirmation |
 | Notifications | No marketing and no nudge notifications. Messages about their own activity, such as a redemption code or the expiry reminder, still arrive |
 | Points | A parent can see their Points activity, and can turn Points off for them |
 | Analytics | The account sends no individual analytics events |
@@ -277,19 +281,24 @@ People under 13 get kid-safe defaults:
 - **Who can change the answer.** The answer is self-declared, and changing it
   lifts every default and the parent's off switch. So a person can change it
   only towards more protection: from "13 or over" to "under 13". Only Barrels
-  staff, or a linked parent, can change "under 13" to "13 or over". Every
-  change is audited.
+  staff can change "under 13" to "13 or over", under a permission key of its
+  own (section 8). A linked parent cannot: a link needs only the child's
+  confirmation, so a child could confirm a second account as "parent" and
+  lift every default. Every change is audited.
 - **Ageing out without a birth date.** An "under 13" answer ends by itself 13
   years after the date it was given, when the person is certainly 13 or over.
-  Before then it changes only through a parent or staff. This stores no date
+  Before then only staff can change it. This stores no date
   of birth, at the cost of defaults that can outlast a child's thirteenth
-  birthday until a parent or staff changes the answer. (Flagged for the
+  birthday until staff change the answer. (Flagged for the
   owner, open point 5.)
 - **The parent link.** A parent is linked only when the request is confirmed
   from the child's own signed-in account, and the link, every view through it
   and its removal are audited. A link shows where a child goes, so a link
   nobody confirmed from the child's side is never created. The child's
-  account shows who is linked. How the link is requested is open point 2.
+  account shows who is linked. A linked parent has the two powers the owner
+  gave: see the child's Points activity, and turn Points off. Any further
+  power, such as changing the under-13 answer, is proposed only, and waits
+  until open point 2 says how a parent is verified.
 - **The API applies the defaults, not the page.** The leaderboard reader
   returns the generated alias, the invite route refuses, and the nudge sender
   skips the person, whatever a client sends.
@@ -347,7 +356,7 @@ Rules for every stage:
   XP and an achievement. Points are added once Barrels Points exist. A phone
   number qualifies one account once, and the reward reverses if the first
   action is refunded or cancelled (section 2). A person under 13 cannot send
-  invites and can be invited (section 5).
+  invites; that they can be invited is proposed (section 5).
 - **Nudges.** Game notifications are capped at one nudge a week per person
   (slice 9), and a person can turn them off. A person under 13 gets none.
 
@@ -356,10 +365,28 @@ Rules for every stage:
 `rewards` keeps the ledger, programmes, earning rules, the rewards list,
 expiry and the summary. `rewards_gamification` keeps streaks, freezes,
 achievements, trails and check-ins. `rewards_social` keeps leaderboards,
-challenges and gifting. Referrals, the under-13 answer and the parent's view are placed when their
-slices are designed. Products still only emit `rewards.qualifying_action`
+challenges and gifting. Referrals, the under-13 answer and the parent's view
+are placed when their slices are designed. Products still only emit `rewards.qualifying_action`
 through the outbox; `rewards` imports no product (ADR-0077). Every schema
 change is additive.
+
+**Who may do what is set by small permission keys** (owner rule, 10 Dec 2026,
+#3424). Each role-gated action in this record gets a permission key of its
+own, declared by the module that owns the action and registered in
+`src/auth/permissions.py`, so who holds it can be changed without code. No
+action here is tied to a role name or to "staff" in code. The actions are:
+
+- changing an under-13 answer to "13 or over" (Barrels staff);
+- viewing or removing a parent link as Barrels staff;
+- confirming a redemption at a business;
+- managing a business's points programme, earning rules and rewards list;
+- reading a business's liability report;
+- managing the Barrels Points programme and its catalogue;
+- reviewing abuse flags and making adjustments (today both sit under
+  `rewards.manage`).
+
+The key names are chosen when each slice is built. Existing keys keep working
+until their slice splits them.
 
 ### 9. Slice order
 
@@ -394,7 +421,8 @@ person under 13 can be credited Points (slices 7 and 8).
 - Barrels takes on something it owes: unspent Barrels Points. It needs the
   liability report, a budget for perks and an accountant's view before
   stage 2.
-- Sign-up gains one question, "are you under 13?", and the account gains one
+- Sign-up gains one question, whether the person is under 13 (the wording
+  "are you under 13?" is proposed), and the account gains one
   more piece of personal data with its own line in the retention table. Nobody
   is turned away by the answer.
 - Minors can hold something of value, so Barrels needs a way to link a parent
@@ -423,8 +451,8 @@ person under 13 can be credited Points (slices 7 and 8).
 4. **Design for everyone, at all ages.** This replaces the 13-and-over rule.
    Every feature, including spendable Points, stamp cards, referral rewards
    and leaderboards, is open to all ages. People under 13 get kid-safe
-   defaults: always an alias on leaderboards; no sending referral invites
-   (they can be invited); no marketing or nudge notifications; a parent can
+   defaults: always an alias on leaderboards; no sending referral invites;
+   no marketing or nudge notifications; a parent can
    see their Points activity or turn Points off. A question at sign-up only
    drives those defaults.
 
@@ -440,6 +468,8 @@ this record's reading, not owner decisions, until the owner confirms them.
    nothing already earned.
 4. A freeze purchase counts as activity, so it restarts the 12-month expiry
    clock.
+5. Any power for a linked parent beyond seeing Points activity and turning
+   Points off. None is given by this record.
 
 ## Open points
 
