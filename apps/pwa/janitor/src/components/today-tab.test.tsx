@@ -41,6 +41,7 @@ const RE_NO_SHIFT = /No shift today/u;
 const RE_NOT_ON_SHIFT = /not on your shift now/u;
 const RE_NOT_RECOGNISED = /label was not recognised/u;
 const RE_TRY_AGAIN = /Try again/u;
+const RE_EMAIL = /email/u;
 
 const shift = {
   id: SHIFT_ID,
@@ -265,5 +266,49 @@ describe("Today tab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));
     expect(await screen.findByText(RE_NOT_ON_SHIFT)).toBeInTheDocument();
     expect(screen.getByLabelText("What is wrong")).toHaveValue("Smell");
+  });
+
+  it("says to check the report, not the label, when a report is refused as invalid", async () => {
+    routeFetch({
+      [SHIFTS]: () => json(200, [shift]),
+      [VISITS]: () => json(200, []),
+      [PROBLEMS]: () => json(422, { detail: "bad" }),
+    });
+    render(<TodayTab session={session()} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Report a problem" })
+    );
+    fireEvent.change(screen.getByLabelText("Area"), { target: { value: "8" } });
+    fireEvent.change(screen.getByLabelText("What kind of problem"), {
+      target: { value: "odour" },
+    });
+    fireEvent.change(screen.getByLabelText("What is wrong"), {
+      target: { value: "Smell" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    expect(
+      await screen.findByText(
+        "The report could not be sent. Check it and try again."
+      )
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(RE_NOT_RECOGNISED);
+    expect(document.body.textContent).not.toMatch(RE_EMAIL);
+  });
+
+  it("uses the open visit, whatever order the API lists two visits for one area", async () => {
+    const older = {
+      ...visit("2026-12-10T09:00:00Z"),
+      id: SHIFT_ID.replace("9999", "8888"),
+      startedAt: "2026-12-10T08:00:00Z",
+    };
+    routeFetch({
+      [SHIFTS]: () => json(200, [shift]),
+      [VISITS]: () => json(200, [older, visit(null)]),
+    });
+    render(<TodayTab session={session()} />);
+    expect(
+      await screen.findByRole("button", { name: "Mark Washroom 1 done" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Done")).toBeNull();
   });
 });

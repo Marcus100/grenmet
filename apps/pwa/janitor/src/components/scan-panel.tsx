@@ -1,7 +1,7 @@
 "use client";
 
 import { BarcodeCamera } from "@barrelsgd/pwa-kit/components/barcode-camera";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SECONDARY_BUTTON } from "@/components/buttons";
 import { labelToken } from "@/lib/label";
 import { type Problem, problemMessage } from "@/lib/problems";
@@ -28,6 +28,16 @@ export function ScanPanel(props: {
 }) {
   const [notLabel, setNotLabel] = useState(false);
   const last = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current !== null) {
+        clearTimeout(timer.current);
+      }
+    },
+    []
+  );
 
   function handleRead(value: string) {
     if (props.busy || last.current === value) {
@@ -37,12 +47,17 @@ export function ScanPanel(props: {
     const token = labelToken(value);
     if (token === null) {
       setNotLabel(true);
+      // The same bad code alerts again on the next read.
+      last.current = null;
       return;
     }
     setNotLabel(false);
     props.onToken(token);
     // The same label can be tried again after a short pause (a refused scan).
-    setTimeout(() => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+    }
+    timer.current = setTimeout(() => {
       last.current = null;
     }, 3000);
   }

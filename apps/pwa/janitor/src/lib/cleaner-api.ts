@@ -95,6 +95,19 @@ function scanProblem(error: unknown, area: string) {
   return problemOf(error, area);
 }
 
+/** What a refused report means: 403 is not on shift; a bad report is not a bad label. */
+function reportFailure(error: unknown) {
+  if (isHttpError(error)) {
+    if (error.status === 403) {
+      return { kind: "not-on-shift" } as const;
+    }
+    if ([400, 409, 422].includes(error.status)) {
+      return { kind: "report-invalid" } as const;
+    }
+  }
+  return problemOf(error, "janitor-problem");
+}
+
 /** Records a visit from a scanned label's token. */
 export async function startVisit(
   session: JanitorSession,
@@ -164,6 +177,6 @@ export async function reportProblem(
     }
     return { ok: true, value: parsed.data };
   } catch (error) {
-    return { ok: false, problem: scanProblem(error, "janitor-problem") };
+    return { ok: false, problem: reportFailure(error) };
   }
 }

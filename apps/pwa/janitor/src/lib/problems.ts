@@ -17,6 +17,7 @@ export type Problem =
   | { readonly kind: "label-unknown" }
   | { readonly kind: "not-on-shift" }
   | { readonly kind: "visit-open" }
+  | { readonly kind: "report-invalid" }
   | { readonly kind: "session-ended" }
   | { readonly kind: "no-signal" }
   | { readonly kind: "failed" };
@@ -153,6 +154,8 @@ export function problemMessage(problem: Problem): string {
       return "This area is not on your shift now. Ask your supervisor if that looks wrong.";
     case "visit-open":
       return "You already have a visit open here. Mark it done in your list.";
+    case "report-invalid":
+      return "The report could not be sent. Check it and try again.";
     case "session-ended":
       return "Your Janitor session has ended. Sign in again.";
     case "no-signal":

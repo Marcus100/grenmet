@@ -30,8 +30,19 @@ function visitFor(
   shift: CleanerShift,
   areaId: number
 ): CleanerVisit | undefined {
-  return visits.find(
+  // Do not rely on the API's order: an open visit first, then the newest.
+  const mine = visits.filter(
     (visit) => visit.shiftAssignmentId === shift.id && visit.areaId === areaId
+  );
+  const open = mine.filter((visit) => !visit.completedAt);
+  const pool = open.length > 0 ? open : mine;
+  return pool.reduce<CleanerVisit | undefined>(
+    (best, visit) =>
+      best === undefined ||
+      Date.parse(visit.startedAt) > Date.parse(best.startedAt)
+        ? visit
+        : best,
+    undefined
   );
 }
 
@@ -58,6 +69,9 @@ export function TodayTab(props: {
   const refresh = useCallback(async () => {
     const today = localDate(clock ? clock() : new Date());
     const outcome = await loadToday(session, today);
+    if (outcome.ok) {
+      setActionProblem(null);
+    }
     setLoad(
       outcome.ok
         ? { name: "ready", data: outcome.value }
@@ -76,6 +90,7 @@ export function TodayTab(props: {
     busy.current = true;
     setScanning(true);
     setScanProblem(null);
+    setActionProblem(null);
     const outcome = await startVisit(session, token);
     busy.current = false;
     setScanning(false);
@@ -98,6 +113,7 @@ export function TodayTab(props: {
     }
     busy.current = true;
     setDoneId(visit.id);
+    setNotice(null);
     setActionProblem(null);
     const outcome = await completeVisit(session, visit.id);
     busy.current = false;
