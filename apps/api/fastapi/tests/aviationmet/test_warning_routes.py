@@ -13,6 +13,7 @@ from src import outbox
 from src.auth.models import User
 from src.aviationmet import service
 from src.aviationmet.models import AviationWarning, Transmission
+from src.integration_events import event_id
 from src.organisations.models import (
     Membership,
     MembershipGrant,
@@ -119,12 +120,11 @@ async def _counts(db: AsyncSession, warning_id: str) -> tuple[int, int]:
         .select_from(Transmission)
         .where(Transmission.warning_id == warning_id)
     )
-    events = await db.scalar(
-        select(func.count())
-        .select_from(outbox.Outbox)
-        .where(outbox.Outbox.dedupe_key.like(f"{warning_id}:%"))
+    found = await db.scalars(
+        select(outbox.Outbox).where(outbox.Outbox.topic.like("event:spy:aviationmet.%"))
     )
-    return int(rows or 0), int(events or 0)
+    events = [r for r in found if r.payload["data"]["warning_id"] == warning_id]
+    return int(rows or 0), len(events)
 
 
 async def test_full_lifecycle_writes_log_and_event_once_each(
@@ -154,10 +154,15 @@ async def test_full_lifecycle_writes_log_and_event_once_each(
     assert [t["action"] for t in body["transmissions"]] == ["issue"]
     assert await _counts(db_async, str(draft["id"])) == (1, 1)
     event = await db_async.scalar(
-        select(outbox.Outbox).where(outbox.Outbox.dedupe_key == f"{draft['id']}:issue")
+        select(outbox.Outbox).where(
+            outbox.Outbox.dedupe_key
+            == str(
+                event_id("aviationmet.aerodrome_warning_issued", f"{draft['id']}:issue")
+            )
+        )
     )
     assert event is not None
-    assert event.topic == "met.aerodrome_warning.issued"
+    assert event.topic == "event:spy:aviationmet.aerodrome_warning_issued"
     assert event.organisation_id == world.org_id
 
     cancelled = await async_client.post(
@@ -304,11 +309,18 @@ async def test_wind_shear_warning_uses_its_own_topic_and_numbering(
         assert issued.status_code == 200, issued.text
         assert issued.json()["sequence"] == 1
     event = await db_async.scalar(
-        select(outbox.Outbox).where(outbox.Outbox.dedupe_key == f"{shear['id']}:issue")
+        select(outbox.Outbox).where(
+            outbox.Outbox.dedupe_key
+            == str(
+                event_id(
+                    "aviationmet.wind_shear_warning_issued", f"{shear['id']}:issue"
+                )
+            )
+        )
     )
     assert event is not None
-    assert event.topic == "met.wind_shear_warning.issued"
-    assert "WS WRNG 1" in str(event.payload["text"])
+    assert event.topic == "event:spy:aviationmet.wind_shear_warning_issued"
+    assert "WS WRNG 1" in str(event.payload["data"]["text"])
 
 
 async def test_list_active_and_expiry(

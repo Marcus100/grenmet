@@ -3,6 +3,7 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
+from src.aviationmet.event_names import EVENTS
 from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 _ENTITLEMENT = "aviationmet"
@@ -10,6 +11,7 @@ _ENTITLEMENT = "aviationmet"
 DOMAIN = Domain(
     name="aviationmet",
     mounts=(Mount("aviationmet.org", "src.aviationmet.router:router"),),
+    events=EVENTS,
     schemas=("aviationmet",),
     model_modules=("src.aviationmet.models",),
     registrations=("src.aviationmet.audit",),
