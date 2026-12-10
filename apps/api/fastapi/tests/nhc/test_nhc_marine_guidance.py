@@ -12,12 +12,12 @@ from sqlalchemy.pool import NullPool
 
 from src.auth.models import User
 from src.main import app
+from src.nhc.importer import import_manifest
+from src.nhc.schemas import GuidanceSource, ProductGuidance
 from src.wxproducts.dependencies import ProductAuthor, get_author
 from src.wxproducts.forecast_pdf import _environment
 from src.wxproducts.guidance import compose
 from src.wxwatch.dependencies import get_session
-from src.wxwatch.nhc_import import import_manifest
-from src.wxwatch.nhc_schemas import GuidanceSource, ProductGuidance
 from tests.wxwatch.test_migration import migrate
 
 FIXTURE = Path(__file__).with_name("fixtures") / "offnt3-2026-11-09-amz058.txt"

@@ -44,7 +44,7 @@ async def archive_session() -> AsyncIterator[AsyncSession]:
 
 
 def verified_grid(root: Path, key: str, expected_hash: str) -> Path:
-    from src.wxwatch import nhc_import
+    from src.nhc import importer as nhc_import
 
     path = nhc_import.local_path(root, key)
     digest = hashlib.sha256()
@@ -61,7 +61,7 @@ def import_run(root: Path, manifest: str) -> dict[str, Any]:
     from sqlalchemy.engine import make_url
 
     from src import db_timeouts
-    from src.wxwatch import nhc_import
+    from src.nhc import importer as nhc_import
 
     engine = create_engine(
         make_url(wxwatch_settings.DATABASE_URL or "").set(
@@ -88,13 +88,13 @@ def import_run(root: Path, manifest: str) -> dict[str, Any]:
 async def execute(payload: dict[str, Any], kind: str, root: Path) -> dict[str, Any]:
     from sqlalchemy import text
 
-    from src.wxwatch import nhc_import
+    from src.nhc import importer as nhc_import
 
     if kind == "point":
         # The existing collector has no py.typed marker.
         from gms_ingest import grids
 
-        from src.wxwatch.nhc_service import content
+        from src.nhc.service import content
 
         async with archive_session() as session:
             item = await content(session, payload["edition_id"])
@@ -317,7 +317,7 @@ class NhcWorkerSettings:
     functions = [drain_requests]
     cron_jobs = [
         cron(
-            "src.wxwatch.nhc_worker.drain_requests",
+            "src.nhc.worker.drain_requests",
             second=set(range(0, 60, 5)),
             unique=True,
         )
