@@ -36,6 +36,9 @@ from tests.storage.test_uploads import FakeStore
 from .test_cleaner_api import WORK, _roster
 from .test_portal_api import BASE, MANAGER, ROOT, Accounts, _user
 
+# Shift-bound visits need the frozen 10:00 clock (opt-in since #3303).
+pytestmark = pytest.mark.usefixtures("clock")
+
 # Staff managers who are not scope managers, and a viewer.
 STAFF_ONLY = ("janitorial.view", "janitorial.staff.manage")
 
