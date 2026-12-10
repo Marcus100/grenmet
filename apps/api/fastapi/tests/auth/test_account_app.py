@@ -5,6 +5,7 @@ from pydantic import SecretStr
 
 from src.auth import app_service, apps, service
 from src.auth.config import auth_settings
+from src.baseline.console_guard import TRUSTED
 from tests.auth.test_app_handoff import (
     _account_session,
     _redeem,
@@ -391,6 +392,7 @@ async def test_ending_employment_keeps_the_account_app_and_ends_staff_roles(
         employment=record,
         status=EmploymentStatus.TERMINATED,
         organisation_wide=True,
+        console_guard=TRUSTED,
     )
     record.end_date = local_today() - timedelta(days=1)
     await db_async.commit()
@@ -541,6 +543,7 @@ async def test_department_scoped_account_member_survives_ended_employment(
         employment=record,
         status=EmploymentStatus.TERMINATED,
         organisation_wide=True,
+        console_guard=TRUSTED,
     )
     await db_async.commit()
 

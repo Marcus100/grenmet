@@ -58,6 +58,7 @@ from src.auth.passkeys import names
 from src.auth.passkeys.models import PasskeyCredential
 from src.auth.passkeys.schemas import (
     NICKNAME_MAX_LENGTH,
+    PasskeyEligibility,
     PasskeyOptionsPublic,
     PasskeyPublic,
     PasskeyRegistered,
@@ -70,6 +71,7 @@ from src.auth.privileged_mfa import (
     session_id_from_token,
 )
 from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPublic
+from src.auth.second_factor import has_second_factor, passkey_counts
 from src.exceptions import AppException
 from src.feature_flags import service as flag_service
 from src.feature_flags.keys import PASSKEYS_PILOT
@@ -78,8 +80,12 @@ from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
 
+#: ``code`` of the 400 a passkey sign-in gives when the account also needs a code.
+TOTP_CODE_REQUIRED_CODE = "totp_code_required"
 REGISTRATION_PURPOSE = "passkey_reg"
 AUTHENTICATION_PURPOSE = "passkey_auth"
+#: A step-up request an admin session made and a passkey ceremony verified (two_step.py).
+STEP_UP_REQUEST_PURPOSE = "passkey_step_req"
 CHALLENGE_MINUTES = 5
 #: A refused assertion whose count is below the stored one, while the stored count was
 #: written less than this long ago, is two sign-ins in flight at once, not a copy. Once
@@ -187,6 +193,14 @@ async def list_passkeys(session: AsyncSession, user: User) -> list[PasskeyPublic
     return [_public(row) for row in await _credentials(session, user)]
 
 
+async def registration_eligibility(
+    session: AsyncSession, user: User
+) -> PasskeyEligibility:
+    """Whether registration would be allowed for this account: the pilot check that
+    ``registration_options`` and ``register_verify`` make."""
+    return PasskeyEligibility(can_register=await in_pilot(session, user))
+
+
 async def _audit(
     session: AsyncSession, user: User, action: str, credential_id: uuid.UUID
 ) -> None:
@@ -243,6 +257,24 @@ async def clear_stamps(session: AsyncSession, credential_ids: list[uuid.UUID]) -
     )
 
 
+async def end_step_up_requests(
+    session: AsyncSession, user_id: uuid.UUID, credential_ids: list[uuid.UUID]
+) -> None:
+    """Use up every unredeemed step-up request these passkeys verified (ADR-0082
+    decision 7), so no stamp can name a passkey that is gone. ``data`` is plain JSON,
+    so the match is made here; one account has a handful of open requests at most."""
+    wanted = {str(item) for item in credential_ids}
+    rows = await session.scalars(
+        select(AuthChallenge).where(
+            AuthChallenge.user_id == user_id,
+            AuthChallenge.purpose == STEP_UP_REQUEST_PURPOSE,
+        )
+    )
+    for row in rows:
+        if row.data.get("credential_id") in wanted:
+            await session.delete(row)
+
+
 async def revoke_sessions(
     session: AsyncSession, credential_ids: list[uuid.UUID]
 ) -> None:
@@ -271,6 +303,12 @@ async def delete_for_user(session: AsyncSession, user_id: uuid.UUID) -> None:
     passkey path uses, then the credential rows."""
     await session.execute(select(User.id).where(User.id == user_id).with_for_update())
     await session.execute(
+        delete(AuthChallenge).where(
+            AuthChallenge.user_id == user_id,
+            AuthChallenge.purpose == STEP_UP_REQUEST_PURPOSE,
+        )
+    )
+    await session.execute(
         delete(PasskeyCredential).where(PasskeyCredential.user_id == user_id)
     )
 
@@ -278,27 +316,8 @@ async def delete_for_user(session: AsyncSession, user_id: uuid.UUID) -> None:
 # --- Fresh proof and the first passkey -------------------------------------------
 
 
-async def _has_second_factor(session: AsyncSession, user: User) -> bool:
-    """Whether the account already has a second factor (ADR-0082 decision 7).
-
-    A passkey counts only for privileged staff who are not superusers."""
-    if user.totp_enabled:
-        return True
-    if user.is_superuser:
-        return False
-    count = await session.scalar(
-        select(func.count())
-        .select_from(PasskeyCredential)
-        .where(
-            PasskeyCredential.user_id == user.id,
-            PasskeyCredential.disabled_at.is_(None),
-        )
-    )
-    return bool(count)
-
-
 async def _require_fresh_proof(
-    session: AsyncSession, user: User, token: str
+    session: AsyncSession, user: User, token: str, *, lock_session: bool = False
 ) -> LoginSession:
     """A sign-in from the last 10 minutes (403 ``recent_sign_in_required``), and where
     two-step is required and the account already has a second factor, a session that
@@ -309,12 +328,21 @@ async def _require_fresh_proof(
     login_session = await _login_session(session, user, token)
     if login_session is None:
         raise _coded("Sign in again.", "recent_sign_in_required")
+    if lock_session:
+        # The route checked the session before the account lock was taken: reload it
+        # under a row lock, so a sign-out or revocation in between is seen and no
+        # passkey is saved for a session that has ended.
+        await session.refresh(login_session, with_for_update=True)
+        if (
+            login_session.revoked_at is not None
+            or login_session.expires_at <= utc_now()
+        ):
+            raise _coded("Sign in again.", "recent_sign_in_required")
+    # Whatever AUTH_PRIVILEGED_MFA_MODE says: an account that already has a second
+    # factor never gets another one from a mailbox-only session.
     if (
-        auth_settings.AUTH_PRIVILEGED_MFA_MODE == "enforce"
-        and await is_privileged(session, user)
-        and await _has_second_factor(session, user)
-        and login_session.mfa_verified_at is None
-    ):
+        user.totp_enabled or await passkey_counts(session, user)
+    ) and login_session.mfa_verified_at is None:
         raise _coded(
             "Sign in with your second step before changing your passkeys.",
             TWO_STEP_SESSION_REQUIRED_CODE,
@@ -330,9 +358,9 @@ async def _require_fresh_proof(
 
 async def _is_first_privileged_factor(session: AsyncSession, user: User) -> bool:
     """The account is privileged and has no second factor yet (ADR-0059, #952)."""
-    return await is_enrolment_privileged(
+    return await is_enrolment_privileged(session, user) and not await has_second_factor(
         session, user
-    ) and not await _has_second_factor(session, user)
+    )
 
 
 async def _require_mailbox_proof(
@@ -376,6 +404,44 @@ def _check_not_cross_origin(credential: dict[str, Any]) -> None:
 
 def _challenge_bytes(challenge: AuthChallenge) -> bytes:
     return base64url_to_bytes(str(challenge.data["challenge"]))
+
+
+def verify_assertion(
+    credential: dict[str, Any],
+    challenge: AuthChallenge,
+    row: PasskeyCredential,
+    *,
+    handle_optional: bool = False,
+) -> Any:
+    """Check one assertion against the stored challenge and credential: not from a
+    cross-origin frame, the user handle of this credential, and the library's checks of
+    the origin, relying party, signature and user verification (required). Raises on any
+    failure; the caller turns that into the one generic 400.
+
+    The library's own count check is left out (current count 0): the clone rule
+    (``_apply_sign_count``) also disables the credential, audits it and sends the notice.
+
+    The handle is mandatory on anonymous discoverable sign-in (it names the account).
+    ``handle_optional`` is for the two paths where the account is already known and
+    ``allowCredentials`` lists its passkeys: WebAuthn lets the authenticator omit the
+    handle there, so an absent one passes once the caller confirmed the credential is
+    the user's; a supplied one must still match."""
+    _check_not_cross_origin(credential)
+    handle = credential["response"].get("userHandle")
+    if (handle or not handle_optional) and (
+        not handle
+        or not secrets.compare_digest(base64url_to_bytes(handle), row.user_handle)
+    ):
+        raise ValueError("user handle")
+    return webauthn.verify_authentication_response(
+        credential=credential,
+        expected_challenge=_challenge_bytes(challenge),
+        expected_rp_id=auth_settings.PASSKEY_RP_ID,
+        expected_origin=auth_settings.PASSKEY_ORIGIN,
+        credential_public_key=row.public_key,
+        credential_current_sign_count=0,
+        require_user_verification=True,
+    )
 
 
 async def _spend(
@@ -509,7 +575,9 @@ async def registration_verify(
     if not await in_pilot(session, user):
         raise await _fail(session, user)
     try:
-        login_session = await _require_fresh_proof(session, user, token)
+        login_session = await _require_fresh_proof(
+            session, user, token, lock_session=True
+        )
         first_privileged = await _is_first_privileged_factor(session, user)
         if first_privileged:
             await _require_mailbox_proof(session, user, login_session)
@@ -654,6 +722,7 @@ async def _disable(
     session.add(row)
     await revoke_sessions(session, [row.id])
     await clear_stamps(session, [row.id])
+    await end_step_up_requests(session, user.id, [row.id])
     await _audit(session, user, AUDIT_CLONE, row.id)
     account_notices.notify(
         session, email=user.email, change=account_notices.Change.PASSKEY_REFUSED
@@ -736,23 +805,7 @@ async def authentication_verify(
         await session.commit()  # the spent challenge stays spent
         raise PasskeyFailedError()
     try:
-        _check_not_cross_origin(body.credential)
-        handle = body.credential["response"].get("userHandle")
-        if not handle or not secrets.compare_digest(
-            base64url_to_bytes(handle), row.user_handle
-        ):
-            raise ValueError("user handle")
-        # The library's own count check is left out (current count 0): the clone rule
-        # below also disables the credential, audits it and sends the notice.
-        verified = webauthn.verify_authentication_response(
-            credential=body.credential,
-            expected_challenge=_challenge_bytes(challenge),
-            expected_rp_id=auth_settings.PASSKEY_RP_ID,
-            expected_origin=auth_settings.PASSKEY_ORIGIN,
-            credential_public_key=row.public_key,
-            credential_current_sign_count=0,
-            require_user_verification=True,
-        )
+        verified = verify_assertion(body.credential, challenge, row)
     except Exception as exc:
         raise await _fail(session, user, row.id, reason=exc)
     if row.disabled_at is not None or not await in_pilot(session, user):
@@ -771,8 +824,13 @@ async def authentication_verify(
     if not passkey_is_two_step:
         try:
             await app_service._require_totp(session, user, body.totp_code)
-        except AppException:
+        except AppException as refusal:
             await session.commit()  # the spent challenge stays spent
+            if refusal.status_code == 400:
+                # The passkey was fine: only the authenticator code is missing or wrong.
+                # The challenge is spent, so the page asks for the code and starts a
+                # fresh ceremony (a lockout, 429, keeps its own answer).
+                refusal.extra = {"code": TOTP_CODE_REQUIRED_CODE}
             raise
 
     row.sign_count = verified.new_sign_count
@@ -880,7 +938,7 @@ async def remove(
     # a change to ``totp_enabled`` in between is seen.
     await session.refresh(user, with_for_update=True)
     row = await _owned(session, user, passkey_id, lock=True)
-    await _require_fresh_proof(session, user, token)
+    await _require_fresh_proof(session, user, token, lock_session=True)
     if (
         not user.totp_enabled
         and not user.is_superuser
@@ -904,6 +962,7 @@ async def remove(
             )
     await revoke_sessions(session, [row.id])
     await clear_stamps(session, [row.id])
+    await end_step_up_requests(session, user.id, [row.id])
     await _audit(session, user, AUDIT_REMOVED, row.id)
     await session.delete(row)
     account_notices.notify(

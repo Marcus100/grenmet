@@ -478,7 +478,10 @@ def test_scope_catalogue_covers_every_product() -> None:
 
     assert {api_key_scopes.product_of(s) for s in api_key_scopes.all_scopes()} == set(
         entitlements.PRODUCTS
-    )
+    ) - entitlements.NO_API_KEY_PRODUCTS
+    assert "aviationmet" in entitlements.PRODUCTS
+    assert not api_key_scopes.is_valid("aviationmet.read")
+    assert not api_key_scopes.is_valid("aviationmet.write")
     assert not api_key_scopes.is_valid("bookings")
     assert not api_key_scopes.is_valid("events.read")
     with pytest.raises(ValueError):
@@ -549,6 +552,7 @@ def test_every_scope_is_a_registered_permission_key() -> None:
     expected = {
         f"{product}.{level}"
         for product in entitlements.PRODUCTS
+        if product not in entitlements.NO_API_KEY_PRODUCTS
         for level in api_key_scopes.ACCESS_LEVELS
     }
     assert set(scopes) == expected, (

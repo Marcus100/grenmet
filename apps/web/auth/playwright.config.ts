@@ -69,6 +69,8 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         AUTH_APP_URL: ORIGIN,
+        // The production build refuses a local ACCOUNT_APP_URL (#3312).
+        ACCOUNT_APP_URL: "https://account.e2e.test",
         ...(ACCOUNT_SSO_SECRET
           ? { ACCOUNT_SSO_CLIENT_SECRET: ACCOUNT_SSO_SECRET }
           : {}),

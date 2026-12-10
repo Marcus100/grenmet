@@ -53,6 +53,7 @@ PLATFORM_MODULES: frozenset[str] = frozenset(
         "profile_images",
         "push",
         "rewards",
+        "rewards_gamification",
         "rewards_social",
         "staff",
         "storage",
@@ -68,6 +69,7 @@ PRODUCT_MODULES: frozenset[str] = frozenset(
     {
         "almanac",
         "app_waitlists",
+        "aviationmet",
         "bookings",
         "cap",
         "eregister",

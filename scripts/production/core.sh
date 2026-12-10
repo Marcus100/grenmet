@@ -360,6 +360,15 @@ require_free_space "$(docker info --format '{{.DockerRootDir}}')" "${DEPLOY_MIN_
 
 phase pull-verify
 docker compose --env-file "$DEPLOY_ENV.env" --env-file runtime/.env.local -f docker-compose.deploy.yml -p "$COMPOSE_PROJECT" config --resolve-image-digests --output runtime/deploy.lock.yml
+# The lock file keeps each service's `profiles:` but not the profile selection, which
+# lives in the env files. Without it every later read of the lock (the image inventory
+# below, the pull and digest checks) omits the profiled services (`rollback`). Export
+# the selection once so all of them agree; a value already in the shell wins, as it does
+# for Compose itself. The last COMPOSE_PROFILES line wins, as in Compose env files.
+if [[ -z "${COMPOSE_PROFILES+x}" ]]; then
+  COMPOSE_PROFILES=$(cat "$DEPLOY_ENV.env" runtime/.env.local 2>/dev/null | sed -n 's/^COMPOSE_PROFILES=//p' | tail -n 1 || true)
+  export COMPOSE_PROFILES
+fi
 docker compose -f runtime/deploy.lock.yml -p "$COMPOSE_PROJECT" config --images > runtime/images.txt
 [[ -s runtime/images.txt ]] || { echo "Empty image manifest" >&2; exit 1; }
 # The lock file pins every image by digest, so an image already on this host is
