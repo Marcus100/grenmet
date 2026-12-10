@@ -7,9 +7,9 @@ Bump a version in the same change that publishes the new text at barrels.gd/term
 barrels.gd/privacy.
 """
 
+import re
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,10 +31,23 @@ NOT_AGREED_DETAIL = (
 STALE_DETAIL = "The Terms or Privacy Notice changed. Reload the page and agree again."
 
 
+_VERSION = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 @dataclass(frozen=True)
 class Agreement:
+    """The versions a person agreed to on the page, as the page sent them."""
+
     terms_version: str | None
     privacy_version: str | None
+
+    def is_given(self) -> bool:
+        return bool(
+            self.terms_version
+            and self.privacy_version
+            and _VERSION.match(self.terms_version)
+            and _VERSION.match(self.privacy_version)
+        )
 
     def is_current(self) -> bool:
         return (
@@ -43,12 +56,16 @@ class Agreement:
         )
 
 
-def require_current(agreement: Agreement) -> None:
-    """Refuse a sign-up that did not agree to the current versions."""
-    if agreement.terms_version is None or agreement.privacy_version is None:
+def require_given(agreement: Agreement) -> None:
+    """Refuse a sign-up that agreed to nothing.
+
+    A version that is not the current one is still an agreement (a deploy can put
+    the page and the API one release apart): it is recorded as sent, the account is
+    created, and the account sees the Agree screen at once. A version mismatch
+    never locks anybody out (#3419).
+    """
+    if not agreement.is_given():
         raise AppException(NOT_AGREED_DETAIL, 400)
-    if not agreement.is_current():
-        raise AppException(STALE_DETAIL, 400)
 
 
 async def latest(session: AsyncSession, user_id: uuid.UUID) -> TermsAcceptance | None:
@@ -67,17 +84,16 @@ def record(
     user_id: uuid.UUID,
     *,
     source: str,
-    at: datetime | None = None,
+    agreement: Agreement | None = None,
 ) -> TermsAcceptance:
-    """Add the current versions as accepted now. The caller commits."""
+    """Add an agreement now: the versions sent, or the current ones. The caller commits."""
     row = TermsAcceptance(
         user_id=user_id,
-        terms_version=CURRENT_TERMS_VERSION,
-        privacy_version=CURRENT_PRIVACY_VERSION,
+        terms_version=(agreement and agreement.terms_version) or CURRENT_TERMS_VERSION,
+        privacy_version=(agreement and agreement.privacy_version)
+        or CURRENT_PRIVACY_VERSION,
         source=source,
     )
-    if at is not None:
-        row.accepted_at = at
     session.add(row)
     return row
 
@@ -88,6 +104,31 @@ def needs_acceptance(row: TermsAcceptance | None) -> bool:
         or row.terms_version != CURRENT_TERMS_VERSION
         or row.privacy_version != CURRENT_PRIVACY_VERSION
     )
+
+
+async def record_given(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    agreement: Agreement,
+    *,
+    created: bool,
+) -> None:
+    """Record what a finished sign-in agreed to, after every sign-in step passed.
+
+    A new account always gets its sign-up row. A returning account gets a row only
+    when its button sent versions that differ from its newest agreement.
+    """
+    if not agreement.is_given():
+        return
+    if created:
+        record(session, user_id, source=SOURCE_SIGN_UP, agreement=agreement)
+        return
+    row = await latest(session, user_id)
+    if row is None or (row.terms_version, row.privacy_version) != (
+        agreement.terms_version,
+        agreement.privacy_version,
+    ):
+        record(session, user_id, source=SOURCE_SIGN_IN, agreement=agreement)
 
 
 async def record_if_needed(

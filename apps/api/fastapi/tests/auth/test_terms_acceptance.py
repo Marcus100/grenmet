@@ -1,7 +1,6 @@
 """Sign-up is the agreement to the Terms and Privacy Notice (#3419)."""
 
 import re
-from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -60,15 +59,102 @@ async def test_email_sign_up_without_agreement_is_refused_and_creates_nothing(
 
 
 @pytest.mark.asyncio
-async def test_email_sign_up_with_an_old_version_is_refused(async_client, db_async):
+async def test_api_ahead_of_web_never_locks_a_new_person_out(async_client, db_async):
+    """A page one release behind sends the old version: the account is created, the
+    old version is recorded as sent, and the Agree screen follows at once."""
+    old = {"terms_version": "2020-01-01", "privacy_version": "2020-01-01"}
+    response = await _code_sign_in(async_client, NEW_EMAIL, old)
+    assert response.status_code == 200, response.text
+    user = await _user(db_async, NEW_EMAIL)
+    assert user is not None
+    rows = await _rows(db_async, user.id)
+    assert [row.terms_version for row in rows] == ["2020-01-01"]
+    headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+    status = (await async_client.get(f"{BASE}/users/me/terms", headers=headers)).json()
+    assert status["needs_acceptance"] is True
+    agreed = await async_client.post(
+        f"{BASE}/users/me/terms",
+        json={
+            "terms_version": status["terms_version"],
+            "privacy_version": status["privacy_version"],
+        },
+        headers=headers,
+    )
+    assert agreed.json()["needs_acceptance"] is False
+
+
+@pytest.mark.asyncio
+async def test_web_ahead_of_api_never_locks_a_new_person_out(async_client, db_async):
+    """A page one release ahead sends a newer version than this API knows: still
+    created, and the Agree screen posts back the versions the API returns."""
+    ahead = {"terms_version": "2099-01-01", "privacy_version": "2099-01-01"}
+    response = await _code_sign_in(async_client, NEW_EMAIL, ahead)
+    assert response.status_code == 200, response.text
+    headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+    status = (await async_client.get(f"{BASE}/users/me/terms", headers=headers)).json()
+    assert status["terms_version"] == terms.CURRENT_TERMS_VERSION
+    assert status["needs_acceptance"] is True
+    agreed = await async_client.post(
+        f"{BASE}/users/me/terms",
+        json={
+            "terms_version": status["terms_version"],
+            "privacy_version": status["privacy_version"],
+        },
+        headers=headers,
+    )
+    assert agreed.status_code == 200
+    assert agreed.json()["needs_acceptance"] is False
+
+
+@pytest.mark.asyncio
+async def test_a_malformed_version_counts_as_no_agreement(async_client, db_async):
     refused = await _code_sign_in(
         async_client,
         NEW_EMAIL,
-        {"terms_version": "2020-01-01", "privacy_version": AGREED["privacy_version"]},
+        {"terms_version": "yes", "privacy_version": "yes"},
     )
     assert refused.status_code == 400
-    assert refused.json()["detail"] == terms.STALE_DETAIL
     assert await _user(db_async, NEW_EMAIL) is None
+
+
+@pytest.mark.asyncio
+async def test_the_current_versions_are_public(async_client):
+    response = await async_client.get(f"{BASE}/terms/current")
+    assert response.status_code == 200
+    assert response.json() == AGREED
+
+
+@pytest.mark.asyncio
+async def test_no_agreement_row_is_written_before_the_second_factor(
+    async_client, db_async
+):
+    first = await _code_sign_in(async_client, NEW_EMAIL, AGREED)
+    assert first.status_code == 200
+    user = await _user(db_async, NEW_EMAIL)
+    assert user is not None
+    for row in await _rows(db_async, user.id):
+        await db_async.delete(row)
+    user.totp_enabled = True
+    db_async.add(user)
+    await db_async.commit()
+    refused = await _code_sign_in(async_client, NEW_EMAIL, AGREED)
+    assert refused.status_code != 200
+    assert await _rows(db_async, user.id) == []
+
+
+@pytest.mark.asyncio
+async def test_agreement_rows_cannot_be_deleted_with_the_account_row(
+    async_client, db_async
+):
+    from sqlalchemy.exc import IntegrityError
+
+    await _code_sign_in(async_client, NEW_EMAIL, AGREED)
+    user = await _user(db_async, NEW_EMAIL)
+    assert user is not None
+    await db_async.delete(user)
+    with pytest.raises(IntegrityError):
+        await db_async.commit()
+    await db_async.rollback()
 
 
 @pytest.mark.asyncio
@@ -121,7 +207,15 @@ async def test_google_sign_up_records_the_agreement(
     assert response.status_code == 200
     user = await _user(db_async, email)
     assert user is not None
-    assert [row.source for row in await _rows(db_async, user.id)] == [
+    user_id = user.id
+    # Nothing is recorded until the sign-in is finished (any second factor passed).
+    assert await _rows(db_async, user_id) == []
+    finish = await async_client.post(
+        f"{BASE}/google/finish",
+        json={"challenge": response.json()["challenge"], "totp_code": ""},
+    )
+    assert finish.status_code == 200
+    assert [row.source for row in await _rows(db_async, user_id)] == [
         terms.SOURCE_SIGN_UP
     ]
 
@@ -205,12 +299,3 @@ async def test_the_terms_routes_need_a_signed_in_account(async_client):
     assert (
         await async_client.post(f"{BASE}/users/me/terms", json=AGREED)
     ).status_code == 401
-
-
-def test_web_versions_match_the_api() -> None:
-    web = Path(__file__).parents[5] / "apps/web/auth/src/lib/terms.ts"
-    text = web.read_text()
-    terms_match = re.search(r'TERMS_VERSION = "([^"]+)"', text)
-    privacy_match = re.search(r'PRIVACY_VERSION = "([^"]+)"', text)
-    assert terms_match and terms_match.group(1) == terms.CURRENT_TERMS_VERSION
-    assert privacy_match and privacy_match.group(1) == terms.CURRENT_PRIVACY_VERSION

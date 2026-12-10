@@ -102,3 +102,10 @@ class TermsAccept(BaseModel):
 
     terms_version: str = Field(max_length=20)
     privacy_version: str = Field(max_length=20)
+
+
+class TermsVersions(BaseModel):
+    """The Terms and Privacy Notice versions in force; public, the same for everyone."""
+
+    terms_version: str
+    privacy_version: str

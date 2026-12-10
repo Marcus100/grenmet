@@ -11,7 +11,6 @@ import { getAuthConfig } from "./auth-config";
 import { reportError } from "./report-error";
 import { exchangeSessionForAccessToken, isAuthApiError } from "./session";
 import { signInPath } from "./sign-in-links";
-import { agreedVersions } from "./terms";
 
 export const AGREE_PATH = "/agree";
 
@@ -56,9 +55,21 @@ export async function agreeDestinationForSession(
   }
 }
 
-/** Record agreement to the versions this build showed. A 409 means they changed. */
-export function acceptTerms(accessToken: string) {
-  const body: TermsAccept = { ...agreedVersions };
+/**
+ * Record agreement to the versions the API says are current now (read just before
+ * posting, never from this build). A 409 means they changed in between.
+ */
+export async function acceptTerms(accessToken: string) {
+  const current = await authApiFetch(
+    getAuthConfig(),
+    "/auth/users/me/terms",
+    authGetMyTermsResponseSchema,
+    { accessToken, method: "GET" }
+  );
+  const body: TermsAccept = {
+    privacy_version: current.privacy_version,
+    terms_version: current.terms_version,
+  };
   return authApiFetch(
     getAuthConfig(),
     "/auth/users/me/terms",

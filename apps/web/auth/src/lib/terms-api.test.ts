@@ -9,7 +9,6 @@ vi.mock("@/lib/report-error", () => ({ reportError }));
 
 import { AuthApiError } from "@barrelsgd/auth";
 import type { Route } from "next";
-import { PRIVACY_VERSION, TERMS_VERSION } from "./terms";
 import { acceptTerms, agreeDestination } from "./terms-api";
 
 afterEach(() => vi.resetAllMocks());
@@ -41,13 +40,24 @@ describe("agreeDestination", () => {
 });
 
 describe("acceptTerms", () => {
-  it("posts the versions this build shows", async () => {
-    authApiFetch.mockResolvedValueOnce({ needs_acceptance: false });
+  it("posts back the versions the API returns, not any this build knows", async () => {
+    // The API is ahead of (or behind) this build: whatever it says is what is posted.
+    authApiFetch
+      .mockResolvedValueOnce({
+        needs_acceptance: true,
+        privacy_version: "2099-05-06",
+        terms_version: "2099-04-05",
+      })
+      .mockResolvedValueOnce({ needs_acceptance: false });
     await acceptTerms("token");
     expect(authApiFetch.mock.calls[0]?.[1]).toBe("/auth/users/me/terms");
     expect(authApiFetch.mock.calls[0]?.[3]).toEqual({
       accessToken: "token",
-      body: { privacy_version: PRIVACY_VERSION, terms_version: TERMS_VERSION },
+      method: "GET",
+    });
+    expect(authApiFetch.mock.calls[1]?.[3]).toEqual({
+      accessToken: "token",
+      body: { privacy_version: "2099-05-06", terms_version: "2099-04-05" },
       method: "POST",
     });
   });

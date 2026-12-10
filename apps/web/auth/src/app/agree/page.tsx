@@ -8,6 +8,7 @@ import {
   primaryButtonClass,
   textLinkClass,
 } from "@/components/form-styles";
+import { accountPageHref } from "@/lib/account-links";
 import { getSafeReturnTo, readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
 import { signInPath } from "@/lib/sign-in-links";
@@ -84,6 +85,16 @@ export default async function AgreePage({ searchParams }: PageProps) {
           Agree
         </button>
       </form>
+      <p className="text-body-sm text-muted-foreground">
+        Not ready to agree? You can{" "}
+        <a
+          className={`${textLinkClass} underline`}
+          href={accountPageHref("/delete-account")}
+        >
+          delete your account
+        </a>{" "}
+        or sign out without agreeing.
+      </p>
       <form action={signOutAction}>
         <button className={`${textLinkClass} text-body-sm`} type="submit">
           Sign out instead

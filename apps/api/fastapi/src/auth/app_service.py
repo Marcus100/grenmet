@@ -1202,25 +1202,26 @@ async def account_email_code_verify(
         challenge.data.get("privacy_version") or None,
     )
     user = await service.get_user_by_email(session=session, email=email)
+    created = False
     if user is None:
         if not account.self_signup:
             raise AppException("Registration is currently closed", 403)
         # The code is still unspent when this refuses (#3419): no account, no
         # spent code, and the person can agree and try again.
-        terms.require_current(agreement)
+        terms.require_given(agreement)
         user = await _create_member(
             session,
             email=email,
             first_name=challenge.data.get("first_name") or None,
             last_name=challenge.data.get("last_name") or None,
         )
-        terms.record(session, user.id, source=terms.SOURCE_SIGN_UP)
-    elif agreement.is_current():
-        await terms.record_if_needed(session, user.id, source=terms.SOURCE_SIGN_IN)
+        created = True
     if not user.is_active:
         raise AppException("That code is wrong or has expired. Request a new one.", 400)
     await _retire_unverified_password(session, user)
     await _require_totp(session, user, body.totp_code)
+    # Only now is the sign-in complete (second factor passed): record the agreement.
+    await terms.record_given(session, user.id, agreement, created=created)
     await session.delete(challenge)
     if user.email_verified_at is None:
         user.email_verified_at = utc_now()

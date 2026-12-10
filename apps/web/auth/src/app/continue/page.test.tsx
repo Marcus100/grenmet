@@ -79,6 +79,21 @@ describe("/continue and a new Terms version (#3419)", () => {
   });
 });
 
+describe("/continue for the account app (#3419)", () => {
+  it("is exempt from the Agree screen, so a person can delete their account or sign out", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    agreeDestinationForSession.mockResolvedValue("/agree?returnTo=x");
+    startHandoff.mockResolvedValue({
+      kind: "redirect",
+      url: "https://account.barrels.gd/cb?code=c",
+    });
+    expect(await redirectedTo({ app: "account", state: STATE })).toBe(
+      "https://account.barrels.gd/cb?code=c"
+    );
+    expect(agreeDestinationForSession).not.toHaveBeenCalled();
+  });
+});
+
 describe("/continue for a self-service app (no Join page)", () => {
   const request = { app: "bookings", state: STATE };
 

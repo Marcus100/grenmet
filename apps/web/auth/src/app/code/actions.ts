@@ -13,7 +13,7 @@ import { passkeyUpgradeDestination } from "@/lib/passkey-offer";
 import { reportError } from "@/lib/report-error";
 import { getSafeReturnTo } from "@/lib/return-to";
 import { isAuthApiError, writeSessionCookie } from "@/lib/session";
-import { agreedVersions } from "@/lib/terms";
+import { currentTermsVersions } from "@/lib/terms-versions";
 
 const MFA_REQUIRED = "Two-factor authentication code required or invalid";
 // The API's generic Turnstile refusal (src/turnstile.py), the same for every address.
@@ -31,6 +31,7 @@ async function sendCode(
   previous: EmailCodeState
 ): Promise<EmailCodeState> {
   try {
+    const versions = await currentTermsVersions();
     await authApiFetch(
       getAuthConfig(),
       "/auth/email-code/start",
@@ -39,8 +40,8 @@ async function sendCode(
         // The button is the agreement: the versions this page showed are recorded
         // when the code creates a new account (#3419).
         body: turnstileToken
-          ? { email, turnstile_token: turnstileToken, ...agreedVersions }
-          : { email, ...agreedVersions },
+          ? { email, turnstile_token: turnstileToken, ...versions }
+          : { email, ...versions },
         method: "POST",
       }
     );

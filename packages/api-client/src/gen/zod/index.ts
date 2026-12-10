@@ -693,6 +693,13 @@ export {
   authCreateUserStatus422Schema,
 } from "./authCreateUserSchema.js";
 export {
+  authCurrentTermsErrorSchema,
+  authCurrentTermsResponseSchema,
+  authCurrentTermsStatus200Schema,
+  authCurrentTermsStatus422Schema,
+  authCurrentTermsStatus429Schema,
+} from "./authCurrentTermsSchema.js";
+export {
   authDeleteRoleAssignmentErrorSchema,
   authDeleteRoleAssignmentPathAssignmentIdSchema,
   authDeleteRoleAssignmentPathSchema,
@@ -12704,6 +12711,7 @@ export { terminalUserPublicSchema } from "./terminalUserPublicSchema.js";
 export { terminalUsersPublicSchema } from "./terminalUsersPublicSchema.js";
 export { termsAcceptSchema } from "./termsAcceptSchema.js";
 export { termsStatusSchema } from "./termsStatusSchema.js";
+export { termsVersionsSchema } from "./termsVersionsSchema.js";
 export { threadCreateSchema } from "./threadCreateSchema.js";
 export { threadDetailPropertiesKindEnumSchema } from "./threadDetailPropertiesKindEnumSchema.js";
 export { threadDetailSchema } from "./threadDetailSchema.js";

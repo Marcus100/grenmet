@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const authApiFetch = vi.hoisted(() => vi.fn());
@@ -7,6 +7,13 @@ vi.mock("@barrelsgd/auth/server", () => ({ authApiFetch }));
 vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError }));
+// The versions come from the API at the moment of the click, never from this build.
+const API_VERSIONS = {
+  privacy_version: "2031-02-03",
+  terms_version: "2031-01-02",
+};
+const currentTermsVersions = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/terms-versions", () => ({ currentTermsVersions }));
 // The one-time passkey prompt has its own tests (lib/passkey-offer.test.ts).
 const passkeyUpgradeDestination = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/passkey-offer", () => ({ passkeyUpgradeDestination }));
@@ -26,7 +33,6 @@ vi.mock("next/navigation", () => ({
 
 import { AuthApiError } from "@barrelsgd/auth";
 import { initialEmailCodeState } from "@/app/actions-types";
-import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/terms";
 import { emailCodeAction } from "./actions";
 
 function form(fields: Record<string, string>) {
@@ -44,6 +50,7 @@ async function outcome(promise: Promise<unknown>) {
 }
 
 afterEach(() => vi.resetAllMocks());
+beforeEach(() => currentTermsVersions.mockResolvedValue(API_VERSIONS));
 
 describe("emailCodeAction", () => {
   it("sends a code, then signs in and returns to where sign-in started", async () => {
@@ -137,8 +144,7 @@ describe("emailCodeAction", () => {
       {
         body: {
           email: "k@example.com",
-          privacy_version: PRIVACY_VERSION,
-          terms_version: TERMS_VERSION,
+          ...API_VERSIONS,
           turnstile_token: "tok-1",
         },
         method: "POST",
@@ -156,8 +162,7 @@ describe("emailCodeAction", () => {
     expect(authApiFetch.mock.calls[0]?.[3]).toEqual({
       body: {
         email: "k@example.com",
-        privacy_version: PRIVACY_VERSION,
-        terms_version: TERMS_VERSION,
+        ...API_VERSIONS,
       },
       method: "POST",
     });

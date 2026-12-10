@@ -439,14 +439,15 @@ class TermsAcceptance(Base):
     Append-only: a new version adds a row, the newest row is the account's current
     acceptance, and older rows stay as evidence (Electronic Transactions Act).
     ``source`` says where the agreement was given: ``sign_up`` or ``re_accept``.
-    The row holds versions and a time only; account anonymisation keeps it.
+    The row holds versions and a time only. The key is RESTRICT: account deletion
+    anonymises and never removes the user row, so the evidence survives.
     """
 
     __tablename__ = "terms_acceptance"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
+        ForeignKey("user.id", ondelete="RESTRICT"), index=True
     )
     terms_version: Mapped[str] = mapped_column(String(20))
     privacy_version: Mapped[str] = mapped_column(String(20))

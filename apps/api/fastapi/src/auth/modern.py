@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter
 from starlette.requests import Request
 
-from src.auth import app_service, step_up
+from src.auth import app_service, step_up, terms
 from src.auth import modern_service as service
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import new_recovery_codes, revoke_owned_session
@@ -21,6 +21,7 @@ from src.auth.modern_schemas import (
     GoogleStartPublic,
     RecoveryCodesPublic,
     SecurityProof,
+    TermsVersions,
 )
 from src.auth.schemas import SessionLoginResponse
 from src.auth.superuser_invitation_schemas import (
@@ -82,6 +83,28 @@ async def email_confirm(
     *, request: Request, session: SessionDep, body: EmailConfirm
 ) -> Message:
     return await service.email_confirm(request=request, session=session, body=body)
+
+
+@router.get(
+    "/terms/current",
+    response_model=TermsVersions,
+    summary="Current Terms and Privacy Notice versions",
+    status_code=200,
+    description=(
+        "The versions of the Terms and Privacy Notice in force. Public and the same "
+        "for everyone: the sign-in page reads it when a visitor asks for a code or "
+        "starts Google, and sends the versions back, so the API is the one source of "
+        "the current versions (#3419)."
+    ),
+    responses={429: {"model": RateLimitedBody, "description": "Rate limit exceeded"}},
+)
+@limiter.limit("60/minute")
+async def current_terms(*, request: Request) -> TermsVersions:
+    _ = request  # the rate limiter reads it
+    return TermsVersions(
+        terms_version=terms.CURRENT_TERMS_VERSION,
+        privacy_version=terms.CURRENT_PRIVACY_VERSION,
+    )
 
 
 @router.post(

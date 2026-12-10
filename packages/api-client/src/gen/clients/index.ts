@@ -47,6 +47,7 @@ export { authCreateRoleAssignment } from "./authCreateRoleAssignment.js";
 export { authCreateStepUpRequest } from "./authCreateStepUpRequest.js";
 export { authCreateSuperuserInvitation } from "./authCreateSuperuserInvitation.js";
 export { authCreateUser } from "./authCreateUser.js";
+export { authCurrentTerms } from "./authCurrentTerms.js";
 export { authDeleteRole } from "./authDeleteRole.js";
 export { authDeleteRoleAssignment } from "./authDeleteRoleAssignment.js";
 export { authDeleteUser } from "./authDeleteUser.js";

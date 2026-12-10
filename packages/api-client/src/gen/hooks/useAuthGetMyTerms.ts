@@ -52,7 +52,7 @@ export function authGetMyTermsQueryOptions(
 }
 
 /**
- * @description The current Terms and Privacy Notice versions and the versions the signed-in person last agreed to. `needs_acceptance` is true when either version is newer than the agreement (or there is none): the sign-in page then shows one "Agree" screen (#3419). Accepts an account token or the account app's session.
+ * @description The current Terms and Privacy Notice versions and the versions the signed-in person last agreed to. `needs_acceptance` is true when either version is newer than the agreement (or there is none): the sign-in page then shows one "Agree" screen (#3419). Needs an account sign-in; a registration awaiting staff approval is fine.
  * @summary Get the current Terms versions and whether I agreed to them
  * {@link /api/v1/auth/users/me/terms}
  */

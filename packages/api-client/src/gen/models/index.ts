@@ -701,6 +701,14 @@ export type {
   AuthCreateUserStatus422,
 } from "./AuthCreateUser.js";
 export type {
+  AuthCurrentTermsOptions,
+  AuthCurrentTermsResponse,
+  AuthCurrentTermsResponses,
+  AuthCurrentTermsStatus200,
+  AuthCurrentTermsStatus422,
+  AuthCurrentTermsStatus429,
+} from "./AuthCurrentTerms.js";
+export type {
   AuthDeleteRoleOptions,
   AuthDeleteRolePath,
   AuthDeleteRoleResponse,
@@ -12675,6 +12683,7 @@ export type { TerminalUserPublic } from "./TerminalUserPublic.js";
 export type { TerminalUsersPublic } from "./TerminalUsersPublic.js";
 export type { TermsAccept } from "./TermsAccept.js";
 export type { TermsStatus } from "./TermsStatus.js";
+export type { TermsVersions } from "./TermsVersions.js";
 export type { ThreadCreate } from "./ThreadCreate.js";
 export type { ThreadDetail } from "./ThreadDetail.js";
 export type { ThreadDetailPropertiesKindEnum } from "./ThreadDetailPropertiesKindEnum.js";

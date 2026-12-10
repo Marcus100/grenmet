@@ -244,6 +244,11 @@ export {
   useAuthCreateUser,
 } from "./useAuthCreateUser.js";
 export {
+  authCurrentTermsQueryKey,
+  authCurrentTermsQueryOptions,
+  useAuthCurrentTerms,
+} from "./useAuthCurrentTerms.js";
+export {
   authDeleteRoleMutationKey,
   authDeleteRoleMutationOptions,
   useAuthDeleteRole,

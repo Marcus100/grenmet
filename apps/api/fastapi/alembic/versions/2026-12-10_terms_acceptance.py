@@ -32,7 +32,7 @@ def upgrade() -> None:
             ["user_id"],
             ["user.id"],
             name=op.f("terms_acceptance_user_id_fkey"),
-            ondelete="CASCADE",
+            ondelete="RESTRICT",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("terms_acceptance_pkey")),
     )

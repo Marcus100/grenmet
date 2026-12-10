@@ -54,7 +54,7 @@ export function authAcceptMyTermsMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Record that the signed-in person agrees to the current Terms and Privacy Notice. The body names the versions the screen showed; they must be the current ones, otherwise 409 (the page changed while it was open: reload and agree again). Agreeing again to the versions already agreed to records nothing new. Accepts an account token or the account app's session.
+ * @description Record that the signed-in person agrees to the current Terms and Privacy Notice. The body names the versions the screen showed; they must be the current ones, otherwise 409 (the page changed while it was open: reload and agree again). Agreeing again to the versions already agreed to records nothing new. Needs an account sign-in; a registration awaiting staff approval is fine.
  * @summary Agree to the current Terms and Privacy Notice
  * {@link /api/v1/auth/users/me/terms}
  */

@@ -466,7 +466,7 @@ async def _create_google_member(
     if not await google_signup_ip_limit.allow(mail_limit_address(request)):
         raise AppException("Too many sign-ups. Try again later.", 429)
     # The button the person pressed is the agreement; no account without it (#3419).
-    terms.require_current(agreement)
+    terms.require_given(agreement)
     try:
         user = await app_service._create_member(
             session,
@@ -479,7 +479,6 @@ async def _create_google_member(
         raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403) from exc
     user.email_verified_at = utc_now()
     session.add(user)
-    terms.record(session, user.id, source=terms.SOURCE_SIGN_UP)
     audit.set_actor(session, user.id)
     await audit.record_change(
         session,
@@ -525,8 +524,6 @@ async def google_complete(
     if user is None and identity is None:
         user = await _create_google_member(request, session, claims, agreement)
         created = True
-    elif user is not None and agreement.is_current():
-        await terms.record_if_needed(session, user.id, source=terms.SOURCE_SIGN_IN)
     if not user or not user.is_active:
         raise AppException(NO_GOOGLE_ACCOUNT_DETAIL, 403)
     domain = claims["email"].rsplit("@", 1)[-1].lower()
@@ -552,7 +549,14 @@ async def google_complete(
         session,
         "google-login",
         user_id=user.id,
-        data={"subject": claims["sub"], "email": user.email},
+        data={
+            "subject": claims["sub"],
+            "email": user.email,
+            # Recorded at google_finish, once any second factor has passed (#3419).
+            "created": created,
+            "terms_version": agreement.terms_version,
+            "privacy_version": agreement.privacy_version,
+        },
     )
     await session.commit()
     return GoogleChallengePublic(challenge=token, requires_totp=user.totp_enabled)
@@ -595,6 +599,14 @@ async def google_finish(
             )
         )
     user.email_verified_at = utc_now()
+    await terms.record_given(
+        session,
+        user.id,
+        terms.Agreement(
+            challenge.data.get("terms_version"), challenge.data.get("privacy_version")
+        ),
+        created=bool(challenge.data.get("created")),
+    )
     user_agent = request.headers.get("user-agent")
     ip_address = request_ip(request)
     new_device = remember_device(user, user_agent)
