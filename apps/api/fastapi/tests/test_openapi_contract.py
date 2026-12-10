@@ -292,7 +292,7 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         # A business's subscribed calendar feed (text/calendar, private cache).
         "get_public_calendar_feed",
     }
-    offenders = [
+    return [
         route.name
         for route in iter_route_contexts(application.routes)
         if isinstance(route.original_route, APIRoute)
@@ -301,7 +301,6 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         and route.response_model is None
         and route.name not in raw_response_exemptions
     ]
-    return offenders
 
 
 def test_model_guard_checks_nested_included_routers() -> None:

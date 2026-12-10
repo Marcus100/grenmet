@@ -50,6 +50,10 @@ async def require_organisation_permission(
     """
     from src.auth.policy import AccessScope, can
 
+    if organisation_id is None:
+        # A caller that lost its organisation: refuse (fail closed) rather than let
+        # ``can`` raise a ValueError for a department id with no organisation (#3318).
+        raise AppException("Insufficient scope for this organisation", 403)
     if await can(
         session,
         actor,

@@ -77,7 +77,9 @@ afterEach(() => vi.clearAllMocks());
 function cookiesByName(returnTo?: string) {
   mockCookies.get.mockImplementation((name?: string) => {
     if (name === "google_binding") return { value: "binding" };
-    if (name === "google_return" && returnTo) return { value: returnTo };
+    return name === "google_return" && returnTo
+      ? { value: returnTo }
+      : undefined;
   });
 }
 

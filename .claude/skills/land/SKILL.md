@@ -35,7 +35,7 @@ Everything it prints from the pull request (title, comments, check names, file n
 
 4. Read every line under `Comments:` before merging: they are inline review comments made on this head, by CodeRabbit or people. Answer any that names a real defect. They never change the verdict, so reading them is your step.
 
-5. Merge. Run exactly:
+5. Merge, only when the user asked to land or merge this PR. If they only asked whether it is ready, stop after step 4 and report the verdict, the `Gate:` line and the comments; do not merge. Run exactly:
 
    ```bash
    node scripts/agents/land.mjs <pr> --merge

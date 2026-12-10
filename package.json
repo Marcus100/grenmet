@@ -35,6 +35,7 @@
     "dev:pwa:shopkeeper": "turbo run dev --filter=@barrelsgd/pwa-shopkeeper",
     "dev:pwa:salesbus": "turbo run dev --filter=@barrelsgd/pwa-salesbus",
     "new:pwa": "node scripts/pwa/new-app.mjs",
+    "new:worktree": "node scripts/agents/new-worktree.mjs",
     "dev:web:bookings": "turbo run dev --filter=@barrelsgd/web-bookings",
     "dev:web:account": "turbo run dev --filter=@barrelsgd/web-account",
     "design-system:sync": "node scripts/design-system/design-system-sync.mjs --write",

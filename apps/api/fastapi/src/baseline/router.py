@@ -5,7 +5,7 @@ from fastapi import APIRouter, status
 from src.auth import step_up
 from src.auth.access import require_admin
 from src.auth.routers.governance import SETUP_RESPONSES
-from src.baseline import catalogue, product_access, service
+from src.baseline import add_staff, catalogue, product_access, service
 from src.baseline.dependencies import AdminUser, HrSetupUser
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import (
@@ -19,6 +19,8 @@ from src.baseline.schemas import (
     ProductAccessCurrent,
     ProductAccessInput,
     ProductAccessPublic,
+    StaffAddInput,
+    StaffAddResult,
     StaffCard,
     StaffInput,
     StaffSetup,
@@ -233,6 +235,37 @@ async def approve_staff_registration(
 ) -> Message:
     await service.approve_registration(session, current_user, user_id)
     return Message(message="Staff registration approved")
+
+
+@registration_router.post(
+    "/org/staff",
+    response_model=StaffAddResult,
+    summary="Add a staff member in one step",
+    status_code=200,
+    description="Find or create the account for an email, save the department and grade, approve the registration, grant the roles and email the person once, in one transaction. Idempotent: running it again updates the department and adds missing roles. The caller needs hr.employment.manage, user.manage and hr.setup.manage for the department's organisation, and must be allowed to grant each role (403 otherwise; nothing is saved). Granting a role other than the staff role needs the person's email verified (403 email_verification_required). Superusers may act for any organisation. The older three-step routes still work.",
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApiError,
+            "description": "Department, grade or role not found",
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The account cannot be added as staff, or was added concurrently",
+        },
+    },
+)
+async def add_staff_member(
+    *,
+    session: SessionDep,
+    current_user: HrSetupUser,
+    token: TokenDep,
+    body: StaffAddInput,
+) -> StaffAddResult:
+    if body.role_ids:
+        await step_up.require_step_up_for_console_roles(
+            session, current_user, token, role_ids=body.role_ids
+        )
+    return await add_staff.add_staff(session, current_user, body)
 
 
 @registration_router.get(

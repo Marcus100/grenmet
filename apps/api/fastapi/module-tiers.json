@@ -1,5 +1,6 @@
 {
   "almanac": "standard",
+  "app_waitlists": "high",
   "audit": "high",
   "baseline": "high",
   "billing": "high",

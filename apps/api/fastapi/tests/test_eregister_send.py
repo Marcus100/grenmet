@@ -3,6 +3,7 @@
 import asyncio
 import csv
 import io
+import itertools
 import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -2453,7 +2454,7 @@ def test_the_register_migrations_form_one_chain_with_a_single_head() -> None:
     # One linear chain from the head down to the first revision, whatever the
     # head is called, so adding a migration never breaks this test.
     revisions = list(script.walk_revisions())
-    for newer, older in zip(revisions, revisions[1:], strict=False):
+    for newer, older in itertools.pairwise(revisions):
         assert newer.down_revision == older.revision, newer.revision
     assert revisions[-1].down_revision is None
     assert {f"eregister_000{n}" for n in range(1, 9)} <= {r.revision for r in revisions}
