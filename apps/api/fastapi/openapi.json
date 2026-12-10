@@ -143454,8 +143454,7 @@
           "parameters": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Parameters",
-            "default": {}
+            "title": "Parameters"
           }
         },
         "type": "object",
@@ -144257,8 +144256,7 @@
             },
             "type": "array",
             "maxItems": 50,
-            "title": "Stops",
-            "default": []
+            "title": "Stops"
           }
         },
         "type": "object",

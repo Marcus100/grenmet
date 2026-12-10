@@ -64,7 +64,9 @@ class RewardsTrailCreate(BaseModel):
     starts_on: date | None = None
     ends_on: date | None = None
     status: TrailStatus = TrailStatus.ACTIVE
-    stops: Annotated[list[RewardsTrailStopCreate], Field(max_length=50)] = []
+    stops: Annotated[list[RewardsTrailStopCreate], Field(max_length=50)] = Field(
+        default_factory=list
+    )
 
     @model_validator(mode="after")
     def _window(self) -> RewardsTrailCreate:
@@ -100,7 +102,7 @@ class RewardsAchievementCreate(BaseModel):
     rule_type: AchievementRule
     #: attended_n_events {"n": int}; visited_all_stops_of_trail {"trail_id": uuid};
     #: streak_days {"days": int}.
-    parameters: dict[str, Any] = {}
+    parameters: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("key")
     @classmethod

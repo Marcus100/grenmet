@@ -874,7 +874,7 @@ async def test_staff_roles_are_not_delegatable_and_nobody_grants_themselves(
         make_role_with_permission,
     )
 
-    assert DELEGATABLE_ROLES == {"staff"}
+    assert {"staff"} == DELEGATABLE_ROLES
     await seed_permissions_and_roles_async(db_async)
     dept = await make_department(db_async, "gaa-hr")
     delegate = await make_full_user(db_async)

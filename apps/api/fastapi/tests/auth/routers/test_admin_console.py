@@ -716,8 +716,7 @@ async def _ended_holder_setup(db: AsyncSession, role_name: str):
     hidden = await make_user(db)
     await db.flush()
     db.add(UserRoleLink(user_id=live.id, role_id=role.id))
-    ids = (role.id, hidden.id, org.id, department.id)
-    return ids
+    return (role.id, hidden.id, org.id, department.id)
 
 
 async def _holder_views(async_client, db: AsyncSession, role_id):

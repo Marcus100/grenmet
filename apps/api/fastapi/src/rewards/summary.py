@@ -78,10 +78,7 @@ def level_for(points: int) -> Level:
         if points >= threshold:
             index = position
     number, name, threshold = LEVELS[index]
-    if index + 1 < len(LEVELS):
-        band = LEVELS[index + 1][2] - threshold
-    else:
-        band = None
+    band = LEVELS[index + 1][2] - threshold if index + 1 < len(LEVELS) else None
     return Level(
         number=number,
         name=name,

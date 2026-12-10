@@ -30,6 +30,7 @@ const DEFAULT_RESULTS = join(
 );
 const EXIT_ERROR = 2;
 
+export const BUILDER_AGENT = "claude";
 export const MIN_RUNS = 3;
 // A route may give up this much pass rate (5 points) to be cheaper.
 export const MARGIN = 0.05;
@@ -42,7 +43,7 @@ const AREAS = [...ROUTED_AREAS, "all"];
 // The owner's stated preference, used whenever the benchmark has not measured an area.
 export const PREFERENCES = {
   web: { agent: "claude", model: "claude-haiku-5-5" },
-  api: { agent: "codex", model: "gpt-6-luna" },
+  api: { agent: "claude", model: "claude-sonnet-5-5" },
   // Docs are "either, cheapest first"; Haiku is the cheap Claude tier.
   docs: { agent: "claude", model: "claude-haiku-5-5" },
   ci: { agent: "claude", model: "claude-haiku-5-5" },
@@ -153,7 +154,8 @@ export function formatTokens(count) {
 }
 
 // Per routed area: the cheapest frontier row whose pass rate is within MARGIN of the
-// best. Only rows with at least minRuns runs count. An area without such a row
+// best. Only rows with at least minRuns runs count. Only Claude rows can win: Codex
+// reviews and never builds (owner decision, 9 Dec 2026), so its rows are ignored here. An area without such a row
 // keeps its preference and says it was not measured.
 export function chooseRoute(
   rows,
@@ -161,7 +163,9 @@ export function chooseRoute(
 ) {
   const routes = {};
   for (const [area, preferred] of Object.entries(preferences)) {
-    const inArea = rows.filter((row) => row.area === area);
+    const inArea = rows.filter(
+      (row) => row.area === area && row.agent === BUILDER_AGENT
+    );
     const eligible = inArea.filter((row) => row.runs >= minRuns);
     if (eligible.length === 0) {
       const runs = inArea.reduce((sum, row) => sum + row.runs, 0);
