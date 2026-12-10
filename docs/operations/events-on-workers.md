@@ -19,7 +19,7 @@ rollback. Background: [ADR-0073](../adr/0073-web-front-ends-on-cloudflare.md).
 | Public settings (`/runtime-env.js`) | Container environment | Worker `vars` in `apps/web/events/wrangler.jsonc`; `nodejs_compat` fills `process.env`, so `env.ts` and `readPublicEnv()` are unchanged |
 | API calls | `http://api:8000` on the Docker network | `https://api.barrels.gd` and `https://api.staging.barrels.gd` (`AUTH_API_URL`) |
 | Secrets | Compose environment | Worker secrets (below) |
-| CSP and headers | `next.config.ts` `headers()` | Same file, same output (checked with `curl`) |
+| CSP and headers | `next.config.ts` `headers()`; HSTS, nosniff, X-Frame-Options and Referrer-Policy come from Traefik | Same file also sends those four (`baselineSecurityHeaders()` in `packages/ui/src/lib/security-headers.ts`, Traefik's exact values), because a Worker has no Traefik (#3366) |
 | Not-found status for a missing event | `src/proxy.ts` (Node middleware) | Same file; OpenNext bundles Node middleware, which it marks experimental (see risks) |
 | Sentry | `@sentry/nextjs` | Same SDK, see "Sentry" |
 | Images | `next/image` with `unoptimized` | Same; no Cloudflare Images binding, so no transformation cost |
@@ -89,9 +89,10 @@ Workers have no `workers.dev` address here (`workers_dev` is off), so a deployed
 Do staging first, production only after staging passes the acceptance runbook ([events-staging-acceptance.md](events-staging-acceptance.md)).
 
 1. Staging: first create a Cloudflare Access application for `events.staging.barrels.gd` (the Worker skips Traefik's basic-auth, so without it staging would be open the moment the domain is attached), with the same allowed people as the staging gate. Then Workers & Pages, `events-web-staging`, Settings, Domains & Routes, add Custom Domain `events.staging.barrels.gd`. Cloudflare replaces the existing DNS record for that name; the Docker service stops receiving traffic at that moment.
-2. Check: `curl -sI https://events.staging.barrels.gd/api/health`, the home page, an event page, `/dash` (redirects to sign-in), sign-in with an email code, claim a free ticket, the ICS download, `/runtime-env.js` shows the staging values.
-3. Production: the same on `events-web`, Custom Domain `events.barrels.gd`. Do it at a quiet hour; the change is instant.
-4. Keep the Docker `web-events` service running (and its image deployed) for one release. After a clean release a follow-up PR removes it (ADR-0073, Rollback).
+2. Before DNS moves (a host without these is open to framing and has no HSTS): `curl -sI https://<host>` must show all four of `strict-transport-security`, `x-content-type-options`, `x-frame-options` and `referrer-policy`; the Worker's own address is fine for this check. GMS (#3322) must call the same helper in its `next.config.ts` before its cutover; `gms-on-workers.md` is not on `dev` yet.
+3. Check: `curl -sI https://events.staging.barrels.gd/api/health`, the home page, an event page, `/dash` (redirects to sign-in), sign-in with an email code, claim a free ticket, the ICS download, `/runtime-env.js` shows the staging values.
+4. Production: the same on `events-web`, Custom Domain `events.barrels.gd`. Do it at a quiet hour; the change is instant.
+5. Keep the Docker `web-events` service running (and its image deployed) for one release. After a clean release a follow-up PR removes it (ADR-0073, Rollback).
 
 ## Rollback
 

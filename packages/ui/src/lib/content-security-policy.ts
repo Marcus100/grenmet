@@ -3,7 +3,8 @@
  * Report-Only header; the apps in `ENFORCED_APPS` also enforce it.
  *
  * Traefik already sends HSTS, nosniff, X-Frame-Options and Referrer-Policy on
- * every host, so this module only produces the CSP headers (and the
+ * every Docker-hosted host; Worker-hosted apps send them from `security-headers.ts`
+ * (#3366). This module only produces the CSP headers (and the
  * Reporting-Endpoints header when a report URL exists). Apps in
  * `ENFORCED_APPS` also send an enforcing Content-Security-Policy.
  *
