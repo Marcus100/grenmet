@@ -4,8 +4,8 @@
 
 Proposed 10 Dec 2026 (refs #3273; the 10 Dec factory review named this the most
 important gap). Nothing here is built. It waits for the owner's choice of
-option. The organisation is already on a paid GitHub plan, so there is no
-plan move to wait for. Related: [ADR-0041](0041-agent-autonomy.md),
+option. The organisation is reported as Enterprise (trial status
+unverified), so no plan move is assumed. Related: [ADR-0041](0041-agent-autonomy.md),
 [ADR-0042](0042-agents-merge-into-dev.md).
 
 ## Context
@@ -37,22 +37,28 @@ that leaves the owner's token in an agent's shell fixes nothing.
 
 ## Evidence
 
-- **Facts:** the repository belongs to the organisation `barrels-grenada` and
-  is public (checked with `gh api`, 10 Dec 2026). The `dev` ruleset has no
-  bypass actors and no review count. The merge limit lives in the hook and the
-  gate (read in this session).
-- **Facts from other issues:** runner limits already cap the factory at about
-  40 concurrent jobs, which a higher plan raises (#3141). Codex hooks fail open
-  (#3287).
-- **Plan, as observed:** `gh api orgs/barrels-grenada` reported the plan
-  `enterprise` with one seat filled on 10 Dec 2026. So the organisation is on
-  GitHub Enterprise Cloud today, and is not moving to Team. Whether this is a
-  trial is **not verified**; the owner should read the billing page. The
-  earlier plan to move to Team (#2678) is therefore not a step in this ADR.
-- **Features:** push rulesets (option C) and code-owner review in rulesets are
-  features of the paid plans; I read them as available on Enterprise Cloud for
-  this repository. **Not verified** against GitHub's documentation or by
-  creating one. The exact prices are not verified either.
+- **Facts:**
+  - The repository belongs to the organisation `barrels-grenada` and is
+    public (`gh api`, 10 Dec 2026). High.
+  - The `dev` ruleset has no bypass actors and no review count, and the
+    merge limit lives in the hook and the gate (read in this session). High.
+  - `gh api orgs/barrels-grenada` reported the plan `enterprise` with one
+    seat filled on 10 Dec 2026. High that the API said so.
+  - Runner limits already cap the factory (#3141), and Codex hooks fail
+    open (#3287). High (issue text).
+- **Interpretation:**
+  - The organisation is on GitHub Enterprise Cloud now, so no move to Team is
+    assumed. Medium; the API field is the only source.
+  - Push rulesets (option C) and code-owner review in rulesets are paid-plan
+    features, likely available on Enterprise Cloud for this repository. Low;
+    not checked against GitHub's documentation or by creating a ruleset.
+    Best practice, not a measurement.
+  - An agent token separate from the owner's is the only way GitHub can tell
+    agent from owner. Medium (heuristic).
+- **Uncertainty:**
+  - Whether the Enterprise plan is a trial, and its end date: **not
+    verified**; the owner should read the billing page.
+  - Prices and the exact feature list per plan: **not verified**.
 
 ## Options considered
 
@@ -73,8 +79,10 @@ I could not confirm them today.
 4. Add a small helper in `scripts/agents/` (an owner-merge file) that signs a
    short job token from the key and prints an installation token. The token
    lasts one hour and is limited to this repository.
-5. Replace the enforcement-path lines in `.github/CODEOWNERS` with the owner,
-   and set `require_code_owner_review: true` on the `dev` ruleset (an
+5. Add the enforcement-path lines to `.github/CODEOWNERS` (today it has only
+   `/.github/` among these paths), naming the owner. The owner is a personal
+   account, not an organisation team, so a team-based review route is not
+   available. Set `require_code_owner_review: true` on the `dev` ruleset (an
    owner-merge change to `infra/github/rulesets.json`, then
    `github-rulesets.mjs --snapshot`).
 6. Remove the owner's own `gh auth` login and any personal token from every
@@ -176,8 +184,7 @@ Useful only as an extra layer on top of A.
 **Merge speed:** fastest; no review wait.
 
 **Claude and Codex:** both use the owner's login. Claude is covered by the
-hook; Codex by the hook, with the fail-open caveat (#3287) and the Codex
-`.rules` file in review (#3287).
+hook; Codex by the hook, with the fail-open caveat (#3287).
 
 **Failure modes:** a hook that crashes, is edited, or is switched off for
 Codex lets an enforcement-file merge go through. The protection and the thing
