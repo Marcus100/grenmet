@@ -62,7 +62,8 @@ const SPACES = /\s+/gu;
 const HIDDEN = [
   /\{\s*\/\*[\s\S]*?\*\/\s*\}/gu,
   /<!--[\s\S]*?-->/gu,
-  /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$/gmu,
+  // A fence may be indented up to three spaces and closed by a longer fence.
+  /^ {0,3}((`|~)\2{2,})[^\n]*\n[\s\S]*?^ {0,3}\1\2*[ \t]*$/gmu,
 ];
 
 function attributes(source: string): Record<string, string> {

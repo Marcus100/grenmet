@@ -88,6 +88,12 @@ describe("extractEntries", () => {
         "```mdx",
         "<Entry>An example in a code block (#4444).</Entry>",
         "```",
+        "  ```",
+        "  <Entry>An indented code block (#5555).</Entry>",
+        "  ```",
+        "```",
+        "<Entry>Closed by a longer fence (#6666).</Entry>",
+        "````",
         "</New>",
       ].join("\n"),
     });
