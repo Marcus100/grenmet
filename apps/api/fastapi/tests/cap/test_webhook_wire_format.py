@@ -19,13 +19,13 @@ from src.organisations.config import organisations_settings
 from src.utils import secret_box
 from src.webhooks_out import ssrf
 
-KEY = "golden-cap-signing-secret-01"
+KEY = "fake-golden-cap-key"  # test-only, not a credential
 URL = "https://hooks.test:8443/cap/receive?partner=gms"
 ADDRESS = "93.184.216.34"
 PAYLOAD = {"event": "published", "alert_id": "cap-golden-0001", "count": 2}
 #: ``json.dumps(PAYLOAD, default=str)``: default separators, key order kept.
 BODY = b'{"event": "published", "alert_id": "cap-golden-0001", "count": 2}'
-SIGNATURE = "sha256=b08e588cce44f452ab2e22529bc031e1ba526aae4e98ce179747faf2fda06971"
+SIGNATURE = "sha256=a8f75e0db1b46201f38ca5fd9d7c69c0ce00a7a1f313a95963e90e82962bd0bc"
 
 #: Every header name on the wire (lower case), as the mock transport sees them.
 HEADER_NAMES = {
