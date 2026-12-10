@@ -99,6 +99,12 @@ is reached on its public host (Payload stays on Docker); image optimisation is
 off in the Workers build. Additive and off until the owner deploys it.
 Runbook: `docs/operations/gms-on-workers.md`.
 
+### Phase 4, account (9 December 2026, #2654)
+
+account builds for Workers like Events. Workers observability is off (an
+invitation token travels in the sign-in `returnTo` query). Additive and off
+until the owner deploys it. Runbook: `docs/operations/account-on-workers.md`.
+
 ### Phase 5, bookings (9 December 2026, #2654)
 
 bookings builds for Workers like Events. Differences: Workers observability is
