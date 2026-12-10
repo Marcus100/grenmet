@@ -165,3 +165,47 @@ def test_the_job_is_in_the_manifest() -> None:
     from src.aviationmet.register import DOMAIN
 
     assert [j.function for j in DOMAIN.jobs] == ["src.aviationmet.jobs:expire_warnings"]
+
+
+async def test_validity_may_not_have_started_long_ago(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    past = timedelta(minutes=11)
+    stale = _window(-past, timedelta(hours=3))
+    assert (await _post(async_client, world, **stale)).status_code == 422
+    recent = _window(-timedelta(minutes=5), timedelta(hours=3))
+    made = await _post(async_client, world, **recent)
+    assert made.status_code == 201, made.text
+    edit = await async_client.put(
+        f"{API}/warnings/{made.json()['id']}",
+        headers=world.h(world.forecaster),
+        json=_body(**stale),
+    )
+    assert edit.status_code == 422, edit.text
+
+
+@pytest.mark.parametrize(
+    "reason",
+    ["line one\nNNNN", "ends\n", "WMO =", "carriage\rreturn", "nul\x00", "has zczc"],
+)
+async def test_cancel_reason_uses_the_aftn_rule(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, reason: str
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    url = f"{API}/warnings/{draft['id']}"
+    await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
+    await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
+    refused = await async_client.post(
+        f"{url}/cancel", headers=world.h(world.forecaster), json={"reason": reason}
+    )
+    assert refused.status_code == 422, refused.text
+    ok = await async_client.post(
+        f"{url}/cancel",
+        headers=world.h(world.forecaster),
+        json={"reason": "Storm moved away (cleared)."},
+    )
+    assert ok.status_code == 200, ok.text

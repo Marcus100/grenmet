@@ -24,6 +24,9 @@ MAX_VALIDITY = timedelta(hours=24)
 #: How far ahead of now a validity period may start. Annex 3 sets no figure; this
 #: is a conservative local limit, a question for GMS (see the PR).
 MAX_LEAD = timedelta(hours=24)
+#: How far in the past a new or edited warning's validity may have started: enough
+#: for the time it takes to write one, not for back-dating.
+PAST_TOLERANCE = timedelta(minutes=10)
 _ICAO = re.compile(r"^[A-Z]{4}$")
 #: Free text goes into the message sent over AFTN: letters, digits, space and the
 #: punctuation Annex 10 permits, except ``=`` (the WMO end-of-report sign). No line breaks or control characters.
@@ -31,6 +34,19 @@ _AFTN_TEXT = re.compile(r"[A-Za-z0-9 \-?:().,'/+]*")
 _RUNWAY = re.compile(r"[0-9]{2}[LRClrc]?(/[0-9]{2}[LRClrc]?)?")
 #: AFTN message start and end codes, which would end or open a message early.
 _AFTN_CODES = ("NNNN", "ZCZC")
+
+
+def aftn_text(value: str | None, name: str) -> str | None:
+    """Free text that goes into the message sent: the AFTN set, no start or end codes."""
+    if value is None:
+        return None
+    if not _AFTN_TEXT.fullmatch(value):
+        raise ValueError(
+            f"{name} use letters, digits, spaces and - ? : ( ) . , ' / + only"
+        )
+    if any(code in value.upper() for code in _AFTN_CODES):
+        raise ValueError(f"{name} cannot contain NNNN or ZCZC")
+    return value
 
 
 class WarningFields(BaseModel):
@@ -52,15 +68,7 @@ class WarningFields(BaseModel):
     @field_validator("remarks")
     @classmethod
     def _remarks(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        if not _AFTN_TEXT.fullmatch(value):
-            raise ValueError(
-                "Remarks use letters, digits, spaces and - ? : ( ) . , ' / + only"
-            )
-        if any(code in value.upper() for code in _AFTN_CODES):
-            raise ValueError("Remarks cannot contain NNNN or ZCZC")
-        return value
+        return aftn_text(value, "Remarks")
 
     @field_validator("runway")
     @classmethod
@@ -121,6 +129,11 @@ class WarningCheck(BaseModel):
 
 class WarningCancel(BaseModel):
     reason: str | None = Field(default=None, max_length=300)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason(cls, value: str | None) -> str | None:
+        return aftn_text(value, "A reason")
 
 
 class TransmissionPublic(BaseModel):

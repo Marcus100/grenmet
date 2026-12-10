@@ -86,7 +86,7 @@ async def _world(db: AsyncSession) -> World:
 
 
 def _body(**changes: object) -> dict[str, object]:
-    start = utc_now() - timedelta(minutes=10)
+    start = utc_now() - timedelta(minutes=5)
     return {
         "kind": "aerodrome",
         "aerodrome": "tgpy",

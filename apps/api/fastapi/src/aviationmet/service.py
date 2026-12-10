@@ -27,7 +27,7 @@ from .models import (
     WarningKind,
     WarningStatus,
 )
-from .schemas import MAX_LEAD, WarningCreate, WarningUpdate
+from .schemas import MAX_LEAD, PAST_TOLERANCE, WarningCreate, WarningUpdate
 
 #: Outbox topic per (kind, action). No handler drains them yet (see ``__init__``).
 TOPICS: dict[tuple[str, str], str] = {
@@ -60,6 +60,10 @@ def _require_window(warning: AviationWarning) -> None:
     now = utc_now()
     if warning.valid_to <= now:
         raise AppValidationError("The validity period has already ended")
+    if warning.valid_from < now - PAST_TOLERANCE:
+        raise AppValidationError(
+            "Validity cannot have started more than 10 minutes ago"
+        )
     if warning.valid_from > now + MAX_LEAD:
         raise AppValidationError("Validity cannot start more than 24 hours ahead")
 
