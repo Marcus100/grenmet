@@ -12,4 +12,5 @@ export const janitorialContractorSchema = z.object({
   revision: z.int(),
   organisationId: z.union([z.string(), z.null()]),
   organisationSlug: z.union([z.string(), z.null()]),
+  organisationLocked: z.boolean(),
 });

@@ -395,13 +395,19 @@ function ContractorDialog({
             Organisation (slug)
           </FieldLabel>
           <Input
-            disabled={Boolean(contractor?.organisationSlug)}
+            disabled={Boolean(contractor?.organisationLocked)}
             id={`${id}-organisation`}
             maxLength={100}
             onChange={(e) => setOrganisation(e.target.value)}
             placeholder="The organisation that owns this company's uploads"
             value={organisation}
           />
+          {contractor?.organisationLocked ? (
+            <p className="text-muted-foreground text-sm">
+              Photos already exist for this company, so its organisation can no
+              longer be changed.
+            </p>
+          ) : null}
         </Field>
       ) : null}
       {contractor ? (

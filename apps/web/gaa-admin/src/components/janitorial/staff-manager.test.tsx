@@ -19,6 +19,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 import { catalogue, grants, staffList } from "@/lib/janitorial/test-fixtures";
 import { groupGrants, StaffManager } from "./staff-manager";
 
+const LOCK_NOTE = "Photos already exist";
 const BASE = "http://localhost";
 let received: unknown;
 let revoked: string | undefined;
@@ -55,14 +56,14 @@ afterEach(() => {
   linked = undefined;
 });
 
-function renderManager() {
+function renderManager(contractors = staffList.contractors) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <StaffManager
         buildings={catalogue.buildings}
         canManageScope
         canManageStaff
-        contractors={staffList.contractors}
+        contractors={contractors}
         grants={grants}
         staff={staffList.staff}
       />
@@ -119,6 +120,38 @@ describe("StaffManager", () => {
         expectedRevision: 2,
       })
     );
+  });
+
+  it("lets a scope manager change the organisation until photos exist", () => {
+    const linked = {
+      ...staffList.contractors[0],
+      organisationId: "org_1",
+      organisationSlug: "cleanco",
+      organisationLocked: false,
+    } as (typeof staffList.contractors)[number];
+    renderManager([linked]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit CleanCo Ltd" }));
+
+    const field = screen.getByLabelText("Organisation (slug)");
+    expect((field as HTMLInputElement).disabled).toBe(false);
+    expect(screen.queryByText(LOCK_NOTE, { exact: false })).toBeNull();
+  });
+
+  it("locks the organisation and says why once photos exist", () => {
+    const locked = {
+      ...staffList.contractors[0],
+      organisationId: "org_1",
+      organisationSlug: "cleanco",
+      organisationLocked: true,
+    } as (typeof staffList.contractors)[number];
+    renderManager([locked]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit CleanCo Ltd" }));
+
+    const field = screen.getByLabelText("Organisation (slug)");
+    expect((field as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(LOCK_NOTE, { exact: false })).toBeTruthy();
   });
 
   it("revokes a building grant", async () => {

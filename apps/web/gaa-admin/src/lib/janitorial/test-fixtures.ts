@@ -164,6 +164,7 @@ export const staffList: JanitorialStaffList = {
       revision: 1,
       organisationId: null,
       organisationSlug: null,
+      organisationLocked: false,
     },
   ],
   staff: [

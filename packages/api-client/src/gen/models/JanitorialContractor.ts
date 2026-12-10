@@ -15,4 +15,5 @@ export type JanitorialContractor = {
   revision: number;
   organisationId: string | null;
   organisationSlug: string | null;
+  organisationLocked: boolean;
 };

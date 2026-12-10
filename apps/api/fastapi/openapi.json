@@ -128777,6 +128777,10 @@
               }
             ],
             "title": "Organisationslug"
+          },
+          "organisationLocked": {
+            "type": "boolean",
+            "title": "Organisationlocked"
           }
         },
         "type": "object",
@@ -128786,7 +128790,8 @@
           "active",
           "revision",
           "organisationId",
-          "organisationSlug"
+          "organisationSlug",
+          "organisationLocked"
         ],
         "title": "JanitorialContractor"
       },

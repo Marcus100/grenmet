@@ -1002,6 +1002,16 @@ async def orgs(
             db_async, name=slug.replace("-", " ").title(), slug=slug
         )
         made[slug] = organisation.id
+    for organisation_id in made.values():
+        await organisations_service.set_app_enabled(
+            db_async,
+            organisation_id=organisation_id,
+            app_key="janitorial",
+            enabled=True,
+        )
+    await organisations_service.create_organisation(
+        db_async, name="Plain Bakery", slug="plain-bakery"
+    )
     suspended = await organisations_service.create_organisation(
         db_async, name="Closed Cleaners", slug="closed-cleaners"
     )

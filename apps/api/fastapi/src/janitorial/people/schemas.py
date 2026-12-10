@@ -20,6 +20,8 @@ class JanitorialContractor(BaseModel):
     # The platform organisation that owns this contractor's uploads; null until linked.
     organisationId: str | None
     organisationSlug: str | None
+    # True once photos exist for the organisation: the link can no longer change.
+    organisationLocked: bool
 
 
 OrganisationSlug = Annotated[str, Field(min_length=1, max_length=100)]

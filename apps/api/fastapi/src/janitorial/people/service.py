@@ -40,30 +40,46 @@ def _name(user: User | None) -> str | None:
     return " ".join(part for part in (user.first_name, user.last_name) if part)
 
 
+JANITOR_APP = "janitorial"
 LINK_FORBIDDEN = (
     "Only Barrels staff and janitorial scope managers can link an organisation"
 )
 UNKNOWN_ORGANISATION = "No active organisation has that slug"
+NO_JANITOR_APP = (
+    "That organisation does not use Barrels Janitor. Switch the app on for it first."
+)
 ORGANISATION_TAKEN = "Another contractor already uses that organisation"
 HAS_PHOTOS = "This contractor already has photos, so its organisation cannot change"
 
 
-async def _slugs(main: AsyncSession, contractors: list[Contractor]) -> dict[str, str]:
+async def _present(
+    session: AsyncSession, main: AsyncSession, contractors: list[Contractor]
+) -> list[schemas.JanitorialContractor]:
     ids = {c.organisation_id for c in contractors if c.organisation_id}
-    return await organisations_service.slugs_by_ids(main, ids)
-
-
-def _contractor(
-    contractor: Contractor, slugs: dict[str, str]
-) -> schemas.JanitorialContractor:
-    return schemas.JanitorialContractor(
-        id=contractor.id,
-        name=contractor.name,
-        active=contractor.active,
-        revision=contractor.revision,
-        organisationId=contractor.organisation_id,
-        organisationSlug=slugs.get(contractor.organisation_id or ""),
+    slugs = await organisations_service.slugs_by_ids(main, ids)
+    locked = (
+        set(
+            await session.scalars(
+                select(ProofPhoto.organisation_id)
+                .where(ProofPhoto.organisation_id.in_(ids))
+                .distinct()
+            )
+        )
+        if ids
+        else set()
     )
+    return [
+        schemas.JanitorialContractor(
+            id=c.id,
+            name=c.name,
+            active=c.active,
+            revision=c.revision,
+            organisationId=c.organisation_id,
+            organisationSlug=slugs.get(c.organisation_id or ""),
+            organisationLocked=c.organisation_id in locked,
+        )
+        for c in contractors
+    ]
 
 
 def _staff(member: Staff, user: User | None) -> schemas.JanitorialStaffMember:
@@ -98,7 +114,6 @@ async def staff_list(
     contractors = list(
         await session.scalars(select(Contractor).order_by(Contractor.name))
     )
-    slugs = await _slugs(main, contractors)
     members = list(await session.scalars(select(Staff)))
     users = await auth_service.get_users_by_ids(
         session=main, user_ids=[member.user_id for member in members]
@@ -106,7 +121,7 @@ async def staff_list(
     rows = [_staff(member, users.get(member.user_id)) for member in members]
     rows.sort(key=lambda row: (not row.active, (row.name or row.email or "").lower()))
     return schemas.JanitorialStaffList(
-        contractors=[_contractor(value, slugs) for value in contractors], staff=rows
+        contractors=await _present(session, main, contractors), staff=rows
     )
 
 
@@ -117,6 +132,12 @@ async def _active_organisation_id(main: AsyncSession, slug: str) -> str:
     organisation = await organisations_service.active_by_slug(main, slug.strip())
     if organisation is None:
         raise AppValidationError(UNKNOWN_ORGANISATION)
+    # Otherwise any scope manager could park an unrelated organisation here and
+    # block the real contractor (one contractor per organisation).
+    if not await organisations_service.is_app_enabled(
+        main, organisation_id=organisation.id, app_key=JANITOR_APP
+    ):
+        raise AppValidationError(NO_JANITOR_APP)
     return organisation.id
 
 
@@ -156,7 +177,7 @@ async def create_contractor(
         f"Contractor {payload.name} already exists, or another contractor "
         "already uses that organisation",
     )
-    return _contractor(contractor, await _slugs(main, [contractor]))
+    return (await _present(session, main, [contractor]))[0]
 
 
 async def update_contractor(
@@ -187,7 +208,7 @@ async def update_contractor(
             changes=changes,
         )
     await history.commit(session, f"Contractor {payload.name} already exists")
-    return _contractor(contractor, await _slugs(main, [contractor]))
+    return (await _present(session, main, [contractor]))[0]
 
 
 async def set_contractor_organisation(
@@ -212,11 +233,16 @@ async def set_contractor_organisation(
     organisation_id = await _active_organisation_id(main, payload.organisationSlug)
     if contractor.organisation_id != organisation_id:
         # Photo attaches hold a shared lock on this row, so none can slip in now.
-        has_photos = await session.scalar(
-            select(ProofPhoto.id)
-            .join(Staff, Staff.id == ProofPhoto.added_by_staff_id)
-            .where(Staff.contractor_id == contractor.id)
-            .limit(1)
+        # Photos the contractor's current organisation owns; where a cleaner works
+        # now does not matter (one contractor per organisation).
+        has_photos = (
+            await session.scalar(
+                select(ProofPhoto.id)
+                .where(ProofPhoto.organisation_id == contractor.organisation_id)
+                .limit(1)
+            )
+            if contractor.organisation_id
+            else None
         )
         if has_photos is not None:
             raise JanitorialConflict(HAS_PHOTOS)
@@ -241,7 +267,7 @@ async def set_contractor_organisation(
             changes=changes,
         )
         await history.commit(session, ORGANISATION_TAKEN)
-    return _contractor(contractor, await _slugs(main, [contractor]))
+    return (await _present(session, main, [contractor]))[0]
 
 
 # --- Staff -----------------------------------------------------------------

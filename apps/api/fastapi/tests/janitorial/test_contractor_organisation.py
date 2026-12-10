@@ -273,6 +273,8 @@ async def test_the_link_cannot_change_once_photos_exist(
     assert same.status_code == 200  # repeating the current link is not a change
     assert free.status_code == 200  # a contractor with no photos is unaffected
     assert kept["organisationId"] == orgs["cleanco"]
+    assert kept["organisationLocked"] is True
+    assert free.json()["organisationLocked"] is False
 
 
 async def test_the_database_itself_refuses_a_second_contractor_for_an_organisation(
@@ -295,3 +297,99 @@ async def test_the_database_itself_refuses_a_second_contractor_for_an_organisati
         )
     with fresh_weather_engine.begin() as connection:  # empty values never collide
         connection.execute(text("UPDATE contractors SET organisation_id = NULL"))
+
+
+async def test_the_freeze_follows_the_photos_not_where_cleaners_work_now(
+    api: Callable[..., httpx.AsyncClient],
+    accounts: Accounts,
+    orgs: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def usable(*_a: object, **_k: object) -> bool:
+        return True
+
+    monkeypatch.setattr(uploads, "file_is_usable", usable)
+    ids = await _roster(api, accounts)
+    async with api(*MANAGER) as client:
+        contractor = await _contractor(client, "CleanCo")
+        assert (await _put(client, contractor, "cleanco")).status_code == 200
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        visit = (
+            await client.post(
+                f"{BASE}/me/visits", json={"qrToken": qr.sign_area("GND-A0010")}
+            )
+        ).json()["id"]
+        await client.post(
+            f"{BASE}/me/visits/{visit}/photos", json={"fileId": str(uuid4())}
+        )
+    async with api(*MANAGER) as client:
+        staff = (await client.get(f"{BASE}/staff")).json()
+        maria = next(
+            row for row in staff["staff"] if row["userId"] == str(ids["maria"])
+        )
+        other = next(
+            row for row in staff["contractors"] if row["name"] == "Other Cleaners"
+        )
+        moved = await client.patch(
+            f"{BASE}/staff/{maria['id']}",
+            json={
+                "contractorId": other["id"],
+                "role": maria["role"],
+                "badgeNo": maria["badgeNo"],
+                "active": True,
+                "expectedRevision": maria["revision"],
+            },
+        )
+        assert moved.status_code == 200, moved.text
+        # CleanCo now has no cleaners, but its organisation still owns the photo.
+        stays = await _put(
+            client, await _contractor(client, "CleanCo"), "third-cleaners"
+        )
+        # Other Cleaners employs Maria now, yet owns no photos, so it is not frozen.
+        free = await _put(client, other, "other-cleaners")
+        kept = await _contractor(client, "CleanCo")
+    assert stays.status_code == 409
+    assert free.status_code == 200
+    assert kept["organisationId"] == orgs["cleanco"]
+
+
+@pytest.mark.usefixtures("orgs")
+async def test_an_organisation_without_janitorial_is_refused(
+    api: Callable[..., httpx.AsyncClient],
+) -> None:
+    async with api(*MANAGER) as client:
+        made = (
+            await client.post(f"{BASE}/contractors", json={"name": "CleanCo"})
+        ).json()
+        on_put = await _put(client, made, "plain-bakery")
+        on_create = await client.post(
+            f"{BASE}/contractors",
+            json={"name": "Other", "organisationSlug": "plain-bakery"},
+        )
+        after = await _contractor(client, "CleanCo")
+    assert on_put.status_code == 422
+    assert "Barrels Janitor" in on_put.json()["detail"]
+    assert on_create.status_code == 422
+    assert after["organisationId"] is None
+
+
+@pytest.mark.usefixtures("orgs")
+async def test_a_cleaner_outside_the_linked_organisation_cannot_attach_a_real_upload(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    # Nothing is mocked: storage looks the file up for the contractor's
+    # organisation, and the cleaner has no upload there, so it is refused.
+    ids = await _roster(api, accounts)
+    async with api(*MANAGER) as client:
+        contractor = await _contractor(client, "CleanCo")
+        assert (await _put(client, contractor, "cleanco")).status_code == 200
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        visit = (
+            await client.post(
+                f"{BASE}/me/visits", json={"qrToken": qr.sign_area("GND-A0010")}
+            )
+        ).json()["id"]
+        refused = await client.post(
+            f"{BASE}/me/visits/{visit}/photos", json={"fileId": str(uuid4())}
+        )
+    assert refused.status_code == 422
