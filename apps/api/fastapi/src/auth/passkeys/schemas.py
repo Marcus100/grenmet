@@ -29,6 +29,12 @@ class PasskeyOptionsPublic(BaseModel):
     expires_in_seconds: int
 
 
+class PasskeyEligibility(BaseModel):
+    """Whether this account may add a passkey now (the check registration makes)."""
+
+    can_register: bool
+
+
 class PasskeyRegisterVerify(BaseModel):
     ceremony_token: str = Field(min_length=32, max_length=256)
     credential: dict[str, Any] = Field(

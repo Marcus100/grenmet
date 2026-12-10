@@ -301,7 +301,7 @@ the API image and the local source mount contain the same migration assets.
 | `EMAIL_HASH_PEPPER` | Secret key for the HMAC-SHA256 hash of suppressed and unsubscribed email addresses (`src/utils/email_hash.py`). Generate with `openssl rand -base64 32 | tr -d '\n'` and store it without a trailing newline (`gh secret set EMAIL_HASH_PEPPER --env <env> < pepper-file`); the deploy's render-config step rejects a multi-line value. Never reuse `SECRET_KEY`. Unset is allowed only when `ENVIRONMENT=local` (a fixed dev key is used); outside local the API refuses to start without it (see "Startup secret checks" below), and a worker that hashes without it raises `EmailHashPepperMissingError`. Rotating or losing it makes every stored hash unmatchable, so keep a copy with the other backed-up secrets. |
 | `CAP_DELIVERY_FAILURE_RECIPIENTS` | Worker. Comma-separated GMS addresses emailed (through the notifications outbox) when a warning delivery job (email, push, webhooks, PDF and so on) has failed on every attempt. One email per failed job and address, deduplicated by job id; it names the warning headline, channel, attempts and error class only. Every recipient must hold an active Barrels account to receive the alert: an address with no account (a shared mailbox, for example) is skipped, and when every recipient is skipped the worker logs an error that Sentry captures (with the count and job id, no address). Empty (default): no email; the worker still logs an error that Sentry captures. |
 | `TRUSTED_WEB_SECRET` | Shared secret (at least 32 characters, `openssl rand -base64 32`) that Next.js web hosts send with `X-Visitor-IP` and `X-Visitor-Secret` so rate limits (`src/rate_limit.py`) key on the real visitor, not the web server. Empty, or locally a value shorter than 32 characters (a startup warning is logged, never the value), ignores both headers and keys on the connecting address, as does a wrong or missing secret, a non-ASCII value, and every `/auth` route, so a spoofed header changes nothing. IPv6 visitors key on their /64; IPv4-mapped IPv6 maps to IPv4. Set the same value for the API, `apps/web/bookings`, `apps/web/events`, `apps/web/gms` and `apps/web/mbia` (mbia: the contact form; gms: the weather site's email and browser alert sign-ups; without it every visitor shares one bucket of 5 email and 10 push sign-ups a minute); a web-side value under 32 characters fails the bookings, Events, gms and mbia env validation (the auth app also reads it, but the API ignores the pair on every `/auth` route, so deployment does not pass it to `web-auth`). The owner sets it on web-gms. Deploys (`render-env.py`, `deploy.yml`, `docker-compose.deploy.yml`) require it for staging and production, at least 32 characters, different from `SECRET_KEY` and every `*_SSO_CLIENT_SECRET`, and pass it to `api`, `web-events`, `web-gms`, `web-mbia` and `web-bookings` only. Outside local the API refuses to start with a set value shorter than 32 characters (see "Startup secret checks" below); empty stays allowed. Events forwards the pair on its server-side API calls (`apps/web/events/src/lib/api.ts`) but never on `/auth/email-code/*`, which the API ignores it on anyway. |
-| `VISITOR_IP_PROXY_HOPS` | The API, `apps/web/bookings`, `apps/web/events`, `apps/web/gms` and `apps/web/mbia` (whole number 1 to 5, anything else fails startup; default 1). Number of reverse proxies in front of the server that append to `x-forwarded-for` (1: the right-most entry, as written by a Traefik that does not trust its peer). Behind Cloudflare and a Traefik that trusts it (`trustedIPs`), 2. The visitor is counted from the right; leading entries are visitor-controlled and ignored, and `x-real-ip` is not used. On the API it sets the address that rate limits fall back to (`src/rate_limit.py` `connecting_address`; at 1 that is uvicorn's address, unchanged). Deploys set it from `CLOUDFLARE_PROXY_ENABLED` (`render-env.py`) for `api`, `web-events`, `web-gms`, `web-mbia` and `web-bookings`. Babydoll is a static site with no server and does not read it. The auth app has its own, `AUTH_VISITOR_PROXY_HOPS`. |
+| `VISITOR_IP_PROXY_HOPS` | The API, `apps/web/bookings`, `apps/web/events`, `apps/web/gms` (whole number 1 to 5, anything else fails startup; default 1). Number of reverse proxies in front of the server that append to `x-forwarded-for` (1: the right-most entry, as written by a Traefik that does not trust its peer). Behind Cloudflare and a Traefik that trusts it (`trustedIPs`), 2. The visitor is counted from the right; leading entries are visitor-controlled and ignored, and `x-real-ip` is not used. On the API it sets the address that rate limits fall back to (`src/rate_limit.py` `connecting_address`; at 1 that is uvicorn's address, unchanged). Deploys set it from `CLOUDFLARE_PROXY_ENABLED` (`render-env.py`) for `api`, `web-events`, `web-gms`, `web-mbia` and `web-bookings`. Babydoll is a static site with no server and does not read it. The auth app has its own, `AUTH_VISITOR_PROXY_HOPS`. |
 | `DEFAULT_RATE_LIMIT_PER_MINUTE` | The API (whole number, default 1000; 0 turns it off). Requests a minute per client address, shared across every route that has no `@limiter.limit` of its own (`src/rate_limit.py` `DefaultRateLimitMiddleware`); 1000 leaves room for a venue where many people share one Wi-Fi address. Never counted: the health and readiness probes, the Stripe, Resend and payment-provider webhooks and the CMS hook (matched by route template), a direct call from our own containers on the compose network (no forwarding header), and a trusted web host's call that names no visitor. Unmatched paths and 405s are counted. Redis down: per-process counting, then allowed (fail open). |
 | `DEFAULT_RATE_LIMIT_MODE` | The API (`log`, `enforce` or `off`; default `log`). `log` counts and logs `default rate limit would apply bucket_kind=... route=... suppressed=N` (at most once a minute per route and bucket kind; `N` counts the lines skipped) but never answers 429; `enforce` answers 429; `off` disables it. Read the logs, then switch to `enforce`. |
 | `INTERNAL_CALLER_NETWORK` | The API (CIDR, default `172.31.250.0/24`). The compose `grenmet` network; keep it equal to the subnet in `infra/docker/docker-compose.deploy.yml` and uvicorn's `--forwarded-allow-ips`. |
@@ -505,8 +505,8 @@ listed here.
 | Site | Registry key | Secret | Cookie (default) |
 |---|---|---|---|
 | docs | `docs` | `DOCS_SSO_CLIENT_SECRET` | `docs_session` (unused: docs has no sign-in since 30 Nov 2026, a static Pages site; the registration stays until the owner removes it) |
-| signal | `signal` | `SIGNAL_SSO_CLIENT_SECRET` | `signal_session` |
-| mbia | `mbia` | `MBIA_SSO_CLIENT_SECRET` | `mbia_session` |
+| signal | `signal` | `SIGNAL_SSO_CLIENT_SECRET` | `signal_session` (unused: signal has no sign-in since 30 Nov 2026, a static Pages site) |
+| mbia | `mbia` | `MBIA_SSO_CLIENT_SECRET` | `mbia_session` (unused: mbia has no sign-in since 30 Nov 2026, a static Pages site) |
 | gmsdash | `gmsdash` | `GMSDASH_SSO_CLIENT_SECRET` | `gmsdash_session` |
 | bookings | `bookings` | `BOOKINGS_SSO_CLIENT_SECRET` | `bookings_session` |
 | account | `account` | `ACCOUNT_SSO_CLIENT_SECRET` | `account_session` |
@@ -651,7 +651,6 @@ Signal has no database; newsletter sign-up is proxied to FastAPI (`/api/v1/subsc
 | `NEXT_PUBLIC_SITE_URL` | Public site URL (default `http://localhost:3004`) |
 | `NEXT_PUBLIC_SENTRY_DSN` | Sentry DSN (optional) |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Sentry environment label (default: `development`) |
-| `AUTH_API_V1_STR` / `AUTH_APP_URL` | API prefix (default `/api/v1`) and the Barrels sign-in app (default `http://localhost:3000`) |
 | `SIGNAL_SESSION_COOKIE_NAME` / `SIGNAL_SSO_CLIENT_SECRET` | Host-only session cookie (default `signal_session`) and the single sign-on secret (same value as the API's; empty keeps "Sign in" off) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Optional public Turnstile site key for the subscribe form; unset: no widget |
 
@@ -671,19 +670,17 @@ Barrels Events. No database; the Events API is called from the server at `AUTH_A
 
 ### MBIA (`apps/web/mbia/.env.local`, optional)
 
-MBIA has no required server secrets and no committed env example. Its typed
-defaults allow it to run without an env file.
+MBIA is a static export for Cloudflare Pages (ADR-0073): every variable is public and read
+when the site is built (or from `/runtime-env.js` in the container). It has no server
+secrets. Its typed defaults allow it to run without an env file.
 
 | Variable | Purpose |
 |---|---|
-| `AUTH_API_URL` | FastAPI origin the contact route proxies to (default `http://localhost:8000`). The recipient inbox is FastAPI's `MBIA_CONTACT_RECIPIENT` |
+| `NEXT_PUBLIC_API_URL` | FastAPI origin the browser calls for the flight board and the contact form (default `http://localhost:8000`; the Pages build picks production or staging from the branch, `scripts/static-export.mjs`). The recipient inbox is set in the organisation admin |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL (default: `http://localhost:3005`) |
 | `NEXT_PUBLIC_SENTRY_DSN` | Optional browser Sentry DSN |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Sentry environment label (default: `development`) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Optional public Turnstile site key for the contact form. Unset: no widget and no token (fine while FastAPI has `TURNSTILE_ENABLED` off) |
-| `AUTH_API_V1_STR` / `AUTH_APP_URL` | API prefix (default `/api/v1`) and the Barrels sign-in app (default `http://localhost:3000`) |
-| `MBIA_SESSION_COOKIE_NAME` / `MBIA_SSO_CLIENT_SECRET` | Host-only session cookie (default `mbia_session`) and the single sign-on secret (same value as the API's; empty keeps "Sign in" off) |
-| `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` | The visitor-address pair for the contact form (see the FastAPI table) |
 
 ### Commit web (`apps/web/commit`, Cloudflare Pages)
 

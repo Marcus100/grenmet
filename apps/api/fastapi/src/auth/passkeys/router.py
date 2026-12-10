@@ -11,6 +11,7 @@ from starlette.requests import Request
 from src.auth.passkeys import service, two_step
 from src.auth.passkeys.schemas import (
     PasskeyCeremonyVerify,
+    PasskeyEligibility,
     PasskeyOptionsPublic,
     PasskeyPublic,
     PasskeyRegistered,
@@ -375,6 +376,23 @@ async def redeem_step_up(
 ) -> StepUpPublic:
     _ = request
     return await two_step.redeem_step_up(session, current_user, token, body.request_id)
+
+
+@router.get(
+    "/eligibility",
+    response_model=PasskeyEligibility,
+    status_code=200,
+    summary="Whether you may add a passkey",
+    description="True when this account is in the passkey pilot, the check registration makes. The auth site asks before it offers the upgrade prompt.",
+    responses={
+        401: {"model": ApiError, "description": "Authentication required"},
+        404: _FLAG_OFF,
+    },
+)
+async def passkey_eligibility(
+    *, session: SessionDep, current_user: OwnAccountAnyUser, _flag: PasskeysOn
+) -> PasskeyEligibility:
+    return await service.registration_eligibility(session, current_user)
 
 
 @router.get(

@@ -86,6 +86,7 @@ export { authLoginAccessToken } from "./authLoginAccessToken.js";
 export { authLoginSession } from "./authLoginSession.js";
 export { authLogoutAllSessions } from "./authLogoutAllSessions.js";
 export { authLogoutSession } from "./authLogoutSession.js";
+export { authPasskeyEligibility } from "./authPasskeyEligibility.js";
 export { authRecordAccessReview } from "./authRecordAccessReview.js";
 export { authRecoverPassword } from "./authRecoverPassword.js";
 export { authRecoverPasswordHtmlContent } from "./authRecoverPasswordHtmlContent.js";

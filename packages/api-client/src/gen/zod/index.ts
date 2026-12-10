@@ -1074,6 +1074,15 @@ export {
 export { authoredProductsSchema } from "./authoredProductsSchema.js";
 export { authoringErrorSchema } from "./authoringErrorSchema.js";
 export {
+  authPasskeyEligibilityErrorSchema,
+  authPasskeyEligibilityResponseSchema,
+  authPasskeyEligibilityStatus200Schema,
+  authPasskeyEligibilityStatus401Schema,
+  authPasskeyEligibilityStatus403Schema,
+  authPasskeyEligibilityStatus404Schema,
+  authPasskeyEligibilityStatus422Schema,
+} from "./authPasskeyEligibilitySchema.js";
+export {
   authRecordAccessReviewBodySchema,
   authRecordAccessReviewErrorSchema,
   authRecordAccessReviewPathAssignmentIdSchema,
@@ -10704,6 +10713,7 @@ export { parkingPermitListPublicSchema } from "./parkingPermitListPublicSchema.j
 export { parkingPermitPublicSchema } from "./parkingPermitPublicSchema.js";
 export { parkingPermitSubmitSchema } from "./parkingPermitSubmitSchema.js";
 export { passkeyCeremonyVerifySchema } from "./passkeyCeremonyVerifySchema.js";
+export { passkeyEligibilitySchema } from "./passkeyEligibilitySchema.js";
 export { passkeyOptionsPublicSchema } from "./passkeyOptionsPublicSchema.js";
 export { passkeyPublicSchema } from "./passkeyPublicSchema.js";
 export { passkeyRegisteredSchema } from "./passkeyRegisteredSchema.js";

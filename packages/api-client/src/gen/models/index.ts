@@ -1100,6 +1100,16 @@ export type {
 export type { AuthoredProducts } from "./AuthoredProducts.js";
 export type { AuthoringError } from "./AuthoringError.js";
 export type {
+  AuthPasskeyEligibilityOptions,
+  AuthPasskeyEligibilityResponse,
+  AuthPasskeyEligibilityResponses,
+  AuthPasskeyEligibilityStatus200,
+  AuthPasskeyEligibilityStatus401,
+  AuthPasskeyEligibilityStatus403,
+  AuthPasskeyEligibilityStatus404,
+  AuthPasskeyEligibilityStatus422,
+} from "./AuthPasskeyEligibility.js";
+export type {
   AuthRecordAccessReviewBody,
   AuthRecordAccessReviewOptions,
   AuthRecordAccessReviewPath,
@@ -10641,6 +10651,7 @@ export type { ParkingPermitListPublic } from "./ParkingPermitListPublic.js";
 export type { ParkingPermitPublic } from "./ParkingPermitPublic.js";
 export type { ParkingPermitSubmit } from "./ParkingPermitSubmit.js";
 export type { PasskeyCeremonyVerify } from "./PasskeyCeremonyVerify.js";
+export type { PasskeyEligibility } from "./PasskeyEligibility.js";
 export type { PasskeyOptionsPublic } from "./PasskeyOptionsPublic.js";
 export type { PasskeyPublic } from "./PasskeyPublic.js";
 export type { PasskeyRegistered } from "./PasskeyRegistered.js";

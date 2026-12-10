@@ -58,6 +58,7 @@ from src.auth.passkeys import names
 from src.auth.passkeys.models import PasskeyCredential
 from src.auth.passkeys.schemas import (
     NICKNAME_MAX_LENGTH,
+    PasskeyEligibility,
     PasskeyOptionsPublic,
     PasskeyPublic,
     PasskeyRegistered,
@@ -79,6 +80,8 @@ from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
 
+#: ``code`` of the 400 a passkey sign-in gives when the account also needs a code.
+TOTP_CODE_REQUIRED_CODE = "totp_code_required"
 REGISTRATION_PURPOSE = "passkey_reg"
 AUTHENTICATION_PURPOSE = "passkey_auth"
 #: A step-up request an admin session made and a passkey ceremony verified (two_step.py).
@@ -188,6 +191,14 @@ async def _owned(
 
 async def list_passkeys(session: AsyncSession, user: User) -> list[PasskeyPublic]:
     return [_public(row) for row in await _credentials(session, user)]
+
+
+async def registration_eligibility(
+    session: AsyncSession, user: User
+) -> PasskeyEligibility:
+    """Whether registration would be allowed for this account: the pilot check that
+    ``registration_options`` and ``register_verify`` make."""
+    return PasskeyEligibility(can_register=await in_pilot(session, user))
 
 
 async def _audit(
@@ -306,7 +317,7 @@ async def delete_for_user(session: AsyncSession, user_id: uuid.UUID) -> None:
 
 
 async def _require_fresh_proof(
-    session: AsyncSession, user: User, token: str
+    session: AsyncSession, user: User, token: str, *, lock_session: bool = False
 ) -> LoginSession:
     """A sign-in from the last 10 minutes (403 ``recent_sign_in_required``), and where
     two-step is required and the account already has a second factor, a session that
@@ -317,6 +328,16 @@ async def _require_fresh_proof(
     login_session = await _login_session(session, user, token)
     if login_session is None:
         raise _coded("Sign in again.", "recent_sign_in_required")
+    if lock_session:
+        # The route checked the session before the account lock was taken: reload it
+        # under a row lock, so a sign-out or revocation in between is seen and no
+        # passkey is saved for a session that has ended.
+        await session.refresh(login_session, with_for_update=True)
+        if (
+            login_session.revoked_at is not None
+            or login_session.expires_at <= utc_now()
+        ):
+            raise _coded("Sign in again.", "recent_sign_in_required")
     # Whatever AUTH_PRIVILEGED_MFA_MODE says: an account that already has a second
     # factor never gets another one from a mailbox-only session.
     if (
@@ -554,7 +575,9 @@ async def registration_verify(
     if not await in_pilot(session, user):
         raise await _fail(session, user)
     try:
-        login_session = await _require_fresh_proof(session, user, token)
+        login_session = await _require_fresh_proof(
+            session, user, token, lock_session=True
+        )
         first_privileged = await _is_first_privileged_factor(session, user)
         if first_privileged:
             await _require_mailbox_proof(session, user, login_session)
@@ -801,8 +824,13 @@ async def authentication_verify(
     if not passkey_is_two_step:
         try:
             await app_service._require_totp(session, user, body.totp_code)
-        except AppException:
+        except AppException as refusal:
             await session.commit()  # the spent challenge stays spent
+            if refusal.status_code == 400:
+                # The passkey was fine: only the authenticator code is missing or wrong.
+                # The challenge is spent, so the page asks for the code and starts a
+                # fresh ceremony (a lockout, 429, keeps its own answer).
+                refusal.extra = {"code": TOTP_CODE_REQUIRED_CODE}
             raise
 
     row.sign_count = verified.new_sign_count
@@ -910,7 +938,7 @@ async def remove(
     # a change to ``totp_enabled`` in between is seen.
     await session.refresh(user, with_for_update=True)
     row = await _owned(session, user, passkey_id, lock=True)
-    await _require_fresh_proof(session, user, token)
+    await _require_fresh_proof(session, user, token, lock_session=True)
     if (
         not user.totp_enabled
         and not user.is_superuser
