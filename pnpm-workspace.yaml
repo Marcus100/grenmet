@@ -102,8 +102,7 @@ catalog:
   # UI
   lucide-react: ^1.88.0
 
-  # Brand marks for the GMS footer social links (CC0). Pinned exactly: the
-  # release-age exclusion above names this version.
+  # Brand marks for the GMS footer social links (CC0). Pinned exactly.
   simple-icons: 16.40.0
   "@base-ui/react": "^1.9.0"
   class-variance-authority: "^0.7.1"
@@ -188,8 +187,8 @@ catalog:
 
   # Next.js on Cloudflare Workers (ADR-0073 phase 2, #2652). Owner approved
   # 9 Dec 2026. Exact versions, each at least two weeks old when added.
-  "@opennextjs/cloudflare": "1.20.20"
-  wrangler: "4.171.0"
+  "@opennextjs/cloudflare": "1.20.18"
+  wrangler: "4.168.0"
 
   # Passkeys (ADR-0082): browser side of WebAuthn
   "@simplewebauthn/browser": ^14.0.0
