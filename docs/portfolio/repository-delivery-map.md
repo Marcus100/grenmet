@@ -151,6 +151,7 @@ GMS or GAA.
 | `infra/postgres` | Barrels database bootstrap and compatibility assets | Active | Keep roles/extensions aligned with application migrations and independently managed stacks |
 | `infra/cloudflare` | Barrels edge configuration: vendored Cloudflare edge address ranges | Active; used only when `CLOUDFLARE_PROXY_ENABLED` is on | Refresh with `scripts/production/cloudflare_ranges.py --check` / `--update` (quarterly); trusted by Traefik and the origin firewall ([runbook](../operations/cloudflare-proxy.md)) |
 | `infra/github` | Barrels repository governance: committed snapshot of GitHub branch rulesets | Active | Regenerate with `scripts/guardrails/github-rulesets.mjs --snapshot` after a ruleset change; `rulesets-drift.yml` fails when GitHub differs from it |
+| `infra/workers` | Barrels Cloudflare Workers that are not apps: `promote-trigger` cron dispatches `promote-staging.yml` (#3421) | Active; deployed by the owner with `wrangler deploy`, never from CI | Secret `GITHUB_DISPATCH_TOKEN` (fine-grained, Actions read and write); runbook in [staging promotion automation](../operations/staging-promotion-automation.md) |
 | `.github/workflows` | Barrels engineering delivery automation | Active | CI, images, deployment orchestration, backups, and database preparation |
 | `.github/security` | Barrels engineering security policy | Active | Versioned, reviewed vulnerability exceptions with bounded expiry |
 | `.github/actions` | Reusable Barrels CI actions | Active | Centralize supported setup behavior without hiding workflow permissions |
