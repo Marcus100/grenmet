@@ -108,6 +108,7 @@ describe("API proxy route: forwarded request headers", () => {
           "accept-language": "en",
           authorization: "Bearer caller-supplied",
           "x-forwarded-for": "203.0.113.9",
+          "x-barrels-organisation": "org-1",
           "x-forwarded-host": "evil.example",
           "x-request-id": "req-1",
           "x-steer": "elsewhere",
@@ -121,6 +122,7 @@ describe("API proxy route: forwarded request headers", () => {
       accept: "application/json",
       "accept-language": "en",
       authorization: "Bearer access-1",
+      "x-barrels-organisation": "org-1",
       "x-request-id": "req-1",
     });
     expect(sent.get("cookie")).toBeNull();

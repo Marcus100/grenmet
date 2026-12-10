@@ -38,6 +38,7 @@ const FORWARDED_REQUEST_HEADERS = [
   "if-none-match",
   "if-unmodified-since",
   "range",
+  "x-barrels-organisation",
   "x-request-id",
 ] as const;
 
