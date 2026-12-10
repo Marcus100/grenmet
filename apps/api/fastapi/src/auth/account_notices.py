@@ -82,12 +82,15 @@ IF_NOT_YOU = (
     "your other sessions on the Security page of your Barrels account."
 )
 
-#: A password change ends sessions but never removes a passkey, so a passkey notice
-#: points at the passkey itself (an attacker's passkey would survive a password change).
+#: A password change never removes a passkey and removing a passkey never ends the
+#: sessions already open, so the passkey notice asks for both.
 IF_NOT_YOU_PASSKEY = (
-    "If this was not you, secure your account now: open the Security page of your "
-    "Barrels account and remove the passkey you do not recognise, or contact the "
-    "Barrels team to have it removed. Changing your password does not remove it."
+    "If this was not you, secure your account now. On the Security page of your "
+    "Barrels account, remove the passkey you do not recognise (or contact the Barrels "
+    "team to have it removed), then sign out your other sessions and, if your "
+    "password may be compromised, change it. Removing the passkey alone does not "
+    "end a session that is already signed in, and changing your password does not "
+    "remove a passkey, so do all of these."
 )
 _IF_NOT_YOU_BY_CHANGE = {Change.PASSKEY_ADDED: IF_NOT_YOU_PASSKEY}
 
