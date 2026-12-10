@@ -54,7 +54,7 @@ export function authReplaceRecoveryCodesMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Returns eight recovery codes once after confirming an authenticator code or an unused recovery code. The password is also required when the account has one; email-code accounts send none. Only hashes are stored.
+ * @description Returns eight recovery codes once. Needs a recent sign-in or "Confirm it's you" from the last 10 minutes (403 `recent_sign_in_required`), which already proved the password and authenticator code. A code sent in the body is still checked (an authenticator code or an unused recovery code, and the password when the account has one). Only hashes are stored.
  * @summary Replace MFA recovery codes
  * {@link /api/v1/auth/users/me/security/recovery-codes}
  */

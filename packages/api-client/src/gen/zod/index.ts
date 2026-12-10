@@ -1495,7 +1495,6 @@ export {
   authUpdateUserMeErrorSchema,
   authUpdateUserMeResponseSchema,
   authUpdateUserMeStatus200Schema,
-  authUpdateUserMeStatus400Schema,
   authUpdateUserMeStatus401Schema,
   authUpdateUserMeStatus403Schema,
   authUpdateUserMeStatus409Schema,

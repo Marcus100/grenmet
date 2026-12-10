@@ -6,7 +6,11 @@ from starlette.requests import Request
 from src.auth import app_service, step_up
 from src.auth import modern_service as service
 from src.auth import superuser_invitation as invitations
-from src.auth.account_security import new_recovery_codes, revoke_owned_session
+from src.auth.account_security import (
+    new_recovery_codes,
+    require_recent_sign_in,
+    revoke_owned_session,
+)
 from src.auth.app_schemas import AccountEmailCodeStart, AppEmailCodeVerify
 from src.auth.code_risk import code_request_risk
 from src.auth.lockout import normalised_address
@@ -162,8 +166,12 @@ async def read_account_security(
     response_model=RecoveryCodesPublic,
     status_code=200,
     summary="Replace MFA recovery codes",
-    description="Returns eight recovery codes once after confirming an authenticator code or an unused recovery code. The password is also required when the account has one; email-code accounts send none. Only hashes are stored.",
+    description='Returns eight recovery codes once. Needs a recent sign-in or "Confirm it\'s you" from the last 10 minutes (403 `recent_sign_in_required`), which already proved the password and authenticator code. A code sent in the body is still checked (an authenticator code or an unused recovery code, and the password when the account has one). Only hashes are stored.',
     responses={
+        403: {
+            "model": ApiError,
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+        },
         400: {"model": ApiError, "description": "Confirmation failed"},
         429: {
             "model": RateLimitedBody,
@@ -178,9 +186,11 @@ async def replace_recovery_codes(
     request: Request,
     session: SessionDep,
     current_user: RateLimitedOwnAccountAnyUser,
+    token: TokenDep,
     body: SecurityProof,
 ) -> RecoveryCodesPublic:
     _ = request
+    await require_recent_sign_in(session, current_user, token)
     return RecoveryCodesPublic(
         codes=await new_recovery_codes(session, current_user, body.password, body.code)
     )

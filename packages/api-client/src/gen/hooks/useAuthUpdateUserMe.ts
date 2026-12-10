@@ -14,7 +14,6 @@ import { authUpdateUserMe } from "../clients/authUpdateUserMe.js";
 import type {
   AuthUpdateUserMeOptions,
   AuthUpdateUserMeStatus200,
-  AuthUpdateUserMeStatus400,
   AuthUpdateUserMeStatus401,
   AuthUpdateUserMeStatus403,
   AuthUpdateUserMeStatus409,
@@ -34,7 +33,6 @@ export function authUpdateUserMeMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthUpdateUserMeStatus200,
     ResponseErrorConfig<
-      | AuthUpdateUserMeStatus400
       | AuthUpdateUserMeStatus401
       | AuthUpdateUserMeStatus403
       | AuthUpdateUserMeStatus409
@@ -52,7 +50,7 @@ export function authUpdateUserMeMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Update profile fields for the currently authenticated user.
+ * @description Update profile fields for the currently authenticated user. Changing the email needs a recent sign-in or "Confirm it's you" from the last 10 minutes (403 `recent_sign_in_required`); this session stays signed in, every other session ends, and the new address must be confirmed.
  * @summary Update current user
  * {@link /api/v1/auth/users/me}
  */
@@ -61,7 +59,6 @@ export function useAuthUpdateUserMe<TContext>(
     mutation?: UseMutationOptions<
       AuthUpdateUserMeStatus200,
       ResponseErrorConfig<
-        | AuthUpdateUserMeStatus400
         | AuthUpdateUserMeStatus401
         | AuthUpdateUserMeStatus403
         | AuthUpdateUserMeStatus409
@@ -86,7 +83,6 @@ export function useAuthUpdateUserMe<TContext>(
   ) as UseMutationOptions<
     AuthUpdateUserMeStatus200,
     ResponseErrorConfig<
-      | AuthUpdateUserMeStatus400
       | AuthUpdateUserMeStatus401
       | AuthUpdateUserMeStatus403
       | AuthUpdateUserMeStatus409
@@ -100,7 +96,6 @@ export function useAuthUpdateUserMe<TContext>(
   return useMutation<
     AuthUpdateUserMeStatus200,
     ResponseErrorConfig<
-      | AuthUpdateUserMeStatus400
       | AuthUpdateUserMeStatus401
       | AuthUpdateUserMeStatus403
       | AuthUpdateUserMeStatus409
@@ -119,7 +114,6 @@ export function useAuthUpdateUserMe<TContext>(
   ) as UseMutationResult<
     AuthUpdateUserMeStatus200,
     ResponseErrorConfig<
-      | AuthUpdateUserMeStatus400
       | AuthUpdateUserMeStatus401
       | AuthUpdateUserMeStatus403
       | AuthUpdateUserMeStatus409

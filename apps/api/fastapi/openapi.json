@@ -1026,7 +1026,7 @@
           "users"
         ],
         "summary": "Update current user",
-        "description": "Update profile fields for the currently authenticated user.",
+        "description": "Update profile fields for the currently authenticated user. Changing the email needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`); this session stays signed in, every other session ends, and the new address must be confirmed.",
         "operationId": "authUpdateUserMe",
         "requestBody": {
           "content": {
@@ -1059,8 +1059,8 @@
               }
             }
           },
-          "400": {
-            "description": "Changing the email needs the current password or emailed code (detail starts email_change_proof_required), or the proof is wrong",
+          "403": {
+            "description": "Changing the email needs a sign-in or confirmation from the last 10 minutes (`code: recent_sign_in_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1091,16 +1091,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -1832,7 +1822,7 @@
           "users"
         ],
         "summary": "Change current user password",
-        "description": "Change password for the currently authenticated user.",
+        "description": "Change password for the currently authenticated user. Needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`). This session stays signed in; every other session ends. A current_password sent is still checked.",
         "operationId": "authUpdatePasswordMe",
         "requestBody": {
           "content": {
@@ -1861,6 +1851,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -1895,16 +1895,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -2364,7 +2354,7 @@
           "2fa"
         ],
         "summary": "Begin 2FA enrollment",
-        "description": "Generate a new TOTP secret and provisioning URI. 2FA is not active until a code is confirmed via /auth/users/me/security/2fa/activate. For a privileged account a one-time code is emailed to the account, and activation needs it as email_code (email_code_required is true).",
+        "description": "Generate a new TOTP secret and provisioning URI. 2FA is not active until a code is confirmed via /auth/users/me/security/2fa/activate. For a privileged account a one-time code is emailed to the account, and activation needs it as email_code (email_code_required is true). Needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`).",
         "operationId": "authTwofaSetup",
         "responses": {
           "200": {
@@ -2398,7 +2388,7 @@
             }
           },
           "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2534,7 +2524,7 @@
           "2fa"
         ],
         "summary": "Disable 2FA",
-        "description": "Disable 2FA after confirming the account password and an authenticator or recovery code. An account with no password (it signs in with email codes) sends email_code, the code emailed by POST /auth/users/me/security/2fa/code, instead.",
+        "description": "Disable 2FA. Needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`), which already proved the password and authenticator code. A code sent in the body is still checked, with the account password, or for an account with no password email_code from POST /auth/users/me/security/2fa/code.",
         "operationId": "authTwofaDisable",
         "requestBody": {
           "content": {
@@ -2563,6 +2553,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -2597,16 +2597,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -77683,7 +77673,7 @@
           "modern-auth"
         ],
         "summary": "Replace MFA recovery codes",
-        "description": "Returns eight recovery codes once after confirming an authenticator code or an unused recovery code. The password is also required when the account has one; email-code accounts send none. Only hashes are stored.",
+        "description": "Returns eight recovery codes once. Needs a recent sign-in or \"Confirm it's you\" from the last 10 minutes (403 `recent_sign_in_required`), which already proved the password and authenticator code. A code sent in the body is still checked (an authenticator code or an unused recovery code, and the password when the account has one). Only hashes are stored.",
         "operationId": "authReplaceRecoveryCodes",
         "requestBody": {
           "content": {
@@ -77712,6 +77702,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -77746,16 +77746,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -151687,16 +151677,20 @@
             "title": "Password"
           },
           "code": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 6,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Code"
           }
         },
         "type": "object",
-        "required": [
-          "code"
-        ],
         "title": "SecurityProof"
       },
       "SecuritySessionPublic": {
@@ -164744,9 +164738,16 @@
       "TwoFactorDisableRequest": {
         "properties": {
           "code": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 6,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Code"
           },
           "password": {
@@ -164776,9 +164777,6 @@
           }
         },
         "type": "object",
-        "required": [
-          "code"
-        ],
         "title": "TwoFactorDisableRequest"
       },
       "TwoFactorSetupResponse": {
@@ -164913,7 +164911,14 @@
       "UpdatePassword": {
         "properties": {
           "current_password": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Current Password"
           },
           "new_password": {
@@ -164926,7 +164931,6 @@
         },
         "type": "object",
         "required": [
-          "current_password",
           "new_password"
         ],
         "title": "UpdatePassword"

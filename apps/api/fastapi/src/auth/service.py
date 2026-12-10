@@ -288,15 +288,25 @@ async def update_user(
 
 
 async def update_user_me(
-    *, session: AsyncSession, current_user: User, user_in: UserUpdateMe
+    *,
+    session: AsyncSession,
+    current_user: User,
+    user_in: UserUpdateMe,
+    confirmed: bool = False,
+    keep_session_id: uuid.UUID | None = None,
 ) -> User:
+    """Update the person's own fields.
+
+    ``confirmed=True`` means the caller already required a fresh "Confirm it's you"
+    (#3083), so a changed email needs no proof in the body. A changed email ends every
+    session except ``keep_session_id`` (this device stays signed in)."""
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
     changes_email = bool(user_in.email) and user_in.email != current_user.email
-    if changes_email:
-        # Proof comes first, so another address is not revealed without it (#1535).
-        # Lazy import: email_change imports app_service, which imports this module.
-        from src.auth import email_change
+    # Lazy import: email_change imports app_service, which imports this module.
+    from src.auth import email_change
 
+    if changes_email and not confirmed:
+        # Proof comes first, so another address is not revealed without it (#1535).
         await email_change.require_proof(
             session=session,
             user=current_user,
@@ -326,9 +336,10 @@ async def update_user_me(
         current_user.email_verified_at = None
         current_user.email_verification_required = True
         await _unlink_business_contacts(session, current_user.id)
-        await session.execute(
-            delete(AuthSession).where(AuthSession.user_id == current_user.id)
-        )
+        ended = delete(AuthSession).where(AuthSession.user_id == current_user.id)
+        if keep_session_id is not None:
+            ended = ended.where(AuthSession.id != keep_session_id)
+        await session.execute(ended)
         email_change.notify_old_address(session, old_email=old_email)
     for key, value in user_data.items():
         setattr(current_user, key, value)
@@ -386,8 +397,12 @@ async def set_password(
     user: User,
     new_password: str,
     audit_action: str = PASSWORD_CHANGED,
+    keep_session_id: uuid.UUID | None = None,
 ) -> None:
     """Set the password, end every session and challenge, and audit it (#2916).
+
+    ``keep_session_id`` spares the session that made the change (#3083): the person
+    stays signed in on this device and every other one ends. Left out, all end.
 
     ``audit_action`` is ``password_changed`` (the signed-in change) or
     ``password_reset`` (the emailed link). The row holds no password or hash."""
@@ -397,7 +412,10 @@ async def set_password(
     from src.auth.modern_models import AuthChallenge
 
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user.id))
-    await session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    ended = delete(AuthSession).where(AuthSession.user_id == user.id)
+    if keep_session_id is not None:
+        ended = ended.where(AuthSession.id != keep_session_id)
+    await session.execute(ended)
     await record_auth_event(session, user, audit_action, method="password")
     account_notices.notify(
         session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
@@ -407,7 +425,12 @@ async def set_password(
 
 
 async def update_password(
-    *, session: AsyncSession, user: User, current_password: str, new_password: str
+    *,
+    session: AsyncSession,
+    user: User,
+    current_password: str | None,
+    new_password: str,
+    keep_session_id: uuid.UUID | None = None,
 ) -> None:
     """Change the password once the current one is checked (#1533).
 
@@ -420,16 +443,30 @@ async def update_password(
     the password cannot reset it between guesses. A completed sign-in clears the
     account-wide count and that address's count, but not the ``SIGNED_IN`` lock: it
     expires after ``LOGIN_LOCKOUT_SECONDS``.
+
+    ``current_password=None`` means the caller already required a fresh "Confirm it's
+    you" (``account_security.require_recent_sign_in``, #3083), which proved the
+    password; a value sent is still checked. ``keep_session_id`` keeps that session.
     """
     if await sign_in_locked(user.email, SIGNED_IN):
         raise AccountLockedError()
-    if not await verify_password_async(current_password, user.hashed_password):
-        await record_sign_in_failure(user.email, SIGNED_IN)
-        raise AppException("Incorrect password", 400)
-    if current_password == new_password:
+    if current_password is not None:
+        if not await verify_password_async(current_password, user.hashed_password):
+            await record_sign_in_failure(user.email, SIGNED_IN)
+            raise AppException("Incorrect password", 400)
+        if current_password == new_password:
+            raise AppException(
+                "New password must be different from current password", 400
+            )
+    elif await verify_password_async(new_password, user.hashed_password):
         raise AppException("New password must be different from current password", 400)
     await breached_passwords.refuse_if_breached(new_password)
-    await set_password(session=session, user=user, new_password=new_password)
+    await set_password(
+        session=session,
+        user=user,
+        new_password=new_password,
+        keep_session_id=keep_session_id,
+    )
 
 
 async def verify_disable_proof(

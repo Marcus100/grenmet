@@ -37,3 +37,4 @@
 
 ## Tests
 `tests/auth/` (routers, 2FA, lockout, devices, modern auth, token TTL, user management, permission registry); `tests/profile_images/`. Related: ADR-0002, `packages/auth/AGENTS.md`, `apps/web/auth/AGENTS.md`, `docs/security.md`.
+- **Confirm it's you (#3083):** `PATCH /users/me` (a changed email), `PATCH /users/me/password`, 2FA `setup`/`disable` and `recovery-codes` call `require_recent_sign_in` (a sign-in or `confirm_identity` stamp under `AUTH_STEP_UP_MAX_AGE_MINUTES`; 403 `recent_sign_in_required`); a proof still sent in the body is checked, but none is needed. A password or email change keeps the requesting session (`keep_session_id`) and ends the others; reset and add-password paths are unchanged. Tests `test_confirm_before_sensitive_changes.py`.

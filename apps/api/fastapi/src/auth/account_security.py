@@ -188,13 +188,16 @@ def make_recovery_codes(user: User) -> list[str]:
 
 
 async def new_recovery_codes(
-    session: AsyncSession, user: User, password: str | None, code: str
+    session: AsyncSession, user: User, password: str | None, code: str | None
 ) -> list[str]:
     """Replace the recovery codes (ADR-0059 rule 3).
 
     A live authenticator code (or an unused recovery code) is always required. The
     password is required only when the account has one; an email-code account has
     nothing to check, so a value sent for it is ignored.
+
+    ``code=None`` means the caller required a fresh "Confirm it's you" (#3083), which
+    already proved the password and the authenticator code; a value sent is checked.
     """
     if await sign_in_locked(user.email, SIGNED_IN) or await factor_lockout.is_locked(
         str(user.id)
@@ -205,16 +208,18 @@ async def new_recovery_codes(
         )
     if not user.totp_enabled:
         raise AppException("Confirm your password and authenticator code", 400)
-    if has_usable_password(user) and (
-        not password or not await verify_password_async(password, user.hashed_password)
-    ):
-        await record_sign_in_failure(user.email, SIGNED_IN)
-        raise AppException("Confirm your password and authenticator code", 400)
-    if not await verify_factor(session, user, code):
-        await record_factor_failure(session, user)
-        raise AppException("Authenticator or recovery code was not accepted", 400)
-    await reset_sign_in(user.email, SIGNED_IN)
-    await factor_lockout.reset(str(user.id))
+    if code is not None:
+        if has_usable_password(user) and (
+            not password
+            or not await verify_password_async(password, user.hashed_password)
+        ):
+            await record_sign_in_failure(user.email, SIGNED_IN)
+            raise AppException("Confirm your password and authenticator code", 400)
+        if not await verify_factor(session, user, code):
+            await record_factor_failure(session, user)
+            raise AppException("Authenticator or recovery code was not accepted", 400)
+        await reset_sign_in(user.email, SIGNED_IN)
+        await factor_lockout.reset(str(user.id))
     codes = make_recovery_codes(user)
     await record_security(session, user, "recovery_replaced")
     session.add(user)

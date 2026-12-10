@@ -24,6 +24,10 @@ from src.exceptions import AppException
 from src.rate_limit import limiter
 from tests.factories import make_user
 
+# These tests are about what a change checks once allowed; the freshness gate has
+# its own tests in test_confirm_before_sensitive_changes.py (#3083).
+pytestmark = pytest.mark.usefixtures("skip_freshness_gate")
+
 
 async def make_email_only_user(db: AsyncSession) -> tuple[User, str]:
     """An email-code account: no password anyone knows, authenticator enrolled."""

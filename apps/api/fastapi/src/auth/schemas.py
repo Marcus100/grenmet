@@ -198,7 +198,9 @@ class AdminUsernameResult(BaseModel):
 
 
 class UpdatePassword(BaseModel):
-    current_password: str
+    # Optional since #3083: the route needs a fresh "Confirm it's you" instead. A value
+    # sent is still checked.
+    current_password: str | None = None
     new_password: Annotated[str, BcryptSafe] = Field(
         min_length=12, max_length=128, description=PASSWORD_DESCRIPTION
     )
@@ -406,7 +408,9 @@ class TwoFactorCodeRequest(BaseModel):
 
 
 class TwoFactorDisableRequest(BaseModel):
-    code: str = Field(min_length=6, max_length=64)
+    # All three are optional since #3083: the route needs a fresh "Confirm it's you"
+    # instead. Anything sent is still checked as before.
+    code: str | None = Field(default=None, min_length=6, max_length=64)
     # An account with a password sends it. An account that signs in with email codes
     # has none and sends email_code instead (#3080).
     password: str | None = Field(default=None, min_length=8, max_length=128)

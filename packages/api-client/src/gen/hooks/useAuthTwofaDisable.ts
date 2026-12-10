@@ -50,7 +50,7 @@ export function authTwofaDisableMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Disable 2FA after confirming the account password and an authenticator or recovery code. An account with no password (it signs in with email codes) sends email_code, the code emailed by POST /auth/users/me/security/2fa/code, instead.
+ * @description Disable 2FA. Needs a recent sign-in or "Confirm it's you" from the last 10 minutes (403 `recent_sign_in_required`), which already proved the password and authenticator code. A code sent in the body is still checked, with the account password, or for an account with no password email_code from POST /auth/users/me/security/2fa/code.
  * @summary Disable 2FA
  * {@link /api/v1/auth/users/me/security/2fa/disable}
  */

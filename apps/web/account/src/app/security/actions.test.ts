@@ -5,11 +5,23 @@ const mocks = vi.hoisted(() => ({
   exchange: vi.fn(),
   client: vi.fn(),
   security: vi.fn(),
+  apiFetch: vi.fn(),
+  clear: vi.fn(),
+  password: vi.fn(),
+  disable: vi.fn(),
 }));
-vi.mock("@barrelsgd/auth", () => ({ isAuthApiError: () => false }));
+vi.mock("@barrelsgd/auth", () => ({
+  isAuthApiError: (error: unknown) =>
+    typeof error === "object" && error !== null && "detail" in error,
+}));
+vi.mock("next/navigation", () => ({
+  redirect: (path: string) => {
+    throw new Error(`redirect:${path}`);
+  },
+}));
 vi.mock("@barrelsgd/auth/server", () => ({
-  authApiFetch: vi.fn(),
-  clearSessionCookie: vi.fn(),
+  authApiFetch: mocks.apiFetch,
+  clearSessionCookie: mocks.clear,
   exchangeSessionForAccessToken: mocks.exchange,
   logoutAllSessions: vi.fn(),
   readSessionCookie: mocks.cookie,
@@ -20,9 +32,9 @@ vi.mock("@barrelsgd/api-client", () => ({
   authReplaceRecoveryCodes: vi.fn(),
   authRevokeSecuritySession: vi.fn(),
   authTwofaActivate: vi.fn(),
-  authTwofaDisable: vi.fn(),
+  authTwofaDisable: mocks.disable,
   authTwofaSetup: vi.fn(),
-  authUpdatePasswordMe: vi.fn(),
+  authUpdatePasswordMe: mocks.password,
 }));
 vi.mock("@/lib/auth-config", () => ({
   getAuthConfig: () => ({
@@ -39,7 +51,12 @@ beforeEach(() => {
   mocks.security.mockReturnValue({ unwrap: async () => ({ sessions: [] }) });
 });
 
-import { loadSecurity } from "./actions";
+import {
+  changeAccountPassword,
+  changeEmailAction,
+  disableMfa,
+  loadSecurity,
+} from "./actions";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -88,4 +105,115 @@ it("asks the user to wait when a security route is rate limited, and keeps the g
   expect(() => handler({ status: 500 })).toThrow(
     "Unable to update security settings. Check your code and try again."
   );
+});
+
+/** The error interceptor `securityClient` registers, so a test can raise the API's refusals. */
+function refuseWith(status: number, data: unknown) {
+  let intercept: (error: unknown) => never = () => {
+    throw new Error("no interceptor");
+  };
+  mocks.client.mockImplementation(() => ({
+    interceptors: {
+      request: { use: vi.fn() },
+      error: {
+        use: (handler: (error: unknown) => never) => {
+          intercept = handler;
+        },
+      },
+    },
+  }));
+  return () =>
+    Promise.resolve().then(() => {
+      intercept({ status, data });
+    });
+}
+
+const RECENT_REFUSAL = { code: "recent_sign_in_required", detail: "Sign in" };
+
+it("changes the password with only the new one and keeps the session cookie", async () => {
+  mocks.exchange.mockResolvedValue({ access_token: "token" });
+  mocks.password.mockReturnValue({ unwrap: async () => ({ message: "ok" }) });
+  const result = await changeAccountPassword("new-password-4567");
+  expect(result.status).toBe("ok");
+  expect(mocks.password.mock.calls[0]?.[0].body).toEqual({
+    new_password: "new-password-4567",
+  });
+  expect(mocks.clear).not.toHaveBeenCalled();
+});
+
+it("asks for Confirm it's you when the API wants a fresher sign-in", async () => {
+  mocks.exchange.mockResolvedValue({ access_token: "token" });
+  const raise = refuseWith(403, RECENT_REFUSAL);
+  mocks.password.mockReturnValue({ unwrap: raise });
+  const result = await changeAccountPassword("new-password-4567");
+  expect(result.status).toBe("confirm");
+  mocks.disable.mockReturnValue({ unwrap: raise });
+  expect((await disableMfa()).status).toBe("confirm");
+});
+
+it("does not treat any other 403 as a request to confirm", async () => {
+  mocks.exchange.mockResolvedValue({ access_token: "token" });
+  mocks.password.mockReturnValue({
+    unwrap: refuseWith(403, { code: "something_else" }),
+  });
+  const result = await changeAccountPassword("new-password-4567");
+  expect(result).toEqual({
+    status: "error",
+    message: "That did not work. Try again in a moment.",
+  });
+});
+
+it("passes the wait-a-few-minutes sentence through for a rate limit", async () => {
+  mocks.exchange.mockResolvedValue({ access_token: "token" });
+  mocks.password.mockReturnValue({ unwrap: refuseWith(429, {}) });
+  const result = await changeAccountPassword("new-password-4567");
+  expect(result).toEqual({
+    status: "error",
+    message: "Too many attempts. Wait a few minutes and try again.",
+  });
+});
+
+it("sends only the new email, keeps the cookie and lands on the notice", async () => {
+  mocks.cookie.mockResolvedValue("session-token");
+  mocks.exchange.mockResolvedValue({ access_token: "token" });
+  mocks.apiFetch.mockResolvedValue({});
+  const form = new FormData();
+  form.set("email", " new@example.com ");
+  await expect(
+    changeEmailAction({ error: null, codeSent: false }, form)
+  ).rejects.toThrow("redirect:/security?notice=email-changed");
+  expect(mocks.apiFetch.mock.calls[0]?.[3]).toMatchObject({
+    body: { email: "new@example.com" },
+    method: "PATCH",
+  });
+  expect(mocks.clear).not.toHaveBeenCalled();
+});
+
+it("returns a confirm request, not an error, for an old sign-in", async () => {
+  mocks.cookie.mockResolvedValue("session-token");
+  mocks.exchange.mockResolvedValue({ access_token: "token" });
+  mocks.apiFetch.mockRejectedValue({
+    status: 403,
+    code: "recent_sign_in_required",
+    detail: "Sign in again",
+  });
+  const form = new FormData();
+  form.set("email", "new@example.com");
+  const state = await changeEmailAction({ error: null, codeSent: false }, form);
+  expect(state.error).toBeNull();
+  expect(state.confirm).toBeTruthy();
+});
+
+it("shows the API's sentence when the new address is taken", async () => {
+  mocks.cookie.mockResolvedValue("session-token");
+  mocks.exchange.mockResolvedValue({ access_token: "token" });
+  mocks.apiFetch.mockRejectedValue({
+    status: 409,
+    detail: "User with this email already exists",
+  });
+  const form = new FormData();
+  form.set("email", "new@example.com");
+  const state = await changeEmailAction({ error: null, codeSent: false }, form);
+  expect(state.error).toBe("User with this email already exists");
+  expect(state.confirm).toBeFalsy();
 });

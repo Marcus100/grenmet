@@ -72,7 +72,9 @@ class AccountSecurityPublic(BaseModel):
 class SecurityProof(BaseModel):
     # Required only for an account that has a password (ADR-0059 rule 3).
     password: str | None = Field(default=None, max_length=128)
-    code: str = Field(min_length=6, max_length=64)
+    # Optional since #3083: a fresh "Confirm it's you" already proved the factor. A
+    # value sent is still checked.
+    code: str | None = Field(default=None, min_length=6, max_length=64)
 
 
 class RecoveryCodesPublic(BaseModel):

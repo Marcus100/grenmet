@@ -1566,7 +1566,6 @@ export type {
   AuthUpdateUserMeResponse,
   AuthUpdateUserMeResponses,
   AuthUpdateUserMeStatus200,
-  AuthUpdateUserMeStatus400,
   AuthUpdateUserMeStatus401,
   AuthUpdateUserMeStatus403,
   AuthUpdateUserMeStatus409,
