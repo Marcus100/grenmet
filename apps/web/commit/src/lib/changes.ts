@@ -1,0 +1,199 @@
+// The "All changes" index: every structured entry (`<New>`, `<Improved>`,
+// `<Fixed>`, `<Breaking>` sections of `<Entry>` and `<Notice>` lines) of the
+// published posts, flattened for month-by-month listing, client-side
+// filtering and per-app pages and feeds. Pure helpers over post front matter
+// and raw MDX, so tests can feed them fixtures.
+
+import { APPS, type AppSlug, type Availability } from "@/lib/apps";
+
+export const CHANGE_TYPES = ["new", "improved", "fixed", "breaking"] as const;
+export type ChangeType = (typeof CHANGE_TYPES)[number];
+
+export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = {
+  new: "New",
+  improved: "Improved",
+  fixed: "Fixed",
+  breaking: "Breaking",
+};
+
+export interface ChangeEntry {
+  app?: AppSlug;
+  date: string;
+  /** Stable within a build: `<post slug>-<position in the post>`. */
+  id: string;
+  prs: string[];
+  release?: string;
+  slug: string;
+  status?: Availability;
+  text: string;
+  type: ChangeType;
+}
+
+export interface ChangePost {
+  content: string;
+  date: string;
+  release?: string;
+  slug: string;
+}
+
+const SECTION_TYPES: Record<string, ChangeType> = {
+  New: "new",
+  Improved: "improved",
+  Fixed: "fixed",
+  Breaking: "breaking",
+};
+
+const SECTION = /<(New|Improved|Fixed|Breaking)>([\s\S]*?)<\/\1>/gu;
+const ENTRY = /<(Entry|Notice)((?:"[^"]*"|[^>"])*)>([\s\S]*?)<\/\1>/gu;
+const ATTRIBUTE = /([a-zA-Z]+)="([^"]*)"/gu;
+const REFERENCE = /(?<![\w&#/])#(?!(\d)\1*(?!\d))(\d{3,6})(?![\w-])/gu;
+const LINK = /\[([^\]]*)\]\([^)]*\)/gu;
+const MARKUP = /[*_`]/gu;
+const SPACES = /\s+/gu;
+
+function attributes(source: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const match of source.matchAll(ATTRIBUTE)) {
+    out[match[1] as string] = match[2] as string;
+  }
+  return out;
+}
+
+/** Plain text of an entry line: Markdown links and emphasis removed. */
+function plain(source: string): string {
+  return source
+    .replace(LINK, "$1")
+    .replace(MARKUP, "")
+    .replace(SPACES, " ")
+    .trim();
+}
+
+function isApp(value: string | undefined): value is AppSlug {
+  return value !== undefined && (APPS as readonly string[]).includes(value);
+}
+
+function isStatus(value: string | undefined): value is Availability {
+  return value === "live" || value === "preview" || value === "coming-soon";
+}
+
+/** Entries of one post, in the order they are written. */
+export function extractEntries(post: ChangePost): ChangeEntry[] {
+  const entries: ChangeEntry[] = [];
+  for (const section of post.content.matchAll(SECTION)) {
+    const type = SECTION_TYPES[section[1] as string] as ChangeType;
+    for (const entry of (section[2] as string).matchAll(ENTRY)) {
+      const attrs = attributes(entry[2] as string);
+      const body = plain(entry[3] as string);
+      const action = attrs.action ? plain(attrs.action) : "";
+      const text = action ? `${body} What you need to do: ${action}` : body;
+      if (text === "") {
+        continue;
+      }
+      entries.push({
+        id: `${post.slug}-${entries.length + 1}`,
+        slug: post.slug,
+        date: post.date,
+        release: post.release,
+        type,
+        app: isApp(attrs.app) ? attrs.app : undefined,
+        status: isStatus(attrs.status) ? attrs.status : undefined,
+        text,
+        prs: [
+          ...new Set([...text.matchAll(REFERENCE)].map((m) => m[2] as string)),
+        ],
+      });
+    }
+  }
+  return entries;
+}
+
+/** Every entry of the published posts (newest first), newest post first. */
+export function buildChangeIndex(posts: readonly ChangePost[]): ChangeEntry[] {
+  return posts.flatMap((post) => extractEntries(post));
+}
+
+export interface ChangeFilters {
+  /** An app slug, or "general" for entries that name no app. */
+  app: string;
+  q: string;
+  type: "" | ChangeType;
+}
+
+export const NO_FILTERS: ChangeFilters = { app: "", type: "", q: "" };
+export const GENERAL_APP = "general";
+
+export function hasFilters(filters: ChangeFilters): boolean {
+  return filters.app !== "" || filters.type !== "" || filters.q.trim() !== "";
+}
+
+function matchesApp(entry: ChangeEntry, app: string): boolean {
+  if (app === "") {
+    return true;
+  }
+  return app === GENERAL_APP ? entry.app === undefined : entry.app === app;
+}
+
+/** Entries matching every set filter; the text search is case-insensitive and matches every word. */
+export function filterEntries(
+  entries: readonly ChangeEntry[],
+  filters: ChangeFilters
+): ChangeEntry[] {
+  const words = filters.q.toLowerCase().split(SPACES).filter(Boolean);
+  return entries.filter((entry) => {
+    if (!matchesApp(entry, filters.app)) {
+      return false;
+    }
+    if (filters.type && entry.type !== filters.type) {
+      return false;
+    }
+    if (words.length === 0) {
+      return true;
+    }
+    const haystack = `${entry.text} ${entry.release ?? ""}`.toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
+/** Reads `?app=&type=&q=`; unknown apps and types are ignored. */
+export function parseFilters(search: string): ChangeFilters {
+  const params = new URLSearchParams(search);
+  const app = params.get("app") ?? "";
+  const type = params.get("type") ?? "";
+  return {
+    app: app === GENERAL_APP || isApp(app) ? app : "",
+    type: (CHANGE_TYPES as readonly string[]).includes(type)
+      ? (type as ChangeType)
+      : "",
+    q: params.get("q")?.slice(0, 200) ?? "",
+  };
+}
+
+/** The query string (with its leading `?`, or empty) for the set filters. */
+export function serializeFilters(filters: ChangeFilters): string {
+  const params = new URLSearchParams();
+  if (filters.app) {
+    params.set("app", filters.app);
+  }
+  if (filters.type) {
+    params.set("type", filters.type);
+  }
+  if (filters.q.trim()) {
+    params.set("q", filters.q.trim());
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+/** Apps that have at least one entry, in the fixed app order. */
+export function appsWithEntries(entries: readonly ChangeEntry[]): AppSlug[] {
+  const used = new Set(entries.map((entry) => entry.app));
+  return APPS.filter((app) => used.has(app));
+}
+
+export function changesPath(): string {
+  return "/changes";
+}
+
+export function appPath(app: AppSlug): string {
+  return `/apps/${app}`;
+}

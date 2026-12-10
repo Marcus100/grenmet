@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeXml, renderFeed } from "@/lib/feed";
+import { escapeXml, renderAppFeed, renderFeed } from "@/lib/feed";
 
 describe("escapeXml", () => {
   it("escapes the five XML special characters", () => {
@@ -40,5 +40,59 @@ describe("renderFeed", () => {
 
   it("uses an RFC 822 date", () => {
     expect(xml).toContain("<pubDate>Tue, 27 Oct 2026 00:00:00 GMT</pubDate>");
+  });
+});
+
+describe("renderAppFeed", () => {
+  const posts = [
+    {
+      date: "2026-12-01",
+      draft: false,
+      release: "9.9.0",
+      slug: "v9-9-0",
+      summary: "s",
+      title: "Nine <nine>",
+    },
+    {
+      date: "2026-11-01",
+      draft: false,
+      release: "9.8.0",
+      slug: "v9-8-0",
+      summary: "s",
+      title: "Eight",
+    },
+  ];
+  const entries = [
+    {
+      app: "bookings" as const,
+      date: "2026-12-01",
+      id: "v9-9-0-1",
+      prs: ["2611"],
+      release: "9.9.0",
+      slug: "v9-9-0",
+      text: "Added sign-in links & more (#2611).",
+      type: "new" as const,
+    },
+  ];
+  const xml = renderAppFeed(
+    "https://commit.barrels.gd",
+    "bookings",
+    posts,
+    entries
+  );
+
+  it("has one item per release that changed the app", () => {
+    expect(xml.match(/<item>/gu)).toHaveLength(1);
+    expect(xml).toContain(
+      "<link>https://commit.barrels.gd/releases/v9-9-0</link>"
+    );
+    expect(xml).toContain("Bookings in 9.9.0: Nine &lt;nine&gt;");
+  });
+
+  it("lists the entries escaped, and points to itself", () => {
+    expect(xml).toContain("New: Added sign-in links &amp; more (#2611).");
+    expect(xml).toContain(
+      'href="https://commit.barrels.gd/apps/bookings/feed.xml"'
+    );
   });
 });
