@@ -23,6 +23,7 @@ const RE_COMING_NOT_YET = /Not available yet\. They will show here/u;
 const RE_ISSUE_NUMBER = /#\d/u;
 const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
 const RE_NOT_CONNECTED = /not connected to its service/u;
+const RE_AUTHENTICATOR = /Authenticator code/u;
 const RE_SESSION_ENDED = /session has ended/u;
 
 async function signIn() {
@@ -51,6 +52,36 @@ afterEach(() => {
 });
 
 describe("Janitor sign-in", () => {
+  it("sends the authenticator code with the emailed code when one is typed", async () => {
+    const spy = routeFetch({
+      [AUTH_START]: () => json(200, { ok: true }),
+      [AUTH_VERIFY]: () => json(200, loginBody({ sessionToken: "s-9" })),
+    });
+    render(<JanitorApp />);
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "cleaner@example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.change(screen.getByLabelText(RE_AUTHENTICATOR), {
+      target: { value: "654321" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(
+      await screen.findByRole("heading", { name: "Today" })
+    ).toBeInTheDocument();
+    const verify = spy.mock.calls.find(([request]) =>
+      request.url.endsWith("/apps/janitor/email-code/verify")
+    )?.[0];
+    expect(await verify?.clone().json()).toEqual({
+      email: "cleaner@example.test",
+      code: "123456",
+      totp_code: "654321",
+    });
+  });
+
   it("signs in with an emailed code and opens Today, storing only the session token", async () => {
     const spy = routeFetch({
       [AUTH_START]: () => json(200, { ok: true }),

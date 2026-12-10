@@ -27,6 +27,7 @@ export function SignInScreen({
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
+  const [totpCode, setTotpCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [sent, setSent] = useState(false);
@@ -49,7 +50,12 @@ export function SignInScreen({
     event.preventDefault();
     setBusy(true);
     setProblem(null);
-    const outcome = await verifyEmailCode(session, email.trim(), code.trim());
+    const outcome = await verifyEmailCode(
+      session,
+      email.trim(),
+      code.trim(),
+      totpCode.trim() || undefined
+    );
     setBusy(false);
     if (outcome.ok) {
       onSignedIn(outcome.value);
@@ -129,6 +135,16 @@ export function SignInScreen({
               value={code}
             />
           </label>
+          <label className="flex flex-col gap-2 font-semibold">
+            Authenticator code (only if you use an authenticator app)
+            <input
+              autoComplete="off"
+              className={`${FIELD} tracking-widest`}
+              name="totp_code"
+              onChange={(event) => setTotpCode(event.target.value)}
+              value={totpCode}
+            />
+          </label>
           <button className={BUTTON} disabled={busy} type="submit">
             {busy ? "Signing in…" : "Sign in"}
           </button>
@@ -137,6 +153,7 @@ export function SignInScreen({
             onClick={() => {
               setStep("email");
               setCode("");
+              setTotpCode("");
               setProblem(null);
             }}
             type="button"
