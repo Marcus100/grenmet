@@ -147,6 +147,7 @@ async def test_an_unknown_inactive_or_blank_slug_is_a_422(
         ]
     assert unknown.status_code == 422
     assert inactive.status_code == 422
+    assert unknown.json()["detail"] == inactive.json()["detail"]
     assert blank.status_code == 422
     assert on_create.status_code == 422
     assert after["organisationId"] is None
@@ -393,7 +394,10 @@ async def test_an_organisation_without_janitorial_is_refused(
         )
         after = await _contractor(client, "CleanCo")
     assert on_put.status_code == 422
-    assert "Barrels Janitor" in on_put.json()["detail"]
+    async with api(*MANAGER) as client:
+        unknown = await _put(client, after, "no-such-organisation")
+    # Same answer as an unknown slug, so slugs cannot be probed.
+    assert on_put.json()["detail"] == unknown.json()["detail"]
     assert on_create.status_code == 422
     assert after["organisationId"] is None
 
@@ -583,6 +587,49 @@ async def test_an_attach_in_flight_holds_the_link_until_it_commits(
         assert (await _contractor(client, "CleanCo"))["organisationId"] == orgs[
             "cleanco"
         ]
+
+
+async def test_only_scope_managers_see_the_organisation_link(
+    api: Callable[..., httpx.AsyncClient], orgs: dict[str, str]
+) -> None:
+    async with api(*MANAGER) as client:
+        made = (
+            await client.post(
+                f"{BASE}/contractors",
+                json={"name": "CleanCo", "organisationSlug": "cleanco"},
+            )
+        ).json()
+    for keys in (("janitorial.view",), STAFF_ONLY):
+        async with api(*keys) as client:
+            seen = await _contractor(client, "CleanCo")
+        assert seen["organisationId"] is None
+        assert seen["organisationSlug"] is None
+        assert seen["organisationLocked"] is False
+    async with api(*MANAGER) as client:
+        seen = await _contractor(client, "CleanCo")
+    assert made["organisationId"] == orgs["cleanco"]
+    assert seen["organisationId"] == orgs["cleanco"]
+    assert seen["organisationSlug"] == "cleanco"
+
+
+def test_the_migration_refuses_duplicate_organisations_with_a_clear_message(
+    fresh_weather_engine: Engine,
+) -> None:
+    config = Config(str(ROOT / "src/janitorial/alembic.ini"))
+    config.attributes["expected_database"] = fresh_weather_engine.url.database
+    with fresh_weather_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "janitorial_0004")
+        for name in ("A", "B"):
+            connection.execute(
+                text(
+                    "INSERT INTO contractors (name, created_by, organisation_id) "
+                    "VALUES (:name, gen_random_uuid(), 'org-dup')"
+                ),
+                {"name": name},
+            )
+        with pytest.raises(RuntimeError, match="org-dup"):
+            command.upgrade(config, "head")
 
 
 def test_the_migration_downgrades_by_dropping_only_the_index(
