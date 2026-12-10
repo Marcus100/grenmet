@@ -5,11 +5,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { inlinedApiProblem } from "./static-export.mjs";
+import { inlinedApiProblem, loadBuildEnv } from "./static-export.mjs";
 
 const REPORT_URI = /report-uri /u;
 const DRAFT_FLAG = /^draft:\s*true\s*$/mu;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// The same env files `next build` read: a value only in .env.local reached the bundle.
+loadBuildEnv(root);
 const out = path.join(root, "out");
 const problems = [];
 

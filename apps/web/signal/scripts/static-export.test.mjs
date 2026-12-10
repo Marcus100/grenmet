@@ -2,13 +2,22 @@
 // server-only code (route handlers, server actions, cookies, sign-in, runtime env).
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   apiBaseUrl,
   inlinedApiProblem,
+  loadBuildEnv,
   PRODUCTION_API_URL,
   STAGING_API_URL,
 } from "./static-export.mjs";
@@ -234,4 +243,26 @@ test("origins named elsewhere in the chunks are not the API client's", () => {
     null
   );
   assert.ok(inlinedApiProblem([catalogue], { CF_PAGES_BRANCH: "main" }));
+});
+
+test("loadBuildEnv reads Next's env files in order and keeps variables already set", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "build-env-"));
+  try {
+    writeFileSync(
+      path.join(dir, ".env.local"),
+      "NEXT_PUBLIC_API_URL=http://localhost:8000\nFROM_LOCAL=local\n"
+    );
+    writeFileSync(
+      path.join(dir, ".env"),
+      "FROM_LOCAL=base\nFROM_BASE=base\nSHELL_WINS=file\n"
+    );
+    const env = { SHELL_WINS: "shell" };
+    loadBuildEnv(dir, env);
+    assert.equal(env.NEXT_PUBLIC_API_URL, "http://localhost:8000");
+    assert.equal(env.FROM_LOCAL, "local");
+    assert.equal(env.FROM_BASE, "base");
+    assert.equal(env.SHELL_WINS, "shell");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

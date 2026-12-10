@@ -10,3 +10,9 @@ export declare const STAGING_API_URL: string;
 export declare function apiBaseUrl(
   env: Readonly<Record<string, string | undefined>>
 ): string;
+
+/** Loads Next's production env files into `env` without overriding set variables. */
+export declare function loadBuildEnv(
+  root: string,
+  env?: Record<string, string | undefined>
+): void;

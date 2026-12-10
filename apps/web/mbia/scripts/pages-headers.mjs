@@ -7,9 +7,14 @@
 // policy (packages/ui content-security-policy). Run from apps/web/mbia.
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import { publicEnvScript } from "./runtime-env.mjs";
-import { apiBaseUrl, assertNodeRuntime } from "./static-export.mjs";
+import {
+  apiBaseUrl,
+  assertNodeRuntime,
+  loadBuildEnv,
+} from "./static-export.mjs";
 
 // Fails loudly on Node below 24.2 rather than silently skipping the work below.
 assertNodeRuntime(process.versions.node, typeof import.meta.main === "boolean");
@@ -47,6 +52,7 @@ export function buildRuntimeEnv(env) {
 }
 
 if (import.meta.main) {
+  loadBuildEnv(fileURLToPath(new URL("..", import.meta.url)));
   writeFileSync(
     new URL("../out/runtime-env.js", import.meta.url),
     buildRuntimeEnv(process.env)

@@ -4,6 +4,9 @@
 // API address is chosen here, at build time, and not read from the server. Used
 // by next.config.ts (imported under Node ESM) and by the tests.
 
+import { existsSync } from "node:fs";
+import path from "node:path";
+
 export const PRODUCTION_API_URL = "https://api.barrels.gd";
 export const STAGING_API_URL = "https://api.staging.barrels.gd";
 
@@ -21,6 +24,37 @@ export function assertNodeRuntime(version, hasImportMeta) {
     throw new Error(
       `Requires Node.js 24.2 or later (import.meta.main); found ${version}. Pages builds set NODE_VERSION=24.`
     );
+  }
+}
+
+/**
+ * Loads the env files `next build` reads, for the Node scripts that run after it
+ * (pages-headers.mjs, verify-static-export.mjs), so they see the same
+ * `NEXT_PUBLIC_*` values Next inlined. Same files and order as Next for a
+ * production build, first match wins; a variable already in `env` (the shell, or
+ * the Pages build settings) is never overridden, as in Next.
+ */
+export function loadBuildEnv(root, env = process.env) {
+  const files = [
+    ".env.production.local",
+    ".env.local",
+    ".env.production",
+    ".env",
+  ];
+  for (const name of files) {
+    const file = path.join(root, name);
+    if (existsSync(file)) {
+      const before = { ...env };
+      process.loadEnvFile(file);
+      // loadEnvFile writes to process.env; keep a caller-supplied env in step.
+      if (env !== process.env) {
+        for (const [key, value] of Object.entries(process.env)) {
+          if (!(key in before)) {
+            env[key] = value;
+          }
+        }
+      }
+    }
   }
 }
 

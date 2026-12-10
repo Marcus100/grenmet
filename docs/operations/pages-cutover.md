@@ -69,6 +69,12 @@ Details per site: `docs/deployment.md` ("Docs static export", "Signal static exp
    lists `rollback` (`infra/docker/production.env`, `infra/docker/staging.env`).
 5. Only after all three sites (Docs, Signal and MBIA) have finished steps 1 to 4, with each DNS
    record pointing at Pages and each live host checked, retire the three services in one change.
+   Staging shares that change: the staging deploy runs the same `up --remove-orphans` path
+   (`scripts/production/core.sh`), so merging it removes the staging containers of the three
+   services too, and the staging hosts stop serving. Before it merges, either cut each staging
+   host over to a staging Pages project (steps 1 to 4), or retire the staging hosts' DNS and
+   Traefik routes first, as a separate step. Until one of these is true, keep the three services
+   and their image builds.
    Retiring them earlier makes the next deploy remove the containers of a site that has not cut
    over yet (`--remove-orphans`, `scripts/production/core.sh`), and the release-scope check does
    not catch it because the services leave the registry in the same change. In this order: remove
