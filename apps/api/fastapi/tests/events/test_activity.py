@@ -1,6 +1,7 @@
 """Events activity log (F7): append-only, one row per organiser/moderation mutation."""
 
 import uuid
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -8,12 +9,16 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.events.models import Activity, MemberProfile
+from src.utils.datetime import utc_now
 from tests.events.roles import user_with_role
 from tests.events.support import (
     ALEX,
     BASE,
+    ActivityRow,
     SessionFactory,
+    activity_rows,
     client_as,
     client_with_real_roles,
 )
@@ -22,11 +27,8 @@ from tests.events.test_organiser_admin import _organiser, _payload
 MANAGE = f"{BASE}/manage/listings"
 
 
-async def _rows(factory: SessionFactory) -> list[Activity]:
-    async with factory() as db:
-        return list(
-            (await db.scalars(select(Activity).order_by(Activity.created_at))).all()
-        )
+async def _rows(factory: SessionFactory) -> list[ActivityRow]:
+    return await activity_rows(factory)
 
 
 @pytest.mark.asyncio
@@ -198,13 +200,71 @@ async def test_moderation_resolutions_are_recorded(
 
 
 @pytest.mark.asyncio
-async def test_rows_cannot_be_changed_or_deleted(
+async def test_new_rows_go_to_the_audit_table_not_the_legacy_one(
     events_db: SessionFactory, db_async: AsyncSession
 ):
     organiser = await _organiser(events_db, db_async)
     async with client_with_real_roles(organiser) as client:
-        assert (await client.post(MANAGE, json=_payload())).status_code == 201
+        listing_id = (await client.post(MANAGE, json=_payload())).json()["id"]
     async with events_db() as db:
+        legacy = (await db.scalars(select(Activity))).all()
+        stored = (
+            await db.scalars(
+                select(AuditEntry).where(AuditEntry.entity_id == listing_id)
+            )
+        ).all()
+    assert legacy == []
+    assert [(e.entity_type, e.action, e.actor_user_id) for e in stored] == [
+        ("events.listing", "published", organiser.id)
+    ]
+
+
+@pytest.mark.asyncio
+async def test_history_reads_legacy_rows_with_new_ones(
+    events_db: SessionFactory, db_async: AsyncSession
+):
+    organiser = await _organiser(events_db, db_async)
+    async with client_with_real_roles(organiser) as client:
+        body = _payload()
+        listing_id = (await client.post(MANAGE, json=body)).json()["id"]
+        async with events_db() as db:
+            db.add(
+                Activity(
+                    entity_type="listing",
+                    entity_id=listing_id,
+                    action="listing.legacy",
+                    actor_id=organiser.id,
+                    summary={"changed": ["title"]},
+                    created_at=utc_now() - timedelta(days=30),
+                )
+            )
+            await db.commit()
+        await client.put(f"{MANAGE}/{listing_id}", json={**body, "title": "Renamed"})
+        history = (await client.get(f"{BASE}/manage/{listing_id}/activity")).json()
+    assert [entry["action"] for entry in history] == [
+        "listing.updated",
+        "listing.published",
+        "listing.legacy",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_legacy_rows_cannot_be_changed_or_deleted(
+    events_db: SessionFactory, db_async: AsyncSession
+):
+    organiser = await _organiser(events_db, db_async)
+    async with client_with_real_roles(organiser) as client:
+        listing_id = (await client.post(MANAGE, json=_payload())).json()["id"]
+    async with events_db() as db:
+        db.add(
+            Activity(
+                entity_type="listing",
+                entity_id=listing_id,
+                action="listing.legacy",
+                actor_id=organiser.id,
+            )
+        )
+        await db.commit()
         with pytest.raises(DBAPIError, match="append-only"):
             await db.execute(text("UPDATE events.activity SET action = 'x'"))
         await db.rollback()
