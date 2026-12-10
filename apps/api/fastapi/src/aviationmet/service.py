@@ -1,7 +1,8 @@
 """Aviation met business logic (ADR-0079). Routers commit; these functions flush.
 
 Issue and cancel write, in the caller's transaction, the transmission-log row and
-the outbox row, so the record, its log and its event commit or roll back together.
+the integration event, so the record, its log and its event commit or roll back
+together.
 """
 
 from collections.abc import Sequence
@@ -10,13 +11,12 @@ from datetime import UTC, date, datetime
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
-from . import rendering, transitions
+from . import events, rendering, transitions
 from .exceptions import SecondPersonError, WarningConflictError, WarningNotFoundError
 from .models import (
     AviationWarning,
@@ -28,22 +28,6 @@ from .models import (
     WarningStatus,
 )
 from .schemas import MAX_LEAD, PAST_TOLERANCE, WarningCreate, WarningUpdate
-
-#: Outbox topic per (kind, action). No handler drains them yet (see ``__init__``).
-TOPICS: dict[tuple[str, str], str] = {
-    (WarningKind.AERODROME.value, TransmissionAction.ISSUE.value): (
-        "met.aerodrome_warning.issued"
-    ),
-    (WarningKind.AERODROME.value, TransmissionAction.CANCEL.value): (
-        "met.aerodrome_warning.cancelled"
-    ),
-    (WarningKind.WIND_SHEAR.value, TransmissionAction.ISSUE.value): (
-        "met.wind_shear_warning.issued"
-    ),
-    (WarningKind.WIND_SHEAR.value, TransmissionAction.CANCEL.value): (
-        "met.wind_shear_warning.cancelled"
-    ),
-}
 
 
 def naive_utc(moment: datetime) -> datetime:
@@ -257,7 +241,7 @@ async def _next_sequence(
 async def _transmit(
     session: AsyncSession, warning: AviationWarning, action: TransmissionAction
 ) -> None:
-    """One log row and one outbox row, in the caller's transaction."""
+    """One log row and one integration event, in the caller's transaction."""
     row = Transmission(
         warning_id=warning.id,
         organisation_id=warning.organisation_id,
@@ -268,28 +252,7 @@ async def _transmit(
     )
     session.add(row)
     await session.flush()
-    message = (
-        warning.issued_text
-        if action is TransmissionAction.ISSUE
-        else warning.cancel_text
-    )
-    await outbox.enqueue(
-        session,
-        topic=TOPICS[(warning.kind, action.value)],
-        organisation_id=warning.organisation_id,
-        dedupe_key=f"{warning.id}:{action.value}",
-        payload={
-            "warning_id": warning.id,
-            "transmission_id": row.id,
-            "kind": warning.kind,
-            "aerodrome": warning.aerodrome,
-            "phenomenon": warning.phenomenon,
-            "valid_from": warning.valid_from.isoformat(),
-            "valid_to": warning.valid_to.isoformat(),
-            "sequence": warning.sequence,
-            "text": message,
-        },
-    )
+    await events.publish_warning(session, warning, action, transmission_id=row.id)
 
 
 async def issue_warning(
@@ -347,6 +310,7 @@ async def expire_overdue(session: AsyncSession, *, now: datetime | None = None) 
     expired = 0
     for warning in rows:
         transitions.expire_warning(warning)
+        await events.publish_warning(session, warning, "expire")
         expired += 1
     await session.flush()
     return expired

@@ -14,13 +14,13 @@ transmission log. The airport forecast lifecycle follows.
 - Lifecycle (``transitions.py``): draft, checked, issued, then cancelled or
   expired. Only a draft is edited. A second person checks it (not its drafter);
   the issuer is never the checker. Every status write is in ``transitions.py``.
-- Issue and cancel each write, in the caller's transaction, one transmission-log
-  row and one outbox row (topics ``met.aerodrome_warning.issued`` and
-  ``.cancelled``, ``met.wind_shear_warning.issued`` and ``.cancelled``). Nothing
-  drains those topics yet: the ops picture and department apps consume them in
-  later slices. They are plain outbox topics, not integration events, because
-  ``src/integration_events.py`` requires an event name to start with the module
-  name and writes no row until some module consumes it.
+- Issue, cancel and expiry each publish one integration event (``events.py``;
+  ``aviationmet.aerodrome_warning_issued``, ``…_cancelled``, ``…_expired`` and the
+  same three for ``wind_shear_warning``), in the caller's transaction. Issue and
+  cancel also write one transmission-log row. The event key is
+  ``<warning id>:<issue|cancel|expire>``, so a repeat adds nothing. No module
+  consumes them yet (the ops picture, #2887, will), and ``publish`` writes no
+  row until one does. The old plain ``met.*`` topics are gone; nothing read them.
 - Expiry: the worker job ``expire_warnings`` (every five minutes) calls
   ``service.expire_overdue``; listing active warnings also filters on the time.
 - Not built yet: amendment (``.amended``), recipients and real channels (GMS has
