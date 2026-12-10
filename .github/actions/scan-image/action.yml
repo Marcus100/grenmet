@@ -49,9 +49,11 @@ runs:
     - name: Convert fixable findings for GitHub Security
       if: steps.scan.outcome == 'success'
       shell: bash
-      # Only findings with a fixed version go to the Security tab; the full
-      # report stays in trivy-results.json (the retained evidence below).
-      run: trivy convert --ignore-unfixed --format sarif --output trivy-results.sarif trivy-results.json
+      # Only findings with a fixed version go to the Security tab. The full
+      # report stays untouched in trivy-results.json (evidence and the gate).
+      run: |
+        node scripts/ci/filter-fixable-findings.mjs trivy-results.json trivy-fixable.json
+        trivy convert --format sarif --output trivy-results.sarif trivy-fixable.json
     - name: Retain scan evidence
       if: always() && steps.scan.outcome == 'success'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
