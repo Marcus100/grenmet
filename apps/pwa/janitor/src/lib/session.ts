@@ -153,6 +153,34 @@ export class JanitorSession {
     await this.renewIfNeeded();
   }
 
+  /**
+   * Runs one call. Renews the access token first when it is near its end. On a
+   * 401 it refreshes once and retries once; a second 401 ends the session.
+   */
+  async call<T>(run: () => Promise<T>): Promise<T> {
+    this.prepare();
+    await this.renewIfNeeded();
+    const used = this.access?.token ?? null;
+    try {
+      return await run();
+    } catch (error) {
+      if (!isUnauthorised(error)) {
+        throw error;
+      }
+      await this.refresh(used);
+      this.prepare();
+      try {
+        return await run();
+      } catch (retryError) {
+        if (isUnauthorised(retryError)) {
+          this.end(this.epoch);
+          throw sessionEnded();
+        }
+        throw retryError;
+      }
+    }
+  }
+
   /** Signs out: revokes the session on the server, then clears this tab even if that fails. */
   async signOut(): Promise<void> {
     this.prepare();
@@ -276,6 +304,10 @@ function isLostAnswer(error: unknown): boolean {
     "name" in error &&
     (error.name === "TimeoutError" || error.name === "AbortError")
   );
+}
+
+function isUnauthorised(error: unknown): boolean {
+  return isHttpError(error) && error.status === 401;
 }
 
 /** The server no longer knows this session (or the token is unusable). */

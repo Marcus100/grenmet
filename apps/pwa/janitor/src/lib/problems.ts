@@ -14,6 +14,9 @@ export type Problem =
   | { readonly kind: "wrong-code" }
   | { readonly kind: "authenticator-needed" }
   | { readonly kind: "forbidden" }
+  | { readonly kind: "label-unknown" }
+  | { readonly kind: "not-on-shift" }
+  | { readonly kind: "visit-open" }
   | { readonly kind: "session-ended" }
   | { readonly kind: "no-signal" }
   | { readonly kind: "failed" };
@@ -144,6 +147,12 @@ export function problemMessage(problem: Problem): string {
       return "Enter the 6-digit code from your authenticator app, as well as the code from the email.";
     case "forbidden":
       return "This account cannot use Janitor yet. Ask your supervisor to give you access.";
+    case "label-unknown":
+      return "That label was not recognised. Scan the label on the area again.";
+    case "not-on-shift":
+      return "This area is not on your shift now. Ask your supervisor if that looks wrong.";
+    case "visit-open":
+      return "You already have a visit open here. Mark it done in your list.";
     case "session-ended":
       return "Your Janitor session has ended. Sign in again.";
     case "no-signal":
