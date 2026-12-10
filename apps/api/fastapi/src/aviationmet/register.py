@@ -3,7 +3,7 @@
 Import paths only: ``src.database`` reads this file (see ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 _ENTITLEMENT = "aviationmet"
 
@@ -13,6 +13,13 @@ DOMAIN = Domain(
     schemas=("aviationmet",),
     model_modules=("src.aviationmet.models",),
     registrations=("src.aviationmet.audit",),
+    # Issued warnings past their validity leave "issued" (every five minutes).
+    jobs=(
+        WorkerJob(
+            "src.aviationmet.jobs:expire_warnings",
+            cron={"minute": set(range(0, 60, 5))},
+        ),
+    ),
     permissions=(
         PermissionDef(
             "aviationmet.warnings.read",

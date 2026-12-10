@@ -21,9 +21,8 @@ transmission log. The airport forecast lifecycle follows.
   later slices. They are plain outbox topics, not integration events, because
   ``src/integration_events.py`` requires an event name to start with the module
   name and writes no row until some module consumes it.
-- Expiry: ``service.expire_overdue`` moves issued warnings past their ``valid_to``
-  to ``expired``; no worker job calls it yet, and listing active warnings filters
-  on the time, so a late sweep never shows an ended warning as active.
+- Expiry: the worker job ``expire_warnings`` (every five minutes) calls
+  ``service.expire_overdue``; listing active warnings also filters on the time.
 - Not built yet: amendment (``.amended``), recipients and real channels (GMS has
   not given thresholds or recipients), the eRegister observation lookup,
   forecast verification, IWXXM and CAP rendering, web screens (#2885).

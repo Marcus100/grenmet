@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
 from src.auth.models import User
+from src.exceptions import AppValidationError
 from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
@@ -26,7 +27,7 @@ from .models import (
     WarningKind,
     WarningStatus,
 )
-from .schemas import WarningCreate, WarningUpdate
+from .schemas import MAX_LEAD, WarningCreate, WarningUpdate
 
 #: Outbox topic per (kind, action). No handler drains them yet (see ``__init__``).
 TOPICS: dict[tuple[str, str], str] = {
@@ -46,10 +47,26 @@ TOPICS: dict[tuple[str, str], str] = {
 
 
 def naive_utc(moment: datetime) -> datetime:
-    """Drop the zone after converting to UTC: the columns hold naive UTC."""
+    """Convert a zoned time to UTC and drop the zone: the columns hold naive UTC.
+
+    A time without a zone is refused (the schema does too), never read as UTC."""
     if moment.tzinfo is None:
-        return moment
+        raise ValueError("A time without a time zone is not accepted")
     return moment.astimezone(UTC).replace(tzinfo=None)
+
+
+def _require_window(warning: AviationWarning) -> None:
+    """A new or edited warning must not have ended and must not start too far ahead."""
+    now = utc_now()
+    if warning.valid_to <= now:
+        raise AppValidationError("The validity period has already ended")
+    if warning.valid_from > now + MAX_LEAD:
+        raise AppValidationError("Validity cannot start more than 24 hours ahead")
+
+
+def _require_not_ended(warning: AviationWarning) -> None:
+    if warning.valid_to <= utc_now():
+        raise WarningConflictError("The validity period has ended")
 
 
 def _apply(warning: AviationWarning, payload: WarningCreate | WarningUpdate) -> None:
@@ -150,6 +167,7 @@ async def create_warning(
         drafted_by=author.id,
     )
     _apply(warning, payload)
+    _require_window(warning)
     session.add(warning)
     await session.flush()
     return warning
@@ -168,6 +186,7 @@ async def update_warning(
     if warning.status != WarningStatus.DRAFT.value:
         raise WarningConflictError("Only a draft can be edited")
     _apply(warning, payload)
+    _require_window(warning)
     await session.flush()
     return warning
 
@@ -178,6 +197,8 @@ async def check_warning(
     warning = await get_warning(
         session, organisation_id=organisation_id, warning_id=warning_id, lock=True
     )
+    if warning.status == WarningStatus.DRAFT.value:
+        _require_not_ended(warning)
     transitions.check_warning(warning, actor_id=actor.id)
     await session.flush()
     return warning
@@ -258,6 +279,8 @@ async def issue_warning(
     warning = await get_warning(
         session, organisation_id=organisation_id, warning_id=warning_id, lock=True
     )
+    if warning.status == WarningStatus.CHECKED.value:
+        _require_not_ended(warning)
     transitions.issue_warning(warning, actor_id=actor.id)
     warning.issue_day = (warning.issued_at or utc_now()).date()
     warning.sequence = await _next_sequence(session, warning, warning.issue_day)
@@ -278,6 +301,9 @@ async def cancel_warning(
     warning = await get_warning(
         session, organisation_id=organisation_id, warning_id=warning_id, lock=True
     )
+    if warning.status == WarningStatus.ISSUED.value:
+        # An ended warning is withdrawn by expiry, not by a cancellation message.
+        _require_not_ended(warning)
     transitions.cancel_warning(warning, actor_id=actor.id, reason=reason)
     warning.cancel_sequence = await _next_sequence(
         session, warning, (warning.cancelled_at or utc_now()).date()

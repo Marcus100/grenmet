@@ -1,0 +1,37 @@
+# aviationmet AGENTS.md
+
+Aerodrome and wind-shear warnings with a second-person check and a transmission
+log (ADR-0079 decision 5, issue #2884). GMS owns the data (ADR-0033); Barrels
+processes it. Module notes and what is not built yet: `__init__.py`.
+
+## Owners and scope
+
+- Product module, tier `high`, schema `aviationmet`, entitlement `aviationmet`.
+- Routes in the `org` zone only (`/aviationmet/org/warnings`), each behind one
+  `aviationmet.warnings.*` organisation key declared in `register.py`. No
+  superuser bypass, no API keys: the product is in `entitlements.NO_API_KEY_PRODUCTS`.
+- Cooperates by outbox topics (`met.*`) and stored ids; never imports another
+  product (ADR-0077).
+
+## Invariants
+
+- **Two-person rule:** the drafter never checks their own warning, and the
+  checker never issues it (`transitions.py`; the database also refuses
+  `issued_by = checked_by`). No issue without a check.
+- **One transition table:** every status write is in `transitions.py`; the row
+  lock in `service.py` settles concurrent moves.
+- **Validity:** a draft or edit must not have ended and may start at most 24 hours
+  ahead (`schemas.MAX_LEAD`); times need a zone. Check and issue refuse a warning
+  whose validity has ended. An issued warning that has ended is not cancelled; the
+  worker job `expire_warnings` (every five minutes) moves it to `expired`.
+- **Issue and cancel** each write one `transmission` row and one outbox row in the
+  caller's transaction, with the text as sent kept on the warning.
+- **Transmission log is insert only:** a database trigger refuses UPDATE and DELETE,
+  and its foreign keys restrict. Test cleanup lifts the trigger in `tests/conftest.py`.
+- **Free text** (`remarks`, `runway`) is limited to the AFTN character set (no `=`,
+  no line breaks, no `NNNN` or `ZCZC`); it flows into the text sent.
+
+## Tests
+
+`tests/aviationmet/` (transitions, rendering, routes, validity), the cross-tenant
+matrix, the state-machine inventory row, `tests/organisations/test_api_keys.py`.

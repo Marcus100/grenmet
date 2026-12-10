@@ -2,7 +2,7 @@
 
 import re
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from pydantic import Field, field_validator, model_validator
 
@@ -21,11 +21,14 @@ from .models import (
 #: Annex 3: a warning is valid for at most the period the local agreement sets;
 #: 24 hours is the outer limit this module accepts.
 MAX_VALIDITY = timedelta(hours=24)
+#: How far ahead of now a validity period may start. Annex 3 sets no figure; this
+#: is a conservative local limit, a question for GMS (see the PR).
+MAX_LEAD = timedelta(hours=24)
 _ICAO = re.compile(r"^[A-Z]{4}$")
 #: Free text goes into the message sent over AFTN: letters, digits, space and the
-#: punctuation Annex 10 permits. No line breaks or control characters.
-_AFTN_TEXT = re.compile(r"^[A-Za-z0-9 \-?:().,'=/+]*$")
-_RUNWAY = re.compile(r"^[0-9]{2}[LRClrc]?(/[0-9]{2}[LRClrc]?)?$")
+#: punctuation Annex 10 permits, except ``=`` (the WMO end-of-report sign). No line breaks or control characters.
+_AFTN_TEXT = re.compile(r"[A-Za-z0-9 \-?:().,'/+]*")
+_RUNWAY = re.compile(r"[0-9]{2}[LRClrc]?(/[0-9]{2}[LRClrc]?)?")
 #: AFTN message start and end codes, which would end or open a message early.
 _AFTN_CODES = ("NNNN", "ZCZC")
 
@@ -51,9 +54,9 @@ class WarningFields(BaseModel):
     def _remarks(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        if not _AFTN_TEXT.match(value):
+        if not _AFTN_TEXT.fullmatch(value):
             raise ValueError(
-                "Remarks use letters, digits, spaces and - ? : ( ) . , ' = / + only"
+                "Remarks use letters, digits, spaces and - ? : ( ) . , ' / + only"
             )
         if any(code in value.upper() for code in _AFTN_CODES):
             raise ValueError("Remarks cannot contain NNNN or ZCZC")
@@ -62,7 +65,7 @@ class WarningFields(BaseModel):
     @field_validator("runway")
     @classmethod
     def _runway(cls, value: str | None) -> str | None:
-        if value is not None and not _RUNWAY.match(value):
+        if value is not None and not _RUNWAY.fullmatch(value):
             raise ValueError("A runway is a designator such as 10, 28L or 10/28")
         return value
 
@@ -72,6 +75,13 @@ class WarningFields(BaseModel):
         value = value.strip().upper()
         if not _ICAO.match(value):
             raise ValueError("The aerodrome is a four-letter ICAO indicator")
+        return value
+
+    @field_validator("valid_from", "valid_to")
+    @classmethod
+    def _zoned(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("Times need a time zone, for example a trailing Z")
         return value
 
     @model_validator(mode="after")
@@ -84,6 +94,8 @@ class WarningFields(BaseModel):
             raise ValueError("valid_to must be after valid_from")
         if self.valid_to - self.valid_from > MAX_VALIDITY:
             raise ValueError("A warning is valid for at most 24 hours")
+        if self.wind_direction_deg is not None and self.wind_speed_kt is None:
+            raise ValueError("A wind direction needs a wind speed")
         if (
             self.gust_kt is not None
             and self.wind_speed_kt is not None
