@@ -1660,9 +1660,20 @@ Reminder emails (7 days before due, on the due date, 7 days overdue) are sent by
 the worker once per invoice and stage. The legal entity name, VAT rate and number
 format are provisional settings (`docs/env.md`).
 
+### Bookings price list (#2898)
+
+`GET /api/v1/billing/public/plans/bookings` (`billingGetBookingsPricing`, public, 60 a
+minute per address) is the one source of the Bookings price, in XCD minor units:
+`base_monthly_minor` (2000), `extra_login_monthly_minor` (1000, for every staff login
+beyond the first, front-desk logins included), `premium_monthly_minor` (3000, flat),
+`premium_messages_included` (200 a month) and `premium_features` (new features only: `text_whatsapp_reminders`, `full_branding`, `locations`, `marketing`). Cacheable (`Cache-Control` public, 5 minutes in the browser, an hour at the edge). With
+`staff_logins` (1 to 100, else 422) and optionally `premium` (422 without `staff_logins`), `quote` holds the worked
+monthly total; otherwise it is null. Clients render these values and never hard-code a
+price. Premium features and keys may be added (additive).
+
 ### Barrels app subscriptions (ADR-0065)
 
-Barrels sells its own app plans (first plan: `bookings-monthly`, XCD 30.00 a month)
+Barrels sells its own app plans (first plan: `bookings-monthly`, flat XCD 30.00 a month until the new price list is wired to Stripe, #2898)
 through Stripe Billing. Test mode only: a live Stripe key is refused with 503
 before any request is sent. Access is gated by the organisation role alone: an
 organisation admin or owner passes whether or not they are a superuser, and no

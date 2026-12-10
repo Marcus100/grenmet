@@ -353,7 +353,9 @@ describe("saveDateOfBirthAction", () => {
   });
 
   it("says the later-only rule on a 403, not that the sign-in ended", async () => {
-    authApiFetch.mockRejectedValue(new AuthApiError(403, "Forbidden"));
+    authApiFetch.mockRejectedValue(
+      new AuthApiError(403, "Forbidden", [], "date_of_birth_later_only")
+    );
 
     const result = await saveDateOfBirthAction(
       DOB_START,
@@ -363,6 +365,21 @@ describe("saveDateOfBirthAction", () => {
     expect(result.formError).toContain("can only move to a later date");
     expect(result.values.date_of_birth).toBe("1980-01-01");
     expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("treats a step-up or two-step 403 as a sign-in problem, not the later-only rule", async () => {
+    authApiFetch.mockRejectedValue(
+      new AuthApiError(403, "Forbidden", [], "two_step_session_required")
+    );
+
+    const result = await saveDateOfBirthAction(
+      DOB_START,
+      form({ date_of_birth: "1990-05-17" })
+    );
+
+    expect(result.formError).toBe(
+      "Your sign-in has ended. Sign in again, then save."
+    );
   });
 
   it("never reports the date when the save fails", async () => {

@@ -499,7 +499,7 @@ async def admin_read_date_of_birth(
     *,
     request: Request,
     session: SessionDep,
-    current_user: CurrentUser,
+    current_user: RateLimitedAccountUser,
     token: TokenDep,
     user_id: uuid.UUID,
 ) -> Any:
@@ -546,7 +546,7 @@ async def admin_set_date_of_birth(
     *,
     request: Request,
     session: SessionDep,
-    current_user: CurrentUser,
+    current_user: RateLimitedAccountUser,
     token: TokenDep,
     user_id: uuid.UUID,
     body: DateOfBirthStaffSet,

@@ -128,6 +128,7 @@
       "/api/v1/billing/customers",
       "/api/v1/billing/invoices",
       "/api/v1/billing/org/subscriptions",
+      "/api/v1/billing/public/plans/bookings",
       "/api/v1/billing/receivables",
       "/api/v1/bookings/admin/listing-reviews",
       "/api/v1/bookings/me/bookings",

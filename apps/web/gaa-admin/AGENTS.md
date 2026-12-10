@@ -120,6 +120,10 @@ Two Vitest projects: `node` runs `.test.ts`, `dom` runs `.test.tsx` (jsdom). A D
   (e.g. `src/types/next-image.d.ts` for `*.png`), never relied on from `next-env.d.ts`.
   `next dev`/`next build` regenerates `next-env.d.ts` afterward.
 
+## Cloudflare Workers (ADR-0073, #2653)
+
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`); the deploy workflow is not added yet and Docker stays the live service. Runbook: `docs/operations/gaa-admin-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks. Baseline security headers come from `next.config.ts` and `public/_headers` (a test keeps them equal).
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

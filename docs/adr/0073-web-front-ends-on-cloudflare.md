@@ -107,6 +107,14 @@ gmsdash builds for Workers with the same config as Events (`wrangler.jsonc`,
 the sign-in redirect. Additive and off: Docker still serves traffic until the
 owner cuts over. Runbook: `docs/operations/gmsdash-on-workers.md`.
 
+### Phase 3, gaa-admin (10 December 2026, #2653)
+
+gaa-admin builds for Workers like gmsdash (`wrangler.jsonc`, `open-next.config.ts`,
+build script that also copies the MapLibre worker, Sentry flush, baseline
+security headers in `next.config.ts` and `public/_headers`, visitor address from
+`CF-Connecting-IP`). The deploy workflow is not added yet. Additive and off:
+Docker still serves traffic. Runbook: `docs/operations/gaa-admin-on-workers.md`.
+
 ### Phase 4, account (9 December 2026, #2654)
 
 account builds for Workers like Events. Workers observability is off (an

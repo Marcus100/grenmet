@@ -39,6 +39,19 @@ REFUSE_READD = (
 )
 
 
+#: The stable ``code`` of the later-only refusal, so a client can tell it from a
+#: step-up or two-step 403 without reading the sentence.
+LATER_ONLY_CODE = "date_of_birth_later_only"
+
+
+class LaterOnlyError(AuthorizationError):
+    """403 for an earlier date or a re-add; carries ``code="date_of_birth_later_only"``."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.extra = {"code": LATER_ONLY_CODE}
+
+
 def today_in_grenada(now: datetime | None = None) -> date:
     """Today's date in Grenada (UTC-4); ``now`` is a UTC-aware or naive-UTC time."""
     if now is None:
@@ -97,10 +110,10 @@ async def apply_own(*, session: AsyncSession, user: User, new: date | None) -> N
         return
     if current is None:
         if user.date_of_birth_ever_set:
-            raise AuthorizationError(REFUSE_READD)
+            raise LaterOnlyError(REFUSE_READD)
         action = "added"
     elif new < current:
-        raise AuthorizationError(REFUSE_EARLIER)
+        raise LaterOnlyError(REFUSE_EARLIER)
     elif new == current:
         return
     else:

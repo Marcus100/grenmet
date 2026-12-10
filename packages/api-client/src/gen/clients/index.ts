@@ -144,6 +144,7 @@ export { billingCreateOrgPortalSession } from "./billingCreateOrgPortalSession.j
 export { billingCreateSubscriptionCheckout } from "./billingCreateSubscriptionCheckout.js";
 export { billingDeleteInvoice } from "./billingDeleteInvoice.js";
 export { billingDownloadInvoicePdf } from "./billingDownloadInvoicePdf.js";
+export { billingGetBookingsPricing } from "./billingGetBookingsPricing.js";
 export { billingGetCustomer } from "./billingGetCustomer.js";
 export { billingGetInvoice } from "./billingGetInvoice.js";
 export { billingGetReceivables } from "./billingGetReceivables.js";

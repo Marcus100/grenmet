@@ -9,6 +9,7 @@ import {
   apiFieldErrors,
   type DateOfBirthFormState,
   DOB_FIELDS,
+  DOB_LATER_ONLY_CODE,
   DOB_REFUSED,
   isRateLimited,
   isSignedOut,
@@ -174,7 +175,7 @@ export async function saveDateOfBirthAction(
     if (Object.keys(fieldErrors).length > 0) {
       return { fieldErrors, formError: null, values };
     }
-    if (isAuthApiError(error) && error.status === 403) {
+    if (isAuthApiError(error) && error.code === DOB_LATER_ONLY_CODE) {
       return { fieldErrors: {}, formError: DOB_REFUSED, values };
     }
     if (isRateLimited(error)) {

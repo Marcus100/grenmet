@@ -75,6 +75,9 @@ export const DOB_RULES =
 export const DOB_PURPOSE =
   "Optional. Accounts with no date of birth, or under 13, get safer settings by default.";
 
+/** The API's `code` on the 403 for an earlier date or a re-add. */
+export const DOB_LATER_ONLY_CODE = "date_of_birth_later_only";
+
 export const DOB_REFUSED =
   "A date of birth can only move to a later date. Contact Barrels support to correct it.";
 

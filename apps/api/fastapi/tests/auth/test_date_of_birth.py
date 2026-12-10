@@ -140,6 +140,7 @@ async def test_a_later_date_is_allowed_and_an_earlier_one_refused(
     earlier = await _put(async_client, user, first.isoformat())
     assert earlier.status_code == 403
     assert "later" in earlier.json()["detail"]
+    assert earlier.json()["code"] == dob.LATER_ONLY_CODE
     await db_async.refresh(user)
     assert user.date_of_birth == first + timedelta(days=30)
 
@@ -408,3 +409,28 @@ async def test_the_staff_override_needs_a_fresh_step_up(
     assert refused.status_code == 403, refused.text
     await db_async.refresh(target)
     assert target.date_of_birth is None
+
+
+async def test_the_staff_limit_counts_each_account_not_the_address(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from src.rate_limit import limiter
+
+    monkeypatch.setattr(limiter, "enabled", True)
+    first = await _staff(db_async, READ)
+    second = await _staff(db_async, READ)
+    target = await make_user(db_async)
+    same_address = {"X-Forwarded-For": "203.0.113.7"}
+
+    async def view(agent: User) -> int:
+        response = await async_client.get(
+            _admin(target), headers={**headers_for(agent), **same_address}
+        )
+        return response.status_code
+
+    results = [await view(first) for _ in range(21)]
+    assert results[:20] == [200] * 20
+    assert results[20] == 429
+    assert await view(second) == 200
