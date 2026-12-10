@@ -439,6 +439,20 @@ async def test_shift_board_patterns_zones_and_assignments(
     assert too_long.status_code == 422
 
 
+async def test_oversized_zone_area_ids_are_a_validation_error(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    async with api(*MANAGER) as client:
+        created = await client.post(
+            f"{BASE}/zones", json={"siteId": 1, "name": "Big", "areaIds": [2**31]}
+        )
+        oversized_site = await client.post(
+            f"{BASE}/zones", json={"siteId": 2**31, "name": "Big", "areaIds": []}
+        )
+    assert created.status_code == 422
+    assert oversized_site.status_code == 422
+
+
 async def test_supervisors_only_see_and_manage_zones_in_their_buildings(
     api: Callable[..., httpx.AsyncClient], accounts: Accounts
 ) -> None:

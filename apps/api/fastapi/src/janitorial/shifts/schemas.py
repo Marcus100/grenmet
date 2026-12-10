@@ -11,7 +11,7 @@ Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 Name = Annotated[str, Field(min_length=1, max_length=100)]
 Note = Annotated[str | None, Field(max_length=4000)]
 Revision = Annotated[int, Field(ge=1, le=INT_MAX)]
-AreaIds = Annotated[list[int], Field(max_length=1000)]
+AreaIds = Annotated[list[RowId], Field(max_length=1000)]
 AssignmentStatus = Literal["scheduled", "cancelled"]
 
 
