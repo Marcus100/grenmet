@@ -55,7 +55,11 @@ describe("stepUpVerifyAction", () => {
       ok: true,
       returnUrl: "https://admin.test/",
     });
-    expect(jar.delete).toHaveBeenCalledWith(COOKIE);
+    expect(jar.delete).toHaveBeenCalledWith({
+      name: COOKIE,
+      path: "/",
+      secure: true,
+    });
   });
 
   it("deletes the cookie even when the API refuses", async () => {
@@ -65,7 +69,11 @@ describe("stepUpVerifyAction", () => {
       ok: false,
       reason: "failed",
     });
-    expect(jar.delete).toHaveBeenCalledWith(COOKIE);
+    expect(jar.delete).toHaveBeenCalledWith({
+      name: COOKIE,
+      path: "/",
+      secure: true,
+    });
   });
 
   it("refuses a return address that is not on the allowed list", async () => {

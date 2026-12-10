@@ -85,7 +85,11 @@ describe("secondStepVerifyAction", () => {
     jar.get.mockReturnValue({ value: "ceremony-token" });
     api.authApiFetch.mockResolvedValue({ method: "passkey" });
     expect(await secondStepVerifyAction({ id: "cred" })).toEqual({ ok: true });
-    expect(jar.delete).toHaveBeenCalledWith(COOKIE);
+    expect(jar.delete).toHaveBeenCalledWith({
+      name: COOKIE,
+      path: "/",
+      secure: true,
+    });
     expect(sentBody()).toEqual({
       ceremony_token: "ceremony-token",
       credential: { id: "cred" },
@@ -99,7 +103,11 @@ describe("secondStepVerifyAction", () => {
       ok: false,
       reason: "failed",
     });
-    expect(jar.delete).toHaveBeenCalledWith(COOKIE);
+    expect(jar.delete).toHaveBeenCalledWith({
+      name: COOKIE,
+      path: "/",
+      secure: true,
+    });
   });
 
   it("refuses without the cookie and never calls the API", async () => {

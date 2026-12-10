@@ -10,14 +10,26 @@ export const SECOND_STEP_TEXT: Record<CeremonyReason, string> = {
   "sign-in": "Your sign-in ended. Sign in again, then come back to this page.",
 };
 
+function decoded(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 /**
  * Where to go once the second step passed: a local path only (the app handoff at
  * `/continue`), never another host. Anything else goes to the account home.
  */
 export function localReturnTo(value: string | null | undefined): string {
-  if (!value?.startsWith("/") || value.startsWith("//")) return "/";
-  if (value.includes("\\")) return "/";
-  for (const char of value) {
+  if (!value) return "/";
+  // Raw and percent-decoded: `/%2F%2Fevil.com` must not become `//evil.com` later.
+  for (const form of [value, decoded(value)]) {
+    if (!form.startsWith("/") || form.startsWith("//")) return "/";
+    if (form.includes("\\")) return "/";
+  }
+  for (const char of `${value}${decoded(value)}`) {
     const code = char.charCodeAt(0);
     if (code <= 0x1f || code === 0x7f) return "/";
   }

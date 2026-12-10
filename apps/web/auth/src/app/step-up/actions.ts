@@ -15,6 +15,7 @@ import {
   ceremonyCookieName,
   ceremonyCookieOptions,
   ceremonyFailure,
+  deleteCeremonyCookie,
 } from "@/lib/passkey-ceremony";
 import { getSafeReturnTo } from "@/lib/return-to";
 
@@ -87,7 +88,7 @@ export async function stepUpVerifyAction(
   const name = ceremonyCookieName(CEREMONY_COOKIE);
   const ceremony = store.get(name)?.value;
   // Single use: the token goes whatever the answer.
-  store.delete(name);
+  deleteCeremonyCookie(store, CEREMONY_COOKIE);
   if (!ceremony) return FAILED;
   try {
     const done = await authApiFetch(

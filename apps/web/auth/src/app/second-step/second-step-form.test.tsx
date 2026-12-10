@@ -89,7 +89,16 @@ describe("localReturnTo", () => {
     ["//evil.test/", "/"],
     ["/a\\b", "/"],
     ["/a\nb", "/"],
+    ["/\\evil.com", "/"],
+    ["/%2F%2Fevil.com", "/"],
+    ["/%5Cevil.com", "/"],
+    ["javascript:alert(1)", "/"],
+    ["\u0000/x", "/"],
+    ["/a\u0007b", "/"],
+    ["", "/"],
+    ["/a%0Ab", "/"],
     [null, "/"],
+    ["/apps/x?y=1", "/apps/x?y=1"],
   ])("%j -> %j", (input, expected) => {
     expect(localReturnTo(input)).toBe(expected);
   });

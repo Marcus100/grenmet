@@ -14,6 +14,7 @@ import {
   ceremonyCookieName,
   ceremonyCookieOptions,
   ceremonyFailure,
+  deleteCeremonyCookie,
 } from "@/lib/passkey-ceremony";
 import { isAuthApiError } from "@/lib/session";
 
@@ -68,7 +69,7 @@ export async function secondStepVerifyAction(
   const store = await cookies();
   const name = ceremonyCookieName(CEREMONY_COOKIE);
   const ceremony = store.get(name)?.value;
-  store.delete(name);
+  deleteCeremonyCookie(store, CEREMONY_COOKIE);
   if (!ceremony) return { ok: false, reason: "failed" };
   try {
     await authApiFetch(

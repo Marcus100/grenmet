@@ -63,3 +63,22 @@ export function ceremonyCookieOptions() {
     secure: env.NODE_ENV === "production",
   };
 }
+
+/**
+ * Uses a ceremony cookie up. The delete must carry the attributes it was set with: a
+ * `__Host-` cookie is ignored by a browser unless Secure and path `/` are present, so
+ * a bare `delete(name)` would leave the token alive until its maxAge.
+ */
+export function deleteCeremonyCookie(
+  store: { delete: (options: CookieDeletion) => unknown },
+  name: string
+): void {
+  const { path, secure } = ceremonyCookieOptions();
+  store.delete({ name: ceremonyCookieName(name), path, secure });
+}
+
+interface CookieDeletion {
+  name: string;
+  path: string;
+  secure: boolean;
+}

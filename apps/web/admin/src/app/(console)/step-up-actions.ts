@@ -126,7 +126,8 @@ export async function redeemPasskeyStepUpAction(): Promise<StepUpFormState> {
   const requestId = store.get(PASSKEY_REQUEST_COOKIE)?.value;
   if (!requestId) return outcome("idle");
   // Single use: the cookie goes whatever the answer.
-  store.delete(PASSKEY_REQUEST_COOKIE);
+  // Same attributes as set: a `__Host-` cookie is ignored without Secure and path /.
+  store.delete({ name: PASSKEY_REQUEST_COOKIE, path: "/", secure: true });
   try {
     const verified = await redeemPasskeyStepUp(gate.accessToken, {
       request_id: requestId,
