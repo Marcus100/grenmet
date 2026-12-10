@@ -33,7 +33,8 @@ const variable = (name) => [DOLLAR, "{", name, "}"].join("");
 const INVALID_OWNER = /Invalid registry owner/u;
 const USE_MIRROR = /use ghcr\.io\/barrels-grenada\/base\/node:24@sha256:a+/u;
 const UNEXPECTED_DIGEST = /Unexpected digest/u;
-const MIRROR_TARGET = /^ghcr\.io\/barrels-grenada\/base\/[a-z0-9._/-]+:[\w.-]+$/u;
+const MIRROR_TARGET =
+  /^ghcr\.io\/barrels-grenada\/base\/[a-z0-9._/-]+:[\w.-]+$/u;
 const HUB_SOURCE =
   /^docker\.io\/[a-z0-9._/-]+(?::[\w.-]+|@sha256:[0-9a-f]{64})$/u;
 
@@ -80,7 +81,10 @@ test("describe maps Docker Hub to the mirror with the same digest", () => {
   assert.equal(library.onMirror, false);
 
   const namespaced = describe(`postgis/postgis:17-3.5@${B}`);
-  assert.equal(namespaced.mirror, "ghcr.io/barrels-grenada/base/postgis/postgis");
+  assert.equal(
+    namespaced.mirror,
+    "ghcr.io/barrels-grenada/base/postgis/postgis"
+  );
   assert.equal(namespaced.upstream, "docker.io/postgis/postgis");
 });
 
@@ -89,7 +93,8 @@ test("describe maps the mirror back to Docker Hub", () => {
   assert.equal(library.upstream, "docker.io/library/node");
   assert.equal(library.onMirror, true);
   assert.equal(
-    describe("ghcr.io/barrels-grenada/base/moby/buildkit:buildx-stable-1").upstream,
+    describe("ghcr.io/barrels-grenada/base/moby/buildkit:buildx-stable-1")
+      .upstream,
     "docker.io/moby/buildkit"
   );
 });
@@ -312,7 +317,10 @@ test("plan never tracks a mirror digest tag", () => {
 test("check flags unpinned Dockerfile and service images", () => {
   const items = [
     ...scanFile("a/Dockerfile", "FROM node:24-alpine"),
-    ...scanFile("b/Dockerfile", "FROM ghcr.io/barrels-grenada/base/node:24-alpine"),
+    ...scanFile(
+      "b/Dockerfile",
+      "FROM ghcr.io/barrels-grenada/base/node:24-alpine"
+    ),
     ...scanFile(
       ".github/workflows/ci.yml",
       "s:\n services:\n  p:\n   image: postgres:17\n"
@@ -333,7 +341,10 @@ test("check --require-mirror rejects Docker Hub except where allowed", () => {
       "surface/Dockerfile.deploy",
       `FROM nmsbdocker/surface-base:v1@${B}`
     ),
-    ...scanFile("b/Dockerfile", `FROM ghcr.io/barrels-grenada/base/node:24@${A}`),
+    ...scanFile(
+      "b/Dockerfile",
+      `FROM ghcr.io/barrels-grenada/base/node:24@${A}`
+    ),
     ...scanFile(
       ".github/workflows/ci.yml",
       "x:\n  driver-opts: image=moby/buildkit:buildx-stable-1\n"

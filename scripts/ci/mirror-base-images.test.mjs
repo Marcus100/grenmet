@@ -140,7 +140,7 @@ function run(
       PATH: [bin, process.env.PATH].join(delimiter),
       HOME: root,
       STATE: state,
-      OWNER: "Marcus100",
+      OWNER: "barrels-grenada",
       OPERATIONS: JSON.stringify(operations),
       RUNNER_TEMP: temp,
       GITHUB_STEP_SUMMARY: summary,
