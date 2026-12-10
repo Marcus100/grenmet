@@ -109,20 +109,22 @@ const EMPTY_VALUE = /^\s*(\{\s*\}|null|~)?\s*$/u;
 // does not understand, so a workflow cannot hide an input from the guardrail with
 // flow style, other indentation or quoted names.
 export function dispatchInputs(source) {
-  const lines = source
-    .split(NEWLINE)
-    .map(stripComment)
-    .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"));
+  const rawLines = source.split(NEWLINE);
+  const isCode = (line) =>
+    line.trim() !== "" && !line.trimStart().startsWith("#");
+  const lines = rawLines.map(stripComment).filter(isCode);
   for (const line of lines) {
     if (ODD_DISPATCH.test(line) || FLOW_ON.test(line)) {
       assert.fail(`unsupported workflow_dispatch spelling: ${line.trim()}`);
     }
   }
-  const start = lines.findIndex((line) => DISPATCH_ANY.test(line));
+  const start = rawLines.findIndex((raw) =>
+    DISPATCH_ANY.test(stripComment(raw))
+  );
   if (start === -1) {
     return [];
   }
-  const [, lead, rest] = DISPATCH_ANY.exec(lines[start]);
+  const [, lead, rest] = DISPATCH_ANY.exec(stripComment(rawLines[start]));
   assert.equal(lead.length, 2, "workflow_dispatch must be indented 2 spaces");
   if (!EMPTY_VALUE.test(rest)) {
     assert.fail(`workflow_dispatch must use block style, got: ${rest.trim()}`);
@@ -130,12 +132,17 @@ export function dispatchInputs(source) {
   const inputs = [];
   let inInputs = false;
   let openQuote = "";
-  for (const line of lines.slice(start + 1)) {
+  for (const raw of rawLines.slice(start + 1)) {
     if (openQuote) {
-      // Inside a quoted multi-line value: its text is not YAML structure.
-      if (line.includes(openQuote)) {
+      // Inside a quoted multi-line value: its raw text (comment-looking parts
+      // included) is not YAML structure, so read it before any comment strip.
+      if (raw.includes(openQuote)) {
         openQuote = "";
       }
+      continue;
+    }
+    const line = stripComment(raw);
+    if (!isCode(line)) {
       continue;
     }
     const indent = INDENT.exec(line)?.[1].length ?? 0;
@@ -324,6 +331,21 @@ test("the parser refuses other spellings of the key and skips quoted multi-line 
     "",
   ].join("\n");
   assert.deepEqual(dispatchInputs(quoted), [{ name: "a", type: "boolean" }]);
+  const hashInContinuation = [
+    "on:",
+    "  workflow_dispatch:",
+    "    inputs:",
+    "      a:",
+    '        description: "first line',
+    '          see issue #12"',
+    "      b:",
+    '        description: "only one line"',
+    "",
+  ].join("\n");
+  assert.deepEqual(
+    dispatchInputs(hashInContinuation).map((input) => input.name),
+    ["a", "b"]
+  );
 });
 
 test("a hash inside a quoted value is not a comment", () => {
@@ -364,8 +386,9 @@ const RUN_LINE = /^(\s*)(?:-\s+)?run:\s*(.*)$/u;
 // not read by the scan, so it is refused outright.
 const ODD_RUN =
   /(?:^|[{,])\s*(?:-\s+)?(?:["']run["']\s*:|run\s+:)|[{,]\s*run\s*:/u;
+// Actions ignores case in context names, so `Inputs.x` counts too.
 const INPUT_EXPRESSION =
-  /\$\{\{(?:(?!\}\}).)*?\b(?:github\.event\.inputs|inputs)\b|github\.event\.inputs/su;
+  /\$\{\{(?:(?!\}\}).)*?\b(?:github\.event\.inputs|inputs)\b|github\.event\.inputs/isu;
 
 export function runBlocks(source) {
   const lines = source.split(NEWLINE);
@@ -453,6 +476,8 @@ test("the run-block scan reads every spelling of a run body", () => {
     `  - run: "echo a\n      ${expr("inputs.x")}"\n`,
     `steps:\n  - run: echo ${expr("format('{0}', inputs.x)")}\n`,
     `steps:\n  - run: echo ${expr("github.event.inputs.x")}\n`,
+    `steps:\n  - run: echo ${expr("Inputs.x")}\n`,
+    `steps:\n  - run: echo ${expr("github.event.Inputs.x")}\n`,
   ]) {
     assert.match(runBlocks(text).join("\n"), INPUT_EXPRESSION, text);
   }
