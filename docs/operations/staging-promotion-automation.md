@@ -78,6 +78,31 @@ stops with a clear error if it is missing. A GitHub App token works the same
 way. The smoke workflow only comments and opens issues, so the default token is
 enough there.
 
+## Cloudflare cron trigger (#3421)
+
+GitHub's scheduler drops or delays `promote-staging.yml` runs by hours (10 Dec
+2026). The Worker `infra/workers/promote-trigger/` dispatches the workflow
+(`POST .../actions/workflows/promote-staging.yml/dispatches`, `{"ref":"main"}`)
+at 13:17 and 21:17 UTC (09:17 and 17:17 in Grenada). The GitHub schedule stays
+as a fallback; the workflow is idempotent, so a double run is harmless. The
+Worker has no fetch handler, never logs the token (the status code is in the error), and a non-204 answer
+fails the cron invocation so it shows in Cloudflare. Nothing deploys it from CI.
+
+Owner steps (once):
+
+1. Create a fine-grained token on GitHub: repository `barrels-grenada/grenmet`
+   only, permissions Actions read and write, nothing else (Metadata read is
+   automatic). Set a short expiry and diarise the renewal.
+2. From `infra/workers/promote-trigger/`, store it:
+   `pnpm exec wrangler secret put GITHUB_DISPATCH_TOKEN` (paste at the prompt).
+3. Deploy: `pnpm exec wrangler deploy`.
+4. Check: Cloudflare, Workers, `promote-trigger`, Triggers shows both crons;
+   after the next slot the Logs show `status 204` and the Actions tab shows a
+   `workflow_dispatch` run.
+
+Token expired: the cron fails with status 401 in Cloudflare; create a new token
+and repeat step 2.
+
 ## Owner one-time setup
 
 - [ ] Settings, Environments: create `staging-promotion`, restrict it to the
