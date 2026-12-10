@@ -1,6 +1,7 @@
-// Shop Keeper and Salesbus on their own hosts (#2697, ADR-0063, ADR-0073).
+// Shop Keeper, Salesbus and Janitor on their own hosts (#2697, #2891,
+// ADR-0063, ADR-0073, ADR-0079).
 //
-// The two apps are static exports on Cloudflare Pages, one project per
+// The apps are static exports on Cloudflare Pages, one project per
 // environment, each built with its own API address. Nothing here deploys: the
 // Pages projects, DNS records and redirect allowlist entries are owner steps.
 // This test keeps the pieces in the repository agreeing with each other, so a
@@ -20,6 +21,7 @@ const read = (path) => readFileSync(`${root}${path}`, "utf8");
 const APPS = [
   { name: "shopkeeper", port: 3043, registry: "SHOPKEEPER_APP_URL" },
   { name: "salesbus", port: 3030, registry: "SALESBUS_APP_URL" },
+  { name: "janitor", port: 3061, registry: "JANITOR_APP_URL" },
 ];
 const ENVIRONMENTS = [
   { name: "staging", domain: "staging.barrels.gd", branch: "staging" },

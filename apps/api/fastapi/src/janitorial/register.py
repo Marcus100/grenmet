@@ -51,5 +51,7 @@ DOMAIN = Domain(
             binding="organisation",
             entitlement="janitorial",
         ),
+        # Sign-in to apps/pwa/janitor (ADR-0079, #2891); held through janitor-member.
+        PermissionDef("app.janitor.access", "Sign in to the Janitor app"),
     ),
 )

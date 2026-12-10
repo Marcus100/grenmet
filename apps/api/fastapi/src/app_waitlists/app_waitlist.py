@@ -30,6 +30,7 @@ COMING_SOON_APP_NAMES: dict[str, str] = {
     "automotive": "Automotive",
     "shop-keeper": "Shop Keeper",
     "salesbus": "Salesbus",
+    "janitor": "Janitor",
     "barrels-shop": "Barrels Shop",
     "homegrown": "Homegrown",
     "delivery": "Delivery",

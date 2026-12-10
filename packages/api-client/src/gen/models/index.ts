@@ -653,6 +653,18 @@ export type {
   AuthCreateRoleAssignmentStatus422,
 } from "./AuthCreateRoleAssignment.js";
 export type {
+  AuthCreateStepUpRequestBody,
+  AuthCreateStepUpRequestOptions,
+  AuthCreateStepUpRequestResponse,
+  AuthCreateStepUpRequestResponses,
+  AuthCreateStepUpRequestStatus201,
+  AuthCreateStepUpRequestStatus401,
+  AuthCreateStepUpRequestStatus403,
+  AuthCreateStepUpRequestStatus404,
+  AuthCreateStepUpRequestStatus422,
+  AuthCreateStepUpRequestStatus429,
+} from "./AuthCreateStepUpRequest.js";
+export type {
   AuthCreateSuperuserInvitationBody,
   AuthCreateSuperuserInvitationOptions,
   AuthCreateSuperuserInvitationResponse,
@@ -720,6 +732,19 @@ export type {
   AuthDeleteUserMeStatus403,
   AuthDeleteUserMeStatus422,
 } from "./AuthDeleteUserMe.js";
+export type {
+  AuthDescribeStepUpBody,
+  AuthDescribeStepUpOptions,
+  AuthDescribeStepUpResponse,
+  AuthDescribeStepUpResponses,
+  AuthDescribeStepUpStatus200,
+  AuthDescribeStepUpStatus400,
+  AuthDescribeStepUpStatus401,
+  AuthDescribeStepUpStatus403,
+  AuthDescribeStepUpStatus404,
+  AuthDescribeStepUpStatus422,
+  AuthDescribeStepUpStatus429,
+} from "./AuthDescribeStepUp.js";
 export type {
   AuthEmailConfirmBody,
   AuthEmailConfirmOptions,
@@ -1075,6 +1100,16 @@ export type {
 export type { AuthoredProducts } from "./AuthoredProducts.js";
 export type { AuthoringError } from "./AuthoringError.js";
 export type {
+  AuthPasskeyEligibilityOptions,
+  AuthPasskeyEligibilityResponse,
+  AuthPasskeyEligibilityResponses,
+  AuthPasskeyEligibilityStatus200,
+  AuthPasskeyEligibilityStatus401,
+  AuthPasskeyEligibilityStatus403,
+  AuthPasskeyEligibilityStatus404,
+  AuthPasskeyEligibilityStatus422,
+} from "./AuthPasskeyEligibility.js";
+export type {
   AuthRecordAccessReviewBody,
   AuthRecordAccessReviewOptions,
   AuthRecordAccessReviewPath,
@@ -1106,6 +1141,19 @@ export type {
   AuthRecoverPasswordHtmlContentStatus404,
   AuthRecoverPasswordHtmlContentStatus422,
 } from "./AuthRecoverPasswordHtmlContent.js";
+export type {
+  AuthRedeemStepUpBody,
+  AuthRedeemStepUpOptions,
+  AuthRedeemStepUpResponse,
+  AuthRedeemStepUpResponses,
+  AuthRedeemStepUpStatus200,
+  AuthRedeemStepUpStatus400,
+  AuthRedeemStepUpStatus401,
+  AuthRedeemStepUpStatus403,
+  AuthRedeemStepUpStatus404,
+  AuthRedeemStepUpStatus422,
+  AuthRedeemStepUpStatus429,
+} from "./AuthRedeemStepUp.js";
 export type {
   AuthRefreshSessionBody,
   AuthRefreshSessionOptions,
@@ -1259,6 +1307,46 @@ export type {
   AuthRevokeSuperuserInvitationStatus422,
 } from "./AuthRevokeSuperuserInvitation.js";
 export type {
+  AuthSecondStepOptionsOptions,
+  AuthSecondStepOptionsResponse,
+  AuthSecondStepOptionsResponses,
+  AuthSecondStepOptionsStatus200,
+  AuthSecondStepOptionsStatus401,
+  AuthSecondStepOptionsStatus403,
+  AuthSecondStepOptionsStatus404,
+  AuthSecondStepOptionsStatus409,
+  AuthSecondStepOptionsStatus422,
+  AuthSecondStepOptionsStatus429,
+} from "./AuthSecondStepOptions.js";
+export type {
+  AuthSecondStepRecoveryBody,
+  AuthSecondStepRecoveryOptions,
+  AuthSecondStepRecoveryResponse,
+  AuthSecondStepRecoveryResponses,
+  AuthSecondStepRecoveryStatus200,
+  AuthSecondStepRecoveryStatus400,
+  AuthSecondStepRecoveryStatus401,
+  AuthSecondStepRecoveryStatus403,
+  AuthSecondStepRecoveryStatus404,
+  AuthSecondStepRecoveryStatus409,
+  AuthSecondStepRecoveryStatus422,
+  AuthSecondStepRecoveryStatus429,
+} from "./AuthSecondStepRecovery.js";
+export type {
+  AuthSecondStepVerifyBody,
+  AuthSecondStepVerifyOptions,
+  AuthSecondStepVerifyResponse,
+  AuthSecondStepVerifyResponses,
+  AuthSecondStepVerifyStatus200,
+  AuthSecondStepVerifyStatus400,
+  AuthSecondStepVerifyStatus401,
+  AuthSecondStepVerifyStatus403,
+  AuthSecondStepVerifyStatus404,
+  AuthSecondStepVerifyStatus409,
+  AuthSecondStepVerifyStatus422,
+  AuthSecondStepVerifyStatus429,
+} from "./AuthSecondStepVerify.js";
+export type {
   AuthSendAddPasswordCodeOptions,
   AuthSendAddPasswordCodeResponse,
   AuthSendAddPasswordCodeResponses,
@@ -1312,6 +1400,19 @@ export type {
   AuthSignInVerifyStatus429,
 } from "./AuthSignInVerify.js";
 export type {
+  AuthStepUpOptionsBody,
+  AuthStepUpOptionsOptions,
+  AuthStepUpOptionsResponse,
+  AuthStepUpOptionsResponses,
+  AuthStepUpOptionsStatus200,
+  AuthStepUpOptionsStatus400,
+  AuthStepUpOptionsStatus401,
+  AuthStepUpOptionsStatus403,
+  AuthStepUpOptionsStatus404,
+  AuthStepUpOptionsStatus422,
+  AuthStepUpOptionsStatus429,
+} from "./AuthStepUpOptions.js";
+export type {
   AuthStepUpSessionBody,
   AuthStepUpSessionOptions,
   AuthStepUpSessionResponse,
@@ -1323,6 +1424,19 @@ export type {
   AuthStepUpSessionStatus422,
   AuthStepUpSessionStatus429,
 } from "./AuthStepUpSession.js";
+export type {
+  AuthStepUpVerifyBody,
+  AuthStepUpVerifyOptions,
+  AuthStepUpVerifyResponse,
+  AuthStepUpVerifyResponses,
+  AuthStepUpVerifyStatus200,
+  AuthStepUpVerifyStatus400,
+  AuthStepUpVerifyStatus401,
+  AuthStepUpVerifyStatus403,
+  AuthStepUpVerifyStatus404,
+  AuthStepUpVerifyStatus422,
+  AuthStepUpVerifyStatus429,
+} from "./AuthStepUpVerify.js";
 export type {
   AuthSuperuserInvitationCodeBody,
   AuthSuperuserInvitationCodeOptions,
@@ -1468,6 +1582,104 @@ export type { AviationHistory } from "./AviationHistory.js";
 export type { AviationIssue } from "./AviationIssue.js";
 export type { AviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSeverityEnum.js";
 export { aviationIssuePropertiesSeverityEnum } from "./AviationIssuePropertiesSeverityEnum.js";
+export type {
+  AviationmetCancelWarningBody,
+  AviationmetCancelWarningHeaders,
+  AviationmetCancelWarningOptions,
+  AviationmetCancelWarningPath,
+  AviationmetCancelWarningResponse,
+  AviationmetCancelWarningResponses,
+  AviationmetCancelWarningStatus200,
+  AviationmetCancelWarningStatus400,
+  AviationmetCancelWarningStatus401,
+  AviationmetCancelWarningStatus403,
+  AviationmetCancelWarningStatus404,
+  AviationmetCancelWarningStatus409,
+  AviationmetCancelWarningStatus422,
+} from "./AviationmetCancelWarning.js";
+export type {
+  AviationmetCheckWarningBody,
+  AviationmetCheckWarningHeaders,
+  AviationmetCheckWarningOptions,
+  AviationmetCheckWarningPath,
+  AviationmetCheckWarningResponse,
+  AviationmetCheckWarningResponses,
+  AviationmetCheckWarningStatus200,
+  AviationmetCheckWarningStatus400,
+  AviationmetCheckWarningStatus401,
+  AviationmetCheckWarningStatus403,
+  AviationmetCheckWarningStatus404,
+  AviationmetCheckWarningStatus409,
+  AviationmetCheckWarningStatus422,
+} from "./AviationmetCheckWarning.js";
+export type {
+  AviationmetCreateWarningBody,
+  AviationmetCreateWarningHeaders,
+  AviationmetCreateWarningOptions,
+  AviationmetCreateWarningResponse,
+  AviationmetCreateWarningResponses,
+  AviationmetCreateWarningStatus201,
+  AviationmetCreateWarningStatus400,
+  AviationmetCreateWarningStatus401,
+  AviationmetCreateWarningStatus403,
+  AviationmetCreateWarningStatus404,
+  AviationmetCreateWarningStatus422,
+} from "./AviationmetCreateWarning.js";
+export type {
+  AviationmetGetWarningHeaders,
+  AviationmetGetWarningOptions,
+  AviationmetGetWarningPath,
+  AviationmetGetWarningResponse,
+  AviationmetGetWarningResponses,
+  AviationmetGetWarningStatus200,
+  AviationmetGetWarningStatus400,
+  AviationmetGetWarningStatus401,
+  AviationmetGetWarningStatus403,
+  AviationmetGetWarningStatus404,
+  AviationmetGetWarningStatus422,
+} from "./AviationmetGetWarning.js";
+export type {
+  AviationmetIssueWarningHeaders,
+  AviationmetIssueWarningOptions,
+  AviationmetIssueWarningPath,
+  AviationmetIssueWarningResponse,
+  AviationmetIssueWarningResponses,
+  AviationmetIssueWarningStatus200,
+  AviationmetIssueWarningStatus400,
+  AviationmetIssueWarningStatus401,
+  AviationmetIssueWarningStatus403,
+  AviationmetIssueWarningStatus404,
+  AviationmetIssueWarningStatus409,
+  AviationmetIssueWarningStatus422,
+} from "./AviationmetIssueWarning.js";
+export type {
+  AviationmetListWarningsHeaders,
+  AviationmetListWarningsOptions,
+  AviationmetListWarningsQuery,
+  AviationmetListWarningsResponse,
+  AviationmetListWarningsResponses,
+  AviationmetListWarningsStatus200,
+  AviationmetListWarningsStatus400,
+  AviationmetListWarningsStatus401,
+  AviationmetListWarningsStatus403,
+  AviationmetListWarningsStatus404,
+  AviationmetListWarningsStatus422,
+} from "./AviationmetListWarnings.js";
+export type {
+  AviationmetUpdateWarningBody,
+  AviationmetUpdateWarningHeaders,
+  AviationmetUpdateWarningOptions,
+  AviationmetUpdateWarningPath,
+  AviationmetUpdateWarningResponse,
+  AviationmetUpdateWarningResponses,
+  AviationmetUpdateWarningStatus200,
+  AviationmetUpdateWarningStatus400,
+  AviationmetUpdateWarningStatus401,
+  AviationmetUpdateWarningStatus403,
+  AviationmetUpdateWarningStatus404,
+  AviationmetUpdateWarningStatus409,
+  AviationmetUpdateWarningStatus422,
+} from "./AviationmetUpdateWarning.js";
 export type { AviationRevisionRead } from "./AviationRevisionRead.js";
 export type { AviationValidationRequest } from "./AviationValidationRequest.js";
 export type { AviationValidationResponse } from "./AviationValidationResponse.js";
@@ -10551,6 +10763,8 @@ export type { ParkingPermitIssue } from "./ParkingPermitIssue.js";
 export type { ParkingPermitListPublic } from "./ParkingPermitListPublic.js";
 export type { ParkingPermitPublic } from "./ParkingPermitPublic.js";
 export type { ParkingPermitSubmit } from "./ParkingPermitSubmit.js";
+export type { PasskeyCeremonyVerify } from "./PasskeyCeremonyVerify.js";
+export type { PasskeyEligibility } from "./PasskeyEligibility.js";
 export type { PasskeyOptionsPublic } from "./PasskeyOptionsPublic.js";
 export type { PasskeyPublic } from "./PasskeyPublic.js";
 export type { PasskeyRegistered } from "./PasskeyRegistered.js";
@@ -10897,6 +11111,8 @@ export type { PersonChip } from "./PersonChip.js";
 export type { PersonnelStatus } from "./PersonnelStatus.js";
 export { personnelStatus } from "./PersonnelStatus.js";
 export type { PersonSuggestion } from "./PersonSuggestion.js";
+export type { Phenomenon } from "./Phenomenon.js";
+export { phenomenon } from "./Phenomenon.js";
 export type { PhotoAttach } from "./PhotoAttach.js";
 export type { PhotoLink } from "./PhotoLink.js";
 export type { PhotoUploadSetup } from "./PhotoUploadSetup.js";
@@ -11828,6 +12044,7 @@ export type { SalesbusVisitPublic } from "./SalesbusVisitPublic.js";
 export type { SaleVoidCreate } from "./SaleVoidCreate.js";
 export type { ScopeKind } from "./ScopeKind.js";
 export { scopeKind } from "./ScopeKind.js";
+export type { SecondStepRecovery } from "./SecondStepRecovery.js";
 export type { SectionCreate } from "./SectionCreate.js";
 export type { SectionUpdate } from "./SectionUpdate.js";
 export type { SectionView } from "./SectionView.js";
@@ -11925,8 +12142,16 @@ export type { StatusReportSubmit } from "./StatusReportSubmit.js";
 export type { StatusStaffingEntry } from "./StatusStaffingEntry.js";
 export type { StatusStaffingPublic } from "./StatusStaffingPublic.js";
 export type { StatutoryTablesPublic } from "./StatutoryTablesPublic.js";
+export type { StepUpCeremonyVerify } from "./StepUpCeremonyVerify.js";
+export type { StepUpCompleted } from "./StepUpCompleted.js";
 export type { StepUpPublic } from "./StepUpPublic.js";
 export type { StepUpRequest } from "./StepUpRequest.js";
+export type { StepUpRequestCreate } from "./StepUpRequestCreate.js";
+export type { StepUpRequestCreated } from "./StepUpRequestCreated.js";
+export type { StepUpRequestCreatePropertiesActionEnum } from "./StepUpRequestCreatePropertiesActionEnum.js";
+export { stepUpRequestCreatePropertiesActionEnum } from "./StepUpRequestCreatePropertiesActionEnum.js";
+export type { StepUpRequestInfo } from "./StepUpRequestInfo.js";
+export type { StepUpRequestRef } from "./StepUpRequestRef.js";
 export type { StockLevelListPublic } from "./StockLevelListPublic.js";
 export type { StockLevelPublic } from "./StockLevelPublic.js";
 export type { StockMovementCreate } from "./StockMovementCreate.js";
@@ -12996,6 +13221,13 @@ export type { TrainingRecordInputPropertiesResultEnum } from "./TrainingRecordIn
 export { trainingRecordInputPropertiesResultEnum } from "./TrainingRecordInputPropertiesResultEnum.js";
 export type { TrainingRecordList } from "./TrainingRecordList.js";
 export type { TrainingRecordPublic } from "./TrainingRecordPublic.js";
+export type { TransmissionAction } from "./TransmissionAction.js";
+export { transmissionAction } from "./TransmissionAction.js";
+export type { TransmissionChannel } from "./TransmissionChannel.js";
+export { transmissionChannel } from "./TransmissionChannel.js";
+export type { TransmissionPublic } from "./TransmissionPublic.js";
+export type { TransmissionResult } from "./TransmissionResult.js";
+export { transmissionResult } from "./TransmissionResult.js";
 export type { TransportAccess } from "./TransportAccess.js";
 export type {
   TransportAddTimetableTripBody,
@@ -13214,6 +13446,8 @@ export type {
 } from "./TransportUpdateTimetableDraft.js";
 export type { TransportWeekday } from "./TransportWeekday.js";
 export { transportWeekday } from "./TransportWeekday.js";
+export type { Trend } from "./Trend.js";
+export { trend } from "./Trend.js";
 export type { TripView } from "./TripView.js";
 export type { TropicalSystemCreate } from "./TropicalSystemCreate.js";
 export type { TropicalSystemEntryRead } from "./TropicalSystemEntryRead.js";
@@ -13238,6 +13472,7 @@ export type { TwoFactorCodeRequest } from "./TwoFactorCodeRequest.js";
 export type { TwoFactorDisableRequest } from "./TwoFactorDisableRequest.js";
 export type { TwoFactorSetupResponse } from "./TwoFactorSetupResponse.js";
 export type { TwoFactorStatusPublic } from "./TwoFactorStatusPublic.js";
+export type { TwoStepPassed } from "./TwoStepPassed.js";
 export type { UnitSpec } from "./UnitSpec.js";
 export type { UnreachableRecipientPublic } from "./UnreachableRecipientPublic.js";
 export type { UnreadCountPublic } from "./UnreadCountPublic.js";
@@ -13308,6 +13543,17 @@ export { verificationStatus } from "./VerificationStatus.js";
 export type { VisitOutcome } from "./VisitOutcome.js";
 export { visitOutcome } from "./VisitOutcome.js";
 export type { VisitStart } from "./VisitStart.js";
+export type { WarningCancel } from "./WarningCancel.js";
+export type { WarningCheck } from "./WarningCheck.js";
+export type { WarningCreate } from "./WarningCreate.js";
+export type { WarningDetail } from "./WarningDetail.js";
+export type { WarningKind } from "./WarningKind.js";
+export { warningKind } from "./WarningKind.js";
+export type { WarningPage } from "./WarningPage.js";
+export type { WarningPublic } from "./WarningPublic.js";
+export type { WarningStatus } from "./WarningStatus.js";
+export { warningStatus } from "./WarningStatus.js";
+export type { WarningUpdate } from "./WarningUpdate.js";
 export type { WeatherImage } from "./WeatherImage.js";
 export type { WebhookAdminDisable } from "./WebhookAdminDisable.js";
 export type { WebhookDeliveryList } from "./WebhookDeliveryList.js";

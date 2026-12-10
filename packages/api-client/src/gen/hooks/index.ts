@@ -224,6 +224,11 @@ export {
   useAuthCreateRoleAssignment,
 } from "./useAuthCreateRoleAssignment.js";
 export {
+  authCreateStepUpRequestMutationKey,
+  authCreateStepUpRequestMutationOptions,
+  useAuthCreateStepUpRequest,
+} from "./useAuthCreateStepUpRequest.js";
+export {
   authCreateSuperuserInvitationMutationKey,
   authCreateSuperuserInvitationMutationOptions,
   useAuthCreateSuperuserInvitation,
@@ -253,6 +258,11 @@ export {
   authDeleteUserMeMutationOptions,
   useAuthDeleteUserMe,
 } from "./useAuthDeleteUserMe.js";
+export {
+  authDescribeStepUpMutationKey,
+  authDescribeStepUpMutationOptions,
+  useAuthDescribeStepUp,
+} from "./useAuthDescribeStepUp.js";
 export {
   authEmailConfirmMutationKey,
   authEmailConfirmMutationOptions,
@@ -429,6 +439,11 @@ export {
   useAuthLogoutSession,
 } from "./useAuthLogoutSession.js";
 export {
+  authPasskeyEligibilityQueryKey,
+  authPasskeyEligibilityQueryOptions,
+  useAuthPasskeyEligibility,
+} from "./useAuthPasskeyEligibility.js";
+export {
   authRecordAccessReviewMutationKey,
   authRecordAccessReviewMutationOptions,
   useAuthRecordAccessReview,
@@ -443,6 +458,11 @@ export {
   authRecoverPasswordHtmlContentMutationOptions,
   useAuthRecoverPasswordHtmlContent,
 } from "./useAuthRecoverPasswordHtmlContent.js";
+export {
+  authRedeemStepUpMutationKey,
+  authRedeemStepUpMutationOptions,
+  useAuthRedeemStepUp,
+} from "./useAuthRedeemStepUp.js";
 export {
   authRefreshSessionMutationKey,
   authRefreshSessionMutationOptions,
@@ -514,6 +534,21 @@ export {
   useAuthRevokeSuperuserInvitation,
 } from "./useAuthRevokeSuperuserInvitation.js";
 export {
+  authSecondStepOptionsMutationKey,
+  authSecondStepOptionsMutationOptions,
+  useAuthSecondStepOptions,
+} from "./useAuthSecondStepOptions.js";
+export {
+  authSecondStepRecoveryMutationKey,
+  authSecondStepRecoveryMutationOptions,
+  useAuthSecondStepRecovery,
+} from "./useAuthSecondStepRecovery.js";
+export {
+  authSecondStepVerifyMutationKey,
+  authSecondStepVerifyMutationOptions,
+  useAuthSecondStepVerify,
+} from "./useAuthSecondStepVerify.js";
+export {
   authSendAddPasswordCodeMutationKey,
   authSendAddPasswordCodeMutationOptions,
   useAuthSendAddPasswordCode,
@@ -539,10 +574,20 @@ export {
   useAuthSignInVerify,
 } from "./useAuthSignInVerify.js";
 export {
+  authStepUpOptionsMutationKey,
+  authStepUpOptionsMutationOptions,
+  useAuthStepUpOptions,
+} from "./useAuthStepUpOptions.js";
+export {
   authStepUpSessionMutationKey,
   authStepUpSessionMutationOptions,
   useAuthStepUpSession,
 } from "./useAuthStepUpSession.js";
+export {
+  authStepUpVerifyMutationKey,
+  authStepUpVerifyMutationOptions,
+  useAuthStepUpVerify,
+} from "./useAuthStepUpVerify.js";
 export {
   authSuperuserInvitationCodeMutationKey,
   authSuperuserInvitationCodeMutationOptions,
@@ -603,6 +648,41 @@ export {
   authUpdateUserMeMutationOptions,
   useAuthUpdateUserMe,
 } from "./useAuthUpdateUserMe.js";
+export {
+  aviationmetCancelWarningMutationKey,
+  aviationmetCancelWarningMutationOptions,
+  useAviationmetCancelWarning,
+} from "./useAviationmetCancelWarning.js";
+export {
+  aviationmetCheckWarningMutationKey,
+  aviationmetCheckWarningMutationOptions,
+  useAviationmetCheckWarning,
+} from "./useAviationmetCheckWarning.js";
+export {
+  aviationmetCreateWarningMutationKey,
+  aviationmetCreateWarningMutationOptions,
+  useAviationmetCreateWarning,
+} from "./useAviationmetCreateWarning.js";
+export {
+  aviationmetGetWarningQueryKey,
+  aviationmetGetWarningQueryOptions,
+  useAviationmetGetWarning,
+} from "./useAviationmetGetWarning.js";
+export {
+  aviationmetIssueWarningMutationKey,
+  aviationmetIssueWarningMutationOptions,
+  useAviationmetIssueWarning,
+} from "./useAviationmetIssueWarning.js";
+export {
+  aviationmetListWarningsQueryKey,
+  aviationmetListWarningsQueryOptions,
+  useAviationmetListWarnings,
+} from "./useAviationmetListWarnings.js";
+export {
+  aviationmetUpdateWarningMutationKey,
+  aviationmetUpdateWarningMutationOptions,
+  useAviationmetUpdateWarning,
+} from "./useAviationmetUpdateWarning.js";
 export {
   billingCreateAppSubscriptionCheckoutMutationKey,
   billingCreateAppSubscriptionCheckoutMutationOptions,

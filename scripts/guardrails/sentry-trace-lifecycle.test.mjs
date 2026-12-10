@@ -40,13 +40,15 @@ const sources = walk(WEB).map((path) => ({
   file: relative(root, path),
   text: readFileSync(path, "utf8"),
 }));
+// signal and mbia are static exports (ADR-0073): they keep only the browser
+// hook, so the count is 39 rather than 43.
 const hookFiles = sources.filter(({ text }) =>
   text.includes("beforeSendTransaction")
 );
 
 test("the scrubbing hook is found in the instrumented apps", () => {
   assert.ok(
-    hookFiles.length >= 40,
+    hookFiles.length >= 39,
     `expected the Sentry configs to set beforeSendTransaction, found ${hookFiles.length}`
   );
 });

@@ -64,6 +64,14 @@
       "audit_reads": false,
       "description": "Sign in to the GMS Dashboard"
     },
+    "app.janitor.access": {
+      "binding": "global",
+      "entitlement": "app",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign in to the Janitor app"
+    },
     "app.mbia.access": {
       "binding": "global",
       "entitlement": "app",
@@ -127,6 +135,46 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
+    },
+    "aviationmet.team.manage": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give organisation members aviation met roles you hold yourself"
+    },
+    "aviationmet.warnings.check": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: check another person's draft warning (second-person check)"
+    },
+    "aviationmet.warnings.issue": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: issue checked warnings and cancel issued ones"
+    },
+    "aviationmet.warnings.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read aerodrome and wind-shear warnings and their transmission log"
+    },
+    "aviationmet.warnings.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: draft and edit warnings"
     },
     "billing.invoice.read": {
       "binding": "global",
@@ -1932,6 +1980,12 @@
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
+      ]
+    },
+    "janitor-member": {
+      "description": "Janitor app member: sign in to the Janitor app; janitorial roles are separate",
+      "keys": [
+        "app.janitor.access"
       ]
     },
     "janitorial-cleaner": {

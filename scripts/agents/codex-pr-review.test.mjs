@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import {
   buildBwrapArgs,
@@ -27,6 +27,7 @@ import {
   EXIT_ERROR,
   EXIT_NO_VERDICT,
   extractVerdict,
+  isMiseShim,
   isSafePath,
   loginSecrets,
   makeRunner,
@@ -1174,4 +1175,54 @@ test("refuses when HOME is unset", (t) => {
   assert.match(err.join("\n"), NO_HOME);
   assert.deepEqual(calls, []);
   assert.throws(() => checkToolchainRoot("/opt/codex", undefined), NO_HOME);
+});
+
+// A mise layout: shims/* are links to the mise executable, installs/ holds the
+// real tools. `mise which` is faked.
+function fakeMiseLayout(t) {
+  const root = mkdtempSync(join(tmpdir(), "codex-pr-review-test-mise-"));
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  const shims = join(root, "share", "mise", "shims");
+  const bin = join(root, "share", "mise", "installs", "node", "24", "bin");
+  mkdirSync(shims, { recursive: true });
+  mkdirSync(bin, { recursive: true });
+  const miseBin = join(root, "mise");
+  writeFileSync(miseBin, "#!/bin/sh\n", { mode: 0o755 });
+  for (const tool of ["codex", "node"]) {
+    writeFileSync(join(bin, tool), "#!/bin/sh\n", { mode: 0o755 });
+    symlinkSync(miseBin, join(shims, tool));
+  }
+  const spawn = (command, args) => {
+    assert.equal(command, "mise");
+    assert.equal(args[0], "which");
+    return { status: 0, stdout: `${join(bin, args[1])}\n` };
+  };
+  return { bin, root, shims, spawn };
+}
+
+test("resolveCodex resolves mise shims to the real install and puts it on the sandbox PATH", (t) => {
+  const { bin, shims, spawn } = fakeMiseLayout(t);
+  assert.equal(isMiseShim(join(shims, "node")), true);
+  assert.equal(isMiseShim(join(bin, "node")), false);
+  const found = resolveCodex(
+    { HOME: "/home/nobody", PATH: `${shims}:/usr/bin` },
+    { spawn }
+  );
+  assert.equal(found.bin, join(bin, "codex"));
+  assert.ok(found.roots.includes(dirname(bin)));
+  assert.deepEqual(found.pathDirs, [bin]);
+  const env = minimalEnv(
+    { PATH: `${shims}:/usr/bin` },
+    { pathDirs: found.pathDirs }
+  );
+  assert.equal(env.PATH, `${bin}:${shims}:/usr/bin`);
+});
+
+test("resolveCodex returns null when a mise shim cannot be resolved", (t) => {
+  const { shims } = fakeMiseLayout(t);
+  const found = resolveCodex(
+    { HOME: "/home/nobody", PATH: shims },
+    { spawn: () => ({ status: 1, stdout: "" }) }
+  );
+  assert.equal(found, null);
 });

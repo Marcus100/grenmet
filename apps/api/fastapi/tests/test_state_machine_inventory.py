@@ -94,6 +94,9 @@ INVENTORY: dict[str, Decision] = {
     "src/almanac/models.py:TidePrediction.status": _attribute(
         "the source agency's label for a tide prediction"
     ),
+    "src/aviationmet/models.py:AviationWarning.status": _table(
+        "src/aviationmet/transitions.py"
+    ),
     "src/billing/models.py:Invoice.status": _table("src/billing/transitions.py"),
     "src/billing/models.py:AppSubscription.status": _table(
         "src/billing/app_subscription_transitions.py"

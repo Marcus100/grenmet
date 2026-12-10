@@ -158,7 +158,8 @@ async def twofa_disable(
         code=payload.code,
         email_code=payload.email_code,
     )
-    current_user.mfa_recovery_hashes = []
+    # ``disable_totp`` decides about the recovery codes: a passkey that still counts
+    # keeps them (ADR-0082 decision 7), otherwise they are cleared.
     await service.disable_totp(session=session, user=current_user)
     return TwoFactorStatusPublic(enabled=False)
 

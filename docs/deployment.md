@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09 (Shop Keeper and Salesbus live on Cloudflare Pages, staging and production)
+**Last updated:** 2026-12-09 (Shop Keeper and Salesbus live on Cloudflare Pages, staging and production; Janitor joins the settings and launch steps, not live yet)
 
 > Current releases use `docker-compose.deploy.yml` and the canonical domain table
 > at the end of this guide. The per-environment `docker-compose.prod.yml` and
@@ -632,6 +632,110 @@ Salesbus are listed there as not yet.
 Cleanup: nothing needs to run for previews to work. Pages keeps every preview deployment;
 delete old ones in the dashboard or through the Pages deployments API if the list grows.
 
+## Signal static export (Cloudflare Pages)
+
+`apps/web/signal` (signal.barrels.gd) is a static export (`output: "export"`), like Docs
+above. It is ready for Pages (ADR-0073 phase 1, #2658); the Pages project is not created
+yet and the `web-signal` container keeps serving the same `out/` until the cutover.
+
+| Setting | Value |
+| --- | --- |
+| Pages project | `barrels-signal` (production only; previews come from branch builds) |
+| Root directory | repository root |
+| Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-signal...' && pnpm --filter '@barrelsgd/web-signal^...' run --if-present build && pnpm --filter @barrelsgd/web-signal build` |
+| Build output directory | `apps/web/signal/out` |
+| `NODE_VERSION` | `24` (the build scripts use `import.meta.main`, Node 24.2 or later) |
+| Production branch | `main` (signal.barrels.gd) |
+| Preview branch | `dev` (and other branches as previews) |
+| Watch paths | `apps/web/signal/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
+| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://signal.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_RELEASE`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret, source-map upload only) |
+
+The API address is chosen at build time (`apps/web/signal/scripts/static-export.mjs`), the
+same rule as Docs: `CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`, every
+other build against `https://api.staging.barrels.gd`; `NEXT_PUBLIC_API_URL` overrides both.
+The newsletter form posts from the browser to FastAPI `POST /api/v1/subscriptions`
+(Turnstile and rate limits are checked by the API). `signal.barrels.gd` and
+`signal.staging.barrels.gd` are already on the API's CORS lists; `*.pages.dev` previews are
+not, so sign-up fails there.
+
+Headers live in `apps/web/signal/public/_headers`: the same security headers Traefik
+sends today (HSTS one year, `X-Frame-Options: DENY`, nosniff, referrer and permissions
+policy) and the shared report-only Content-Security-Policy (`app: "signal"`, still
+report-only, never enforced). `pnpm build` runs `scripts/pages-headers.mjs` (Sentry report
+endpoint in `out/_headers`) and `scripts/verify-static-export.mjs`, which fails the build
+when a page or header is missing, a sign-in, API or runtime-config route was produced, or a
+source map would ship. `scripts/static-export.test.mjs` fails when any route handler other
+than the prerendered `llms.txt`, a server action, `cookies()` or `next/headers` appears.
+
+Known gaps, accepted for the interim:
+
+- **Sign-in is removed** (owner decision, 30 Nov 2026): no `/auth/*`, no account button.
+  `SIGNAL_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
+- **Run-time settings.** The page loads `/runtime-env.js` like the other apps, and
+  `src/lib/env.ts` prefers it over the value inlined at build time. The container writes it
+  at start-up from its own `NEXT_PUBLIC_*` environment (API origin, PostHog key and host,
+  release, Turnstile key, Sentry), served `no-store`, so one image serves staging and
+  production and no API build argument is needed. The Pages build writes a static copy from
+  its build variables (`scripts/pages-headers.mjs`), so add `NEXT_PUBLIC_POSTHOG_KEY` and
+  `NEXT_PUBLIC_POSTHOG_HOST` (and `NEXT_PUBLIC_RELEASE`) to the Pages build variables to keep
+  analytics on. Only the listed public keys are written, never another setting.
+- **Security headers in the container.** Traefik's `secure-headers` middleware sets HSTS,
+  `X-Frame-Options`, nosniff, referrer and permissions policy on every response, so
+  `serve-out.mjs` sends only the report-only CSP from `_headers`. Pages sends all of them from
+  `_headers`.
+
+**Cutover (owner steps)** are listed in the pull request for #2658: create the Pages
+project, set the variables above, point DNS, then disable the `web-signal` service.
+
+## MBIA static export (Cloudflare Pages)
+
+`apps/web/mbia` (mbia.barrels.gd) is a static export (`output: "export"`), like Signal above
+(ADR-0073 phase 1, #2658). The Pages project is not created yet and the `web-mbia`
+container keeps serving the same `out/` until the cutover. Full cutover steps and rollback:
+[`operations/pages-cutover.md`](operations/pages-cutover.md).
+
+| Setting | Value |
+| --- | --- |
+| Pages project | `barrels-mbia` |
+| Root directory | repository root |
+| Build command | `pnpm install --frozen-lockfile --filter '@barrelsgd/web-mbia...' && pnpm --filter '@barrelsgd/web-mbia^...' run --if-present build && pnpm --filter @barrelsgd/web-mbia build` |
+| Build output directory | `apps/web/mbia/out` |
+| `NODE_VERSION` | `24` |
+| Production branch | `main` (mbia.barrels.gd) |
+| Preview branch | `dev` (and other branches as previews) |
+| Watch paths | `apps/web/mbia/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
+| Build variables | `NEXT_PUBLIC_SITE_URL` (`https://mbia.barrels.gd` in production), `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (`production` or `preview`), `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_RELEASE`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` (secret, source-map upload only) |
+
+The API address is chosen at build time (`apps/web/mbia/scripts/static-export.mjs`), the
+same rule as Docs and Signal: `CF_PAGES_BRANCH=main` builds against `https://api.barrels.gd`,
+every other build against `https://api.staging.barrels.gd`; `NEXT_PUBLIC_API_URL` overrides
+both. The browser calls the API directly for the flight board and the contact form;
+`mbia.barrels.gd` and `mbia.staging.barrels.gd` are already on the API's CORS lists,
+`*.pages.dev` previews are not.
+
+What changed from the container build, all accepted for Pages:
+
+- **Sign-in removed** (owner decision, 30 Nov 2026): no `/auth/*`, no account button.
+  `MBIA_SSO_CLIENT_SECRET` can be deleted from the environments after the switch.
+- **Flight board is fetched in the browser.** `/` and `/flights` are prerendered with the
+  labelled sample board; `useFlightData` then fetches `GET /api/v1/flights/board` and swaps in
+  live rows when the API says they are available. Visitors with scripts off, or while the API
+  is down, see the labelled sample board (never presented as live).
+- **Contact form posts from the browser** to `POST /api/v1/contact/public/mbia/messages`
+  (`src/lib/contact-api.ts`); Turnstile and the per-site rate limit are checked by the API,
+  which now sees the visitor's own address. `/api/contact`, `TRUSTED_WEB_SECRET` and
+  `VISITOR_IP_PROXY_HOPS` are no longer used by this site. The form needs scripts on (it
+  already did).
+- **Run-time settings** work as for Signal: the container writes `/runtime-env.js` from its
+  environment; the Pages build writes a static copy from its build variables.
+- `sitemap`, `robots` and `llms.txt` are prerendered (`force-static`) from
+  `NEXT_PUBLIC_SITE_URL`, so a Pages preview lists its own build-time address.
+- Headers live in `apps/web/mbia/public/_headers` (Traefik's security headers and the shared
+  report-only CSP, `app: "mbia"`, which now lists the API origins in `connect-src`).
+  `pnpm build` runs `scripts/pages-headers.mjs` and `scripts/verify-static-export.mjs`, which
+  fails the build if a page or header is missing, a sign-in, API or runtime-config route was
+  produced, or a source map would ship.
+
 ## Shop Keeper and Salesbus (Cloudflare Pages)
 
 `apps/pwa/shopkeeper` and `apps/pwa/salesbus` are static exports (`output: "export"`):
@@ -652,13 +756,20 @@ answers 200 with its app and a `connect-src` naming its own API.
 | `barrels-shopkeeper` | `main` | `apps/pwa/shopkeeper/out` | `https://api.barrels.gd` | https://shopkeeper.barrels.gd | Live, 200 (9 Dec 2026) |
 | `barrels-salesbus-staging` | `staging` | `apps/pwa/salesbus/out` | `https://api.staging.barrels.gd` | https://salesbus.staging.barrels.gd | Live, 200 (9 Dec 2026) |
 | `barrels-salesbus` | `main` | `apps/pwa/salesbus/out` | `https://api.barrels.gd` | https://salesbus.barrels.gd | Live, 200 (9 Dec 2026) |
+| `barrels-janitor-staging` | `staging` | `apps/pwa/janitor/out` | `https://api.staging.barrels.gd` | https://janitor.staging.barrels.gd | Not live: 302 to barrels.gd |
+| `barrels-janitor` | `main` | `apps/pwa/janitor/out` | `https://api.barrels.gd` | https://janitor.barrels.gd | Not live: 302 to barrels.gd |
 
 When a host goes live, write `Live` at the start of its Status cell and set that
 environment's `deployment` to `unverified` in `packages/ui/src/lib/service-catalogue.json`
 in the same change: the probe runner skips a `pending` host, and
 `scripts/pwa/hosts.test.mjs` fails when the two disagree.
 
-Settings the four projects share (`<app>` is `shopkeeper` or `salesbus`):
+The Janitor app (`apps/pwa/janitor`, ADR-0079, #2891) is built and deployed the same way,
+with the same settings and launch steps (`<app>` is `janitor`). The organisation is a path
+on its one host (`janitor.barrels.gd/<org>`, the cleaning organisation's slug): the export's
+`404.html` opens the app for it, so the host needs no extra rule.
+
+Settings the projects share (`<app>` is `shopkeeper`, `salesbus` or `janitor`):
 
 | Setting | Value |
 | --- | --- |
@@ -669,7 +780,7 @@ Settings the four projects share (`<app>` is `shopkeeper` or `salesbus`):
 | Variables | `NODE_VERSION` = `24`, `SKIP_DEPENDENCY_INSTALL` = `1` (the build command installs only this app's dependencies) and `NEXT_PUBLIC_API_URL` from the table above, in the project's Production environment. Nothing else and no secret: the app id is fixed in the code, and sign-in is the API's emailed code, so there is no auth origin to set |
 | pnpm | Read from `packageManager` in the root `package.json` (pnpm 12.18.0), as for the docs and Elections projects, which set no pnpm variable. If a build log shows another version, add `PNPM_VERSION` = `12.18.0` |
 | Preview deployments | None, so pull requests and other branches never build |
-| Production branch check | In each production project (`barrels-shopkeeper`, `barrels-salesbus`), the production branch is `main` and preview deployments are off for every branch (checked through the Pages API, 9 Dec 2026); keep it that way. The build step also refuses any branch but `main` and `staging` (`pwa-kit-pages-headers`), so a preview build fails instead of deploying |
+| Production branch check | In each production project (`barrels-shopkeeper`, `barrels-salesbus`, `barrels-janitor`), the production branch is `main` and preview deployments are off for every branch (checked through the Pages API, 9 Dec 2026); keep it that way. The build step also refuses any branch but `main` and `staging` (`pwa-kit-pages-headers`), so a preview build fails instead of deploying |
 | Build watch paths | `apps/pwa/<app>/**`, `packages/pwa-kit/**`, `packages/ui/**`, `packages/api-client/**`, `packages/tsconfig/**`, `pnpm-lock.yaml`, `package.json`, `pnpm-workspace.yaml` |
 
 How a build gets its environment:
@@ -697,8 +808,9 @@ What the API side needs is already in the repository, per environment:
 - `BACKEND_CORS_ORIGINS` lists the two staging origins in `infra/docker/staging.env` and the
   two production origins in `infra/docker/production.env`, never the other environment's.
   A `*.pages.dev` address is on neither list, so the app cannot sign in from there.
-- `SHOPKEEPER_APP_URL` and `SALESBUS_APP_URL` are `https://<app>.${BASE_DOMAIN}`
-  (`docker-compose.deploy.yml`).
+- `SHOPKEEPER_APP_URL`, `SALESBUS_APP_URL` and `JANITOR_APP_URL` are
+  `https://<app>.${BASE_DOMAIN}` (`docker-compose.deploy.yml`), and each origin is in the
+  auth app's `AUTH_ALLOWED_RETURN_HOSTS`.
 - The CORS headers allow `Idempotency-Key`, which both apps send from the browser.
 - No cookie is set for these apps (the session is held in the tab), so no cookie domain
   applies. The commerce routes admit an app session by the app key in its token, not by host.
@@ -706,7 +818,7 @@ What the API side needs is already in the repository, per environment:
 
 ### Launch steps (owner)
 
-Staging first. Use `shopkeeper` for `<app>`, then repeat with `salesbus`.
+Staging first. Use `shopkeeper` for `<app>`, then repeat with `salesbus` and `janitor`.
 
 1. Wait until the change that added this section is on the `staging` branch
    (`git log origin/staging --oneline -- packages/pwa-kit/scripts/pages-headers.mjs` prints a
@@ -735,6 +847,12 @@ Staging first. Use `shopkeeper` for `<app>`, then repeat with `salesbus`.
      (Shop Keeper) or open Today (Salesbus). The account needs the `shopkeeper-member` or
      `salesbus-member` role, and its business the commerce and app rows in
      `org.organisation_app` on staging (`apps/api/fastapi/src/commerce/AGENTS.md`).
+     Janitor: sign in with an account that has the `janitor-member` role, then open Today
+     and Me; Today says the shift list is not available yet until issue #2892 ships.
+   - Janitor's monitor is the probe runner, switched on in step 8. A Better Stack monitor
+     and status-page component (checklist #2872 point 2) need a free monitor slot, which is
+     an owner decision: the free plan's ten are in use
+     (`docs/operations/analytics-monitoring.md`, "Adding a monitor").
 7. Production, after the change is on `main` and released: repeat steps 2 to 6 with project
    `barrels-<app>`, production branch `main`, `NEXT_PUBLIC_API_URL` =
    `https://api.barrels.gd`, custom domain `<app>.barrels.gd` (CNAME `<app>`), allowlist
@@ -877,7 +995,7 @@ the end of this section after a host change.
 | FastAPI | 8000 | https://api.barrels.gd | https://api.staging.barrels.gd | Barrels | DigitalOcean | Live: 404 at `/` (health is `/api/v1/utils/health-check/`); staging 404 at `/` |
 | Barrels Bookings (`apps/web/bookings`) | 3015 | https://bookings.barrels.gd | https://bookings.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
 | Barrels Events (`apps/web/events`) | 3009 | https://events.barrels.gd | https://events.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
-| Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean | Live: 200; staging 401 |
+| Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | DigitalOcean; static export ready for Cloudflare Pages (`barrels-signal`, not created, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging 401 |
 | Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
 | Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | None (Pages branch previews) | Barrels | Cloudflare Pages | Live: 200 |
 | Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`) | Live: 200; staging 200 from Pages |
@@ -898,7 +1016,7 @@ the end of this section after a host change.
 | Reserved mail name, no app | — | https://mail.barrels.gd (reserved) | https://mail.staging.barrels.gd (reserved) | Barrels | DigitalOcean, `unused-planned` router | 302 to the homepage; staging 401 |
 | Shop Keeper till PWA (`apps/pwa/shopkeeper`, ADR-0063) | 3043 | https://shopkeeper.barrels.gd | https://shopkeeper.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-shopkeeper`, `barrels-shopkeeper-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
 | Salesbus van-sales PWA (`apps/pwa/salesbus`, ADR-0063) | 3030 | https://salesbus.barrels.gd | https://salesbus.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-salesbus`, `barrels-salesbus-staging`; [settings](#shop-keeper-and-salesbus-cloudflare-pages)) | 200 on production and staging, 9 Dec 2026 |
-| Janitor PWA (`apps/pwa/janitor`, ADR-0079), not built | 3061 | https://janitor.barrels.gd (planned) | https://janitor.staging.barrels.gd (planned) | Barrels | Planned (a PWA) | 302 to barrels.gd (Cloudflare rule) on production and staging |
+| Janitor PWA (`apps/pwa/janitor`, ADR-0079) | 3061 | https://janitor.barrels.gd (not live) | https://janitor.staging.barrels.gd (not live) | Barrels | Cloudflare Pages (`barrels-janitor`, `barrels-janitor-staging`), ready, projects not created ([settings and launch steps](#shop-keeper-and-salesbus-cloudflare-pages)) | 302 to barrels.gd (Cloudflare rule) on production and staging |
 | Developer portal, reserved | 3020 | https://developers.barrels.gd (reserved) | None | Barrels | Planned | 302 to barrels.gd (Cloudflare rule) |
 | Any other `*.barrels.gd` or `*.staging.barrels.gd` name, including the retired ones | — | None | None | — | Cloudflare Redirect Rule in the `barrels.gd` zone, ahead of the DigitalOcean wildcard | 302 to barrels.gd (Cloudflare rule); only `/.well-known/` paths reach the origin |
 
@@ -981,7 +1099,11 @@ Like the `www` rule above, it is not in the repository; this is its record.
   lists is left over from before the hosted page (8 Dec 2026): the production
   record is DNS-only, so the rule never sees it, and the staging name should
   leave the allowlist so the edge redirects it again (#3054).
-- **Redirected:** everything else, for example `hr`, `janitor`,
+- **To add at launch (issues #2697 and #2891), not in the rule yet:**
+  `janitor.staging.barrels.gd` first, then `janitor.barrels.gd`, each when its
+  Pages project and custom domain exist
+  ([launch steps](#launch-steps-owner)).
+- **Redirected:** everything else, for example `hr`, `janitor` (until launch),
   `developers`, the retired names (`gmsadmin`, `gaa-admin`, `wxwatch`,
   `wxproducts`, `hurricane`, `spice`, `sales`, `proxy`, `grenmet`) and any
   unknown name, on both environments.

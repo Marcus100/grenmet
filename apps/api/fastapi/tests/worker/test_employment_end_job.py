@@ -16,6 +16,7 @@ from src.audit.models import AuditEntry
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.policy import STAFF_ROLE
 from src.baseline import employment_status
+from src.baseline.console_guard import TRUSTED
 from src.hr.models import EmploymentRecord, EmploymentStatus
 from src.utils import timezones
 from src.worker import main
@@ -165,6 +166,7 @@ async def test_setting_the_same_status_ends_nothing(db_async: AsyncSession) -> N
         employment=record,
         status=EmploymentStatus.TERMINATED,
         organisation_wide=True,
+        console_guard=TRUSTED,
     )
     await db_async.commit()
 
