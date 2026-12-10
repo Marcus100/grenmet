@@ -98,8 +98,13 @@ behavioural events on anything aimed at children under 13.
 PostHog is the tool for individual events. It may receive exactly: the event
 name, the wrapper fields, that event's allowed properties, and, only after
 Accept, `device_id` (later `user_ref`). The existing cookie-free funnels keep
-sending vocabulary events with no identifier at all, unchanged until question
-1 and the lawyer settle counting without consent. Autocapture, session replay
+sending vocabulary events, unchanged until question 1 and the lawyer settle
+counting without consent. After Decline they still send a random
+`distinct_id` that lives in memory for one page load and is reused for that
+page load's events (`packages/ui/src/lib/funnel-analytics.ts`). It is stored
+nowhere, is not linked across page loads or to an account, and is not a
+`device_id`, but PostHog does receive it. Visitors with Global Privacy Control
+or Do Not Track send nothing. Autocapture, session replay
 and person profiles stay off; replay is a separate later decision.
 
 IP rule: the PostHog project discards client IPs (since 5 December 2026) and
@@ -119,6 +124,14 @@ Rows are upserted on that key, so a rerun is safe.
 - **Retention:** kept indefinitely (question 3).
 - **Small counts:** inside the owning organisation counts are exact; in every
   other view a count under 5 is merged into "other".
+- **PostHog attribution (slice 3):** today `order_completed` carries neither an
+  organisation nor a listing, so a PostHog total cannot be assigned to an
+  organiser. Before slice 3 pulls anything, the vocabulary gains an opaque
+  organisation reference property (reviewed list, no personal data) on events
+  that belong to a business. A PostHog total without that property is stored
+  with organisation Barrels, never shown to a business and never reassigned
+  afterwards, so historical events stay unattributed. Business order counts
+  come from the `server` source, which knows the owner.
 
 ### 4. Sharing and organisation separation
 
@@ -130,6 +143,14 @@ for its own sites.
 | A business (organisation-bound key `analytics.view`, ADR-0044) | Its own rows only |
 | Barrels staff (global key `analytics.read`) | Totals across organisations without names; a named organisation only with a live sharing grant |
 | GAA and GMS | Their own rows only (section 5) |
+
+No subtraction: a total must not let a grant holder work out another
+organisation's exact count. A Barrels total cell (day range, app, event,
+dimension) is returned only when at least 5 organisations contribute to it,
+otherwise it is withheld. Where a named organisation is also shown for the
+same cell, the total is withheld unless at least 5 organisations other than
+the named one contribute. The threshold of 5 is a proposal for the owner,
+like the small-count rule in section 3.
 
 The default is no sharing. A client opts in through `analytics.sharing_grant`,
 append-only like `ContactConsent`: each grant and revocation is a new row
