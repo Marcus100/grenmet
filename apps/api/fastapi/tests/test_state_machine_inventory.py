@@ -182,6 +182,10 @@ INVENTORY: dict[str, Decision] = {
     "src/janitorial/models.py:ShiftAssignment.status": _switch(
         "a shift is scheduled or cancelled by the supervisor, either way round"
     ),
+    "src/janitorial/models.py:Problem.status": _in_place(
+        "open to resolved by a supervisor, once; a second resolve is a 409 "
+        "(janitorial/work/problems.py)"
+    ),
     "src/models_guidance/models.py:GuidanceAccessRequest.status": _table(
         "src/models_guidance/transitions.py"
     ),
@@ -259,6 +263,7 @@ UNSTORED: dict[str, str] = {
 #: Files that may assign a status attribute, besides the TABLE modules above.
 #: Each is either the guard a table names, or the writer of a non-lifecycle status.
 STATUS_WRITERS: dict[str, str] = {
+    "src/janitorial/work/problems.py": "problem resolution (IN_PLACE)",
     "src/bookings/public.py": "the booking guard: checks bookings/transitions.py first",
     "src/cap/service.py": "_set_lifecycle, the alert guard: checks cap/transitions.py",
     "src/content_distribution/service.py": "delivery lifecycle (IN_PLACE)",

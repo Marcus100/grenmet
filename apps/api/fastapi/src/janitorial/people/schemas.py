@@ -3,12 +3,13 @@ from uuid import UUID
 
 from pydantic import EmailStr, Field
 
+from src.janitorial.ids import INT_MAX, RowId
 from src.models import BaseModel, UtcDateTime
 
 StaffRole = Literal["cleaner", "contractor_supervisor"]
 Name = Annotated[str, Field(min_length=1, max_length=200)]
 BadgeNo = Annotated[str | None, Field(min_length=1, max_length=40)]
-Revision = Annotated[int, Field(ge=1)]
+Revision = Annotated[int, Field(ge=1, le=INT_MAX)]
 
 
 class JanitorialContractor(BaseModel):
@@ -76,4 +77,4 @@ class JanitorialGrant(BaseModel):
 class GrantCreate(BaseModel):
     # A GAA supervisor's or manager's Barrels Login email.
     email: EmailStr
-    buildingIds: list[int] = Field(min_length=1, max_length=500)
+    buildingIds: list[RowId] = Field(min_length=1, max_length=500)

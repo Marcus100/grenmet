@@ -8,7 +8,10 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { areaQrSchema } from "./areaQrSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
-export const janitorialGetAreaQrPathAreaIdSchema = z.int();
+export const janitorialGetAreaQrPathAreaIdSchema = z
+  .int()
+  .min(1)
+  .max(2147483647);
 
 export const janitorialGetAreaQrStatus200Schema = areaQrSchema;
 
@@ -45,5 +48,5 @@ export const janitorialGetAreaQrErrorSchema = z.union([
 ]);
 
 export const janitorialGetAreaQrPathSchema = z.object({
-  area_id: z.int(),
+  area_id: z.int().min(1).max(2147483647),
 });

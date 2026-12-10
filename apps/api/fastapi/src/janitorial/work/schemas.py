@@ -1,9 +1,10 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import AfterValidator, Field, StringConstraints
 
+from src.janitorial.ids import RowId
 from src.models import BaseModel, UtcDateTime
 
 
@@ -33,6 +34,17 @@ class VisitStart(BaseModel):
     qrToken: Annotated[str, Field(max_length=100)]
 
 
+class ProofPhoto(BaseModel):
+    id: UUID
+    # The storage upload. A cleaner sees this id, not the image. The contractor's
+    # organisation reads it with GET /storage/files/{fileId} (janitorial.photos.read);
+    # a building supervisor uses the problem's photo link route (a short-lived
+    # signed link, never a public URL).
+    fileId: UUID
+    organisationId: str
+    createdAt: UtcDateTime
+
+
 class CleanerVisit(BaseModel):
     id: UUID
     areaId: int
@@ -49,3 +61,94 @@ class AreaQr(BaseModel):
     # Signed value for the label; the path is what the QR code opens.
     token: str
     path: str
+
+
+ProblemCategory = Literal[
+    "spill",
+    "broken_fixture",
+    "supplies_empty",
+    "odour",
+    "pests",
+    "safety_hazard",
+    "other",
+]
+ProblemStatus = Literal["open", "resolved"]
+
+
+def _no_nul(value: str) -> str:
+    # PostgreSQL text cannot hold NUL; refuse it here instead of failing at insert.
+    if "\x00" in value:
+        raise ValueError("Must not contain NUL characters")
+    return value
+
+
+# Stripped before the length rules apply, so a blank text is a 422, never a database
+# check failure.
+Description = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=1000),
+    AfterValidator(_no_nul),
+]
+Note = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=500),
+    AfterValidator(_no_nul),
+]
+
+
+class ProblemCreate(BaseModel):
+    areaId: RowId
+    category: ProblemCategory
+    description: Description
+
+
+class PublicProblemCreate(BaseModel):
+    # The signed value on the area's QR label identifies the area; no name,
+    # phone or email is asked for.
+    qrToken: Annotated[str, Field(max_length=100)]
+    category: ProblemCategory
+    description: Description
+    turnstileToken: Annotated[str | None, Field(max_length=2048)] = None
+
+
+class PublicProblemAccepted(BaseModel):
+    received: bool
+
+
+class ProblemResolve(BaseModel):
+    note: Note | None = None
+
+
+class PhotoLink(BaseModel):
+    url: str
+    expiresIn: int
+
+
+class PhotoAttach(BaseModel):
+    fileId: UUID
+
+
+class PhotoUploadSetup(BaseModel):
+    ready: bool
+    # Send as X-Organisation when uploading with purpose janitorial-photo.
+    organisationId: str | None
+
+
+class CleanerProblem(BaseModel):
+    id: UUID
+    areaId: int
+    areaCode: str
+    areaName: str
+    category: ProblemCategory
+    description: str
+    status: ProblemStatus
+    reportedAt: UtcDateTime
+    resolvedAt: UtcDateTime | None
+    photos: list[ProofPhoto]
+
+
+class SupervisorProblem(CleanerProblem):
+    buildingId: int
+    source: Literal["cleaner", "public"]
+    reporterStaffId: UUID | None
+    resolutionNote: str | None

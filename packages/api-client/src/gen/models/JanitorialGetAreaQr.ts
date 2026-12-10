@@ -8,6 +8,11 @@ import type { AreaQr } from "./AreaQr.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
 
 export type JanitorialGetAreaQrPath = {
+  /**
+   * @minimum 1
+   * @maximum 2147483647
+   * @type integer
+   */
   area_id: number;
 };
 

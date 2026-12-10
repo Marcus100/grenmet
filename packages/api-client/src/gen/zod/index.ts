@@ -4150,6 +4150,9 @@ export { checkInCreateSchema } from "./checkInCreateSchema.js";
 export { checkInPublicSchema } from "./checkInPublicSchema.js";
 export { checkoutSessionPublicSchema } from "./checkoutSessionPublicSchema.js";
 export { cleanerAreaSchema } from "./cleanerAreaSchema.js";
+export { cleanerProblemPropertiesCategoryEnumSchema } from "./cleanerProblemPropertiesCategoryEnumSchema.js";
+export { cleanerProblemPropertiesStatusEnumSchema } from "./cleanerProblemPropertiesStatusEnumSchema.js";
+export { cleanerProblemSchema } from "./cleanerProblemSchema.js";
 export { cleanerShiftSchema } from "./cleanerShiftSchema.js";
 export { cleanerVisitSchema } from "./cleanerVisitSchema.js";
 export { clientErrorAppSchema } from "./clientErrorAppSchema.js";
@@ -9128,6 +9131,34 @@ export { itemPublicSchema } from "./itemPublicSchema.js";
 export { itemUpdateSchema } from "./itemUpdateSchema.js";
 export { janitorialAccessSchema } from "./janitorialAccessSchema.js";
 export { janitorialAreaSchema } from "./janitorialAreaSchema.js";
+export {
+  janitorialAttachProblemPhotoBodySchema,
+  janitorialAttachProblemPhotoErrorSchema,
+  janitorialAttachProblemPhotoPathProblemIdSchema,
+  janitorialAttachProblemPhotoPathSchema,
+  janitorialAttachProblemPhotoResponseSchema,
+  janitorialAttachProblemPhotoStatus201Schema,
+  janitorialAttachProblemPhotoStatus401Schema,
+  janitorialAttachProblemPhotoStatus403Schema,
+  janitorialAttachProblemPhotoStatus404Schema,
+  janitorialAttachProblemPhotoStatus409Schema,
+  janitorialAttachProblemPhotoStatus422Schema,
+  janitorialAttachProblemPhotoStatus503Schema,
+} from "./janitorialAttachProblemPhotoSchema.js";
+export {
+  janitorialAttachVisitPhotoBodySchema,
+  janitorialAttachVisitPhotoErrorSchema,
+  janitorialAttachVisitPhotoPathSchema,
+  janitorialAttachVisitPhotoPathVisitIdSchema,
+  janitorialAttachVisitPhotoResponseSchema,
+  janitorialAttachVisitPhotoStatus201Schema,
+  janitorialAttachVisitPhotoStatus401Schema,
+  janitorialAttachVisitPhotoStatus403Schema,
+  janitorialAttachVisitPhotoStatus404Schema,
+  janitorialAttachVisitPhotoStatus409Schema,
+  janitorialAttachVisitPhotoStatus422Schema,
+  janitorialAttachVisitPhotoStatus503Schema,
+} from "./janitorialAttachVisitPhotoSchema.js";
 export { janitorialBuildingSchema } from "./janitorialBuildingSchema.js";
 export { janitorialBundleItemSchema } from "./janitorialBundleItemSchema.js";
 export { janitorialBundleSchema } from "./janitorialBundleSchema.js";
@@ -9325,6 +9356,15 @@ export {
   janitorialListGrantsStatus503Schema,
 } from "./janitorialListGrantsSchema.js";
 export {
+  janitorialListMyProblemsErrorSchema,
+  janitorialListMyProblemsResponseSchema,
+  janitorialListMyProblemsStatus200Schema,
+  janitorialListMyProblemsStatus401Schema,
+  janitorialListMyProblemsStatus403Schema,
+  janitorialListMyProblemsStatus422Schema,
+  janitorialListMyProblemsStatus503Schema,
+} from "./janitorialListMyProblemsSchema.js";
+export {
   janitorialListMyShiftsErrorSchema,
   janitorialListMyShiftsQueryFromSchema,
   janitorialListMyShiftsQuerySchema,
@@ -9346,6 +9386,20 @@ export {
   janitorialListMyVisitsStatus503Schema,
 } from "./janitorialListMyVisitsSchema.js";
 export {
+  janitorialListProblemsErrorSchema,
+  janitorialListProblemsQueryBuildingIdSchema,
+  janitorialListProblemsQueryLimitSchema,
+  janitorialListProblemsQueryOffsetSchema,
+  janitorialListProblemsQuerySchema,
+  janitorialListProblemsQueryStatusSchema,
+  janitorialListProblemsResponseSchema,
+  janitorialListProblemsStatus200Schema,
+  janitorialListProblemsStatus401Schema,
+  janitorialListProblemsStatus403Schema,
+  janitorialListProblemsStatus422Schema,
+  janitorialListProblemsStatus503Schema,
+} from "./janitorialListProblemsSchema.js";
+export {
   janitorialListStaffErrorSchema,
   janitorialListStaffResponseSchema,
   janitorialListStaffStatus200Schema,
@@ -9354,6 +9408,62 @@ export {
   janitorialListStaffStatus422Schema,
   janitorialListStaffStatus503Schema,
 } from "./janitorialListStaffSchema.js";
+export {
+  janitorialPhotoUploadSetupErrorSchema,
+  janitorialPhotoUploadSetupResponseSchema,
+  janitorialPhotoUploadSetupStatus200Schema,
+  janitorialPhotoUploadSetupStatus401Schema,
+  janitorialPhotoUploadSetupStatus403Schema,
+  janitorialPhotoUploadSetupStatus422Schema,
+  janitorialPhotoUploadSetupStatus503Schema,
+} from "./janitorialPhotoUploadSetupSchema.js";
+export {
+  janitorialProblemPhotoLinkErrorSchema,
+  janitorialProblemPhotoLinkPathPhotoIdSchema,
+  janitorialProblemPhotoLinkPathProblemIdSchema,
+  janitorialProblemPhotoLinkPathSchema,
+  janitorialProblemPhotoLinkResponseSchema,
+  janitorialProblemPhotoLinkStatus200Schema,
+  janitorialProblemPhotoLinkStatus401Schema,
+  janitorialProblemPhotoLinkStatus403Schema,
+  janitorialProblemPhotoLinkStatus404Schema,
+  janitorialProblemPhotoLinkStatus422Schema,
+  janitorialProblemPhotoLinkStatus503Schema,
+} from "./janitorialProblemPhotoLinkSchema.js";
+export {
+  janitorialReportProblemBodySchema,
+  janitorialReportProblemErrorSchema,
+  janitorialReportProblemResponseSchema,
+  janitorialReportProblemStatus201Schema,
+  janitorialReportProblemStatus401Schema,
+  janitorialReportProblemStatus403Schema,
+  janitorialReportProblemStatus422Schema,
+  janitorialReportProblemStatus503Schema,
+} from "./janitorialReportProblemSchema.js";
+export {
+  janitorialReportPublicProblemBodySchema,
+  janitorialReportPublicProblemErrorSchema,
+  janitorialReportPublicProblemResponseSchema,
+  janitorialReportPublicProblemStatus202Schema,
+  janitorialReportPublicProblemStatus400Schema,
+  janitorialReportPublicProblemStatus422Schema,
+  janitorialReportPublicProblemStatus429Schema,
+  janitorialReportPublicProblemStatus503Schema,
+} from "./janitorialReportPublicProblemSchema.js";
+export {
+  janitorialResolveProblemBodySchema,
+  janitorialResolveProblemErrorSchema,
+  janitorialResolveProblemPathProblemIdSchema,
+  janitorialResolveProblemPathSchema,
+  janitorialResolveProblemResponseSchema,
+  janitorialResolveProblemStatus200Schema,
+  janitorialResolveProblemStatus401Schema,
+  janitorialResolveProblemStatus403Schema,
+  janitorialResolveProblemStatus404Schema,
+  janitorialResolveProblemStatus409Schema,
+  janitorialResolveProblemStatus422Schema,
+  janitorialResolveProblemStatus503Schema,
+} from "./janitorialResolveProblemSchema.js";
 export {
   janitorialRevokeGrantErrorSchema,
   janitorialRevokeGrantPathGrantIdSchema,
@@ -11073,6 +11183,9 @@ export { personChipSchema } from "./personChipSchema.js";
 export { personnelStatusSchema } from "./personnelStatusSchema.js";
 export { personSuggestionSchema } from "./personSuggestionSchema.js";
 export { phenomenonSchema } from "./phenomenonSchema.js";
+export { photoAttachSchema } from "./photoAttachSchema.js";
+export { photoLinkSchema } from "./photoLinkSchema.js";
+export { photoUploadSetupSchema } from "./photoUploadSetupSchema.js";
 export { plansPublicSchema } from "./plansPublicSchema.js";
 export { platformMemberAddSchema } from "./platformMemberAddSchema.js";
 export { platformMemberRemoveSchema } from "./platformMemberRemoveSchema.js";
@@ -11092,6 +11205,8 @@ export { pricePublicSchema } from "./pricePublicSchema.js";
 export { principalPhasePropertiesPhaseEnumSchema } from "./principalPhasePropertiesPhaseEnumSchema.js";
 export { principalPhaseSchema } from "./principalPhaseSchema.js";
 export { probeReportSchema } from "./probeReportSchema.js";
+export { problemCreateSchema } from "./problemCreateSchema.js";
+export { problemResolveSchema } from "./problemResolveSchema.js";
 export { productAccessCurrentSchema } from "./productAccessCurrentSchema.js";
 export { productAccessInputSchema } from "./productAccessInputSchema.js";
 export { productAccessPublicSchema } from "./productAccessPublicSchema.js";
@@ -11194,6 +11309,7 @@ export { programKindSchema } from "./programKindSchema.js";
 export { programPublicSchema } from "./programPublicSchema.js";
 export { programStatusSchema } from "./programStatusSchema.js";
 export { programUpdateSchema } from "./programUpdateSchema.js";
+export { proofPhotoSchema } from "./proofPhotoSchema.js";
 export { provenanceSchema } from "./provenanceSchema.js";
 export { providerKeySchema } from "./providerKeySchema.js";
 export { provisionalHolidaysRequestSchema } from "./provisionalHolidaysRequestSchema.js";
@@ -11208,6 +11324,8 @@ export { publicMonthSummarySchema } from "./publicMonthSummarySchema.js";
 export { publicObservationPropertiesPressureTrendAnyOfEnumSchema } from "./publicObservationPropertiesPressureTrendAnyOfEnumSchema.js";
 export { publicObservationPropertiesStatusEnumSchema } from "./publicObservationPropertiesStatusEnumSchema.js";
 export { publicObservationSchema } from "./publicObservationSchema.js";
+export { publicProblemAcceptedSchema } from "./publicProblemAcceptedSchema.js";
+export { publicProblemCreateSchema } from "./publicProblemCreateSchema.js";
 export { publicProductDetailSchema } from "./publicProductDetailSchema.js";
 export { publicPublishedProductSchema } from "./publicPublishedProductSchema.js";
 export { publicSatelliteImageSchema } from "./publicSatelliteImageSchema.js";
@@ -12525,6 +12643,8 @@ export { superuserInvitationAcceptSchema } from "./superuserInvitationAcceptSche
 export { superuserInvitationCodeVerifySchema } from "./superuserInvitationCodeVerifySchema.js";
 export { superuserInvitationCreateSchema } from "./superuserInvitationCreateSchema.js";
 export { superuserInvitationPublicSchema } from "./superuserInvitationPublicSchema.js";
+export { supervisorProblemPropertiesSourceEnumSchema } from "./supervisorProblemPropertiesSourceEnumSchema.js";
+export { supervisorProblemSchema } from "./supervisorProblemSchema.js";
 export { swapTypeSchema } from "./swapTypeSchema.js";
 export { synopDecodedSchema } from "./synopDecodedSchema.js";
 export { synopticImageGroupSchema } from "./synopticImageGroupSchema.js";

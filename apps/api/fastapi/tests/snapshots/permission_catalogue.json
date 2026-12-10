@@ -936,6 +936,22 @@
       "audit_reads": false,
       "description": "Edit cleaning buildings, sections, areas and tasks"
     },
+    "janitorial.photos.read": {
+      "binding": "organisation",
+      "entitlement": "janitorial",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Janitor: read the photo proof the organisation's cleaners upload"
+    },
+    "janitorial.read": {
+      "binding": "organisation",
+      "entitlement": "janitorial",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "API key: read Barrels Janitor data"
+    },
     "janitorial.scope.manage": {
       "binding": "global",
       "entitlement": "janitorial",
@@ -975,6 +991,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Record cleaning work in the janitor app"
+    },
+    "janitorial.write": {
+      "binding": "organisation",
+      "entitlement": "janitorial",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "API key: change Barrels Janitor data"
     },
     "leave.request.action": {
       "binding": "global",
