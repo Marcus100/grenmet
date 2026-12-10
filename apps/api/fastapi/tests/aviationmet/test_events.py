@@ -96,7 +96,11 @@ async def test_without_a_consumer_no_row_is_written(
     assert checked.status_code == 200, checked.text
     issued = await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
     assert issued.status_code == 200, issued.text
-    assert await _rows(db_async, str(shown["id"])) == []
+    assert live.routes_for("aviationmet.aerodrome_warning_issued") == ()
+    every = await db_async.scalars(
+        select(outbox.Outbox).where(outbox.Outbox.topic.like("event:%aviationmet.%"))
+    )
+    assert [r for r in every if r.payload["data"]["warning_id"] == shown["id"]] == []
     logged = await db_async.scalar(
         select(func.count())
         .select_from(Transmission)
