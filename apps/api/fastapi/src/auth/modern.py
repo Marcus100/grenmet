@@ -11,13 +11,13 @@ from src.auth.app_schemas import AccountEmailCodeStart, AppEmailCodeVerify
 from src.auth.code_risk import code_request_risk
 from src.auth.lockout import normalised_address
 from src.auth.modern_schemas import (
+    AccountGoogleStart,
     AccountSecurityPublic,
     EmailConfirm,
     EmailRequest,
     GoogleChallengePublic,
     GoogleComplete,
     GoogleFinish,
-    GoogleStart,
     GoogleStartPublic,
     RecoveryCodesPublic,
     SecurityProof,
@@ -97,7 +97,7 @@ async def email_confirm(
 )
 @limiter.limit("10/minute")
 async def google_start(
-    *, request: Request, session: SessionDep, body: GoogleStart
+    *, request: Request, session: SessionDep, body: AccountGoogleStart
 ) -> GoogleStartPublic:
     return await service.google_start(request=request, session=session, body=body)
 

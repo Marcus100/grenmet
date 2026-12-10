@@ -15,6 +15,7 @@ export type { AccountAppPublic } from "./AccountAppPublic.js";
 export type { AccountAppPublicPropertiesSourceAnyOfEnum } from "./AccountAppPublicPropertiesSourceAnyOfEnum.js";
 export { accountAppPublicPropertiesSourceAnyOfEnum } from "./AccountAppPublicPropertiesSourceAnyOfEnum.js";
 export type { AccountEmailCodeStart } from "./AccountEmailCodeStart.js";
+export type { AccountGoogleStart } from "./AccountGoogleStart.js";
 export type { AccountProfilePublic } from "./AccountProfilePublic.js";
 export type { AccountProfileUpdate } from "./AccountProfileUpdate.js";
 export type { AccountSecurityPublic } from "./AccountSecurityPublic.js";
@@ -163,6 +164,18 @@ export type {
   AuditListAdminAuditEntriesStatus403,
   AuditListAdminAuditEntriesStatus422,
 } from "./AuditListAdminAuditEntries.js";
+export type {
+  AuthAcceptMyTermsBody,
+  AuthAcceptMyTermsOptions,
+  AuthAcceptMyTermsResponse,
+  AuthAcceptMyTermsResponses,
+  AuthAcceptMyTermsStatus200,
+  AuthAcceptMyTermsStatus401,
+  AuthAcceptMyTermsStatus403,
+  AuthAcceptMyTermsStatus409,
+  AuthAcceptMyTermsStatus422,
+  AuthAcceptMyTermsStatus429,
+} from "./AuthAcceptMyTerms.js";
 export type {
   AuthAcceptSuperuserInvitationBody,
   AuthAcceptSuperuserInvitationOptions,
@@ -829,6 +842,15 @@ export type {
   AuthGetMyProfileStatus403,
   AuthGetMyProfileStatus422,
 } from "./AuthGetMyProfile.js";
+export type {
+  AuthGetMyTermsOptions,
+  AuthGetMyTermsResponse,
+  AuthGetMyTermsResponses,
+  AuthGetMyTermsStatus200,
+  AuthGetMyTermsStatus401,
+  AuthGetMyTermsStatus403,
+  AuthGetMyTermsStatus422,
+} from "./AuthGetMyTerms.js";
 export type {
   AuthGetMyUsernameOptions,
   AuthGetMyUsernameResponse,
@@ -12651,6 +12673,8 @@ export type { TerminalReprocessRequest } from "./TerminalReprocessRequest.js";
 export type { TerminalUserCreate } from "./TerminalUserCreate.js";
 export type { TerminalUserPublic } from "./TerminalUserPublic.js";
 export type { TerminalUsersPublic } from "./TerminalUsersPublic.js";
+export type { TermsAccept } from "./TermsAccept.js";
+export type { TermsStatus } from "./TermsStatus.js";
 export type { ThreadCreate } from "./ThreadCreate.js";
 export type { ThreadDetail } from "./ThreadDetail.js";
 export type { ThreadDetailPropertiesKindEnum } from "./ThreadDetailPropertiesKindEnum.js";

@@ -1257,6 +1257,156 @@
         ]
       }
     },
+    "/api/v1/auth/users/me/terms": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Get the current Terms versions and whether I agreed to them",
+        "description": "The current Terms and Privacy Notice versions and the versions the signed-in person last agreed to. `needs_acceptance` is true when either version is newer than the agreement (or there is none): the sign-in page then shows one \"Agree\" screen (#3419). Accepts an account token or the account app's session.",
+        "operationId": "authGetMyTerms",
+        "responses": {
+          "200": {
+            "description": "Terms status returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Agree to the current Terms and Privacy Notice",
+        "description": "Record that the signed-in person agrees to the current Terms and Privacy Notice. The body names the versions the screen showed; they must be the current ones, otherwise 409 (the page changed while it was open: reload and agree again). Agreeing again to the versions already agreed to records nothing new. Accepts an account token or the account app's session.",
+        "operationId": "authAcceptMyTerms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Agreement recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The versions are not the current ones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authacceptmyterms"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/users/me/username": {
       "get": {
         "tags": [
@@ -77333,7 +77483,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoogleStart"
+                "$ref": "#/components/schemas/AccountGoogleStart"
               }
             }
           },
@@ -99990,6 +100140,30 @@
               }
             ],
             "title": "Turnstile Token"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Version"
           }
         },
         "type": "object",
@@ -99998,6 +100172,44 @@
         ],
         "title": "AccountEmailCodeStart",
         "description": "The account's code start: also carries the Turnstile token (#959)."
+      },
+      "AccountGoogleStart": {
+        "properties": {
+          "browser_binding": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Browser Binding"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "browser_binding"
+        ],
+        "title": "AccountGoogleStart"
       },
       "AccountProfilePublic": {
         "properties": {
@@ -159413,6 +159625,85 @@
           "count"
         ],
         "title": "TerminalUsersPublic"
+      },
+      "TermsAccept": {
+        "properties": {
+          "terms_version": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Privacy Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terms_version",
+          "privacy_version"
+        ],
+        "title": "TermsAccept",
+        "description": "The versions shown on the \"Agree\" screen; they must be the current ones."
+      },
+      "TermsStatus": {
+        "properties": {
+          "terms_version": {
+            "type": "string",
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "type": "string",
+            "title": "Privacy Version"
+          },
+          "accepted_terms_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Terms Version"
+          },
+          "accepted_privacy_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Privacy Version"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "needs_acceptance": {
+            "type": "boolean",
+            "title": "Needs Acceptance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terms_version",
+          "privacy_version",
+          "needs_acceptance"
+        ],
+        "title": "TermsStatus",
+        "description": "The current Terms and Privacy Notice versions and the account's agreement."
       },
       "ThreadCreate": {
         "properties": {

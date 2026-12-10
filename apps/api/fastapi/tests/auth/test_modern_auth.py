@@ -5,6 +5,7 @@ from pydantic import SecretStr
 from src.auth import modern_service as modern
 from src.auth.modern_models import AuthChallenge
 from src.exceptions import AppException
+from tests.auth.agreed import AGREED
 
 
 @pytest.mark.asyncio
@@ -185,11 +186,18 @@ async def test_linked_google_identity_cannot_verify_changed_email(
 NO_ACCOUNT_DETAIL = "No active Barrels account is available for that Google email."
 
 
-async def _google_complete(async_client, db_async, monkeypatch, claims_in):
+async def _google_complete(
+    async_client, db_async, monkeypatch, claims_in, *, agreed=True
+):
     state = await modern.issue(
         db_async,
         "google",
-        data={"binding": "a" * 64, "nonce": "nonce", "verifier": "verifier"},
+        data={
+            "binding": "a" * 64,
+            "nonce": "nonce",
+            "verifier": "verifier",
+            **(AGREED if agreed else {}),
+        },
     )
     await db_async.commit()
     monkeypatch.setattr(modern, "google_ready", lambda: None)

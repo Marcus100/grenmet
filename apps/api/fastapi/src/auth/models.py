@@ -433,6 +433,27 @@ class UsernameRename(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
+class TermsAcceptance(Base):
+    """One agreement to the Terms and the Privacy Notice (#3419).
+
+    Append-only: a new version adds a row, the newest row is the account's current
+    acceptance, and older rows stay as evidence (Electronic Transactions Act).
+    ``source`` says where the agreement was given: ``sign_up`` or ``re_accept``.
+    The row holds versions and a time only; account anonymisation keeps it.
+    """
+
+    __tablename__ = "terms_acceptance"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    terms_version: Mapped[str] = mapped_column(String(20))
+    privacy_version: Mapped[str] = mapped_column(String(20))
+    source: Mapped[str] = mapped_column(String(20))
+    accepted_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 class RolePermissionLink(Base):
     __tablename__ = "role_permission"
 

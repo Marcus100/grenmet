@@ -16,6 +16,7 @@ This IS the auth app — it does not delegate to itself. It integrates directly 
 ```text
 src/app/
   page.tsx                        ← "Sign in or create an account": email, Continue, Google; `?method=password` (or a reauth step) shows the password form. A signed-in visitor with no `returnTo` is sent to the account home (ADR-0057, #2272); with a `returnTo` they go there
+  agree/page.tsx                  ← the one "Agree" screen after a new Terms or Privacy Notice version (#3419); plain form post (works with scripts off), shown by `/` and `/continue` through `lib/terms-api.ts` `agreeDestination`; a failed lookup never blocks sign-in
   signup/page.tsx                 ← redirects to `/`, keeping `app` and `returnTo`
   forgot-password/page.tsx        ← keeps `returnTo` in a cookie (`lib/reset-return.ts`)
   reset-password/page.tsx         ← one password field; signs in after reset (#3085)
@@ -36,6 +37,7 @@ src/app/
 ## Passwordless sign-up and sign-in
 
 - One first screen for a new and a returning person (owner decision 26 Nov 2026): `EmailCodeForm` asks for one email, then the 6-digit code. The code creates the account on first use, verifies the email and signs the person in, then returns to `returnTo`. Nothing on it (wording, steps, button names) may depend on whether the address has an account. There is no password at sign-up and no confirm field anywhere in sign-up, activation or verify-email.
+- The button is the agreement (#3419, owner decision 10 Dec 2026): the email step's button reads "Agree and create account" and Google's "Agree and continue with Google", each with `AgreementLine` (Terms and Privacy Notice links, underlined, new tab) directly above it, no tick box; the code step's button stays "Continue". The versions in `lib/terms.ts` go with the code request and the Google start, and must equal the API's `terms.py`. Marketing opt-in is separate and unticked.
 - Under the form: "Continue with Google", then the "More ways to sign in" disclosure (`MoreWaysToSignIn`) holding the password link. The password form is `/?method=password`, which links back with "Email me a code instead". It has no "create an account" link, and on every sign-in screen the app name follows a `/continue` `returnTo` before `?app=`. The code field (`CodeField`) strips spaces and dashes from a pasted code and, with `submitOnComplete`, submits on the sixth digit. The code step offers "Send a new code" (after `EMAIL_CODE_RESEND_SECONDS`, 60 s, mirroring the API's per-mailbox cooldown in `lockout.py`; the API's reply carries no retry time) and "Use a different email". Existing password accounts are unchanged.
 - The optional name is asked on the account page after sign-in (`NamePrompt`, `saveNameAction`), never at sign-up. The unverified-email banner (`VerifyBanner`) is non-blocking.
 - Security shows a Password row; "Add a password" opens `/verify-email`, which sends the password-setup link (`/auth/password/setup`).

@@ -26,6 +26,7 @@ vi.mock("next/navigation", () => ({
 
 import { AuthApiError } from "@barrelsgd/auth";
 import { initialEmailCodeState } from "@/app/actions-types";
+import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/terms";
 import { emailCodeAction } from "./actions";
 
 function form(fields: Record<string, string>) {
@@ -134,7 +135,12 @@ describe("emailCodeAction", () => {
       "/auth/email-code/start",
       expect.anything(),
       {
-        body: { email: "k@example.com", turnstile_token: "tok-1" },
+        body: {
+          email: "k@example.com",
+          privacy_version: PRIVACY_VERSION,
+          terms_version: TERMS_VERSION,
+          turnstile_token: "tok-1",
+        },
         method: "POST",
       }
     );
@@ -146,8 +152,13 @@ describe("emailCodeAction", () => {
       initialEmailCodeState,
       form({ email: "k@example.com" })
     );
+    // The button is the agreement: the versions this page showed go with the request.
     expect(authApiFetch.mock.calls[0]?.[3]).toEqual({
-      body: { email: "k@example.com" },
+      body: {
+        email: "k@example.com",
+        privacy_version: PRIVACY_VERSION,
+        terms_version: TERMS_VERSION,
+      },
       method: "POST",
     });
   });

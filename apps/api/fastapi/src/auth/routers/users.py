@@ -24,11 +24,12 @@ from src.auth import (
     password_add,
     service,
     step_up,
+    terms,
     usernames,
 )
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import require_recent_sign_in
-from src.auth.app_schemas import AppEmailCodeStart
+from src.auth.app_schemas import AccountEmailCodeStart
 from src.auth.confirm_identity_schemas import ConfirmIdentity, IdentityConfirmed
 from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
@@ -40,6 +41,7 @@ from src.auth.constants import (
 )
 from src.auth.exceptions import SuperuserByInvitationError
 from src.auth.models import User
+from src.auth.modern_schemas import TermsAccept, TermsStatus
 from src.auth.schemas import (
     AccountProfilePublic,
     AccountProfileUpdate,
@@ -298,6 +300,83 @@ async def _username_status(session: SessionDep, user: User) -> UsernameStatus:
             await usernames.suggestions(session, user) if state.state == "first" else []
         ),
     )
+
+
+async def _terms_status(session: SessionDep, user: User) -> TermsStatus:
+    row = await terms.latest(session, user.id)
+    return TermsStatus(
+        terms_version=terms.CURRENT_TERMS_VERSION,
+        privacy_version=terms.CURRENT_PRIVACY_VERSION,
+        accepted_terms_version=row.terms_version if row else None,
+        accepted_privacy_version=row.privacy_version if row else None,
+        accepted_at=row.accepted_at if row else None,
+        needs_acceptance=terms.needs_acceptance(row),
+    )
+
+
+@router.get(
+    "/me/terms",
+    response_model=TermsStatus,
+    summary="Get the current Terms versions and whether I agreed to them",
+    description=(
+        "The current Terms and Privacy Notice versions and the versions the "
+        "signed-in person last agreed to. `needs_acceptance` is true when either "
+        "version is newer than the agreement (or there is none): the sign-in page "
+        'then shows one "Agree" screen (#3419). Needs an account sign-in; a '
+        "registration awaiting staff approval is fine."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_200_OK: {"description": "Terms status returned"},
+    },
+)
+async def read_my_terms(*, session: SessionDep, current_user: OwnAccountAnyUser) -> Any:
+    return await _terms_status(session, current_user)
+
+
+@router.post(
+    "/me/terms",
+    response_model=TermsStatus,
+    summary="Agree to the current Terms and Privacy Notice",
+    description=(
+        "Record that the signed-in person agrees to the current Terms and Privacy "
+        "Notice. The body names the versions the screen showed; they must be the "
+        "current ones, otherwise 409 (the page changed while it was open: reload "
+        "and agree again). Agreeing again to the versions already agreed to "
+        "records nothing new. Needs an account sign-in; a registration awaiting staff approval is fine."
+    ),
+    responses={
+        **AUTHENTICATED,
+        status.HTTP_200_OK: {"description": "Agreement recorded"},
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The versions are not the current ones",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Too many requests; try again later",
+        },
+    },
+)
+@limiter.limit("10/minute", key_func=account_address)
+async def accept_my_terms(
+    *,
+    request: Request,
+    session: SessionDep,
+    body: TermsAccept,
+    current_user: RateLimitedOwnAccountAnyUser,
+) -> Any:
+    _ = request  # the rate limiter reads it
+    if (body.terms_version, body.privacy_version) != (
+        terms.CURRENT_TERMS_VERSION,
+        terms.CURRENT_PRIVACY_VERSION,
+    ):
+        raise AppException(terms.STALE_DETAIL, 409)
+    await terms.record_if_needed(
+        session, current_user.id, source=terms.SOURCE_RE_ACCEPT
+    )
+    await session.commit()
+    return await _terms_status(session, current_user)
 
 
 @router.get(
@@ -685,7 +764,7 @@ async def register_user(
     # The submitted password, names and username are discarded on purpose.
     return await app_service.account_email_code_start(
         session=session,
-        body=AppEmailCodeStart(email=user_in.email),
+        body=AccountEmailCodeStart(email=user_in.email),
         client_ip=mail_limit_address(request),
     )
 

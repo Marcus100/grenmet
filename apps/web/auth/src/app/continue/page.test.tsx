@@ -19,6 +19,8 @@ vi.mock("@/lib/handoff", () => ({
     app && state && state.length >= 16 ? { app, state } : null,
   startHandoff,
 }));
+const agreeDestinationForSession = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/terms-api", () => ({ agreeDestinationForSession }));
 vi.mock("./actions", () => ({ joinApp: vi.fn() }));
 vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("@/components/auth-shell", () => ({
@@ -61,6 +63,21 @@ async function redirectedTo(params: Record<string, string>) {
 }
 
 afterEach(() => vi.resetAllMocks());
+
+describe("/continue and a new Terms version (#3419)", () => {
+  it("shows the Agree screen first and hands off nothing until it is done", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    agreeDestinationForSession.mockResolvedValue("/agree?returnTo=x");
+    expect(await redirectedTo({ app: "bookings", state: STATE })).toBe(
+      "/agree?returnTo=x"
+    );
+    expect(startHandoff).not.toHaveBeenCalled();
+    expect(agreeDestinationForSession).toHaveBeenCalledWith(
+      "account-session",
+      `/continue?app=bookings&state=${STATE}`
+    );
+  });
+});
 
 describe("/continue for a self-service app (no Join page)", () => {
   const request = { app: "bookings", state: STATE };

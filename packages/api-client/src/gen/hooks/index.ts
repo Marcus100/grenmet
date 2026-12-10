@@ -19,6 +19,11 @@ export {
   useAuditListAdminAuditEntries,
 } from "./useAuditListAdminAuditEntries.js";
 export {
+  authAcceptMyTermsMutationKey,
+  authAcceptMyTermsMutationOptions,
+  useAuthAcceptMyTerms,
+} from "./useAuthAcceptMyTerms.js";
+export {
   authAcceptSuperuserInvitationMutationKey,
   authAcceptSuperuserInvitationMutationOptions,
   useAuthAcceptSuperuserInvitation,
@@ -308,6 +313,11 @@ export {
   authGetMyProfileQueryOptions,
   useAuthGetMyProfile,
 } from "./useAuthGetMyProfile.js";
+export {
+  authGetMyTermsQueryKey,
+  authGetMyTermsQueryOptions,
+  useAuthGetMyTerms,
+} from "./useAuthGetMyTerms.js";
 export {
   authGetMyUsernameQueryKey,
   authGetMyUsernameQueryOptions,
