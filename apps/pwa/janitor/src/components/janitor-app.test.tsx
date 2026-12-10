@@ -198,11 +198,13 @@ describe("Janitor Me", () => {
     expect(screen.getByRole("heading", { name: "Me" })).toBeInTheDocument();
     expect(screen.getByText("Test Cleaner")).toBeInTheDocument();
     expect(screen.getByText("cleaner@example.test")).toBeInTheDocument();
-    // The shared Me tab (packages/pwa-kit) is on screen: clock-in and the
+    // The shared Me tab (packages/pwa-kit) is on screen: the
     // sections, with no payslip section for a contractor cleaner.
+    // Clock-in is hidden until cleaners have one of their own (#2892): the HR
+    // clock would refuse them.
     expect(
-      screen.getByRole("region", { name: "Clock in or out" })
-    ).toBeInTheDocument();
+      screen.queryByRole("region", { name: "Clock in or out" })
+    ).toBeNull();
     expect(
       screen.getByRole("region", { name: "My roster" })
     ).toBeInTheDocument();

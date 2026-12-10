@@ -1,17 +1,16 @@
 import { MeTab as SharedMeTab } from "@barrelsgd/pwa-kit/components/me-tab";
-import {
-  clearAllPunchOutboxes,
-  createPunchOutbox,
-  localStorageOutboxStore,
-} from "@barrelsgd/pwa-kit/lib/punch-outbox";
+import type { PunchOutbox } from "@barrelsgd/pwa-kit/lib/punch-outbox";
 import { useMemo } from "react";
 import { SECONDARY_BUTTON } from "@/components/buttons";
-import { meSource, punchSender } from "@/lib/me-source";
+import { meSource } from "@/lib/me-source";
 import type { JanitorSession, Person } from "@/lib/session";
+import { clearQueuedPunches } from "@/lib/use-punch-outbox";
 
 interface MeTabProps {
   readonly busy: boolean;
   readonly onSignOut: () => void;
+  /** The outbox made above the tabs (usePunchOutbox). */
+  readonly outbox: PunchOutbox;
   readonly person: Person;
   readonly session: JanitorSession;
 }
@@ -22,21 +21,18 @@ interface MeTabProps {
  * not localStorage: this app keeps nothing on the phone past the tab
  * (apps/pwa/janitor/AGENTS.md). They are cleared on sign-out.
  */
-export function MeTab({ busy, onSignOut, person, session }: MeTabProps) {
-  const outbox = useMemo(
-    () =>
-      createPunchOutbox({
-        ownerId: person.id,
-        send: punchSender(session),
-        store: localStorageOutboxStore(person.id, sessionStorageOrNull()),
-      }),
-    [person.id, session]
-  );
+export function MeTab({
+  busy,
+  onSignOut,
+  outbox,
+  person,
+  session,
+}: MeTabProps) {
   const source = useMemo(() => meSource(session), [session]);
 
   function signOut() {
     outbox.clear();
-    clearAllPunchOutboxes(sessionStorageOrNull());
+    clearQueuedPunches();
     onSignOut();
   }
 
@@ -55,7 +51,14 @@ export function MeTab({ busy, onSignOut, person, session }: MeTabProps) {
           <dd className="font-semibold break-all">{person.email}</dd>
         </div>
       </dl>
-      <SharedMeTab outbox={outbox} source={source} text={{ title: "Work" }} />
+      {/* TODO(#2892): show clock-in once cleaners have a janitorial clock-in;
+          the HR clock refuses people with no HR employment and roster. */}
+      <SharedMeTab
+        clock={false}
+        outbox={outbox}
+        source={source}
+        text={{ title: "Work" }}
+      />
       <button
         className={SECONDARY_BUTTON}
         disabled={busy}
@@ -66,12 +69,4 @@ export function MeTab({ busy, onSignOut, person, session }: MeTabProps) {
       </button>
     </section>
   );
-}
-
-function sessionStorageOrNull(): Storage | null {
-  try {
-    return typeof sessionStorage === "undefined" ? null : sessionStorage;
-  } catch {
-    return null;
-  }
 }

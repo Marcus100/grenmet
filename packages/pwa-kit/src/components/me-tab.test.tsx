@@ -6,13 +6,14 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createPunchOutbox,
   type OutboxStore,
   type QueuedPunch,
 } from "../lib/punch-outbox";
-import { type MeSource, MeTab } from "./me-tab";
+import { type MeSource, MeTab, useOutboxReplay } from "./me-tab";
 
 const ROSTER_ROW = /Mon 06:00/u;
 const SAVED_NOTE = /Saved on this phone/u;
@@ -168,6 +169,47 @@ describe("MeTab", () => {
     await waitFor(() => expect(screen.queryByText(SAVED_NOTE)).toBeNull());
     window.dispatchEvent(new Event("online"));
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the clock section when the host turns it off", () => {
+    const { outbox } = makeOutbox(true);
+    render(
+      <MeTab
+        clock={false}
+        outbox={outbox}
+        source={{ workerKind: "contractor" }}
+      />
+    );
+    expect(screen.queryByLabelText("Clock point code")).toBeNull();
+  });
+
+  it("replays a queued punch after the person leaves the Me tab", async () => {
+    const { outbox, send, state } = makeOutbox(false);
+    function Host() {
+      useOutboxReplay(outbox);
+      const [onMe, setOnMe] = useState(true);
+      return (
+        <>
+          <button onClick={() => setOnMe(false)} type="button">
+            Today
+          </button>
+          {onMe ? (
+            <MeTab outbox={outbox} source={{ workerKind: "contractor" }} />
+          ) : null}
+        </>
+      );
+    }
+    render(<Host />);
+    fireEvent.change(screen.getByLabelText("Clock point code"), {
+      target: { value: "site-token-01" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Clock in or out" }));
+    await screen.findByText(SAVED_NOTE);
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(screen.queryByLabelText("Clock point code")).toBeNull();
+    state.online = true;
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
   });
 
   it("ignores a slow result from a replaced loader", async () => {

@@ -136,6 +136,13 @@ export function warningsLoader(
   };
 }
 
+class OwnerChangedError extends Error {
+  constructor() {
+    super("The person who made this punch is no longer signed in.");
+    this.name = "OwnerChangedError";
+  }
+}
+
 /**
  * Sends one queued punch to the idempotent phone clock-in (`POST /hr/clock`).
  * A punch from another person is held back. A refusal that will not change
@@ -150,6 +157,11 @@ export function punchSender(
     }
     try {
       const data = await session.call(async () => {
+        // Checked again here: the call may have waited for a token renewal,
+        // and a different person could have signed in meanwhile.
+        if (session.person()?.id !== punch.ownerId) {
+          throw new OwnerChangedError();
+        }
         const response = await hrClock({
           body: {
             token: punch.token,

@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
+
+import {
+  createPunchOutbox,
+  type PunchOutbox,
+} from "@barrelsgd/pwa-kit/lib/punch-outbox";
 import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from "@testing-library/react";
@@ -10,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MeTab } from "@/components/me-tab";
 import { punchSender, shiftTimes } from "@/lib/me-source";
 import { JanitorSession, parseLogin } from "@/lib/session";
+import { usePunchOutbox } from "@/lib/use-punch-outbox";
 import {
   countCalls,
   json,
@@ -82,11 +89,20 @@ function session(): JanitorSession {
   return next;
 }
 
+function outboxFor(active: JanitorSession): PunchOutbox {
+  return createPunchOutbox({
+    ownerId: USER_ID,
+    send: punchSender(active),
+    store: { load: () => [], save: () => undefined },
+  });
+}
+
 function renderMe(active: JanitorSession, onSignOut = vi.fn()) {
   render(
     <MeTab
       busy={false}
       onSignOut={onSignOut}
+      outbox={outboxFor(active)}
       person={PERSON}
       session={active}
     />
@@ -175,6 +191,13 @@ describe("Me tab in Janitor", () => {
     ).toBeInTheDocument();
   });
 
+  it("does not show clock-in until cleaners have their own", async () => {
+    routeFetch(allRoutes);
+    renderMe(session());
+    await screen.findByText("Rota change");
+    expect(screen.queryByLabelText("Clock point code")).toBeNull();
+  });
+
   it("signs out through the host and wipes this person's queued punches", () => {
     routeFetch(allRoutes);
     window.sessionStorage.setItem(`pwa-kit.punches.${USER_ID}`, "[]");
@@ -197,11 +220,29 @@ describe("punchSender", () => {
     status: "pending" as const,
     token: "site-token-01",
   };
+  const ID = "aaaaaaaa-2222-4333-8444-555555555555";
   const result = (duplicate: boolean) => ({
     action: "ARRIVED",
     site_name: "Terminal",
-    attendance: {},
-    punch: {},
+    attendance: {
+      roster_assignment_id: ID,
+      user_id: USER_ID,
+      employee_name: "Test Cleaner",
+      department_id: "d1",
+      shift_date: "2026-12-10",
+      shift_code: "M",
+      scheduled_start: "2026-12-10T10:00:00Z",
+      scheduled_end: "2026-12-10T18:00:00Z",
+    },
+    punch: {
+      id: ID,
+      user_id: USER_ID,
+      department_id: "d1",
+      roster_assignment_id: ID,
+      kind: "ARRIVE",
+      punched_at: "2026-12-10T10:00:00Z",
+      status: "PENDING",
+    },
     duplicate,
   });
 
@@ -229,6 +270,31 @@ describe("punchSender", () => {
     expect(countCalls(spy, CLOCK)).toBe(0);
   });
 
+  it("reports a duplicate when the server already had the punch", async () => {
+    routeFetch({ [CLOCK]: () => json(200, result(true)) });
+    expect(await punchSender(session())(punch)).toEqual({
+      outcome: "duplicate",
+    });
+  });
+
+  it("holds the punch for a retry when the session ends on a 401", async () => {
+    routeFetch({
+      [CLOCK]: () => json(401, { detail: "no" }),
+      "POST /api/v1/auth/sessions/refresh": () => json(401, { detail: "no" }),
+    });
+    expect(await punchSender(session())(punch)).toEqual({ outcome: "retry" });
+  });
+
+  it("does not send when another person signs in during the renewal", async () => {
+    const active = session();
+    const spy = routeFetch({ [CLOCK]: () => json(200, result(false)) });
+    vi.spyOn(active, "person")
+      .mockReturnValueOnce({ ...PERSON })
+      .mockReturnValue({ ...PERSON, id: "someone-else" });
+    expect(await punchSender(active)(punch)).toEqual({ outcome: "retry" });
+    expect(countCalls(spy, CLOCK)).toBe(0);
+  });
+
   it("refuses for good on a 409 and retries on a server error", async () => {
     routeFetch({ [CLOCK]: () => json(409, { detail: "x" }) });
     expect(await punchSender(session())(punch)).toEqual({
@@ -248,5 +314,43 @@ describe("shiftTimes", () => {
       "06:00 (next day)"
     );
     expect(shiftTimes("2026-12-11", "06:00", "14:00").ends).toBe("14:00");
+  });
+});
+
+describe("usePunchOutbox", () => {
+  const KEY = `pwa-kit.punches.${USER_ID}`;
+
+  it("wipes queued punches when the session ends by itself", async () => {
+    window.sessionStorage.setItem(KEY, "[]");
+    routeFetch({
+      "POST /api/v1/auth/sessions/refresh": () => json(401, { detail: "no" }),
+    });
+    const active = session();
+    renderHook(() => usePunchOutbox(active, USER_ID));
+    await expect(
+      active.call(() =>
+        Promise.reject(
+          Object.assign(new Error("401"), {
+            name: "ResponseError",
+            status: 401,
+            response: new Response(null, { status: 401 }),
+          })
+        )
+      )
+    ).rejects.toThrow();
+    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("wipes the earlier person's punches when a different person signs in", () => {
+    const active = session();
+    window.sessionStorage.setItem("pwa-kit.punches.old-user", "[]");
+    const { rerender } = renderHook(
+      ({ id }: { id: string }) => usePunchOutbox(active, id),
+      { initialProps: { id: "old-user" } }
+    );
+    rerender({ id: USER_ID });
+    expect(
+      window.sessionStorage.getItem("pwa-kit.punches.old-user")
+    ).toBeNull();
   });
 });
