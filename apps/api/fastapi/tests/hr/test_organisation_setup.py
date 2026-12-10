@@ -6,6 +6,7 @@ from sqlalchemy import select
 from src.audit.models import AuditEntry
 from src.auth.models import UserRoleAssignment
 from src.baseline import service as baseline
+from src.baseline.console_guard import TRUSTED
 from src.baseline.models import ApprovalPolicy
 from src.baseline.schemas import GradeInput, StaffInput
 from src.exceptions import AppException
@@ -181,6 +182,7 @@ async def test_staff_grades_and_policies_follow_selected_employer(db_async):
                 department_id=second.id,
                 grade_id=f"{second.id}_staff",
             ),
+            console_guard=TRUSTED,
         )
     with pytest.raises(AppException, match="Organisation not found"):
         await baseline.list_staff(db_async, "unknown")
