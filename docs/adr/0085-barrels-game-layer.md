@@ -16,8 +16,9 @@ into the decision below and listed under "Owner answers". Some details here
 go beyond what #3416 and those answers say. Those that allow something are
 marked "proposed, awaiting owner confirmation" and listed at the end. The
 rest only tighten: the earning and abuse rules for Barrels Points, the
-generated alias, the rules on changing the under-13 answer, the parent link
-and the analytics rule came from the security reviews of this record. The
+generated alias, the limits on the parent link, the bindings of the
+permission keys and the analytics rule came from the security reviews of this
+record. The
 open points do not block slices 2 to 5.
 
 ## Context
@@ -58,7 +59,8 @@ not do.
     `expire`, `forfeit` and `debt` and the programme kind `points`; none is
     built.
   - The account holds no date of birth for customers. The profile planned in
-    ADR-0058 keeps a birthday as day and month only.
+    ADR-0058 keeps a birthday as day and month only; the owner's decision in
+    #3425 (10 Dec 2026) adds an optional full date of birth to the profile.
   - Phone verification is not built (#2571).
 - **Interpretation:**
   - A status score and a spendable balance behave differently and need
@@ -87,7 +89,7 @@ not do.
 | --- | --- | --- | --- |
 | A. Keep one derived number; nothing spendable beyond stamp cards | Nothing to build, no new exposure | No reason to come back, businesses cannot shape their own rewards, and "points" keeps two meanings | No |
 | B. One currency that is both status and spendable | Simple to explain | Spending lowers a person's level; expiry and refunds would take status away; a status score becomes something owed | No |
-| C. Two currencies, spending opened in stages, each party funds its own (this record) | Status is safe and permanent; value owed stays small, named and reported; each stage has its own gate | Two words to teach; more ledger kinds; an age question and kid-safe defaults | Yes |
+| C. Two currencies, spending opened in stages, each party funds its own (this record) | Status is safe and permanent; value owed stays small, named and reported; each stage has its own gate | Two words to teach; more ledger kinds; an optional date of birth and kid-safe defaults | Yes |
 | D. Open spending at any business now, with a shared pool | Most attractive to people | Looks like stored value before any legal advice; settlement disputes between businesses | No |
 
 ## Decision
@@ -103,7 +105,7 @@ not do.
 | 5 | Streak protection | A freeze is earned: one for every 4 active weeks. A freeze can also be bought with Barrels Points, never with money; buying switches on when Barrels Points launch. At most 2 freezes are held, earned and bought together. A lapse never removes anything already earned |
 | 6 | Referrals | Rewarded when the friend takes a first real action, not when the friend signs up. Both people get XP and an achievement, and Points once Barrels Points exist. Phone-verified, at most 10 rewarded invites a month, and an existing account does not count |
 | 7 | Expiry | XP never expires. Points expire after 12 months with no activity, with a reminder 30 days before |
-| 8 | Age | Designed for everyone, at all ages. Every feature is open to all ages: XP, the passport, badges, stamp cards, spendable Points, referral rewards and leaderboards. People under 13 get kid-safe defaults (section 5). Sign-up asks whether the person is under 13 (wording proposed), which only drives those defaults. (Replaces the 13-and-over rule first recorded in #3416) |
+| 8 | Age | Designed for everyone, at all ages. Every feature is open to all ages: XP, the passport, badges, stamp cards, spendable Points, referral rewards and leaderboards. People under 13, and accounts with no date of birth, get kid-safe defaults (section 5). Age comes from an optional date of birth in the profile, which is not asked at sign-up (#3425). (Replaces the 13-and-over rule first recorded in #3416) |
 
 ### 2. XP and Points
 
@@ -115,7 +117,7 @@ not do.
 | Goes down | Never by decay, expiry, lapse or spending. Only when the action that earned it is refunded or cancelled | By spending, expiry, forfeit, or reversal of the action that earned them |
 | Expires | Never | After 12 months with no activity, reminder 30 days before |
 | Who owes it | Nobody; it has no value | The funder of the programme: the business, or Barrels |
-| Age | Everyone | Everyone; kid-safe defaults for people under 13 |
+| Age | Everyone | Everyone; kid-safe defaults for people under 13 and accounts with no date of birth |
 
 **XP.** The derived Barrels-wide number added to ADR-0030 on 5 Dec 2026 is XP
 from now on. The name "points" on the summary and in the account app changes
@@ -203,7 +205,7 @@ What changes from ADR-0030 and ADR-0058:
 | Streaks counted days with a venue check-in | The headline streak counts weeks with any real action. Daily streaks stay for festivals and trails only |
 | A missed day ended a streak | A freeze covers a missed week. Freezes are earned, and can be bought with Points |
 | No referral reward | A capped referral reward, paid on the friend's first real action |
-| No age rule | Every feature is open to all ages, with kid-safe defaults for people under 13 |
+| No age rule | Every feature is open to all ages, with kid-safe defaults for people under 13 and accounts with no date of birth |
 | Expiry of the derived total was undecided | XP never expires; Points follow the 12-month rule |
 
 Gifting does not change: it stays limited to passport stamps and off in
@@ -257,9 +259,10 @@ The game is designed for everyone. No feature has a minimum age: XP, levels,
 the passport, badges, achievements, streaks and freezes, stamp cards,
 spendable Points, referral rewards and leaderboards are all open to all ages.
 
-People under 13 get kid-safe defaults:
+People under 13 get kid-safe defaults. So does every account with no date of
+birth, until the person adds one: unknown counts as under 13.
 
-| Area | Default for a person under 13 |
+| Area | Default for a person under 13, or with no date of birth |
 | --- | --- |
 | Leaderboards | Always shown by an alias that Barrels generates, never a name. They cannot type their own alias, and the `show_name` choice is not offered and is ignored if sent |
 | Referrals | They cannot send invites. That they can still be invited, and that the person who invited them is then rewarded, is proposed, awaiting owner confirmation |
@@ -271,34 +274,38 @@ People under 13 get kid-safe defaults:
   type a name or a school. For a person under 13 the leaderboard shows only a
   system-generated alias (for example two words and a number) or "Anonymous
   explorer". The API refuses a typed `display_alias` for them and ignores one
-  stored earlier.
-- **The question.** Sign-up asks whether the person is under 13. The answer
-  only drives the defaults above; it never blocks sign-up or a feature. The
-  wording "are you under 13?" is proposed, awaiting owner confirmation. The
-  account keeps the answer and the date it was given, not a date of birth
-  ([ADR-0072](0072-barrels-id-and-app-store.md): a field is asked for when it
-  is needed).
-- **Who can change the answer.** The answer is self-declared, and changing it
-  lifts every default and the parent's off switch. So a person can change it
-  only towards more protection: from "13 or over" to "under 13". Only Barrels
-  staff can change "under 13" to "13 or over", under a permission key of its
-  own (section 8). A linked parent cannot: a link needs only the child's
-  confirmation, so a child could confirm a second account as "parent" and
-  lift every default. Every change is audited.
-- **Ageing out without a birth date.** An "under 13" answer ends by itself 13
-  years after the date it was given, when the person is certainly 13 or over.
-  Before then only staff can change it. This stores no date
-  of birth, at the cost of defaults that can outlast a child's thirteenth
-  birthday until staff change the answer. (Flagged for the
-  owner, open point 5.)
+  stored earlier. The same holds for an account with no date of birth.
+- **Age comes from an optional date of birth** (owner decision, 10 Dec 2026,
+  #3425). The profile gains an optional date of birth, edited in the account
+  profile and not asked at sign-up, so registration stays simple. Nothing
+  asks "are you under 13?". Only the person, and Barrels staff holding a
+  dedicated key, can see it. It is never public and never sent to Sentry or
+  analytics. #3425 builds the field and one helper that answers "is this
+  account under 13 today, in Grenada time"; the game reads only that answer.
+- **No date of birth means the defaults.** An account that has not added a
+  date of birth is treated as under 13. That covers every existing account
+  until its owner adds one. Nothing is blocked: the person still earns,
+  spends and joins leaderboards, under the defaults.
+- **The defaults end on the 13th birthday,** by themselves, because age is
+  worked out from the date of birth on each read. Nothing is stored about
+  age beyond the date.
+- **Who can change it.** The date of birth is self-declared, and moving it
+  older lifts every default and a parent's off switch. So a person can always
+  add a date of birth, remove it, or move it to make themselves younger. A
+  change that makes an account 13 or over is refused for the person and can
+  be made only by Barrels staff holding a dedicated global permission key
+  (section 8). Every change is audited, without the date itself in the audit
+  payload.
 - **The parent link.** A parent is linked only when the request is confirmed
-  from the child's own signed-in account, and the link, every view through it
-  and its removal are audited. A link shows where a child goes, so a link
-  nobody confirmed from the child's side is never created. The child's
-  account shows who is linked. A linked parent has the two powers the owner
-  gave: see the child's Points activity, and turn Points off. Any further
-  power, such as changing the under-13 answer, is proposed only, and waits
-  until open point 2 says how a parent is verified.
+  from the child's own signed-in account, and the link, every view through
+  it, by a parent or by staff, and its removal are audited. A link shows
+  where a child goes, so a link nobody confirmed from the child's side is
+  never created. The child's account shows who is linked. A linked parent has
+  the two powers the owner gave: see the child's Points activity, and turn
+  Points off. A parent gets no further power; any is a new owner decision. In
+  particular a parent cannot change a date of birth: a link needs only the
+  child's confirmation, so a child could confirm a second account as "parent"
+  and lift every default.
 - **The API applies the defaults, not the page.** The leaderboard reader
   returns the generated alias, the invite route refuses, and the nudge sender
   skips the person, whatever a client sends.
@@ -308,8 +315,8 @@ People under 13 get kid-safe defaults:
   (Proposed, awaiting owner confirmation.)
 - **No individual analytics events.** ADR-0075 sends no behavioural events
   for anything aimed at children under 13. This record goes further for the
-  game: an account that answered "under 13" sends no individual events at
-  all, with or without consent. Its actions may still be counted in the
+  game: an account that is under 13, or has no date of birth, sends no
+  individual events at all, with or without consent (#3425). Its actions may still be counted in the
   daily totals, which hold no personal data.
 - **The legal question about minors stays with the lawyer.** These defaults
   are the product position. They are not advice that minors may hold Points,
@@ -365,27 +372,32 @@ Rules for every stage:
 `rewards` keeps the ledger, programmes, earning rules, the rewards list,
 expiry and the summary. `rewards_gamification` keeps streaks, freezes,
 achievements, trails and check-ins. `rewards_social` keeps leaderboards,
-challenges and gifting. Referrals, the under-13 answer and the parent's view
-are placed when their slices are designed. Products still only emit `rewards.qualifying_action`
+challenges and gifting. The date of birth and the under-13 helper belong to
+the profile work in #3425. Referrals and the parent's view are placed when
+their slices are designed. Products still only emit `rewards.qualifying_action`
 through the outbox; `rewards` imports no product (ADR-0077). Every schema
 change is additive.
 
 **Who may do what is set by small permission keys** (owner rule, 10 Dec 2026,
 #3424). Each role-gated action in this record gets a permission key of its
 own, declared by the module that owns the action and registered in
-`src/auth/permissions.py`, so who holds it can be changed without code. No
-action here is tied to a role name or to "staff" in code. The actions are:
+`src/auth/permissions.py`. No action here is tied to a role name or to
+"staff" in code. The binding and the risk level of each key are fixed here,
+because #3424 lets an organisation grant its own keys and these must not all
+be grantable by a business.
 
-- changing an under-13 answer to "13 or over" (Barrels staff);
-- viewing or removing a parent link as Barrels staff;
-- confirming a redemption at a business;
-- managing a business's points programme, earning rules and rewards list;
-- reading a business's liability report;
-- managing the Barrels Points programme and its catalogue;
-- reviewing abuse flags and making adjustments (today both sit under
-  `rewards.manage`).
+| Action | Binding | Risk | Also |
+| --- | --- | --- | --- |
+| Seeing a date of birth, or changing one so an account becomes 13 or over | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Barrels staff only; every use audited |
+| Viewing or removing a parent link as Barrels staff | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Every view and removal audited |
+| Managing the Barrels Points programme and its catalogue | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited |
+| Reviewing abuse flags and making adjustments (today both under `rewards.manage`) | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited, reason required |
+| Confirming a redemption at a business | Organisation-bound | Standard | Needs the `rewards` entitlement |
+| Managing a business's points programme, earning rules and rewards list | Organisation-bound | Standard | Needs the `rewards` entitlement |
+| Reading a business's liability report | Organisation-bound | Standard | Needs the `rewards` entitlement |
 
-The key names are chosen when each slice is built. Existing keys keep working
+A business can never grant, hold or be given any of the four global keys. The
+key names are chosen when each slice is built. Existing keys keep working
 until their slice splits them.
 
 ### 9. Slice order
@@ -397,14 +409,14 @@ until their slice splits them.
 | 3 | Weekly streak and earned freezes. The freeze bought with Points moves to slice 8 | None |
 | 4 | More earn sources: payments, invoices, a commerce sale | None |
 | 5 | Achievement rule types, tiers and personal quests | None |
-| 6 | Referrals | Phone verification (#2571) and the under-13 question |
+| 6 | Referrals | Phone verification (#2571) and the date of birth (#3425) |
 | 7 | Per-business points: earning rules, rewards list, expiry job, liability report, and the organisation admin page (ADR-0058 slice 3) | An accountant; the parent's view and off switch (open point 2) |
 | 8 | Barrels Points: the platform programme and its catalogue, including the streak freeze purchase and its price | A lawyer and an accountant; the parent's view and off switch |
-| 9 | Game notifications: bell and email, at most one nudge a week | The under-13 question |
+| 9 | Game notifications: bell and email, at most one nudge a week | The date of birth (#3425) |
 | 10 | Partner-funded spending across businesses | Written legal advice (stage 3) |
 
-The under-13 question has no slice of its own in #3416. It blocks nothing, so
-it does not hold up a slice, but each default must be in place before the
+The date of birth is built in #3425, outside these slices. It blocks nothing,
+so it does not hold up a slice, but each default must be in place before the
 feature it covers reaches production: the alias rule before the
 `rewards-leaderboards` flag is turned on, the invite rule with slice 6, the
 notification rule with slice 9, and the parent's view and off switch before a
@@ -421,10 +433,14 @@ person under 13 can be credited Points (slices 7 and 8).
 - Barrels takes on something it owes: unspent Barrels Points. It needs the
   liability report, a budget for perks and an accountant's view before
   stage 2.
-- Sign-up gains one question, whether the person is under 13 (the wording
-  "are you under 13?" is proposed), and the account gains one
-  more piece of personal data with its own line in the retention table. Nobody
-  is turned away by the answer.
+- Sign-up does not change. The profile gains an optional date of birth
+  (#3425), one more piece of personal data with its own line in the data map,
+  the privacy notice, the retention table and the account-deletion step.
+- Until a person adds a date of birth they get the kid-safe defaults. That is
+  every account on the day this ships: a generated alias on leaderboards, no
+  sending invites, no nudges and no individual analytics events. Referrals
+  and consented analytics therefore depend on people adding a date of birth,
+  and the profile page has to say why it is worth adding.
 - Minors can hold something of value, so Barrels needs a way to link a parent
   to a child's account, which does not exist, and the lawyer's answer on
   minors before stage 2.
@@ -453,8 +469,14 @@ person under 13 can be credited Points (slices 7 and 8).
    and leaderboards, is open to all ages. People under 13 get kid-safe
    defaults: always an alias on leaderboards; no sending referral invites;
    no marketing or nudge notifications; a parent can
-   see their Points activity or turn Points off. A question at sign-up only
-   drives those defaults.
+   see their Points activity or turn Points off.
+5. **Date of birth (#3425).** The profile gets an optional date of birth, not
+   asked at sign-up. An account with none gets the kid-safe defaults until
+   one is added. Age comes from the date of birth, so the defaults end on the
+   13th birthday. Only staff with a dedicated global key can change a date of
+   birth so that an account becomes 13 or over; a person can always add it or
+   move it younger. This replaces the "are you under 13?" question and the
+   earlier ageing rule.
 
 ## Proposed, awaiting owner confirmation
 
@@ -463,32 +485,27 @@ this record's reading, not owner decisions, until the owner confirms them.
 
 1. A person under 13 can be invited, and the person who invited them is
    rewarded as for any other friend.
-2. The wording of the sign-up question: "are you under 13?".
-3. What "Points off" does: it stops new earning and spending and removes
+2. What "Points off" does: it stops new earning and spending and removes
    nothing already earned.
-4. A freeze purchase counts as activity, so it restarts the 12-month expiry
+3. A freeze purchase counts as activity, so it restarts the 12-month expiry
    clock.
-5. Any power for a linked parent beyond seeing Points activity and turning
-   Points off. None is given by this record.
 
 ## Open points
 
 1. **The price of a streak freeze** in Barrels Points, and whether it is the
    same for everyone. Decided in slice 8.
-2. **How a parent asks to be linked to a child's account,** so the parent can
-   see Points activity or turn Points off. Nothing links two accounts as
-   parent and child today. Whatever the design, the link is confirmed from
-   the child's account and audited (section 5). Needed before a person under
-   13 is credited Points.
-3. **Accounts that have not answered the question,** which is every account
-   created before it exists. Recommended: ask at the next sign-in, and until
-   then apply the alias rule and send no nudges, because those two cost the
-   person nothing.
+2. **The parent link.** Nothing links two accounts as parent and child
+   today. Whatever the design, the link is confirmed from the child's account
+   and audited (section 5). Needed before a person under 13 is credited
+   Points. Still to decide:
+   - how a parent asks to be linked;
+   - how a parent is verified as the child's parent;
+   - who may remove a link: the child, the parent, staff, or each of them;
+   - whether "Points off" survives a removal of the link by the child.
+3. **Any further power for a linked parent.** None is given by this record
+   beyond seeing Points activity and turning Points off. Any other power is a
+   new owner decision, made after the point above is settled.
 4. **The law on minors** holding and spending Points and appearing on
    leaderboards. For the lawyer, before stage 2.
-5. **Ageing out.** This record ends an "under 13" answer 13 years after it
-   was given, which stores no birth date and can keep the defaults on for
-   years after a thirteenth birthday. The alternative is to store a birth
-   year, which ends the defaults on time and holds more personal data.
-6. **The caps on Barrels Points earned** per day and per month. Set in
+5. **The caps on Barrels Points earned** per day and per month. Set in
    slice 8.
