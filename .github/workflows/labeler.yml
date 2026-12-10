@@ -73,13 +73,17 @@ jobs:
           # stays high), labels any name with a control character high, and
           # labels a list shorter than changed_files high (the API stops at
           # 3,000 files).
-          gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/files?per_page=100" > "$files"
-          report=$(node scripts/guardrails/risk-tier.mjs --pr-files "$files" --expected "${CHANGED_FILES:-0}")
-          echo "$report"
-          tier=$(printf '%s\n' "$report" | sed -n '1s/^risk-tier: \(low\|standard\|high\)$/\1/p')
+          # Fail closed (#3408): a failed file fetch or classifier crash must
+          # not leave a stale or missing label, so the tier falls back to high.
+          tier=""
+          if gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/files?per_page=100" > "$files" \
+            && report=$(node scripts/guardrails/risk-tier.mjs --pr-files "$files" --expected "${CHANGED_FILES:-0}"); then
+            echo "$report"
+            tier=$(printf '%s\n' "$report" | sed -n '1s/^risk-tier: \(low\|standard\|high\)$/\1/p')
+          fi
           if [ -z "$tier" ]; then
-            echo "::error::risk-tier.mjs printed no tier" >&2
-            exit 1
+            echo "::warning::risk tier could not be computed; labelling risk:high"
+            tier=high
           fi
           want="risk:$tier"
           current=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/labels?per_page=100" --jq '.[].name')

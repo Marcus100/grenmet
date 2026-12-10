@@ -1660,9 +1660,20 @@ Reminder emails (7 days before due, on the due date, 7 days overdue) are sent by
 the worker once per invoice and stage. The legal entity name, VAT rate and number
 format are provisional settings (`docs/env.md`).
 
+### Bookings price list (#2898)
+
+`GET /api/v1/billing/public/plans/bookings` (`billingGetBookingsPricing`, public, 60 a
+minute per address) is the one source of the Bookings price, in XCD minor units:
+`base_monthly_minor` (2000), `extra_login_monthly_minor` (1000, for every staff login
+beyond the first, front-desk logins included), `premium_monthly_minor` (3000, flat),
+`premium_messages_included` (200 a month) and `premium_features` (new features only: `text_whatsapp_reminders`, `full_branding`, `locations`, `marketing`). Cacheable (`Cache-Control` public, 5 minutes in the browser, an hour at the edge). With
+`staff_logins` (1 to 100, else 422) and optionally `premium` (422 without `staff_logins`), `quote` holds the worked
+monthly total; otherwise it is null. Clients render these values and never hard-code a
+price. Premium features and keys may be added (additive).
+
 ### Barrels app subscriptions (ADR-0065)
 
-Barrels sells its own app plans (first plan: `bookings-monthly`, XCD 30.00 a month)
+Barrels sells its own app plans (first plan: `bookings-monthly`, flat XCD 30.00 a month until the new price list is wired to Stripe, #2898)
 through Stripe Billing. Test mode only: a live Stripe key is refused with 503
 before any request is sent. Access is gated by the organisation role alone: an
 organisation admin or owner passes whether or not they are a superuser, and no
@@ -3192,6 +3203,7 @@ anyone else only on granted buildings (none by default).
 | `POST /janitorial/areas/{id}/tasks`, `PATCH /janitorial/tasks/{id}` | `janitorial.catalogue.manage` + building in scope | Activity names matched by slug, never duplicated |
 | `GET /janitorial/staff` | `janitorial.view` | Contractors and staff with Barrels Login name, email and account state |
 | `POST/PATCH /janitorial/contractors[/{id}]`, `POST/PATCH /janitorial/staff[/{id}]` | `janitorial.staff.manage` | Staff added by Barrels Login email (404 if no account; 409 if already staff or badge taken) |
+| `PUT /janitorial/contractors/{id}/organisation`; optional `organisationSlug` on `POST /janitorial/contractors` | superusers and `janitorial.scope.manage` only (403 otherwise; create also needs `janitorial.staff.manage`) | Links the contractor to the active platform organisation that owns its uploads (`GET /janitorial/me/photo-upload` then answers `ready: true`). Unknown or inactive slug 422; stale revision or an organisation another contractor already uses 409 (one contractor per organisation); once the contractor has any photo the link cannot change (409). Contractors show `organisationId`, `organisationSlug` (null until linked) and `organisationLocked` (photos exist, so the link is frozen); the organisation must have the janitorial app enabled (422 otherwise). History row `organisation_linked` |
 | `GET/POST /janitorial/grants`, `POST /janitorial/grants/{id}/revoke` | `janitorial.scope.manage` | Grants by email and building ids; held buildings skipped; revoke is 204 and kept in history |
 | `GET /janitorial/shifts?site&from&to` | `janitorial.view` | Shift patterns, zones whose areas are all in scope, and their assignments (range ≤ 62 days) |
 | `POST/PATCH /janitorial/shift-patterns[/{id}]` | `janitorial.shifts.manage` | `HH:MM`; a shift ending before it starts runs past midnight |

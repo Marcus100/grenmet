@@ -626,8 +626,12 @@ async def email_code_start(
             # code creates the account.
             **(
                 {
-                    "terms_version": agreement.terms_version or "",
-                    "privacy_version": agreement.privacy_version or "",
+                    "terms_version": (agreement.terms_version or "")
+                    if agreement.is_given()
+                    else "",
+                    "privacy_version": (agreement.privacy_version or "")
+                    if agreement.is_given()
+                    else "",
                 }
                 if agreement
                 else {}

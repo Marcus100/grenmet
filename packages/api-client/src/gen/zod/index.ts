@@ -1761,6 +1761,15 @@ export {
   billingDownloadInvoicePdfStatus422Schema,
 } from "./billingDownloadInvoicePdfSchema.js";
 export {
+  billingGetBookingsPricingErrorSchema,
+  billingGetBookingsPricingQueryPremiumSchema,
+  billingGetBookingsPricingQuerySchema,
+  billingGetBookingsPricingQueryStaffLoginsSchema,
+  billingGetBookingsPricingResponseSchema,
+  billingGetBookingsPricingStatus200Schema,
+  billingGetBookingsPricingStatus422Schema,
+} from "./billingGetBookingsPricingSchema.js";
+export {
   billingGetCustomerErrorSchema,
   billingGetCustomerPathCustomerIdSchema,
   billingGetCustomerPathSchema,
@@ -2818,6 +2827,8 @@ export {
   bookingsNoShowStudioBookingStatus409Schema,
   bookingsNoShowStudioBookingStatus422Schema,
 } from "./bookingsNoShowStudioBookingSchema.js";
+export { bookingsPriceQuoteSchema } from "./bookingsPriceQuoteSchema.js";
+export { bookingsPricingSchema } from "./bookingsPricingSchema.js";
 export {
   bookingsRecordManualDepositBodySchema,
   bookingsRecordManualDepositErrorSchema,
@@ -4813,6 +4824,7 @@ export {
   contentSavePostStatus503Schema,
 } from "./contentSavePostSchema.js";
 export { contractorCreateSchema } from "./contractorCreateSchema.js";
+export { contractorOrganisationSetSchema } from "./contractorOrganisationSetSchema.js";
 export { contractorUpdateSchema } from "./contractorUpdateSchema.js";
 export { contributingFactorCreateSchema } from "./contributingFactorCreateSchema.js";
 export { contributingFactorPublicSchema } from "./contributingFactorPublicSchema.js";
@@ -9505,6 +9517,20 @@ export {
   janitorialRevokeGrantStatus503Schema,
 } from "./janitorialRevokeGrantSchema.js";
 export { janitorialSectionSchema } from "./janitorialSectionSchema.js";
+export {
+  janitorialSetContractorOrganisationBodySchema,
+  janitorialSetContractorOrganisationErrorSchema,
+  janitorialSetContractorOrganisationPathContractorIdSchema,
+  janitorialSetContractorOrganisationPathSchema,
+  janitorialSetContractorOrganisationResponseSchema,
+  janitorialSetContractorOrganisationStatus200Schema,
+  janitorialSetContractorOrganisationStatus401Schema,
+  janitorialSetContractorOrganisationStatus403Schema,
+  janitorialSetContractorOrganisationStatus404Schema,
+  janitorialSetContractorOrganisationStatus409Schema,
+  janitorialSetContractorOrganisationStatus422Schema,
+  janitorialSetContractorOrganisationStatus503Schema,
+} from "./janitorialSetContractorOrganisationSchema.js";
 export { janitorialShiftAssignmentPropertiesStatusEnumSchema } from "./janitorialShiftAssignmentPropertiesStatusEnumSchema.js";
 export { janitorialShiftAssignmentSchema } from "./janitorialShiftAssignmentSchema.js";
 export { janitorialShiftBoardSchema } from "./janitorialShiftBoardSchema.js";

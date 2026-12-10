@@ -550,6 +550,7 @@ Secrets are optional GitHub environment secrets (32+ characters).
 | `AUTH_API_V1_STR` | API version prefix |
 | `AUTH_ALLOWED_RETURN_HOSTS` | Safe redirect hosts used by shared auth helpers |
 | `CAP_API_URL` | **gms only.** FastAPI base URL for the unauthenticated public CAP endpoints (`/api/cap/*`) that render the current-warnings panel. Separate from `AUTH_API_URL` because these endpoints need no session |
+| `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` | Worker only (not passed to the Docker service): the visitor-address pair, so the API keys the sign-in hand-off limit (`/auth/apps/gaa-admin/handoff/redeem`) on the visitor (`CF-Connecting-IP`, read on Workers only) and not on shared Cloudflare addresses. `TRUSTED_WEB_SECRET` is a Worker secret, the same value as the API's (32+ characters); the hops value is set in `wrangler.jsonc` (1) |
 | `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Optional browser error reporting |
 | `NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_HOST` | Optional browser analytics |
 | `NEXT_PUBLIC_SITE_URL` | Canonical public address, used as `metadataBase` so share previews get absolute links. Read at run time from the container (`docker-compose.deploy.yml` sets `https://<host>.${BASE_DOMAIN}`); the image build passes an address only for pages prerendered at build. Elections (Cloudflare Pages) sets it in its build. Defaults to the local port. gms, docs, events, elections, signal and mbia read it. |
@@ -569,6 +570,7 @@ gaa-admin hosts the consolidated CAP/HR/wxwatch/wxproducts/eRegister/janitorial/
 | `RESEND_API_KEY` | Email sending (server-side only) |
 | `CAP_API_URL` | FastAPI base URL for the consolidated CAP module |
 | `CAP_DESK_URL` | CAP warning desk URL and cutover destination (default `http://localhost:3010/desk`; `https://cap.${BASE_DOMAIN}/desk` in deployment) |
+| `HR_APP_URL` | Optional, gaa-admin. Origin of Barrels HR (`https://hr.barrels.gd`; staging `https://hr.staging.barrels.gd`). When set, the portal's HR dashboard shows an "Open the new HR site" link; unset hides it. Not yet passed through Compose or `render-env` (owner-merge deploy files), so setting it needs those lines first (#2273) |
 | `CAP_DESK_CUTOVER` | Server-only switch for GAA Admin. `true` sends its `/cap/*` pages to `CAP_DESK_URL` with HTTP 307 and points portal CAP links straight at the desk; `false` (default) keeps the portal's own CAP pages. Deployed as `CAP_DESK_CUTOVER: ${CAP_DESK_CUTOVER:-false}` on the gaa-admin service, fed by the GitHub environment variable of the same name. Turn-on procedure: [deployment guide, CAP desk cutover](deployment.md#cap-desk-cutover) |
 | `JANITOR_APP_URL` | Optional janitor PWA origin. Area QR labels encode `<origin>/a/<area code>`; unset, they encode the bare code |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | `true` or `false` (code default `false`): whether weather images come from object storage. The Docker image build sets it to `true` (`ARG` in `apps/web/gaa-admin/Dockerfile`), so it is build-time |

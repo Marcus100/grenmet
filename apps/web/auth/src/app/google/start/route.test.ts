@@ -21,6 +21,7 @@ vi.mock("@/lib/terms-versions", () => ({
 }));
 
 import { googleStart } from "@/lib/modern-auth";
+import { currentTermsVersions } from "@/lib/terms-versions";
 import { GET } from "./route";
 
 afterEach(() => vi.clearAllMocks());
@@ -60,4 +61,15 @@ it("sends the versions the API reports with the start, not any of its own", asyn
       terms_version: "2031-01-02",
     })
   );
+});
+
+it("still starts Google sign-in, with no versions, when the API cannot give them", async () => {
+  vi.mocked(currentTermsVersions).mockResolvedValueOnce({});
+  const response = await GET(
+    new NextRequest("https://auth.barrels.gd/google/start")
+  );
+  expect(response.status).toBe(307);
+  expect(googleStart).toHaveBeenCalledWith({
+    browser_binding: expect.any(String),
+  });
 });

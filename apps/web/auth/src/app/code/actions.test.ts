@@ -237,4 +237,18 @@ describe("emailCodeAction and the one-time passkey prompt", () => {
     );
     expect(result).toBe("redirect:/passkeys/new?returnTo=%2Fcontinue");
   });
+
+  it("still sends the code, with no versions, when the API cannot give them", async () => {
+    currentTermsVersions.mockResolvedValue({});
+    authApiFetch.mockResolvedValueOnce({ message: "sent" });
+    const sent = await emailCodeAction(
+      initialEmailCodeState,
+      form({ email: "kezia@example.com" })
+    );
+    expect(sent.step).toBe("code");
+    expect(authApiFetch.mock.calls[0]?.[3]).toEqual({
+      body: { email: "kezia@example.com" },
+      method: "POST",
+    });
+  });
 });

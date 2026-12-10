@@ -20,6 +20,11 @@ from src.exceptions import AppException
 #: The dates the published texts took effect (ISO date, so versions sort).
 CURRENT_TERMS_VERSION = "2026-12-10"
 CURRENT_PRIVACY_VERSION = "2026-12-10"
+#: Every version this API ever published, current or past. A bump adds the old
+#: version here in the same change, so a page one release behind still agrees to a
+#: real text. A version outside these sets is never stored (the API is the source).
+KNOWN_TERMS_VERSIONS = frozenset({"2026-12-10"})
+KNOWN_PRIVACY_VERSIONS = frozenset({"2026-12-10"})
 
 SOURCE_SIGN_UP = "sign_up"
 SOURCE_SIGN_IN = "sign_in"
@@ -31,7 +36,16 @@ NOT_AGREED_DETAIL = (
 STALE_DETAIL = "The Terms or Privacy Notice changed. Reload the page and agree again."
 
 
-_VERSION = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_VERSION = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _known(version: str | None, published: frozenset[str], current: str) -> bool:
+    """A real published version: an exact date (no trailing newline) we know."""
+    return (
+        version is not None
+        and _VERSION.fullmatch(version) is not None
+        and (version == current or version in published)
+    )
 
 
 @dataclass(frozen=True)
@@ -42,12 +56,14 @@ class Agreement:
     privacy_version: str | None
 
     def is_given(self) -> bool:
-        return bool(
-            self.terms_version
-            and self.privacy_version
-            and _VERSION.match(self.terms_version)
-            and _VERSION.match(self.privacy_version)
+        return _known(
+            self.terms_version, KNOWN_TERMS_VERSIONS, CURRENT_TERMS_VERSION
+        ) and _known(
+            self.privacy_version, KNOWN_PRIVACY_VERSIONS, CURRENT_PRIVACY_VERSION
         )
+
+    def is_sent(self) -> bool:
+        return bool(self.terms_version or self.privacy_version)
 
     def is_current(self) -> bool:
         return (
@@ -57,15 +73,15 @@ class Agreement:
 
 
 def require_given(agreement: Agreement) -> None:
-    """Refuse a sign-up that agreed to nothing.
+    """Refuse a sign-up that agreed to nothing, or to a version never published.
 
-    A version that is not the current one is still an agreement (a deploy can put
-    the page and the API one release apart): it is recorded as sent, the account is
-    created, and the account sees the Agree screen at once. A version mismatch
-    never locks anybody out (#3419).
+    A past published version is still an agreement (a deploy can put the page and
+    the API one release apart): it is recorded as sent, and the account sees the
+    Agree screen at once. A version the API never published is refused (#3419).
     """
-    if not agreement.is_given():
-        raise AppException(NOT_AGREED_DETAIL, 400)
+    if agreement.is_given():
+        return
+    raise AppException(STALE_DETAIL if agreement.is_sent() else NOT_AGREED_DETAIL, 400)
 
 
 async def latest(session: AsyncSession, user_id: uuid.UUID) -> TermsAcceptance | None:

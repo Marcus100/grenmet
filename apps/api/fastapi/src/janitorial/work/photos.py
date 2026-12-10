@@ -30,8 +30,12 @@ MAX_PER_RECORD = 5
 
 
 async def contractor_organisation(session: AsyncSession, staff: Staff) -> str:
+    # A shared row lock held to the end of the attach: an organisation change
+    # (``PUT /contractors/{id}/organisation``) waits for it and then sees the photo.
     organisation_id = await session.scalar(
-        select(Contractor.organisation_id).where(Contractor.id == staff.contractor_id)
+        select(Contractor.organisation_id)
+        .where(Contractor.id == staff.contractor_id)
+        .with_for_update(read=True)
     )
     if not organisation_id:
         raise PhotoProofUnavailable()

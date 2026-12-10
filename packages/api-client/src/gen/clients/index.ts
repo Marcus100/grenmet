@@ -145,6 +145,7 @@ export { billingCreateOrgPortalSession } from "./billingCreateOrgPortalSession.j
 export { billingCreateSubscriptionCheckout } from "./billingCreateSubscriptionCheckout.js";
 export { billingDeleteInvoice } from "./billingDeleteInvoice.js";
 export { billingDownloadInvoicePdf } from "./billingDownloadInvoicePdf.js";
+export { billingGetBookingsPricing } from "./billingGetBookingsPricing.js";
 export { billingGetCustomer } from "./billingGetCustomer.js";
 export { billingGetInvoice } from "./billingGetInvoice.js";
 export { billingGetReceivables } from "./billingGetReceivables.js";
@@ -719,6 +720,7 @@ export { janitorialReportProblem } from "./janitorialReportProblem.js";
 export { janitorialReportPublicProblem } from "./janitorialReportPublicProblem.js";
 export { janitorialResolveProblem } from "./janitorialResolveProblem.js";
 export { janitorialRevokeGrant } from "./janitorialRevokeGrant.js";
+export { janitorialSetContractorOrganisation } from "./janitorialSetContractorOrganisation.js";
 export { janitorialSpec } from "./janitorialSpec.js";
 export { janitorialStartVisit } from "./janitorialStartVisit.js";
 export { janitorialUpdateArea } from "./janitorialUpdateArea.js";

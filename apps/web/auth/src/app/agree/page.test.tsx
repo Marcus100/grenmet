@@ -16,9 +16,8 @@ vi.mock("@/lib/terms-api", () => ({
   AGREE_PATH: "/agree",
   agreeDestinationForSession,
 }));
-vi.mock("@/lib/account-links", () => ({
-  accountPageHref: (path: string) => `https://account.barrels.gd${path}`,
-}));
+const accountPageUrl = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/account-links", () => ({ accountPageUrl }));
 vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("./actions", () => ({ agreeAction: vi.fn() }));
 vi.mock("@/components/auth-shell", () => ({
@@ -36,6 +35,9 @@ describe("/agree", () => {
   it("offers Agree, the two texts, deleting the account and signing out", async () => {
     readSessionCookie.mockResolvedValue("session");
     agreeDestinationForSession.mockResolvedValue("/agree");
+    accountPageUrl.mockImplementation(
+      (path: string) => `https://account.barrels.gd${path}`
+    );
     render(await AgreePage({ searchParams: Promise.resolve({}) }));
     expect(screen.getByRole("button", { name: "Agree" })).toBeInTheDocument();
     expect(
@@ -45,6 +47,20 @@ describe("/agree", () => {
       screen.getByRole("button", { name: "Sign out instead" })
     ).toBeInTheDocument();
     expect(screen.getAllByRole("link")).toHaveLength(3);
+  });
+
+  it("shows no delete link when the account host is unknown, so it cannot loop back here", async () => {
+    readSessionCookie.mockResolvedValue("session");
+    agreeDestinationForSession.mockResolvedValue("/agree");
+    accountPageUrl.mockReturnValue(null);
+    render(await AgreePage({ searchParams: Promise.resolve({}) }));
+    expect(
+      screen.queryByRole("link", { name: "delete your account" })
+    ).toBeNull();
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(
+      screen.getByRole("button", { name: "Sign out instead" })
+    ).toBeInTheDocument();
   });
 
   it("carries on at once when the account already agreed", async () => {

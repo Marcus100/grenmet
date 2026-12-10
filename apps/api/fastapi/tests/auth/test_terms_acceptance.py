@@ -59,16 +59,25 @@ async def test_email_sign_up_without_agreement_is_refused_and_creates_nothing(
 
 
 @pytest.mark.asyncio
-async def test_api_ahead_of_web_never_locks_a_new_person_out(async_client, db_async):
-    """A page one release behind sends the old version: the account is created, the
-    old version is recorded as sent, and the Agree screen follows at once."""
-    old = {"terms_version": "2020-01-01", "privacy_version": "2020-01-01"}
-    response = await _code_sign_in(async_client, NEW_EMAIL, old)
+async def test_a_past_published_version_never_locks_a_new_person_out(
+    async_client, db_async, monkeypatch
+):
+    """A page one release behind sends the previous published version: the account
+    is created, that version is recorded as sent, and the Agree screen follows."""
+    monkeypatch.setattr(terms, "CURRENT_TERMS_VERSION", "2027-01-15")
+    monkeypatch.setattr(terms, "CURRENT_PRIVACY_VERSION", "2027-01-15")
+    monkeypatch.setattr(
+        terms, "KNOWN_TERMS_VERSIONS", frozenset({AGREED["terms_version"]})
+    )
+    monkeypatch.setattr(
+        terms, "KNOWN_PRIVACY_VERSIONS", frozenset({AGREED["privacy_version"]})
+    )
+    response = await _code_sign_in(async_client, NEW_EMAIL, AGREED)
     assert response.status_code == 200, response.text
     user = await _user(db_async, NEW_EMAIL)
     assert user is not None
     rows = await _rows(db_async, user.id)
-    assert [row.terms_version for row in rows] == ["2020-01-01"]
+    assert [row.terms_version for row in rows] == [AGREED["terms_version"]]
     headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
     status = (await async_client.get(f"{BASE}/users/me/terms", headers=headers)).json()
     assert status["needs_acceptance"] is True
@@ -84,37 +93,67 @@ async def test_api_ahead_of_web_never_locks_a_new_person_out(async_client, db_as
 
 
 @pytest.mark.asyncio
-async def test_web_ahead_of_api_never_locks_a_new_person_out(async_client, db_async):
-    """A page one release ahead sends a newer version than this API knows: still
-    created, and the Agree screen posts back the versions the API returns."""
-    ahead = {"terms_version": "2099-01-01", "privacy_version": "2099-01-01"}
-    response = await _code_sign_in(async_client, NEW_EMAIL, ahead)
-    assert response.status_code == 200, response.text
-    headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
-    status = (await async_client.get(f"{BASE}/users/me/terms", headers=headers)).json()
-    assert status["terms_version"] == terms.CURRENT_TERMS_VERSION
-    assert status["needs_acceptance"] is True
-    agreed = await async_client.post(
-        f"{BASE}/users/me/terms",
-        json={
-            "terms_version": status["terms_version"],
-            "privacy_version": status["privacy_version"],
-        },
-        headers=headers,
-    )
-    assert agreed.status_code == 200
-    assert agreed.json()["needs_acceptance"] is False
-
-
-@pytest.mark.asyncio
-async def test_a_malformed_version_counts_as_no_agreement(async_client, db_async):
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "0000-00-00",
+        "2099-01-01",
+        "2020-01-01",
+        terms.CURRENT_TERMS_VERSION + "\n",
+        "yes",
+    ],
+)
+async def test_a_version_the_api_never_published_is_refused(
+    async_client, db_async, bad
+):
+    """The API is the version source: a caller-chosen string is never stored."""
     refused = await _code_sign_in(
-        async_client,
-        NEW_EMAIL,
-        {"terms_version": "yes", "privacy_version": "yes"},
+        async_client, NEW_EMAIL, {"terms_version": bad, "privacy_version": bad}
     )
     assert refused.status_code == 400
     assert await _user(db_async, NEW_EMAIL) is None
+    assert (await db_async.scalar(select(TermsAcceptance).limit(1))) is None
+
+
+@pytest.mark.asyncio
+async def test_a_returning_account_cannot_record_an_unpublished_version(
+    async_client, db_async
+):
+    first = await _code_sign_in(async_client, NEW_EMAIL, AGREED)
+    assert first.status_code == 200
+    second = await _code_sign_in(
+        async_client,
+        NEW_EMAIL,
+        {"terms_version": "0000-00-00", "privacy_version": "0000-00-00"},
+    )
+    assert second.status_code == 200  # sign-in itself is never blocked
+    user = await _user(db_async, NEW_EMAIL)
+    assert user is not None
+    assert {row.terms_version for row in await _rows(db_async, user.id)} == {
+        AGREED["terms_version"]
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_sign_in_without_versions_still_works_then_gate_asks(
+    async_client, db_async
+):
+    """The page could not fetch the versions: an existing account signs in with
+    nothing sent, records nothing, and the gate sends it to the Agree screen."""
+    first = await _code_sign_in(async_client, NEW_EMAIL, AGREED)
+    assert first.status_code == 200
+    user = await _user(db_async, NEW_EMAIL)
+    assert user is not None
+    user_id = user.id
+    for row in await _rows(db_async, user_id):
+        await db_async.delete(row)
+    await db_async.commit()
+    again = await _code_sign_in(async_client, NEW_EMAIL)
+    assert again.status_code == 200
+    assert await _rows(db_async, user_id) == []
+    headers = {"Authorization": f"Bearer {again.json()['access_token']}"}
+    status = await async_client.get(f"{BASE}/users/me/terms", headers=headers)
+    assert status.json()["needs_acceptance"] is True
 
 
 @pytest.mark.asyncio
@@ -218,6 +257,32 @@ async def test_google_sign_up_records_the_agreement(
     assert [row.source for row in await _rows(db_async, user_id)] == [
         terms.SOURCE_SIGN_UP
     ]
+
+
+@pytest.mark.asyncio
+async def test_failed_google_finish_leaves_no_row_and_the_gate_asks(
+    async_client, db_async, monkeypatch
+):
+    """`google_complete` commits the account, `google_finish` never runs: no sign-up
+    row is written, and the account's next sign-in lands on the Agree screen."""
+    from tests.auth.test_modern_auth import _google_complete
+
+    email = "google-unfinished@example.org"
+    response = await _google_complete(
+        async_client, db_async, monkeypatch, {"sub": "unfinished-sub", "email": email}
+    )
+    assert response.status_code == 200
+    user = await _user(db_async, email)
+    assert user is not None
+    user_id = user.id
+    assert await _rows(db_async, user_id) == []
+    # The account is later signed in by email code, sending no versions.
+    again = await _code_sign_in(async_client, email)
+    assert again.status_code == 200, again.text
+    assert await _rows(db_async, user_id) == []
+    headers = {"Authorization": f"Bearer {again.json()['access_token']}"}
+    status = await async_client.get(f"{BASE}/users/me/terms", headers=headers)
+    assert status.json()["needs_acceptance"] is True
 
 
 @pytest.mark.asyncio
