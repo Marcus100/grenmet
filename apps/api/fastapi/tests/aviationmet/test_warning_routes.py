@@ -137,7 +137,9 @@ async def test_full_lifecycle_writes_log_and_event_once_each(
     assert draft["sequence"] is None
     url = f"{API}/warnings/{draft['id']}"
 
-    checked = await async_client.post(f"{url}/check", headers=world.h(world.checker))
+    checked = await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
     assert checked.status_code == 200, checked.text
     assert checked.json()["status"] == "checked"
     assert await _counts(db_async, str(draft["id"])) == (0, 0)
@@ -183,7 +185,9 @@ async def test_drafter_cannot_check_own_warning(
     )
     assert own.status_code == 201
     refused = await async_client.post(
-        f"{API}/warnings/{own.json()['id']}/check", headers=world.h(world.owner)
+        f"{API}/warnings/{own.json()['id']}/check",
+        headers=world.h(world.owner),
+        json={"revision": 1},
     )
     assert refused.status_code == 403, refused.text
     stored = await db_async.get(AviationWarning, own.json()["id"])
@@ -202,7 +206,9 @@ async def test_checker_cannot_issue_and_unchecked_cannot_issue(
     unchecked = await async_client.post(f"{url}/issue", headers=world.h(world.owner))
     assert unchecked.status_code == 409, unchecked.text
 
-    checked = await async_client.post(f"{url}/check", headers=world.h(world.owner))
+    checked = await async_client.post(
+        f"{url}/check", headers=world.h(world.owner), json={"revision": 1}
+    )
     assert checked.status_code == 200, checked.text
     same = await async_client.post(f"{url}/issue", headers=world.h(world.owner))
     assert same.status_code == 403, same.text
@@ -222,8 +228,12 @@ async def test_illegal_moves_are_conflicts(
         f"{url}/cancel", headers=world.h(world.forecaster)
     )
     assert cancel_draft.status_code == 409
-    await async_client.post(f"{url}/check", headers=world.h(world.checker))
-    again = await async_client.post(f"{url}/check", headers=world.h(world.owner))
+    await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
+    again = await async_client.post(
+        f"{url}/check", headers=world.h(world.owner), json={"revision": 1}
+    )
     assert again.status_code == 409
     edit = await async_client.put(url, headers=world.h(world.forecaster), json=_body())
     assert edit.status_code == 409
@@ -285,7 +295,9 @@ async def test_wind_shear_warning_uses_its_own_topic_and_numbering(
     ad = await _draft(async_client, world)
     for found in (shear, ad):
         url = f"{API}/warnings/{found['id']}"
-        await async_client.post(f"{url}/check", headers=world.h(world.checker))
+        await async_client.post(
+            f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+        )
         issued = await async_client.post(
             f"{url}/issue", headers=world.h(world.forecaster)
         )
@@ -307,7 +319,9 @@ async def test_list_active_and_expiry(
     other = await _draft(async_client, world)
     for found in (live,):
         url = f"{API}/warnings/{found['id']}"
-        await async_client.post(f"{url}/check", headers=world.h(world.checker))
+        await async_client.post(
+            f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+        )
         await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
     active = await async_client.get(
         f"{API}/warnings", headers=world.h(world.owner), params={"active": True}
@@ -349,7 +363,9 @@ async def test_permissions_and_organisation_isolation(
         )
     ).status_code == 403
     assert (
-        await async_client.post(f"{url}/check", headers=world.h(world.forecaster))
+        await async_client.post(
+            f"{url}/check", headers=world.h(world.forecaster), json={"revision": 1}
+        )
     ).status_code == 403
     assert (
         await async_client.post(f"{url}/issue", headers=world.h(world.checker))
@@ -364,7 +380,9 @@ async def test_permissions_and_organisation_isolation(
     )
     foreign = headers_for(stranger, other_org.id)
     assert (await async_client.get(url, headers=foreign)).status_code == 404
-    assert (await async_client.post(f"{url}/check", headers=foreign)).status_code == 404
+    assert (
+        await async_client.post(f"{url}/check", headers=foreign, json={"revision": 1})
+    ).status_code == 404
     assert (await async_client.get(f"{API}/warnings", headers=foreign)).json()[
         "data"
     ] == []
@@ -429,7 +447,9 @@ async def test_transmission_log_is_append_only_in_the_database(
     world = await _world(db_async)
     draft = await _draft(async_client, world)
     url = f"{API}/warnings/{draft['id']}"
-    await async_client.post(f"{url}/check", headers=world.h(world.checker))
+    await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
     await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
     for statement in (
         "UPDATE aviationmet.transmission SET result = 'failed' WHERE warning_id = :id",

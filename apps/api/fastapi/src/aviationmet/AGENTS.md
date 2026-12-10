@@ -20,6 +20,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   `issued_by = checked_by`). No issue without a check.
 - **Independent check:** only the drafter edits a draft (403 otherwise), so the
   content a checker reads was written by the drafter alone.
+- **A check names the revision it read** (`revision`, bumped by each edit); an edit since is a 409, so the checker approves exactly what they saw.
 - **One transition table:** every status write is in `transitions.py`; the row
   lock in `service.py` settles concurrent moves.
 - **Validity:** a draft or edit must not have ended and may start at most 24 hours

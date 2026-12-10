@@ -3902,4 +3902,4 @@ Code: `apps/api/fastapi/src/auth/passkeys/` (model, service, router; library `we
 
 ## Aviation met warnings (`/aviationmet/org/warnings`, ADR-0079, #2884)
 
-New in this branch, not yet on dev, so no client depends on it. The cancel route's body is a named `WarningCancel` object with an optional `reason` (an empty object cancels with no reason); it was briefly typed as nullable while the first slice was in review. Free text (`remarks`, `runway`) is limited to the AFTN character set and answers 422 otherwise.
+New in this branch, not yet on dev, so no client depends on it. The cancel route's body is a named `WarningCancel` object with an optional `reason` (an empty object cancels with no reason); it was briefly typed as nullable while the first slice was in review. A check posts `{"revision": n}` (the revision it read); an edit since answers 409. Free text (`remarks`, `runway`) is limited to the AFTN character set and answers 422 otherwise.

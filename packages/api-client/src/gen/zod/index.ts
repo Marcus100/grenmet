@@ -1434,6 +1434,7 @@ export {
   aviationmetCancelWarningStatus422Schema,
 } from "./aviationmetCancelWarningSchema.js";
 export {
+  aviationmetCheckWarningBodySchema,
   aviationmetCheckWarningErrorSchema,
   aviationmetCheckWarningHeadersSchema,
   aviationmetCheckWarningHeaderXBarrelsOrganisationSchema,
@@ -13323,6 +13324,7 @@ export { verificationStatusSchema } from "./verificationStatusSchema.js";
 export { visitOutcomeSchema } from "./visitOutcomeSchema.js";
 export { visitStartSchema } from "./visitStartSchema.js";
 export { warningCancelSchema } from "./warningCancelSchema.js";
+export { warningCheckSchema } from "./warningCheckSchema.js";
 export { warningCreateSchema } from "./warningCreateSchema.js";
 export { warningDetailSchema } from "./warningDetailSchema.js";
 export { warningKindSchema } from "./warningKindSchema.js";

@@ -81,14 +81,18 @@ async def test_a_draft_that_ended_cannot_be_checked_or_issued(
     stored.valid_from = utc_now() - timedelta(hours=5)
     stored.valid_to = utc_now() - timedelta(hours=1)
     await db_async.commit()
-    checked = await async_client.post(f"{url}/check", headers=world.h(world.checker))
+    checked = await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
     assert checked.status_code == 409, checked.text
     assert (await _stored(db_async, draft["id"])).status == "draft"
 
     stored = await _stored(db_async, draft["id"])
     stored.valid_to = utc_now() + timedelta(hours=1)
     await db_async.commit()
-    ok = await async_client.post(f"{url}/check", headers=world.h(world.checker))
+    ok = await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
     assert ok.status_code == 200, ok.text
     stored = await _stored(db_async, draft["id"])
     stored.valid_to = utc_now() - timedelta(minutes=1)
@@ -104,7 +108,9 @@ async def test_an_ended_issued_warning_is_not_cancelled_but_expires(
     world = await _world(db_async)
     draft = await _draft(async_client, world)
     url = f"{API}/warnings/{draft['id']}"
-    await async_client.post(f"{url}/check", headers=world.h(world.checker))
+    await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
     issued = await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
     assert issued.status_code == 200, issued.text
     stored = await _stored(db_async, draft["id"])
@@ -126,7 +132,9 @@ async def test_the_expiry_job_expires_overdue_warnings(
     world = await _world(db_async)
     draft = await _draft(async_client, world)
     url = f"{API}/warnings/{draft['id']}"
-    await async_client.post(f"{url}/check", headers=world.h(world.checker))
+    await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
     await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
     stored = await _stored(db_async, draft["id"])
     stored.valid_from = utc_now() - timedelta(hours=5)

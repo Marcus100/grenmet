@@ -26,6 +26,7 @@ from .models import AviationWarning, Transmission, WarningKind, WarningStatus
 from .schemas import (
     TransmissionPublic,
     WarningCancel,
+    WarningCheck,
     WarningCreate,
     WarningDetail,
     WarningPage,
@@ -189,16 +190,22 @@ async def update_warning(
     "/org/warnings/{warning_id}/check",
     response_model=WarningDetail,
     summary="Check a draft (second person)",
-    description="The drafter cannot check their own warning (403).",
+    description=(
+        "Send the `revision` you read; an edit since answers 409. The drafter "
+        "cannot check their own warning (403)."
+    ),
     operation_id="aviationmetCheckWarning",
     responses=WRITE_ERRORS,
 )
-async def check_warning(*, session: SessionDep, org: Checker, warning_id: str) -> Any:
+async def check_warning(
+    *, session: SessionDep, org: Checker, warning_id: str, payload: WarningCheck
+) -> Any:
     warning = await service.check_warning(
         session,
         organisation_id=org.organisation_id,
         warning_id=warning_id,
         actor=org.user,
+        revision=payload.revision,
     )
     await session.commit()
     return await _detailed(session, warning)

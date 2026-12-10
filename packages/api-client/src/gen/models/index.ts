@@ -1484,6 +1484,7 @@ export type {
   AviationmetCancelWarningStatus422,
 } from "./AviationmetCancelWarning.js";
 export type {
+  AviationmetCheckWarningBody,
   AviationmetCheckWarningHeaders,
   AviationmetCheckWarningOptions,
   AviationmetCheckWarningPath,
@@ -13293,6 +13294,7 @@ export type { VisitOutcome } from "./VisitOutcome.js";
 export { visitOutcome } from "./VisitOutcome.js";
 export type { VisitStart } from "./VisitStart.js";
 export type { WarningCancel } from "./WarningCancel.js";
+export type { WarningCheck } from "./WarningCheck.js";
 export type { WarningCreate } from "./WarningCreate.js";
 export type { WarningDetail } from "./WarningDetail.js";
 export type { WarningKind } from "./WarningKind.js";

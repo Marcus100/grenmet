@@ -38,6 +38,7 @@ export type WarningPublic = {
    */
   valid_to: string;
   status: WarningStatus;
+  revision: number;
   sequence: number | null;
   text: string;
   cancel_text: string | null;

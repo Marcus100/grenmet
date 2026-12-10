@@ -1013,7 +1013,7 @@ async def aviationmet_issued(w: World) -> Params:
     params = await aviationmet_draft(w)
     checker = await _member_with(w, w.a, "aviationmet-checker")
     base = f"/aviationmet/org/warnings/{params['warning_id']}"
-    await _made(w, f"{base}/check", by=checker)
+    await _made(w, f"{base}/check", {"revision": 1}, by=checker)
     await _made(w, f"{base}/issue")
     return params
 
@@ -1022,7 +1022,10 @@ async def aviationmet_checked(w: World) -> Params:
     params = await aviationmet_draft(w)
     checker = await _member_with(w, w.a, "aviationmet-checker")
     await _made(
-        w, f"/aviationmet/org/warnings/{params['warning_id']}/check", by=checker
+        w,
+        f"/aviationmet/org/warnings/{params['warning_id']}/check",
+        {"revision": 1},
+        by=checker,
     )
     return params
 
@@ -1491,7 +1494,7 @@ CASES: list[Case] = [
     # aviationmet
     Case("GET", AW, aviationmet_draft),
     Case("PUT", AW, aviationmet_owned_draft, _warning_body()),
-    Case("POST", f"{AW}/check", aviationmet_draft),
+    Case("POST", f"{AW}/check", aviationmet_draft, {"revision": 1}),
     Case("POST", f"{AW}/issue", aviationmet_checked),
     Case("POST", f"{AW}/cancel", aviationmet_issued),
     # incidents

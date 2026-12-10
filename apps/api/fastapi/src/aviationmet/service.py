@@ -192,18 +192,28 @@ async def update_warning(
         raise SecondPersonError("Only the person who drafted a warning can edit it")
     _apply(warning, payload)
     _require_window(warning)
+    warning.revision += 1
     await session.flush()
     return warning
 
 
 async def check_warning(
-    session: AsyncSession, *, organisation_id: str, warning_id: str, actor: User
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    warning_id: str,
+    actor: User,
+    revision: int,
 ) -> AviationWarning:
     warning = await get_warning(
         session, organisation_id=organisation_id, warning_id=warning_id, lock=True
     )
     if warning.status == WarningStatus.DRAFT.value:
         _require_not_ended(warning)
+        if revision != warning.revision:
+            # The drafter edited after the checker read it: the check would
+            # approve content nobody else reviewed.
+            raise WarningConflictError("The draft changed since you read it")
     transitions.check_warning(warning, actor_id=actor.id)
     await session.flush()
     return warning

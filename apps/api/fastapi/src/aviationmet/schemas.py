@@ -113,6 +113,12 @@ class WarningUpdate(WarningFields):
     """A draft is edited by sending it whole again."""
 
 
+class WarningCheck(BaseModel):
+    """The check names the revision the checker read; an edit since is a 409."""
+
+    revision: int = Field(ge=1)
+
+
 class WarningCancel(BaseModel):
     reason: str | None = Field(default=None, max_length=300)
 
@@ -141,6 +147,7 @@ class WarningPublic(BaseModel):
     valid_from: UtcDateTime
     valid_to: UtcDateTime
     status: WarningStatus
+    revision: int
     sequence: int | None
     #: The text form: as issued once issued, otherwise how it would read now.
     text: str

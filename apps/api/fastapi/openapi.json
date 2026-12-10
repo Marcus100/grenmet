@@ -97129,7 +97129,7 @@
           "aviationmet"
         ],
         "summary": "Check a draft (second person)",
-        "description": "The drafter cannot check their own warning (403).",
+        "description": "Send the `revision` you read; an edit since answers 409. The drafter cannot check their own warning (403).",
         "operationId": "aviationmetCheckWarning",
         "security": [
           {
@@ -97165,6 +97165,16 @@
             "description": "Id of the organisation the request acts for. The caller must be an active member."
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarningCheck"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -163773,6 +163783,21 @@
         "type": "object",
         "title": "WarningCancel"
       },
+      "WarningCheck": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "WarningCheck",
+        "description": "The check names the revision the checker read; an edit since is a 409."
+      },
       "WarningCreate": {
         "properties": {
           "kind": {
@@ -163973,6 +163998,10 @@
           "status": {
             "$ref": "#/components/schemas/WarningStatus"
           },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
           "sequence": {
             "anyOf": [
               {
@@ -164116,6 +164145,7 @@
           "valid_from",
           "valid_to",
           "status",
+          "revision",
           "sequence",
           "text",
           "cancel_text",
@@ -164267,6 +164297,10 @@
           "status": {
             "$ref": "#/components/schemas/WarningStatus"
           },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
           "sequence": {
             "anyOf": [
               {
@@ -164403,6 +164437,7 @@
           "valid_from",
           "valid_to",
           "status",
+          "revision",
           "sequence",
           "text",
           "cancel_text",

@@ -5,6 +5,7 @@
 
 import type { ApiError } from "./ApiError.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
+import type { WarningCheck } from "./WarningCheck.js";
 import type { WarningDetail } from "./WarningDetail.js";
 
 export type AviationmetCheckWarningPath = {
@@ -56,8 +57,14 @@ export type AviationmetCheckWarningStatus409 = ApiError;
  */
 export type AviationmetCheckWarningStatus422 = ValidationErrorResponse;
 
+/**
+ * @description The check names the revision the checker read; an edit since is a 409.
+ * @type object
+ */
+export type AviationmetCheckWarningBody = WarningCheck;
+
 export type AviationmetCheckWarningOptions = {
-  body?: never;
+  body: AviationmetCheckWarningBody;
   path: AviationmetCheckWarningPath;
   query?: never;
   headers?: AviationmetCheckWarningHeaders;

@@ -50,6 +50,7 @@ def upgrade() -> None:
         sa.Column("valid_from", sa.DateTime(), nullable=False),
         sa.Column("valid_to", sa.DateTime(), nullable=False),
         sa.Column("status", sa.String(20), nullable=False),
+        sa.Column("revision", sa.Integer(), nullable=False),
         sa.Column("drafted_by", sa.Uuid(), nullable=False),
         sa.Column("checked_by", sa.Uuid(), nullable=True),
         sa.Column("checked_at", sa.DateTime(), nullable=True),

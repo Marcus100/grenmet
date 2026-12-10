@@ -45,10 +45,11 @@ export function aviationmetCheckWarningMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, headers }) => {
+    mutationFn: async ({ path, body, headers }) => {
       return aviationmetCheckWarning({
         ...config,
         path,
+        body,
         headers,
         throwOnError: true,
       }).unwrap();
@@ -57,7 +58,7 @@ export function aviationmetCheckWarningMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description The drafter cannot check their own warning (403).
+ * @description Send the `revision` you read; an edit since answers 409. The drafter cannot check their own warning (403).
  * @summary Check a draft (second person)
  * {@link /api/v1/aviationmet/org/warnings/:warning_id/check}
  */

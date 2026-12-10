@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
+import { warningCheckSchema } from "./warningCheckSchema.js";
 import { warningDetailSchema } from "./warningDetailSchema.js";
 
 export const aviationmetCheckWarningPathWarningIdSchema = z.string();
@@ -55,6 +56,10 @@ export const aviationmetCheckWarningErrorSchema = z.union([
   aviationmetCheckWarningStatus409Schema,
   aviationmetCheckWarningStatus422Schema,
 ]);
+
+export const aviationmetCheckWarningBodySchema = warningCheckSchema.describe(
+  "The check names the revision the checker read; an edit since is a 409."
+);
 
 export const aviationmetCheckWarningPathSchema = z.object({
   warning_id: z.string(),

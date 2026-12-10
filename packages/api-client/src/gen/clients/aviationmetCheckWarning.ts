@@ -11,7 +11,7 @@ import type {
 } from "../models/AviationmetCheckWarning.js";
 
 /**
- * @description The drafter cannot check their own warning (403).
+ * @description Send the `revision` you read; an edit since answers 409. The drafter cannot check their own warning (403).
  * @summary Check a draft (second person)
  * {@link /api/v1/aviationmet/org/warnings/:warning_id/check}
  */
@@ -25,6 +25,7 @@ export function aviationmetCheckWarning<ThrowOnError extends boolean = true>(
       method: "POST",
       url: "/api/v1/aviationmet/org/warnings/{warning_id}/check",
       security: [{ type: "oauth2" }],
+      contentType: { request: "application/json" },
       ...config,
       throwOnError: config.throwOnError ?? true,
     }) as Promise<RequestResult<AviationmetCheckWarningResponses, ThrowOnError>>

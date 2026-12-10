@@ -35,7 +35,9 @@ async def test_someone_else_cannot_rewrite_a_draft_and_check_it(
         url, headers=world.h(world.forecaster), json=_body(wind_speed_kt=30)
     )
     assert own.status_code == 200, own.text
-    checked = await async_client.post(f"{url}/check", headers=world.h(world.checker))
+    checked = await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 2}
+    )
     assert checked.status_code == 200, checked.text
 
 
@@ -57,3 +59,34 @@ async def test_an_owner_can_grant_the_aviation_met_bundles(
             headers=headers_for(world.owner, world.org_id),
         )
         assert granted.status_code in {200, 201}, granted.text
+
+
+async def test_a_check_is_bound_to_the_revision_the_checker_read(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    draft = await _draft(async_client, world)
+    assert draft["revision"] == 1
+    url = f"{API}/warnings/{draft['id']}"
+    # The drafter edits after the checker read revision 1.
+    edited = await async_client.put(
+        url, headers=world.h(world.forecaster), json=_body(wind_speed_kt=30)
+    )
+    assert edited.json()["revision"] == 2
+    stale = await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 1}
+    )
+    assert stale.status_code == 409, stale.text
+    stored = await db_async.scalar(
+        select(AviationWarning).where(AviationWarning.id == draft["id"])
+    )
+    assert stored is not None
+    await db_async.refresh(stored)
+    assert stored.status == "draft"
+    assert stored.checked_by is None
+    fresh = await async_client.post(
+        f"{url}/check", headers=world.h(world.checker), json={"revision": 2}
+    )
+    assert fresh.status_code == 200, fresh.text
+    missing = await async_client.post(f"{url}/check", headers=world.h(world.owner))
+    assert missing.status_code == 422

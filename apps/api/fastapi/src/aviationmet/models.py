@@ -140,6 +140,8 @@ class AviationWarning(Base):
     valid_from: Mapped[datetime]
     valid_to: Mapped[datetime]
     status: Mapped[str] = mapped_column(String(20), default=WarningStatus.DRAFT.value)
+    #: Counts the drafter's edits; a check names the revision it reviewed.
+    revision: Mapped[int] = mapped_column(default=1)
     drafted_by: Mapped[uuid.UUID]
     checked_by: Mapped[uuid.UUID | None]
     checked_at: Mapped[datetime | None]
