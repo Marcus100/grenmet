@@ -99,7 +99,7 @@ is reached on its public host (Payload stays on Docker); image optimisation is
 off in the Workers build. Additive and off until the owner deploys it.
 Runbook: `docs/operations/gms-on-workers.md`.
 
-### Phase 4, bookings (9 December 2026, #2654)
+### Phase 5, bookings (9 December 2026, #2654)
 
 bookings builds for Workers like Events. Differences: Workers observability is
 off (private booking links carry a token in the path, and Traefik turns access
