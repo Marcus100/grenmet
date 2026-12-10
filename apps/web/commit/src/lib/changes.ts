@@ -48,8 +48,22 @@ const SECTION = /<(New|Improved|Fixed|Breaking)>([\s\S]*?)<\/\1>/gu;
 const ENTRY = /<(Entry|Notice)((?:"[^"]*"|[^>"])*)>([\s\S]*?)<\/\1>/gu;
 const ATTRIBUTE = /([a-zA-Z]+)="([^"]*)"/gu;
 const LINK = /\[([^\]]*)\]\([^)]*\)/gu;
-const MARKUP = /[*_`]/gu;
+/** Inline code spans: their text is kept exactly as written. */
+const CODE_SPAN = /(`+)([\s\S]*?)\1/u;
+const STRONG = /(\*\*|__)(\S(?:[\s\S]*?\S)?)\1/gu;
+const EMPHASIS_STAR = /\*(\S(?:[\s\S]*?\S)?)\*/gu;
+const EMPHASIS_UNDERSCORE =
+  /(?<![\p{L}\p{N}_])_(\S(?:[\s\S]*?\S)?)_(?![\p{L}\p{N}_])/gu;
 const SPACES = /\s+/gu;
+/**
+ * Source the release page never shows: MDX and HTML comments and fenced code.
+ * Removed before entries are read so the archive and feeds show no more than the page.
+ */
+const HIDDEN = [
+  /\{\s*\/\*[\s\S]*?\*\/\s*\}/gu,
+  /<!--[\s\S]*?-->/gu,
+  /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$/gmu,
+];
 
 function attributes(source: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -59,13 +73,29 @@ function attributes(source: string): Record<string, string> {
   return out;
 }
 
-/** Plain text of an entry line: Markdown links and emphasis removed. */
-function plain(source: string): string {
+function withoutEmphasis(source: string): string {
   return source
-    .replace(LINK, "$1")
-    .replace(MARKUP, "")
-    .replace(SPACES, " ")
-    .trim();
+    .replace(STRONG, "$2")
+    .replace(EMPHASIS_STAR, "$1")
+    .replace(EMPHASIS_UNDERSCORE, "$1");
+}
+
+/**
+ * Plain text of an entry line: Markdown links, emphasis and code ticks removed,
+ * while literal characters (such as `user_name`) are kept.
+ */
+function plain(source: string): string {
+  let rest = source.replace(LINK, "$1");
+  let out = "";
+  for (let code = CODE_SPAN.exec(rest); code; code = CODE_SPAN.exec(rest)) {
+    out += withoutEmphasis(rest.slice(0, code.index)) + (code[2] as string);
+    rest = rest.slice(code.index + code[0].length);
+  }
+  return (out + withoutEmphasis(rest)).replace(SPACES, " ").trim();
+}
+
+function withoutHidden(content: string): string {
+  return HIDDEN.reduce((text, pattern) => text.replace(pattern, ""), content);
 }
 
 function isApp(value: string | undefined): value is AppSlug {
@@ -79,7 +109,7 @@ function isStatus(value: string | undefined): value is Availability {
 /** Entries of one post, in the order they are written. */
 export function extractEntries(post: ChangePost): ChangeEntry[] {
   const entries: ChangeEntry[] = [];
-  for (const section of post.content.matchAll(SECTION)) {
+  for (const section of withoutHidden(post.content).matchAll(SECTION)) {
     const type = SECTION_TYPES[section[1] as string] as ChangeType;
     for (const entry of (section[2] as string).matchAll(ENTRY)) {
       const attrs = attributes(entry[2] as string);

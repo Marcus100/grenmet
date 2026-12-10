@@ -66,6 +66,34 @@ describe("extractEntries", () => {
     );
   });
 
+  it("keeps literal characters and the text of code spans", () => {
+    const [entry] = extractEntries({
+      ...post,
+      content:
+        "<Fixed><Entry>Fixed `user_name` and snake_case keys, *really* __now__ (#1234).</Entry></Fixed>",
+    });
+    expect(entry?.text).toBe(
+      "Fixed user_name and snake_case keys, really now (#1234)."
+    );
+  });
+
+  it("leaves out comments and fenced code the release page hides", () => {
+    const entries = extractEntries({
+      ...post,
+      content: [
+        "<New>",
+        "<Entry>Shown (#1111).{/* follow up privately */}</Entry>",
+        "<!-- <Entry>Hidden HTML comment (#2222).</Entry> -->",
+        "{/* <Entry>Hidden MDX comment (#3333).</Entry> */}",
+        "```mdx",
+        "<Entry>An example in a code block (#4444).</Entry>",
+        "```",
+        "</New>",
+      ].join("\n"),
+    });
+    expect(entries.map((entry) => entry.text)).toEqual(["Shown (#1111)."]);
+  });
+
   it("ignores unknown apps and posts with no entries", () => {
     const [entry] = extractEntries({
       ...post,

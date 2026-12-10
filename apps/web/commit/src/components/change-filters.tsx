@@ -58,6 +58,12 @@ export function ChangeFilterList({
 
   const shown = filterEntries(entries, filters);
   const active = hasFilters(filters);
+  // A link can name a known app with no entries yet: keep it selectable so the
+  // menu, the address and the (empty) list agree.
+  const menuApps: readonly AppSlug[] =
+    filters.app in APP_LABELS && !apps.includes(filters.app as AppSlug)
+      ? [...apps, filters.app as AppSlug]
+      : apps;
 
   return (
     <div>
@@ -90,7 +96,7 @@ export function ChangeFilterList({
                 value={filters.app}
               >
                 <option value="">All apps</option>
-                {apps.map((app) => (
+                {menuApps.map((app) => (
                   <option key={app} value={app}>
                     {APP_LABELS[app]}
                   </option>
