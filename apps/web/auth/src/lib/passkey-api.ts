@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   authListPasskeysResponseSchema,
+  authPasskeyEligibilityResponseSchema,
   authRegisterOptionsResponseSchema,
   authRegisterVerifyResponseSchema,
   authSignInOptionsResponseSchema,
@@ -83,6 +84,16 @@ export function listPasskeys(accessToken: string) {
     getAuthConfig(),
     "/auth/passkeys",
     authListPasskeysResponseSchema,
+    { accessToken, method: "GET" }
+  );
+}
+
+/** Whether this account may add a passkey now (the API's pilot check). */
+export function passkeyEligibility(accessToken: string) {
+  return authApiFetch(
+    getAuthConfig(),
+    "/auth/passkeys/eligibility",
+    authPasskeyEligibilityResponseSchema,
     { accessToken, method: "GET" }
   );
 }

@@ -19,20 +19,29 @@ vi.mock("./passkey-cookies", () => ({
 }));
 
 const listPasskeys = vi.hoisted(() => vi.fn());
-vi.mock("./passkey-api", () => ({ listPasskeys }));
+const passkeyEligibility = vi.hoisted(() => vi.fn());
+vi.mock("./passkey-api", () => ({ listPasskeys, passkeyEligibility }));
 
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError }));
 
+const exchangeSessionForAccessToken = vi.hoisted(() => vi.fn());
 vi.mock("./session", () => ({
+  exchangeSessionForAccessToken,
   isAuthApiError: (error: unknown) => error instanceof AuthApiError,
 }));
 
-import { passkeyUpgradeDestination } from "./passkey-offer";
+import {
+  passkeyAvailableForSession,
+  passkeyUpgradeDestination,
+} from "./passkey-offer";
 
 beforeEach(() => {
   offered.value = false;
   listPasskeys.mockReset();
+  passkeyEligibility.mockReset();
+  passkeyEligibility.mockResolvedValue({ can_register: true });
+  exchangeSessionForAccessToken.mockReset();
   reportError.mockReset();
 });
 
@@ -55,6 +64,13 @@ describe("passkeyUpgradeDestination", () => {
     expect(await passkeyUpgradeDestination("access", null)).toBe(
       "/passkeys/new"
     );
+  });
+
+  it("does not offer to an account outside the pilot, and leaves the marker unset", async () => {
+    listPasskeys.mockResolvedValue([]);
+    passkeyEligibility.mockResolvedValue({ can_register: false });
+    expect(await passkeyUpgradeDestination("access", null)).toBeNull();
+    expect(rememberPasskeyOffer).not.toHaveBeenCalled();
   });
 
   it("does not offer to an account that already has a passkey", async () => {
@@ -89,5 +105,33 @@ describe("passkeyUpgradeDestination", () => {
     ).toBeNull();
     expect(listPasskeys).not.toHaveBeenCalled();
     expect(rememberPasskeyOffer).not.toHaveBeenCalled();
+  });
+});
+
+describe("passkeyAvailableForSession", () => {
+  beforeEach(() => {
+    exchangeSessionForAccessToken.mockResolvedValue({ access_token: "access" });
+  });
+
+  it("is true when the API says the account may register", async () => {
+    expect(await passkeyAvailableForSession("session")).toBe(true);
+    expect(passkeyEligibility).toHaveBeenCalledWith("access");
+  });
+
+  it("is false outside the pilot", async () => {
+    passkeyEligibility.mockResolvedValue({ can_register: false });
+    expect(await passkeyAvailableForSession("session")).toBe(false);
+  });
+
+  it("is false, quietly, when the flag is off (404)", async () => {
+    passkeyEligibility.mockRejectedValue(new AuthApiError(404, "Not found"));
+    expect(await passkeyAvailableForSession("session")).toBe(false);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("is false and reported on a server fault", async () => {
+    passkeyEligibility.mockRejectedValue(new AuthApiError(500, "Boom"));
+    expect(await passkeyAvailableForSession("session")).toBe(false);
+    expect(reportError).toHaveBeenCalledTimes(1);
   });
 });

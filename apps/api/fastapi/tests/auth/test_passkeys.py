@@ -206,6 +206,7 @@ async def test_every_route_is_404_while_the_flag_is_off(
         ("post", "/register/options"),
         ("post", "/register/verify"),
         ("get", ""),
+        ("get", "/eligibility"),
         ("delete", f"/{uuid.uuid4()}"),
         ("patch", f"/{uuid.uuid4()}"),
     ):
@@ -213,6 +214,24 @@ async def test_every_route_is_404_while_the_flag_is_off(
             method.upper(), f"{BASE}{path}", headers=person.headers, json={}
         )
         assert response.status_code == 404, path
+
+
+async def test_eligibility_is_true_for_a_pilot_member(
+    async_client, db_async: AsyncSession
+) -> None:
+    person = await pilot_person(db_async)
+    response = await async_client.get(f"{BASE}/eligibility", headers=person.headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"can_register": True}
+
+
+async def test_eligibility_is_false_outside_the_pilot(
+    async_client, db_async: AsyncSession
+) -> None:
+    person = await sign_in(db_async, await make_user(db_async))
+    response = await async_client.get(f"{BASE}/eligibility", headers=person.headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"can_register": False}
 
 
 async def test_the_flag_needs_everyone_restricted_by_environment(

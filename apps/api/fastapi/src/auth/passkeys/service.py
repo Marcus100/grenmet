@@ -58,6 +58,7 @@ from src.auth.passkeys import names
 from src.auth.passkeys.models import PasskeyCredential
 from src.auth.passkeys.schemas import (
     NICKNAME_MAX_LENGTH,
+    PasskeyEligibility,
     PasskeyOptionsPublic,
     PasskeyPublic,
     PasskeyRegistered,
@@ -190,6 +191,14 @@ async def _owned(
 
 async def list_passkeys(session: AsyncSession, user: User) -> list[PasskeyPublic]:
     return [_public(row) for row in await _credentials(session, user)]
+
+
+async def registration_eligibility(
+    session: AsyncSession, user: User
+) -> PasskeyEligibility:
+    """Whether registration would be allowed for this account: the pilot check that
+    ``registration_options`` and ``register_verify`` make."""
+    return PasskeyEligibility(can_register=await in_pilot(session, user))
 
 
 async def _audit(
