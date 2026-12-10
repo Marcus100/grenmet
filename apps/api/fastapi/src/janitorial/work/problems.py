@@ -8,8 +8,6 @@ supervisor sees the problems of the buildings they hold grants for and resolves
 them. Times are written by the database clock.
 """
 
-import hashlib
-import hmac
 import logging
 from typing import Literal
 from uuid import UUID
@@ -25,10 +23,10 @@ from src.janitorial import access, history
 from src.janitorial.exceptions import JanitorialConflict, TooManyReports
 from src.janitorial.models import Area, Building, Problem, ProofPhoto
 from src.storage import uploads
+from src.utils import signed_token
 
 from . import photos as photos_module
 from . import qr, schemas, service
-from .qr import hkdf
 
 logger = logging.getLogger(__name__)
 
@@ -145,11 +143,11 @@ async def report_as_cleaner(
 def address_key(address: str) -> str:
     """A keyed hash of the sender's address (the rate limiter's grouping: IPv6 per
     /64): enough to count per address, and not the address itself."""
-    key = hkdf(
-        auth_settings.SECRET_KEY.get_secret_value().encode(),
+    key = signed_token.derive_key(
+        auth_settings.SECRET_KEY.get_secret_value(),
         info=b"janitorial-public-report-address-v1",
     )
-    return hmac.new(key, address.encode(), hashlib.sha256).hexdigest()[:32]
+    return signed_token.tag(key, address.encode(), length=32, encoding="hex")
 
 
 async def report_public(
