@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import uuid
 from datetime import datetime, timedelta
+from typing import Any
 
 import pytest
 from pydantic import SecretStr
@@ -59,10 +60,29 @@ def test_hkdf_matches_rfc_5869_test_case_1() -> None:
 
 def test_tag_encodings_truncate_the_same_digest() -> None:
     digest = hmac.new(b"k", b"m", hashlib.sha256).digest()
-    assert signed_token.tag(b"k", b"m", length=12, encoding="hex") == digest.hex()[:12]
+    assert signed_token.tag(b"k", b"m", length=16, encoding="hex") == digest.hex()[:16]
     b64 = signed_token.tag(b"k", b"m", length=16, encoding="b64url")
     assert len(b64) == 22
     assert "=" not in b64
+
+
+@pytest.mark.parametrize("length", [0, 1, 7, 33, 64])
+def test_b64url_tag_refuses_empty_short_or_past_the_digest(length: int) -> None:
+    with pytest.raises(ValueError, match="tag length"):
+        signed_token.tag(b"k", b"m", length=length, encoding="b64url")
+
+
+@pytest.mark.parametrize("length", [0, 1, 15, 65, 128])
+def test_hex_tag_refuses_empty_short_or_past_the_digest(length: int) -> None:
+    with pytest.raises(ValueError, match="tag length"):
+        signed_token.tag(b"k", b"m", length=length, encoding="hex")
+
+
+def test_tag_accepts_the_edges() -> None:
+    assert len(signed_token.tag(b"k", b"m", length=8, encoding="b64url")) == 11
+    assert len(signed_token.tag(b"k", b"m", length=32, encoding="b64url")) == 43
+    assert len(signed_token.tag(b"k", b"m", length=16, encoding="hex")) == 16
+    assert len(signed_token.tag(b"k", b"m", length=64, encoding="hex")) == 64
 
 
 def test_matches_is_exact_and_safe_with_non_ascii() -> None:
@@ -129,7 +149,7 @@ def test_old_manage_links_still_verify_for_their_own_purpose_only() -> None:
 
 def test_old_readable_manage_link_still_matches() -> None:
     tag = GOLD_READABLE.removeprefix("BK-ABC123-")
-    kwargs = {
+    kwargs: dict[str, Any] = {
         "reference": "BK-ABC123",
         "booking_id": BOOKING,
         "organisation_id": "org-1",

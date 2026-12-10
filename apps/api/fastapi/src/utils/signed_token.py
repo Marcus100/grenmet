@@ -39,14 +39,28 @@ def derive_key(secret: str, *, info: bytes, length: int = 32) -> bytes:
     return hkdf_sha256(secret.encode(), salt=None, info=info, length=length)
 
 
+#: Shortest accepted tag: 8 bytes of digest (64 bits), or 16 hex characters.
+MIN_TAG_BYTES = 8
+#: HMAC-SHA256 digest size in bytes.
+DIGEST_BYTES = 32
+
+
 def tag(
     key: bytes, message: bytes, *, length: int, encoding: Encoding = "b64url"
 ) -> str:
-    """The first ``length`` bytes of HMAC-SHA256 as a string.
+    """A truncated HMAC-SHA256 as a string.
 
-    ``b64url`` is unpadded URL-safe base64 of ``length`` bytes; ``hex`` keeps the
-    first ``length`` hex characters (some tokens count characters, not bytes).
+    The unit of ``length`` depends on ``encoding``: for ``b64url`` it is bytes of
+    digest (output is unpadded URL-safe base64 of them); for ``hex`` it is hex
+    characters (two per byte). Shorter than 8 bytes (16 hex characters) or longer
+    than the digest raises ``ValueError``, so a tag is never empty or guessable.
     """
+    if encoding == "hex":
+        minimum, maximum = MIN_TAG_BYTES * 2, DIGEST_BYTES * 2
+    else:
+        minimum, maximum = MIN_TAG_BYTES, DIGEST_BYTES
+    if not minimum <= length <= maximum:
+        raise ValueError(f"tag length must be {minimum} to {maximum} for {encoding}")
     digest = hmac.new(key, message, hashlib.sha256).digest()
     if encoding == "hex":
         return digest.hex()[:length]
