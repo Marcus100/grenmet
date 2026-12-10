@@ -38,7 +38,7 @@ sign-in, so there is no SSO secret.
    pnpm exec wrangler secret put TRUSTED_WEB_SECRET   # production
    ```
 4. Run the workflow for staging, then a Cloudflare Access application for `weather.staging.barrels.gd` (replaces Traefik's basic-auth), then the Custom Domain on `gms-web-staging`. Check `/api/health`, home, an alert page, a forecast page, search, the data-request form (Turnstile) and `/runtime-env.js`.
-5. Production: Custom Domain `weather.barrels.gd` on `gms-web` after staging passes, at a quiet hour. Keep Docker `web-gms` for one release.
+5. Production: first run the workflow for production from an eligible `v*` tag (a published release, behind the `production` reviewer) and wait for it to succeed, so `gms-web` has an application deployment. Only then attach the Custom Domain `weather.barrels.gd` to `gms-web`, after staging passes, at a quiet hour. Keep Docker `web-gms` for one release.
 
 ## Rollback
 
