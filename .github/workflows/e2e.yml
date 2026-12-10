@@ -122,7 +122,7 @@ jobs:
         # The mail catcher: tests read the emailed codes from its API (#3066).
         # Same pinned image as infra/docker/docker-compose.yml (mirrored). CI and
         # the local test stack only; staging and production have none.
-        image: ghcr.io/marcus100/base/axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+        image: ghcr.io/barrels-grenada/base/axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
         options: >-
           --health-cmd "/mailpit readyz"
           --health-interval 10s
