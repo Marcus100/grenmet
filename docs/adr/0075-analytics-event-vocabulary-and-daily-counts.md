@@ -83,7 +83,13 @@ slug, service or listing id, page name, step). Unknown names and properties
 are rejected.
 
 **Never sent, by any path:** name, email, phone number, IP address, free text
-(search terms, form values, messages), URL, path, query string or fragment.
+(search terms, form values, messages), and the real URL, path, query string
+or fragment of the page. The one URL-shaped value is the constructed GA4
+`page_location` (`packages/ui/src/lib/google-analytics.ts`): the app's origin
+plus the reviewed `section` value, nothing else. GA4 derives `page_path` from
+it, so both carry only the origin and an allowlisted section name (never an
+id, query or fragment), and `page_referrer` is empty. Raw page URLs are never
+sent to GA4 or PostHog.
 
 **Personal, so consent tier only:** a random `device_id`, created after
 Accept, kept for 183 days and cleared on Decline or withdrawal; later a
@@ -128,10 +134,15 @@ Rows are upserted on that key, so a rerun is safe.
   organisation nor a listing, so a PostHog total cannot be assigned to an
   organiser. Before slice 3 pulls anything, the vocabulary gains an opaque
   organisation reference property (reviewed list, no personal data) on events
-  that belong to a business. A PostHog total without that property is stored
+  that belong to a business. A PostHog total from the Barrels project without that property is stored
   with organisation Barrels, never shown to a business and never reassigned
   afterwards, so historical events stay unattributed. Business order counts
   come from the `server` source, which knows the owner.
+  GAA and GMS totals come from their own PostHog projects (one per data
+  controller, slice 3) and are mapped to that controller's organisation
+  before this fallback applies. They are never folded into the Barrels
+  fallback, the Barrels total or any Barrels-wide aggregate, and stay scoped
+  to their own property and data owner (ADR-0033, section 5).
 
 ### 4. Sharing and organisation separation
 
