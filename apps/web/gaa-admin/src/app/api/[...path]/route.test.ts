@@ -122,10 +122,30 @@ describe("API proxy route: forwarded request headers", () => {
       accept: "application/json",
       "accept-language": "en",
       authorization: "Bearer access-1",
-      "x-barrels-organisation": "org-1",
       "x-request-id": "req-1",
     });
     expect(sent.get("cookie")).toBeNull();
+  });
+
+  it("forwards the organisation header for aviation warnings only", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    signedIn(fetcher);
+
+    await GET(
+      request("/api/v1/aviationmet/org/warnings", {
+        headers: { "x-barrels-organisation": "org-1" },
+      })
+    );
+    await GET(
+      request("/api/v1/hr/roster", {
+        headers: { "x-barrels-organisation": "org-1" },
+      })
+    );
+
+    const first = new Headers(fetcher.mock.calls[0]?.[1].headers);
+    const second = new Headers(fetcher.mock.calls[1]?.[1].headers);
+    expect(first.get("x-barrels-organisation")).toBe("org-1");
+    expect(second.get("x-barrels-organisation")).toBeNull();
   });
 
   it("keeps the content type on a write", async () => {

@@ -121,6 +121,8 @@ export function WarningForm({
       <div className="grid gap-4 sm:grid-cols-3">
         <Field error={errors.kind} id="w-kind" label="Kind">
           <select
+            aria-describedby={errors.kind ? "w-kind-error" : undefined}
+            aria-invalid={Boolean(errors.kind)}
             className={SELECT_CLASS}
             id="w-kind"
             onChange={(e) => set("kind", e.target.value)}
@@ -139,6 +141,9 @@ export function WarningForm({
           label="Aerodrome (ICAO)"
         >
           <Input
+            aria-describedby={
+              errors.aerodrome ? "w-aerodrome-error" : undefined
+            }
             aria-invalid={Boolean(errors.aerodrome)}
             className="w-28 uppercase"
             id="w-aerodrome"
@@ -149,6 +154,10 @@ export function WarningForm({
         </Field>
         <Field error={errors.phenomenon} id="w-phenomenon" label="Phenomenon">
           <select
+            aria-describedby={
+              errors.phenomenon ? "w-phenomenon-error" : undefined
+            }
+            aria-invalid={Boolean(errors.phenomenon)}
             className={SELECT_CLASS}
             id="w-phenomenon"
             onChange={(e) => set("phenomenon", e.target.value)}
@@ -165,6 +174,7 @@ export function WarningForm({
       <div className="grid gap-4 sm:grid-cols-4">
         <Field error={errors.windSpeed} id="w-speed" label="Wind speed (kt)">
           <Input
+            aria-describedby={errors.windSpeed ? "w-speed-error" : undefined}
             aria-invalid={Boolean(errors.windSpeed)}
             className="w-24"
             id="w-speed"
@@ -175,6 +185,7 @@ export function WarningForm({
         </Field>
         <Field error={errors.gust} id="w-gust" label="Gust (kt)">
           <Input
+            aria-describedby={errors.gust ? "w-gust-error" : undefined}
             aria-invalid={Boolean(errors.gust)}
             className="w-24"
             id="w-gust"
@@ -189,6 +200,9 @@ export function WarningForm({
           label="Direction (degrees)"
         >
           <Input
+            aria-describedby={
+              errors.windDirection ? "w-direction-error" : undefined
+            }
             aria-invalid={Boolean(errors.windDirection)}
             className="w-24"
             id="w-direction"
@@ -199,6 +213,7 @@ export function WarningForm({
         </Field>
         <Field error={errors.runway} id="w-runway" label="Runway">
           <Input
+            aria-describedby={errors.runway ? "w-runway-error" : undefined}
             aria-invalid={Boolean(errors.runway)}
             className="w-28"
             id="w-runway"
@@ -210,6 +225,8 @@ export function WarningForm({
       <div className="grid gap-4 sm:grid-cols-4">
         <Field error={errors.trend} id="w-trend" label="Trend">
           <select
+            aria-describedby={errors.trend ? "w-trend-error" : undefined}
+            aria-invalid={Boolean(errors.trend)}
             className={SELECT_CLASS}
             id="w-trend"
             onChange={(e) => set("trend", e.target.value)}
@@ -238,6 +255,7 @@ export function WarningForm({
           label="Valid from"
         >
           <Input
+            aria-describedby={errors.validFrom ? "w-from-error" : undefined}
             aria-invalid={Boolean(errors.validFrom)}
             id="w-from"
             onChange={(e) => set("validFrom", e.target.value)}
@@ -247,6 +265,7 @@ export function WarningForm({
         </Field>
         <Field error={errors.validTo} hint="UTC" id="w-to" label="Valid to">
           <Input
+            aria-describedby={errors.validTo ? "w-to-error" : undefined}
             aria-invalid={Boolean(errors.validTo)}
             id="w-to"
             onChange={(e) => set("validTo", e.target.value)}
@@ -262,6 +281,7 @@ export function WarningForm({
         label="Remarks"
       >
         <Textarea
+          aria-describedby={errors.remarks ? "w-remarks-error" : undefined}
           aria-invalid={Boolean(errors.remarks)}
           id="w-remarks"
           maxLength={300}

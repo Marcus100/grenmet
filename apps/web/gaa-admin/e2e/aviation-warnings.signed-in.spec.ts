@@ -13,7 +13,8 @@ const STATE_A = processEnv.E2E_AVIATION_STATE_A;
 const STATE_B = processEnv.E2E_AVIATION_STATE_B;
 const ORIGIN = processEnv.E2E_GMS_ORIGIN ?? "https://gms.staging.barrels.gd";
 const PATH = "/wxproducts/warnings";
-const ROW = /TGPY thunderstorm/u;
+const MARKER = `E2E ${Date.now().toString(36)}`;
+const ROW = new RegExp(MARKER, "u");
 
 test("a warning is drafted, checked by a second forecaster, issued and cancelled", {
   tag: "@journey-aviation-warnings",
@@ -32,13 +33,18 @@ test("a warning is drafted, checked by a second forecaster, issued and cancelled
     storageState: STATE_B,
   });
   const a = await drafter.newPage();
+  const detailOf = (page: typeof a) =>
+    page.getByRole("region", { name: "Warning detail" });
   const b = await checker.newPage();
 
   await a.goto(PATH);
   await a.getByRole("button", { name: "Draft a warning" }).click();
   await a.getByLabel("Aerodrome (ICAO)").fill("TGPY");
+  await a.getByLabel("Remarks").fill(MARKER);
   await a.getByRole("button", { name: "Save draft" }).click();
-  await expect(a.getByText("Draft, waiting for a check").first()).toBeVisible();
+  await expect(
+    detailOf(a).getByText("Draft, waiting for a check").first()
+  ).toBeVisible();
   // The drafter cannot check or issue their own draft.
   await expect(a.getByRole("button", { name: "Check" })).toBeDisabled();
   await expect(a.getByRole("button", { name: "Issue" })).toBeDisabled();
@@ -46,19 +52,21 @@ test("a warning is drafted, checked by a second forecaster, issued and cancelled
   await b.goto(PATH);
   await b.getByText(ROW).first().click();
   await b.getByRole("button", { name: "Check" }).click();
-  await expect(b.getByText("Checked, ready to issue").first()).toBeVisible();
+  await expect(
+    detailOf(b).getByText("Checked, ready to issue").first()
+  ).toBeVisible();
   // The checker cannot issue.
   await expect(b.getByRole("button", { name: "Issue" })).toBeDisabled();
 
   await a.reload();
   await a.getByText(ROW).first().click();
   await a.getByRole("button", { name: "Issue" }).click();
-  await expect(a.getByText("In force").first()).toBeVisible();
+  await expect(detailOf(a).getByText("In force").first()).toBeVisible();
   await expect(a.getByRole("list", { name: "Transmission log" })).toBeVisible();
 
   await a.getByLabel("Cancel reason").fill("Storm moved away.");
   await a.getByRole("button", { name: "Cancel warning" }).click();
-  await expect(a.getByText("Cancelled").first()).toBeVisible();
+  await expect(detailOf(a).getByText("Cancelled").first()).toBeVisible();
 
   await drafter.close();
   await checker.close();

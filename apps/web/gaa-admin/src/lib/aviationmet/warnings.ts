@@ -86,7 +86,7 @@ export function aftnTextError(value: string, name: string): string | null {
   }
   const upper = value.toUpperCase();
   if (upper.includes("NNNN") || upper.includes("ZCZC")) {
-    return " cannot contain NNNN or ZCZC";
+    return `${name} cannot contain NNNN or ZCZC`;
   }
   return null;
 }
@@ -298,8 +298,18 @@ export interface Reason {
   reason?: string;
 }
 
-export function checkRule(warning: WarningPublic, me: string | null): Reason {
+const ENDED =
+  "This warning's validity has ended, so it can no longer be checked or issued.";
+
+export function checkRule(
+  warning: WarningPublic,
+  me: string | null,
+  now: Date
+): Reason {
   if (warning.status !== "draft") return { allowed: false };
+  if (new Date(warning.valid_to) <= now) {
+    return { allowed: false, reason: ENDED };
+  }
   if (me === null) return { allowed: false, reason: "Checking who you are" };
   if (warning.drafted_by === me) {
     return {
@@ -310,7 +320,17 @@ export function checkRule(warning: WarningPublic, me: string | null): Reason {
   return { allowed: true };
 }
 
-export function issueRule(warning: WarningPublic, me: string | null): Reason {
+export function issueRule(
+  warning: WarningPublic,
+  me: string | null,
+  now: Date
+): Reason {
+  if (
+    (warning.status === "draft" || warning.status === "checked") &&
+    new Date(warning.valid_to) <= now
+  ) {
+    return { allowed: false, reason: ENDED };
+  }
   if (warning.status === "draft") {
     return {
       allowed: false,

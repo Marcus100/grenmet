@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  aviationmetGetWarningQueryKey,
   type TransmissionPublic,
   useAviationmetCancelWarning,
   useAviationmetCheckWarning,
@@ -109,7 +110,16 @@ export function WarningPanel({
   const headers = { "X-Barrels-Organisation": organisationId };
   const query = useAviationmetGetWarning(
     { headers, path: { warning_id: warningId } },
-    { query: { retry: false } }
+    {
+      query: {
+        // The organisation is a header the generated key omits; key on it.
+        queryKey: [
+          ...aviationmetGetWarningQueryKey({ path: { warning_id: warningId } }),
+          { organisationId },
+        ] as unknown as ReturnType<typeof aviationmetGetWarningQueryKey>,
+        retry: false,
+      },
+    }
   );
   const check = useAviationmetCheckWarning();
   const issue = useAviationmetIssueWarning();
@@ -133,8 +143,8 @@ export function WarningPanel({
     );
   }
   const warning = query.data;
-  const checkState = checkRule(warning, me);
-  const issueState = issueRule(warning, me);
+  const checkState = checkRule(warning, me, now);
+  const issueState = issueRule(warning, me, now);
   const busy = check.isPending || issue.isPending || cancel.isPending;
   const canCancel =
     warning.status === "issued" && new Date(warning.valid_to) > now;

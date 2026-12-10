@@ -1,7 +1,8 @@
 "use client";
 
 import {
-  useAuthGetAppIdentity,
+  aviationmetListWarningsQueryKey,
+  useAuthGetUserMe,
   useAviationmetListWarnings,
   useOrganisationsListMine,
   type WarningPublic,
@@ -20,6 +21,31 @@ import { WarningForm } from "./warning-form";
 
 const TICK_MS = 30_000;
 const PAGE_SIZE = 50;
+const ACTIVE_SIZE = 100;
+
+type ListQuery = NonNullable<
+  Parameters<typeof aviationmetListWarningsQueryKey>[0]
+>["query"];
+
+/**
+ * One list for one organisation. The organisation travels in a header that the
+ * generated key leaves out, so it is part of the key here: switching
+ * organisation never shows another organisation's cached rows.
+ */
+function useWarningList(organisationId: string, query: ListQuery) {
+  return useAviationmetListWarnings(
+    { headers: { "X-Barrels-Organisation": organisationId }, query },
+    {
+      query: {
+        queryKey: [
+          ...aviationmetListWarningsQueryKey({ query }),
+          { organisationId },
+        ] as unknown as ReturnType<typeof aviationmetListWarningsQueryKey>,
+        retry: false,
+      },
+    }
+  );
+}
 
 function Row({
   now,
@@ -56,46 +82,99 @@ function Row({
   );
 }
 
-export function WarningsDesk() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
-  const [chosenOrg, setChosenOrg] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [drafting, setDrafting] = useState(false);
-
-  const mine = useOrganisationsListMine({ query: { retry: false } });
-  const identity = useAuthGetAppIdentity(
-    { path: { app: "gaa-admin" } },
-    { query: { retry: false } }
+function Section({
+  empty,
+  more,
+  now,
+  onOpen,
+  title,
+  warnings,
+}: {
+  empty: string;
+  more: boolean;
+  now: Date;
+  onOpen: (id: string) => void;
+  title: string;
+  warnings: WarningPublic[];
+}) {
+  return (
+    <section aria-label={title}>
+      <h2 className="text-sm font-medium">{title}</h2>
+      {warnings.length === 0 ? (
+        <p className="text-muted-foreground text-sm">{empty}</p>
+      ) : (
+        <ul>
+          {warnings.map((w) => (
+            <Row key={w.id} now={now} onOpen={() => onOpen(w.id)} warning={w} />
+          ))}
+        </ul>
+      )}
+      {more ? (
+        <p className="text-muted-foreground text-xs">
+          More warnings exist than are shown here.
+        </p>
+      ) : null}
+    </section>
   );
-  const me = identity.data?.id ?? null;
-  const memberships = (mine.data ?? []).filter((m) => m.status === "active");
-  const organisationId = chosenOrg ?? memberships[0]?.organisation.id ?? null;
+}
 
-  const list = useAviationmetListWarnings(
-    {
-      headers: { "X-Barrels-Organisation": organisationId ?? "" },
-      query: { size: PAGE_SIZE },
-    },
-    { query: { enabled: organisationId !== null, retry: false } }
-  );
+interface DeskProps {
+  drafting: boolean;
+  identityFailed: boolean;
+  me: string | null;
+  memberships: { organisation: { id: string; name: string } }[];
+  now: Date;
+  onChooseOrg: (id: string) => void;
+  organisationId: string;
+  selected: string | null;
+  setDrafting: (value: boolean) => void;
+  setSelected: (value: string | null) => void;
+}
 
-  if (mine.isPending) return <p role="status">Loading…</p>;
-  if (mine.isError || organisationId === null) {
-    return (
-      <p role="alert">
-        {mine.isError
-          ? "Your organisations could not be loaded."
-          : "You are not a member of an organisation with aviation warnings."}
-      </p>
-    );
+function count(list: { count: number; data: unknown[] } | undefined): boolean {
+  return (list?.count ?? 0) > (list?.data.length ?? 0);
+}
+
+function Desk({
+  drafting,
+  identityFailed,
+  me,
+  memberships,
+  now,
+  onChooseOrg,
+  organisationId,
+  selected,
+  setDrafting,
+  setSelected,
+}: DeskProps) {
+  const active = useWarningList(organisationId, {
+    active: true,
+    size: ACTIVE_SIZE,
+  });
+  const drafts = useWarningList(organisationId, {
+    size: PAGE_SIZE,
+    status: "draft",
+  });
+  const checked = useWarningList(organisationId, {
+    size: PAGE_SIZE,
+    status: "checked",
+  });
+  const recent = useWarningList(organisationId, { size: PAGE_SIZE });
+  const lists = [active, drafts, checked, recent];
+  const refetchAll = () => {
+    for (const list of lists) list.refetch();
+  };
+  const open = (id: string) => {
+    setSelected(id);
+    setDrafting(false);
+  };
+
+  if (lists.some((list) => list.isPending)) {
+    return <p role="status">Loading warnings…</p>;
   }
-  if (list.isPending) return <p role="status">Loading warnings…</p>;
-  if (list.isError) {
-    const denied = errorStatus(list.error) === 403;
+  const failed = lists.find((list) => list.isError);
+  if (failed) {
+    const denied = errorStatus(failed.error) === 403;
     return (
       <div role="alert">
         <h1 className="text-lg font-semibold">Aviation warnings</h1>
@@ -105,11 +184,7 @@ export function WarningsDesk() {
             : "The warnings could not be loaded."}
         </p>
         {denied ? null : (
-          <Button
-            onClick={() => list.refetch()}
-            type="button"
-            variant="outline"
-          >
+          <Button onClick={refetchAll} type="button" variant="outline">
             Try again
           </Button>
         )}
@@ -117,9 +192,15 @@ export function WarningsDesk() {
     );
   }
 
-  const warnings = list.data.data;
-  const inForce = warnings.filter((w) => isInForce(w, now));
-  const recent = warnings.filter((w) => !isInForce(w, now));
+  const inForce = (active.data?.data ?? []).filter((w) => isInForce(w, now));
+  const waiting = [
+    ...(drafts.data?.data ?? []),
+    ...(checked.data?.data ?? []),
+  ].filter((w) => new Date(w.valid_to) > now);
+  const shown = new Set([...inForce, ...waiting].map((w) => w.id));
+  const recentRows = (recent.data?.data ?? []).filter(
+    (w) => !(shown.has(w.id) || isInForce(w, now))
+  );
 
   return (
     <div className="space-y-6">
@@ -131,8 +212,8 @@ export function WarningsDesk() {
               aria-label="Organisation"
               className="border-input bg-background h-9 rounded-md border px-2 text-sm"
               onChange={(e) => {
-                setChosenOrg(e.target.value);
                 setSelected(null);
+                onChooseOrg(e.target.value);
               }}
               value={organisationId}
             >
@@ -155,6 +236,13 @@ export function WarningsDesk() {
         </div>
       </div>
 
+      {identityFailed ? (
+        <p className="text-muted-foreground text-sm" role="alert">
+          We could not tell who you are, so Check and Issue stay off. Reload the
+          page to try again.
+        </p>
+      ) : null}
+
       {drafting ? (
         <WarningForm
           now={() => new Date()}
@@ -162,7 +250,7 @@ export function WarningsDesk() {
           onCreated={(id) => {
             setDrafting(false);
             setSelected(id);
-            list.refetch();
+            refetchAll();
           }}
           organisationId={organisationId}
         />
@@ -170,62 +258,87 @@ export function WarningsDesk() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-6">
-          <section aria-label="In force">
-            <h2 className="text-sm font-medium">In force</h2>
-            {inForce.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                No warnings in force
-              </p>
-            ) : (
-              <ul>
-                {inForce.map((w) => (
-                  <Row
-                    key={w.id}
-                    now={now}
-                    onOpen={() => {
-                      setSelected(w.id);
-                      setDrafting(false);
-                    }}
-                    warning={w}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-          <section aria-label="Recent">
-            <h2 className="text-sm font-medium">Recent</h2>
-            {recent.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                No recent warnings
-              </p>
-            ) : (
-              <ul>
-                {recent.map((w) => (
-                  <Row
-                    key={w.id}
-                    now={now}
-                    onOpen={() => {
-                      setSelected(w.id);
-                      setDrafting(false);
-                    }}
-                    warning={w}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
+          <Section
+            empty="No warnings in force"
+            more={count(active.data)}
+            now={now}
+            onOpen={open}
+            title="In force"
+            warnings={inForce}
+          />
+          <Section
+            empty="No drafts waiting"
+            more={count(drafts.data) || count(checked.data)}
+            now={now}
+            onOpen={open}
+            title="Waiting for a check or issue"
+            warnings={waiting}
+          />
+          <Section
+            empty="No recent warnings"
+            more={count(recent.data)}
+            now={now}
+            onOpen={open}
+            title="Recent"
+            warnings={recentRows}
+          />
         </div>
         {selected ? (
           <WarningPanel
             key={selected}
             me={me}
             now={now}
-            onChanged={() => list.refetch()}
+            onChanged={refetchAll}
             organisationId={organisationId}
             warningId={selected}
           />
         ) : null}
       </div>
     </div>
+  );
+}
+
+export function WarningsDesk() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const [chosenOrg, setChosenOrg] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [drafting, setDrafting] = useState(false);
+
+  const mine = useOrganisationsListMine({ query: { retry: false } });
+  // The signed-in user's id is the id the API stores in `drafted_by` and
+  // `checked_by` (the same user row), so it decides who may check and issue.
+  const identity = useAuthGetUserMe({ query: { retry: false } });
+  const memberships = (mine.data ?? []).filter((m) => m.status === "active");
+  const organisationId = chosenOrg ?? memberships[0]?.organisation.id ?? null;
+
+  if (mine.isPending) return <p role="status">Loading…</p>;
+  if (mine.isError || organisationId === null) {
+    return (
+      <p role="alert">
+        {mine.isError
+          ? "Your organisations could not be loaded."
+          : "You are not a member of an organisation with aviation warnings."}
+      </p>
+    );
+  }
+
+  return (
+    <Desk
+      drafting={drafting}
+      identityFailed={identity.isError}
+      key={organisationId}
+      me={identity.data?.id ?? null}
+      memberships={memberships}
+      now={now}
+      onChooseOrg={setChosenOrg}
+      organisationId={organisationId}
+      selected={selected}
+      setDrafting={setDrafting}
+      setSelected={setSelected}
+    />
   );
 }

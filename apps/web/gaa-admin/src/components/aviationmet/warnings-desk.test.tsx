@@ -1,6 +1,12 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -8,7 +14,7 @@ import { WarningsDesk } from "./warnings-desk";
 
 const RE_1 = /access needed/u;
 const RE_2 = /could not be loaded/u;
-const RE_3 = /min left|h \d\d min left/u;
+const RE_3 = /min left/u;
 const RE_4 = /TGPY thunderstorm/u;
 const RE_5 = /another forecaster must check/u;
 const RE_6 = /someone else must issue/u;
@@ -17,6 +23,15 @@ const RE_8 = /letters, digits/u;
 const RE_9 = /Queued, not confirmed sent/u;
 const RE_10 = /Failed to send/u;
 
+const RE_MORE = /More warnings exist/u;
+const RE_TGZZ = /TGZZ thunderstorm/u;
+const RE_WHO = /could not tell who you are/u;
+const RE_TIMELINE_CANCEL = /Cancelled by you: Storm moved away\./u;
+const RE_VALIDITY_ENDED = /Validity ended/u;
+const RE_DRAFTED = /Drafted by user alice/u;
+const RE_CHECKED = /Checked by user carol/u;
+const RE_ISSUED = /Issued by user alice/u;
+const RE_ENDED = /validity has ended/u;
 const BASE = "http://localhost";
 const ORG = {
   joined_at: "2026-01-01T00:00:00Z",
@@ -66,6 +81,26 @@ function warning(over: Record<string, unknown> = {}) {
   };
 }
 
+const LIST = "http://localhost/api/v1/aviationmet/org/warnings";
+
+/** A list endpoint that honours the `status` and `active` filters like the API. */
+function serve(
+  rows: Record<string, unknown>[],
+  seen?: (org: string | null) => void
+) {
+  return http.get(LIST, ({ request }) => {
+    seen?.(request.headers.get("x-barrels-organisation"));
+    const url = new URL(request.url);
+    const status = url.searchParams.get("status");
+    const active = url.searchParams.get("active") === "true";
+    const data = rows.filter((row) => {
+      if (active) return row.status === "issued";
+      return status ? row.status === status : true;
+    });
+    return HttpResponse.json(page(data));
+  });
+}
+
 function page(data: unknown[]) {
   return { count: data.length, data, page: 1, size: 50, total_pages: 1 };
 }
@@ -75,7 +110,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/organisations/mine", () =>
     HttpResponse.json([ORG])
   ),
-  http.get("http://localhost/api/v1/auth/apps/gaa-admin/me", () =>
+  http.get("http://localhost/api/v1/auth/users/me", () =>
     HttpResponse.json({
       email: "b@example.test",
       id: me,
@@ -106,11 +141,7 @@ function renderDesk() {
 
 describe("WarningsDesk states", () => {
   it("shows loading, then the empty state", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/aviationmet/org/warnings", () =>
-        HttpResponse.json(page([]))
-      )
-    );
+    server.use(serve([]));
     renderDesk();
     expect(screen.getByRole("status")).toBeTruthy();
     expect(await screen.findByText("No warnings in force")).toBeTruthy();
@@ -138,19 +169,17 @@ describe("WarningsDesk states", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
-  it("splits in force from recent and sends the organisation header", async () => {
+  it("splits in force from recent, with a countdown, and sends the organisation header", async () => {
     let header: string | null = null;
+    const soon = new Date(Date.now() + 90 * 60_000).toISOString();
     server.use(
-      http.get(
-        "http://localhost/api/v1/aviationmet/org/warnings",
-        ({ request }) => {
-          header = request.headers.get("x-barrels-organisation");
-          return HttpResponse.json(
-            page([
-              warning({ id: "a", status: "issued" }),
-              warning({ id: "b", status: "cancelled" }),
-            ])
-          );
+      serve(
+        [
+          warning({ id: "a", status: "issued", valid_to: soon }),
+          warning({ id: "b", status: "cancelled" }),
+        ],
+        (org) => {
+          header = org;
         }
       )
     );
@@ -159,15 +188,81 @@ describe("WarningsDesk states", () => {
     expect(screen.getByText("Cancelled")).toBeTruthy();
     expect(header).toBe("org1");
   });
+
+  it("lists drafts waiting for a check in their own section", async () => {
+    server.use(serve([warning({ id: "d", status: "draft" })]));
+    renderDesk();
+    const section = await screen.findByRole("region", {
+      name: "Waiting for a check or issue",
+    });
+    expect(within(section).getByText(RE_4)).toBeTruthy();
+    const recent = screen.getByRole("region", { name: "Recent" });
+    expect(within(recent).queryByText(RE_4)).toBeNull();
+  });
+
+  it("says when more warnings exist than are shown", async () => {
+    server.use(
+      http.get(LIST, () =>
+        HttpResponse.json({ ...page([warning({ id: "a" })]), count: 80 })
+      )
+    );
+    renderDesk();
+    expect((await screen.findAllByText(RE_MORE)).length).toBeGreaterThan(0);
+  });
+
+  it("does not show the first organisation's rows after switching", async () => {
+    const orgs: (string | null)[] = [];
+    server.use(
+      http.get("http://localhost/api/v1/organisations/mine", () =>
+        HttpResponse.json([
+          ORG,
+          {
+            ...ORG,
+            membership_id: "m2",
+            organisation: { ...ORG.organisation, id: "org2", name: "Other" },
+          },
+        ])
+      ),
+      http.get(LIST, ({ request }) => {
+        const org = request.headers.get("x-barrels-organisation");
+        orgs.push(org);
+        const row =
+          org === "org2"
+            ? warning({ aerodrome: "TGZZ", id: "z", status: "cancelled" })
+            : warning({ aerodrome: "TGPY", id: "a", status: "cancelled" });
+        return HttpResponse.json(page([row]));
+      })
+    );
+    renderDesk();
+    expect((await screen.findAllByText(RE_4)).length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText("Organisation"), {
+      target: { value: "org2" },
+    });
+    expect((await screen.findAllByText(RE_TGZZ)).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(RE_4)).toHaveLength(0);
+    expect(orgs).toContain("org2");
+  });
+
+  it("explains an identity failure without signing the user out", async () => {
+    server.use(
+      serve([]),
+      http.get("http://localhost/api/v1/auth/users/me", () =>
+        HttpResponse.json({ detail: "no" }, { status: 401 })
+      )
+    );
+    renderDesk();
+    expect(await screen.findByText(RE_WHO)).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Draft a warning" })
+    ).toBeTruthy();
+  });
 });
 
 describe("WarningsDesk check and issue", () => {
   function open(status: string, extra: Record<string, unknown> = {}) {
     const detail = warning({ status, ...extra });
     server.use(
-      http.get("http://localhost/api/v1/aviationmet/org/warnings", () =>
-        HttpResponse.json(page([detail]))
-      ),
+      serve([detail]),
       http.get("http://localhost/api/v1/aviationmet/org/warnings/w1", () =>
         HttpResponse.json(detail)
       )
@@ -275,5 +370,68 @@ describe("WarningsDesk check and issue", () => {
     fireEvent.click(await screen.findByText(RE_4));
     expect(await screen.findByText(RE_9)).toBeTruthy();
     expect(screen.getByText(RE_10)).toBeTruthy();
+  });
+
+  it("shows the timeline of a cancelled warning", async () => {
+    me = "bob";
+    open("cancelled", {
+      cancel_reason: "Storm moved away.",
+      cancelled_at: "2026-12-10T15:00:00Z",
+      cancelled_by: "bob",
+      checked_at: "2026-12-10T14:10:00Z",
+      checked_by: "carol",
+      issued_at: "2026-12-10T14:20:00Z",
+      issued_by: "alice",
+    });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    const detail = await screen.findByRole("region", {
+      name: "Warning detail",
+    });
+    expect(within(detail).getByText(RE_TIMELINE_CANCEL)).toBeTruthy();
+    expect(within(detail).getByText(RE_DRAFTED)).toBeTruthy();
+    expect(within(detail).getByText(RE_CHECKED)).toBeTruthy();
+    expect(within(detail).getByText(RE_ISSUED)).toBeTruthy();
+  });
+
+  it("shows the timeline of an expired warning", async () => {
+    me = "bob";
+    open("expired", {
+      issued_at: "2026-12-10T14:20:00Z",
+      issued_by: "alice",
+      valid_to: "2026-12-10T16:30:00Z",
+    });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    const detail = await screen.findByRole("region", {
+      name: "Warning detail",
+    });
+    expect(within(detail).getByText(RE_VALIDITY_ENDED)).toBeTruthy();
+    expect(within(detail).getByText(RE_ISSUED)).toBeTruthy();
+  });
+
+  it("turns Check and Issue off, with a reason, once validity has ended", async () => {
+    me = "bob";
+    open("draft", { valid_to: "2026-12-10T10:00:00Z" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    const detail = await screen.findByRole("region", {
+      name: "Warning detail",
+    });
+    expect(
+      (
+        within(detail).getByRole("button", {
+          name: "Check",
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
+    expect(
+      (
+        within(detail).getByRole("button", {
+          name: "Issue",
+        }) as HTMLButtonElement
+      ).disabled
+    ).toBe(true);
+    expect(within(detail).getAllByText(RE_ENDED).length).toBeGreaterThan(0);
   });
 });

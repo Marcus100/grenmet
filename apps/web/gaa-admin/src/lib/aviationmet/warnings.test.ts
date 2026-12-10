@@ -21,6 +21,7 @@ const RE_7 = /lighter/u;
 const RE_8 = /NNNN/u;
 const RE_9 = /checked/u;
 
+const RE_ENDED_T = /validity has ended/u;
 const NOW = new Date("2026-12-10T14:30:00Z");
 const GOOD: WarningFormValues = {
   ...EMPTY_FORM,
@@ -160,16 +161,46 @@ describe("validateWarningForm", () => {
   });
 });
 
+describe("free-text messages", () => {
+  it("names the field in the message", () => {
+    expect(
+      validateWarningForm({ ...GOOD, remarks: "a=b" }, NOW).errors.remarks
+    ).toBe("Remarks use letters, digits, spaces and - ? : ( ) . , ' / + only");
+    expect(
+      validateWarningForm({ ...GOOD, remarks: "see NNNN" }, NOW).errors.remarks
+    ).toBe("Remarks cannot contain NNNN or ZCZC");
+    expect(validateCancelReason("a=b")).toBe(
+      "A reason use letters, digits, spaces and - ? : ( ) . , ' / + only"
+    );
+    expect(validateCancelReason("zczc")).toBe(
+      "A reason cannot contain NNNN or ZCZC"
+    );
+  });
+});
+
 describe("second-person rules and status", () => {
+  it("refuses check and issue once validity has ended", () => {
+    const late = new Date("2026-12-10T17:00:00Z");
+    const draft = warning({});
+    expect(checkRule(draft, "bob", late).reason).toMatch(RE_ENDED_T);
+    expect(
+      issueRule(
+        warning({ checked_by: "bob", status: "checked" }),
+        "alice",
+        late
+      ).reason
+    ).toMatch(RE_ENDED_T);
+  });
+
   it("stops the drafter checking and the checker issuing", () => {
     const draft = warning({});
-    expect(checkRule(draft, "alice").allowed).toBe(false);
-    expect(checkRule(draft, "bob").allowed).toBe(true);
-    expect(issueRule(draft, "bob")).toMatchObject({ allowed: false });
+    expect(checkRule(draft, "alice", NOW).allowed).toBe(false);
+    expect(checkRule(draft, "bob", NOW).allowed).toBe(true);
+    expect(issueRule(draft, "bob", NOW)).toMatchObject({ allowed: false });
     const checked = warning({ checked_by: "bob", status: "checked" });
-    expect(issueRule(checked, "bob").allowed).toBe(false);
-    expect(issueRule(checked, "bob").reason).toMatch(RE_9);
-    expect(issueRule(checked, "alice").allowed).toBe(true);
+    expect(issueRule(checked, "bob", NOW).allowed).toBe(false);
+    expect(issueRule(checked, "bob", NOW).reason).toMatch(RE_9);
+    expect(issueRule(checked, "alice", NOW).allowed).toBe(true);
   });
 
   it("reads an issued warning past its end as Expired and counts down", () => {
