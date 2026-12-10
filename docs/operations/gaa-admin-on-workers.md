@@ -13,13 +13,14 @@ mechanics, Sentry on workerd, known risks); this page lists what differs.
 ## Differences from gmsdash
 
 - Workers `gaa-admin-web` (production) and `gaa-admin-web-staging`; R2 buckets `gaa-admin-web-opennext-cache` and `gaa-admin-web-staging-opennext-cache`.
-- Three Worker secrets: `GAA_ADMIN_SSO_CLIENT_SECRET` (same value as the API; unset keeps sign-in off), `RESEND_API_KEY` (the typed env requires a non-empty value; the app does not send mail itself, so any non-empty value satisfies it, or the real key) and `TRUSTED_WEB_SECRET` (same value as the API; lets the Worker send the visitor address on the sign-in hand-off).
+- Three Worker secrets: `GAA_ADMIN_SSO_CLIENT_SECRET` (same value as the API; unset keeps sign-in off), `RESEND_API_KEY` (the typed env requires a non-empty value at build time and run time; the app does not send mail itself, so `build:cf` builds with the placeholder `build-only-placeholder`, as the Dockerfile does, and the Worker secret is set with `wrangler secret put` only; never export the real key in the shell) and `TRUSTED_WEB_SECRET` (same value as the API; lets the Worker send the visitor address on the sign-in hand-off).
 - Vars in `wrangler.jsonc`: `AUTH_API_URL`, `AUTH_API_V1_STR`, `AUTH_APP_URL`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `VISITOR_IP_PROXY_HOPS`. Not set, so the code defaults apply: `CAP_DESK_CUTOVER=false` (the portal keeps its own CAP pages), no `JANITOR_APP_URL` (QR labels encode the bare area code). Set them in `wrangler.jsonc` before cutover if production uses them (`docs/env.md`, gaa-admin).
 - Visitor address: on Workers `@barrelsgd/auth` takes `CF-Connecting-IP` (read on Workers only, never on Node.js) and sends it as `X-Visitor-IP` with `X-Visitor-Secret` (`TRUSTED_WEB_SECRET`), so one visitor cannot use up the API's sign-in hand-off limit for everyone behind Cloudflare. Set the secret before cutover. The `/api/*` proxy forwards no visitor address (as on Docker); staff calls are rate-limited by the API on the signed-in user.
+- Observability: `wrangler.jsonc` has `observability` on, as gmsdash does. Account and bookings turn it off because tokens travel in their URLs and Workers observability logs request URLs. This app follows gmsdash (on) only if the pre-cutover check below finds no personal data in logs; otherwise set `"observability": { "enabled": false }` for both environments, as account does.
 - Security headers: HSTS, nosniff, X-Frame-Options and Referrer-Policy come from `next.config.ts` (pages) and `public/_headers` (static files, which the platform serves before the Worker runs); a test keeps both equal to `baselineSecurityHeaders()`. The Report-Only CSP is sent by the app. Check with the commands in the Events runbook (item 2 and 3 of its cutover checklist) before cutover.
 - The MapLibre worker (`public/maplibre-gl-worker.mjs`) is copied by `build-for-workers.mjs` before `next build`, as `pnpm build` does.
 - The staging gate (Traefik basic-auth today) does not apply: create a Cloudflare Access application for `gms.staging.barrels.gd` before attaching the domain.
-- Deploy workflow: not added in this change. Until it exists, deploy by hand from `apps/web/gaa-admin` with `pnpm exec opennextjs-cloudflare deploy -- --env staging` after `pnpm run build:cf`, or ask for the workflow (copy of `deploy-gmsdash-workers.yml`; owner-merge).
+- Deploy workflow: not added in this change. Until it exists, deploy by hand from `apps/web/gaa-admin` with `pnpm exec opennextjs-cloudflare deploy -- --env staging` after `pnpm run build:cf` (it sets the build placeholder itself), or ask for the workflow (copy of `deploy-gmsdash-workers.yml`; owner-merge).
 
 ## Owner steps
 
@@ -39,8 +40,9 @@ mechanics, Sentry on workerd, known risks); this page lists what differs.
    pnpm exec wrangler secret put RESEND_API_KEY                # production
    pnpm exec wrangler secret put TRUSTED_WEB_SECRET            # production
    ```
-4. Deploy staging, create the Access application for `gms.staging.barrels.gd`, then add the Custom Domain to `gaa-admin-web-staging` (Cloudflare replaces the DNS record; Docker stops receiving traffic). Check `/api/health`, `/signin`, signing in, the dashboard, a CAP page, the roster, a map page (parishes drawn) and `/runtime-env.js`.
-5. Production: first get the production bundle onto `gaa-admin-web` (`wrangler secret put` can create an empty placeholder Worker), then attach the Custom Domain `gms.barrels.gd`. Keep Docker `web-gaa-admin` for one release.
+4. Pre-cutover check, on staging: open the Workers logs (dashboard, Worker, Logs) after visiting the roster, leave and HR pages, and confirm no personal data (names, staff or employee ids, HR or roster details) appears in request URLs, query strings or logged messages. If any does, turn observability off (see Differences) before attaching the production domain.
+5. Deploy staging, create the Access application for `gms.staging.barrels.gd`, then add the Custom Domain to `gaa-admin-web-staging` (Cloudflare replaces the DNS record; Docker stops receiving traffic). Check `/api/health`, `/signin`, signing in, the dashboard, a CAP page, the roster, a map page (parishes drawn) and `/runtime-env.js`.
+6. Production: first get the production bundle onto `gaa-admin-web` (`wrangler secret put` can create an empty placeholder Worker), then attach the Custom Domain `gms.barrels.gd`. Keep Docker `web-gaa-admin` for one release.
 
 ## Rollback
 
