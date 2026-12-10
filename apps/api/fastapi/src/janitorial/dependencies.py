@@ -14,8 +14,13 @@ from src.auth.browser import (
     get_browser_or_token_user,
 )
 from src.auth.models import User
+from src.auth.privileged_mfa import require_privileged_mfa
 from src.auth.utils import decode_access_token
-from src.dependencies import SessionDep, get_authenticated_user
+from src.dependencies import (
+    SessionDep,
+    get_authenticated_user,
+    require_live_token_session,
+)
 from src.janitorial.exceptions import CatalogueUnavailableError
 from src.models import TokenPayload
 
@@ -61,12 +66,21 @@ async def get_cleaner_user(
     rule and are refused; they never downgrade to cookie credentials.
     """
     if bearer is not None and _token_app(bearer.credentials) == JANITOR_APP:
+        # user_for_app checks the session too; the explicit call keeps this path
+        # visible to tests/auth/test_bearer_paths_check_session.py.
+        await require_live_token_session(session, bearer.credentials)
         user = await user_for_app(session, bearer, JANITOR_APP)
         # user_for_app leaves roles unloaded; ``janitorial.work`` is checked on them.
         # The approval gate does not apply to app sessions (see app_dependencies).
-        return await get_authenticated_user(
+        user = await get_authenticated_user(
             session, user.id, allow_unapproved=True, session_app=JANITOR_APP
         )
+        # The same privileged-MFA gate as the account and cookie paths (#2303):
+        # user_for_app runs it for the CMS only.
+        await require_privileged_mfa(
+            session, user, token=bearer.credentials, app_key=JANITOR_APP
+        )
+        return user
     return await get_browser_or_token_user(request, session, secret, bearer)
 
 

@@ -1,9 +1,10 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from src.auth.browser import BrowserUser
+from src.auth.models import User
 from src.janitorial.dependencies import CleanerUser, JanitorialSession
 from src.janitorial.responses import (
     CONFLICT,
@@ -13,7 +14,7 @@ from src.janitorial.responses import (
     UNAVAILABLE,
 )
 from src.openapi_responses import BAD_REQUEST, RateLimitedBody
-from src.rate_limit import account_address, limiter, visitor_address
+from src.rate_limit import account_address, limiter, remember_account, visitor_address
 from src.turnstile import require_turnstile
 
 from . import photos, problems, schemas
@@ -23,6 +24,19 @@ router = APIRouter(tags=["janitorial"])
 PUBLIC_REPORT_LIMIT = "5/minute"
 PUBLIC_REPORT_HOURLY_LIMIT = "30/hour"
 PHOTO_LINK_LIMIT = "120/minute"
+
+
+async def remember_browser_account(request: Request, user: BrowserUser) -> User:
+    """``BrowserUser`` that also keys the route's rate limit on the account.
+
+    ``account_address`` reads the account after dependencies have run; without
+    this the limit falls back to the visitor address, shared by every user of a host.
+    """
+    remember_account(request, user.id)
+    return user
+
+
+RateLimitedBrowserUser = Annotated[User, Depends(remember_browser_account)]
 
 
 @router.post(
@@ -178,7 +192,7 @@ async def resolve_problem(
 async def problem_photo_link(
     *,
     request: Request,
-    user: BrowserUser,
+    user: RateLimitedBrowserUser,
     session: JanitorialSession,
     problem_id: UUID,
     photo_id: UUID,
