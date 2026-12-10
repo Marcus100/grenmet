@@ -3,6 +3,7 @@
 **Owner:** GAA Janitorial department module.
 
 - Backs the gaa-admin `/janitor` portal and the future janitor PWA via `/api/v1/janitorial/*`. Contract table: `docs/api/contracts.md` → Janitorial portal.
+- The Janitor phone app (`apps/pwa/janitor`, #2891) signs in as the `janitor` app (`src/auth/apps.py`); its `app.janitor.access` key (declared in `register.py`) is held through the `janitor-member` role and grants sign-in only. Tests: `tests/janitorial/test_janitor_app_sign_in.py`.
 - Separate, self-contained database with its own Alembic history (`alembic.ini`, `migrations/`); no references to HR/CAP/weather tables. Earlier web Drizzle migrations are historical only.
 - Migrations are hand-written SQL (`NNNN_<slug>.py`, revision `janitorial_NNNN`); `downgrade()` deliberately raises because the catalogue is retained data.
 - Tests: `tests/janitorial/` — `test_router.py` (v1 `/spec`, 503), `test_migration_0002.py` (sites, auxiliary promotion, area defaults trigger, seed parity), `test_portal_api.py` (access/scope, revisions and history, people, grants, shifts). Seeds: `scripts/seed_catalogues.py` from `seed/janitorial-spec.csv` (creates auxiliary buildings directly, matching the migration).

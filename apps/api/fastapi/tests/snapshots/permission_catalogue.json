@@ -64,6 +64,14 @@
       "audit_reads": false,
       "description": "Sign in to the GMS Dashboard"
     },
+    "app.janitor.access": {
+      "binding": "global",
+      "entitlement": "app",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign in to the Janitor app"
+    },
     "app.mbia.access": {
       "binding": "global",
       "entitlement": "app",
@@ -1908,6 +1916,12 @@
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
+      ]
+    },
+    "janitor-member": {
+      "description": "Janitor app member: sign in to the Janitor app; janitorial roles are separate",
+      "keys": [
+        "app.janitor.access"
       ]
     },
     "janitorial-cleaner": {
