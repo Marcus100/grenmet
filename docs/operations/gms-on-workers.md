@@ -8,7 +8,7 @@
 `apps/web/gms` builds for Workers the same way Events and gmsdash do. Read
 [events-on-workers.md](events-on-workers.md) for the background (DNS cutover
 mechanics, Sentry on workerd, known risks) and
-[gmsdash-on-workers.md](gmsdash-on-workers.md) for the shortest form of the
+the gmsdash Workers page (still in review) for the shortest form of the
 steps. This page lists what differs for the public weather site. It has no
 sign-in, so there is no SSO secret.
 
