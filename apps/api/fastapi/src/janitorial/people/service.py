@@ -44,17 +44,37 @@ JANITOR_APP = "janitorial"
 LINK_FORBIDDEN = (
     "Only Barrels staff and janitorial scope managers can link an organisation"
 )
-UNKNOWN_ORGANISATION = "No active organisation has that slug"
-NO_JANITOR_APP = (
-    "That organisation does not use Barrels Janitor. Switch the app on for it first."
+# One message for "no such slug", "inactive" and "app not switched on", so a
+# caller cannot probe which organisation slugs exist.
+UNUSABLE_ORGANISATION = (
+    "No active organisation with that slug uses Barrels Janitor. "
+    "Check the slug, and that the app is switched on for the organisation."
 )
 ORGANISATION_TAKEN = "Another contractor already uses that organisation"
 HAS_PHOTOS = "This contractor already has photos, so its organisation cannot change"
 
 
 async def _present(
-    session: AsyncSession, main: AsyncSession, contractors: list[Contractor]
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    contractors: list[Contractor],
 ) -> list[schemas.JanitorialContractor]:
+    # The organisation link is shown only to those who may change it.
+    show_link = access.all_buildings(user)
+    if not show_link:
+        return [
+            schemas.JanitorialContractor(
+                id=c.id,
+                name=c.name,
+                active=c.active,
+                revision=c.revision,
+                organisationId=None,
+                organisationSlug=None,
+                organisationLocked=False,
+            )
+            for c in contractors
+        ]
     ids = {c.organisation_id for c in contractors if c.organisation_id}
     slugs = await organisations_service.slugs_by_ids(main, ids)
     locked = (
@@ -121,7 +141,7 @@ async def staff_list(
     rows = [_staff(member, users.get(member.user_id)) for member in members]
     rows.sort(key=lambda row: (not row.active, (row.name or row.email or "").lower()))
     return schemas.JanitorialStaffList(
-        contractors=await _present(session, main, contractors), staff=rows
+        contractors=await _present(session, main, user, contractors), staff=rows
     )
 
 
@@ -131,13 +151,13 @@ async def staff_list(
 async def _active_organisation_id(main: AsyncSession, slug: str) -> str:
     organisation = await organisations_service.active_by_slug(main, slug.strip())
     if organisation is None:
-        raise AppValidationError(UNKNOWN_ORGANISATION)
+        raise AppValidationError(UNUSABLE_ORGANISATION)
     # Otherwise any scope manager could park an unrelated organisation here and
     # block the real contractor (one contractor per organisation).
     if not await organisations_service.is_app_enabled(
         main, organisation_id=organisation.id, app_key=JANITOR_APP
     ):
-        raise AppValidationError(NO_JANITOR_APP)
+        raise AppValidationError(UNUSABLE_ORGANISATION)
     return organisation.id
 
 
@@ -177,7 +197,7 @@ async def create_contractor(
         f"Contractor {payload.name} already exists, or another contractor "
         "already uses that organisation",
     )
-    return (await _present(session, main, [contractor]))[0]
+    return (await _present(session, main, user, [contractor]))[0]
 
 
 async def update_contractor(
@@ -208,7 +228,7 @@ async def update_contractor(
             changes=changes,
         )
     await history.commit(session, f"Contractor {payload.name} already exists")
-    return (await _present(session, main, [contractor]))[0]
+    return (await _present(session, main, user, [contractor]))[0]
 
 
 async def set_contractor_organisation(
@@ -267,7 +287,7 @@ async def set_contractor_organisation(
             changes=changes,
         )
         await history.commit(session, ORGANISATION_TAKEN)
-    return (await _present(session, main, [contractor]))[0]
+    return (await _present(session, main, user, [contractor]))[0]
 
 
 # --- Staff -----------------------------------------------------------------

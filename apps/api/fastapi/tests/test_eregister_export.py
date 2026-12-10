@@ -319,3 +319,29 @@ def test_gms_lead_holds_the_export_key():
     from src.auth.permissions import LATE_BUNDLE_KEYS
 
     assert ("gms-lead", "eregister.observations.export") in LATE_BUNDLE_KEYS
+
+
+async def test_personal_entries_nested_under_workbook_are_dropped(
+    send_client, db_async, batches
+):
+    client, _ = send_client
+    await _seed(
+        1,
+        body={
+            "air_temp": "30.0",
+            "workbook": {
+                "pressure": "1012.0",
+                "observer_initials": "NESTEDINITIALS",
+                "s3_remarks": "NESTEDREMARK",
+                "notes": "NESTEDNOTE",
+                "metar_text": "NESTEDMETAR",
+                "inner": [{"s5_national": "NESTEDLIST", "ok": "1"}],
+            },
+        },
+    )
+    headers = await _as_holder(db_async, "eregister.observations.export")
+    for fmt in ("json", "csv"):
+        text = (await client.get(URL, params=params(format=fmt), headers=headers)).text
+        assert "NESTED" not in text
+        assert "observer_initials" not in text
+        assert "1012.0" in text

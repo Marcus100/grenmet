@@ -79,6 +79,20 @@ def batch_session() -> AbstractAsyncContextManager[AsyncSession]:
     return _batch_session()
 
 
+def _without_personal(value: Any) -> Any:
+    """A copy with every personal entry removed at any depth: a body can nest the
+    coded entries under ``workbook`` (derive, encode, public)."""
+    if isinstance(value, dict):
+        return {
+            k: _without_personal(v)
+            for k, v in value.items()
+            if k not in PERSONAL_ENTRIES
+        }
+    if isinstance(value, list):
+        return [_without_personal(v) for v in value]
+    return value
+
+
 def _row(record: dict[str, Any]) -> dict[str, Any]:
     body = record["body"] if isinstance(record["body"], dict) else {}
     return {
@@ -89,9 +103,7 @@ def _row(record: dict[str, Any]) -> dict[str, Any]:
         "observed_at": record["observed_at"],
         "state": record["state"],
         "reviewed_at": record["reviewed_at"],
-        "fields": scrub_personal(
-            {k: v for k, v in body.items() if k not in PERSONAL_ENTRIES}
-        ),
+        "fields": scrub_personal(_without_personal(body)),
     }
 
 
