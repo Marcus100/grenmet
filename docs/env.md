@@ -550,6 +550,7 @@ Secrets are optional GitHub environment secrets (32+ characters).
 | `AUTH_API_V1_STR` | API version prefix |
 | `AUTH_ALLOWED_RETURN_HOSTS` | Safe redirect hosts used by shared auth helpers |
 | `CAP_API_URL` | **gms only.** FastAPI base URL for the unauthenticated public CAP endpoints (`/api/cap/*`) that render the current-warnings panel. Separate from `AUTH_API_URL` because these endpoints need no session |
+| `TRUSTED_WEB_SECRET` / `VISITOR_IP_PROXY_HOPS` | Worker only (not passed to the Docker service): the visitor-address pair, so the API keys the sign-in hand-off limit (`/auth/apps/gaa-admin/handoff/redeem`) on the visitor (`CF-Connecting-IP`, read on Workers only) and not on shared Cloudflare addresses. `TRUSTED_WEB_SECRET` is a Worker secret, the same value as the API's (32+ characters); the hops value is set in `wrangler.jsonc` (1) |
 | `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Optional browser error reporting |
 | `NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_HOST` | Optional browser analytics |
 | `NEXT_PUBLIC_SITE_URL` | Canonical public address, used as `metadataBase` so share previews get absolute links. Read at run time from the container (`docker-compose.deploy.yml` sets `https://<host>.${BASE_DOMAIN}`); the image build passes an address only for pages prerendered at build. Elections (Cloudflare Pages) sets it in its build. Defaults to the local port. gms, docs, events, elections, signal and mbia read it. |
