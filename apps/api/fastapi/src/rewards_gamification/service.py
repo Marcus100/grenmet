@@ -22,20 +22,20 @@ from sqlalchemy.orm import aliased
 from src.auth.models import User
 from src.organisations.config import organisations_settings
 from src.organisations.exceptions import SecretStorageUnavailableError
+from src.rewards import service, sources
+from src.rewards.exceptions import RewardsConflictError, RewardsValidationError
+from src.rewards.models import Entry, EntryKind, EntryStatus
 from src.utils import secret_box
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, utc_to_local
 
-from . import qr, service, sources
+from . import qr
 from .exceptions import (
     InvalidCheckInCodeError,
-    RewardsConflictError,
-    RewardsValidationError,
     TrailNotFoundError,
     VenueNotFoundError,
 )
-from .models import Entry, EntryKind, EntryStatus
-from .models_gamification import (
+from .models import (
     AchievementAward,
     AchievementDefinition,
     AchievementRule,
@@ -45,7 +45,7 @@ from .models_gamification import (
     TrailStop,
     Venue,
 )
-from .schemas_gamification import (
+from .schemas import (
     RewardsAchievementCreate,
     RewardsTrailCreate,
     RewardsTrailStopCreate,
