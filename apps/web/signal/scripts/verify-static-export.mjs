@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { apiBaseUrl } from "./static-export.mjs";
+import { inlinedApiProblem } from "./static-export.mjs";
 
 const REPORT_URI = /report-uri /u;
 const DRAFT_FLAG = /^draft:\s*true\s*$/mu;
@@ -107,13 +107,10 @@ if (existsSync(out) && statSync(out).isDirectory()) {
       "NEXT_PUBLIC_SENTRY_DSN is set but out/_headers has no report-uri (scripts/pages-headers.mjs did not add it)"
     );
   }
-  // The API origin is inlined into the client bundle at build time.
-  const expectedApi = apiBaseUrl({
-    CF_PAGES_BRANCH: process.env.CF_PAGES_BRANCH,
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
-  });
+  // The API origin the client chunks inline must be the one this build is meant to
+  // ship: exactly the production origin on a production Pages build.
   const files = walk(out);
-  const bundled = files
+  const chunks = files
     // Client chunks only: out/runtime-env.js is written from the same value, so it
     // would match even when every chunk Next built carries a different origin.
     .filter(
@@ -121,11 +118,13 @@ if (existsSync(out) && statSync(out).isDirectory()) {
         file.endsWith(".js") &&
         path.relative(out, file).split(path.sep)[0] === "_next"
     )
-    .some((file) => readFileSync(file, "utf8").includes(expectedApi));
-  if (!bundled) {
-    problems.push(
-      `the client bundle does not contain the build API origin ${expectedApi} (set NEXT_PUBLIC_API_URL in the shell or the Pages variables: a value only in .env.local reaches the bundle but not the scripts)`
-    );
+    .map((file) => readFileSync(file, "utf8"));
+  const apiProblem = inlinedApiProblem(chunks, {
+    CF_PAGES_BRANCH: process.env.CF_PAGES_BRANCH,
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+  });
+  if (apiProblem) {
+    problems.push(apiProblem);
   }
   for (const page of files.filter((file) => file.endsWith(".html"))) {
     if (!readFileSync(page, "utf8").includes("/runtime-env.js")) {

@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   apiBaseUrl,
+  inlinedApiProblem,
   PRODUCTION_API_URL,
   STAGING_API_URL,
 } from "./static-export.mjs";
@@ -196,4 +197,46 @@ test("the container serves /runtime-env.js and the image needs no API build argu
   assert.match(serve, NO_STORE);
   const dockerfile = read(path.join(root, "Dockerfile"));
   assert.match(dockerfile, COPY_RUNTIME_ENV);
+});
+
+const STAGING_PROBLEM = /staging/u;
+const chunk = (origin) =>
+  `x={NEXT_PUBLIC_API_URL:(0,K.c)("NEXT_PUBLIC_API_URL")??"${origin}",Y:1}`;
+
+test("a production Pages build must inline exactly the production API origin", () => {
+  const env = { CF_PAGES_BRANCH: "main" };
+  assert.equal(inlinedApiProblem([chunk(PRODUCTION_API_URL)], env), null);
+  assert.match(
+    inlinedApiProblem([chunk(STAGING_API_URL)], env),
+    STAGING_PROBLEM
+  );
+  // An explicit staging value cannot make a production build pass.
+  assert.ok(
+    inlinedApiProblem([chunk(STAGING_API_URL)], {
+      ...env,
+      NEXT_PUBLIC_API_URL: STAGING_API_URL,
+    })
+  );
+  assert.ok(
+    inlinedApiProblem([chunk("http://localhost:8000")], {
+      ...env,
+      NEXT_PUBLIC_API_URL: "http://localhost:8000",
+    })
+  );
+});
+
+test("other builds must inline the origin the build chose", () => {
+  assert.equal(inlinedApiProblem([chunk(STAGING_API_URL)], {}), null);
+  assert.ok(inlinedApiProblem([chunk(PRODUCTION_API_URL)], {}));
+});
+
+test("origins named elsewhere in the chunks are not the API client's", () => {
+  const catalogue = `["${PRODUCTION_API_URL}","${STAGING_API_URL}"]`;
+  assert.equal(
+    inlinedApiProblem([catalogue, chunk(PRODUCTION_API_URL)], {
+      CF_PAGES_BRANCH: "main",
+    }),
+    null
+  );
+  assert.ok(inlinedApiProblem([catalogue], { CF_PAGES_BRANCH: "main" }));
 });

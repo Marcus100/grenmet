@@ -132,7 +132,7 @@ const TURNSTILE_ARG = /NEXT_PUBLIC_TURNSTILE_SITE_KEY=(.+)$/gmu;
 
 // A static export inlines these at build time: an empty value would override the
 // Dockerfile default and ship the staging API (or no Turnstile key) to production.
-test("docs and signal images are built with the production API origin and Turnstile key", () => {
+test("docs, signal and mbia images are built with the production API origin and Turnstile key", () => {
   const workflow = readFileSync(
     new URL("../../.github/workflows/build-web-images.yml", import.meta.url),
     "utf8"
@@ -143,6 +143,7 @@ test("docs and signal images are built with the production API origin and Turnst
     for (const line of lines) {
       assert.ok(line.includes("matrix.image == 'web-docs'"));
       assert.ok(line.includes("matrix.image == 'web-signal'"));
+      assert.ok(line.includes("matrix.image == 'web-mbia'"));
     }
   }
 });

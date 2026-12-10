@@ -40,3 +40,29 @@ export function apiBaseUrl(env) {
   }
   return env.CF_PAGES_BRANCH === "main" ? PRODUCTION_API_URL : STAGING_API_URL;
 }
+
+const INLINED_API = /\("NEXT_PUBLIC_API_URL"\)\?\?"([^"]*)"/gu;
+
+/**
+ * Checks the API origin the client chunks inlined (the fallback after
+ * `readPublicEnv("NEXT_PUBLIC_API_URL")` in src/lib/env.ts), not any mention of an
+ * origin: the service catalogue names both API origins in every bundle. A production
+ * Pages build (`CF_PAGES_BRANCH=main`) must carry exactly the production origin,
+ * whatever `NEXT_PUBLIC_API_URL` says. Returns a problem text, or null.
+ */
+export function inlinedApiProblem(chunkTexts, env) {
+  const expected =
+    env.CF_PAGES_BRANCH === "main" ? PRODUCTION_API_URL : apiBaseUrl(env);
+  const found = new Set(
+    chunkTexts.flatMap((text) =>
+      [...text.matchAll(INLINED_API)].map((match) => match[1])
+    )
+  );
+  if (found.size === 0) {
+    return "no client chunk inlines NEXT_PUBLIC_API_URL (src/lib/env.ts changed shape?)";
+  }
+  if (found.size > 1 || !found.has(expected)) {
+    return `the client chunks inline the API origin ${[...found].join(", ")}, expected ${expected} (set NEXT_PUBLIC_API_URL in the shell or the Pages variables: a value only in .env.local reaches the bundle but not the scripts)`;
+  }
+  return null;
+}
