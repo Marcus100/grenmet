@@ -13,6 +13,15 @@ const UNTRUSTED_TRIGGERS = /pull_request|workflow_run|workflow_call/u;
 // A literal GitHub expression, not a JavaScript template.
 const PR_ONLY_CANCEL = `cancel-in-progress: \${{ github.event_name == 'pull_request' }}`;
 
+const REQUIRE_TOKEN = /check-environment-settings\.mjs --require-token/u;
+const EXIT_ZERO = /exit 0/u;
+const SKIPPING = /skipping/u;
+const PR_NUMBER = /pull_request\.number/u;
+const LABELED = /action == 'labeled'/u;
+const UNLABELED = /action == 'unlabeled'/u;
+const LABEL_OR_CODE = /&& 'label' \|\| 'code'/u;
+const GROUP_LINE = /^ {2}group: (.*)$/mu;
+const CANCEL_TRUE = /^ {2}cancel-in-progress: true$/mu;
 const readWorkflow = (name) =>
   readFileSync(
     new URL(`../../.github/workflows/${name}`, import.meta.url),
@@ -376,7 +385,11 @@ test("the restore drill runs monthly with production defaults and reports a fail
   assert.match(drill, MONTHLY_DRILL_SCHEDULE);
   // A scheduled run has no inputs, so each one needs a default.
   assert.ok(drill.includes("inputs.environment || 'production'"));
-  assert.ok(drill.includes("inputs.postgres_image || 'postgres:18'"));
+  assert.ok(
+    drill.includes(
+      "inputs.postgres_image || 'postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553'"
+    )
+  );
   assert.ok(drill.includes("inputs.api_check || false"));
   assert.ok(!RAW_ENVIRONMENT_INPUT.test(drill));
   // The self-hosted production runner is reachable only from a schedule or a manual
@@ -682,9 +695,9 @@ test("every workflow declares top-level permissions (#2372)", () => {
 
 test("environment drift check fails, never skips, without its token (#2372)", () => {
   const workflow = readWorkflow("environment-settings-drift.yml");
-  assert.match(workflow, /check-environment-settings\.mjs --require-token/u);
-  assert.doesNotMatch(workflow, /exit 0/u);
-  assert.doesNotMatch(workflow, /skipping/u);
+  assert.match(workflow, REQUIRE_TOKEN);
+  assert.doesNotMatch(workflow, EXIT_ZERO);
+  assert.doesNotMatch(workflow, SKIPPING);
 });
 
 test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () => {
@@ -700,10 +713,10 @@ test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () 
 
 test("a label edit never cancels the API breaking-changes run for a push (#3146)", () => {
   const workflow = readWorkflow("api-breaking-changes.yml");
-  const group = /^ {2}group: (.*)$/mu.exec(workflow)?.[1] ?? "";
-  assert.match(group, /pull_request\.number/u);
-  assert.match(group, /action == 'labeled'/u);
-  assert.match(group, /action == 'unlabeled'/u);
-  assert.match(group, /&& 'label' \|\| 'code'/u);
-  assert.match(workflow, /^ {2}cancel-in-progress: true$/mu);
+  const group = GROUP_LINE.exec(workflow)?.[1] ?? "";
+  assert.match(group, PR_NUMBER);
+  assert.match(group, LABELED);
+  assert.match(group, UNLABELED);
+  assert.match(group, LABEL_OR_CODE);
+  assert.match(workflow, CANCEL_TRUE);
 });
