@@ -34,6 +34,10 @@
 //   "Verdict: blocking findings (<sha>)". The output can still quote secrets
 //   the PR contains: the author scans it before quoting any of it.
 //
+// Setup: codex and node may come from PATH, nvm or mise. A mise shim (a link to
+// the mise executable) is resolved with `mise which`, and the directories of the
+// real codex and node lead the sandbox PATH so `#!/usr/bin/env node` works.
+//
 // Exit codes: 0 no blocking findings, 1 blocking findings, 3 no valid verdict,
 // 2 usage error, refusal or failure. Exit 0 is advisory evidence for the
 // author, never a merge gate.
@@ -99,6 +103,7 @@ export const SANDBOX_ETC = [
 ];
 const ROOT_LINKS = ["/bin", "/sbin", "/lib", "/lib64", "/lib32"];
 
+const MISE_SHIMS_DIR = /[\\/]mise[\\/]shims[\\/]/u;
 const MODEL_NAME = /^[\w.:-]+$/u;
 const SECRET_NAME = /TOKEN|KEY|SECRET|PASSWORD|^GH_|^GITHUB_/iu;
 // Agent instructions and config an agent CLI may load from its working
@@ -274,12 +279,15 @@ export function buildCodexArgs({ dir, prompt, lastMessageFile, model }) {
 
 // The environment codex runs with: the allow-list only, never a secret name,
 // HOME at `home` and CODEX_HOME at `codexHome`.
-export function minimalEnv(env, { home, codexHome } = {}) {
+export function minimalEnv(env, { home, codexHome, pathDirs = [] } = {}) {
   const out = {};
   for (const name of ENV_ALLOW) {
     if (env[name] && !SECRET_NAME.test(name)) {
       out[name] = env[name];
     }
+  }
+  if (pathDirs.length > 0) {
+    out.PATH = [...pathDirs, ...(out.PATH ? [out.PATH] : [])].join(delimiter);
   }
   if (codexHome) {
     out.CODEX_HOME = codexHome;
@@ -497,12 +505,40 @@ export function toolchainRoot(realBinary) {
   return dirname(realBinary);
 }
 
-export function resolveCodex(env) {
-  const codex = findOnPath("codex", env.PATH);
+// A mise shim: the PATH entry is a link to the mise executable itself (or
+// lives under mise/shims), so its real path is not the tool's install.
+export function isMiseShim(path) {
+  return basename(realOrSelf(path)) === "mise" || MISE_SHIMS_DIR.test(path);
+}
+
+function miseWhich(tool, env, spawn) {
+  const result = spawn("mise", ["which", tool], {
+    encoding: "utf8",
+    env,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  const found = result.error || result.status !== 0 ? "" : result.stdout.trim();
+  return found && isAbsolute(found) ? found : null;
+}
+
+// codex and node as found on PATH; a mise shim is replaced by the real install
+// (`mise which`), because the shim directory is not bound into the sandbox and
+// the shim itself is just the mise executable. Null when a shim cannot be
+// resolved.
+function unshim(name, env, spawn) {
+  const found = findOnPath(name, env.PATH);
+  if (!(found && isMiseShim(found))) {
+    return found;
+  }
+  return miseWhich(name, env, spawn);
+}
+
+export function resolveCodex(env, { spawn = spawnSync } = {}) {
+  const codex = unshim("codex", env, spawn);
   if (!codex) {
     return null;
   }
-  const node = findOnPath("node", env.PATH);
+  const node = unshim("node", env, spawn);
   const roots = [realOrSelf(codex), node && realOrSelf(node)]
     .filter(Boolean)
     .map(toolchainRoot)
@@ -510,7 +546,17 @@ export function resolveCodex(env) {
   for (const root of roots) {
     checkToolchainRoot(root, env.HOME);
   }
-  return { bin: realOrSelf(codex), roots: [...new Set(roots)] };
+  // `#!/usr/bin/env node` scripts (codex is one) look node up on the sandbox
+  // PATH, which would otherwise hold only the host's unbound directories.
+  const pathDirs = [codex, node]
+    .filter(Boolean)
+    .map((path) => realOrSelf(dirname(path)))
+    .filter((dir) => !isWithin("/usr", dir));
+  return {
+    bin: realOrSelf(codex),
+    pathDirs: [...new Set(pathDirs)],
+    roots: [...new Set(roots)],
+  };
 }
 
 // A toolchain root is bound into the sandbox, so it must never be /, the home
@@ -845,6 +891,7 @@ function runCodex(ctx, { options, outDir, dir, prompt, codex, system }) {
   const env = minimalEnv(ctx.env, {
     codexHome: prepareCodexHome(ctx.env, outDir),
     home,
+    pathDirs: codex.pathDirs,
   });
   const codexArgs = buildCodexArgs({
     dir,
