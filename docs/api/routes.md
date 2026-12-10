@@ -196,6 +196,7 @@ Totals: 849 paths and 1030 operations.
 | POST | `/api/v1/billing/org/portal-session` | org | yes | Open the Stripe Customer Portal | `billingCreateOrgPortalSession` |
 | GET | `/api/v1/billing/org/subscriptions` | org | yes | List the organisation's app subscriptions | `billingListAppSubscriptions` |
 | POST | `/api/v1/billing/org/subscriptions/checkout` | org | yes | Start an app subscription checkout | `billingCreateAppSubscriptionCheckout` |
+| GET | `/api/v1/billing/public/plans/bookings` | public | no | The Bookings price list | `billingGetBookingsPricing` |
 | GET | `/api/v1/billing/receivables` | — | yes | Receivables and ageing | `billingGetReceivables` |
 
 ## bookings
