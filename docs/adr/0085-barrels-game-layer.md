@@ -1,0 +1,339 @@
+# ADR-0085: Barrels game layer
+
+## Status
+
+Accepted 10 Dec 2026 (#3416, the owner's eight decisions). Not built. Amends
+[ADR-0030](0030-rewards-earn-sources-and-gamification.md) (the guardrails, the
+derived level of 5 Dec 2026 and its open expiry question) and
+[ADR-0058](0058-shared-profile-fundamentals-and-loyalty.md) (decision 4, scope
+of points, and decision 5, gamification). Everything in those two records that
+is not named here still holds. Uses
+[ADR-0075](0075-analytics-event-vocabulary-and-daily-counts.md) and
+[ADR-0077](0077-module-boundaries.md) and changes neither. The open points at
+the end need the owner's answer before the slice that names them.
+
+## Context
+
+The owner wants Barrels to feel like a living game. People earn as they use
+Barrels: purchases, bookings, tickets, check-ins and invites. Businesses set
+their own rewards. Streaks, levels and achievements bring people back.
+
+Two earlier records already cover most of the ground. ADR-0030 opened the
+rewards ledger to every product and added the passport, achievements,
+check-in streaks and an opt-in social layer, and it kept a list of bans.
+ADR-0058 made points a per-business programme on the same add-only ledger. On
+5 Dec 2026 an amendment to ADR-0030 added a Barrels-wide level and a number
+called "points" that is derived on every read and cannot be spent.
+
+That leaves one word, "points", meaning two different things, and no decision
+on a balance that people can spend outside a single business's stamp card.
+This record separates the two, and says what a spendable balance may and may
+not do.
+
+## Evidence
+
+- **Facts (high):**
+  - `rewards.entry` is append-only, keyed by account and organisation, and
+    balances are always sums. Its kinds today are `earn`, `redeem`, `reverse`
+    and `adjust`; the only programme kind is `stamp_card`
+    (`src/rewards/models.py`, `src/rewards/AGENTS.md`).
+  - `GET /rewards/me/summary` derives a level and "points" from real,
+    non-reversed actions. Nothing is stored and no ledger row is written
+    (`src/rewards/summary.py`).
+  - Streaks today count days with a venue check-in, derived from `check_in`
+    rows; the achievement rule is `streak_days`
+    (`src/rewards_gamification`).
+  - Leaderboards, challenges and gifting are behind feature flags, and
+    gifting is refused in production (`src/rewards_social/AGENTS.md`).
+  - Points expiry (12 months with no activity, a reminder 30 days before) was
+    decided in ADR-0030 and is not built. ADR-0058 planned the entry kinds
+    `expire`, `forfeit` and `debt` and the programme kind `points`; none is
+    built.
+  - The account holds no date of birth for customers. The profile planned in
+    ADR-0058 keeps a birthday as day and month only.
+  - Phone verification is not built (#2571).
+- **Interpretation:**
+  - A status score and a spendable balance behave differently and need
+    different rules. Mixing them is what makes loyalty schemes confusing and
+    what makes a status score start to look like money. (best practice, high)
+  - A balance that can be spent only with the party that issued and funded it
+    is an ordinary loyalty scheme. A balance that can be spent at any business
+    begins to look like stored value, and one business ends up owing for
+    another's promise. (speculation; needs legal advice; medium)
+  - Weekly streaks suit how often people really use these services. A daily
+    streak rewards opening the app, which is banned. (heuristic, medium)
+- **Uncertainty:**
+  - Whether Points that can be spent across businesses need a licence or other
+    permission in Grenada. Written legal advice settles it; until then that
+    stage is not built. (low)
+  - How an accountant wants the amounts owed for Barrels Points and for each
+    business's points reported. (low)
+
+## Options considered
+
+| Option | Gain | Cost or risk | Chosen |
+| --- | --- | --- | --- |
+| A. Keep one derived number; nothing spendable beyond stamp cards | Nothing to build, no new exposure | No reason to come back, businesses cannot shape their own rewards, and "points" keeps two meanings | No |
+| B. One currency that is both status and spendable | Simple to explain | Spending lowers a person's level; expiry and refunds would take status away; a status score becomes something owed | No |
+| C. Two currencies, spending opened in stages, each party funds its own (this record) | Status is safe and permanent; value owed stays small, named and reported; each stage has its own gate | Two words to teach; more ledger kinds; an age check | Yes |
+| D. Open spending at any business now, with a shared pool | Most attractive to people | Looks like stored value before any legal advice; settlement disputes between businesses | No |
+
+## Decision
+
+### 1. The decisions
+
+| # | Topic | Decision |
+| --- | --- | --- |
+| 1 | Currencies | Two. **XP** is for status: levels, streaks and badges. It is never spent and never goes down. **Points** are a balance a person can spend |
+| 2 | What Points buy | Staged. A business's points are spent at that business. Barrels Points are spent only on perks Barrels funds: subscription discounts, fee waivers, merchandise and event perks. Spending at any business waits for written legal advice. Never cash |
+| 3 | Funding | Each funds its own. There is no shared pool and no settlement between businesses |
+| 4 | Streak | The headline streak is weekly: at least one real action in a Grenada week. Daily streaks run only during festivals and trails |
+| 5 | Streak protection | A freeze is earned: one for every 4 active weeks, with at most 2 held. A freeze can also be bought with Points, never with money. A lapse never removes anything already earned |
+| 6 | Referrals | Rewarded when the friend takes a first real action, not when the friend signs up. Both people get XP and an achievement, and Points once Barrels Points exist. Phone-verified, at most 10 rewarded invites a month, and an existing account does not count |
+| 7 | Expiry | XP never expires. Points expire after 12 months with no activity, with a reminder 30 days before |
+| 8 | Age | 13 and over for Points, referral rewards and leaderboards. XP, the passport and badges are for everyone. This needs an age check at sign-up |
+
+### 2. XP and Points
+
+| | XP | Points |
+| --- | --- | --- |
+| Purpose | Status: level, streak, badges, achievements | A balance to spend on rewards |
+| Where it lives | Nowhere. It is worked out on every read from real, non-reversed actions, as `rewards/summary.py` does today | Rows in `rewards.entry`, one programme per funder |
+| Spent | Never | Yes, within the stages in section 6 |
+| Goes down | Never by expiry, lapse or spending | By spending, expiry, forfeit, or reversal of the action that earned them |
+| Expires | Never | After 12 months with no activity, reminder 30 days before |
+| Who owes it | Nobody; it has no value | The funder of the programme: the business, or Barrels |
+| Age | Everyone | 13 and over |
+
+**XP.** The derived Barrels-wide number added to ADR-0030 on 5 Dec 2026 is XP
+from now on. The name "points" on the summary and in the account app changes
+to XP in slice 2; the amounts per action and the level table stay. XP stays
+derived: no table, no ledger row and no write path. A person's XP can never be
+spent, transferred, bought or converted into Points, and Points never convert
+into XP. Payment size still never changes XP. No time window is applied, which
+answers the open expiry question in the ADR-0030 amendment: XP does not
+expire.
+
+**Points.** Points are ledger entries in `rewards.entry` and nowhere else.
+There is no second ledger and no stored balance. A points programme is the
+`points` programme kind that ADR-0058 planned, with its earning rules and
+rewards list stored as data. The entry kinds ADR-0058 planned are now needed
+and are added when their slice is built:
+
+- `expire`: written by the daily job when a balance has had no activity for 12
+  months;
+- `forfeit`: written when an account is deleted or a business leaves;
+- `debt`: written when points that were already spent are reversed by a
+  refund, and repaid by later earnings.
+
+Spending keeps the existing `redeem` debit and one-time code flow. A streak
+freeze bought with Points is a `redeem` entry against a reward on the rewards
+list; it needs no new kind. The append-only trigger, the unique
+`transaction_ref`, idempotent earning and the audit record apply to every new
+kind as they do today. Stamp cards are unchanged: they stay a business's own
+programme with their own balance.
+
+**Barrels Points** are the points of one programme that Barrels itself funds.
+They are not a pool of the businesses' points and they are never exchanged for
+a business's points. This amends ADR-0058 decision 4, which allowed only a
+later platform tier that counted activity: that tier is XP, and Barrels Points
+are a separate, Barrels-funded programme beside it.
+
+### 3. What is still banned, and what changes
+
+Still banned, for XP, Points and stamps alike:
+
+- buying Points, stamps or XP with money, in any form, including bundles,
+  top-ups and paid boosts;
+- cash-out, or anything that turns a balance back into money;
+- person-to-person transfer of anything that can be redeemed;
+- random or mystery rewards and loot mechanics;
+- rewards, XP or streak credit for opening the app;
+- boards ranked by spending, and any XP or rank that grows with the size of a
+  payment.
+
+What changes from ADR-0030 and ADR-0058:
+
+| Before | Now |
+| --- | --- |
+| "Points" meant both the derived level total and a business's programme balance | The derived total is XP. Points always means a ledger balance |
+| The only spendable balance was a business's own programme | Barrels may fund its own programme, Barrels Points, spent only on perks Barrels funds |
+| Streaks counted days with a venue check-in | The headline streak counts weeks with any real action. Daily streaks stay for festivals and trails only |
+| A missed day ended a streak | A freeze covers a missed week. Freezes are earned, and can be bought with Points |
+| No referral reward | A capped referral reward, paid on the friend's first real action |
+| No age rule | 13 and over for Points, referral rewards and leaderboards |
+| Expiry of the derived total was undecided | XP never expires; Points follow the 12-month rule |
+
+Gifting does not change: it stays limited to passport stamps and off in
+production (ADR-0030). A referral reward is not a transfer between people:
+Barrels issues each person's reward from its own programme, and neither person
+gives up anything.
+
+### 4. The streak freeze, and why buying one with Points keeps the ban
+
+A freeze keeps the weekly streak alive through one week with no real action.
+One is earned for every 4 active weeks, and at most 2 are held. A person can
+also buy one with Points. A freeze can never be bought with money.
+
+This is the one place where something in the game is "bought", so the reason
+it is allowed is written down:
+
+1. **No money enters.** The ban on buying points exists so that money cannot
+   be turned into a balance, which is what makes a balance act as stored
+   value, and so that nobody can pay to get ahead. A freeze purchase moves
+   Points out of a balance. Nothing is paid in.
+2. **The path from money stays closed.** Points come only from real actions
+   and cannot be bought. So there is no route from money to Points to a
+   freeze. If Points could ever be bought, this exception would become
+   pay-to-keep-your-streak; that is why the two rules stand or fall together.
+3. **It is ordinary redemption.** Spending Points on a reward is what Points
+   are for. A freeze is one more entry on the rewards list, funded by Barrels
+   like its other perks.
+4. **A freeze is not value.** It cannot be transferred, gifted, sold, cashed
+   or turned back into Points. It has a fixed, published price and a cap on
+   how many are held, and there is nothing random about it.
+5. **It protects status and grants none.** A freeze adds no XP and no Points.
+   It only stops a streak from ending, and a lapse removes nothing already
+   earned in any case.
+
+A freeze purchase is a real `redeem` entry, so it is audited, it counts as
+activity on the balance, and it is refused for anyone under 13 because Points
+are.
+
+### 5. The 13 and over rule
+
+- Points (earning, holding and spending), referral rewards and leaderboards
+  need a person who is 13 or over. XP, levels, the passport, badges,
+  achievements and streaks are for everyone.
+- Sign-up asks for what is needed to decide this and no more
+  ([ADR-0072](0072-barrels-id-and-app-store.md): a field is asked for when it
+  is needed). The account keeps the answer to "13 or over" and when it was
+  given, not a full date of birth, unless another feature already needs one.
+- **Unknown is treated as under 13.** An account with no answer gets XP and
+  badges and is asked the question the first time it reaches a 13-and-over
+  feature. That covers accounts created before the check exists.
+- The API enforces the rule, not the page: a points programme does not credit,
+  a redemption is refused, a referral reward is not issued and a leaderboard
+  opt-in is refused.
+- The leaderboards that already exist behind flags gain this gate before any
+  flag is turned on in production.
+- ADR-0075 already sends no behavioural events for anything aimed at children
+  under 13. Game events follow its vocabulary and that rule.
+
+### 6. Spending, in stages
+
+| Stage | Who funds | Where Points are spent | Gate before it is switched on |
+| --- | --- | --- | --- |
+| 1 | The business | At that business only, on its own rewards list | An accountant signs off the wording of the liability report (ADR-0058) |
+| 2 | Barrels | Only on perks Barrels funds: subscription discounts, fee waivers, merchandise, event perks, streak freezes | A lawyer and an accountant review the programme and its terms |
+| 3 | A partner business, for its own offer | At businesses other than the one where the Points were earned | **Written legal advice, held by the owner, that says this is permitted and on what terms.** Not built, not designed in detail and not switched on in any environment before then |
+
+Rules for every stage:
+
+- Never cash, and never a cash equivalent such as a voucher that can be
+  refunded for money.
+- Each funder pays for its own rewards. There is no shared pool and no
+  settlement between businesses. Stage 3, if it is ever allowed, is designed
+  only after the advice and gets its own record.
+- A discount or fee waiver bought with Barrels Points reduces what Barrels
+  charges. It never changes what a business is paid.
+- Each stage is behind its own feature flag
+  ([ADR-0020](0020-feature-flags-with-success-metrics.md)) and stage 3 also
+  behind a hard setting refused in production, as gifting is today.
+- The liability report covers every programme, Barrels' own included.
+
+### 7. Streaks and referrals
+
+- **Weekly streak.** A week counts when the person has at least one real
+  action in it, in Grenada time. A real action is one from the earn-source
+  catalogue (`sources.py`): an admission, a completed booking, a payment, a
+  venue check-in and the sources added later. Opening the app, signing in and
+  viewing a page never count. The streak is derived on every read, like XP.
+- **Daily streaks** exist only inside a festival or a trail with a window, and
+  end with it. The existing check-in streak and the `streak_days` rule serve
+  these.
+- **A lapse** ends the streak count and nothing else. XP, level, badges,
+  achievements and Points are untouched.
+- **Referrals.** The reward is issued when the invited person takes a first
+  real action, never at sign-up. The invited person's phone must be verified
+  (#2571) and the account must be new. At most 10 invites are rewarded per
+  person per month; more can be sent, and they earn nothing. Both people get
+  XP and an achievement. Points are added once Barrels Points exist, and only
+  for people who are 13 or over.
+- **Nudges.** Game notifications are capped at one nudge a week per person
+  (slice 9), and a person can turn them off.
+
+### 8. Where the code goes
+
+`rewards` keeps the ledger, programmes, earning rules, the rewards list,
+expiry and the summary. `rewards_gamification` keeps streaks, freezes,
+achievements, trails and check-ins. `rewards_social` keeps leaderboards,
+challenges and gifting. Referrals and the age answer are placed when their
+slices are designed. Products still only emit `rewards.qualifying_action`
+through the outbox; `rewards` imports no product (ADR-0077). Every schema
+change is additive.
+
+### 9. Slice order
+
+| # | Slice | Needs first |
+| --- | --- | --- |
+| 1 | This record | Done |
+| 2 | Rewards page (#2730) with the XP name; the summary's `points` become XP | A contract change: regenerate the OpenAPI file and the client |
+| 3 | Weekly streak, earned freezes, and the freeze bought with Points | The purchase part needs a Points programme to exist (open point 1) |
+| 4 | More earn sources: payments, invoices, a commerce sale | None |
+| 5 | Achievement rule types, tiers and personal quests | None |
+| 6 | Referrals | Phone verification (#2571) and the age check |
+| 7 | Per-business points: earning rules, rewards list, expiry job, liability report, and the organisation admin page (ADR-0058 slice 3) | The age check; an accountant |
+| 8 | Barrels Points: the platform programme and its catalogue | A lawyer and an accountant |
+| 9 | Game notifications: bell and email, at most one nudge a week | None |
+| 10 | Partner-funded spending across businesses | Written legal advice (stage 3) |
+
+The age check has no slice of its own in #3416. It must land before the first
+slice that credits Points or rewards a referral, so it is built with slice 6
+or 7, whichever comes first.
+
+## Consequences
+
+- "Points" now has one meaning. The summary endpoint, the account app and the
+  strategy text change their wording, and the API field rename in slice 2 is a
+  breaking change to a generated contract with one known consumer.
+- A person's status is permanent. Refunds, expiry and lapses can lower a
+  Points balance and never a level, with one exception that is not a penalty:
+  an action that is reversed was never real, so it stops counting toward XP
+  (open point 2).
+- Barrels takes on something it owes: unspent Barrels Points. It needs the
+  liability report, a budget for perks and an accountant's view before
+  stage 2.
+- Sign-up gains an age question, and the account gains one more piece of
+  personal data with its own line in the retention table.
+- The ledger gains three entry kinds and the `points` programme kind, and a
+  daily expiry job that also sends the reminder.
+- The bans become easier to test: no route accepts money for Points, stamps,
+  XP or a freeze; no XP reader looks at an amount; a freeze purchase writes a
+  `redeem` entry and nothing else.
+- Spending across businesses is forbidden until the owner holds written legal
+  advice. No agent builds, designs in detail or switches on stage 3 before
+  then.
+- Harder: two currencies must be explained on one page without making either
+  look like money.
+
+## Open points for the owner
+
+1. **Which Points buy a freeze, and when.** This record reads decision 5 as
+   Barrels Points, because a streak freeze is a perk Barrels funds and a
+   business's points are spent only at that business. Barrels Points arrive in
+   slice 8, after the streak in slice 3. So slice 3 ships earned freezes, and
+   the purchase stays switched off until slice 8, unless the owner chooses
+   otherwise.
+2. **"XP never goes down" and reversed actions.** XP is derived from
+   non-reversed actions, so a refunded order or a cancelled event lowers the
+   total today. This record keeps that: it protects against earning XP from
+   purchases that are then refunded. The alternative is to keep XP for
+   reversed actions.
+3. **The cap of 2 freezes.** Recommended: the cap covers earned and bought
+   freezes together, so Points cannot stockpile protection.
+4. **The price of a freeze,** and whether it is the same for everyone.
+5. **The week.** Recommended: Monday to Sunday in Grenada time.
+6. **Stamp cards and people under 13.** Decision 8 names Points. Whether a
+   business's stamp card, which can be redeemed, follows the same rule is not
+   decided. Recommended: the same rule.
