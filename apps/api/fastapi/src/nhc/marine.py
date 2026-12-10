@@ -9,7 +9,7 @@ happens in the editor.
 import re
 from typing import NamedTuple
 
-from .nhc_schemas import NhcMarinePeriod
+from .schemas import NhcMarinePeriod
 
 DIRECTION = r"(?:NNE|ENE|ESE|SSE|SSW|WSW|WNW|NNW|NE|SE|SW|NW|N|E|S|W)"
 VARIABLE = "Variable"

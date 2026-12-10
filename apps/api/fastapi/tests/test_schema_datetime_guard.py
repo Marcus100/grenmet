@@ -137,7 +137,7 @@ MAP_TYPE_EXEMPTIONS = {
     "src.auth.passkeys.schemas.PasskeySignInVerify.credential": "WebAuthn assertion credential JSON from the browser, verified by py_webauthn",
     "src.auth.passkeys.schemas.PasskeyCeremonyVerify.credential": "WebAuthn assertion credential JSON from the browser for the second step, verified by py_webauthn",
     "src.auth.passkeys.schemas.StepUpCeremonyVerify.credential": "WebAuthn assertion credential JSON from the browser for step-up, verified by py_webauthn",
-    "src.wxwatch.nhc_schemas.NhcPrefill.values": "proposed legacy scalar product values; structured facts are typed separately",
+    "src.nhc.schemas.NhcPrefill.values": "proposed legacy scalar product values; structured facts are typed separately",
 }
 
 

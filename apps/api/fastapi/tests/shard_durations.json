@@ -537,10 +537,10 @@
  "tests/wxwatch/test_ingestion.py": 2.1,
  "tests/wxwatch/test_migration.py": 1.0,
  "tests/wxwatch/test_nhc_alerts.py": 4.0,
- "tests/wxwatch/test_nhc_flow.py": 22.5,
- "tests/wxwatch/test_nhc_import.py": 1.3,
- "tests/wxwatch/test_nhc_marine.py": 0.7,
- "tests/wxwatch/test_nhc_marine_guidance.py": 1.7,
- "tests/wxwatch/test_nhc_workspace.py": 6.3,
+ "tests/nhc/test_nhc_flow.py": 22.5,
+ "tests/nhc/test_nhc_import.py": 1.3,
+ "tests/nhc/test_nhc_marine.py": 0.7,
+ "tests/nhc/test_nhc_marine_guidance.py": 1.7,
+ "tests/nhc/test_nhc_workspace.py": 6.3,
  "tests/wxwatch/test_public.py": 2.3
 }
