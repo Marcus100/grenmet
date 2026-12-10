@@ -94,6 +94,9 @@ INVENTORY: dict[str, Decision] = {
     "src/almanac/models.py:TidePrediction.status": _attribute(
         "the source agency's label for a tide prediction"
     ),
+    "src/aviationmet/models.py:AviationWarning.status": _table(
+        "src/aviationmet/transitions.py"
+    ),
     "src/billing/models.py:Invoice.status": _table("src/billing/transitions.py"),
     "src/billing/models.py:AppSubscription.status": _table(
         "src/billing/app_subscription_transitions.py"
@@ -215,7 +218,7 @@ INVENTORY: dict[str, Decision] = {
         "a programme is active or paused by the organisation, either way round"
     ),
     "src/rewards/models.py:Entry.status": _table("src/rewards/transitions.py"),
-    "src/rewards/models_gamification.py:Trail.status": _attribute(
+    "src/rewards_gamification/models.py:Trail.status": _attribute(
         "set from the trail form with the rest of its fields"
     ),
     "src/rewards_social/models.py:Challenge.status": _switch(

@@ -13,6 +13,7 @@ from src.auth.models import Role, RoleAssignmentScope, User
 from src.auth.permissions import seed_permissions_and_roles_async
 from src.auth.policy import can_act_on_user
 from src.auth.utils import create_access_token
+from src.baseline.console_guard import TRUSTED
 from src.dependencies import get_current_user
 from src.exceptions import AppException
 from src.hr.documents import service
@@ -470,6 +471,7 @@ async def test_cross_org_employment_and_supervisor_are_rejected(db_async: AsyncS
             current_user=actor,
             target_user_id=employee.id,
             employment_update=EmploymentUpdate(supervisor_id=outsider.id),
+            console_guard=TRUSTED,
         )
     employment.organisation_id = "gaa"
     with pytest.raises(IntegrityError):

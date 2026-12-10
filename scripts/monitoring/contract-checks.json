@@ -124,6 +124,7 @@
       "/api/v1/auth/users/me/security",
       "/api/v1/auth/users/me/security/2fa",
       "/api/v1/auth/users/me/username",
+      "/api/v1/aviationmet/org/warnings",
       "/api/v1/billing/customers",
       "/api/v1/billing/invoices",
       "/api/v1/billing/org/subscriptions",
@@ -236,6 +237,8 @@
       "/api/v1/janitorial/access",
       "/api/v1/janitorial/catalogue",
       "/api/v1/janitorial/grants",
+      "/api/v1/janitorial/me/shift-assignments",
+      "/api/v1/janitorial/me/visits",
       "/api/v1/janitorial/spec",
       "/api/v1/janitorial/staff",
       "/api/v1/models/access",
@@ -378,6 +381,10 @@
       {
         "path": "/api/v1/auth/passkeys",
         "reason": "lists the caller's own passkeys; answers 404 while the passkeys flag is off, so the sweep cannot judge it"
+      },
+      {
+        "path": "/api/v1/auth/passkeys/eligibility",
+        "reason": "says whether the caller may register a passkey; answers 404 while the passkeys flag is off, so the sweep cannot judge it"
       },
       {
         "path": "/api/v1/payments/org/connect",

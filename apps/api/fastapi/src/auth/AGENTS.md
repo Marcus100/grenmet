@@ -27,7 +27,7 @@
 - Staff-role and owner/admin gates accept admin-activated accounts as verified (ADR-0018, doc).
 - Phone code delivery stays `disabled` in production until a provider is approved. Rate-limited endpoints use `src.rate_limit.limiter`; keep limits on every new unauthenticated route; mail limits key on `rate_limit.mail_limit_address`.
 - Any code path that changes `User.email` or deletes a user calls `contacts.service.unlink_account` through the service (ADR-0058, #1384). Any new path changing `user.email` to a new real address must also call `totp_enrolment.ensure_email_change_allowed` (anonymisation writes a placeholder without it) and re-set `email_verification_required` (detail: `docs/api/auth-decisions.md`).
-- Activation uses hashed, expiring, one-use challenges; audit events carry no secrets (`docs/operations/staff-onboarding.md`). Step-up: `docs/security.md`. First password: `password_add.py` docstring.
+- Activation uses hashed, expiring, one-use challenges; audit events carry no secrets (`docs/operations/staff-onboarding.md`). Step-up and passkeys as two-step (`second_factor.py`, `passkeys/two_step.py`; never for superusers): `docs/security.md`. First password: `password_add.py` docstring.
 
 ## Change checklist
 - New permission: declare in its module's manifest (three-part name, `risk`, `entitlement` for an organisation key) and update the snapshot.

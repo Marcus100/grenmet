@@ -19,12 +19,27 @@ export interface QueuedPunch {
   deviceTime: string;
   /** Idempotency key: the same key always means the same punch. */
   key: string;
-  /** The signed-in person who made the punch. Only they may send it. */
+  /**
+   * The signed-in person who made the punch. Only they may send it. It is the
+   * opaque server user id, never an email or other personal data: it forms
+   * part of the storage key name.
+   */
   ownerId: string;
   /** A short code from the server for a rejected punch. Never personal. */
   rejectCode?: string;
+  /**
+   * Set while one tab is sending this punch (ISO 8601). Another tab skips the
+   * punch until the lease ends, so a crashed tab cannot block it for good.
+   */
+  sendingSince?: string;
   /** "pending" waits for a connection; "rejected" was refused for good. */
   status: "pending" | "rejected";
+  /**
+   * The phone's clock when the punch was written to the outbox, ISO 8601. The
+   * 12 and 24 hour expiry counts from it, so a clock stepped back later never
+   * drops a real punch. Old entries without it fall back to `deviceTime`.
+   */
+  storedAt?: string;
   /** The clock point's token, read from its tag or code. */
   token: string;
 }
@@ -56,8 +71,16 @@ export interface PunchOutboxOptions {
   isOnline?: () => boolean;
   newKey?: () => string;
   now?: () => Date;
-  /** The signed-in person. Make a new outbox for each sign-in. */
+  /**
+   * The signed-in person's opaque server user id (never an email). Must not be
+   * empty or whitespace. Make a new outbox for each sign-in.
+   */
   ownerId: string;
+  /**
+   * Sends one punch. The host's `send` must return `retry` when
+   * `punch.ownerId` is not the signed-in user, so one person's punch is never
+   * sent under another person's session.
+   */
   send: (punch: QueuedPunch) => Promise<SendResult>;
   store: OutboxStore;
 }
@@ -81,11 +104,16 @@ export interface PunchOutbox {
 
 const STORAGE_PREFIX = "pwa-kit.punches.";
 
-/** One key per person, so a shared phone never mixes two people's punches. */
+/**
+ * One key per person, so a shared phone never mixes two people's punches.
+ * `ownerId` is the opaque server user id, never an email: it is part of the
+ * storage key name. An empty or whitespace id throws.
+ */
 export function localStorageOutboxStore(
   ownerId: string,
   storage: Pick<Storage, "getItem" | "setItem"> | null = safeLocalStorage()
 ): OutboxStore {
+  assertOwnerId(ownerId);
   const storageKey = `${STORAGE_PREFIX}${ownerId}`;
   // Once storage fails, the queue lives here so load and save agree and a
   // punch shown on screen is still sent.
@@ -145,6 +173,12 @@ export function clearAllPunchOutboxes(
   }
 }
 
+function assertOwnerId(ownerId: string): void {
+  if (typeof ownerId !== "string" || ownerId.trim() === "") {
+    throw new Error("ownerId must be a non-empty server user id");
+  }
+}
+
 function safeLocalStorage(): Storage | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
@@ -164,6 +198,8 @@ function isQueuedPunch(value: unknown): value is QueuedPunch {
     typeof v.ownerId === "string" &&
     typeof v.deviceTime === "string" &&
     (v.accuracyMeters === null || typeof v.accuracyMeters === "number") &&
+    (v.storedAt === undefined || typeof v.storedAt === "string") &&
+    (v.sendingSince === undefined || typeof v.sendingSince === "string") &&
     (v.status === "pending" || v.status === "rejected")
   );
 }
@@ -172,6 +208,10 @@ function isQueuedPunch(value: unknown): value is QueuedPunch {
 export const PENDING_PUNCH_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 /** Refused punches are dropped after this. */
 export const REJECTED_PUNCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** A stored time further ahead of now than this counts as expired. */
+export const FUTURE_PUNCH_MAX_MS = 24 * 60 * 60 * 1000;
+/** How long one tab's claim on a punch holds before another tab may send it. */
+export const PUNCH_SEND_LEASE_MS = 60 * 1000;
 
 export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   const now = options.now ?? (() => new Date());
@@ -179,12 +219,49 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   const isOnline = options.isOnline ?? (() => navigator.onLine);
   const listeners = new Set<() => void>();
   const { ownerId } = options;
+  assertOwnerId(ownerId);
   let running: Promise<void> | null = null;
   let rerun = false;
+  let leaseTimer: ReturnType<typeof setTimeout> | null = null;
+  let wakeAt: number | null = null;
+  // Set by stop() and clear(): no wake-up may be armed until start() runs.
+  let stopped = false;
 
+  function stopTimer(): void {
+    if (leaseTimer !== null) {
+      clearTimeout(leaseTimer);
+      leaseTimer = null;
+    }
+  }
+
+  // A punch claimed by a tab that may have died is retried once its lease ends.
+  function scheduleWake(): void {
+    stopTimer();
+    if (stopped) {
+      wakeAt = null;
+      return;
+    }
+    if (wakeAt === null) {
+      return;
+    }
+    const delay = Math.max(wakeAt - now().getTime(), 0) + 1;
+    wakeAt = null;
+    leaseTimer = setTimeout(() => {
+      leaseTimer = null;
+      if (!stopped) {
+        void flush();
+      }
+    }, delay);
+  }
+
+  // Age counts from the local stored-at time (device time for old entries).
+  // A negative age (clock stepped back) never expires a punch: it is sent and
+  // the server, which is authoritative on time, decides.
   function expired(p: QueuedPunch): boolean {
-    const age = now().getTime() - Date.parse(p.deviceTime);
-    if (Number.isNaN(age)) {
+    const age = now().getTime() - Date.parse(p.storedAt ?? p.deviceTime);
+    // A time more than a day ahead is a clock error that never heals: drop it.
+    // A smaller negative age is kept and sent; the server decides on time.
+    if (Number.isNaN(age) || age < -FUTURE_PUNCH_MAX_MS) {
       return true;
     }
     return (
@@ -213,19 +290,71 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
     }
   }
 
+  function claimed(p: QueuedPunch): boolean {
+    if (!p.sendingSince) {
+      return false;
+    }
+    const age = now().getTime() - Date.parse(p.sendingSince);
+    return age >= 0 && age < PUNCH_SEND_LEASE_MS;
+  }
+
+  function release(key: string): void {
+    commit((cur) =>
+      cur.map((p) => {
+        if (p.key !== key) {
+          return p;
+        }
+        const { sendingSince: _released, ...rest } = p;
+        return rest;
+      })
+    );
+  }
+
+  // Marks a still-pending, unclaimed punch in flight and returns it. A punch
+  // claimed by another tab is left, and a wake-up is planned for its lease end.
+  function claim(key: string): QueuedPunch | null {
+    const queued = fresh().find((p) => p.key === key);
+    if (queued?.status !== "pending") {
+      return null;
+    }
+    if (claimed(queued)) {
+      const end = Date.parse(queued.sendingSince ?? "") + PUNCH_SEND_LEASE_MS;
+      wakeAt = wakeAt === null ? end : Math.min(wakeAt, end);
+      return null;
+    }
+    const mark = { ...queued, sendingSince: now().toISOString() };
+    commit((cur) => cur.map((p) => (p.key === key ? mark : p)));
+    return queued;
+  }
+
   async function run(): Promise<boolean> {
     let progressed = false;
-    for (const queued of fresh().filter((p) => p.status === "pending")) {
-      if (!isOnline()) {
+    const keys = fresh()
+      .filter((p) => p.status === "pending")
+      .map((p) => p.key);
+    for (const key of keys) {
+      // stop() or clear() may have run during the previous send: the answer
+      // to that send is already recorded, but nothing more is sent.
+      if (stopped || !isOnline()) {
         return progressed;
+      }
+      // Best-effort guard against another tab sending the same punch on one
+      // `online` event: re-read, skip a punch that is gone or claimed, and
+      // mark it in flight before sending. The real guard is the server's
+      // idempotency key.
+      const queued = claim(key);
+      if (!queued) {
+        continue;
       }
       let result: SendResult;
       try {
         result = await options.send(queued);
       } catch {
+        release(key);
         return progressed;
       }
       if (result.outcome === "retry") {
+        release(key);
         return progressed;
       }
       progressed = true;
@@ -233,7 +362,12 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
         commit((cur) =>
           cur.map((p) =>
             p.key === queued.key
-              ? { ...p, status: "rejected", rejectCode: result.code }
+              ? {
+                  ...p,
+                  sendingSince: undefined,
+                  status: "rejected",
+                  rejectCode: result.code,
+                }
               : p
           )
         );
@@ -250,7 +384,8 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
     do {
       rerun = false;
       progressed = await run();
-    } while (rerun && progressed);
+    } while (rerun && progressed && !stopped);
+    scheduleWake();
   }
 
   function flush(): Promise<void> {
@@ -271,6 +406,7 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
         ownerId,
         token: input.token,
         deviceTime: now().toISOString(),
+        storedAt: now().toISOString(),
         accuracyMeters: input.accuracyMeters,
         status: "pending",
       };
@@ -288,6 +424,9 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
       );
     },
     clear() {
+      stopped = true;
+      stopTimer();
+      wakeAt = null;
       commit(() => []);
     },
     subscribe(listener) {
@@ -298,11 +437,17 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
       const onOnline = () => {
         void flush();
       };
+      stopped = false;
       target.addEventListener("online", onOnline);
       if (isOnline()) {
         void flush();
       }
-      return () => target.removeEventListener("online", onOnline);
+      return () => {
+        stopped = true;
+        target.removeEventListener("online", onOnline);
+        stopTimer();
+        wakeAt = null;
+      };
     },
   };
 }

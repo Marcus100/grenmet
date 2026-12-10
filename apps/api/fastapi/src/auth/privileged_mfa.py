@@ -5,12 +5,14 @@ import uuid
 import jwt
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import apps, service, totp
+from src.auth import apps, service
 from src.auth.config import auth_settings
 from src.auth.exceptions import SignInAgainError
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
 from src.auth.permissions import TWO_STEP_PERMISSION_KEYS
+from src.auth.second_factor import has_passkey_factor
+from src.auth.superuser_mfa import has_authenticator
 from src.auth.utils import decode_access_token
 from src.exceptions import AuthorizationError
 
@@ -85,7 +87,7 @@ async def require_mfa_session(
     login_session: LoginSession | None = None,
     app_key: str | None = None,
 ) -> None:
-    """Mode-independent check: an enrolled authenticator and a session that passed MFA.
+    """Mode-independent check: an enrolled second factor and a session that passed MFA.
 
     A bearer token without a ``sid`` (legacy) or whose session never completed the
     factor check (``mfa_verified_at`` empty) is refused."""
@@ -93,7 +95,9 @@ async def require_mfa_session(
         session_id = session_id_from_token(token)
         if session_id is not None:
             login_session = await session.get(LoginSession, session_id)
-    if not user.totp_enabled or not totp.is_encrypted(user.totp_secret):
+    # An authenticator app, or a passkey for staff who are not superusers (ADR-0082
+    # decision 6); a superuser's passkey never counts as enrolment.
+    if not has_authenticator(user) and not await has_passkey_factor(session, user):
         raise AuthorizationError(
             "Set up two-step verification and save recovery codes in account "
             "security before using privileged staff tools "

@@ -29,6 +29,7 @@ from src.auth.organisation_scope import (
 from src.auth.policy import STAFF_ROLE, require_permission
 from src.auth.schemas import UserRoleAssignmentCreate
 from src.baseline import service
+from src.baseline.console_guard import ConsoleCheck
 from src.baseline.schemas import StaffAddInput, StaffAddResult, StaffInput
 from src.exceptions import AppException, NotFoundError
 from src.staff.models import Department, EmploymentRecord, EmploymentStatus
@@ -165,7 +166,11 @@ async def _kept_supervisor(
 
 
 async def add_staff(
-    session: AsyncSession, actor: User, body: StaffAddInput
+    session: AsyncSession,
+    actor: User,
+    body: StaffAddInput,
+    *,
+    console_guard: ConsoleCheck,
 ) -> StaffAddResult:
     department = await session.get(Department, body.department_id)
     # A missing department and one in another organisation answer the same.
@@ -185,7 +190,7 @@ async def add_staff(
         if role.name != STAFF_ROLE  # approval grants the ordinary staff role
     ]
     try:
-        result = await _add(session, actor, body, department.name, roles)
+        result = await _add(session, actor, body, department.name, roles, console_guard)
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
@@ -204,6 +209,7 @@ async def _add(
     body: StaffAddInput,
     department_name: str,
     roles: list[Role],
+    console_guard: ConsoleCheck,
 ) -> StaffAddResult:
     user, created = await _find_or_create(session, actor, body)
     before = await employment_for(session, user.id)
@@ -224,6 +230,7 @@ async def _add(
         ),
         commit=False,
         claim_unassigned=True,
+        console_guard=console_guard,
     )
     approved = False
     if user.registration_pending:
