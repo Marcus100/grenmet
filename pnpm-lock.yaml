@@ -4929,6 +4929,10 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@inquirer/ansi@2.0.8':
+    resolution: {integrity: sha512-WpQM+Ti6Z40EFwwt+uL2p4UabT+W179zHp6HhLVOzfbwnVn05IPO/eXIZXGNqcT1jbQ15SujNLzQ39k4QPPxBQ==}
+    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
+
   '@inquirer/ansi@2.1.2':
     resolution: {integrity: sha512-gs91nc/KlpNAEWKdSrxZ+Sqwv/IxWMXvGkORdr0gmAz1eDre1o9Y7RCusRMS78TvUyNGiy+nPjQpIsMk2FDZfg==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
@@ -4942,8 +4946,26 @@ packages:
       '@types/node':
         optional: true
 
+  '@inquirer/confirm@6.3.2':
+    resolution: {integrity: sha512-Xvr/0HggjddPtGppuqVmxhTw+Hr8PvsZ/k0HmOEaAqQEt80OITNkFWnsdNmyT0/eM4Ab+iJLx2R8rctlEyfSVg==}
+    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
+    peerDependencies:
+      '@types/node': '>=18'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
   '@inquirer/confirm@6.4.2':
     resolution: {integrity: sha512-4vqBFW+CLfZRwfA5DHAPMvpR3KA7JEoWEpiqkQFAEKKodc60R5I4P2Cus0dKP5hQokkhzvp3plGuhqHY0gvq7A==}
+    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
+    peerDependencies:
+      '@types/node': '>=18'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
+  '@inquirer/core@12.0.3':
+    resolution: {integrity: sha512-wsSy0sznmXwkty+2PzZwx00Cazc/E0r0B7mAzdGROz2Ct+DFZXaK7WDjGZvgjRldxH5ZhFVfF2lgkYrqgOw2KA==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -4986,6 +5008,10 @@ packages:
     peerDependenciesMeta:
       '@types/node':
         optional: true
+
+  '@inquirer/figures@2.0.9':
+    resolution: {integrity: sha512-EAWgUTGQ/Umgga51dE3B2PUHbufuXarDfg86uVgoSgNHNNQnyFKcOrQLWVqYMghuSyHh8+2HUH0Js9cTC1WAdg==}
+    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
 
   '@inquirer/figures@2.1.1':
     resolution: {integrity: sha512-63AOoKi9Wlsd1G+X5dKRg15GzN/WIEf0VghxHkcVn9JswideMlwq40qJMAO3II6JyhpDZPmi3CmVKjwOSYBAmA==}
@@ -5047,6 +5073,15 @@ packages:
 
   '@inquirer/select@5.3.2':
     resolution: {integrity: sha512-Qr0NmSK4s0iAhPqTh8vOQOzotgilsQAAHUAJ6mR/NYp9sQjUaz384KoV9XriovyALHPcjoVJq6AbLFvAXdBhLQ==}
+    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
+    peerDependencies:
+      '@types/node': '>=18'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
+  '@inquirer/type@4.1.1':
+    resolution: {integrity: sha512-yJoHYrMnxIsJZCY+0Vb66Dy3he3kL3e2wOBKhoSwWWAzZAY82emlxwgprCtp6yRixvNRNq9ztfRWQYPNr3Go7A==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
     peerDependencies:
       '@types/node': '>=18'
@@ -6412,6 +6447,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@rolldown/pluginutils@1.0.1':
+    resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
+
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
@@ -7110,6 +7148,9 @@ packages:
   '@svgr/webpack@8.1.0':
     resolution: {integrity: sha512-LnhVjMWyMQV9ZmeEy26maJk+8HTIbd59cH4F2MJ439k9DqejRisfFNGAPvRYlKETuh9LrImlS8aKsBgKjMA8WA==}
     engines: {node: '>=14'}
+
+  '@swc/helpers@0.5.23':
+    resolution: {integrity: sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==}
 
   '@swc/helpers@0.5.24':
     resolution: {integrity: sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==}
@@ -11351,6 +11392,11 @@ packages:
     resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
     hasBin: true
 
+  semver@7.8.5:
+    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
+    engines: {node: '>=10'}
+    hasBin: true
+
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
@@ -11793,6 +11839,10 @@ packages:
   tinybench@6.2.5:
     resolution: {integrity: sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==}
     engines: {node: '>=20.0.0'}
+
+  tinyexec@1.3.1:
+    resolution: {integrity: sha512-GCvB3aoys96IuDFBMcTB46JOR6mdMtAToqwiW8JlWhsoh1mhHi/xn9ss/Dg7N555GiJyEt2qzoG/NHCwM6h1EA==}
+    engines: {node: '>=18'}
 
   tinyexec@1.5.1:
     resolution: {integrity: sha512-ncVVchJeBcLMSNzA59tp8kx2Z6KYoQxMexzwWxBAA5NctPBN2iJxAlfRAgIGAnnTCevY3MPO0MA2aPE070LYfw==}
@@ -15836,6 +15886,8 @@ snapshots:
   '@img/sharp-win32-x64@0.35.6':
     optional: true
 
+  '@inquirer/ansi@2.0.8': {}
+
   '@inquirer/ansi@2.1.2': {}
 
   '@inquirer/checkbox@5.3.2(@types/node@26.6.11)':
@@ -15847,10 +15899,29 @@ snapshots:
     optionalDependencies:
       '@types/node': 26.6.11
 
+  '@inquirer/confirm@6.3.2(@types/node@26.6.11)':
+    dependencies:
+      '@inquirer/core': 12.0.3(@types/node@26.6.11)
+      '@inquirer/type': 4.1.1(@types/node@26.6.11)
+    optionalDependencies:
+      '@types/node': 26.6.11
+
   '@inquirer/confirm@6.4.2(@types/node@26.6.11)':
     dependencies:
       '@inquirer/core': 12.1.2(@types/node@26.6.11)
       '@inquirer/type': 4.3.2(@types/node@26.6.11)
+    optionalDependencies:
+      '@types/node': 26.6.11
+
+  '@inquirer/core@12.0.3(@types/node@26.6.11)':
+    dependencies:
+      '@inquirer/ansi': 2.0.8
+      '@inquirer/figures': 2.0.9
+      '@inquirer/type': 4.1.1(@types/node@26.6.11)
+      cli-width: 4.1.0
+      fast-wrap-ansi: 0.2.2
+      mute-stream: 3.0.0
+      signal-exit: 4.1.0
     optionalDependencies:
       '@types/node': 26.6.11
 
@@ -15888,6 +15959,8 @@ snapshots:
       iconv-lite: 0.7.3
     optionalDependencies:
       '@types/node': 26.6.11
+
+  '@inquirer/figures@2.0.9': {}
 
   '@inquirer/figures@2.1.1': {}
 
@@ -15952,13 +16025,17 @@ snapshots:
     optionalDependencies:
       '@types/node': 26.6.11
 
+  '@inquirer/type@4.1.1(@types/node@26.6.11)':
+    optionalDependencies:
+      '@types/node': 26.6.11
+
   '@inquirer/type@4.3.2(@types/node@26.6.11)':
     optionalDependencies:
       '@types/node': 26.6.11
 
   '@internationalized/number@3.6.8':
     dependencies:
-      '@swc/helpers': 0.5.24
+      '@swc/helpers': 0.5.23
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -16043,7 +16120,7 @@ snapshots:
       gunshi: 0.37.3
       jiti: 2.7.0
       package-manager-detector: 1.9.0
-      tinyexec: 1.5.1
+      tinyexec: 1.3.1
       verkit: 0.5.0
       yuku-parser: 0.19.0
     optionalDependencies:
@@ -16054,7 +16131,7 @@ snapshots:
   '@kubb/core@5.18.7':
     dependencies:
       '@kubb/ast': 5.18.7
-      tinyexec: 1.5.1
+      tinyexec: 1.3.1
       verkit: 0.5.0
 
   '@kubb/kit@5.18.0':
@@ -16168,7 +16245,7 @@ snapshots:
       capnweb: 0.12.0
       diff: 9.0.0
       ofetch: 1.5.1
-      tinyexec: 1.5.1
+      tinyexec: 1.3.1
       yuku-parser: 0.19.0
     optionalDependencies:
       tsdown: 0.23.1(oxc-resolver@11.25.0)(tsx@4.23.15)(typescript@7.0.2)
@@ -16915,31 +16992,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@opennextjs/aws@4.2.0(diff@9.0.0)(next@16.5.0(@babel/core@8.0.10)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(supports-color@10.2.2)':
-    dependencies:
-      '@ast-grep/napi': 0.45.3
-      '@aws-sdk/client-cloudfront': 3.984.0
-      '@aws-sdk/client-dynamodb': 3.984.0
-      '@aws-sdk/client-lambda': 3.984.0
-      '@aws-sdk/client-s3': 3.984.0
-      '@aws-sdk/client-sqs': 3.984.0
-      '@node-minify/core': 10.5.0
-      '@node-minify/terser': 10.5.0
-      '@tsconfig/node18': 18.2.8
-      aws4fetch: 1.0.20
-      chalk: 5.6.2
-      cookie: 1.1.1
-      esbuild: 0.28.2
-      express: 5.3.0(supports-color@10.2.2)
-      next: 16.5.0(@babel/core@8.0.10)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4)
-      path-to-regexp: 6.3.0
-      urlpattern-polyfill: 10.1.0
-      yaml: 2.9.1
-    optionalDependencies:
-      diff: 9.0.0
-    transitivePeerDependencies:
-      - supports-color
-
   '@opennextjs/cloudflare@1.20.18(diff@9.0.0)(next@16.5.0(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(supports-color@8.1.1)(wrangler@4.168.0(@types/node@26.6.11)(vitest@5.1.2))':
     dependencies:
       '@ast-grep/napi': 0.45.3
@@ -16952,27 +17004,6 @@ snapshots:
       esbuild: 0.28.2
       glob: 13.0.7
       next: 16.5.0(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4)
-      resolve.exports: 2.0.4
-      ts-tqdm: 0.8.6
-      wrangler: 4.168.0(@types/node@26.6.11)(vitest@5.1.2)
-      yargs: 18.2.0
-    transitivePeerDependencies:
-      - diff
-      - encoding
-      - supports-color
-
-  '@opennextjs/cloudflare@1.20.18(diff@9.0.0)(next@16.5.0(@babel/core@8.0.10)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(supports-color@10.2.2)(wrangler@4.168.0(@types/node@26.6.11)(vitest@5.1.2))':
-    dependencies:
-      '@ast-grep/napi': 0.45.3
-      '@dotenvx/dotenvx': 2.38.2
-      '@opennextjs/aws': 4.2.0(diff@9.0.0)(next@16.5.0(@babel/core@8.0.10)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(supports-color@10.2.2)
-      ci-info: 4.4.0
-      cloudflare: 4.5.0
-      comment-json: 4.6.2
-      enquirer: 2.4.1
-      esbuild: 0.28.2
-      glob: 13.0.7
-      next: 16.5.0(@babel/core@8.0.10)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4)
       resolve.exports: 2.0.4
       ts-tqdm: 0.8.6
       wrangler: 4.168.0(@types/node@26.6.11)(vitest@5.1.2)
@@ -17524,7 +17555,7 @@ snapshots:
       '@faceless-ui/window-info': 3.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@monaco-editor/react': 4.7.0(monaco-editor@0.56.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@payloadcms/translations': 3.94.2
-      '@swc/helpers': 0.5.24
+      '@swc/helpers': 0.5.23
       bson-objectid: 2.0.4
       date-fns: 4.1.0
       dequal: 2.0.3
@@ -17560,7 +17591,7 @@ snapshots:
       '@faceless-ui/window-info': 3.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@monaco-editor/react': 4.7.0(monaco-editor@0.56.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@payloadcms/translations': 3.94.2
-      '@swc/helpers': 0.5.24
+      '@swc/helpers': 0.5.23
       bson-objectid: 2.0.4
       date-fns: 4.1.0
       dequal: 2.0.3
@@ -17853,6 +17884,8 @@ snapshots:
   '@rolldown/binding-win32-x64-msvc@1.2.13':
     optional: true
 
+  '@rolldown/pluginutils@1.0.1': {}
+
   '@rolldown/pluginutils@1.1.1': {}
 
   '@rollup/plugin-babel@6.1.0(@babel/core@7.29.7(supports-color@10.2.2))(rollup@4.63.3)(supports-color@10.2.2)':
@@ -18057,7 +18090,7 @@ snapshots:
       - rollup
       - webpack
 
-  '@sentry/cloudflare@11.23.0(rollup@4.63.3)(vite@8.3.3(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.77.4)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.6(@types/node@26.6.11))(svgo@3.3.5))(wrangler@4.168.0(@types/node@26.6.11)(vitest@5.1.2))':
+  '@sentry/cloudflare@11.23.0(rollup@4.63.3)(vite@8.3.3(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.77.4)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.6(@types/node@26.6.11))(svgo@3.3.5))':
     dependencies:
       '@opentelemetry/api': 1.9.1
       '@sentry/bundler-plugins': 11.23.0(rollup@4.63.3)(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.6(@types/node@26.6.11))(svgo@3.3.5))
@@ -18068,7 +18101,6 @@ snapshots:
       magic-string: 0.30.21
     optionalDependencies:
       vite: 8.3.3(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.77.4)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
-      wrangler: 4.168.0(@types/node@26.6.11)(vitest@5.1.2)
     transitivePeerDependencies:
       - rollup
       - webpack
@@ -18115,7 +18147,7 @@ snapshots:
       '@rollup/plugin-commonjs': 28.0.1(rollup@4.63.3)
       '@sentry/browser-utils': 11.23.0
       '@sentry/bundler-plugins': 11.23.0(rollup@4.63.3)(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.6(@types/node@26.6.11))(svgo@3.3.5))
-      '@sentry/cloudflare': 11.23.0(rollup@4.63.3)(vite@8.3.3(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.77.4)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.6(@types/node@26.6.11))(svgo@3.3.5))(wrangler@4.168.0(@types/node@26.6.11)(vitest@5.1.2))
+      '@sentry/cloudflare': 11.23.0(rollup@4.63.3)(vite@8.3.3(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.77.4)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.6(@types/node@26.6.11))(svgo@3.3.5))
       '@sentry/conventions': 0.37.0
       '@sentry/core': 11.23.0
       '@sentry/node': 11.23.0(rollup@4.63.3)(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.6(@types/node@26.6.11))(svgo@3.3.5))
@@ -18125,32 +18157,6 @@ snapshots:
       '@sentry/server-utils': 11.23.0
       '@sentry/vercel-edge': 11.23.0
       next: 16.5.0(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4)
-      rollup: 4.63.3
-      stacktrace-parser: 0.1.11
-    transitivePeerDependencies:
-      - '@cloudflare/workers-types'
-      - react
-      - react-router
-      - vite
-      - webpack
-      - wrangler
-
-  '@sentry/nextjs@11.23.0(next@16.5.0(@babel/core@8.0.10)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(react@19.3.1)(vite@8.3.3(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.77.4)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.6(@types/node@26.6.11))(svgo@3.3.5))(wrangler@4.168.0(@types/node@26.6.11)(vitest@5.1.2))':
-    dependencies:
-      '@opentelemetry/api': 1.9.1
-      '@rollup/plugin-commonjs': 28.0.1(rollup@4.63.3)
-      '@sentry/browser-utils': 11.23.0
-      '@sentry/bundler-plugins': 11.23.0(rollup@4.63.3)(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.6(@types/node@26.6.11))(svgo@3.3.5))
-      '@sentry/cloudflare': 11.23.0(rollup@4.63.3)(vite@8.3.3(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.77.4)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.6(@types/node@26.6.11))(svgo@3.3.5))(wrangler@4.168.0(@types/node@26.6.11)(vitest@5.1.2))
-      '@sentry/conventions': 0.37.0
-      '@sentry/core': 11.23.0
-      '@sentry/node': 11.23.0(rollup@4.63.3)(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.6(@types/node@26.6.11))(svgo@3.3.5))
-      '@sentry/opentelemetry': 11.23.0(@opentelemetry/api@1.9.1)
-      '@sentry/react': 11.23.0(react@19.3.1)
-      '@sentry/server-runtime-injection': 11.23.0
-      '@sentry/server-utils': 11.23.0
-      '@sentry/vercel-edge': 11.23.0
-      next: 16.5.0(@babel/core@8.0.10)(@opentelemetry/api@1.9.1)(@playwright/test@1.65.2)(@types/node@26.6.11)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4)
       rollup: 4.63.3
       stacktrace-parser: 0.1.11
     transitivePeerDependencies:
@@ -18578,7 +18584,7 @@ snapshots:
       npm-run-path: 6.0.0
       progress: 2.0.3
       rxjs: 7.8.2
-      semver: 7.8.6
+      semver: 7.8.5
       source-map: 0.7.6
       tree-kill: 1.2.2
       tslib: 2.8.1
@@ -18600,7 +18606,7 @@ snapshots:
       '@stryker-mutator/api': 10.1.1
       '@stryker-mutator/util': 10.1.1
       angular-html-parser: 10.11.0
-      semver: 7.8.6
+      semver: 7.8.5
       tslib: 2.8.1
       weapon-regex: 2.0.6
 
@@ -18611,7 +18617,7 @@ snapshots:
       '@stryker-mutator/api': 10.1.1
       '@stryker-mutator/core': 10.1.1(@types/node@26.6.11)
       '@stryker-mutator/util': 10.1.1
-      semver: 7.8.6
+      semver: 7.8.5
       tslib: 2.8.1
       vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(happy-dom@21.0.4)(jsdom@31.0.1)(msw@2.15.0(@types/node@26.6.11)(typescript@7.0.2))(vite@8.3.3(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.77.4)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
@@ -18707,6 +18713,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
       - typescript
+
+  '@swc/helpers@0.5.23':
+    dependencies:
+      tslib: 2.8.1
 
   '@swc/helpers@0.5.24': {}
 
@@ -19682,20 +19692,6 @@ snapshots:
 
   binary-extensions@2.3.0: {}
 
-  body-parser@2.4.0(supports-color@10.2.2):
-    dependencies:
-      bytes: 3.1.2
-      content-type: 2.1.0
-      debug: 4.4.3(supports-color@10.2.2)
-      http-errors: 2.0.1
-      iconv-lite: 0.7.3
-      on-finished: 2.4.2
-      qs: 6.17.1
-      raw-body: 3.0.2
-      type-is: 2.1.0
-    transitivePeerDependencies:
-      - supports-color
-
   body-parser@2.4.0(supports-color@8.1.1):
     dependencies:
       bytes: 3.1.2
@@ -20630,39 +20626,6 @@ snapshots:
 
   expect-type@1.4.0: {}
 
-  express@5.3.0(supports-color@10.2.2):
-    dependencies:
-      accepts: 2.0.0
-      body-parser: 2.4.0(supports-color@10.2.2)
-      content-disposition: 2.0.1
-      content-type: 2.1.0
-      cookie: 0.7.2
-      cookie-signature: 1.2.2
-      debug: 4.4.3(supports-color@10.2.2)
-      depd: 2.0.0
-      encodeurl: 2.0.3
-      escape-html: 1.0.3
-      etag: 1.8.1
-      finalhandler: 2.1.1(supports-color@10.2.2)
-      fresh: 2.0.0
-      http-errors: 2.0.1
-      merge-descriptors: 2.0.0
-      mime-types: 3.0.2
-      on-finished: 2.4.2
-      once: 1.4.0
-      parseurl: 1.3.3
-      proxy-addr: 2.0.8
-      qs: 6.17.1
-      range-parser: 1.2.1
-      router: 2.3.0(supports-color@10.2.2)
-      send: 1.2.1(supports-color@10.2.2)
-      serve-static: 2.2.1(supports-color@10.2.2)
-      statuses: 2.0.2
-      type-is: 2.1.0
-      vary: 1.1.2
-    transitivePeerDependencies:
-      - supports-color
-
   express@5.3.0(supports-color@8.1.1):
     dependencies:
       accepts: 2.0.0
@@ -20778,17 +20741,6 @@ snapshots:
     dependencies:
       to-regex-range: 5.0.1
 
-  finalhandler@2.1.1(supports-color@10.2.2):
-    dependencies:
-      debug: 4.4.3(supports-color@10.2.2)
-      encodeurl: 2.0.3
-      escape-html: 1.0.3
-      on-finished: 2.4.2
-      parseurl: 1.3.3
-      statuses: 2.0.2
-    transitivePeerDependencies:
-      - supports-color
-
   finalhandler@2.1.1(supports-color@8.1.1):
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
@@ -20842,7 +20794,7 @@ snapshots:
       fd-package-json: 2.0.0
       package-manager-detector: 1.9.0
       parse-standard-args: 0.3.0(@clack/prompts@1.8.1)
-      tinyexec: 1.5.1
+      tinyexec: 1.3.1
       zod: 4.6.7
     transitivePeerDependencies:
       - '@clack/prompts'
@@ -22385,7 +22337,7 @@ snapshots:
 
   msw@2.15.0(@types/node@26.6.11)(typescript@7.0.2):
     dependencies:
-      '@inquirer/confirm': 6.4.2(@types/node@26.6.11)
+      '@inquirer/confirm': 6.3.2(@types/node@26.6.11)
       '@mswjs/interceptors': 0.41.9
       '@open-draft/deferred-promise': 3.0.0
       '@types/statuses': 2.0.6
@@ -22535,7 +22487,7 @@ snapshots:
     dependencies:
       citty: 0.2.2
       pathe: 2.0.3
-      tinyexec: 1.5.1
+      tinyexec: 1.3.1
 
   object-assign@4.1.1: {}
 
@@ -23521,7 +23473,7 @@ snapshots:
   rolldown@1.2.13:
     dependencies:
       '@oxc-project/types': 0.153.0
-      '@rolldown/pluginutils': 1.1.1
+      '@rolldown/pluginutils': 1.0.1
     optionalDependencies:
       '@rolldown/binding-android-arm-eabi': 1.2.13
       '@rolldown/binding-android-arm64': 1.2.13
@@ -23570,16 +23522,6 @@ snapshots:
       '@rollup/rollup-win32-x64-gnu': 4.63.3
       '@rollup/rollup-win32-x64-msvc': 4.63.3
       fsevents: 2.3.3
-
-  router@2.3.0(supports-color@10.2.2):
-    dependencies:
-      debug: 4.4.3(supports-color@10.2.2)
-      depd: 2.0.0
-      is-promise: 4.0.0
-      parseurl: 1.3.3
-      path-to-regexp: 8.4.2
-    transitivePeerDependencies:
-      - supports-color
 
   router@2.3.0(supports-color@8.1.1):
     dependencies:
@@ -23667,23 +23609,9 @@ snapshots:
 
   semver@6.3.1: {}
 
-  semver@7.8.6: {}
+  semver@7.8.5: {}
 
-  send@1.2.1(supports-color@10.2.2):
-    dependencies:
-      debug: 4.4.3(supports-color@10.2.2)
-      encodeurl: 2.0.3
-      escape-html: 1.0.3
-      etag: 1.8.1
-      fresh: 2.0.0
-      http-errors: 2.0.1
-      mime-types: 3.0.2
-      ms: 2.1.3
-      on-finished: 2.4.2
-      range-parser: 1.2.1
-      statuses: 2.0.2
-    transitivePeerDependencies:
-      - supports-color
+  semver@7.8.6: {}
 
   send@1.2.1(supports-color@8.1.1):
     dependencies:
@@ -23710,15 +23638,6 @@ snapshots:
       seroval: 1.6.12
 
   seroval@1.6.12: {}
-
-  serve-static@2.2.1(supports-color@10.2.2):
-    dependencies:
-      encodeurl: 2.0.3
-      escape-html: 1.0.3
-      parseurl: 1.3.3
-      send: 1.2.1(supports-color@10.2.2)
-    transitivePeerDependencies:
-      - supports-color
 
   serve-static@2.2.1(supports-color@8.1.1):
     dependencies:
@@ -24229,6 +24148,8 @@ snapshots:
 
   tinybench@6.2.5: {}
 
+  tinyexec@1.3.1: {}
+
   tinyexec@1.5.1: {}
 
   tinyglobby@0.2.17:
@@ -24619,7 +24540,7 @@ snapshots:
   unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.13)(rollup@4.63.3)(vite@8.3.3(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.77.4)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(webpack@5.111.1(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.28)(sharp@0.35.5(@types/node@26.6.11))(svgo@3.3.5)):
     dependencies:
       '@jridgewell/remapping': 2.3.5
-      '@rolldown/pluginutils': 1.1.1
+      '@rolldown/pluginutils': 1.0.1
       picomatch: 4.0.7
       webpack-virtual-modules: 0.6.2
     optionalDependencies:

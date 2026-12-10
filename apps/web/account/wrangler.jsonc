@@ -39,6 +39,7 @@
     "AUTH_API_URL": "https://api.barrels.gd",
     "AUTH_API_V1_STR": "/api/v1",
     "AUTH_APP_URL": "https://auth.barrels.gd",
+    "ACCOUNT_APP_URL": "https://account.barrels.gd",
     "BOOKINGS_APP_URL": "https://bookings.barrels.gd",
     "EVENTS_APP_URL": "https://events.barrels.gd",
     "ADMIN_APP_URL": "https://gms.barrels.gd"
@@ -71,6 +72,7 @@
         "AUTH_API_URL": "https://api.staging.barrels.gd",
         "AUTH_API_V1_STR": "/api/v1",
         "AUTH_APP_URL": "https://auth.staging.barrels.gd",
+        "ACCOUNT_APP_URL": "https://account.staging.barrels.gd",
         "BOOKINGS_APP_URL": "https://bookings.staging.barrels.gd",
         "EVENTS_APP_URL": "https://events.staging.barrels.gd",
         "ADMIN_APP_URL": "https://gms.staging.barrels.gd"
