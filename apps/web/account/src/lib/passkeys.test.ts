@@ -30,19 +30,12 @@ describe("needsFreshSignIn", () => {
 });
 
 describe("ownOrigin", () => {
-  it("uses the forwarded host and protocol", () => {
-    const headers = new Headers({
-      host: "internal:3018",
-      "x-forwarded-host": "account.barrels.gd",
-      "x-forwarded-proto": "https",
-    });
-    expect(ownOrigin(headers)).toBe("https://account.barrels.gd");
-  });
-
-  it("uses http for localhost and null with no host", () => {
-    expect(ownOrigin(new Headers({ host: "localhost:3018" }))).toBe(
+  it("returns the configured origin without path or trailing slash", () => {
+    expect(ownOrigin("https://account.barrels.gd/")).toBe(
+      "https://account.barrels.gd"
+    );
+    expect(ownOrigin("http://localhost:3018/security")).toBe(
       "http://localhost:3018"
     );
-    expect(ownOrigin(new Headers())).toBeNull();
   });
 });
