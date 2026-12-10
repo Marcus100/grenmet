@@ -23,6 +23,7 @@ Migration `0001` adopts verified Drizzle history and intentionally refuses to in
 - New schema changes: add an Alembic revision with `-c src/wxproducts/alembic.ini`. Never add Drizzle migrations in gaa-admin.
 
 - Reviewed NHC guidance is optional typed content in immutable revisions; source facts remain in WxWatch. Compose public scalar summaries compatibly. Each outlook system owns its probabilities; never distribute legacy bulletin-wide values. Explicit identity/embedded links require forecaster confirmation; source-backed marine publication requires a local assessment.
+- Audit: the weather trails are the change history (ADR-0033, #2906): `authored_product_revisions`, `aviation_draft_revisions` and `tropical_system_changes` are append-only by trigger (migrations 0006, 0007) and every write route stamps `actor_id`; never copy them into `audit_entry` (separate database, no shared transaction). Tests: `tests/wxproducts/test_revision_trail.py`.
 
 ## Tests
 `tests/wxproducts/` (authoring, aviation, forecast, migrations, PDF, preview, public products, validation). Shared template/clone fixtures live in the root `tests/conftest.py`.

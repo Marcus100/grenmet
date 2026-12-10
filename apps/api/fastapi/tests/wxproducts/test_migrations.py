@@ -355,3 +355,61 @@ def test_0006_downgrade_removes_the_trail_guard(fresh_weather_engine: Engine) ->
             text("UPDATE tropical_system_changes SET reason = 'ok'")
         )
         assert updated.rowcount == 1
+
+
+@pytest.mark.parametrize(
+    "table", ["authored_product_revisions", "aviation_draft_revisions"]
+)
+def test_revision_trails_refuse_update_delete_and_truncate(
+    fresh_weather_engine: Engine, table: str
+) -> None:
+    """The weather revision trails are append-only in the database (#2906)."""
+    from sqlalchemy.exc import DBAPIError
+
+    migrate(fresh_weather_engine)
+    product, draft = uuid4(), uuid4()
+    with fresh_weather_engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO authored_products(id,kind,draft,revision) "
+                "VALUES (:id,'morning','{}',1)"
+            ),
+            {"id": product},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO authored_product_revisions (product_id, revision, "
+                "action, content, actor_id, actor_name, change_summary) "
+                "VALUES (:id, 1, 'draft', '{}', 'a', 'A', 's')"
+            ),
+            {"id": product},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO aviation_drafts(id,kind,station,content,revision,"
+                "actor_id,actor_name,updated_at) "
+                "VALUES (:id,'METAR','TGPY','{}',1,'a','A',now())"
+            ),
+            {"id": draft},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO aviation_draft_revisions(draft_id,revision,content,"
+                "actor_id,actor_name,recorded_at) "
+                "VALUES (:id,1,'{}','a','A',now())"
+            ),
+            {"id": draft},
+        )
+    for statement in (
+        f"UPDATE {table} SET actor_name = 'edited'",
+        f"DELETE FROM {table}",
+        f"TRUNCATE {table} CASCADE",
+    ):
+        with pytest.raises(DBAPIError, match="append-only"):
+            with fresh_weather_engine.begin() as connection:
+                connection.execute(text(statement))
+    with fresh_weather_engine.connect() as connection:
+        assert (
+            connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
+            == 1
+        )
