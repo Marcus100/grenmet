@@ -13,6 +13,7 @@ from tests.events.support import (
     DANA,
     KAYLA,
     client_as,
+    persist,
     profiles,
     seed,
 )
@@ -171,6 +172,7 @@ async def test_approval_groups_hold_members_pending(events_db):
 @pytest.mark.asyncio
 async def test_organisers_manage_their_listings(events_db):
     await seed(events_db)
+    await persist(events_db, DANA)
     start = (utc_now() + timedelta(days=10)).replace(microsecond=0)
     payload = {
         "title": "Harbour Lights Fete",
@@ -244,6 +246,7 @@ def _listing_payload(**overrides: object) -> dict[str, object]:
 @pytest.mark.asyncio
 async def test_listing_updates_validate_and_cancelling_unpublishes(events_db):
     await seed(events_db)
+    await persist(events_db, DANA)
     async with client_as(DANA, organiser=True) as client:
         created = await client.post(f"{BASE}/manage/listings", json=_listing_payload())
         assert created.status_code == 201, created.text

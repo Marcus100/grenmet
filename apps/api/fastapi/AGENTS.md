@@ -35,6 +35,7 @@ Import modules, not symbols, across and within domains (`from . import service`,
 ## Rules
 
 - **Two layers:** never collapse DB models and API schemas. Services return DB models; routes declare `response_model` with a `Public` schema so internal fields never leak.
+- **Signed tokens:** QR codes and links use `src/utils/signed_token.py` (HKDF key, truncated HMAC tag, constant-time `matches`); each use keeps its own purpose string, key info, tag length and expiry so printed or mailed tokens keep verifying. `tests/utils/test_signed_token.py` holds a token from each use made before the move.
 - **SQL first, Pydantic second:** filter, join, aggregate and paginate in SQLAlchemy, fetch only needed columns, and use Pydantic only at the HTTP seam.
 - **Dependencies:** `Annotated` aliases in `dependencies.py`; never inline `Depends` in a route signature. Chain them for permission checks.
 - **Errors:** `AppException` subclasses in services and dependencies; raw `HTTPException` only for protocol-level auth errors. Never catch bare `Exception` around route bodies.

@@ -8,10 +8,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from src.wxwatch import database, nhc_service
-from src.wxwatch.nhc_import import import_manifest
+from src.nhc import service as nhc_service
+from src.nhc.importer import import_manifest
+from src.wxwatch import database
+from tests.nhc.test_nhc_import import fixture_manifest
 from tests.wxwatch.test_migration import migrate
-from tests.wxwatch.test_nhc_import import fixture_manifest
 
 
 @pytest.fixture
@@ -151,7 +152,7 @@ async def test_source_editions_corrections_failures_and_history(
 async def test_worker_coalesces_widened_running_pull_and_reports_partial(
     archive_sessions, weather_engine, tmp_path, monkeypatch
 ):
-    from src.wxwatch import nhc_worker as nhc
+    from src.nhc import worker as nhc
 
     monkeypatch.setattr(database, "create_session", archive_sessions)
     monkeypatch.setattr(
@@ -197,7 +198,7 @@ async def test_worker_coalesces_widened_running_pull_and_reports_partial(
 async def test_worker_recovers_expired_lease(
     archive_sessions, weather_engine, tmp_path, monkeypatch
 ):
-    from src.wxwatch import nhc_worker as nhc
+    from src.nhc import worker as nhc
 
     monkeypatch.setattr(database, "create_session", archive_sessions)
     monkeypatch.setattr(
@@ -240,8 +241,8 @@ async def test_native_grid_sampling_prefill_retains_location_period_and_units(
 ):
     import xarray as xr
 
-    from src.wxwatch import nhc_worker as nhc
-    from src.wxwatch.nhc_schemas import ProductGuidance
+    from src.nhc import worker as nhc
+    from src.nhc.schemas import ProductGuidance
 
     manifest = fixture_manifest(tmp_path)
     record = manifest["products"].pop("tcpat1")

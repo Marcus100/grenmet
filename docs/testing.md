@@ -189,9 +189,9 @@ test that calls the operation and delete its line. Never add a line to make `che
 pass. To regenerate it from a full run (only when reviewing a justified change):
 `python -m tests.endpoint_ledger write-allowlist /tmp/ledger`. The unit tests in
 `tests/test_endpoint_ledger.py` cover the recorder, the comparison and that the list
-names only existing operations. Running `check` after the sharded test jobs needs a
-workflow step (merge the shard artifacts into one directory, then `check`); until it
-lands, run it locally on a full run.
+names only existing operations. In CI each non-fuzz test shard writes its ledger and
+uploads it; the `API Endpoint Ledger` job in `ci-api.yml` merges them and runs `check`
+(#3111), so it runs on every pull request that runs the API suites.
 
 ## CI test sharding
 

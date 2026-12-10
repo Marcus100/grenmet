@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from src.wxwatch import nhc_marine
+from src.nhc import marine as nhc_marine
 
 FIXTURE = Path(__file__).with_name("fixtures") / "offnt3-2026-11-09-amz058.txt"
 

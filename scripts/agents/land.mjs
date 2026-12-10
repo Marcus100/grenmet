@@ -28,7 +28,7 @@
 // review-line check (.claude/hooks/block-dangerous-git.mjs, read-only), and
 // the review gate's risk-label and path classification
 // (scripts/agents/review-gate.mjs). The verdict itself does not read review
-// records, CodeRabbit severities, commit trailers or required check names:
+// records, commit trailers or required check names:
 // the review gate does, which is why --merge runs it.
 
 import { spawnSync } from "node:child_process";

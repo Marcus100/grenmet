@@ -29,12 +29,12 @@ from src.auth.permissions import seed_permissions_and_roles_async
 from src.auth.utils import create_access_token
 from src.config import settings
 from src.events import org_router
-from src.events.models import Activity, Listing, Organiser
+from src.events.models import Listing, Organiser
 from src.organisations.dependencies import STAFF_KEY_PAIRS
 from src.organisations.models import OrganisationApp, PlatformOrganisation
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
-from tests.events.support import SessionFactory
+from tests.events.support import SessionFactory, activity_rows
 from tests.events.test_org_orders import (
     ORG,
     _activity,
@@ -429,12 +429,7 @@ async def test_staff_event_cancel_records_staff(
             json={"confirm": True, "refund": "none"},
         )
     assert response.status_code == 200, response.text
-    async with events_db() as events:
-        rows = list(
-            await events.scalars(
-                select(Activity).where(Activity.entity_id == str(shop.listing_id))
-            )
-        )
+    rows = await activity_rows(events_db, entity_id=str(shop.listing_id))
     assert rows
     assert {r.actor_capacity for r in rows} == {"staff"}
 

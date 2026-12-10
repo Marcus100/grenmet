@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --turbopack --port 3061",
-    "build": "next build && pwa-kit-pages-headers",
+    "dev": "pwa-kit-copy-zxing && next dev --turbopack --port 3061",
+    "build": "pwa-kit-copy-zxing && next build && pwa-kit-pages-headers",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "format": "biome format --write .",

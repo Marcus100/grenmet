@@ -9,17 +9,17 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from src.main import app
+from src.nhc.importer import import_manifest
 from src.wxproducts import database as products_database
 from src.wxproducts import validation
 from src.wxproducts.dependencies import get_session as products_session
 from src.wxwatch import database as archive_database
 from src.wxwatch.config import wxwatch_settings
 from src.wxwatch.dependencies import get_session as archive_session
-from src.wxwatch.nhc_import import import_manifest
+from tests.nhc.test_nhc_import import fixture_manifest
 from tests.wxproducts.test_migrations import migrate as migrate_products
 from tests.wxproducts.test_validation import complete
 from tests.wxwatch.test_migration import migrate as migrate_archive
-from tests.wxwatch.test_nhc_import import fixture_manifest
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ async def test_pull_inspect_draft_preview_publish_flow(
 ):
     from gms_ingest import facts
 
-    from src.wxwatch import nhc_worker as nhc
+    from src.nhc import worker as nhc
 
     headers = superuser_token_headers_async
     base = "/api/v1/wxwatch/nhc"

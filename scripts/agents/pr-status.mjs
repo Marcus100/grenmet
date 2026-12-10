@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// One line per pull request: state, merge state, head, check counts and the
-// CodeRabbit comments on the current head. Read-only.
+// One line per pull request: state, merge state, head and check counts.
+// Read-only.
 //
 // Usage: node scripts/agents/pr-status.mjs <pr> [<pr>...] [--repo owner/name]
 
@@ -12,7 +12,6 @@ import { GRENMET_REPO } from "../lib/repo.mjs";
 
 const DEFAULT_REPO = GRENMET_REPO;
 const SHORT = 7;
-const BOT = "coderabbitai[bot]";
 
 export function defaultGh(args) {
   const done = spawnSync("gh", args, { encoding: "utf8", maxBuffer: 1 << 26 });
@@ -51,21 +50,9 @@ export function statusLine(gh, repo, number) {
   } catch {
     return `#${number} unreadable`;
   }
-  const comments = gh([
-    "api", `repos/${repo}/pulls/${number}/comments`, "--paginate", "--jq",
-    '.[] | "\\(.user.login) \\(.commit_id)"',
-  ]);
   const head = pr.headRefOid ?? "";
-  const rabbit =
-    comments.status === 0
-      ? String(
-          comments.stdout
-            .split("\n")
-            .filter((line) => line === `${BOT} ${head}`).length
-        )
-      : "?";
   const c = countChecks(pr.statusCheckRollup);
-  return `#${number} ${pr.state} ${pr.mergeStateStatus} ${head.slice(0, SHORT)} pass=${c.pass} pending=${c.pending} fail=${c.fail} coderabbit=${rabbit}`;
+  return `#${number} ${pr.state} ${pr.mergeStateStatus} ${head.slice(0, SHORT)} pass=${c.pass} pending=${c.pending} fail=${c.fail}`;
 }
 
 export function run(argv, gh = defaultGh, out = (line) => console.log(line)) {

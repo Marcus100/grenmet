@@ -16,8 +16,6 @@ const LOGOUT = "POST /api/v1/auth/sessions/logout";
 const AUTH_START = "POST /api/v1/auth/apps/janitor/email-code/start";
 const AUTH_VERIFY = "POST /api/v1/auth/apps/janitor/email-code/verify";
 
-const RE_NOT_AVAILABLE_YET =
-  /Your shifts and areas will show here\. Not available yet\./u;
 const RE_COMING_NOT_YET = /Not available yet\. They will show here/u;
 // Cleaners never read an issue number; those stay in code comments.
 const RE_ISSUE_NUMBER = /#\d/u;
@@ -164,24 +162,21 @@ describe("Janitor sign-in", () => {
 });
 
 describe("Janitor Today", () => {
-  it("shows a labelled empty state and calls no shift endpoint, since the API has none yet", async () => {
+  it("asks for today's shifts and visits once signed in, with no issue numbers on screen", async () => {
     window.sessionStorage.setItem(SESSION_STORAGE_KEY, "s-1");
     const spy = routeFetch({
       [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
+      "GET /api/v1/janitorial/me/shift-assignments": () => json(200, []),
+      "GET /api/v1/janitorial/me/visits": () => json(200, []),
     });
     render(<JanitorApp />);
 
-    const shift = await screen.findByRole("region", {
-      name: "Your zone and shift",
-    });
-    expect(shift).toHaveTextContent(RE_NOT_AVAILABLE_YET);
+    expect(await screen.findByText("No shift today")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(RE_ISSUE_NUMBER);
-    // Resuming is the only call: one refresh, and nothing under /janitorial.
-    expect(spy).toHaveBeenCalledTimes(1);
     expect(countCalls(spy, REFRESH)).toBe(1);
-    expect(
-      spy.mock.calls.some(([request]) => request.url.includes("/janitorial"))
-    ).toBe(false);
+    expect(countCalls(spy, "GET /api/v1/janitorial/me/shift-assignments")).toBe(
+      1
+    );
   });
 });
 

@@ -24,10 +24,16 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   (ADR-0061). Access token in memory and renewed before it ends; session token in
   `sessionStorage` under `janitor.session`; a refused refresh returns to sign-in;
   sign-out revokes on the server, then clears the tab even if that call fails.
-- **Today** (`today-tab.tsx`): a labelled empty state. The API has no cleaner shift
-  list yet (`GET /janitorial/me/shift-assignments`, #2892), so Today calls nothing
-  and never shows sample data. When #2892 lands, call it here through
-  `@barrelsgd/api-client` and check the answer with its generated schema.
+- **Today** (`today-tab.tsx`, `src/lib/cleaner-api.ts`): today's shifts and their
+  areas (`GET /janitorial/me/shift-assignments`, `/me/visits`), each area Done, open
+  ("Mark done") or not visited; "No shift today"; a failed load says so with "Try
+  again". Scan an area's label (`scan-panel.tsx`, pwa-kit `BarcodeCamera`,
+  `qr_code`; token from `/a/<token>` or bare, `src/lib/label.ts`) starts a visit;
+  422, 403 and 409 have their own plain wording. "Report a problem"
+  (`problem-form.tsx`): area, one of 7 categories, 1-1,000 characters, no photo yet.
+  Online only. Not yet built (#2893): photo proof (`GET /me/photo-upload` first;
+  `ready: false` must still allow "Mark done"), "My reports", and opening a label
+  with the phone's own camera (the `/a/<code>` link still lands on `/`).
 - **Me** (`me-tab.tsx`): name, email, Sign out, and "Coming to Me" (clock-in,
   roster, leave, payslip, notices) shown as not yet available. The shared Me tab is
   built once in `packages/pwa-kit` (#2890) and replaces this list.
@@ -61,9 +67,9 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   else; the build ends with `pwa-kit-pages-headers`, which writes the build's API
   into `out/_headers` and refuses a wrong-environment build on Pages. Never write
   a staging origin into `public/_headers`. `public/_headers` sets
-  `Permissions-Policy: camera=()`, so the camera is off; when area scans with
-  photo proof land (#2893), it must allow `camera=(self)` (and update
-  `src/pages-files.test.ts`), using the kit's reader.
+  `Permissions-Policy: camera=(self)` (area scans use the kit's reader, which also
+  needs `'wasm-unsafe-eval'` in `script-src` and `pwa-kit-copy-zxing` before dev
+  and build).
 - Hosting files: `/_next/static/*` is cached for good, the manifest is `no-cache`,
   and there is no service worker. Do not add `public/_redirects`.
   `src/pages-files.test.ts` checks all of this.
