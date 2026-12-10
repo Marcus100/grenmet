@@ -74,29 +74,6 @@ export function brokenImages(page: Page): Promise<string[]> {
   );
 }
 
-const AUTH_HOST_URL = /^https:\/\/auth\./u;
-
-/**
- * Opens an app's own sign-in entry (a page that sends a signed-out visitor to
- * the auth host), signs in by password, and waits until the browser is back on
- * the app's host. The caller then opens the page it wants, so each journey's
- * assertions start from a known URL.
- */
-export async function signInThroughApp(
-  page: Page,
-  account: StagingAccount,
-  stagingDomain: string,
-  app: string,
-  entryPath: string
-): Promise<void> {
-  await page.goto(host(stagingDomain, app, entryPath));
-  await expect(page).toHaveURL(AUTH_HOST_URL);
-  await signInWithPassword(page, account);
-  await page.waitForURL((url) => url.hostname === `${app}.${stagingDomain}`, {
-    timeout: 30_000,
-  });
-}
-
 const MORE_WAYS = /more ways to sign in/iu;
 const WITH_PASSWORD = /sign in with a password/iu;
 const PASSWORD_HEADING = /^sign in to /iu;
