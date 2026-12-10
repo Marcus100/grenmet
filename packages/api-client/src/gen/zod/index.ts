@@ -9437,7 +9437,6 @@ export {
   janitorialReportProblemStatus201Schema,
   janitorialReportProblemStatus401Schema,
   janitorialReportProblemStatus403Schema,
-  janitorialReportProblemStatus404Schema,
   janitorialReportProblemStatus422Schema,
   janitorialReportProblemStatus503Schema,
 } from "./janitorialReportProblemSchema.js";

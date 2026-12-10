@@ -16,7 +16,6 @@ import type {
   JanitorialReportProblemStatus201,
   JanitorialReportProblemStatus401,
   JanitorialReportProblemStatus403,
-  JanitorialReportProblemStatus404,
   JanitorialReportProblemStatus422,
   JanitorialReportProblemStatus503,
 } from "../models/JanitorialReportProblem.js";
@@ -35,7 +34,6 @@ export function janitorialReportProblemMutationOptions<TContext = unknown>(
     ResponseErrorConfig<
       | JanitorialReportProblemStatus401
       | JanitorialReportProblemStatus403
-      | JanitorialReportProblemStatus404
       | JanitorialReportProblemStatus422
       | JanitorialReportProblemStatus503
     >,
@@ -65,7 +63,6 @@ export function useJanitorialReportProblem<TContext>(
       ResponseErrorConfig<
         | JanitorialReportProblemStatus401
         | JanitorialReportProblemStatus403
-        | JanitorialReportProblemStatus404
         | JanitorialReportProblemStatus422
         | JanitorialReportProblemStatus503
       >,
@@ -89,7 +86,6 @@ export function useJanitorialReportProblem<TContext>(
     ResponseErrorConfig<
       | JanitorialReportProblemStatus401
       | JanitorialReportProblemStatus403
-      | JanitorialReportProblemStatus404
       | JanitorialReportProblemStatus422
       | JanitorialReportProblemStatus503
     >,
@@ -102,7 +98,6 @@ export function useJanitorialReportProblem<TContext>(
     ResponseErrorConfig<
       | JanitorialReportProblemStatus401
       | JanitorialReportProblemStatus403
-      | JanitorialReportProblemStatus404
       | JanitorialReportProblemStatus422
       | JanitorialReportProblemStatus503
     >,
@@ -120,7 +115,6 @@ export function useJanitorialReportProblem<TContext>(
     ResponseErrorConfig<
       | JanitorialReportProblemStatus401
       | JanitorialReportProblemStatus403
-      | JanitorialReportProblemStatus404
       | JanitorialReportProblemStatus422
       | JanitorialReportProblemStatus503
     >,

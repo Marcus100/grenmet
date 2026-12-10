@@ -18,10 +18,6 @@ export const janitorialReportProblemStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
-export const janitorialReportProblemStatus404Schema = apiErrorSchema.describe(
-  "Stable error envelope for documented API failures."
-);
-
 export const janitorialReportProblemStatus422Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -36,7 +32,6 @@ export const janitorialReportProblemResponseSchema =
 export const janitorialReportProblemErrorSchema = z.union([
   janitorialReportProblemStatus401Schema,
   janitorialReportProblemStatus403Schema,
-  janitorialReportProblemStatus404Schema,
   janitorialReportProblemStatus422Schema,
   janitorialReportProblemStatus503Schema,
 ]);

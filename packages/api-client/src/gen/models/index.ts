@@ -9375,7 +9375,6 @@ export type {
   JanitorialReportProblemStatus201,
   JanitorialReportProblemStatus401,
   JanitorialReportProblemStatus403,
-  JanitorialReportProblemStatus404,
   JanitorialReportProblemStatus422,
   JanitorialReportProblemStatus503,
 } from "./JanitorialReportProblem.js";

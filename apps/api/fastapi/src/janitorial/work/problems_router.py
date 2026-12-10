@@ -45,7 +45,7 @@ RateLimitedBrowserUser = Annotated[User, Depends(remember_browser_account)]
     status_code=status.HTTP_201_CREATED,
     summary="Report a problem at an area",
     description="Reports a problem as the signed-in cleaner. The area must be in a zone on a shift that is on now (as for a visit), else 403; an unknown area answers the same 403. The supervisors of the area's building see it in the problem list.",
-    responses={**FORBIDDEN, **NOT_FOUND, **INVALID, **UNAVAILABLE},
+    responses={**FORBIDDEN, **INVALID, **UNAVAILABLE},
 )
 async def report_problem(
     *, user: CleanerUser, session: JanitorialSession, payload: schemas.ProblemCreate
@@ -57,7 +57,7 @@ async def report_problem(
     "/me/problems",
     response_model=list[schemas.CleanerProblem],
     summary="List my problem reports",
-    description="Returns the signed-in cleaner's own latest 50 problem reports, newest first.",
+    description="Returns the signed-in cleaner's own latest 50 problem reports, newest first. Each photo shows its id and when it was added; the cleaner cannot open the image (the contractor's organisation and building supervisors can).",
     responses={**FORBIDDEN, **UNAVAILABLE},
 )
 async def list_my_problems(*, user: CleanerUser, session: JanitorialSession) -> Any:

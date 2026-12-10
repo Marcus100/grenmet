@@ -36,9 +36,10 @@ class VisitStart(BaseModel):
 
 class ProofPhoto(BaseModel):
     id: UUID
-    # The storage upload. A cleaner of the contractor reads it with
-    # GET /storage/files/{fileId}; a supervisor uses the problem's photo link route
-    # (a short-lived signed link, never a public URL).
+    # The storage upload. A cleaner sees this id, not the image. The contractor's
+    # organisation reads it with GET /storage/files/{fileId} (janitorial.photos.read);
+    # a building supervisor uses the problem's photo link route (a short-lived
+    # signed link, never a public URL).
     fileId: UUID
     organisationId: str
     createdAt: UtcDateTime

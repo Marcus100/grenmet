@@ -11,7 +11,7 @@ import type {
 } from "../models/JanitorialListMyProblems.js";
 
 /**
- * @description Returns the signed-in cleaner's own latest 50 problem reports, newest first.
+ * @description Returns the signed-in cleaner's own latest 50 problem reports, newest first. Each photo shows its id and when it was added; the cleaner cannot open the image (the contractor's organisation and building supervisors can).
  * @summary List my problem reports
  * {@link /api/v1/janitorial/me/problems}
  */
