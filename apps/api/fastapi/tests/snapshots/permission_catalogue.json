@@ -888,6 +888,14 @@
       "audit_reads": false,
       "description": "Edit cleaning buildings, sections, areas and tasks"
     },
+    "janitorial.photos.read": {
+      "binding": "organisation",
+      "entitlement": "janitorial",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Janitor: read the photo proof the organisation's cleaners upload"
+    },
     "janitorial.scope.manage": {
       "binding": "global",
       "entitlement": "janitorial",
