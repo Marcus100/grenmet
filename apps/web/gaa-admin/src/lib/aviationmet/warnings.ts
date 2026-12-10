@@ -241,11 +241,34 @@ export function validateCancelReason(reason: string): string | null {
 }
 
 export function isInForce(warning: WarningPublic, now: Date): boolean {
-  return warning.status === "issued" && new Date(warning.valid_to) > now;
+  return (
+    warning.status === "issued" &&
+    new Date(warning.valid_from) <= now &&
+    new Date(warning.valid_to) > now
+  );
+}
+
+/** Issued ahead of its validity: not in force yet, not expired. */
+export function isUpcoming(warning: WarningPublic, now: Date): boolean {
+  return warning.status === "issued" && new Date(warning.valid_from) > now;
+}
+
+export type DeskSection = "in_force" | "upcoming" | "waiting" | "recent";
+
+/** The one section a warning belongs to. */
+export function sectionOf(warning: WarningPublic, now: Date): DeskSection {
+  if (isInForce(warning, now)) return "in_force";
+  if (isUpcoming(warning, now)) return "upcoming";
+  const waiting = warning.status === "draft" || warning.status === "checked";
+  if (waiting && new Date(warning.valid_to) > now) return "waiting";
+  return "recent";
 }
 
 /** "Issued" past its end reads Expired until the worker moves it. */
 export function statusLabel(warning: WarningPublic, now: Date): string {
+  if (isUpcoming(warning, now)) {
+    return `Issued, starts ${formatDesk(warning.valid_from)}`;
+  }
   if (warning.status === "issued" && !isInForce(warning, now)) return "Expired";
   switch (warning.status) {
     case "draft":

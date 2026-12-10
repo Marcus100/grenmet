@@ -32,6 +32,7 @@ const RE_DRAFTED = /Drafted by user alice/u;
 const RE_CHECKED = /Checked by user carol/u;
 const RE_ISSUED = /Issued by user alice/u;
 const RE_ENDED = /validity has ended/u;
+const RE_STARTS = /Issued, starts/u;
 const BASE = "http://localhost";
 const ORG = {
   joined_at: "2026-01-01T00:00:00Z",
@@ -94,7 +95,14 @@ function serve(
     const status = url.searchParams.get("status");
     const active = url.searchParams.get("active") === "true";
     const data = rows.filter((row) => {
-      if (active) return row.status === "issued";
+      if (active) {
+        const t = Date.now();
+        return (
+          row.status === "issued" &&
+          Date.parse(String(row.valid_from)) <= t &&
+          Date.parse(String(row.valid_to)) > t
+        );
+      }
       return status ? row.status === status : true;
     });
     return HttpResponse.json(page(data));
@@ -187,6 +195,26 @@ describe("WarningsDesk states", () => {
     expect(await screen.findByText(RE_3)).toBeTruthy();
     expect(screen.getByText("Cancelled")).toBeTruthy();
     expect(header).toBe("org1");
+  });
+
+  it("shows an issued warning whose validity starts later, once", async () => {
+    server.use(
+      serve([
+        warning({
+          id: "f",
+          status: "issued",
+          valid_from: "2098-12-10T14:30:00Z",
+          valid_to: "2098-12-10T16:30:00Z",
+        }),
+      ])
+    );
+    renderDesk();
+    const section = await screen.findByRole("region", {
+      name: "Issued, not yet valid",
+    });
+    expect(within(section).getAllByText(RE_4)).toHaveLength(1);
+    expect(within(section).getByText(RE_STARTS)).toBeTruthy();
+    expect(screen.getAllByText(RE_4)).toHaveLength(1);
   });
 
   it("lists drafts waiting for a check in their own section", async () => {

@@ -148,6 +148,26 @@ describe("API proxy route: forwarded request headers", () => {
     expect(second.get("x-barrels-organisation")).toBeNull();
   });
 
+  it.each([
+    "/api/v1/aviationmet/../hr/roster",
+    "/api/v1/aviationmet/%2e%2e/hr/roster",
+    "/api/v1/aviationmetx/org/warnings",
+    "/api/v1/aviationmet%2Forg/warnings",
+  ])("never sends the organisation header on %s", async (path) => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    signedIn(fetcher);
+
+    await GET(
+      request(path, { headers: { "x-barrels-organisation": "org-1" } })
+    );
+
+    for (const call of fetcher.mock.calls) {
+      expect(
+        new Headers(call[1].headers).get("x-barrels-organisation")
+      ).toBeNull();
+    }
+  });
+
   it("keeps the content type on a write", async () => {
     const fetcher = vi.fn().mockResolvedValue(Response.json({ id: 1 }));
     signedIn(fetcher);

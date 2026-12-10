@@ -5,6 +5,7 @@ import {
   countdown,
   EMPTY_FORM,
   issueRule,
+  sectionOf,
   statusLabel,
   validateCancelReason,
   validateWarningForm,
@@ -158,6 +159,31 @@ describe("validateWarningForm", () => {
     expect(validateCancelReason("Storm moved away.")).toBeNull();
     expect(validateCancelReason("a=b")).not.toBeNull();
     expect(validateCancelReason("x".repeat(301))).not.toBeNull();
+  });
+});
+
+describe("sectionOf", () => {
+  it("puts each warning in one section", () => {
+    const future = {
+      valid_from: "2026-12-10T15:00:00Z",
+      valid_to: "2026-12-10T17:00:00Z",
+    };
+    expect(sectionOf(warning({ status: "issued" }), NOW)).toBe("in_force");
+    expect(sectionOf(warning({ status: "issued", ...future }), NOW)).toBe(
+      "upcoming"
+    );
+    expect(sectionOf(warning({ status: "draft" }), NOW)).toBe("waiting");
+    expect(sectionOf(warning({ status: "cancelled" }), NOW)).toBe("recent");
+    expect(
+      sectionOf(
+        warning({
+          status: "issued",
+          valid_to: "2026-12-10T14:00:00Z",
+          valid_from: "2026-12-10T13:00:00Z",
+        }),
+        NOW
+      )
+    ).toBe("recent");
   });
 });
 

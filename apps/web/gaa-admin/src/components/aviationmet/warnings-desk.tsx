@@ -11,9 +11,11 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useState } from "react";
 import {
   countdown,
+  type DeskSection,
   errorStatus,
   formatDesk,
   isInForce,
+  sectionOf,
   statusLabel,
 } from "@/lib/aviationmet/warnings";
 import { WarningPanel } from "./warning-detail";
@@ -160,7 +162,12 @@ function Desk({
     status: "checked",
   });
   const recent = useWarningList(organisationId, { size: PAGE_SIZE });
-  const lists = [active, drafts, checked, recent];
+  // Issued warnings whose validity starts later are in no "active" answer.
+  const issued = useWarningList(organisationId, {
+    size: PAGE_SIZE,
+    status: "issued",
+  });
+  const lists = [active, issued, drafts, checked, recent];
   const refetchAll = () => {
     for (const list of lists) list.refetch();
   };
@@ -192,15 +199,19 @@ function Desk({
     );
   }
 
-  const inForce = (active.data?.data ?? []).filter((w) => isInForce(w, now));
-  const waiting = [
-    ...(drafts.data?.data ?? []),
-    ...(checked.data?.data ?? []),
-  ].filter((w) => new Date(w.valid_to) > now);
-  const shown = new Set([...inForce, ...waiting].map((w) => w.id));
-  const recentRows = (recent.data?.data ?? []).filter(
-    (w) => !(shown.has(w.id) || isInForce(w, now))
-  );
+  // Every warning any query returned lands in exactly one section.
+  const byId = new Map<string, WarningPublic>();
+  for (const list of lists) {
+    for (const w of list.data?.data ?? []) byId.set(w.id, w);
+  }
+  const sections: Record<DeskSection, WarningPublic[]> = {
+    in_force: [],
+    recent: [],
+    upcoming: [],
+    waiting: [],
+  };
+  for (const w of byId.values()) sections[sectionOf(w, now)].push(w);
+  sections.recent.sort((x, y) => y.created_at.localeCompare(x.created_at));
 
   return (
     <div className="space-y-6">
@@ -264,15 +275,25 @@ function Desk({
             now={now}
             onOpen={open}
             title="In force"
-            warnings={inForce}
+            warnings={sections.in_force}
           />
+          {sections.upcoming.length > 0 || count(issued.data) ? (
+            <Section
+              empty=""
+              more={count(issued.data)}
+              now={now}
+              onOpen={open}
+              title="Issued, not yet valid"
+              warnings={sections.upcoming}
+            />
+          ) : null}
           <Section
             empty="No drafts waiting"
             more={count(drafts.data) || count(checked.data)}
             now={now}
             onOpen={open}
             title="Waiting for a check or issue"
-            warnings={waiting}
+            warnings={sections.waiting}
           />
           <Section
             empty="No recent warnings"
@@ -280,7 +301,7 @@ function Desk({
             now={now}
             onOpen={open}
             title="Recent"
-            warnings={recentRows}
+            warnings={sections.recent}
           />
         </div>
         {selected ? (
