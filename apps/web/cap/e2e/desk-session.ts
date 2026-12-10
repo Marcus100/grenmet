@@ -7,7 +7,7 @@ import {
   signInViaApi,
 } from "../../../../tests/kit";
 import { isLoopbackApi } from "../../../../tests/kit/accounts";
-import { isJourneyStack } from "../../gaa-admin/e2e/journey-stack";
+import { isJourneyStack } from "../../../../tests/kit/journey-stack";
 
 // Shared by the CAP desk journeys (helper, not a spec). The seeded first
 // superuser signs in through the API, as the gaa-admin CAP setup does, and the
@@ -23,11 +23,13 @@ const API_URL = processEnv.E2E_API_URL ?? "http://127.0.0.1:8000/api/v1";
 export async function deskContext(
   browser: Browser
 ): Promise<BrowserContext | null> {
-  if (!isLoopbackApi(API_URL)) {
-    throw new Error("The CAP journey account exists only in a local database.");
-  }
+  // The stack check comes first: an API that is down or is not the journeys
+  // stack skips the journey here, before the local-database guard applies.
   if (!(await isJourneyStack(API_URL))) {
     return null;
+  }
+  if (!isLoopbackApi(API_URL)) {
+    throw new Error("The CAP journey account exists only in a local database.");
   }
   const [account] = accountPool(processEnv);
   if (!account) {
