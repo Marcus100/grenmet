@@ -24,6 +24,7 @@ const RE_ISSUE_NUMBER = /#\d/u;
 const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
 const RE_NOT_CONNECTED = /not connected to its service/u;
 const RE_AUTHENTICATOR = /Authenticator code/u;
+const RE_AUTHENTICATOR_PROMPT = /6-digit code from your authenticator app/u;
 const RE_SESSION_ENDED = /session has ended/u;
 
 async function signIn() {
@@ -52,6 +53,22 @@ afterEach(() => {
 });
 
 describe("Janitor sign-in", () => {
+  it("asks for the authenticator code, and focuses it, when the server says it is missing", async () => {
+    routeFetch({
+      [AUTH_START]: () => json(200, { ok: true }),
+      [AUTH_VERIFY]: () =>
+        json(400, {
+          detail: "Two-factor authentication code required or invalid",
+        }),
+    });
+    render(<JanitorApp />);
+    await signIn();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      RE_AUTHENTICATOR_PROMPT
+    );
+    expect(screen.getByLabelText(RE_AUTHENTICATOR)).toHaveFocus();
+  });
+
   it("sends the authenticator code with the emailed code when one is typed", async () => {
     const spy = routeFetch({
       [AUTH_START]: () => json(200, { ok: true }),

@@ -93,3 +93,23 @@ async def test_a_person_without_the_janitor_role_is_refused_and_gets_no_session(
             select(LoginSession).where(LoginSession.user_id == user.id)
         )
     ).all() == []
+
+
+@pytest.mark.usefixtures("roles")
+async def test_an_enrolled_member_needs_the_authenticator_code_and_gets_no_session(
+    async_client, db_async
+):
+    user = await make_user(db_async)
+    user.totp_enabled = True
+    db_async.add(user)
+    await grant_janitor_member(db_async, user)
+
+    refused = await code_sign_in(async_client, user.email)
+
+    assert refused.status_code == 400, refused.text
+    assert "Two-factor" in refused.json()["detail"]
+    assert (
+        await db_async.scalars(
+            select(LoginSession).where(LoginSession.user_id == user.id)
+        )
+    ).all() == []

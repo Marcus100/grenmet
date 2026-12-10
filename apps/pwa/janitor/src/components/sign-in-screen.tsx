@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { requestEmailCode, verifyEmailCode } from "@/lib/janitor-api";
 import { type Problem, problemMessage } from "@/lib/problems";
 import type { JanitorSession, Person } from "@/lib/session";
@@ -31,6 +31,7 @@ export function SignInScreen({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [sent, setSent] = useState(false);
+  const totpField = useRef<HTMLInputElement>(null);
 
   async function sendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,6 +62,9 @@ export function SignInScreen({
       onSignedIn(outcome.value);
     } else {
       setProblem(outcome.problem);
+      if (outcome.problem.kind === "authenticator-needed") {
+        totpField.current?.focus();
+      }
     }
   }
 
@@ -142,6 +146,7 @@ export function SignInScreen({
               className={`${FIELD} tracking-widest`}
               name="totp_code"
               onChange={(event) => setTotpCode(event.target.value)}
+              ref={totpField}
               value={totpCode}
             />
           </label>

@@ -12,6 +12,7 @@ const MAX_RETRY_SECONDS = 3600;
 export type Problem =
   | { readonly kind: "rate-limited"; readonly retryAfterSeconds: number }
   | { readonly kind: "wrong-code" }
+  | { readonly kind: "authenticator-needed" }
   | { readonly kind: "forbidden" }
   | { readonly kind: "session-ended" }
   | { readonly kind: "no-signal" }
@@ -22,6 +23,7 @@ export type Outcome<T> =
   | { readonly ok: false; readonly problem: Problem };
 
 interface HttpError extends Error {
+  readonly data?: unknown;
   readonly response: Response;
   readonly status: number;
 }
@@ -56,6 +58,13 @@ export function isHttpError(error: unknown): error is HttpError {
   );
 }
 
+function detailOf(data: unknown): string {
+  if (typeof data !== "object" || data === null || !("detail" in data)) {
+    return "";
+  }
+  return typeof data.detail === "string" ? data.detail : "";
+}
+
 function hasName(error: unknown, names: readonly string[]): boolean {
   return (
     typeof error === "object" &&
@@ -83,7 +92,11 @@ export function problemOf(error: unknown, area: string): Problem {
   if (isHttpError(error)) {
     switch (error.status) {
       case 400:
-        return { kind: "wrong-code" };
+        // The server's own wording for a missing or wrong authenticator code
+        // (`_require_totp`); the emailed code is still good, so say so.
+        return detailOf(error.data).includes("Two-factor")
+          ? { kind: "authenticator-needed" }
+          : { kind: "wrong-code" };
       case 401:
         return { kind: "session-ended" };
       case 403:
@@ -127,6 +140,8 @@ export function problemMessage(problem: Problem): string {
       return `Too many tries. Try again in ${problem.retryAfterSeconds} seconds.`;
     case "wrong-code":
       return "That code is wrong or has expired. Check the email and try again.";
+    case "authenticator-needed":
+      return "Enter the 6-digit code from your authenticator app, as well as the code from the email.";
     case "forbidden":
       return "This account cannot use Janitor yet. Ask your supervisor to give you access.";
     case "session-ended":

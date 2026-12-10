@@ -1227,6 +1227,8 @@ services:
       AUTH_API_URL: http://api:8000
       AUTH_API_V1_STR: /api/v1
       AUTH_APP_URL: https://auth.${BASE_DOMAIN}
+      # Own origin for the passkey returnTo (#3312).
+      ACCOUNT_APP_URL: https://account.${BASE_DOMAIN}
       # "My bookings" links each business to its page on the bookings site.
       BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
       # Tickets and the GAA Admin link on the account pages (docs/env.md).
