@@ -19,10 +19,19 @@ export interface QueuedPunch {
   deviceTime: string;
   /** Idempotency key: the same key always means the same punch. */
   key: string;
-  /** The signed-in person who made the punch. Only they may send it. */
+  /**
+   * The signed-in person who made the punch. Only they may send it. It is the
+   * opaque server user id, never an email or other personal data: it forms
+   * part of the storage key name.
+   */
   ownerId: string;
   /** A short code from the server for a rejected punch. Never personal. */
   rejectCode?: string;
+  /**
+   * Set while one tab is sending this punch (ISO 8601). Another tab skips the
+   * punch until the lease ends, so a crashed tab cannot block it for good.
+   */
+  sendingSince?: string;
   /** "pending" waits for a connection; "rejected" was refused for good. */
   status: "pending" | "rejected";
   /** The clock point's token, read from its tag or code. */
@@ -56,8 +65,16 @@ export interface PunchOutboxOptions {
   isOnline?: () => boolean;
   newKey?: () => string;
   now?: () => Date;
-  /** The signed-in person. Make a new outbox for each sign-in. */
+  /**
+   * The signed-in person's opaque server user id (never an email). Must not be
+   * empty or whitespace. Make a new outbox for each sign-in.
+   */
   ownerId: string;
+  /**
+   * Sends one punch. The host's `send` must return `retry` when
+   * `punch.ownerId` is not the signed-in user, so one person's punch is never
+   * sent under another person's session.
+   */
   send: (punch: QueuedPunch) => Promise<SendResult>;
   store: OutboxStore;
 }
@@ -81,11 +98,16 @@ export interface PunchOutbox {
 
 const STORAGE_PREFIX = "pwa-kit.punches.";
 
-/** One key per person, so a shared phone never mixes two people's punches. */
+/**
+ * One key per person, so a shared phone never mixes two people's punches.
+ * `ownerId` is the opaque server user id, never an email: it is part of the
+ * storage key name. An empty or whitespace id throws.
+ */
 export function localStorageOutboxStore(
   ownerId: string,
   storage: Pick<Storage, "getItem" | "setItem"> | null = safeLocalStorage()
 ): OutboxStore {
+  assertOwnerId(ownerId);
   const storageKey = `${STORAGE_PREFIX}${ownerId}`;
   // Once storage fails, the queue lives here so load and save agree and a
   // punch shown on screen is still sent.
@@ -145,6 +167,12 @@ export function clearAllPunchOutboxes(
   }
 }
 
+function assertOwnerId(ownerId: string): void {
+  if (typeof ownerId !== "string" || ownerId.trim() === "") {
+    throw new Error("ownerId must be a non-empty server user id");
+  }
+}
+
 function safeLocalStorage(): Storage | null {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
@@ -172,6 +200,15 @@ function isQueuedPunch(value: unknown): value is QueuedPunch {
 export const PENDING_PUNCH_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 /** Refused punches are dropped after this. */
 export const REJECTED_PUNCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/**
+ * A device time this far ahead of now means the phone clock was set back, so
+ * the punch's age cannot be trusted and it is dropped. The small allowance
+ * covers an ordinary clock correction. This is simpler than storing a second
+ * "stored at" time, and a punch with an untrustworthy time should not be sent.
+ */
+export const PUNCH_CLOCK_SKEW_MS = 5 * 60 * 1000;
+/** How long one tab's claim on a punch holds before another tab may send it. */
+export const PUNCH_SEND_LEASE_MS = 60 * 1000;
 
 export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   const now = options.now ?? (() => new Date());
@@ -179,12 +216,16 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   const isOnline = options.isOnline ?? (() => navigator.onLine);
   const listeners = new Set<() => void>();
   const { ownerId } = options;
+  assertOwnerId(ownerId);
   let running: Promise<void> | null = null;
   let rerun = false;
 
   function expired(p: QueuedPunch): boolean {
     const age = now().getTime() - Date.parse(p.deviceTime);
     if (Number.isNaN(age)) {
+      return true;
+    }
+    if (age < -PUNCH_CLOCK_SKEW_MS) {
       return true;
     }
     return (
@@ -213,19 +254,54 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
     }
   }
 
+  function claimed(p: QueuedPunch): boolean {
+    if (!p.sendingSince) {
+      return false;
+    }
+    const age = now().getTime() - Date.parse(p.sendingSince);
+    return age >= 0 && age < PUNCH_SEND_LEASE_MS;
+  }
+
+  function release(key: string): void {
+    commit((cur) =>
+      cur.map((p) => {
+        if (p.key !== key) {
+          return p;
+        }
+        const { sendingSince: _released, ...rest } = p;
+        return rest;
+      })
+    );
+  }
+
   async function run(): Promise<boolean> {
     let progressed = false;
-    for (const queued of fresh().filter((p) => p.status === "pending")) {
+    const keys = fresh()
+      .filter((p) => p.status === "pending")
+      .map((p) => p.key);
+    for (const key of keys) {
       if (!isOnline()) {
         return progressed;
       }
+      // Best-effort guard against another tab sending the same punch on one
+      // `online` event: re-read, skip a punch that is gone or claimed, and
+      // mark it in flight before sending. The real guard is the server's
+      // idempotency key.
+      const queued = fresh().find((p) => p.key === key);
+      if (queued?.status !== "pending" || claimed(queued)) {
+        continue;
+      }
+      const claim = { ...queued, sendingSince: now().toISOString() };
+      commit((cur) => cur.map((p) => (p.key === key ? claim : p)));
       let result: SendResult;
       try {
         result = await options.send(queued);
       } catch {
+        release(key);
         return progressed;
       }
       if (result.outcome === "retry") {
+        release(key);
         return progressed;
       }
       progressed = true;
@@ -233,7 +309,12 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
         commit((cur) =>
           cur.map((p) =>
             p.key === queued.key
-              ? { ...p, status: "rejected", rejectCode: result.code }
+              ? {
+                  ...p,
+                  sendingSince: undefined,
+                  status: "rejected",
+                  rejectCode: result.code,
+                }
               : p
           )
         );
