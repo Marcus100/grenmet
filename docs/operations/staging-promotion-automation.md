@@ -90,6 +90,7 @@ fails the cron invocation so it shows in Cloudflare. Nothing deploys it from CI.
 
 Owner steps (once):
 
+0. Do not create the token until #3426 is merged.
 1. Create a dedicated fine-grained token on GitHub (not one shared with
    anything else): repository `barrels-grenada/grenmet` only, permission
    Actions read and write, nothing else (Metadata read is automatic). Set a
@@ -108,8 +109,10 @@ holder can dispatch any `workflow_dispatch` workflow in this repository, with
 any inputs, on any branch, and can cancel or re-run runs. A dispatched
 workflow that targets an environment with no required reviewers runs with that
 environment's secrets without a human click (check Settings, Environments for
-which ones have reviewers; `build` and the staging environments are examples
-without them). The Worker only ever sends `{"ref":"main"}` to
+which ones have reviewers; without reviewers today: `build`, `staging`,
+`production-backup` and `production-monitoring`, the last two limited to the
+`main` branch policy). The restore-drill dispatch input risk is tracked in
+#3426. The Worker only ever sends `{"ref":"main"}` to
 `promote-staging.yml`, but anyone with Workers edit rights on the Cloudflare
 account can redeploy the Worker or read the secret's use, so treat that
 permission as equal to this token. Keep the token dedicated, expiry at 90 days,
