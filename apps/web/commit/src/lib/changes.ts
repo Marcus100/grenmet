@@ -5,6 +5,7 @@
 // and raw MDX, so tests can feed them fixtures.
 
 import { APPS, type AppSlug, type Availability } from "@/lib/apps";
+import { PULL_REFERENCE } from "@/lib/pull-links";
 
 export const CHANGE_TYPES = ["new", "improved", "fixed", "breaking"] as const;
 export type ChangeType = (typeof CHANGE_TYPES)[number];
@@ -46,7 +47,6 @@ const SECTION_TYPES: Record<string, ChangeType> = {
 const SECTION = /<(New|Improved|Fixed|Breaking)>([\s\S]*?)<\/\1>/gu;
 const ENTRY = /<(Entry|Notice)((?:"[^"]*"|[^>"])*)>([\s\S]*?)<\/\1>/gu;
 const ATTRIBUTE = /([a-zA-Z]+)="([^"]*)"/gu;
-const REFERENCE = /(?<![\w&#/])#(?!(\d)\1*(?!\d))(\d{3,6})(?![\w-])/gu;
 const LINK = /\[([^\]]*)\]\([^)]*\)/gu;
 const MARKUP = /[*_`]/gu;
 const SPACES = /\s+/gu;
@@ -99,7 +99,9 @@ export function extractEntries(post: ChangePost): ChangeEntry[] {
         status: isStatus(attrs.status) ? attrs.status : undefined,
         text,
         prs: [
-          ...new Set([...text.matchAll(REFERENCE)].map((m) => m[2] as string)),
+          ...new Set(
+            [...text.matchAll(PULL_REFERENCE)].map((m) => m[2] as string)
+          ),
         ],
       });
     }
@@ -197,3 +199,14 @@ export function changesPath(): string {
 export function appPath(app: AppSlug): string {
   return `/apps/${app}`;
 }
+
+/** Clears the filters, then moves focus to the search box (the Clear button unmounts). */
+export function clearFilters(
+  update: (filters: ChangeFilters) => void,
+  doc: { getElementById: (id: string) => { focus: () => void } | null }
+): void {
+  update(NO_FILTERS);
+  doc.getElementById(SEARCH_ID)?.focus();
+}
+
+export const SEARCH_ID = "change-search";

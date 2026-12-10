@@ -4,6 +4,7 @@ import {
   appsWithEntries,
   buildChangeIndex,
   type ChangeEntry,
+  clearFilters,
   extractEntries,
   filterEntries,
   hasFilters,
@@ -143,5 +144,24 @@ describe("the real posts", () => {
 
   it("gives every entry a unique id", () => {
     expect(new Set(entries.map((entry) => entry.id)).size).toBe(entries.length);
+  });
+});
+
+describe("clearFilters", () => {
+  it("clears the filters and focuses the search box", () => {
+    const calls: string[] = [];
+    clearFilters((filters) => calls.push(`update:${JSON.stringify(filters)}`), {
+      getElementById: (id) => ({ focus: () => calls.push(`focus:${id}`) }),
+    });
+    expect(calls).toEqual([
+      `update:${JSON.stringify(NO_FILTERS)}`,
+      "focus:change-search",
+    ]);
+  });
+
+  it("does not fail when the search box is missing", () => {
+    expect(() =>
+      clearFilters(() => undefined, { getElementById: () => null })
+    ).not.toThrow();
   });
 });

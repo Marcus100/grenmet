@@ -8,11 +8,13 @@ import {
   CHANGE_TYPES,
   type ChangeEntry,
   type ChangeFilters,
+  clearFilters,
   filterEntries,
   GENERAL_APP,
   hasFilters,
   NO_FILTERS,
   parseFilters,
+  SEARCH_ID,
   serializeFilters,
 } from "@/lib/changes";
 
@@ -59,6 +61,15 @@ export function ChangeFilterList({
 
   return (
     <div>
+      <p
+        aria-atomic="true"
+        className="mb-2 min-h-6 text-sm/6 text-gray-600 dark:text-gray-400"
+        role="status"
+      >
+        {ready
+          ? `${shown.length} ${shown.length === 1 ? "change" : "changes"} shown`
+          : ""}
+      </p>
       {ready ? (
         <search>
           <form
@@ -111,13 +122,13 @@ export function ChangeFilterList({
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className={labelClass} htmlFor="change-search">
+              <label className={labelClass} htmlFor={SEARCH_ID}>
                 Search
               </label>
               <input
                 autoComplete="off"
                 className={controlClass}
-                id="change-search"
+                id={SEARCH_ID}
                 maxLength={200}
                 onChange={(event: ChangeEvent<HTMLInputElement>) =>
                   update({ ...filters, q: event.target.value })
@@ -127,19 +138,10 @@ export function ChangeFilterList({
               />
             </div>
             <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
-              <p
-                aria-atomic="true"
-                className="text-sm/6 text-gray-600 dark:text-gray-400"
-                role="status"
-              >
-                {shown.length === 1
-                  ? "1 change shown"
-                  : `${shown.length} changes shown`}
-              </p>
               {active ? (
                 <button
                   className="inline-flex min-h-11 items-center text-sm/6 font-semibold text-sky-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:text-sky-300"
-                  onClick={() => update(NO_FILTERS)}
+                  onClick={() => clearFilters(update, document)}
                   type="button"
                 >
                   Clear filters

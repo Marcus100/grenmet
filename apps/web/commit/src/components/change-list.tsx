@@ -9,12 +9,11 @@ import {
 } from "@/components/entries";
 import { CHANGE_TYPE_LABELS, type ChangeEntry } from "@/lib/changes";
 import { pullRequestUrl } from "@/lib/github";
+import { PULL_REFERENCE } from "@/lib/pull-links";
 import { groupByMonth, releasePath } from "@/lib/releases";
 
 // Pure markup (no hooks), used by the client filter component and by the
 // server-rendered per-app pages.
-
-const REFERENCE = /(?<![\w&#/])#(?!(\d)\1*(?!\d))(\d{3,6})(?![\w-])/gu;
 
 const linkClass =
   "font-medium text-sky-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:text-sky-300";
@@ -23,7 +22,7 @@ const linkClass =
 function textWithLinks(text: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   let last = 0;
-  for (const match of text.matchAll(REFERENCE)) {
+  for (const match of text.matchAll(PULL_REFERENCE)) {
     nodes.push(text.slice(last, match.index));
     nodes.push(
       <a

@@ -57,7 +57,7 @@ detail, personal data or internal hostnames.
   month (`src/lib/changes.ts` reads the `<Entry>` lines of each post's raw MDX;
   posts written as free prose have none). Filters (app, type, text search) run
   in the browser over entries the page already holds and live in the URL query
-  (`?app=&type=&q=`); the static JSON index is `/changes/index.json`. Static
+  (`?app=&type=&q=`); the page renders every entry on the server and the component filters those props (there is no separate JSON file). Static
   `/apps/<app>` pages and `/apps/<app>/feed.xml` feeds exist for each app with
   entries; `/feed.xml` is unchanged. Without JavaScript the page shows
   everything.

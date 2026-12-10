@@ -96,3 +96,42 @@ describe("renderAppFeed", () => {
     );
   });
 });
+
+describe("renderFeed main feed", () => {
+  it("is unchanged for a fixed input", () => {
+    expect(
+      renderFeed("https://commit.barrels.gd", [
+        {
+          date: "2026-12-01",
+          draft: false,
+          release: "9.9.0",
+          slug: "v9-9-0",
+          summary: "Sum & more",
+          title: "Nine",
+        },
+        {
+          date: "2026-11-01",
+          draft: false,
+          slug: "note",
+          summary: "A note",
+          title: "Note",
+        },
+      ])
+    ).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+        "<channel>",
+        "<title>Commit</title>",
+        "<link>https://commit.barrels.gd</link>",
+        "<description>How Barrels Grenada builds its platform, release by release.</description>",
+        "<language>en</language>",
+        '<atom:link href="https://commit.barrels.gd/feed.xml" rel="self" type="application/rss+xml"/>',
+        '<item><title>9.9.0: Nine</title><link>https://commit.barrels.gd/releases/v9-9-0</link><guid isPermaLink="false">https://commit.barrels.gd/#v9-9-0</guid><pubDate>Tue, 01 Dec 2026 00:00:00 GMT</pubDate><description>Sum &amp; more</description></item>',
+        '<item><title>Note</title><link>https://commit.barrels.gd/releases/note</link><guid isPermaLink="false">https://commit.barrels.gd/#note</guid><pubDate>Sun, 01 Nov 2026 00:00:00 GMT</pubDate><description>A note</description></item>',
+        "</channel>",
+        "</rss>",
+      ].join("\n")
+    );
+  });
+});
