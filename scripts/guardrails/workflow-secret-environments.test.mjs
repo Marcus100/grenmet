@@ -10,7 +10,8 @@ const WORKFLOWS = new URL("../../.github/workflows/", import.meta.url);
 const JOB_START = /^ {2}([\w-]+):\s*$/u;
 const JOBS_KEY = /^jobs:\s*$/u;
 const TOP_KEY = /^[\w-]+:/u;
-const ENVIRONMENT = /^ {4}environment:/u;
+const ENVIRONMENT = /^ {4}environment:\s*(\S.*)?$/u;
+const ENVIRONMENT_NAME = /^ {6}name:\s*(\S.*)$/u;
 const SECRET_REF = /secrets\.([A-Za-z0-9_]+)/gu;
 
 // Accepted at repository level. Each is read by jobs that run on pull_request
@@ -24,10 +25,26 @@ export const ALLOWED = new Map([
     "TURBO_REMOTE_CACHE_SIGNATURE_KEY",
     "CI jobs on push; blanked on pull_request",
   ],
-  [
-    "SMOKESHOW_AUTH_KEY",
-    "coverage status for pull requests; not set today, so the step skips",
-  ],
+]);
+
+// Secrets that live in one named, branch-locked environment (#3436). A job that
+// reads one must declare exactly that environment: another name could be an
+// auto-created environment with no branch policy.
+export const PINNED = new Map([
+  ["ENVIRONMENT_SETTINGS_TOKEN", "settings-admin"],
+  ["IMAGE_FIX_APP_PRIVATE_KEY", "image-fix"],
+  ["STAGING_BASIC_AUTH", "staging-e2e"],
+  ["STAGING_E2E_EMAIL", "staging-e2e"],
+  ["STAGING_E2E_PASSWORD", "staging-e2e"],
+  ["STAGING_E2E_TOTP_SECRET", "staging-e2e"],
+  ["STAGING_CONTRACT_MEMBER_EMAIL", "staging-contract"],
+  ["STAGING_CONTRACT_MEMBER_PASSWORD", "staging-contract"],
+  ["STAGING_CONTRACT_STAFF_EMAIL", "staging-contract"],
+  ["STAGING_CONTRACT_STAFF_PASSWORD", "staging-contract"],
+  ["STAGING_CONTRACT_ADMIN_EMAIL", "staging-contract"],
+  ["STAGING_CONTRACT_ADMIN_PASSWORD", "staging-contract"],
+  ["GHCR_MIRROR_TOKEN", "base-mirror"],
+  ["SMOKESHOW_AUTH_KEY", "smokeshow"],
 ]);
 
 function jobsOf(source) {
@@ -47,15 +64,26 @@ function jobsOf(source) {
     }
     const start = JOB_START.exec(line);
     if (start) {
-      current = { name: start[1], hasEnvironment: false, secrets: new Set() };
+      current = {
+        name: start[1],
+        hasEnvironment: false,
+        environment: "",
+        secrets: new Set(),
+      };
       jobs.push(current);
       continue;
     }
     if (!current) {
       continue;
     }
-    if (ENVIRONMENT.test(line)) {
+    const env = ENVIRONMENT.exec(line);
+    if (env) {
       current.hasEnvironment = true;
+      current.environment = env[1] ?? "";
+    }
+    const named = ENVIRONMENT_NAME.exec(line);
+    if (named && current.hasEnvironment && !current.environment) {
+      current.environment = named[1];
     }
     if (!line.trimStart().startsWith("#")) {
       for (const match of line.matchAll(SECRET_REF)) {
@@ -84,12 +112,32 @@ test("jobs using non-allowlisted secrets declare an environment", () => {
   );
 });
 
+test("pinned secrets are read only in their own environment", () => {
+  const wrong = [];
+  for (const file of readdirSync(WORKFLOWS).filter((f) => f.endsWith(".yml"))) {
+    const source = readFileSync(new URL(file, WORKFLOWS), "utf8");
+    for (const job of jobsOf(source)) {
+      for (const secret of job.secrets) {
+        const want = PINNED.get(secret);
+        if (want && job.environment !== want) {
+          wrong.push(
+            `${file} › ${job.name}: ${secret} needs environment ${want}, has "${job.environment}"`
+          );
+        }
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
 test("the moved secrets stay behind their environments", () => {
   const expected = {
     "staging-smoke.yml": ["smoke", "journeys"],
     "image-scan-daily.yml": ["publish"],
     "environment-settings-drift.yml": ["check"],
     "live-contract.yml": ["sweep"],
+    "smokeshow.yml": ["smokeshow"],
+    "mirror-base-images.yml": ["mirror"],
   };
   for (const [file, names] of Object.entries(expected)) {
     const jobs = jobsOf(readFileSync(new URL(file, WORKFLOWS), "utf8"));
@@ -108,4 +156,22 @@ test("the allowlist names only secrets that some workflow reads", () => {
   for (const name of ALLOWED.keys()) {
     assert.ok(all.includes(`secrets.${name}`), `${name} is not used; drop it`);
   }
+});
+
+test("the release gate fails closed on empty staging secrets", () => {
+  const smoke = readFileSync(new URL("staging-smoke.yml", WORKFLOWS), "utf8");
+  const contract = readFileSync(
+    new URL("live-contract.yml", WORKFLOWS),
+    "utf8"
+  );
+  const empty = /if \[ -z "\$\{?!?\w+\}?" \]/gu;
+  assert.ok((smoke.match(empty) ?? []).length >= 2, "smoke and journeys check");
+  assert.match(smoke, /Require the staging secrets/u);
+  assert.match(smoke, /STAGING_REQUIRE_ACCOUNT: "1"/u);
+  assert.match(contract, /--require-roles member,staff/u);
+  const spec = readFileSync(
+    new URL("../../tests/staging/signed-in.spec.ts", import.meta.url),
+    "utf8"
+  );
+  assert.match(spec, /STAGING_REQUIRE_ACCOUNT === "1"[\s\S]*throw new Error/u);
 });

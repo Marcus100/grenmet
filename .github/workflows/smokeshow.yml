@@ -11,6 +11,8 @@ permissions:
 
 jobs:
   smokeshow:
+    # Branch-locked environment (main) holds SMOKESHOW_AUTH_KEY (#3436).
+    environment: smokeshow
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
