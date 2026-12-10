@@ -17,7 +17,7 @@ from src.pagination import PaginationParams
 from src.utils.datetime import utc_now
 
 from . import rendering, transitions
-from .exceptions import WarningConflictError, WarningNotFoundError
+from .exceptions import SecondPersonError, WarningConflictError, WarningNotFoundError
 from .models import (
     AviationWarning,
     Transmission,
@@ -178,6 +178,7 @@ async def update_warning(
     *,
     organisation_id: str,
     warning_id: str,
+    actor: User,
     payload: WarningUpdate,
 ) -> AviationWarning:
     warning = await get_warning(
@@ -185,6 +186,10 @@ async def update_warning(
     )
     if warning.status != WarningStatus.DRAFT.value:
         raise WarningConflictError("Only a draft can be edited")
+    if actor.id != warning.drafted_by:
+        # The check must be independent of whoever wrote the content, so a draft
+        # is never rewritten by someone else; they draft their own.
+        raise SecondPersonError("Only the person who drafted a warning can edit it")
     _apply(warning, payload)
     _require_window(warning)
     await session.flush()

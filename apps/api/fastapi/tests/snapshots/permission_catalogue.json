@@ -128,6 +128,14 @@
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
     },
+    "aviationmet.team.manage": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give organisation members aviation met roles you hold yourself"
+    },
     "aviationmet.warnings.check": {
       "binding": "organisation",
       "entitlement": "aviationmet",

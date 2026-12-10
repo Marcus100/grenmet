@@ -164,7 +164,10 @@ async def get_warning(*, session: SessionDep, org: Reader, warning_id: str) -> A
     "/org/warnings/{warning_id}",
     response_model=WarningDetail,
     summary="Edit a draft",
-    description="Only a draft is edited; send the whole warning again.",
+    description=(
+        "Only a draft is edited, and only by the person who drafted it (403 "
+        "otherwise); send the whole warning again."
+    ),
     operation_id="aviationmetUpdateWarning",
     responses=WRITE_ERRORS,
 )
@@ -175,6 +178,7 @@ async def update_warning(
         session,
         organisation_id=org.organisation_id,
         warning_id=warning_id,
+        actor=org.user,
         payload=payload,
     )
     await session.commit()

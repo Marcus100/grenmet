@@ -45,5 +45,11 @@ DOMAIN = Domain(
             binding="organisation",
             entitlement=_ENTITLEMENT,
         ),
+        PermissionDef(
+            "aviationmet.team.manage",
+            "Give organisation members aviation met roles you hold yourself",
+            binding="organisation",
+            entitlement=_ENTITLEMENT,
+        ),
     ),
 )

@@ -18,6 +18,8 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 - **Two-person rule:** the drafter never checks their own warning, and the
   checker never issues it (`transitions.py`; the database also refuses
   `issued_by = checked_by`). No issue without a check.
+- **Independent check:** only the drafter edits a draft (403 otherwise), so the
+  content a checker reads was written by the drafter alone.
 - **One transition table:** every status write is in `transitions.py`; the row
   lock in `service.py` settles concurrent moves.
 - **Validity:** a draft or edit must not have ended and may start at most 24 hours

@@ -996,6 +996,12 @@ async def aviationmet_draft(w: World) -> Params:
     return {"warning_id": warning["id"]}
 
 
+async def aviationmet_owned_draft(w: World) -> Params:
+    """A draft warning of A drafted by A's owner, who alone may edit it."""
+    warning = await _made(w, "/aviationmet/org/warnings", _warning_body())
+    return {"warning_id": warning["id"]}
+
+
 async def aviationmet_issued(w: World) -> Params:
     """An issued warning of A: drafted by a forecaster, checked by a checker."""
     params = await aviationmet_draft(w)
@@ -1478,7 +1484,7 @@ CASES: list[Case] = [
     ),
     # aviationmet
     Case("GET", AW, aviationmet_draft),
-    Case("PUT", AW, aviationmet_draft, _warning_body()),
+    Case("PUT", AW, aviationmet_owned_draft, _warning_body()),
     Case("POST", f"{AW}/check", aviationmet_draft),
     Case("POST", f"{AW}/issue", aviationmet_checked),
     Case("POST", f"{AW}/cancel", aviationmet_issued),

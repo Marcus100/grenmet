@@ -11,7 +11,7 @@ import type {
 } from "../models/AviationmetUpdateWarning.js";
 
 /**
- * @description Only a draft is edited; send the whole warning again.
+ * @description Only a draft is edited, and only by the person who drafted it (403 otherwise); send the whole warning again.
  * @summary Edit a draft
  * {@link /api/v1/aviationmet/org/warnings/:warning_id}
  */

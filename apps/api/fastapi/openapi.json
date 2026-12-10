@@ -96543,7 +96543,7 @@
           "aviationmet"
         ],
         "summary": "Edit a draft",
-        "description": "Only a draft is edited; send the whole warning again.",
+        "description": "Only a draft is edited, and only by the person who drafted it (403 otherwise); send the whole warning again.",
         "operationId": "aviationmetUpdateWarning",
         "security": [
           {
