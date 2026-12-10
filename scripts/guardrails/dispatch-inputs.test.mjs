@@ -102,10 +102,19 @@ const FLOW_ON = /^["']?on["']?\s*:\s*[{[].*workflow_dispatch.*\{/u;
 const VALUE_QUOTE = /^[^:]+:\s*(["'])/u;
 const SPELLING = /spelling/u;
 const NEVER_CLOSED = /never closed/u;
+const UNSUPPORTED_VALUE = /unsupported input value/u;
 const UNSUPPORTED_RUN = /unsupported run/u;
 const DISPATCH_ANY = /^( *)workflow_dispatch:(.*)$/u;
 const PROPERTY = /^ {8}[\w-]+:(\s.*)?$/u;
 const EMPTY_VALUE = /^\s*(\{\s*\}|null|~)?\s*$/u;
+const PROPERTY_VALUE = /^ {8}[\w-]+:\s*(.*)$/u;
+// The only value shapes an input property may take: empty, a block scalar
+// indicator, a quoted scalar (read by openQuoteOf), a one-line flow list, or
+// plain text that starts with a letter or digit. Tags (`!!str`), anchors (`&a`)
+// and aliases would let a crafted value hide later lines from this reader.
+const FLOW_STRING = /"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'/gu;
+const STRAY_QUOTE = /["']/u;
+const SAFE_VALUE = /^(?:|[|>][+-]?\d?|["'].*|\[.*\]|[A-Za-z0-9].*)$/u;
 
 // Index of the quote that closes a quoted scalar whose opening quote is already
 // consumed, or -1 when the text ends first. Double quotes take `\\"` escapes,
@@ -191,6 +200,15 @@ export function dispatchInputs(source) {
       inputs.push({ name, type: "string" });
     } else if (indent === 8) {
       assert.match(line, PROPERTY, `unrecognised input property: ${line}`);
+      const value = (PROPERTY_VALUE.exec(line)?.[1] ?? "").trim();
+      assert.match(value, SAFE_VALUE, `unsupported input value: ${line}`);
+      if (value.startsWith("[")) {
+        assert.doesNotMatch(
+          value.replaceAll(FLOW_STRING, ""),
+          STRAY_QUOTE,
+          `unsupported input value: ${line}`
+        );
+      }
       openQuote = openQuoteOf(line);
       const type = INPUT_TYPE.exec(line)?.[1];
       if (type) {
@@ -494,6 +512,40 @@ export function runBlocks(source) {
   }
   return blocks;
 }
+
+test("the parser refuses tags, anchors and open flow lists in input values", () => {
+  const shapes = [
+    'description: !!str "first',
+    'description: &d "first',
+    'options: ["first',
+    'options: ["a", "b]',
+  ];
+  for (const shape of shapes) {
+    const source = [
+      "on:",
+      "  workflow_dispatch:",
+      "    inputs:",
+      "      a:",
+      `        ${shape}`,
+      "        type: choice",
+      '        end: x"',
+      "",
+    ].join("\n");
+    assert.throws(() => dispatchInputs(source), UNSUPPORTED_VALUE, shape);
+  }
+  const fine = [
+    "on:",
+    "  workflow_dispatch:",
+    "    inputs:",
+    "      a:",
+    '        options: ["a", "b"]',
+    "        description: Plain words",
+    "        required: true",
+    "        type: choice",
+    "",
+  ].join("\n");
+  assert.deepEqual(dispatchInputs(fine), [{ name: "a", type: "choice" }]);
+});
 
 test("no run: block interpolates an inputs expression", () => {
   const sources = files.map((file) => [
