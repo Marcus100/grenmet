@@ -28,6 +28,9 @@ DOMAIN = Domain(
         PermissionDef(
             "janitorial.scope.manage",
             "Grant buildings to supervisors; act on every building",
+            # Holders choose which organisation's members read the proof photos
+            # (PUT /contractors/{id}/organisation): two-step sign-in (ADR-0080).
+            risk="elevated",
         ),
         PermissionDef("janitorial.work", "Record cleaning work in the janitor app"),
         # API key scopes every platform product has (ADR-0029): janitorial is one.

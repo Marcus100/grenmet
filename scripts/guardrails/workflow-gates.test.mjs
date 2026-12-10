@@ -1,8 +1,26 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { MODULE_TIERS_PATH } from "./risk-tier.mjs";
+
+const ENV_TOKEN_CHECK = /check-environment-settings\.mjs --require-token/u;
+const EXIT_ZERO = /exit 0/u;
+const SKIPPING = /skipping/u;
+const GROUP_LINE = /^ {2}group: (.*)$/mu;
+const PR_NUMBER_REF = /pull_request\.number/u;
+const ACTION_LABELED = /action == 'labeled'/u;
+const ACTION_UNLABELED = /action == 'unlabeled'/u;
+const LABEL_OR_CODE = /&& 'label' \|\| 'code'/u;
+const CANCEL_TRUE = /^ {2}cancel-in-progress: true$/mu;
 
 const GHCR_BASE_IMAGE =
   /image: ghcr\.io\/(?:marcus100|barrels-grenada)\/base\//u;
@@ -13,15 +31,6 @@ const UNTRUSTED_TRIGGERS = /pull_request|workflow_run|workflow_call/u;
 // A literal GitHub expression, not a JavaScript template.
 const PR_ONLY_CANCEL = `cancel-in-progress: \${{ github.event_name == 'pull_request' }}`;
 
-const REQUIRE_TOKEN = /check-environment-settings\.mjs --require-token/u;
-const EXIT_ZERO = /exit 0/u;
-const SKIPPING = /skipping/u;
-const PR_NUMBER = /pull_request\.number/u;
-const LABELED = /action == 'labeled'/u;
-const UNLABELED = /action == 'unlabeled'/u;
-const LABEL_OR_CODE = /&& 'label' \|\| 'code'/u;
-const GROUP_LINE = /^ {2}group: (.*)$/mu;
-const CANCEL_TRUE = /^ {2}cancel-in-progress: true$/mu;
 const readWorkflow = (name) =>
   readFileSync(
     new URL(`../../.github/workflows/${name}`, import.meta.url),
@@ -695,7 +704,7 @@ test("every workflow declares top-level permissions (#2372)", () => {
 
 test("environment drift check fails, never skips, without its token (#2372)", () => {
   const workflow = readWorkflow("environment-settings-drift.yml");
-  assert.match(workflow, REQUIRE_TOKEN);
+  assert.match(workflow, ENV_TOKEN_CHECK);
   assert.doesNotMatch(workflow, EXIT_ZERO);
   assert.doesNotMatch(workflow, SKIPPING);
 });
@@ -714,9 +723,69 @@ test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () 
 test("a label edit never cancels the API breaking-changes run for a push (#3146)", () => {
   const workflow = readWorkflow("api-breaking-changes.yml");
   const group = GROUP_LINE.exec(workflow)?.[1] ?? "";
-  assert.match(group, PR_NUMBER);
-  assert.match(group, LABELED);
-  assert.match(group, UNLABELED);
+  assert.match(group, PR_NUMBER_REF);
+  assert.match(group, ACTION_LABELED);
+  assert.match(group, ACTION_UNLABELED);
   assert.match(group, LABEL_OR_CODE);
   assert.match(workflow, CANCEL_TRUE);
+});
+
+// Runs the labeler's risk step with fake gh and node on PATH and returns the
+// labels it applied.
+function runRiskStep(nodeScript) {
+  const risk = readWorkflow("labeler.yml").split("\n  risk:\n")[1] ?? "";
+  const run = risk
+    .split("        run: |\n")[1]
+    .split("\n")
+    .map((line) => line.slice(10))
+    .join("\n");
+  const dir = mkdtempSync(join(tmpdir(), "labeler-"));
+  const fake = (name, body) => {
+    writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${body}\n`);
+    chmodSync(join(dir, name), 0o755);
+  };
+  fake(
+    "gh",
+    `echo "gh $*" >> "${dir}/calls"
+case "$*" in
+  *"/labels?per_page"*) echo risk:low ;;
+  *"--slurp"*) echo "[[]]" ;;
+esac`
+  );
+  fake("node", nodeScript);
+  writeFileSync(join(dir, "step.sh"), run);
+  const result = spawnSync("bash", [join(dir, "step.sh")], {
+    encoding: "utf8",
+    env: {
+      PATH: `${dir}:${process.env.PATH}`,
+      GH_REPO: "o/r",
+      PR_NUMBER: "7",
+      CHANGED_FILES: "1",
+      RUNNER_TEMP: dir,
+      GITHUB_STEP_SUMMARY: join(dir, "summary"),
+    },
+  });
+  let calls = "";
+  try {
+    calls = readFileSync(join(dir, "calls"), "utf8");
+  } catch {
+    // No gh call was made.
+  }
+  return { calls, result };
+}
+
+test("the risk label job labels risk:high when the classifier crashes (#3408)", () => {
+  const { calls, result } = runRiskStep("echo boom >&2\nexit 1");
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(calls.includes("labels[]=risk:high"), calls);
+  assert.ok(calls.includes("DELETE"), "the stale risk:low label is removed");
+  const garbage = runRiskStep("echo nonsense");
+  assert.ok(garbage.calls.includes("labels[]=risk:high"), garbage.calls);
+});
+
+test("the risk label job still applies the tier the classifier prints", () => {
+  const { calls, result } = runRiskStep("echo risk-tier: standard");
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(calls.includes("labels[]=risk:standard"), calls);
+  assert.equal(calls.includes("risk:high"), false);
 });

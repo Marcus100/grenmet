@@ -1791,6 +1791,14 @@ export type {
   BillingDownloadInvoicePdfStatus422,
 } from "./BillingDownloadInvoicePdf.js";
 export type {
+  BillingGetBookingsPricingOptions,
+  BillingGetBookingsPricingQuery,
+  BillingGetBookingsPricingResponse,
+  BillingGetBookingsPricingResponses,
+  BillingGetBookingsPricingStatus200,
+  BillingGetBookingsPricingStatus422,
+} from "./BillingGetBookingsPricing.js";
+export type {
   BillingGetCustomerOptions,
   BillingGetCustomerPath,
   BillingGetCustomerResponse,
@@ -2805,6 +2813,8 @@ export type {
   BookingsNoShowStudioBookingStatus409,
   BookingsNoShowStudioBookingStatus422,
 } from "./BookingsNoShowStudioBooking.js";
+export type { BookingsPriceQuote } from "./BookingsPriceQuote.js";
+export type { BookingsPricing } from "./BookingsPricing.js";
 export type {
   BookingsRecordManualDepositBody,
   BookingsRecordManualDepositHeaders,
@@ -4738,6 +4748,7 @@ export type {
   ContentSavePostStatus503,
 } from "./ContentSavePost.js";
 export type { ContractorCreate } from "./ContractorCreate.js";
+export type { ContractorOrganisationSet } from "./ContractorOrganisationSet.js";
 export type { ContractorUpdate } from "./ContractorUpdate.js";
 export type { ContributingFactorCreate } from "./ContributingFactorCreate.js";
 export type { ContributingFactorPublic } from "./ContributingFactorPublic.js";
@@ -9417,6 +9428,20 @@ export type {
   JanitorialRevokeGrantStatus503,
 } from "./JanitorialRevokeGrant.js";
 export type { JanitorialSection } from "./JanitorialSection.js";
+export type {
+  JanitorialSetContractorOrganisationBody,
+  JanitorialSetContractorOrganisationOptions,
+  JanitorialSetContractorOrganisationPath,
+  JanitorialSetContractorOrganisationResponse,
+  JanitorialSetContractorOrganisationResponses,
+  JanitorialSetContractorOrganisationStatus200,
+  JanitorialSetContractorOrganisationStatus401,
+  JanitorialSetContractorOrganisationStatus403,
+  JanitorialSetContractorOrganisationStatus404,
+  JanitorialSetContractorOrganisationStatus409,
+  JanitorialSetContractorOrganisationStatus422,
+  JanitorialSetContractorOrganisationStatus503,
+} from "./JanitorialSetContractorOrganisation.js";
 export type { JanitorialShiftAssignment } from "./JanitorialShiftAssignment.js";
 export type { JanitorialShiftAssignmentPropertiesStatusEnum } from "./JanitorialShiftAssignmentPropertiesStatusEnum.js";
 export { janitorialShiftAssignmentPropertiesStatusEnum } from "./JanitorialShiftAssignmentPropertiesStatusEnum.js";

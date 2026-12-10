@@ -13,6 +13,7 @@ import {
   JanitorSession,
   type Person,
 } from "@/lib/session";
+import { usePunchOutbox } from "@/lib/use-punch-outbox";
 
 type Tab = "today" | "me";
 
@@ -65,6 +66,10 @@ export function JanitorApp() {
   const [tab, setTab] = useState<Tab>("today");
   const [signingOut, setSigningOut] = useState(false);
   const online = useOnline();
+  const outbox = usePunchOutbox(
+    session,
+    screen.name === "signed-in" ? screen.person.id : null
+  );
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -159,11 +164,13 @@ export function JanitorApp() {
         {screen.name === "signed-in" && session && tab === "today" ? (
           <TodayTab session={session} />
         ) : null}
-        {screen.name === "signed-in" && tab === "me" ? (
+        {screen.name === "signed-in" && session && outbox && tab === "me" ? (
           <MeTab
             busy={signingOut}
             onSignOut={() => void signOut()}
+            outbox={outbox}
             person={screen.person}
+            session={session}
           />
         ) : null}
       </main>

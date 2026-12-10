@@ -5084,6 +5084,68 @@
         ]
       }
     },
+    "/api/v1/billing/public/plans/bookings": {
+      "get": {
+        "tags": [
+          "billing"
+        ],
+        "summary": "The Bookings price list",
+        "description": "The one source of the Bookings price in XCD minor units (#2898, ADR-0065 amendment): the base plan, each staff login beyond the first, and the flat Premium add-on with its included messages. Public. Give `staff_logins` (1 to 100) to get a worked monthly `quote`, with `premium` to include the add-on; `premium` without `staff_logins` is 422. Cacheable.",
+        "operationId": "billingGetBookingsPricing",
+        "parameters": [
+          {
+            "name": "staff_logins",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Staff Logins"
+            }
+          },
+          {
+            "name": "premium",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Premium"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingsPricing"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
     "/api/v1/billing/org/subscriptions": {
       "get": {
         "tags": [
@@ -64074,7 +64136,7 @@
           "janitorial"
         ],
         "summary": "Add a cleaning contractor",
-        "description": "Registers the company that supplies cleaning staff.",
+        "description": "Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409).",
         "operationId": "janitorialCreateContractor",
         "requestBody": {
           "content": {
@@ -64203,6 +64265,119 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ContractorUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JanitorialContractor"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/contractors/{contractor_id}/organisation": {
+      "put": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Link a cleaning contractor to its organisation",
+        "description": "Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).",
+        "operationId": "janitorialSetContractorOrganisation",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "contractor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contractor Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractorOrganisationSet"
               }
             }
           }
@@ -111490,6 +111665,102 @@
         ],
         "title": "BookingWorkingPeriodPublic"
       },
+      "BookingsPriceQuote": {
+        "properties": {
+          "staff_logins": {
+            "type": "integer",
+            "title": "Staff Logins"
+          },
+          "extra_logins": {
+            "type": "integer",
+            "title": "Extra Logins"
+          },
+          "premium": {
+            "type": "boolean",
+            "title": "Premium"
+          },
+          "base_minor": {
+            "type": "integer",
+            "title": "Base Minor"
+          },
+          "extra_logins_minor": {
+            "type": "integer",
+            "title": "Extra Logins Minor"
+          },
+          "premium_minor": {
+            "type": "integer",
+            "title": "Premium Minor"
+          },
+          "total_minor": {
+            "type": "integer",
+            "title": "Total Minor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "staff_logins",
+          "extra_logins",
+          "premium",
+          "base_minor",
+          "extra_logins_minor",
+          "premium_minor",
+          "total_minor"
+        ],
+        "title": "BookingsPriceQuote"
+      },
+      "BookingsPricing": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "const": "XCD",
+            "title": "Currency"
+          },
+          "base_monthly_minor": {
+            "type": "integer",
+            "title": "Base Monthly Minor"
+          },
+          "extra_login_monthly_minor": {
+            "type": "integer",
+            "title": "Extra Login Monthly Minor"
+          },
+          "premium_monthly_minor": {
+            "type": "integer",
+            "title": "Premium Monthly Minor"
+          },
+          "premium_messages_included": {
+            "type": "integer",
+            "title": "Premium Messages Included"
+          },
+          "premium_features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Premium Features"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingsPriceQuote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "base_monthly_minor",
+          "extra_login_monthly_minor",
+          "premium_monthly_minor",
+          "premium_messages_included",
+          "premium_features"
+        ],
+        "title": "BookingsPricing",
+        "description": "The Bookings price list in XCD minor units, with an optional worked quote."
+      },
       "BrowserSession": {
         "properties": {
           "userId": {
@@ -118708,6 +118979,19 @@
             "maxLength": 200,
             "minLength": 1,
             "title": "Name"
+          },
+          "organisationSlug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisationslug"
           }
         },
         "type": "object",
@@ -118715,6 +118999,28 @@
           "name"
         ],
         "title": "ContractorCreate"
+      },
+      "ContractorOrganisationSet": {
+        "properties": {
+          "organisationSlug": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisationslug"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Expectedrevision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisationSlug",
+          "expectedRevision"
+        ],
+        "title": "ContractorOrganisationSet"
       },
       "ContractorUpdate": {
         "properties": {
@@ -128607,6 +128913,32 @@
           "revision": {
             "type": "integer",
             "title": "Revision"
+          },
+          "organisationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisationid"
+          },
+          "organisationSlug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisationslug"
+          },
+          "organisationLocked": {
+            "type": "boolean",
+            "title": "Organisationlocked"
           }
         },
         "type": "object",
@@ -128614,7 +128946,10 @@
           "id",
           "name",
           "active",
-          "revision"
+          "revision",
+          "organisationId",
+          "organisationSlug",
+          "organisationLocked"
         ],
         "title": "JanitorialContractor"
       },

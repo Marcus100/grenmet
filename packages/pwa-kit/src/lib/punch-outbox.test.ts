@@ -151,6 +151,7 @@ describe("punch outbox", () => {
     expect(outbox.list()[0]).toMatchObject({
       status: "rejected",
       rejectCode: "no_shift",
+      token: "",
     });
     outbox.dismiss("punch-key-1");
     expect(outbox.list()).toEqual([]);

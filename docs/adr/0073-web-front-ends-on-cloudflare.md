@@ -76,14 +76,14 @@ Cloudflare (ADR-0036 amendment, 27 Oct 2026).
 
 ### Phase 2 pilot result (9 December 2026, #2652)
 
-Events builds and runs on workerd with `@opennextjs/cloudflare` 1.20.18 and
+Events builds and runs on workerd with `@opennextjs/cloudflare` 1.20.20 and
 `wrangler` 4.168.0 on Next 16.4.6. No hard blocker was found. Checked locally
 with `wrangler dev`: home, calendar, event page, missing event (404), sign-in
 redirect, the single sign-on start, `runtime-env.js` from Worker vars, the CSP
 header and Sentry delivery. Findings:
 
 - The Worker is about 5.0 MB gzipped, so it needs Workers Paid (limit 10 MB).
-- OpenNext 1.20.18 omits the chunks that only `instrumentation.js` uses; the
+- OpenNext 1.20.x omits the chunks that only `instrumentation.js` uses; the
   app's build script copies them (runbook, Files).
 - `@sentry/nextjs` loads and sends events inside workerd; `@sentry/cloudflare`
   was not needed. No automatic spans without Node's diagnostics channel.
@@ -106,6 +106,14 @@ gmsdash builds for Workers with the same config as Events (`wrangler.jsonc`,
 `wrangler dev`: health, `/runtime-env.js` from Worker vars, the CSP header and
 the sign-in redirect. Additive and off: Docker still serves traffic until the
 owner cuts over. Runbook: `docs/operations/gmsdash-on-workers.md`.
+
+### Phase 3, gaa-admin (10 December 2026, #2653)
+
+gaa-admin builds for Workers like gmsdash (`wrangler.jsonc`, `open-next.config.ts`,
+build script that also copies the MapLibre worker, Sentry flush, baseline
+security headers in `next.config.ts` and `public/_headers`, visitor address from
+`CF-Connecting-IP`). The deploy workflow is not added yet. Additive and off:
+Docker still serves traffic. Runbook: `docs/operations/gaa-admin-on-workers.md`.
 
 ### Phase 4, account (9 December 2026, #2654)
 

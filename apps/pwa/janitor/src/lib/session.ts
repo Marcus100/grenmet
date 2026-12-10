@@ -49,6 +49,8 @@ export type EndReason = "dropped" | "expired";
 export interface Person {
   readonly email: string;
   readonly fullName: string;
+  /** The opaque server user id; keys the clock-in outbox. Never shown. */
+  readonly id: string;
 }
 
 interface AccessToken {
@@ -132,6 +134,7 @@ export class JanitorSession {
       expiresAt: Date.parse(login.access_token_expires_at),
     };
     this.signedIn = {
+      id: login.user.id,
       email: login.user.email,
       fullName: login.user.full_name,
     };

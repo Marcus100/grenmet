@@ -30,7 +30,7 @@ rollback. Background: [ADR-0073](../adr/0073-web-front-ends-on-cloudflare.md).
 
 - `apps/web/events/wrangler.jsonc`: Worker names, vars, R2 and self-reference bindings. Top level is production; `env.staging` is staging. No routes and no custom domains: the owner adds them.
 - `apps/web/events/open-next.config.ts`: R2 incremental cache and the build command.
-- `apps/web/events/scripts/build-for-workers.mjs`: runs `next build`, then copies the chunks that only `instrumentation.js` uses into the standalone output. Without it the Worker answers every request with `ChunkLoadError ... server/instrumentation.js`, because OpenNext 1.20.18 copies files from the standalone folder only and Next 16.4 leaves those chunks out. Remove the script when OpenNext reads them from `.next`.
+- `apps/web/events/scripts/build-for-workers.mjs`: runs `next build`, then copies the chunks that only `instrumentation.js` uses into the standalone output. Without it the Worker answers every request with `ChunkLoadError ... server/instrumentation.js`, because OpenNext 1.20.x copies files from the standalone folder only and Next 16.4 leaves those chunks out. Remove the script when OpenNext reads them from `.next`.
 - `.github/workflows/deploy-events-workers.yml`: builds and deploys (owner-merge, under `.github`).
 - Scripts in `apps/web/events/package.json`: `build:cf`, `preview:cf`, `deploy:cf`.
 

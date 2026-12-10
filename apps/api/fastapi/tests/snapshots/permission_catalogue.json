@@ -144,6 +144,14 @@
       "audit_reads": false,
       "description": "Give organisation members aviation met roles you hold yourself"
     },
+    "aviationmet.warnings.cancel": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: cancel issued warnings"
+    },
     "aviationmet.warnings.check": {
       "binding": "organisation",
       "entitlement": "aviationmet",
@@ -158,7 +166,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: issue checked warnings and cancel issued ones"
+      "description": "Aviation met: issue checked warnings"
     },
     "aviationmet.warnings.read": {
       "binding": "organisation",
@@ -955,7 +963,7 @@
     "janitorial.scope.manage": {
       "binding": "global",
       "entitlement": "janitorial",
-      "risk": "standard",
+      "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
       "description": "Grant buildings to supervisors; act on every building"

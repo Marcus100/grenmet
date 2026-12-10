@@ -170,7 +170,7 @@ export function chooseRoute(
     if (eligible.length === 0) {
       const runs = inArea.reduce((sum, row) => sum + row.runs, 0);
       routes[area] = {
-        agent: preferred.agent,
+        agent: BUILDER_AGENT,
         evidence: `not measured: ${runs} ${area} runs, ${minRuns} needed for one row; owner preference kept`,
         measured: false,
         model: preferred.model,
@@ -224,6 +224,11 @@ export function routeFor(labels, routing) {
     return { human: true, reason: "risk:high needs a human" };
   const route = routing.areas?.[area];
   if (!route) return { human: true, reason: `no route for area:${area}` };
+  if (route.agent !== BUILDER_AGENT)
+    return {
+      human: true,
+      reason: `route for area:${area} names ${route.agent}, not the builder agent ${BUILDER_AGENT}`,
+    };
   return { agent: route.agent, measured: route.measured, model: route.model };
 }
 
