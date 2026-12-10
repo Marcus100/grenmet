@@ -22,4 +22,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    raise NotImplementedError("Contractor organisation links are retained data")
+    # Only the index goes; the links stay (they are data, the index is a rule).
+    op.execute("DROP INDEX IF EXISTS contractors_organisation_id_key")

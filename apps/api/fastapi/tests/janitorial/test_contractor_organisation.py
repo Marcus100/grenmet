@@ -7,11 +7,13 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from alembic.config import Config
 from sqlalchemy import Engine, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from alembic import command
 from src.auth.models import User
 from src.database import async_session_factory
 from src.janitorial.exceptions import JanitorialConflict
@@ -30,7 +32,7 @@ from tests.organisations.support import headers_for
 from tests.storage.test_uploads import FakeStore
 
 from .test_cleaner_api import WORK, _roster
-from .test_portal_api import BASE, MANAGER, Accounts, _user
+from .test_portal_api import BASE, MANAGER, ROOT, Accounts, _user
 
 # Staff managers who are not scope managers, and a viewer.
 STAFF_ONLY = ("janitorial.view", "janitorial.staff.manage")
@@ -576,3 +578,21 @@ async def test_an_attach_in_flight_holds_the_link_until_it_commits(
         assert (await _contractor(client, "CleanCo"))["organisationId"] == orgs[
             "cleanco"
         ]
+
+
+def test_the_migration_downgrades_by_dropping_only_the_index(
+    fresh_weather_engine: Engine,
+) -> None:
+    config = Config(str(ROOT / "src/janitorial/alembic.ini"))
+    config.attributes["expected_database"] = fresh_weather_engine.url.database
+    probe = text(
+        "SELECT count(*) FROM pg_indexes WHERE indexname = 'contractors_organisation_id_key'"
+    )
+    with fresh_weather_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+        assert connection.scalar(probe) == 1
+        command.downgrade(config, "janitorial_0004")
+        assert connection.scalar(probe) == 0
+        command.upgrade(config, "head")
+        assert connection.scalar(probe) == 1
