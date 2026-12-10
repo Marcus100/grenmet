@@ -284,6 +284,9 @@ birth, until the person adds one: unknown counts as under 13.
   dedicated key, can see it. It is never public and never sent to Sentry or
   analytics. #3425 builds the field and one helper that answers "is this
   account under 13 today, in Grenada time"; the game reads only that answer.
+  #3425 also builds, with tests, every rule under "Who can change it" below:
+  the marker that a date was once set, the refusals, the linked-account rule
+  and the staff override.
 - **No date of birth means the defaults.** An account that has not added a
   date of birth is treated as under 13. That covers every existing account
   until its owner adds one. Nothing is blocked: the person still earns,
@@ -297,6 +300,12 @@ birth, until the person adds one: unknown counts as under 13.
   principle:
   - A person can add a date of birth once, when the account has never had
     one.
+  - **Linked accounts.** While a parent link or "Points off" exists on the
+    account, a first add that would make the account 13 or over is refused
+    for the person alone. It needs the approval of the linked parent (every
+    linked parent, if there is more than one) or Barrels staff. Otherwise a
+    child whose parent turned Points off could add an adult date and lift the
+    switch. A first add that leaves the account under 13 needs no approval.
   - Once a date has been set, the person can only move it later, which makes
     them younger. That holds even when the earlier date would still leave
     them under 13, so nobody can bring a 13th birthday forward.
@@ -312,10 +321,14 @@ birth, until the person adds one: unknown counts as under 13.
   where a child goes, so a link nobody confirmed from the child's side is
   never created. The child's account shows who is linked. A linked parent has
   the two powers the owner gave: see the child's Points activity, and turn
-  Points off. A parent gets no further power; any is a new owner decision. In
-  particular a parent cannot change a date of birth: a link needs only the
-  child's confirmation, so a child could confirm a second account as "parent"
-  and lift every default.
+  Points off. Beside those, a linked parent's approval is needed for the one
+  case under "Linked accounts" above; that is a consent to the child's own
+  first add, chosen to close a self-unlock path, and not a power to set or
+  change a date. A parent gets no further power; any is a new owner decision.
+  In particular a parent cannot set or change a date of birth: a link needs
+  only the child's confirmation, so a child could confirm a second account as
+  "parent" and lift every default. That is also why the approval must come
+  from every linked parent, not any one of them.
 - **The API applies the defaults, not the page.** The leaderboard reader
   returns the generated alias, the invite route refuses, and the nudge sender
   skips the person, whatever a client sends.
@@ -402,7 +415,7 @@ business actions are three keys.
 | # | Action, one key each | Binding | Risk | Also |
 | --- | --- | --- | --- | --- |
 | 1 | Seeing a person's date of birth | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Barrels staff only; every view audited |
-| 2 | Setting an earlier date of birth, or adding one again after a removal | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Barrels staff only; audited, without the date |
+| 2 | Setting an earlier date of birth, adding one again after a removal, or approving a linked account's first add that makes it 13 or over | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Barrels staff only; audited, without the date |
 | 3 | Viewing a parent link as Barrels staff | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Every view audited |
 | 4 | Removing a parent link as Barrels staff | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited, reason required |
 | 5 | Managing the Barrels Points programme and its catalogue | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited |
@@ -503,7 +516,9 @@ person under 13 can be credited Points (slices 7 and 8).
    move it younger. This replaces the "are you under 13?" question and the
    earlier ageing rule. Section 5 tightens this to close a self-unlock path:
    once a date has been set, any earlier date, and adding a date again after
-   a removal, is staff-only.
+   a removal, is staff-only; and on an account with a parent link or "Points
+   off", a first add that makes it 13 or over needs the linked parent or
+   staff. #3425 builds these, with tests.
 
 ## Proposed, awaiting owner confirmation
 
@@ -535,7 +550,8 @@ this record's reading, not owner decisions, until the owner confirms them.
    - what ends the link, the parent's view and the off switch when the child
      turns 13.
 3. **Any further power for a linked parent.** None is given by this record
-   beyond seeing Points activity and turning Points off. Any other power is a
+   beyond seeing Points activity, turning Points off, and approving a linked
+   child's first add of a date of birth that makes the account 13 or over. Any other power is a
    new owner decision, made after the point above is settled.
 4. **The law on minors** holding and spending Points and appearing on
    leaderboards. For the lawyer, before stage 2.
