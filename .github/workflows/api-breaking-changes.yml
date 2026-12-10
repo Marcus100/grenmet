@@ -16,8 +16,10 @@ on:
       - dev
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
+# Label events get their own group, so a label edit never cancels the run for a
+# push (#3146). They stay: the breaking-change label changes what the job allows.
 concurrency:
-  group: api-breaking-${{ github.event.pull_request.number }}
+  group: api-breaking-${{ github.event.pull_request.number }}-${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && 'label' || 'code' }}
   cancel-in-progress: true
 
 permissions:

@@ -26,7 +26,7 @@ promotion.
 
 **1. Pre-flight**
 Start from the current `origin/dev`; never push `dev` yourself. See
-`docs/agents/workflow.md` → Git and GitHub workflow.
+`docs/agents/workflow.md` → Merging into dev.
 
 Confirm the latest `dev` CI run on the head is green (`gh run list --branch dev --limit 3`);
 if not, triage it first. GitHub CI is the gate and the promotion PR reuses dev's
