@@ -78,6 +78,8 @@ COPY packages/gms/ packages/gms/
 COPY packages/tsconfig/ packages/tsconfig/
 COPY packages/theme/ packages/theme/
 COPY packages/ui/ packages/ui/
+# The e2e specs type-check against the shared Playwright kit (not shipped), as in gaa-admin.
+COPY tests/kit/ tests/kit/
 COPY apps/web/cap/ apps/web/cap/
 RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN pnpm exec turbo run build --filter=@barrelsgd/web-cap
 # MapLibre's worker must be served from public/ (src/lib/maplibre-worker.ts). Run it

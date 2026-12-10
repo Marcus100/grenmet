@@ -6,13 +6,14 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createPunchOutbox,
   type OutboxStore,
   type QueuedPunch,
 } from "../lib/punch-outbox";
-import { type MeSource, MeTab } from "./me-tab";
+import { type MeSource, MeTab, useOutboxReplay } from "./me-tab";
 
 const ROSTER_ROW = /Mon 06:00/u;
 const SAVED_NOTE = /Saved on this phone/u;
@@ -78,6 +79,61 @@ describe("MeTab", () => {
     expect(await screen.findByText("November")).toBeInTheDocument();
   });
 
+  it("says Loading in every loaded section, then 'Nothing to show' when each is empty", async () => {
+    const { outbox } = makeOutbox(true);
+    const never = () => new Promise<never>(() => undefined);
+    const view = render(
+      <MeTab
+        outbox={outbox}
+        source={{
+          workerKind: "employee",
+          loadRoster: never,
+          loadLeave: never,
+          loadPayslips: never,
+          loadNotices: never,
+          loadWarnings: never,
+        }}
+      />
+    );
+    expect(screen.getAllByText("Loading")).toHaveLength(5);
+    view.unmount();
+    render(
+      <MeTab
+        outbox={outbox}
+        source={{
+          workerKind: "employee",
+          loadRoster: async () => [],
+          loadLeave: async () => ({ balances: [], requests: [] }),
+          loadPayslips: async () => [],
+          loadNotices: async () => [],
+          loadWarnings: async () => [],
+        }}
+      />
+    );
+    await waitFor(() =>
+      expect(screen.getAllByText("Nothing to show")).toHaveLength(5)
+    );
+  });
+
+  it("shows an error alert in each section that fails", async () => {
+    const { outbox } = makeOutbox(true);
+    const fail = () => Promise.reject(new Error("x"));
+    render(
+      <MeTab
+        outbox={outbox}
+        source={{
+          workerKind: "employee",
+          loadRoster: fail,
+          loadLeave: fail,
+          loadPayslips: fail,
+          loadNotices: fail,
+          loadWarnings: fail,
+        }}
+      />
+    );
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(5));
+  });
+
   it("says 'Not available yet' for a section with no loader", () => {
     const { outbox } = makeOutbox(true);
     render(<MeTab outbox={outbox} source={{ workerKind: "employee" }} />);
@@ -113,6 +169,47 @@ describe("MeTab", () => {
     await waitFor(() => expect(screen.queryByText(SAVED_NOTE)).toBeNull());
     window.dispatchEvent(new Event("online"));
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the clock section when the host turns it off", () => {
+    const { outbox } = makeOutbox(true);
+    render(
+      <MeTab
+        clock={false}
+        outbox={outbox}
+        source={{ workerKind: "contractor" }}
+      />
+    );
+    expect(screen.queryByLabelText("Clock point code")).toBeNull();
+  });
+
+  it("replays a queued punch after the person leaves the Me tab", async () => {
+    const { outbox, send, state } = makeOutbox(false);
+    function Host() {
+      useOutboxReplay(outbox);
+      const [onMe, setOnMe] = useState(true);
+      return (
+        <>
+          <button onClick={() => setOnMe(false)} type="button">
+            Today
+          </button>
+          {onMe ? (
+            <MeTab outbox={outbox} source={{ workerKind: "contractor" }} />
+          ) : null}
+        </>
+      );
+    }
+    render(<Host />);
+    fireEvent.change(screen.getByLabelText("Clock point code"), {
+      target: { value: "site-token-01" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Clock in or out" }));
+    await screen.findByText(SAVED_NOTE);
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(screen.queryByLabelText("Clock point code")).toBeNull();
+    state.online = true;
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
   });
 
   it("ignores a slow result from a replaced loader", async () => {
