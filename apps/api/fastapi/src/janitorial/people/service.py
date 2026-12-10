@@ -13,9 +13,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service as auth_service
 from src.auth.models import User
-from src.exceptions import NotFoundError
+from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
 from src.janitorial import access, history
-from src.janitorial.models import Building, BuildingGrant, Contractor, Staff
+from src.janitorial.exceptions import JanitorialConflict
+from src.janitorial.models import (
+    Building,
+    BuildingGrant,
+    Contractor,
+    ProofPhoto,
+    Staff,
+)
+from src.organisations import service as organisations_service
 
 from . import schemas
 
@@ -32,12 +40,29 @@ def _name(user: User | None) -> str | None:
     return " ".join(part for part in (user.first_name, user.last_name) if part)
 
 
-def _contractor(contractor: Contractor) -> schemas.JanitorialContractor:
+LINK_FORBIDDEN = (
+    "Only Barrels staff and janitorial scope managers can link an organisation"
+)
+UNKNOWN_ORGANISATION = "No active organisation has that slug"
+ORGANISATION_TAKEN = "Another contractor already uses that organisation"
+HAS_PHOTOS = "This contractor already has photos, so its organisation cannot change"
+
+
+async def _slugs(main: AsyncSession, contractors: list[Contractor]) -> dict[str, str]:
+    ids = {c.organisation_id for c in contractors if c.organisation_id}
+    return await organisations_service.slugs_by_ids(main, ids)
+
+
+def _contractor(
+    contractor: Contractor, slugs: dict[str, str]
+) -> schemas.JanitorialContractor:
     return schemas.JanitorialContractor(
         id=contractor.id,
         name=contractor.name,
         active=contractor.active,
         revision=contractor.revision,
+        organisationId=contractor.organisation_id,
+        organisationSlug=slugs.get(contractor.organisation_id or ""),
     )
 
 
@@ -70,7 +95,10 @@ async def staff_list(
     session: AsyncSession, main: AsyncSession, user: User
 ) -> schemas.JanitorialStaffList:
     access.require_view(user)
-    contractors = await session.scalars(select(Contractor).order_by(Contractor.name))
+    contractors = list(
+        await session.scalars(select(Contractor).order_by(Contractor.name))
+    )
+    slugs = await _slugs(main, contractors)
     members = list(await session.scalars(select(Staff)))
     users = await auth_service.get_users_by_ids(
         session=main, user_ids=[member.user_id for member in members]
@@ -78,20 +106,42 @@ async def staff_list(
     rows = [_staff(member, users.get(member.user_id)) for member in members]
     rows.sort(key=lambda row: (not row.active, (row.name or row.email or "").lower()))
     return schemas.JanitorialStaffList(
-        contractors=[_contractor(value) for value in contractors], staff=rows
+        contractors=[_contractor(value, slugs) for value in contractors], staff=rows
     )
 
 
 # --- Contractors -----------------------------------------------------------
 
 
+async def _active_organisation_id(main: AsyncSession, slug: str) -> str:
+    organisation = await organisations_service.active_by_slug(main, slug.strip())
+    if organisation is None:
+        raise AppValidationError(UNKNOWN_ORGANISATION)
+    return organisation.id
+
+
 async def create_contractor(
-    session: AsyncSession, user: User, payload: schemas.ContractorCreate
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    payload: schemas.ContractorCreate,
 ) -> schemas.JanitorialContractor:
     access.require_staff(user)
-    contractor = Contractor(name=payload.name.strip(), created_by=user.id)
+    organisation_id: str | None = None
+    if payload.organisationSlug is not None:
+        if not access.all_buildings(user):
+            raise AuthorizationError(LINK_FORBIDDEN)
+        organisation_id = await _active_organisation_id(main, payload.organisationSlug)
+    contractor = Contractor(
+        name=payload.name.strip(),
+        organisation_id=organisation_id,
+        created_by=user.id,
+    )
     session.add(contractor)
     await history.flush(session, "That record already exists")
+    changes: dict[str, list[object]] = {"name": [None, contractor.name]}
+    if organisation_id is not None:
+        changes["organisation_id"] = [None, organisation_id]
     history.record(
         session,
         entity="contractor",
@@ -99,14 +149,19 @@ async def create_contractor(
         revision=1,
         action="created",
         actor_id=user.id,
-        changes={"name": [None, contractor.name]},
+        changes=changes,
     )
-    await history.commit(session, f"Contractor {payload.name} already exists")
-    return _contractor(contractor)
+    await history.commit(
+        session,
+        f"Contractor {payload.name} already exists, or another contractor "
+        "already uses that organisation",
+    )
+    return _contractor(contractor, await _slugs(main, [contractor]))
 
 
 async def update_contractor(
     session: AsyncSession,
+    main: AsyncSession,
     user: User,
     contractor_id: UUID,
     payload: schemas.ContractorUpdate,
@@ -132,7 +187,61 @@ async def update_contractor(
             changes=changes,
         )
     await history.commit(session, f"Contractor {payload.name} already exists")
-    return _contractor(contractor)
+    return _contractor(contractor, await _slugs(main, [contractor]))
+
+
+async def set_contractor_organisation(
+    session: AsyncSession,
+    main: AsyncSession,
+    user: User,
+    contractor_id: UUID,
+    payload: schemas.ContractorOrganisationSet,
+) -> schemas.JanitorialContractor:
+    """Link the contractor to the organisation that owns its uploads.
+
+    The link decides whose members read the proof photos, so it is limited to
+    superusers and ``janitorial.scope.manage`` holders and is frozen once the
+    contractor has any photo (photo rows keep the organisation that owned them).
+    """
+    if not access.all_buildings(user):
+        raise AuthorizationError(LINK_FORBIDDEN)
+    contractor = await session.get(Contractor, contractor_id, with_for_update=True)
+    if contractor is None:
+        raise NotFoundError("Contractor not found")
+    history.check_revision(contractor, payload.expectedRevision)
+    organisation_id = await _active_organisation_id(main, payload.organisationSlug)
+    if contractor.organisation_id != organisation_id:
+        # Photo attaches hold a shared lock on this row, so none can slip in now.
+        has_photos = await session.scalar(
+            select(ProofPhoto.id)
+            .join(Staff, Staff.id == ProofPhoto.added_by_staff_id)
+            .where(Staff.contractor_id == contractor.id)
+            .limit(1)
+        )
+        if has_photos is not None:
+            raise JanitorialConflict(HAS_PHOTOS)
+        taken = await session.scalar(
+            select(Contractor.id).where(
+                Contractor.organisation_id == organisation_id,
+                Contractor.id != contractor.id,
+            )
+        )
+        if taken is not None:
+            raise JanitorialConflict(ORGANISATION_TAKEN)
+        changes = history.apply(contractor, {"organisation_id": organisation_id})
+        contractor.revision += 1
+        contractor.updated_at = func.now()
+        history.record(
+            session,
+            entity="contractor",
+            entity_id=contractor.id,
+            revision=contractor.revision,
+            action="organisation_linked",
+            actor_id=user.id,
+            changes=changes,
+        )
+        await history.commit(session, ORGANISATION_TAKEN)
+    return _contractor(contractor, await _slugs(main, [contractor]))
 
 
 # --- Staff -----------------------------------------------------------------

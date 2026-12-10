@@ -17,10 +17,23 @@ class JanitorialContractor(BaseModel):
     name: str
     active: bool
     revision: int
+    # The platform organisation that owns this contractor's uploads; null until linked.
+    organisationId: str | None
+    organisationSlug: str | None
+
+
+OrganisationSlug = Annotated[str, Field(min_length=1, max_length=100)]
 
 
 class ContractorCreate(BaseModel):
     name: Name
+    # Superusers and janitorial.scope.manage holders only; others get 403.
+    organisationSlug: OrganisationSlug | None = None
+
+
+class ContractorOrganisationSet(BaseModel):
+    organisationSlug: OrganisationSlug
+    expectedRevision: Revision
 
 
 class ContractorUpdate(BaseModel):

@@ -16,11 +16,13 @@ from sqlalchemy.pool import NullPool
 from alembic import command
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import Permission, Role, User
+from src.database import async_session_factory
 from src.dependencies import get_db
 from src.janitorial.dependencies import get_cleaner_user
 from src.janitorial.people import service as people_service
 from src.janitorial.router import get_session
 from src.main import app
+from src.organisations import service as organisations_service
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = "/api/v1/janitorial"
@@ -77,12 +79,12 @@ class Accounts:
         return {u.id: u for u in self.by_email.values() if u.id in set(user_ids)}
 
 
-def _user(*keys: str, user_id: UUID | None = None) -> User:
+def _user(*keys: str, user_id: UUID | None = None, superuser: bool = False) -> User:
     return User(
         id=user_id or uuid4(),
         email="gaa@example.test",
         is_active=True,
-        is_superuser=False,
+        is_superuser=superuser,
         registration_pending=False,
         roles=[Role(name="test", permissions=[Permission(key=key) for key in keys])],
     )
@@ -120,8 +122,10 @@ async def api(
     app.dependency_overrides[get_session] = session
     app.dependency_overrides[get_db] = no_main_db
 
-    def client(*keys: str, user_id: UUID | None = None) -> httpx.AsyncClient:
-        user = _user(*keys, user_id=user_id)
+    def client(
+        *keys: str, user_id: UUID | None = None, superuser: bool = False
+    ) -> httpx.AsyncClient:
+        user = _user(*keys, user_id=user_id, superuser=superuser)
         app.dependency_overrides[get_browser_or_token_user] = lambda: user
         app.dependency_overrides[get_cleaner_user] = lambda: user
         return httpx.AsyncClient(
@@ -984,3 +988,29 @@ async def test_a_supervisor_cannot_assign_into_a_zone_outside_their_buildings(
             )
         ).json()
     assert board["assignments"] == []
+
+
+@pytest.fixture
+async def orgs(
+    api: Callable[..., httpx.AsyncClient], db_async: AsyncSession
+) -> AsyncGenerator[dict[str, str]]:
+    """Real platform organisations on the main test database (slug -> id), and the
+    API's main-database dependency pointed at it. Take it after ``api``."""
+    made = {}
+    for slug in ("cleanco", "other-cleaners", "third-cleaners"):
+        organisation = await organisations_service.create_organisation(
+            db_async, name=slug.replace("-", " ").title(), slug=slug
+        )
+        made[slug] = organisation.id
+    suspended = await organisations_service.create_organisation(
+        db_async, name="Closed Cleaners", slug="closed-cleaners"
+    )
+    suspended.status = "suspended"
+    await db_async.commit()
+
+    async def main() -> AsyncGenerator[AsyncSession]:
+        async with async_session_factory() as value:
+            yield value
+
+    app.dependency_overrides[get_db] = main
+    yield made

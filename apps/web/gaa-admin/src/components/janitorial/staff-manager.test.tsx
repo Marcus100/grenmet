@@ -22,11 +22,22 @@ import { groupGrants, StaffManager } from "./staff-manager";
 const BASE = "http://localhost";
 let received: unknown;
 let revoked: string | undefined;
+let linked: unknown;
 const server = setupServer(
   http.post(`${BASE}/api/v1/janitorial/staff`, async ({ request }) => {
     received = await request.json();
     return HttpResponse.json(staffList.staff[0], { status: 201 });
   }),
+  http.patch(`${BASE}/api/v1/janitorial/contractors/:id`, () =>
+    HttpResponse.json({ ...staffList.contractors[0], revision: 2 })
+  ),
+  http.put(
+    `${BASE}/api/v1/janitorial/contractors/:id/organisation`,
+    async ({ request }) => {
+      linked = await request.json();
+      return HttpResponse.json({ ...staffList.contractors[0], revision: 3 });
+    }
+  ),
   http.post(`${BASE}/api/v1/janitorial/grants/:id/revoke`, ({ params }) => {
     revoked = String(params.id);
     return new HttpResponse(null, { status: 204 });
@@ -41,6 +52,7 @@ afterAll(() => server.close());
 afterEach(() => {
   received = undefined;
   revoked = undefined;
+  linked = undefined;
 });
 
 function renderManager() {
@@ -88,6 +100,23 @@ describe("StaffManager", () => {
         contractorId: staffList.contractors[0]?.id,
         role: "cleaner",
         badgeNo: "C-020",
+      })
+    );
+  });
+
+  it("links a contractor to its organisation with the revision just saved", async () => {
+    renderManager();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit CleanCo Ltd" }));
+    fireEvent.change(screen.getByLabelText("Organisation (slug)"), {
+      target: { value: "cleanco" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save contractor" }));
+
+    await waitFor(() =>
+      expect(linked).toEqual({
+        organisationSlug: "cleanco",
+        expectedRevision: 2,
       })
     );
   });

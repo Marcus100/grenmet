@@ -551,12 +551,19 @@ def usable(monkeypatch: pytest.MonkeyPatch) -> list[tuple[UUID, str, str]]:
     return calls
 
 
-def _own(engine: Engine, name: str, organisation_id: str | None) -> None:
-    with engine.begin() as connection:
-        connection.execute(
-            text("UPDATE contractors SET organisation_id = :org WHERE name = :name"),
-            {"org": organisation_id, "name": name},
+async def _own(api: Callable[..., httpx.AsyncClient], name: str, slug: str) -> None:
+    """Link a contractor to its organisation through the API, as an admin would."""
+    async with api(*MANAGER) as client:
+        listed = (await client.get(f"{BASE}/staff")).json()["contractors"]
+        contractor = next(row for row in listed if row["name"] == name)
+        linked = await client.put(
+            f"{BASE}/contractors/{contractor['id']}/organisation",
+            json={
+                "organisationSlug": slug,
+                "expectedRevision": contractor["revision"],
+            },
         )
+    assert linked.status_code == 200, linked.text
 
 
 async def _visit(client: httpx.AsyncClient, token: str) -> str:
@@ -588,12 +595,13 @@ async def test_a_contractor_without_an_organisation_cannot_attach_a_photo(
 async def test_a_photo_must_be_owned_by_the_contractors_organisation(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
+    orgs: dict[str, str],
     fresh_weather_engine: Engine,
     usable: list[tuple[UUID, str, str]],
 ) -> None:
     ids = await _roster(api, accounts)
-    _own(fresh_weather_engine, "CleanCo", "org-cleanco")
-    _own(fresh_weather_engine, "Other Cleaners", "org-other")
+    await _own(api, "CleanCo", "cleanco")
+    await _own(api, "Other Cleaners", "other-cleaners")
     first, second = uuid4(), uuid4()
     async with api(*WORK, user_id=ids["maria"]) as client:
         visit = await _visit(client, qr.sign_area("GND-A0010"))
@@ -606,19 +614,20 @@ async def test_a_photo_must_be_owned_by_the_contractors_organisation(
         on_theirs = await client.post(
             f"{BASE}/me/visits/{sams_visit}/photos", json={"fileId": str(second)}
         )
-    assert setup == {"ready": True, "organisationId": "org-cleanco"}
+    assert setup == {"ready": True, "organisationId": orgs["cleanco"]}
     assert on_visit.status_code == 201 and on_theirs.status_code == 201
-    assert on_visit.json()["organisationId"] == "org-cleanco"
+    assert on_visit.json()["organisationId"] == orgs["cleanco"]
     # The organisation is the contractor's, never anything the client sent.
     assert usable == [
-        (first, "org-cleanco", "janitorial-photo"),
-        (second, "org-other", "janitorial-photo"),
+        (first, orgs["cleanco"], "janitorial-photo"),
+        (second, orgs["other-cleaners"], "janitorial-photo"),
     ]
 
 
 async def test_an_upload_storage_does_not_accept_is_refused(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
+    orgs: dict[str, str],
     fresh_weather_engine: Engine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -627,7 +636,7 @@ async def test_an_upload_storage_does_not_accept_is_refused(
 
     monkeypatch.setattr(uploads, "file_is_usable", none)
     ids = await _roster(api, accounts)
-    _own(fresh_weather_engine, "CleanCo", "org-cleanco")
+    await _own(api, "CleanCo", "cleanco")
     async with api(*WORK, user_id=ids["maria"]) as client:
         visit = await _visit(client, qr.sign_area("GND-A0010"))
         sent = await client.post(
@@ -641,11 +650,12 @@ async def test_an_upload_storage_does_not_accept_is_refused(
 async def test_photos_attach_only_to_the_cleaners_own_records_once_and_up_to_a_cap(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
+    orgs: dict[str, str],
     fresh_weather_engine: Engine,
 ) -> None:
     ids = await _roster(api, accounts)
-    _own(fresh_weather_engine, "CleanCo", "org-cleanco")
-    _own(fresh_weather_engine, "Other Cleaners", "org-other")
+    await _own(api, "CleanCo", "cleanco")
+    await _own(api, "Other Cleaners", "other-cleaners")
     async with api(*WORK, user_id=ids["maria"]) as client:
         visit = await _visit(client, qr.sign_area("GND-A0010"))
         problem = (await client.post(f"{BASE}/me/problems", json=REPORT)).json()["id"]
@@ -687,10 +697,11 @@ async def test_photos_attach_only_to_the_cleaners_own_records_once_and_up_to_a_c
 async def test_parallel_photo_attaches_cannot_exceed_the_cap(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
+    orgs: dict[str, str],
     fresh_weather_engine: Engine,
 ) -> None:
     ids = await _roster(api, accounts)
-    _own(fresh_weather_engine, "CleanCo", "org-cleanco")
+    await _own(api, "CleanCo", "cleanco")
     async with api(*WORK, user_id=ids["maria"]) as client:
         problem = (await client.post(f"{BASE}/me/problems", json=REPORT)).json()["id"]
         sent = await asyncio.gather(
@@ -728,12 +739,13 @@ async def test_an_oversized_area_id_is_a_validation_error_not_a_server_error(
 async def test_a_supervisor_with_the_building_can_fetch_its_problem_photo(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
+    orgs: dict[str, str],
     fresh_weather_engine: Engine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ids = await _roster(api, accounts)
-    _own(fresh_weather_engine, "CleanCo", "org-cleanco")
-    _own(fresh_weather_engine, "Other Cleaners", "org-other")
+    await _own(api, "CleanCo", "cleanco")
+    await _own(api, "Other Cleaners", "other-cleaners")
     terminal, tower = await _two_reports(api, ids)
     sup = accounts.add("sup@gaa.example.com", "Sam", "Supervisor")
     outsider = accounts.add("out@gaa.example.com", "Olu", "Outsider")
@@ -782,7 +794,7 @@ async def test_a_supervisor_with_the_building_can_fetch_its_problem_photo(
         )
     assert own.status_code == 200
     assert own.json()["url"] == f"https://files.example.test/{file_ids['tower']}"
-    assert served == [(file_ids["tower"], "org-other", "janitorial-photo")]
+    assert served == [(file_ids["tower"], orgs["other-cleaners"], "janitorial-photo")]
     assert other_site.status_code == 404
     assert crossed.status_code == 404
     assert unknown.status_code == 404
@@ -803,14 +815,18 @@ def test_the_janitor_photo_purpose_is_private_and_owned_by_an_organisation_produ
 async def test_the_upload_must_have_been_started_by_the_acting_cleaner(
     api: Callable[..., httpx.AsyncClient],
     accounts: Accounts,
+    orgs: dict[str, str],
     fresh_weather_engine: Engine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ids = await _roster(api, accounts)
-    _own(fresh_weather_engine, "CleanCo", "org-cleanco")
+    await _own(api, "CleanCo", "cleanco")
     mine, colleagues = uuid4(), uuid4()
     # file id -> (organisation, uploader), as the storage table would answer.
-    table = {mine: ("org-cleanco", ids["maria"]), colleagues: ("org-cleanco", uuid4())}
+    table = {
+        mine: (orgs["cleanco"], ids["maria"]),
+        colleagues: (orgs["cleanco"], uuid4()),
+    }
 
     async def fake(
         file_id: UUID,

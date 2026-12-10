@@ -107,6 +107,31 @@ async def create_organisation(
     return organisation
 
 
+async def active_by_slug(
+    session: AsyncSession, slug: str
+) -> PlatformOrganisation | None:
+    """The active organisation with this slug, or ``None``. Read-only, no lock."""
+    organisation: PlatformOrganisation | None = await session.scalar(
+        select(PlatformOrganisation).where(
+            PlatformOrganisation.slug == slug,
+            PlatformOrganisation.status == OrganisationStatus.ACTIVE.value,
+        )
+    )
+    return organisation
+
+
+async def slugs_by_ids(session: AsyncSession, ids: set[str]) -> dict[str, str]:
+    """Current slug of each known organisation id (unknown ids are left out)."""
+    if not ids:
+        return {}
+    rows = await session.execute(
+        select(PlatformOrganisation.id, PlatformOrganisation.slug).where(
+            PlatformOrganisation.id.in_(ids)
+        )
+    )
+    return {row.id: row.slug for row in rows}
+
+
 def _hr_mirror(organisation_id: str, name: str, slug: str) -> PlatformOrganisation:
     kind = (
         OrganisationKind.BARRELS
