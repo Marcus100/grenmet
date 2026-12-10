@@ -570,6 +570,7 @@ gaa-admin hosts the consolidated CAP/HR/wxwatch/wxproducts/eRegister/janitorial/
 | `RESEND_API_KEY` | Email sending (server-side only) |
 | `CAP_API_URL` | FastAPI base URL for the consolidated CAP module |
 | `CAP_DESK_URL` | CAP warning desk URL and cutover destination (default `http://localhost:3010/desk`; `https://cap.${BASE_DOMAIN}/desk` in deployment) |
+| `HR_APP_URL` | Optional, gaa-admin. Origin of Barrels HR (`https://hr.barrels.gd`; staging `https://hr.staging.barrels.gd`). When set, the portal's HR dashboard shows an "Open the new HR site" link; unset hides it. Not yet passed through Compose or `render-env` (owner-merge deploy files), so setting it needs those lines first (#2273) |
 | `CAP_DESK_CUTOVER` | Server-only switch for GAA Admin. `true` sends its `/cap/*` pages to `CAP_DESK_URL` with HTTP 307 and points portal CAP links straight at the desk; `false` (default) keeps the portal's own CAP pages. Deployed as `CAP_DESK_CUTOVER: ${CAP_DESK_CUTOVER:-false}` on the gaa-admin service, fed by the GitHub environment variable of the same name. Turn-on procedure: [deployment guide, CAP desk cutover](deployment.md#cap-desk-cutover) |
 | `JANITOR_APP_URL` | Optional janitor PWA origin. Area QR labels encode `<origin>/a/<area code>`; unset, they encode the bare code |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | `true` or `false` (code default `false`): whether weather images come from object storage. The Docker image build sets it to `true` (`ARG` in `apps/web/gaa-admin/Dockerfile`), so it is build-time |

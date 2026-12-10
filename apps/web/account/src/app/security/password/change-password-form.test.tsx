@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { changeAccountPassword } from "../actions";
 import { ChangePasswordForm } from "./change-password-form";
 
+const CONFIRM_LABEL = /Confirm/u;
+
 vi.mock("../actions", () => ({ changeAccountPassword: vi.fn() }));
 
 function fill(label: string, value: string) {
@@ -11,21 +13,14 @@ function fill(label: string, value: string) {
 }
 
 describe("ChangePasswordForm", () => {
-  it("requires matching passwords, then sends the user to sign in", async () => {
+  it("asks for one new password field, then sends the user to sign in", async () => {
     vi.mocked(changeAccountPassword).mockResolvedValue(undefined);
     render(
       <ChangePasswordForm forgotPasswordHref="https://auth.test/forgot-password" />
     );
     fill("Current password", "old-password-123");
     fill("New password", "new-password-4567");
-    fill("Confirm new password", "different-password");
-    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "New passwords must match."
-    );
-    expect(changeAccountPassword).not.toHaveBeenCalled();
-
-    fill("Confirm new password", "new-password-4567");
+    expect(screen.queryByLabelText(CONFIRM_LABEL)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await waitFor(() =>
       expect(changeAccountPassword).toHaveBeenCalledWith(
@@ -47,7 +42,6 @@ describe("ChangePasswordForm", () => {
     );
     fill("Current password", "not-my-password");
     fill("New password", "new-password-4567");
-    fill("Confirm new password", "new-password-4567");
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
