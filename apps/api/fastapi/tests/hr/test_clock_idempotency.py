@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.exceptions import AppException, AuthorizationError
 from src.hr.attendance import clock_router, clock_service
 from src.hr.attendance.clock_schemas import ClockRequest
-from src.hr.attendance.models import ClockPunch
+from src.hr.attendance.models import ClockPunch, ClockPunchKey
 from tests.hr.test_clock_in import _setup, _site_token, _user, utc
 
 KEY = "outbox-key-0001"
@@ -143,8 +143,7 @@ async def test_keys_are_forgotten_after_the_window(db_async: AsyncSession) -> No
         )
         is None
     )
-    await db_async.refresh(punch)
-    assert punch.idempotency_key is None
+    assert (await db_async.scalar(select(func.count()).select_from(ClockPunchKey))) == 0
 
 
 def test_a_short_or_odd_key_is_refused() -> None:
@@ -279,3 +278,100 @@ async def test_a_replay_is_refused_when_the_token_is_bad_or_permission_is_lost(
             now=utc(12, 0),
             idempotency_key=KEY,
         )
+
+
+KEY_B = "outbox-key-0002"
+
+
+async def _first_punch_with_second_key(
+    db: AsyncSession,
+) -> tuple[Any, str, ClockPunch]:
+    employee = await _setup(db)
+    token = await _site_token(db, employee)
+    _, first, *_ = await clock_service.clock(
+        session=db,
+        current_user=employee,
+        token=token,
+        now=utc(9, 40),
+        idempotency_key=KEY,
+    )
+    # Key B inside the 60 s double-scan window answers A's punch.
+    outcome, duplicate = await clock_service.clock_checked(
+        session=db,
+        current_user=employee,
+        token=token,
+        now=utc(9, 40).replace(second=30),
+        idempotency_key=KEY_B,
+    )
+    assert duplicate is False  # a new key on a repeat scan, as documented
+    assert (outcome[0], outcome[1].id) == ("ARRIVED", first.id)
+    return employee, token, first
+
+
+async def test_a_second_key_inside_the_window_is_kept_and_replayed_later(
+    db_async: AsyncSession,
+) -> None:
+    employee, token, first = await _first_punch_with_second_key(db_async)
+    # Both keys are stored against the one punch.
+    keys = set(await db_async.scalars(select(ClockPunchKey.key)))
+    assert keys == {KEY, KEY_B}
+    # Retry of B long after the window answers A, records nothing, no flip.
+    outcome, duplicate = await clock_service.clock_checked(
+        session=db_async,
+        current_user=employee,
+        token=token,
+        now=utc(12, 0),
+        idempotency_key=KEY_B,
+    )
+    assert duplicate is True
+    assert (outcome[0], outcome[1].id) == ("ARRIVED", first.id)
+    assert await _count(db_async) == 1
+
+
+async def test_a_second_key_at_another_clock_point_is_refused(
+    db_async: AsyncSession,
+) -> None:
+    employee, _, _ = await _first_punch_with_second_key(db_async)
+    _, other_token = await clock_service.create_site(
+        session=db_async,
+        current_user=employee,
+        department_id="dept_clock",
+        name="Side gate",
+    )
+    with pytest.raises(AppException) as raised:
+        await clock_service.clock_checked(
+            session=db_async,
+            current_user=employee,
+            token=other_token,
+            now=utc(12, 0),
+            idempotency_key=KEY_B,
+        )
+    assert raised.value.status_code == 409
+
+
+async def test_another_users_identical_second_key_is_independent(
+    db_async: AsyncSession,
+) -> None:
+    await _first_punch_with_second_key(db_async)
+    other = await _user(db_async)
+    assert (
+        await clock_service.replay(
+            session=db_async, user_id=other.id, idempotency_key=KEY_B, now=utc(9, 41)
+        )
+        is None
+    )
+
+
+async def test_cleanup_removes_every_key_after_48_hours(
+    db_async: AsyncSession,
+) -> None:
+    employee, _, first = await _first_punch_with_second_key(db_async)
+    later = first.created_at + clock_service.IDEMPOTENCY_WINDOW + timedelta(minutes=1)
+    for key in (KEY, KEY_B):
+        assert (
+            await clock_service.replay(
+                session=db_async, user_id=employee.id, idempotency_key=key, now=later
+            )
+            is None
+        )
+    assert (await db_async.scalar(select(func.count()).select_from(ClockPunchKey))) == 0

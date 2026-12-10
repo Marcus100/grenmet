@@ -11,7 +11,7 @@ import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import exists, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,6 +34,7 @@ from src.utils.timezones import GRENADA
 from .models import (
     AttendanceRecord,
     ClockPunch,
+    ClockPunchKey,
     ClockPunchKind,
     ClockPunchStatus,
     ClockSite,
@@ -44,7 +45,7 @@ EARLY_WINDOW = timedelta(hours=2)
 LATE_WINDOW = timedelta(hours=1)
 DOUBLE_SCAN = timedelta(seconds=60)
 #: How long an idempotency key is remembered. Older keys are cleared on the
-#: user's next keyed punch, so the unique index only guards recent replays.
+#: user's next keyed punch, so the key table only guards recent replays.
 IDEMPOTENCY_WINDOW = timedelta(hours=48)
 
 ClockOutcome = tuple[str, ClockPunch, ClockSite, int, int, int, datetime | None]
@@ -275,21 +276,34 @@ async def replay(
     only for a bounded time. Another user's identical key is never matched.
     """
     now = now or utc_now()
+    cutoff = now - IDEMPOTENCY_WINDOW
+    await session.execute(
+        delete(ClockPunchKey).where(
+            ClockPunchKey.user_id == user_id, ClockPunchKey.created_at < cutoff
+        )
+    )
+    # Keys written by an older API into the one-key column before #3351.
     await session.execute(
         update(ClockPunch)
         .where(
             ClockPunch.user_id == user_id,
             ClockPunch.idempotency_key.is_not(None),
-            ClockPunch.created_at < now - IDEMPOTENCY_WINDOW,
+            ClockPunch.created_at < cutoff,
         )
         .values(idempotency_key=None)
     )
     punch = await session.scalar(
-        select(ClockPunch).where(
-            ClockPunch.user_id == user_id,
-            ClockPunch.idempotency_key == idempotency_key,
-        )
+        select(ClockPunch)
+        .join(ClockPunchKey, ClockPunchKey.punch_id == ClockPunch.id)
+        .where(ClockPunchKey.user_id == user_id, ClockPunchKey.key == idempotency_key)
     )
+    if punch is None:
+        punch = await session.scalar(
+            select(ClockPunch).where(
+                ClockPunch.user_id == user_id,
+                ClockPunch.idempotency_key == idempotency_key,
+            )
+        )
     await session.commit()
     if punch is None:
         return None
@@ -335,13 +349,24 @@ async def clock(
 async def _remember_key(
     session: AsyncSession, punch: ClockPunch, idempotency_key: str | None
 ) -> None:
-    """Record the key against a punch this call answered with, so a later retry of
-    the same key replays it instead of creating a new punch. A punch keeps the
-    key it already has."""
-    if idempotency_key is None or punch.idempotency_key is not None:
+    """Store the key against a punch this call answered with, so a later retry of
+    the same key replays it instead of creating a new punch. A punch keeps every
+    key that received its result (#3351). A key already stored for this user (a
+    concurrent retry) is left as it is."""
+    if idempotency_key is None:
         return
-    punch.idempotency_key = idempotency_key
-    await session.commit()
+    punch_id, user_id = punch.id, punch.user_id
+    if await session.scalar(
+        select(ClockPunchKey.id).where(
+            ClockPunchKey.user_id == user_id, ClockPunchKey.key == idempotency_key
+        )
+    ):
+        return
+    session.add(ClockPunchKey(punch_id=punch_id, user_id=user_id, key=idempotency_key))
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
 
 
 async def clock_checked(
@@ -437,6 +462,7 @@ async def clock_checked(
             or site.department_id
         )
     punch = ClockPunch(
+        id=uuid.uuid4(),
         user_id=user_id,
         department_id=punch_department,
         clock_site_id=site.id,
@@ -444,7 +470,6 @@ async def clock_checked(
         kind=kind.value,
         punched_at=now,
         status=ClockPunchStatus.PENDING.value,
-        idempotency_key=idempotency_key,
         device_time=device_time.astimezone(UTC).replace(tzinfo=None)
         if device_time
         else None,
@@ -453,6 +478,10 @@ async def clock_checked(
     audit_service.set_actor(session, user_id)
     assignment_id_value = assignment.id
     session.add(punch)
+    if idempotency_key is not None:
+        session.add(
+            ClockPunchKey(punch_id=punch.id, user_id=user_id, key=idempotency_key)
+        )
     try:
         await session.commit()
     except IntegrityError:

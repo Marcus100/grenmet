@@ -167,6 +167,30 @@ class TerminalAttentionOutcome(str, Enum):
     REFUSED = "REFUSED"
 
 
+class ClockPunchKey(Base):
+    """An idempotency key that received a punch result (#3351).
+
+    One punch can answer several keys (a second key inside the double-scan window
+    answers the existing punch), so keys live here, unique per user, and a retry of
+    any of them replays the punch. Rows older than the retention window are deleted.
+    """
+
+    __tablename__ = "clock_punch_key"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key", name="uq_hr_clock_punch_key_user_key"),
+        Index("ix_hr_clock_punch_key_created_at", "created_at"),
+        {"schema": "hr"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    punch_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("hr.clock_punch.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"))
+    key: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 class TerminalUser(Base):
     """Maps a fingerprint or fob terminal's user ID to one employee (ADR-0040).
 
