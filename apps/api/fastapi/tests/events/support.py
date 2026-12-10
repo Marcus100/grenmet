@@ -254,6 +254,9 @@ class ActivityRow:
     actor_id: UUID | None
     actor_capacity: str
     organiser_id: str | None
+    record_type: str
+    record_id: str
+    organisation_id: str | None
     summary: dict[str, Any]
 
 
@@ -265,12 +268,7 @@ async def activity_rows(
 ) -> list[ActivityRow]:
     """New Events history rows (``audit_entry``, ``events.`` types), oldest first."""
     query = select(AuditEntry).where(AuditEntry.entity_type.like("events.%"))
-    if isinstance(action, str):
-        query = query.where(AuditEntry.action == action.partition(".")[2])
-    elif action is not None:
-        query = query.where(
-            AuditEntry.action.in_([a.partition(".")[2] for a in action])
-        )
+    wanted = [action] if isinstance(action, str) else action
     if entity_id is not None:
         query = query.where(AuditEntry.entity_id == entity_id)
     async with factory() as db:
@@ -280,6 +278,8 @@ async def activity_rows(
     rows = []
     for entry in entries:
         detail = entry.changes[0]["new"]
+        if wanted is not None and detail["action"] not in wanted:
+            continue
         rows.append(
             ActivityRow(
                 action=detail["action"],
@@ -288,6 +288,9 @@ async def activity_rows(
                 actor_id=entry.actor_user_id,
                 actor_capacity=detail["actor_capacity"],
                 organiser_id=detail["organiser_id"],
+                record_type=entry.record_type,
+                record_id=entry.record_id,
+                organisation_id=entry.organisation_id,
                 summary=detail["summary"],
             )
         )

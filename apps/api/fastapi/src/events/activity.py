@@ -21,11 +21,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit
-from src.audit.models import AuditEntry
 from src.organisations.capacity import ACTOR_CAPACITY_KEY, DEFAULT_CAPACITY, Capacity
 
 from . import schemas
-from .models import Activity, MemberProfile
+from .models import Activity, MemberProfile, Organiser
 
 #: Short public values worth keeping as before/after; other fields list the name.
 SHORT_FIELDS = (
@@ -65,7 +64,7 @@ DETAIL_FIELD = "detail"
 MAX_VERB = 20
 
 
-def record(
+async def record(
     db: AsyncSession,
     *,
     actor_id: uuid.UUID,
@@ -79,15 +78,22 @@ def record(
 
     The row records the capacity the request acts in (``member`` or Barrels
     ``staff``, ADR-0050) from ``db.info``, set by the route's dependency."""
-    verb = action.partition(".")[2] or action
+    noun, _, verb = action.partition(".")
+    verb = verb or action
     if len(verb) > MAX_VERB:
         raise ValueError(f"Activity action {action!r} is too long for audit_entry")
+    organiser = await db.get(Organiser, organiser_id) if organiser_id else None
+    # The row's record is the thing the action is about (order, ticket, till, ...),
+    # so (record_type, action) tells order.refunded from ticket.refunded; the
+    # subject (entity_type/entity_id) stays what the history is read under.
+    record_id = (summary or {}).get(f"{noun}_id", entity_id)
     audit.stage_entry(
         db,
         entity_type=f"{ENTITY_PREFIX}{entity_type}",
         entity_id=entity_id,
-        record_type=f"{ENTITY_PREFIX}{entity_type}",
-        record_id=entity_id,
+        record_type=f"{ENTITY_PREFIX}{noun}",
+        record_id=str(record_id),
+        organisation_id=organiser.organisation_id if organiser else None,
         action=verb,
         actor_user_id=actor_id,
         changes=[
@@ -118,7 +124,7 @@ class _Row:
     created_at: datetime
 
 
-def _from_audit(entry: AuditEntry) -> _Row:
+def _from_audit(entry: Any) -> _Row:
     detail = next(
         (c.get("new") for c in entry.changes if c.get("field") == DETAIL_FIELD), None
     )
@@ -151,17 +157,12 @@ def _from_legacy(row: Activity) -> _Row:
 async def entries(
     db: AsyncSession, *, entity_type: str, entity_id: str, limit: int = 50
 ) -> list[schemas.ActivityEntry]:
-    current = (
-        await db.scalars(
-            select(AuditEntry)
-            .where(
-                AuditEntry.entity_type == f"{ENTITY_PREFIX}{entity_type}",
-                AuditEntry.entity_id == entity_id,
-            )
-            .order_by(AuditEntry.created_at.desc(), AuditEntry.id)
-            .limit(limit)
-        )
-    ).all()
+    current = await audit.list_for_entity(
+        db,
+        entity_type=f"{ENTITY_PREFIX}{entity_type}",
+        entity_id=entity_id,
+        limit=limit,
+    )
     legacy = (
         await db.scalars(
             select(Activity)

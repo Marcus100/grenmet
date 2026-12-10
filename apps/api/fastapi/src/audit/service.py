@@ -123,6 +123,27 @@ async def record_change(
     )
 
 
+async def list_for_entity(
+    session: AsyncSession, *, entity_type: str, entity_id: str, limit: int
+) -> list[AuditEntry]:
+    """Newest entries first for one subject, for modules that show their own history.
+
+    No access check: the caller has already authorised the read."""
+    return list(
+        (
+            await session.scalars(
+                select(AuditEntry)
+                .where(
+                    AuditEntry.entity_type == entity_type,
+                    AuditEntry.entity_id == entity_id,
+                )
+                .order_by(AuditEntry.created_at.desc(), AuditEntry.id)
+                .limit(limit)
+            )
+        ).all()
+    )
+
+
 def _display(value: Any) -> AuditValue:
     if value is None or isinstance(value, str | int | float | bool):
         return value

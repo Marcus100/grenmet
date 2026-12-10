@@ -10,7 +10,8 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.events.models import Activity, MemberProfile
+from src.events import activity
+from src.events.models import Activity, MemberProfile, Organiser
 from src.utils.datetime import utc_now
 from tests.events.roles import user_with_role
 from tests.events.support import (
@@ -272,3 +273,48 @@ async def test_legacy_rows_cannot_be_changed_or_deleted(
             await db.execute(text("DELETE FROM events.activity"))
         await db.rollback()
     assert len(await _rows(events_db)) == 1
+
+
+@pytest.mark.asyncio
+async def test_order_and_ticket_refunds_are_told_apart(
+    events_db: SessionFactory, db_async: AsyncSession
+):
+    organiser = await _organiser(events_db, db_async)
+    async with events_db() as db:
+        row = await db.scalar(select(Organiser).limit(1))
+        assert row is not None
+        row.organisation_id = "org-test-01"
+        await db.commit()
+        organiser_id, order_id, ticket_id = row.id, uuid.uuid4(), uuid.uuid4()
+        for action, summary in (
+            ("order.refunded", {"order_id": str(order_id)}),
+            ("ticket.refunded", {"ticket_id": str(ticket_id)}),
+        ):
+            await activity.record(
+                db,
+                actor_id=organiser.id,
+                action=action,
+                entity_type="listing",
+                entity_id="listing-1",
+                organiser_id=organiser_id,
+                summary=summary,
+            )
+        await db.commit()
+    assert [r.action for r in await activity_rows(events_db, action="ticket.refunded")] == [
+        "ticket.refunded"
+    ]
+    assert [r.action for r in await activity_rows(events_db, action="order.refunded")] == [
+        "order.refunded"
+    ]
+    async with events_db() as db:
+        stored = (
+            await db.scalars(
+                select(AuditEntry)
+                .where(AuditEntry.entity_id == "listing-1")
+                .order_by(AuditEntry.record_type)
+            )
+        ).all()
+    assert [(e.record_type, e.action, e.record_id, e.organisation_id) for e in stored] == [
+        ("events.order", "refunded", str(order_id), "org-test-01"),
+        ("events.ticket", "refunded", str(ticket_id), "org-test-01"),
+    ]
