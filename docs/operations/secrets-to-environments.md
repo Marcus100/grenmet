@@ -25,7 +25,8 @@ gets nothing.
 | `base-mirror` | `main`, `staging`, `dev` | `GHCR_MIRROR_TOKEN` (new), variable `GHCR_MIRROR_USER` | `mirror-base-images.yml` › `mirror` |
 | `staging-contract` | `main` | `STAGING_CONTRACT_MEMBER_EMAIL`, `STAGING_CONTRACT_MEMBER_PASSWORD`, `STAGING_CONTRACT_STAFF_EMAIL`, `STAGING_CONTRACT_STAFF_PASSWORD`, and `STAGING_CONTRACT_ADMIN_EMAIL` and `STAGING_CONTRACT_ADMIN_PASSWORD` if you hold them | `live-contract.yml` › `sweep` |
 
-All four are `main` only: each workflow is a schedule, a `workflow_dispatch`, or
+All six environments admit `main` only, except `base-mirror` (`main`, `staging`
+and `dev`, because the mirror also runs on push to those). Each workflow is a schedule, a `workflow_dispatch`, or
 a `workflow_run`, and all three run the file from the default branch. (A
 `workflow_run` run has `main` as its ref even though it tests `staging`.)
 
@@ -72,17 +73,32 @@ prompt for each value, so no secret enters shell history.
    push to those):
 
    ```bash
-   ENV=settings-admin   # then image-fix, staging-e2e, staging-contract
+   ENV=settings-admin   # then image-fix, staging-e2e, staging-contract, smokeshow, base-mirror
    gh api -X PUT "repos/barrels-grenada/grenmet/environments/$ENV" \
      -F 'deployment_branch_policy[protected_branches]=false' \
      -F 'deployment_branch_policy[custom_branch_policies]=true'
    gh api -X POST "repos/barrels-grenada/grenmet/environments/$ENV/deployment-branch-policies" \
      -f name=main -f type=branch
+   # base-mirror only: also add the other two branches
+   for b in staging dev; do
+     gh api -X POST "repos/barrels-grenada/grenmet/environments/base-mirror/deployment-branch-policies" \
+       -f name=$b -f type=branch
+   done
    ```
 
    Do not add required reviewers: these jobs run unattended.
 
-2. **Add each secret to its environment** (same values as today; `gh` cannot
+2. **Create the bot account token, then add each secret to its environment.**
+   First the token for the mirror (a separate GitHub account
+   that only owns mirror access). Settings › Developer settings › Personal
+   access tokens › Tokens (classic): tick only `write:packages` and
+   `read:packages`. GitHub's form also ticks `repo` when you tick
+   `write:packages`: untick `repo` before generating. Set an expiry (90 days at
+   most) and put a reminder in the calendar. `base-mirror` admits `dev` and
+   `staging` as well as `main`, so this token is only as safe as workflow
+   changes on those branches: keep the expiry short.
+
+   Then add the secrets (same values as today; `gh` cannot
    read the repository copy, so use your password store):
 
    ```bash
@@ -91,7 +107,9 @@ prompt for each value, so no secret enters shell history.
    for s in STAGING_BASIC_AUTH STAGING_E2E_EMAIL STAGING_E2E_PASSWORD STAGING_E2E_TOTP_SECRET; do
      gh secret set "$s" --env staging-e2e
    done
-   gh secret set GHCR_MIRROR_TOKEN --env base-mirror     # the bot account's token
+   # Install the bot token only after step 7 (package access) grants the bot
+   # Write; until then new digests fail to mirror. Skip this line for now:
+   # gh secret set GHCR_MIRROR_TOKEN --env base-mirror
    gh variable set GHCR_MIRROR_USER --env base-mirror --body "<bot account name>"
    gh secret set SMOKESHOW_AUTH_KEY --env smokeshow      # only if you use it
    for s in STAGING_CONTRACT_MEMBER_EMAIL STAGING_CONTRACT_MEMBER_PASSWORD \
@@ -129,7 +147,7 @@ prompt for each value, so no secret enters shell history.
    | `live-contract.yml` | `gh workflow run live-contract.yml --ref main`; the `sweep` job signs in as member and staff (it now fails, not skips, if either is missing) | the `STAGING_CONTRACT_*` secrets |
    | `staging-smoke.yml` | no dispatch exists; wait for the next fresh Staging Pipeline run on `staging` (the 09:00 or 17:00 cut). `smoke` and `journeys` must pass with zero skipped tests; they now fail when a secret is empty | `STAGING_BASIC_AUTH`, `STAGING_E2E_EMAIL`, `STAGING_E2E_PASSWORD`, `STAGING_E2E_TOTP_SECRET` |
    | `image-scan-daily.yml` | `gh workflow run image-scan-daily.yml --ref main`; `publish` only runs when a fix is needed, so if it is skipped keep the repository copy until the first real fix PR succeeds | `IMAGE_FIX_APP_PRIVATE_KEY` |
-   | `mirror-base-images.yml` | `gh workflow run mirror-base-images.yml --ref main`; the `mirror` job succeeds and shows `base-mirror` | nothing (the token is new) |
+   | `mirror-base-images.yml` | `gh workflow run mirror-base-images.yml --ref main`; the `mirror` job shows `base-mirror` (until step 7 installs the token, new digests fail to mirror; that is expected). Proof of closure is step 7, not this run | nothing (the token is new) |
    | `smokeshow.yml` | the next CI run on `main`; skip if you do not use the key | nothing |
 
    Also delete the unused `ANTHROPIC_API_KEY` now: `gh secret delete
@@ -150,16 +168,32 @@ prompt for each value, so no secret enters shell history.
 
    Anything else is a leftover copy: delete it.
 
-7. **Close the mirror's `GITHUB_TOKEN` path** (#3428 residual). For each package
-   under `base/*` (GitHub › your organisation › Packages › the package ›
-   Package settings › Manage Actions access), set this repository's role to
-   **Read** (or remove it), and give the bot account Write. Then dispatch
-   `mirror-base-images.yml --ref main` again: it must still succeed, because it
-   pushes with `GHCR_MIRROR_TOKEN`; check that the run's GHCR login step
-   names the bot account, not `github-actions`. After this, no old ref can push
-   with `GITHUB_TOKEN`. A follow-up change then removes `packages: write` and
-   the `GITHUB_TOKEN` fallback from `mirror-base-images.yml` (the TODO in that
-   file); until then the fallback is dead once the package access is Read.
+7. **Close the mirror's `GITHUB_TOKEN` path** (#3428 residual). Do this before
+   you install the bot token.
+   1. For each package under `base/*` (GitHub › your organisation › Packages ›
+      the package › Package settings › Manage Actions access), set this
+      repository's role to **Read** (or remove it), and give the bot account
+      **Write**.
+   2. Now install the token: `gh secret set GHCR_MIRROR_TOKEN --env
+      base-mirror`. The login name comes from `vars.GHCR_MIRROR_USER`, whichever
+      password is used, so a login line naming the bot proves nothing.
+   3. Positive test: dispatch `mirror-base-images.yml --ref main` with
+      `extra_ref` set to one digest that is not yet mirrored; the copy must
+      succeed (it pushes with `GHCR_MIRROR_TOKEN`). A run where every image is
+      already present never pushes and proves nothing.
+   4. Negative test: dispatch a tag created before this PR merged (the old
+      workflow, which pushes with `GITHUB_TOKEN`) with `extra_ref` adding one
+      other not-yet-mirrored digest. The copy must be **denied** (403 on push).
+      If it succeeds, the package still grants this repository Write: fix the
+      package settings and repeat.
+   5. A follow-up change then removes `packages: write` and the `GITHUB_TOKEN`
+      fallback from `mirror-base-images.yml` (the TODO in that file).
+
+   Accepted residual risk, pending the owner's package settings: an old ref can
+   still create a NEW `base/*` package with `GITHUB_TOKEN` (the first mirror run
+   did), because a package that does not exist yet has no access list to
+   restrict. Impact is bounded: each version re-validates source and target.
+   Closing it needs the organisation's package-creation settings.
 
 8. **Rotate the Docker Hub token to public read-only.**
    1. Docker Hub › Account settings › Personal access tokens › New access

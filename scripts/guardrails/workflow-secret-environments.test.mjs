@@ -175,3 +175,10 @@ test("the release gate fails closed on empty staging secrets", () => {
   );
   assert.match(spec, /STAGING_REQUIRE_ACCOUNT === "1"[\s\S]*throw new Error/u);
 });
+
+test("smokeshow only reaches its secret from a push run", () => {
+  const source = readFileSync(new URL("smokeshow.yml", WORKFLOWS), "utf8");
+  // A fork pull request whose branch is named main matches `branches: [main]`.
+  assert.match(source, /github\.event\.workflow_run\.event == 'push'/u);
+  assert.match(source, /workflow_run\.conclusion == 'success'/u);
+});
