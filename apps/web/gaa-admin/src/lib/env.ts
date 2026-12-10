@@ -22,6 +22,9 @@ export const env = createEnv({
       .optional()
       .default("http://localhost:3010/desk"),
     CAP_DESK_CUTOVER: z.enum(["true", "false"]).default("false"),
+    // Barrels HR (apps/web/hr, hr.barrels.gd). When set, the HR dashboard links
+    // to it ("Open the new HR site"); unset keeps the portal as it was (#2273).
+    HR_APP_URL: z.string().url().optional(),
     // Janitor PWA origin; area QR labels link to `${JANITOR_APP_URL}/a/<code>`.
     // When unset, labels encode the bare area code.
     JANITOR_APP_URL: z.string().url().optional(),
@@ -52,6 +55,7 @@ export const env = createEnv({
     CAP_API_URL: process.env.CAP_API_URL,
     CAP_DESK_URL: process.env.CAP_DESK_URL,
     CAP_DESK_CUTOVER: process.env.CAP_DESK_CUTOVER,
+    HR_APP_URL: process.env.HR_APP_URL,
     JANITOR_APP_URL: process.env.JANITOR_APP_URL,
     NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE:
       process.env.NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE,

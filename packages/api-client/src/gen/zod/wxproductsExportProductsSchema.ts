@@ -4,7 +4,9 @@
  */
 
 import * as z from "zod";
+import { apiErrorSchema } from "./apiErrorSchema.js";
 import { authoringErrorSchema } from "./authoringErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { exportFormatSchema } from "./exportFormatSchema.js";
 
 export const wxproductsExportProductsQueryStartSchema = z.iso
@@ -36,6 +38,11 @@ export const wxproductsExportProductsStatus413Schema = authoringErrorSchema;
 
 export const wxproductsExportProductsStatus422Schema = authoringErrorSchema;
 
+export const wxproductsExportProductsStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const wxproductsExportProductsStatus503Schema = authoringErrorSchema;
 
 export const wxproductsExportProductsResponseSchema =
@@ -46,6 +53,7 @@ export const wxproductsExportProductsErrorSchema = z.union([
   wxproductsExportProductsStatus403Schema,
   wxproductsExportProductsStatus413Schema,
   wxproductsExportProductsStatus422Schema,
+  wxproductsExportProductsStatus429Schema,
   wxproductsExportProductsStatus503Schema,
 ]);
 

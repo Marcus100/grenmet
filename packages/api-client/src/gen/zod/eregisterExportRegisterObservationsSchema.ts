@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { exportFormatSchema } from "./exportFormatSchema.js";
 
 export const eregisterExportRegisterObservationsQueryStartSchema = z.iso
@@ -45,6 +46,11 @@ export const eregisterExportRegisterObservationsStatus413Schema =
 export const eregisterExportRegisterObservationsStatus422Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
+export const eregisterExportRegisterObservationsStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const eregisterExportRegisterObservationsResponseSchema =
   eregisterExportRegisterObservationsStatus200Schema;
 
@@ -53,6 +59,7 @@ export const eregisterExportRegisterObservationsErrorSchema = z.union([
   eregisterExportRegisterObservationsStatus403Schema,
   eregisterExportRegisterObservationsStatus413Schema,
   eregisterExportRegisterObservationsStatus422Schema,
+  eregisterExportRegisterObservationsStatus429Schema,
 ]);
 
 export const eregisterExportRegisterObservationsQuerySchema = z.object({

@@ -4,6 +4,7 @@
  */
 
 import type { ApiError } from "./ApiError.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 import type { ExportFormat } from "./ExportFormat.js";
 
 export type EregisterExportRegisterObservationsQuery = {
@@ -61,6 +62,10 @@ export type EregisterExportRegisterObservationsStatus413 = ApiError;
  */
 export type EregisterExportRegisterObservationsStatus422 = ApiError;
 
+export type EregisterExportRegisterObservationsStatus429 =
+  | ApiError
+  | ErrorMessage;
+
 export type EregisterExportRegisterObservationsOptions = {
   body?: never;
   path?: never;
@@ -82,6 +87,7 @@ export type EregisterExportRegisterObservationsResponses = {
   "403": EregisterExportRegisterObservationsStatus403;
   "413": EregisterExportRegisterObservationsStatus413;
   "422": EregisterExportRegisterObservationsStatus422;
+  "429": EregisterExportRegisterObservationsStatus429;
 };
 
 /**

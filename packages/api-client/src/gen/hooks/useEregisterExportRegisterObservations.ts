@@ -19,6 +19,7 @@ import type {
   EregisterExportRegisterObservationsStatus403,
   EregisterExportRegisterObservationsStatus413,
   EregisterExportRegisterObservationsStatus422,
+  EregisterExportRegisterObservationsStatus429,
 } from "../models/EregisterExportRegisterObservations.js";
 
 export const eregisterExportRegisterObservationsQueryKey = ({
@@ -44,6 +45,7 @@ export function eregisterExportRegisterObservationsQueryOptions(
       | EregisterExportRegisterObservationsStatus403
       | EregisterExportRegisterObservationsStatus413
       | EregisterExportRegisterObservationsStatus422
+      | EregisterExportRegisterObservationsStatus429
     >,
     EregisterExportRegisterObservationsStatus200,
     typeof queryKey
@@ -61,7 +63,7 @@ export function eregisterExportRegisterObservationsQueryOptions(
 }
 
 /**
- * @description Streams every register observation observed in `start` (inclusive) to `end` (exclusive), at most 366 days, optionally for one station, as CSV or JSON with the same columns: id, station, name, kind, observation time, state, review time and the coded fields. Observer initials and user ids are left out. Read-only; needs `eregister.export`. Each export writes one audit entry.
+ * @description Streams every QC-accepted register observation observed in `start` (inclusive) to `end` (exclusive), at most 366 days, optionally for one station, as CSV or JSON with the same columns: id, station, name, kind, observation time, state, review time and the coded fields. Observer initials, user ids and free-text entries are left out. Read-only; needs `eregister.observations.export`. Each export writes an audit entry when it starts and an `export_done` entry when it finishes; a file with no finish entry was cut short.
  * @summary Export register observations
  * {@link /api/v1/eregister/export}
  */
@@ -86,6 +88,7 @@ export function useEregisterExportRegisterObservations<
           | EregisterExportRegisterObservationsStatus403
           | EregisterExportRegisterObservationsStatus413
           | EregisterExportRegisterObservationsStatus422
+          | EregisterExportRegisterObservationsStatus429
         >,
         TData,
         TQueryData,
@@ -123,6 +126,7 @@ export function useEregisterExportRegisterObservations<
       | EregisterExportRegisterObservationsStatus403
       | EregisterExportRegisterObservationsStatus413
       | EregisterExportRegisterObservationsStatus422
+      | EregisterExportRegisterObservationsStatus429
     >
   > & { queryKey: TQueryKey };
 

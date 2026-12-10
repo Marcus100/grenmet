@@ -576,7 +576,7 @@
       "audit_reads": false,
       "description": "API key: change Barrels Contacts data"
     },
-    "eregister.export": {
+    "eregister.observations.export": {
       "binding": "global",
       "entitlement": "eregister",
       "risk": "standard",
@@ -963,7 +963,7 @@
     "janitorial.scope.manage": {
       "binding": "global",
       "entitlement": "janitorial",
-      "risk": "standard",
+      "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
       "description": "Grant buildings to supervisors; act on every building"
@@ -1648,7 +1648,7 @@
       "audit_reads": false,
       "description": "View workflow templates"
     },
-    "wxproducts.export": {
+    "wxproducts.products.export": {
       "binding": "global",
       "entitlement": "wxproducts",
       "risk": "standard",
@@ -1916,8 +1916,8 @@
         "cap.alert.approve",
         "cap.alert.read",
         "cap.library.manage",
-        "eregister.export",
-        "wxproducts.export",
+        "eregister.observations.export",
+        "wxproducts.products.export",
         "wxproducts.systems.manage"
       ]
     },
@@ -2211,11 +2211,11 @@
     ],
     [
       "gms-lead",
-      "wxproducts.export"
+      "wxproducts.products.export"
     ],
     [
       "gms-lead",
-      "eregister.export"
+      "eregister.observations.export"
     ]
   ],
   "events_ops_keys": [

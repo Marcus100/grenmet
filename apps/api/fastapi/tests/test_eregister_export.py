@@ -18,6 +18,8 @@ from src.auth.utils import create_access_token
 from src.eregister import export
 from src.eregister.dependencies import get_session
 from src.main import app
+from src.rate_limit import limiter
+from src.utils import export_stream
 from tests import test_eregister_send as send_tests
 from tests.factories import make_role_with_permission, make_user
 from tests.test_eregister_send import register_exec
@@ -53,7 +55,9 @@ def batches(monkeypatch):
     monkeypatch.setattr(export, "batch_session", one)
 
 
-async def _seed(count: int = 3, station: str = "78958") -> None:
+async def _seed(
+    count: int = 3, station: str = "78958", body: dict | None = None
+) -> None:
     for index in range(count):
         await register_exec(
             "INSERT INTO register_observations (id, station_id, kind, observed_at,"
@@ -62,7 +66,7 @@ async def _seed(count: int = 3, station: str = "78958") -> None:
             id=uuid4(),
             station=station,
             at=START + timedelta(hours=index + 1),
-            body=json.dumps({"air_temp": "30.0", "observer_initials": "AB"}),
+            body=json.dumps(body or {"air_temp": "30.0", "observer_initials": "AB"}),
         )
     await register_exec(
         "INSERT INTO register_observations (id, station_id, kind, observed_at, body,"
@@ -72,6 +76,20 @@ async def _seed(count: int = 3, station: str = "78958") -> None:
         station=station,
         at=END + timedelta(hours=1),
     )
+
+
+async def _seed_other_states() -> None:
+    for offset, state in enumerate(
+        ("draft", "qc_pending", "rejected", "superseded", "historical")
+    ):
+        await register_exec(
+            "INSERT INTO register_observations (id, station_id, kind, observed_at,"
+            " body, state, actor_id) VALUES (:id, '78958', 'SYNOP', :at,"
+            " CAST('{}' AS jsonb), CAST(:state AS register_state), 'x')",
+            id=uuid4(),
+            at=START + timedelta(days=2, minutes=offset),
+            state=state,
+        )
 
 
 async def _as_holder(db: AsyncSession, *keys: str) -> dict[str, str]:
@@ -97,6 +115,7 @@ async def _audit_rows(db: AsyncSession) -> list[AuditEntry]:
                 select(AuditEntry).where(
                     AuditEntry.entity_type == "gms_export",
                     AuditEntry.entity_id == "eregister",
+                    AuditEntry.action == "export",
                 )
             )
         ).all()
@@ -113,7 +132,7 @@ async def test_no_key_is_refused(send_client, db_async, batches):
 
 async def test_range_over_366_days_is_422(send_client, db_async, batches):
     client, _ = send_client
-    headers = await _as_holder(db_async, "eregister.export")
+    headers = await _as_holder(db_async, "eregister.observations.export")
     response = await client.get(
         URL,
         params={
@@ -130,7 +149,7 @@ async def test_csv_and_json_agree_and_drop_personal_entries(
 ):
     client, _ = send_client
     await _seed(3)
-    headers = await _as_holder(db_async, "eregister.export")
+    headers = await _as_holder(db_async, "eregister.observations.export")
     as_csv = await client.get(URL, params=params(), headers=headers)
     as_json = await client.get(URL, params=params(format="json"), headers=headers)
     assert as_csv.status_code == as_json.status_code == 200
@@ -148,7 +167,7 @@ async def test_station_filter_and_one_audit_row_per_export(
     client, _ = send_client
     await _seed(2, station="78958")
     await _seed(1, station="78954")
-    headers = await _as_holder(db_async, "eregister.export")
+    headers = await _as_holder(db_async, "eregister.observations.export")
     response = await client.get(
         URL, params=params(format="json", station_id="78954"), headers=headers
     )
@@ -160,7 +179,143 @@ async def test_station_filter_and_one_audit_row_per_export(
     assert rows[0].actor_user_id is not None
 
 
+async def _actions(db, action):
+    return list(
+        (
+            await db.scalars(
+                select(AuditEntry)
+                .where(
+                    AuditEntry.entity_type == "gms_export",
+                    AuditEntry.entity_id == "eregister",
+                    AuditEntry.action == action,
+                )
+                .execution_options(populate_existing=True)
+            )
+        ).all()
+    )
+
+
+async def test_only_accepted_observations_leave(send_client, db_async, batches):
+    client, _ = send_client
+    await _seed(2)
+    await _seed_other_states()
+    headers = await _as_holder(db_async, "eregister.observations.export")
+    rows = (await client.get(URL, params=params(format="json"), headers=headers)).json()
+    assert len(rows) == 2
+    assert {r["state"] for r in rows} == {"accepted"}
+
+
+async def test_free_text_and_email_shaped_entries_are_dropped(
+    send_client, db_async, batches
+):
+    client, _ = send_client
+    await _seed(
+        1,
+        body={
+            "air_temp": "30.0",
+            "notes": "FREE NOTE",
+            "s3_remarks": "FREE REMARK",
+            "s3_special_phenomena": "FREE SPECIAL",
+            "s5_national": "FREE NATIONAL",
+            "other": "contact me@example.test",
+        },
+    )
+    headers = await _as_holder(db_async, "eregister.observations.export")
+    text = (await client.get(URL, params=params(format="json"), headers=headers)).text
+    assert "FREE" not in text and "@" not in text
+    assert "air_temp" in text
+
+
+async def test_start_and_finish_rows_share_one_export(send_client, db_async, batches):
+    client, _ = send_client
+    await _seed(2)
+    headers = await _as_holder(db_async, "eregister.observations.export")
+    await client.get(URL, params=params(), headers=headers)
+    (start,) = await _actions(db_async, "export")
+    (done,) = await _actions(db_async, "export_done")
+    assert start.record_id == done.record_id
+    assert {c["field"]: c["new"] for c in done.changes}["rows_sent"] == 2
+
+
+async def test_too_many_rows_is_413(send_client, db_async, batches, monkeypatch):
+    client, _ = send_client
+    await _seed(3)
+    monkeypatch.setattr(export_stream, "MAX_ROWS", 2)
+    headers = await _as_holder(db_async, "eregister.observations.export")
+    response = await client.get(URL, params=params(), headers=headers)
+    assert response.status_code == 413
+    assert await _actions(db_async, "export") == []
+
+
+async def test_the_cap_holds_inside_the_stream(send_client, batches):
+    await _seed(3)
+    done: list[int] = []
+
+    async def finished(rows: int) -> None:
+        done.append(rows)
+
+    body = export_stream.encode(
+        export._batches(START, END, None),
+        columns=export.COLUMNS,
+        export_format=export_stream.ExportFormat.JSON,
+        on_complete=finished,
+        max_rows=2,
+    )
+    with pytest.raises(export_stream.ExportTooLargeError):
+        _ = [chunk async for chunk in body]
+    assert done == []
+
+
+async def test_a_failed_batch_never_reports_completion(
+    send_client, batches, monkeypatch
+):
+    await _seed(1)
+    done: list[int] = []
+
+    async def finished(rows: int) -> None:
+        done.append(rows)
+
+    @asynccontextmanager
+    async def broken():
+        raise RuntimeError("database gone")
+        yield
+
+    monkeypatch.setattr(export, "batch_session", broken)
+    with pytest.raises(RuntimeError):
+        _ = [
+            c
+            async for c in export.stream(
+                START, END, None, export_stream.ExportFormat.CSV, on_complete=finished
+            )
+        ]
+    assert done == []
+
+
+async def test_a_spreadsheet_formula_in_a_cell_is_neutralised(
+    send_client, db_async, batches
+):
+    client, _ = send_client
+    await _seed(1)
+    await register_exec("UPDATE register_observations SET station_name = '=SUM(1)'")
+    headers = await _as_holder(db_async, "eregister.observations.export")
+    text = (await client.get(URL, params=params(), headers=headers)).text
+    cells = list(csv.reader(io.StringIO(text)))[1]
+    assert "'=SUM(1)" in cells and "=SUM(1)" not in cells
+
+
+async def test_the_export_is_rate_limited(send_client, db_async, batches, monkeypatch):
+    client, _ = send_client
+    headers = await _as_holder(db_async, "eregister.observations.export")
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+    codes = [
+        (await client.get(URL, params=params(), headers=headers)).status_code
+        for _ in range(7)
+    ]
+    assert 429 in codes
+
+
 def test_gms_lead_holds_the_export_key():
     from src.auth.permissions import LATE_BUNDLE_KEYS
 
-    assert ("gms-lead", "eregister.export") in LATE_BUNDLE_KEYS
+    assert ("gms-lead", "eregister.observations.export") in LATE_BUNDLE_KEYS

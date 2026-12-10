@@ -26,7 +26,7 @@ DOMAIN = Domain(
             "Accept, reject or reopen a register observation and change station settings (QC; reviewing another observer's record is optional)",
         ),
         PermissionDef(
-            "eregister.export",
+            "eregister.observations.export",
             "Download register observations as CSV or JSON for a date range (no observer initials)",
         ),
     ),

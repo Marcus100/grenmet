@@ -14,6 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit.models import AuditEntry
 from src.auth.config import auth_settings
 from src.auth.utils import create_access_token
+from src.baseline import product_access
+from src.utils import export_stream
 from src.wxproducts import export
 from tests.factories import make_role_with_permission, make_user
 from tests.wxproducts.test_authoring import weather_sessions as weather_sessions
@@ -111,7 +113,11 @@ def batch_sessions(weather_sessions, monkeypatch):
         async with weather_sessions() as session:
             yield session
 
+    async def allowed(*_args):
+        return ["marine-forecast"]
+
     monkeypatch.setattr(export, "batch_session", one)
+    monkeypatch.setattr(product_access, "allowed_kinds", allowed)
     return weather_sessions
 
 
@@ -122,7 +128,7 @@ async def test_no_key_is_refused(async_client, db_async, batch_sessions):
 
 
 async def test_range_over_366_days_is_422(async_client, db_async, batch_sessions):
-    headers = await _headers(db_async, "wxproducts.export")
+    headers = await _headers(db_async, "wxproducts.products.export")
     response = await async_client.get(
         URL,
         params={
@@ -142,7 +148,7 @@ async def test_range_over_366_days_is_422(async_client, db_async, batch_sessions
 
 async def test_csv_header_and_rows_are_stable(async_client, db_async, batch_sessions):
     await _seed(batch_sessions)
-    headers = await _headers(db_async, "wxproducts.export")
+    headers = await _headers(db_async, "wxproducts.products.export")
     response = await async_client.get(URL, params=params(), headers=headers)
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/csv")
@@ -159,7 +165,7 @@ async def test_csv_header_and_rows_are_stable(async_client, db_async, batch_sess
 
 async def test_json_has_the_same_rows_as_csv(async_client, db_async, batch_sessions):
     await _seed(batch_sessions, count=4)
-    headers = await _headers(db_async, "wxproducts.export")
+    headers = await _headers(db_async, "wxproducts.products.export")
     as_csv = await async_client.get(URL, params=params(format="csv"), headers=headers)
     as_json = await async_client.get(URL, params=params(format="json"), headers=headers)
     csv_rows = list(csv.reader(io.StringIO(as_csv.text)))[1:]
@@ -169,43 +175,180 @@ async def test_json_has_the_same_rows_as_csv(async_client, db_async, batch_sessi
     assert json_rows[0]["fields"]["wind"] == "E 15"
 
 
-async def test_each_export_writes_one_audit_row(async_client, db_async, batch_sessions):
-    await _seed(batch_sessions)
-    headers = await _headers(db_async, "wxproducts.export")
-    before = len(
+async def _audit(db, action):
+    return list(
         (
-            await db_async.scalars(
-                select(AuditEntry).where(AuditEntry.entity_type == "gms_export")
+            await db.scalars(
+                select(AuditEntry)
+                .where(
+                    AuditEntry.entity_type == "gms_export",
+                    AuditEntry.action == action,
+                )
+                .execution_options(populate_existing=True)
             )
         ).all()
     )
-    await async_client.get(URL, params=params(), headers=headers)
-    db_async.expire_all()
-    rows = (
-        await db_async.scalars(
-            select(AuditEntry).where(AuditEntry.entity_type == "gms_export")
-        )
-    ).all()
-    assert len(rows) == before + 1
-    entry = rows[-1]
-    assert entry.entity_id == "wxproducts" and entry.actor_user_id is not None
-    assert {c["field"]: c["new"] for c in entry.changes}["rows"] == 3
+
+
+async def test_each_export_writes_a_start_and_a_finish_row(
+    async_client, db_async, batch_sessions
+):
+    await _seed(batch_sessions)
+    headers = await _headers(db_async, "wxproducts.products.export")
+    starts = len(await _audit(db_async, "export"))
+    response = await async_client.get(URL, params=params(), headers=headers)
+    assert response.status_code == 200
+    started = await _audit(db_async, "export")
+    finished = await _audit(db_async, "export_done")
+    assert len(started) == starts + 1
+    assert len(finished) == 1
+    assert started[-1].entity_id == "wxproducts"
+    assert started[-1].actor_user_id is not None
+    assert {c["field"]: c["new"] for c in started[-1].changes}["rows"] == 3
+    assert started[-1].record_id == finished[0].record_id
+    assert {c["field"]: c["new"] for c in finished[0].changes}["rows_sent"] == 3
     # A refused export leaves none.
     await async_client.get(URL, params=params(), headers=await _headers(db_async))
-    db_async.expire_all()
-    assert (
-        len(
-            (
-                await db_async.scalars(
-                    select(AuditEntry).where(AuditEntry.entity_type == "gms_export")
-                )
-            ).all()
-        )
-        == before + 1
+    assert len(await _audit(db_async, "export")) == starts + 1
+
+
+async def test_a_kind_the_person_may_not_author_is_left_out(
+    async_client, db_async, batch_sessions, monkeypatch
+):
+    await _seed(batch_sessions)
+
+    async def other(*_args):
+        return ["outlook"]
+
+    monkeypatch.setattr(product_access, "allowed_kinds", other)
+    headers = await _headers(db_async, "wxproducts.products.export")
+    response = await async_client.get(
+        URL, params=params(format="json"), headers=headers
     )
+    assert response.status_code == 200 and response.json() == []
+
+
+async def test_forecaster_and_email_shaped_text_inside_fields_are_blanked(
+    async_client, db_async, batch_sessions
+):
+    async with batch_sessions() as session:
+        product = uuid4()
+        await session.execute(
+            text(
+                "INSERT INTO authored_products (id, kind, draft, revision)"
+                " VALUES (:id, 'marine-forecast', '{}', 1)"
+            ),
+            {"id": product},
+        )
+        content = {
+            "values": {
+                "issuedAt": "2026-10-05T05:00",
+                "forecaster": "Forecaster Name",
+                "remarks": "ask who@example.test now",
+                "nested": [{"forecaster": "Other", "note": "x@y.example"}],
+                "wind": "=1+1",
+            }
+        }
+        await session.execute(
+            text(
+                "INSERT INTO authored_product_revisions (product_id, revision, action,"
+                " content, actor_id, actor_name, change_summary, created_at)"
+                " VALUES (:p, 1, 'publish', CAST(:c AS jsonb), 'x', 'Duty', '', :at)"
+            ),
+            {"p": product, "c": json.dumps(content), "at": START + timedelta(days=1)},
+        )
+        await session.commit()
+    headers = await _headers(db_async, "wxproducts.products.export")
+    as_json = await async_client.get(URL, params=params(format="json"), headers=headers)
+    as_csv = await async_client.get(URL, params=params(), headers=headers)
+    for body in (as_json.text, as_csv.text):
+        assert "Forecaster Name" not in body and "Other" not in body
+        assert "@" not in body
+    fields = as_json.json()[0]["fields"]
+    assert fields["forecaster"] == "" and fields["remarks"] == "ask  now"
+    assert fields["nested"][0]["forecaster"] == ""
+    assert fields["wind"] == "=1+1"
+
+
+async def test_a_spreadsheet_formula_in_a_cell_is_neutralised(
+    async_client, db_async, batch_sessions
+):
+    await _seed(batch_sessions, count=1)
+    async with batch_sessions() as session:
+        await session.execute(
+            text(
+                "UPDATE authored_product_revisions SET actor_name = '=HYPERLINK(1)'"
+                " WHERE action = 'publish'"
+            )
+        )
+        await session.commit()
+    headers = await _headers(db_async, "wxproducts.products.export")
+    response = await async_client.get(URL, params=params(), headers=headers)
+    cells = list(csv.reader(io.StringIO(response.text)))[1]
+    assert "'=HYPERLINK(1)" in cells
+    assert "=HYPERLINK(1)" not in cells
+
+
+async def test_too_many_rows_is_413_and_audits_nothing(
+    async_client, db_async, batch_sessions, monkeypatch
+):
+    await _seed(batch_sessions)
+    monkeypatch.setattr(export_stream, "MAX_ROWS", 2)
+    headers = await _headers(db_async, "wxproducts.products.export")
+    starts = len(await _audit(db_async, "export"))
+    response = await async_client.get(URL, params=params(), headers=headers)
+    assert response.status_code == 413
+    assert len(await _audit(db_async, "export")) == starts
+
+
+async def test_the_cap_holds_inside_the_stream(batch_sessions):
+    kinds = ["marine-forecast"]
+    await _seed(batch_sessions, count=3)
+    done: list[int] = []
+
+    async def finished(rows: int) -> None:
+        done.append(rows)
+
+    body = export_stream.encode(
+        export._batches(START, END, kinds),
+        columns=export.COLUMNS,
+        export_format=export_stream.ExportFormat.CSV,
+        on_complete=finished,
+        max_rows=2,
+    )
+    with pytest.raises(export_stream.ExportTooLargeError):
+        _ = [chunk async for chunk in body]
+    assert done == []
+
+
+async def test_a_failed_batch_never_reports_completion(batch_sessions, monkeypatch):
+    await _seed(batch_sessions)
+    done: list[int] = []
+
+    async def finished(rows: int) -> None:
+        done.append(rows)
+
+    @asynccontextmanager
+    async def broken():
+        raise RuntimeError("database gone")
+        yield
+
+    monkeypatch.setattr(export, "batch_session", broken)
+    with pytest.raises(RuntimeError):
+        _ = [
+            chunk
+            async for chunk in export.stream(
+                START,
+                END,
+                ["marine-forecast"],
+                export_stream.ExportFormat.JSON,
+                on_complete=finished,
+            )
+        ]
+    assert done == []
 
 
 def test_gms_lead_holds_the_export_keys():
     from src.auth.permissions import LATE_BUNDLE_KEYS
 
-    assert ("gms-lead", "wxproducts.export") in LATE_BUNDLE_KEYS
+    assert ("gms-lead", "wxproducts.products.export") in LATE_BUNDLE_KEYS

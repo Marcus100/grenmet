@@ -1,13 +1,14 @@
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated, Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from src.audit import service as audit
+from src.audit import exports as audit_exports
 from src.auth.browser import BrowserUser
 from src.auth.models import User
 from src.auth.policy import has_permission, require_permission
@@ -16,7 +17,7 @@ from src.eregister.registry import StationNotFoundError
 from src.exceptions import AppException
 from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import AUTHENTICATED, RateLimitedBody, ResponseMap
-from src.rate_limit import limiter
+from src.rate_limit import account_address, limiter
 from src.streaming import release_before_streaming
 from src.utils import export_stream
 from src.utils.query_types import SqlDatetime, SqlText
@@ -1008,22 +1009,32 @@ async def list_awc_crosscheck(
     )
 
 
+async def _export_finished(export_id: UUID, user_id: UUID, rows: int) -> None:
+    await audit_exports.record_done(
+        scope="eregister", export_id=export_id, actor_id=user_id, rows=rows
+    )
+
+
 @router.get(
     "/export",
     response_model=None,
     summary="Export register observations",
     description=(
-        "Streams every register observation observed in `start` (inclusive) to "
+        "Streams every QC-accepted register observation observed in `start` (inclusive) to "
         "`end` (exclusive), at most 366 days, optionally for one station, as CSV or "
         "JSON with the same columns: id, station, name, kind, observation time, "
-        "state, review time and the coded fields. Observer initials and user ids "
-        "are left out. Read-only; needs `eregister.export`. Each export writes one "
-        "audit entry."
+        "state, review time and the coded fields. Observer initials, user ids and free-text entries "
+        "are left out. Read-only; needs `eregister.observations.export`. Each export writes an audit entry when it starts and an "
+        "`export_done` entry when it finishes; a file with no finish entry was cut short."
     ),
     responses={
         **AUTHENTICATED,
-        403: {"model": ApiError, "description": "Missing `eregister.export`"},
+        403: {
+            "model": ApiError,
+            "description": "Missing `eregister.observations.export`",
+        },
         413: {"model": ApiError, "description": "Too many rows for one export"},
+        429: {"model": RateLimitedBody, "description": "Too many exports"},
         422: {"model": ApiError, "description": "Invalid range"},
         200: {
             "description": "The observations",
@@ -1034,7 +1045,9 @@ async def list_awc_crosscheck(
         },
     },
 )
+@limiter.limit("5/minute", key_func=account_address)
 async def export_register_observations(
+    request: Request,
     *,
     user: BrowserUser,
     session: RegisterSession,
@@ -1046,31 +1059,38 @@ async def export_register_observations(
         export_stream.ExportFormat, Query(alias="format")
     ] = export_stream.ExportFormat.CSV,
 ) -> StreamingResponse:
-    require_permission(current_user=user, permission_key="eregister.export")
+    _ = request
+    require_permission(
+        current_user=user, permission_key="eregister.observations.export"
+    )
     export_stream.check_range(start, end)
     rows = await export.count(session, start, end, station_id)
     if rows > export_stream.MAX_ROWS:
         raise AppException("Too many rows for one export; choose a shorter range", 413)
-    audit.set_actor(app_session, user.id)
-    await audit.record_change(
+    export_id = uuid4()
+    await audit_exports.record_start(
         app_session,
-        entity_type="gms_export",
-        entity_id="eregister",
-        record_type="export",
-        record_id="eregister",
-        action="export",
-        changes={
-            "format": (None, export_format.value),
-            "start": (None, start.isoformat()),
-            "end": (None, end.isoformat()),
-            "station_id": (None, station_id),
-            "rows": (None, rows),
+        scope="eregister",
+        export_id=export_id,
+        actor_id=user.id,
+        values={
+            "format": export_format.value,
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "station_id": station_id,
+            "rows": rows,
         },
     )
     await app_session.commit()
     await release_before_streaming(app_session, session)
     return StreamingResponse(
-        export.stream(start, end, station_id, export_format),
+        export.stream(
+            start,
+            end,
+            station_id,
+            export_format,
+            on_complete=partial(_export_finished, export_id, user.id),
+        ),
         media_type=export_stream.MEDIA_TYPES[export_format],
         headers={
             "Cache-Control": "private, no-store",

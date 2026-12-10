@@ -11,7 +11,7 @@ import type {
 } from "../models/WxproductsExportProducts.js";
 
 /**
- * @description Streams every published product revision whose publication time is in `start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON with the same columns: product, kind, issue time, revision, action, publication time, forecaster name and fields. Read-only; needs `wxproducts.export`. Each export writes one audit entry.
+ * @description Streams every published product revision whose publication time is in `start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON with the same columns: product, kind, issue time, revision, action, publication time, forecaster name and fields. Read-only; needs `wxproducts.products.export`. Each export writes an audit entry when it starts.
  * @summary Export published weather products
  * {@link /api/v1/wxproducts/export}
  */

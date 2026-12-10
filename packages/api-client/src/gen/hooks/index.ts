@@ -3594,6 +3594,11 @@ export {
   useJanitorialRevokeGrant,
 } from "./useJanitorialRevokeGrant.js";
 export {
+  janitorialSetContractorOrganisationMutationKey,
+  janitorialSetContractorOrganisationMutationOptions,
+  useJanitorialSetContractorOrganisation,
+} from "./useJanitorialSetContractorOrganisation.js";
+export {
   janitorialSpecQueryKey,
   janitorialSpecQueryOptions,
   useJanitorialSpec,

@@ -1,13 +1,15 @@
 """GMS products export (#2906): published revisions in a date range, as CSV or JSON.
 
-Needs ``wxproducts.export``. Each row is one published revision: product, kind, issue
+Needs ``wxproducts.products.export`` and access to the product kind (the desk's
+per-kind access, ``product_access``): a kind the person may not author is left out. Each row is one published revision: product, kind, issue
 time, revision, action, when it was published, the forecaster's name and the product
-fields. The forecaster id is never exported, and a name that is an email address (the
-fallback when a user has no name) is left blank. Batches are read by keyset on the
+fields. The forecaster id is never exported; a name that is an email address (the
+fallback when a user has no name) is left blank, and so is a ``forecaster`` entry or
+anything email-shaped inside the fields. Batches are read by keyset on the
 revision id, each on a session of its own, so a long download holds no connection.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime
 from typing import Any
@@ -15,7 +17,12 @@ from typing import Any
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.utils.export_stream import BATCH_SIZE, ExportFormat, encode
+from src.utils.export_stream import (
+    BATCH_SIZE,
+    ExportFormat,
+    encode,
+    scrub_personal,
+)
 
 from . import database
 from .exceptions import WeatherUnavailable
@@ -34,17 +41,25 @@ COLUMNS = (
 PUBLISHED = "publish"
 
 
-def _in_range(start: datetime, end: datetime) -> tuple[ColumnElement[bool], ...]:
+def _in_range(
+    start: datetime, end: datetime, kinds: Sequence[str]
+) -> tuple[ColumnElement[bool], ...]:
     return (
+        AuthoredProduct.kind.in_(kinds),
         ProductRevision.action == PUBLISHED,
         ProductRevision.created_at >= start,
         ProductRevision.created_at < end,
     )
 
 
-async def count(session: AsyncSession, start: datetime, end: datetime) -> int:
+async def count(
+    session: AsyncSession, start: datetime, end: datetime, kinds: Sequence[str]
+) -> int:
     statement = (
-        select(func.count()).select_from(ProductRevision).where(*_in_range(start, end))
+        select(func.count())
+        .select_from(ProductRevision)
+        .join(AuthoredProduct, ProductRevision.product_id == AuthoredProduct.id)
+        .where(*_in_range(start, end, kinds))
     )
     return int(await session.scalar(statement) or 0)
 
@@ -64,12 +79,13 @@ def batch_session() -> AbstractAsyncContextManager[AsyncSession]:
 
 
 def _row(revision: ProductRevision, kind: str) -> dict[str, Any]:
-    fields = revision.content.get("values", {})
+    raw = revision.content.get("values", {})
+    fields = scrub_personal(raw)
     name = revision.actor_name
     return {
         "product_id": str(revision.product_id),
         "kind": kind,
-        "issued_at": fields.get("issuedAt") if isinstance(fields, dict) else None,
+        "issued_at": raw.get("issuedAt") if isinstance(raw, dict) else None,
         "revision": revision.revision,
         "action": revision.action,
         "published_at": revision.created_at,
@@ -79,7 +95,7 @@ def _row(revision: ProductRevision, kind: str) -> dict[str, Any]:
 
 
 async def _batches(
-    start: datetime, end: datetime
+    start: datetime, end: datetime, kinds: Sequence[str]
 ) -> AsyncIterator[list[dict[str, Any]]]:
     after = 0
     while True:
@@ -91,7 +107,7 @@ async def _batches(
                         AuthoredProduct,
                         ProductRevision.product_id == AuthoredProduct.id,
                     )
-                    .where(*_in_range(start, end), ProductRevision.id > after)
+                    .where(*_in_range(start, end, kinds), ProductRevision.id > after)
                     .order_by(ProductRevision.id)
                     .limit(BATCH_SIZE)
                 )
@@ -103,6 +119,15 @@ async def _batches(
 
 
 def stream(
-    start: datetime, end: datetime, export_format: ExportFormat
+    start: datetime,
+    end: datetime,
+    kinds: Sequence[str],
+    export_format: ExportFormat,
+    on_complete: Callable[[int], Awaitable[None]] | None = None,
 ) -> AsyncIterator[bytes]:
-    return encode(_batches(start, end), columns=COLUMNS, export_format=export_format)
+    return encode(
+        _batches(start, end, kinds),
+        columns=COLUMNS,
+        export_format=export_format,
+        on_complete=on_complete,
+    )

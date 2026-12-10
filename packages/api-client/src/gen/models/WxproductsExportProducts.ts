@@ -3,7 +3,9 @@
  * Do not edit manually.
  */
 
+import type { ApiError } from "./ApiError.js";
 import type { AuthoringError } from "./AuthoringError.js";
+import type { ErrorMessage } from "./ErrorMessage.js";
 import type { ExportFormat } from "./ExportFormat.js";
 
 export type WxproductsExportProductsQuery = {
@@ -44,6 +46,8 @@ export type WxproductsExportProductsStatus413 = AuthoringError;
 
 export type WxproductsExportProductsStatus422 = AuthoringError;
 
+export type WxproductsExportProductsStatus429 = ApiError | ErrorMessage;
+
 export type WxproductsExportProductsStatus503 = AuthoringError;
 
 export type WxproductsExportProductsOptions = {
@@ -67,6 +71,7 @@ export type WxproductsExportProductsResponses = {
   "403": WxproductsExportProductsStatus403;
   "413": WxproductsExportProductsStatus413;
   "422": WxproductsExportProductsStatus422;
+  "429": WxproductsExportProductsStatus429;
   "503": WxproductsExportProductsStatus503;
 };
 

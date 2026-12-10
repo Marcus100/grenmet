@@ -26,7 +26,7 @@ DOMAIN = Domain(
             "Rename, link NHC identifiers, merge, close or reopen a tracked tropical system (outlook access alone does not allow it)",
         ),
         PermissionDef(
-            "wxproducts.export",
+            "wxproducts.products.export",
             "Download published weather products as CSV or JSON for a date range (names the forecasters)",
         ),
     ),

@@ -59044,7 +59044,7 @@
           "wxproducts"
         ],
         "summary": "Export published weather products",
-        "description": "Streams every published product revision whose publication time is in `start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON with the same columns: product, kind, issue time, revision, action, publication time, forecaster name and fields. Read-only; needs `wxproducts.export`. Each export writes one audit entry.",
+        "description": "Streams every published product revision whose publication time is in `start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON with the same columns: product, kind, issue time, revision, action, publication time, forecaster name and fields. Read-only; needs `wxproducts.products.export`. Each export writes an audit entry when it starts.",
         "operationId": "wxproductsExportProducts",
         "security": [
           {
@@ -59142,6 +59142,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many exports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Wxproductsexportproducts"
                 }
               }
             }
@@ -61317,7 +61335,7 @@
           "eregister"
         ],
         "summary": "Export register observations",
-        "description": "Streams every register observation observed in `start` (inclusive) to `end` (exclusive), at most 366 days, optionally for one station, as CSV or JSON with the same columns: id, station, name, kind, observation time, state, review time and the coded fields. Observer initials and user ids are left out. Read-only; needs `eregister.export`. Each export writes one audit entry.",
+        "description": "Streams every QC-accepted register observation observed in `start` (inclusive) to `end` (exclusive), at most 366 days, optionally for one station, as CSV or JSON with the same columns: id, station, name, kind, observation time, state, review time and the coded fields. Observer initials, user ids and free-text entries are left out. Read-only; needs `eregister.observations.export`. Each export writes an audit entry when it starts and an `export_done` entry when it finishes; a file with no finish entry was cut short.",
         "operationId": "eregisterExportRegisterObservations",
         "security": [
           {
@@ -61417,7 +61435,7 @@
             }
           },
           "403": {
-            "description": "Missing `eregister.export`",
+            "description": "Missing `eregister.observations.export`",
             "content": {
               "application/json": {
                 "schema": {
@@ -61432,6 +61450,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many exports",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Eregisterexportregisterobservations"
                 }
               }
             }
@@ -64323,7 +64359,7 @@
           "janitorial"
         ],
         "summary": "Add a cleaning contractor",
-        "description": "Registers the company that supplies cleaning staff.",
+        "description": "Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409).",
         "operationId": "janitorialCreateContractor",
         "requestBody": {
           "content": {
@@ -64452,6 +64488,119 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ContractorUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JanitorialContractor"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid janitorial data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permission or building out of scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or duplicate record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Janitorial database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/janitorial/contractors/{contractor_id}/organisation": {
+      "put": {
+        "tags": [
+          "janitorial",
+          "janitorial"
+        ],
+        "summary": "Link a cleaning contractor to its organisation",
+        "description": "Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).",
+        "operationId": "janitorialSetContractorOrganisation",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "contractor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contractor Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractorOrganisationSet"
               }
             }
           }
@@ -118957,6 +119106,19 @@
             "maxLength": 200,
             "minLength": 1,
             "title": "Name"
+          },
+          "organisationSlug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisationslug"
           }
         },
         "type": "object",
@@ -118964,6 +119126,28 @@
           "name"
         ],
         "title": "ContractorCreate"
+      },
+      "ContractorOrganisationSet": {
+        "properties": {
+          "organisationSlug": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Organisationslug"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Expectedrevision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisationSlug",
+          "expectedRevision"
+        ],
+        "title": "ContractorOrganisationSet"
       },
       "ContractorUpdate": {
         "properties": {
@@ -128864,6 +129048,32 @@
           "revision": {
             "type": "integer",
             "title": "Revision"
+          },
+          "organisationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisationid"
+          },
+          "organisationSlug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisationslug"
+          },
+          "organisationLocked": {
+            "type": "boolean",
+            "title": "Organisationlocked"
           }
         },
         "type": "object",
@@ -128871,7 +129081,10 @@
           "id",
           "name",
           "active",
-          "revision"
+          "revision",
+          "organisationId",
+          "organisationSlug",
+          "organisationLocked"
         ],
         "title": "JanitorialContractor"
       },

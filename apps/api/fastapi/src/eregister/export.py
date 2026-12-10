@@ -1,12 +1,14 @@
 """Register export (#2906): observations in a date range, as CSV or JSON.
 
-Needs ``eregister.export``. Each row is one register observation: station, kind,
+Needs ``eregister.observations.export``. Only QC-accepted observations leave: not drafts,
+awaiting ones, rejected, superseded or imported archive rows. Each row is one register observation: station, kind,
 observation time, state, review time and the coded body. The recording user's id is
-never exported, and the body's ``observer_initials`` entry is removed. Batches are
+never exported; the body's ``observer_initials`` and the free-text entries (notes,
+remarks, special phenomena, national text, METAR text) are removed, and so is anything email-shaped. Batches are
 read by keyset on ``(observed_at, id)``, each on a session of its own.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import datetime
 from typing import Any
@@ -15,7 +17,12 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.utils.export_stream import BATCH_SIZE, ExportFormat, encode
+from src.utils.export_stream import (
+    BATCH_SIZE,
+    ExportFormat,
+    encode,
+    scrub_personal,
+)
 
 from . import database
 from .exceptions import RegisterDatabaseUnavailableError
@@ -30,12 +37,20 @@ COLUMNS = (
     "reviewed_at",
     "fields",
 )
-#: Personal entries of the coded body.
-PERSONAL_ENTRIES = ("observer_initials",)
+#: Personal and free-text entries of the coded body, never exported.
+PERSONAL_ENTRIES = (
+    "observer_initials",
+    "notes",
+    "s3_remarks",
+    "s3_special_phenomena",
+    "s5_national",
+    "metar_text",
+)
 
 _RANGE = """
     FROM register_observations
-    WHERE observed_at >= :start AND observed_at < :end
+    WHERE state = 'accepted'
+      AND observed_at >= :start AND observed_at < :end
       AND (CAST(:station AS text) IS NULL OR station_id = :station)
 """
 
@@ -74,7 +89,9 @@ def _row(record: dict[str, Any]) -> dict[str, Any]:
         "observed_at": record["observed_at"],
         "state": record["state"],
         "reviewed_at": record["reviewed_at"],
-        "fields": {k: v for k, v in body.items() if k not in PERSONAL_ENTRIES},
+        "fields": scrub_personal(
+            {k: v for k, v in body.items() if k not in PERSONAL_ENTRIES}
+        ),
     }
 
 
@@ -111,8 +128,15 @@ async def _batches(
 
 
 def stream(
-    start: datetime, end: datetime, station: str | None, export_format: ExportFormat
+    start: datetime,
+    end: datetime,
+    station: str | None,
+    export_format: ExportFormat,
+    on_complete: Callable[[int], Awaitable[None]] | None = None,
 ) -> AsyncIterator[bytes]:
     return encode(
-        _batches(start, end, station), columns=COLUMNS, export_format=export_format
+        _batches(start, end, station),
+        columns=COLUMNS,
+        export_format=export_format,
+        on_complete=on_complete,
     )

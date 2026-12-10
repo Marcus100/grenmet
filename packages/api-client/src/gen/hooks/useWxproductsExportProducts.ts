@@ -19,6 +19,7 @@ import type {
   WxproductsExportProductsStatus403,
   WxproductsExportProductsStatus413,
   WxproductsExportProductsStatus422,
+  WxproductsExportProductsStatus429,
   WxproductsExportProductsStatus503,
 } from "../models/WxproductsExportProducts.js";
 
@@ -45,6 +46,7 @@ export function wxproductsExportProductsQueryOptions(
       | WxproductsExportProductsStatus403
       | WxproductsExportProductsStatus413
       | WxproductsExportProductsStatus422
+      | WxproductsExportProductsStatus429
       | WxproductsExportProductsStatus503
     >,
     WxproductsExportProductsStatus200,
@@ -63,7 +65,7 @@ export function wxproductsExportProductsQueryOptions(
 }
 
 /**
- * @description Streams every published product revision whose publication time is in `start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON with the same columns: product, kind, issue time, revision, action, publication time, forecaster name and fields. Read-only; needs `wxproducts.export`. Each export writes one audit entry.
+ * @description Streams every published product revision whose publication time is in `start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON with the same columns: product, kind, issue time, revision, action, publication time, forecaster name and fields. Read-only; needs `wxproducts.products.export`. Each export writes an audit entry when it starts.
  * @summary Export published weather products
  * {@link /api/v1/wxproducts/export}
  */
@@ -88,6 +90,7 @@ export function useWxproductsExportProducts<
           | WxproductsExportProductsStatus403
           | WxproductsExportProductsStatus413
           | WxproductsExportProductsStatus422
+          | WxproductsExportProductsStatus429
           | WxproductsExportProductsStatus503
         >,
         TData,
@@ -123,6 +126,7 @@ export function useWxproductsExportProducts<
       | WxproductsExportProductsStatus403
       | WxproductsExportProductsStatus413
       | WxproductsExportProductsStatus422
+      | WxproductsExportProductsStatus429
       | WxproductsExportProductsStatus503
     >
   > & { queryKey: TQueryKey };
