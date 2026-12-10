@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from alembic import command
+from src.auth.config import auth_settings
 from src.auth.models import User
 from src.database import async_session_factory
 from src.janitorial.exceptions import JanitorialConflict
@@ -27,6 +28,7 @@ from src.storage import service as storage
 from src.storage import uploads
 from src.storage.models import OrgUpload, UploadStatus
 from src.utils.datetime import utc_now
+from tests.events.roles import user_with_role
 from tests.factories import make_user
 from tests.organisations.support import headers_for
 from tests.storage.test_uploads import FakeStore
@@ -596,3 +598,29 @@ def test_the_migration_downgrades_by_dropping_only_the_index(
         assert connection.scalar(probe) == 0
         command.upgrade(config, "head")
         assert connection.scalar(probe) == 1
+
+
+async def test_the_scope_key_needs_two_step_sign_in_before_it_can_link(
+    orgs: dict[str, str],
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``janitorial.scope.manage`` is elevated (ADR-0080): a holder who has not set up
+    two-step verification is stopped at sign-in, before the route runs. Real tokens
+    and roles; nothing about the user is overridden. A holder of a standard key gets
+    past that check and is refused by the route's own rule instead."""
+    monkeypatch.setattr(auth_settings, "AUTH_PRIVILEGED_MFA_MODE", "enforce")
+    del orgs  # only its migrated databases are needed
+    scope = await user_with_role(db_async, "janitorial-manager")
+    staff = await user_with_role(db_async, "janitorial-viewer")
+    url = f"{BASE}/contractors/{uuid4()}/organisation"
+    body = {"organisationSlug": "cleanco", "expectedRevision": 1}
+
+    elevated = await async_client.put(url, json=body, headers=headers_for(scope))
+    standard = await async_client.put(url, json=body, headers=headers_for(staff))
+
+    assert elevated.status_code == 403
+    assert "mfa_enrolment_required" in elevated.json()["detail"]
+    assert standard.status_code == 403
+    assert "mfa_enrolment_required" not in standard.json()["detail"]

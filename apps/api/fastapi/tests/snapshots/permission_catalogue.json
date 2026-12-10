@@ -955,7 +955,7 @@
     "janitorial.scope.manage": {
       "binding": "global",
       "entitlement": "janitorial",
-      "risk": "standard",
+      "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
       "description": "Grant buildings to supervisors; act on every building"
