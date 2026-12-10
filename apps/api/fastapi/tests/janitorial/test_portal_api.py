@@ -17,6 +17,7 @@ from alembic import command
 from src.auth.browser import get_browser_or_token_user
 from src.auth.models import Permission, Role, User
 from src.dependencies import get_db
+from src.janitorial.dependencies import get_cleaner_user
 from src.janitorial.people import service as people_service
 from src.janitorial.router import get_session
 from src.main import app
@@ -122,6 +123,7 @@ async def api(
     def client(*keys: str, user_id: UUID | None = None) -> httpx.AsyncClient:
         user = _user(*keys, user_id=user_id)
         app.dependency_overrides[get_browser_or_token_user] = lambda: user
+        app.dependency_overrides[get_cleaner_user] = lambda: user
         return httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         )
@@ -129,7 +131,12 @@ async def api(
     try:
         yield client
     finally:
-        for dependency in (get_session, get_db, get_browser_or_token_user):
+        for dependency in (
+            get_session,
+            get_db,
+            get_browser_or_token_user,
+            get_cleaner_user,
+        ):
             app.dependency_overrides.pop(dependency, None)
         await engine.dispose()
 
@@ -437,6 +444,20 @@ async def test_shift_board_patterns_zones_and_assignments(
         "scheduled",
     ]
     assert too_long.status_code == 422
+
+
+async def test_oversized_zone_area_ids_are_a_validation_error(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    async with api(*MANAGER) as client:
+        created = await client.post(
+            f"{BASE}/zones", json={"siteId": 1, "name": "Big", "areaIds": [2**31]}
+        )
+        oversized_site = await client.post(
+            f"{BASE}/zones", json={"siteId": 2**31, "name": "Big", "areaIds": []}
+        )
+    assert created.status_code == 422
+    assert oversized_site.status_code == 422
 
 
 async def test_supervisors_only_see_and_manage_zones_in_their_buildings(

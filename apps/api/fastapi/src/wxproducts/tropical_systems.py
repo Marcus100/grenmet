@@ -23,8 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.exceptions import NotFoundError
+from src.nhc.schemas import GuidanceFact, GuidanceSystem, ProductGuidance
 from src.utils.timezones import GRENADA
-from src.wxwatch.nhc_schemas import GuidanceFact, GuidanceSystem, ProductGuidance
 
 from . import transitions
 from .exceptions import ProductValidationError, TropicalSystemConflict

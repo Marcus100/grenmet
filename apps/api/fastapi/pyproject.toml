@@ -189,7 +189,7 @@ ignore = [
 "src/transport/timetable/schemas.py" = ["RUF012"]
 # ARQ WorkerSettings read `functions` and `cron_jobs` as plain class attributes.
 "src/worker/main.py" = ["RUF012"]
-"src/wxwatch/nhc_worker.py" = ["RUF012"]
+"src/nhc/worker.py" = ["RUF012"]
 # The spooled file is returned open to the caller, so it cannot use `with`.
 "src/wxwatch/assets.py" = ["SIM115"]
 # The payment rail methods keep the keyword-only parameters of the shared provider

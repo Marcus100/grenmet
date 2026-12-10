@@ -25,7 +25,7 @@ import logging
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,6 +37,7 @@ from src.auth.models import (
     User,
 )
 from src.auth.modern_models import AuthChallenge
+from src.auth.second_factor import METHOD_TOTP, passkey_counts
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -100,6 +101,7 @@ async def begin_totp_setup(
     await _lock_account_for_setup(session, user)
     if user.totp_enabled:
         raise AppException("Two-factor authentication is already enabled", 409)
+    await _require_two_step_session_for_existing_factor(session, user, keep_session_id)
     code_needed = await _email_code_needed(session, user, keep_session_id)
     if code_needed:
         await _ensure_may_send_code(session, user)
@@ -190,6 +192,34 @@ async def enrolment_needs_email_code(
     proves the mailbox instead (ADR-0059 rule 2). Without it the code is always needed,
     which is what the email-change guard relies on."""
     return await _email_code_needed(session, user, keep_session_id)
+
+
+async def _require_two_step_session_for_existing_factor(
+    session: AsyncSession, user: User, keep_session_id: uuid.UUID | None
+) -> None:
+    """A privileged account that already has a passkey second factor must enrol an
+    authenticator app from a session that passed two-step (ADR-0082 decision 7): the
+    mailbox alone, or a Google or password sign-in, never adds a factor."""
+    from src.auth.second_factor import passkey_counts
+    from src.exceptions import AppException
+
+    if not await passkey_counts(session, user):
+        return
+    login_session = (
+        await session.get(AuthSession, keep_session_id) if keep_session_id else None
+    )
+    if (
+        login_session is None
+        or login_session.user_id != user.id
+        or login_session.revoked_at is not None
+        or login_session.mfa_verified_at is None
+    ):
+        error = AppException(
+            "Sign in with your second step before changing your two-step verification.",
+            403,
+        )
+        error.extra = {"code": "two_step_session_required"}
+        raise error
 
 
 async def _email_code_needed(
@@ -319,6 +349,7 @@ async def activate_totp_with_codes(
         # Activation also mints recovery codes, so it must not run on an account whose
         # two-step is on: replacing them needs the password (ADR-0059 rule 3).
         raise AppException("Two-factor authentication is already enabled", 409)
+    await _require_two_step_session_for_existing_factor(session, user, keep_session_id)
     # A privileged first authenticator needs the mailbox proven in this visit: either the
     # request's session was opened by an emailed code less than 10 minutes ago (rule 2),
     # or the emailed code is checked here (issue #625).
@@ -366,6 +397,8 @@ async def activate_totp_with_codes(
             # ADR-0059 rule 4: the mailbox was proven in this visit and the authenticator
             # code was just verified, so the request's session completes two-step sign-in.
             proving.mfa_verified_at = utc_now()
+            proving.mfa_method = METHOD_TOTP
+            proving.mfa_credential_id = None
             session.add(proving)
         privileged = True
     else:
@@ -373,6 +406,8 @@ async def activate_totp_with_codes(
         fresh = await _fresh_session(session, user, keep_session_id)
         if fresh is not None:
             fresh.mfa_verified_at = utc_now()
+            fresh.mfa_method = METHOD_TOTP
+            fresh.mfa_credential_id = None
             session.add(fresh)
         # A privileged account gets the authenticator-added alert below instead.
         account_notices.notify(
@@ -543,13 +578,18 @@ async def disable_totp(*, session: AsyncSession, user: User) -> None:
     await record_security(session, user, "totp_disabled")
     user.totp_secret = None
     user.totp_enabled = False
-    user.mfa_recovery_hashes = []
-    from sqlalchemy import update
-
+    # Staff whose passkey is now their second step keep their recovery codes, so a
+    # passkey-only privileged account is never left without them (ADR-0082 decision 7).
+    if not await passkey_counts(session, user):
+        user.mfa_recovery_hashes = []
     await session.execute(
         update(AuthSession)
         .where(AuthSession.user_id == user.id)
-        .values(mfa_verified_at=None)
+        # A passkey stamp stands on the passkey, not on the authenticator app: it stays.
+        .where(
+            or_(AuthSession.mfa_method.is_(None), AuthSession.mfa_method != "passkey")
+        )
+        .values(mfa_verified_at=None, mfa_method=None)
     )
     session.add(user)
     account_notices.notify(
