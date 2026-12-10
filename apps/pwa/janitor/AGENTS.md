@@ -36,7 +36,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   with the phone's own camera (the `/a/<code>` link still lands on `/`).
 - **Me** (`me-tab.tsx`, `src/lib/me-source.ts`): name, email, Sign out, and the shared Me tab
   from `packages/pwa-kit` (#2890). Clock-in is hidden (`clock={false}`) until cleaners have
-  their own (#2892); `sendPunch` and the outbox (`use-punch-outbox.ts`, above the tabs, in
+  their own (#2892); `punchSender` and the outbox (`use-punch-outbox.ts`, above the tabs, in
   `sessionStorage`, wiped on sign-out, session end and a different person) are ready, my shifts (`/janitorial/me/shift-assignments`),
   notices (`GET /notifications`) and active warnings (`/api/cap/warnings`). Janitor is a
   contractor worker kind: no payslips or leave. Telling employees apart needs
