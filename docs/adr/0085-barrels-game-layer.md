@@ -9,8 +9,10 @@ derived level of 5 Dec 2026 and its open expiry question) and
 of points, and decision 5, gamification). Everything in those two records that
 is not named here still holds. Uses
 [ADR-0075](0075-analytics-event-vocabulary-and-daily-counts.md) and
-[ADR-0077](0077-module-boundaries.md) and changes neither. The open points at
-the end need the owner's answer before the slice that names them.
+[ADR-0077](0077-module-boundaries.md) and changes neither. The owner answered
+five follow-up questions the same day; the answers are written into the
+decision below and listed under "Owner answers". One point stays open: the
+price of a streak freeze, which is set in slice 8.
 
 ## Context
 
@@ -84,14 +86,14 @@ not do.
 
 | # | Topic | Decision |
 | --- | --- | --- |
-| 1 | Currencies | Two. **XP** is for status: levels, streaks and badges. It is never spent and never goes down. **Points** are a balance a person can spend |
+| 1 | Currencies | Two. **XP** is for status: levels, streaks and badges. XP never decays and is never spent; it drops only when the action that earned it is refunded or cancelled. **Points** are a balance a person can spend |
 | 2 | What Points buy | Staged. A business's points are spent at that business. Barrels Points are spent only on perks Barrels funds: subscription discounts, fee waivers, merchandise and event perks. Spending at any business waits for written legal advice. Never cash |
 | 3 | Funding | Each funds its own. There is no shared pool and no settlement between businesses |
-| 4 | Streak | The headline streak is weekly: at least one real action in a Grenada week. Daily streaks run only during festivals and trails |
-| 5 | Streak protection | A freeze is earned: one for every 4 active weeks, with at most 2 held. A freeze can also be bought with Points, never with money. A lapse never removes anything already earned |
+| 4 | Streak | The headline streak is weekly: at least one real action in a Grenada week, Monday to Sunday in Grenada time. Daily streaks run only during festivals and trails |
+| 5 | Streak protection | A freeze is earned: one for every 4 active weeks. A freeze can also be bought with Barrels Points, never with money; buying switches on when Barrels Points launch. At most 2 freezes are held, earned and bought together. A lapse never removes anything already earned |
 | 6 | Referrals | Rewarded when the friend takes a first real action, not when the friend signs up. Both people get XP and an achievement, and Points once Barrels Points exist. Phone-verified, at most 10 rewarded invites a month, and an existing account does not count |
 | 7 | Expiry | XP never expires. Points expire after 12 months with no activity, with a reminder 30 days before |
-| 8 | Age | 13 and over for Points, referral rewards and leaderboards. XP, the passport and badges are for everyone. This needs an age check at sign-up |
+| 8 | Age | 13 and over for spendable Points, referral rewards and leaderboards. XP, the passport, badges and stamp cards are for everyone. This needs an age check at sign-up |
 
 ### 2. XP and Points
 
@@ -100,7 +102,7 @@ not do.
 | Purpose | Status: level, streak, badges, achievements | A balance to spend on rewards |
 | Where it lives | Nowhere. It is worked out on every read from real, non-reversed actions, as `rewards/summary.py` does today | Rows in `rewards.entry`, one programme per funder |
 | Spent | Never | Yes, within the stages in section 6 |
-| Goes down | Never by expiry, lapse or spending | By spending, expiry, forfeit, or reversal of the action that earned them |
+| Goes down | Never by decay, expiry, lapse or spending. Only when the action that earned it is refunded or cancelled | By spending, expiry, forfeit, or reversal of the action that earned them |
 | Expires | Never | After 12 months with no activity, reminder 30 days before |
 | Who owes it | Nobody; it has no value | The funder of the programme: the business, or Barrels |
 | Age | Everyone | 13 and over |
@@ -113,6 +115,10 @@ spent, transferred, bought or converted into Points, and Points never convert
 into XP. Payment size still never changes XP. No time window is applied, which
 answers the open expiry question in the ADR-0030 amendment: XP does not
 expire.
+
+XP counts only actions that still stand. A refund or a cancellation removes
+the XP that action earned, as the summary does today, so XP cannot be
+collected from purchases that are then refunded. Nothing else lowers it.
 
 **Points.** Points are ledger entries in `rewards.entry` and nowhere else.
 There is no second ledger and no stored balance. A points programme is the
@@ -131,7 +137,7 @@ freeze bought with Points is a `redeem` entry against a reward on the rewards
 list; it needs no new kind. The append-only trigger, the unique
 `transaction_ref`, idempotent earning and the audit record apply to every new
 kind as they do today. Stamp cards are unchanged: they stay a business's own
-programme with their own balance.
+programme with their own balance, and they are open to people of every age.
 
 **Barrels Points** are the points of one programme that Barrels itself funds.
 They are not a pool of the businesses' points and they are never exchanged for
@@ -172,8 +178,13 @@ gives up anything.
 ### 4. The streak freeze, and why buying one with Points keeps the ban
 
 A freeze keeps the weekly streak alive through one week with no real action.
-One is earned for every 4 active weeks, and at most 2 are held. A person can
-also buy one with Points. A freeze can never be bought with money.
+One is earned for every 4 active weeks. A person can also buy one with
+Barrels Points, because a freeze is a perk Barrels funds. At most 2 are held
+at any time, earned and bought together, so Points cannot stockpile
+protection. A freeze can never be bought with money.
+
+Buying is switched on when Barrels Points launch (slice 8). Slice 3 ships
+earned freezes only. The price is set in slice 8.
 
 This is the one place where something in the game is "bought", so the reason
 it is allowed is written down:
@@ -202,9 +213,14 @@ are.
 
 ### 5. The 13 and over rule
 
-- Points (earning, holding and spending), referral rewards and leaderboards
-  need a person who is 13 or over. XP, levels, the passport, badges,
-  achievements and streaks are for everyone.
+- Spendable Points (earning, holding and spending them, in a business's
+  points programme or in Barrels Points), referral rewards and leaderboards
+  need a person who is 13 or over.
+- Everything else is for everyone: XP, levels, the passport, badges,
+  achievements, streaks and earned freezes.
+- **Stamp cards are open to all ages.** A person under 13 can collect stamps
+  on a business's stamp card and redeem a full card. The rule covers only
+  spendable Points, referral rewards and leaderboards.
 - Sign-up asks for what is needed to decide this and no more
   ([ADR-0072](0072-barrels-id-and-app-store.md): a field is asked for when it
   is needed). The account keeps the answer to "13 or over" and when it was
@@ -244,8 +260,8 @@ Rules for every stage:
 
 ### 7. Streaks and referrals
 
-- **Weekly streak.** A week counts when the person has at least one real
-  action in it, in Grenada time. A real action is one from the earn-source
+- **Weekly streak.** A week runs Monday to Sunday in Grenada time, and counts
+  when the person has at least one real action in it. A real action is one from the earn-source
   catalogue (`sources.py`): an admission, a completed booking, a payment, a
   venue check-in and the sources added later. Opening the app, signing in and
   viewing a page never count. The streak is derived on every read, like XP.
@@ -279,12 +295,12 @@ change is additive.
 | --- | --- | --- |
 | 1 | This record | Done |
 | 2 | Rewards page (#2730) with the XP name; the summary's `points` become XP | A contract change: regenerate the OpenAPI file and the client |
-| 3 | Weekly streak, earned freezes, and the freeze bought with Points | The purchase part needs a Points programme to exist (open point 1) |
+| 3 | Weekly streak and earned freezes. The freeze bought with Points moves to slice 8 | None |
 | 4 | More earn sources: payments, invoices, a commerce sale | None |
 | 5 | Achievement rule types, tiers and personal quests | None |
 | 6 | Referrals | Phone verification (#2571) and the age check |
 | 7 | Per-business points: earning rules, rewards list, expiry job, liability report, and the organisation admin page (ADR-0058 slice 3) | The age check; an accountant |
-| 8 | Barrels Points: the platform programme and its catalogue | A lawyer and an accountant |
+| 8 | Barrels Points: the platform programme and its catalogue, including the streak freeze purchase and its price | A lawyer and an accountant; the age check |
 | 9 | Game notifications: bell and email, at most one nudge a week | None |
 | 10 | Partner-funded spending across businesses | Written legal advice (stage 3) |
 
@@ -298,9 +314,8 @@ or 7, whichever comes first.
   strategy text change their wording, and the API field rename in slice 2 is a
   breaking change to a generated contract with one known consumer.
 - A person's status is permanent. Refunds, expiry and lapses can lower a
-  Points balance and never a level, with one exception that is not a penalty:
-  an action that is reversed was never real, so it stops counting toward XP
-  (open point 2).
+  Points balance and never a level. The one thing that lowers XP is a refund
+  or cancellation of the action that earned it.
 - Barrels takes on something it owes: unspent Barrels Points. It needs the
   liability report, a budget for perks and an accountant's view before
   stage 2.
@@ -317,23 +332,18 @@ or 7, whichever comes first.
 - Harder: two currencies must be explained on one page without making either
   look like money.
 
-## Open points for the owner
+## Owner answers (10 December 2026)
 
-1. **Which Points buy a freeze, and when.** This record reads decision 5 as
-   Barrels Points, because a streak freeze is a perk Barrels funds and a
-   business's points are spent only at that business. Barrels Points arrive in
-   slice 8, after the streak in slice 3. So slice 3 ships earned freezes, and
-   the purchase stays switched off until slice 8, unless the owner chooses
-   otherwise.
-2. **"XP never goes down" and reversed actions.** XP is derived from
-   non-reversed actions, so a refunded order or a cancelled event lowers the
-   total today. This record keeps that: it protects against earning XP from
-   purchases that are then refunded. The alternative is to keep XP for
-   reversed actions.
-3. **The cap of 2 freezes.** Recommended: the cap covers earned and bought
-   freezes together, so Points cannot stockpile protection.
-4. **The price of a freeze,** and whether it is the same for everyone.
-5. **The week.** Recommended: Monday to Sunday in Grenada time.
-6. **Stamp cards and people under 13.** Decision 8 names Points. Whether a
-   business's stamp card, which can be redeemed, follows the same rule is not
-   decided. Recommended: the same rule.
+1. **XP and refunds.** A refund or cancellation removes the XP that action
+   earned. XP never decays and is never spent.
+2. **Freezes.** The cap of 2 covers earned and bought freezes together.
+   Buying with Points switches on when Barrels Points launch (slice 8);
+   slice 3 ships earned freezes only.
+3. **The week.** Monday to Sunday, Grenada time.
+4. **Stamp cards** are open to all ages. The 13-and-over rule covers only
+   spendable Points, referral rewards and leaderboards.
+
+## Open point
+
+- **The price of a streak freeze** in Barrels Points, and whether it is the
+  same for everyone. Decided in slice 8.
