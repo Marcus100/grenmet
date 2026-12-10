@@ -296,6 +296,14 @@
       "audit_reads": false,
       "description": "Approve CAP alerts"
     },
+    "cap.alert.cancel": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel a published CAP alert (withdraw a false or superseded warning)"
+    },
     "cap.alert.create": {
       "binding": "global",
       "entitlement": "cap",
@@ -311,6 +319,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Edit CAP alerts"
+    },
+    "cap.alert.expire": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Expire a published CAP alert by hand before its expiry time"
     },
     "cap.alert.publish": {
       "binding": "global",
@@ -1666,8 +1682,10 @@
       "description": "CAP administrator: full alert lifecycle + settings",
       "keys": [
         "cap.alert.approve",
+        "cap.alert.cancel",
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.expire",
         "cap.alert.publish",
         "cap.alert.read",
         "cap.alert.submit",
@@ -1696,8 +1714,10 @@
     "cap-duty-supervisor": {
       "description": "CAP duty supervisor: may emergency-publish without approval (reason required, always audited)",
       "keys": [
+        "cap.alert.cancel",
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.expire",
         "cap.alert.publish",
         "cap.alert.publish_emergency",
         "cap.alert.read",
@@ -1707,6 +1727,8 @@
     "cap-publisher": {
       "description": "CAP publisher: publish approved alerts",
       "keys": [
+        "cap.alert.cancel",
+        "cap.alert.expire",
         "cap.alert.publish",
         "cap.alert.read"
       ]

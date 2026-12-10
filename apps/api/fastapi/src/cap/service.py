@@ -1074,7 +1074,7 @@ async def cancel_alert(
     alert_id: uuid.UUID,
     payload: CapAlertAction,
 ) -> CapAlertPublic:
-    require_permission(current_user=current_user, permission_key="cap.alert.publish")
+    require_permission(current_user=current_user, permission_key="cap.alert.cancel")
     alert = (
         (
             await session.execute(
@@ -1246,7 +1246,7 @@ async def expire_alert(
     alert_id: uuid.UUID,
     payload: CapAlertAction,
 ) -> CapAlertPublic:
-    require_permission(current_user=current_user, permission_key="cap.alert.publish")
+    require_permission(current_user=current_user, permission_key="cap.alert.expire")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
     identifier = alert.identifier
     public = await _transition(
