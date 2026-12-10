@@ -281,14 +281,13 @@ async def _post_connect(
 async def _stored_row(db: AsyncSession, organisation_id: str) -> ConnectedAccount:
     # populate_existing: a request on its own session may have changed the row since
     # this session first loaded it.
-    row = (
+    return (
         await db.execute(
             select(ConnectedAccount)
             .where(ConnectedAccount.organisation_id == organisation_id)
             .execution_options(populate_existing=True)
         )
     ).scalar_one()
-    return row
 
 
 async def _ledger_total(db: AsyncSession, organisation_id: str) -> int:

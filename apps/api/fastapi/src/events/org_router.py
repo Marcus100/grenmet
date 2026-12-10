@@ -195,11 +195,14 @@ async def cancel_event(
     listing_id: uuid.UUID,
     body: schemas.OrgEventCancel,
 ) -> Any:
-    if org.is_staff and body.refund != "none":
-        # events.ops.listings alone must not move money: a refunding cancel also
-        # needs events.ops.refunds (the manager role deliberately lacks it).
-        if not await has_staff_access(session, org.user, "events.ops.refunds"):
-            raise OrganisationPermissionError()
+    # events.ops.listings alone must not move money: a refunding cancel also
+    # needs events.ops.refunds (the manager role deliberately lacks it).
+    if (
+        org.is_staff
+        and body.refund != "none"
+        and not await has_staff_access(session, org.user, "events.ops.refunds")
+    ):
+        raise OrganisationPermissionError()
     async with org_orders.conflict_on_deadlock(session):
         return await service.cancel_event_for_organisation(
             session, org.user, org.organisation_id, listing_id, body.refund

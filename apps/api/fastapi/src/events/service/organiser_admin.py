@@ -509,9 +509,8 @@ async def _require_verified_to_publish(
     if (
         status == ListingStatus.PUBLISHED.value
         and before_status != ListingStatus.PUBLISHED.value
-    ):
-        if not await _organiser_verified(organiser):
-            raise EventsForbidden(UNVERIFIED_PUBLISH)
+    ) and not await _organiser_verified(organiser):
+        raise EventsForbidden(UNVERIFIED_PUBLISH)
 
 
 async def create_listing(

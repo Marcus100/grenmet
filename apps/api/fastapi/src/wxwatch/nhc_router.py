@@ -88,7 +88,7 @@ async def editions(
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> NhcPage:
 
-    if start and end and start > end or end == date.max:
+    if (start and end and start > end) or end == date.max:
         raise ProductValidationError(["Invalid date range"])
     response.headers["Cache-Control"] = "private, no-store"
     return await nhc_service.browse(

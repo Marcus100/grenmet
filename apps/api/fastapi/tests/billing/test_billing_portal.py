@@ -16,12 +16,12 @@ import pytest
 import stripe
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.billing import gateway as gateway_module
 from src.billing.config import BillingConfig
 from src.billing.exceptions import (
     BillingLiveModeRefusedError,
     BillingProviderError,
 )
-from src.billing import gateway as gateway_module
 from src.billing.gateway import StripeSdkGateway
 from src.billing.models import Customer
 from src.bookings.config import bookings_settings

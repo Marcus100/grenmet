@@ -123,23 +123,23 @@ test("parseArgs allows --help without a number", () => {
   assert.equal(parseArgs(["--help"], { env: {} }).help, true);
 });
 
-test("the model defaults to gpt-6-sol, then the env, then --model", () => {
-  assert.equal(DEFAULT_MODEL, "gpt-6-sol");
-  assert.equal(parseArgs(["7"], { env: {} }).model, "gpt-6-sol");
+test("the model defaults to gpt-6-luna, then the env, then --model", () => {
+  assert.equal(DEFAULT_MODEL, "gpt-6-luna");
+  assert.equal(parseArgs(["7"], { env: {} }).model, "gpt-6-luna");
   assert.equal(
-    parseArgs(["7"], { env: { CODEX_REVIEW_MODEL: "gpt-6-luna" } }).model,
-    "gpt-6-luna"
+    parseArgs(["7"], { env: { CODEX_REVIEW_MODEL: "gpt-6-sol" } }).model,
+    "gpt-6-sol"
   );
   assert.equal(
     parseArgs(["7"], { env: { CODEX_REVIEW_MODEL: "  " } }).model,
-    "gpt-6-sol",
+    "gpt-6-luna",
     "a blank env value keeps the default"
   );
   assert.equal(
-    parseArgs(["--model", "gpt-6-luna", "7"], {
+    parseArgs(["--model", "gpt-6-sol", "7"], {
       env: { CODEX_REVIEW_MODEL: "other-model" },
     }).model,
-    "gpt-6-luna",
+    "gpt-6-sol",
     "--model wins over the env"
   );
 });
@@ -208,13 +208,13 @@ test("the codex command names the model, skips the git check, is read-only at hi
   const args = buildCodexArgs({
     dir: "/private/tree",
     lastMessageFile: "/private/last.md",
-    model: "gpt-6-sol",
+    model: "gpt-6-luna",
     prompt: "PROMPT",
   });
   assert.deepEqual(args, [
     "exec",
     "-m",
-    "gpt-6-sol",
+    "gpt-6-luna",
     "--skip-git-repo-check",
     "--sandbox",
     "read-only",
@@ -693,11 +693,11 @@ test("reviews the PR head inside bwrap from a copy written from git objects, and
   const codexArgs = codexArgsOf(call);
   assert.ok(codexArgs.includes("--skip-git-repo-check"));
   assert.ok(codexArgs.includes("model_reasoning_effort=high"));
-  assert.equal(codexArgs[codexArgs.indexOf("-m") + 1], "gpt-6-sol");
+  assert.equal(codexArgs[codexArgs.indexOf("-m") + 1], "gpt-6-luna");
 
   assert.equal(
     out[0],
-    `Codex review of #7 at ${HEAD_SHA}: model gpt-6-sol, reasoning effort high`
+    `Codex review of #7 at ${HEAD_SHA}: model gpt-6-luna, reasoning effort high`
   );
   assert.ok(out[2].startsWith("Findings"));
   assert.equal(out.at(-1), clean());

@@ -144,7 +144,7 @@ test("the Pareto frontier drops rows that are worse on both axes and keeps ties"
   assert.deepEqual(frontier.map((r) => r.agent).sort(), ["a", "c", "d"]);
 });
 
-test("the chosen route is the cheapest frontier row within five points of the best", () => {
+test("the chosen route is the cheapest Claude frontier row within five points of the best", () => {
   const rows = [
     row({
       agent: "claude",
@@ -152,24 +152,50 @@ test("the chosen route is the cheapest frontier row within five points of the be
       passRate: 1,
       meanTotalTokens: 1000,
     }),
-    row({ agent: "codex", model: LUNA, passRate: 0.97, meanTotalTokens: 400 }),
-    row({ agent: "codex", model: "other", passRate: 0.9, meanTotalTokens: 10 }),
+    row({
+      agent: "claude",
+      model: "claude-sonnet-5-5",
+      passRate: 0.97,
+      meanTotalTokens: 400,
+    }),
+    row({
+      agent: "claude",
+      model: "claude-other",
+      passRate: 0.9,
+      meanTotalTokens: 10,
+    }),
   ];
   const routes = chooseRoute(rows, {
     preferences: { web: PREFERENCES.web },
   });
-  assert.equal(routes.web.agent, "codex");
-  assert.equal(routes.web.model, LUNA);
+  assert.equal(routes.web.agent, "claude");
+  assert.equal(routes.web.model, "claude-sonnet-5-5");
   assert.equal(routes.web.measured, true);
   assert.match(routes.web.evidence, WEB_EVIDENCE);
   assert.match(routes.web.evidence, DIFFERS);
 });
 
+test("Codex is never chosen as a builder, even when it measures best and cheapest", () => {
+  const rows = [
+    row({ agent: "claude", passRate: 0.8, meanTotalTokens: 1000 }),
+    row({ agent: "codex", model: LUNA, passRate: 1, meanTotalTokens: 1 }),
+  ];
+  const routes = chooseRoute(rows);
+  assert.equal(routes.web.agent, "claude");
+  assert.equal(routes.web.model, CLAUDE_HAIKU);
+
+  const onlyCodex = chooseRoute([
+    row({ agent: "codex", model: LUNA, passRate: 1, meanTotalTokens: 1 }),
+  ]);
+  assert.equal(onlyCodex.web.agent, PREFERENCES.web.agent);
+  assert.equal(onlyCodex.web.model, PREFERENCES.web.model);
+  assert.equal(onlyCodex.web.measured, false);
+});
+
 test("an area with too few runs keeps its preference and says it is unmeasured", () => {
   const rows = [
     row({
-      agent: "codex",
-      model: LUNA,
+      agent: "claude",
       runs: 2,
       passRate: 1,
       meanTotalTokens: 1,

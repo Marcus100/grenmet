@@ -5,16 +5,19 @@ from datetime import timedelta
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import SetupAudit
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.auth.utils import create_access_token
+from src.baseline import service
+from src.exceptions import AppException
 from src.hr.models import Grade
 from src.notifications import service as notification_service
 from src.notifications.models import OutboundEmail, SuppressionReason
-from src.staff.models import EmploymentRecord
+from src.staff.models import EmploymentRecord, EmploymentStatus
+from src.staff.service import employment_for
 from src.utils.datetime import utc_now
 from tests.factories import (
     assign_role,
@@ -540,7 +543,7 @@ async def test_an_existing_account_that_is_not_pending_gets_staff_access(
 
 
 @pytest.mark.asyncio
-async def test_an_administrator_role_is_granted_organisation_wide(
+async def test_an_administrator_role_is_granted_in_the_department_only(
     async_client: AsyncClient, db_async: AsyncSession
 ) -> None:
     await _seed(db_async)
@@ -558,7 +561,141 @@ async def test_an_administrator_role_is_granted_organisation_wide(
 
     assert response.status_code == 200, response.text
     held = await _staff_role_assignment(db_async, person, "hr-admin-test")
+    assert [(item.scope, item.department_id) for item in held] == [
+        (RoleAssignmentScope.DEPARTMENT, DEPT)
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_rerun_adds_no_organisation_wide_grant_beside_a_department_one(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    person = await make_user(db_async)
+    role, _ = await make_role_with_permission(
+        db_async, "hr.employment.manage", role_name="hr-admin-rerun"
+    )
+    body = _body(person.email, role_ids=[str(role.id)])
+    await async_client.post(URL, json=body, headers=_headers(superuser))
+
+    again = await async_client.post(URL, json=body, headers=_headers(superuser))
+
+    assert again.json()["roles_granted"] == []
+    assert again.json()["roles_already_held"] == [role.name]
+    held = await _staff_role_assignment(db_async, person, role.name)
+    assert [item.scope for item in held] == [RoleAssignmentScope.DEPARTMENT]
+
+
+@pytest.mark.asyncio
+async def test_an_older_organisation_wide_grant_is_not_stacked_with_a_department_one(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    person = await make_user(db_async)
+    role, _ = await make_role_with_permission(
+        db_async, "hr.employment.manage", role_name="hr-admin-older"
+    )
+    await assign_role(
+        db_async,
+        user=person,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id="gaa",
+    )
+
+    response = await async_client.post(
+        URL,
+        json=_body(person.email, role_ids=[str(role.id)]),
+        headers=_headers(superuser),
+    )
+
+    assert response.json()["roles_already_held"] == [role.name]
+    held = await _staff_role_assignment(db_async, person, role.name)
     assert [item.scope for item in held] == [RoleAssignmentScope.ALL]
+
+
+@pytest.mark.asyncio
+async def test_staff_access_is_not_restored_without_live_employment(
+    db_async: AsyncSession,
+) -> None:
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    person = await make_user(db_async)
+
+    with pytest.raises(AppException) as refused:
+        await service.ensure_staff_access(db_async, superuser, person.id, "gaa")
+    assert refused.value.status_code == 409
+    assert await _staff_role_assignment(db_async, person, "staff") == []
+
+    db_async.add(
+        EmploymentRecord(
+            user_id=person.id,
+            organisation_id="gaa",
+            department_id=DEPT,
+            grade_id=GRADE,
+            status=EmploymentStatus.TERMINATED,
+        )
+    )
+    await db_async.commit()
+    with pytest.raises(AppException):
+        await service.ensure_staff_access(db_async, superuser, person.id, "gaa")
+    assert await _staff_role_assignment(db_async, person, "staff") == []
+
+
+@pytest.mark.asyncio
+async def test_staff_access_sees_a_termination_committed_after_the_first_load(
+    db_async: AsyncSession,
+) -> None:
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    person = await make_user(db_async)
+    db_async.add(
+        EmploymentRecord(
+            user_id=person.id,
+            organisation_id="gaa",
+            department_id=DEPT,
+            grade_id=GRADE,
+            status=EmploymentStatus.ACTIVE,
+        )
+    )
+    await db_async.commit()
+    loaded = await employment_for(db_async, person.id)
+    assert loaded is not None and loaded.status == EmploymentStatus.ACTIVE
+    # Another administrator ends the employment; this session's object is now stale.
+    await db_async.execute(
+        update(EmploymentRecord)
+        .where(EmploymentRecord.user_id == person.id)
+        .values(status=EmploymentStatus.TERMINATED)
+        .execution_options(synchronize_session=False)
+    )
+
+    with pytest.raises(AppException) as refused:
+        await service.ensure_staff_access(db_async, superuser, person.id, "gaa")
+
+    assert refused.value.status_code == 409
+    assert await _staff_role_assignment(db_async, person, "staff") == []
+
+
+@pytest.mark.asyncio
+async def test_restoring_staff_access_is_recorded_in_the_setup_audit(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    await _seed(db_async)
+    superuser = await make_user(db_async, superuser=True)
+    person = await make_user(db_async)
+
+    await async_client.post(URL, json=_body(person.email), headers=_headers(superuser))
+
+    audit = (
+        await db_async.scalars(
+            select(SetupAudit).where(
+                SetupAudit.subject_id == person.id, SetupAudit.action == "staff.added"
+            )
+        )
+    ).one()
+    assert audit.details["staff_access_restored"] is True
 
 
 @pytest.mark.asyncio

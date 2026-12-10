@@ -79,12 +79,15 @@ export function monthStats(
   final = false
 ): MonthStats {
   const longest = summary.longest_dry_spell_days ?? null;
-  const spell =
-    summary.longest_dry_spell_start && summary.longest_dry_spell_end
-      ? summary.longest_dry_spell_start === summary.longest_dry_spell_end
-        ? calendarDay(summary.longest_dry_spell_start)
-        : `${calendarDay(summary.longest_dry_spell_start)} to ${calendarDay(summary.longest_dry_spell_end)}`
-      : "Not reported yet";
+  const spellStart = summary.longest_dry_spell_start;
+  const spellEnd = summary.longest_dry_spell_end;
+  let spell = "Not reported yet";
+  if (spellStart && spellEnd) {
+    spell =
+      spellStart === spellEnd
+        ? calendarDay(spellStart)
+        : `${calendarDay(spellStart)} to ${calendarDay(spellEnd)}`;
+  }
   const current = summary.current_dry_spell_days ?? null;
   const point = summary.prevailing_wind_direction ?? null;
   return {
