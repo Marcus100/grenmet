@@ -34,7 +34,7 @@ only what differs for gmsdash.
    pnpm exec wrangler secret put GMSDASH_SSO_CLIENT_SECRET   # production
    ```
 4. Run the workflow for staging, create the Access application for `gmsdash.staging.barrels.gd`, then add the Custom Domain to `gmsdash-web-staging` (Cloudflare replaces the DNS record; Docker stops receiving traffic). Check `/api/health`, `/`, `/signin`, a meteogram as an entitled member, and `/runtime-env.js`.
-5. Production: Custom Domain `gmsdash.barrels.gd` on `gmsdash-web` after staging passes. Keep Docker `web-gmsdash` for one release.
+5. Production: first get the production bundle onto `gmsdash-web`. `wrangler secret put` can create an empty placeholder Worker, and staging passing does not deploy production. Run the workflow for production (a published `v*` release from `main`, approved by the `production` reviewer, or a manual run from the tag) and wait for it to succeed. Only then attach the Custom Domain `gmsdash.barrels.gd` to `gmsdash-web`. Keep Docker `web-gmsdash` for one release.
 
 ## Rollback
 
