@@ -971,7 +971,7 @@ class ApiUnderTest:
             try:
                 item = json.loads(line)
                 statuses[str(item["path"])] = int(item["status"])
-            except ValueError, KeyError, TypeError:
+            except (ValueError, KeyError, TypeError):  # fmt: skip
                 continue
         return statuses
 

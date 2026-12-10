@@ -8,11 +8,16 @@ import test from "node:test";
 // with the check that rejects a bad value (the pattern must exist in that file).
 const ROOT = new URL("../../", import.meta.url);
 const WORKFLOWS = new URL(".github/workflows/", ROOT);
-const INPUTS_BLOCK =
-  /^ {2}workflow_dispatch:\n {4}inputs:\n((?: {6,}.*\n|\n)*)/mu;
-const INPUT_NAME = /^ {6}([\w-]+):\s*$/u;
 const PINNED_DIGEST = /@sha256:[0-9a-f]{64}$/u;
-const INPUT_TYPE = /^ {8}type:\s*(\S+)/u;
+const NEWLINE = /\r?\n/u;
+const TRAILING_COMMENT = /\s+#.*$/u;
+const DISPATCH_KEY = /^ {2}workflow_dispatch:\s*$/u;
+const LOOSE_INPUTS_KEY = /^\s*inputs:\s*$/u;
+const INPUT_NAME = /^ {6}([\w-]+):\s*$/u;
+const INPUT_TYPE = /^ {8}type:\s*(\S+)\s*$/u;
+const INDENT = /^( *)\S/u;
+const NONE_PARSED = /none were parsed/u;
+const QUOTES = /^["']|["']$/gu;
 
 const VALIDATED_STRINGS = {
   "deploy.yml:image_tag": [
@@ -43,10 +48,10 @@ const VALIDATED_STRINGS = {
     ".github/workflows/restore-drill.yml",
     /\[\[ "\$ref" =~ \^v\[0-9\]\+/u,
   ],
-  // Used as a checkout ref only (no shell); the branch is read by the mirror plan.
+  // A plain branch that exists on origin; its plan may add no new source repository.
   "mirror-base-images.yml:extra_ref": [
     ".github/workflows/mirror-base-images.yml",
-    /ref: \$\{\{ inputs\.extra_ref \}\}/u,
+    /extra_ref must be a plain branch name/u,
   ],
   // Passed by environment variable to a script that refuses it when opening a test.
   "monitoring-provider.yml:incident_id": [
@@ -55,17 +60,35 @@ const VALIDATED_STRINGS = {
   ],
   "postgres-major-upgrade.yml:confirm": [
     "scripts/production/postgres-major-upgrade.sh",
-    /--environment \| --confirm\)/u,
+    /\[\[ "\$confirm" == "\$environment" \]\]/u,
   ],
 };
 
-function dispatchInputs(source) {
-  const block = INPUTS_BLOCK.exec(source)?.[1];
-  if (!block) {
+export function dispatchInputs(source) {
+  const lines = source
+    .split(NEWLINE)
+    .map((line) => line.replace(TRAILING_COMMENT, ""))
+    .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"));
+  const start = lines.findIndex((line) => DISPATCH_KEY.test(line));
+  if (start === -1) {
     return [];
   }
   const inputs = [];
-  for (const line of block.split("\n")) {
+  let inInputs = false;
+  let sawInputsKey = false;
+  for (const line of lines.slice(start + 1)) {
+    const indent = INDENT.exec(line)?.[1].length ?? 0;
+    if (indent <= 2) {
+      break;
+    }
+    if (LOOSE_INPUTS_KEY.test(line)) {
+      inInputs = true;
+      sawInputsKey = true;
+      continue;
+    }
+    if (!inInputs || (indent !== 6 && indent !== 8)) {
+      continue;
+    }
     const name = INPUT_NAME.exec(line)?.[1];
     if (name) {
       inputs.push({ name, type: "string" });
@@ -73,9 +96,13 @@ function dispatchInputs(source) {
     }
     const type = INPUT_TYPE.exec(line)?.[1];
     if (type && inputs.length > 0) {
-      inputs.at(-1).type = type;
+      inputs.at(-1).type = type.replace(QUOTES, "");
     }
   }
+  assert.ok(
+    !sawInputsKey || inputs.length > 0,
+    "workflow_dispatch declares inputs but none were parsed"
+  );
   return inputs;
 }
 
@@ -145,4 +172,39 @@ test("restore-drill postgres_image is a choice of the pinned digests the script 
       `${option} is not in the script allowlist`
     );
   }
+});
+
+test("the parser reads comments, CRLF and trailing comments on input names", () => {
+  const source = [
+    "on:",
+    "  workflow_dispatch: # manual",
+    "    # a comment line",
+    "    inputs:",
+    "      free: # note",
+    "        description: x",
+    "      pick: # note",
+    "        type: choice # kind",
+    "      flag:",
+    "        type: boolean",
+    "  push:",
+    "    inputs:",
+    "      other:",
+    "",
+  ].join("\r\n");
+  assert.deepEqual(dispatchInputs(source), [
+    { name: "free", type: "string" },
+    { name: "pick", type: "choice" },
+    { name: "flag", type: "boolean" },
+  ]);
+});
+
+test("the parser fails when inputs are declared but none parse", () => {
+  assert.throws(
+    () =>
+      dispatchInputs(
+        "on:\n  workflow_dispatch:\n    inputs:\n      'quoted': {}\n"
+      ),
+    NONE_PARSED
+  );
+  assert.deepEqual(dispatchInputs("on:\n  workflow_dispatch:\n"), []);
 });
