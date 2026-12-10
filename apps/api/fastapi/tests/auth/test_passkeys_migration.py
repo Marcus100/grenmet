@@ -64,8 +64,9 @@ async def test_one_head_and_the_migration_reverses_and_reapplies(db_async) -> No
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     heads = scripts.get_heads()
     assert len(heads) == 1
+    # Later migrations stack on top; this one must stay in the single line of history.
     assert REVISION in {
-        rev.revision for rev in scripts.iterate_revisions(heads, "base")
+        rev.revision for rev in scripts.walk_revisions(base="base", head=heads[0])
     }
     migration = scripts.get_revision(REVISION).module
     with engine.connect() as raw:

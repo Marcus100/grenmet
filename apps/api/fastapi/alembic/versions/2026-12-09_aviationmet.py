@@ -4,7 +4,7 @@ Additive: a new ``aviationmet`` schema with two tables. Nothing existing changes
 Hand-written so every constraint and index name is explicit.
 
 Revision ID: aviationmet20261209
-Revises: passkeys20261208
+Revises: clockkeys20261211
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "aviationmet20261209"
-down_revision = "passkeys20261208"
+down_revision = "clockkeys20261211"
 branch_labels = None
 depends_on = None
 
