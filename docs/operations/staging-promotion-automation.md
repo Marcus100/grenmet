@@ -50,6 +50,8 @@ a cut out of schedule the owner dispatches it:
 hand: `node scripts/ops/staging-smoke.mjs`. The promote job refuses to run from
 any other branch.
 
+Promotion does not trust stored labels: it recomputes each merged PR's tier from its files (`prRiskTier`, the labeler's classifier) and uses the higher of that and the label. An unlabelled PR, or one whose files cannot be read, counts as `risk:high` (#3408).
+
 If any included `risk:high` PR has no Security review line in its body (the
 line `Security review: no open findings (<reviewer>, <40-character head sha>)`
 as a whole line, naming that PR's own head sha; a `## Security review` heading

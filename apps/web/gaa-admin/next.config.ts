@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
+import { baselineSecurityHeaders } from "@barrelsgd/ui/lib/security-headers";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
@@ -15,8 +16,10 @@ const nextConfig: NextConfig = {
   ...(process.env.NODE_ENV === "production" && {
     outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   }),
-  // CSP is Report-Only until a clean report window (docs/security.md). Outside
-  // production the helper returns no headers, and Next rejects an empty rule.
+  // HSTS, nosniff, X-Frame-Options and Referrer-Policy: Traefik sends them on
+  // Docker, a Worker has no Traefik (#3366); static files get them from
+  // public/_headers. CSP is Report-Only until a clean report window
+  // (docs/security.md); outside production its helper returns none.
   headers() {
     const headers = contentSecurityPolicyHeaders({
       app: "gaa-admin",
@@ -24,9 +27,12 @@ const nextConfig: NextConfig = {
       environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
       isProduction: process.env.NODE_ENV === "production",
     });
-    return Promise.resolve(
-      headers.length > 0 ? [{ source: "/:path*", headers }] : []
-    );
+    return Promise.resolve([
+      {
+        source: "/:path*",
+        headers: [...baselineSecurityHeaders(), ...headers],
+      },
+    ]);
   },
   webpack(config) {
     config.module.rules.push({
