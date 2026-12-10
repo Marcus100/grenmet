@@ -83,3 +83,19 @@ async def test_it_is_refused_without_a_session(
         URL, headers={"X-Barrels-Organisation": world.org_id}
     )
     assert response.status_code in (401, 403)
+
+
+async def test_only_aviationmet_keys_come_back_for_an_owner_of_two_products(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    owner = await make_user(db_async)
+    org = await make_org(
+        db_async,
+        "Two products",
+        members=((owner, MembershipRole.OWNER),),
+        apps=("aviationmet", "events"),
+    )
+    keys = await _keys(async_client, headers_for(owner, org.id))
+    assert "aviationmet.warnings.issue" in keys
+    assert keys
+    assert all(k.startswith("aviationmet.") for k in keys)
