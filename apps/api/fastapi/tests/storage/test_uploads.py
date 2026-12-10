@@ -8,7 +8,8 @@ import io
 import uuid
 from collections.abc import Iterator
 from datetime import timedelta
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -417,6 +418,31 @@ async def test_janitor_app_token_uploads_janitorial_photo_proof(
     # The Janitor token is not a general pass: it cannot upload another app's files.
     other = await async_client.post(UPLOADS, json=_body(), headers=headers("janitor"))
     assert other.status_code in {401, 403}, other.text
+
+
+@pytest.mark.parametrize(
+    ("token_app", "purpose", "allowed"),
+    [
+        (None, "janitorial-photo", True),
+        ("janitorial", "janitorial-photo", True),
+        ("janitor", "janitorial-photo", True),
+        ("events", "janitorial-photo", False),
+        ("janitor", "organiser-logo", False),
+        ("events", "organiser-logo", True),
+    ],
+)
+def test_token_app_check_names_the_sign_in_apps_a_purpose_accepts(
+    token_app: str | None, purpose: str, allowed: bool
+):
+    """The app check on its own: only a purpose's own app, or a sign-in app it names,
+    may upload it with an app-scoped token; a general account token may always."""
+    context = cast("storage_deps.UploadContext", SimpleNamespace(token_app=token_app))
+    check = uploads._require_token_app
+    if allowed:
+        check(context, uploads.PURPOSES[purpose])
+    else:
+        with pytest.raises(uploads.UploadAppError):
+            check(context, uploads.PURPOSES[purpose])
 
 
 async def test_events_token_caller_is_the_audit_actor(db_async: AsyncSession):
