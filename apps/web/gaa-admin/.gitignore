@@ -37,3 +37,8 @@ next-env.d.ts
 
 # Copied from maplibre-gl by scripts/copy-maplibre-worker.mjs
 /public/maplibre-gl-worker.mjs
+
+# Cloudflare Workers build output
+.open-next
+.wrangler
+.dev.vars

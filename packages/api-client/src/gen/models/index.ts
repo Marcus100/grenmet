@@ -1791,6 +1791,14 @@ export type {
   BillingDownloadInvoicePdfStatus422,
 } from "./BillingDownloadInvoicePdf.js";
 export type {
+  BillingGetBookingsPricingOptions,
+  BillingGetBookingsPricingQuery,
+  BillingGetBookingsPricingResponse,
+  BillingGetBookingsPricingResponses,
+  BillingGetBookingsPricingStatus200,
+  BillingGetBookingsPricingStatus422,
+} from "./BillingGetBookingsPricing.js";
+export type {
   BillingGetCustomerOptions,
   BillingGetCustomerPath,
   BillingGetCustomerResponse,
@@ -2805,6 +2813,8 @@ export type {
   BookingsNoShowStudioBookingStatus409,
   BookingsNoShowStudioBookingStatus422,
 } from "./BookingsNoShowStudioBooking.js";
+export type { BookingsPriceQuote } from "./BookingsPriceQuote.js";
+export type { BookingsPricing } from "./BookingsPricing.js";
 export type {
   BookingsRecordManualDepositBody,
   BookingsRecordManualDepositHeaders,

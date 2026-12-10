@@ -7,6 +7,7 @@ import {
   ciProblem,
   ciWaitMs,
   deps,
+  effectiveRisk,
   gate,
   main,
   migrationsFromDiff,
@@ -22,6 +23,8 @@ import {
   runCheck,
   waitForHealthy,
 } from "../ops/staging-smoke.mjs";
+
+const PR_MUTATION = /^pr (list|create|edit|merge)/u;
 
 const REVIEWED_SHA = "0123456789abcdef0123456789abcdef01234567";
 const REVIEWED_BODY = `Summary\n\nSecurity review: no open findings (security-reviewer, ${REVIEWED_SHA})`;
@@ -505,6 +508,8 @@ function fakeGh({
   ahead = "3",
   openPr = true,
   runningPolls = 0,
+  labels = [{ name: "risk:high" }],
+  files = [{ filename: "docs/readme.md" }],
 } = {}) {
   const calls = [];
   let clock = 0;
@@ -546,11 +551,16 @@ function fakeGh({
         },
       ]);
     }
+    if (line.startsWith("api --paginate --slurp")) {
+      if (files === "fail") throw new Error("gh api failed");
+      return JSON.stringify([files]);
+    }
     if (line.startsWith("pr view 5")) {
       return JSON.stringify({
         number: 5,
         title: "t",
-        labels: [{ name: "risk:high" }],
+        changedFiles: files === "fail" ? 1 : files.length,
+        labels,
         body: securityMissing ? "" : REVIEWED_BODY,
         headRefOid: REVIEWED_SHA,
       });
@@ -610,6 +620,55 @@ test("happy path arms; missing security review never arms", () => {
   assert.ok(calls.some((c) => c.includes("--disable-auto")));
 });
 
+const NOT_ARMED_WITH_AUTO = (calls) => calls.some((c) => c.includes("--auto"));
+const HIGH_FILES = [{ filename: ".github/workflows/ci-api.yml" }];
+
+test("a risk:high label removed after merge does not stop the Security review check (#3408)", () => {
+  // The label is gone, but the files are high risk and no review line exists.
+  let calls = fakeGh({ labels: [], files: HIGH_FILES, securityMissing: true });
+  withEnv(() => main());
+  assert.equal(NOT_ARMED_WITH_AUTO(calls), false);
+  assert.ok(calls.some((c) => c.includes("--disable-auto")));
+  // A lower label on a high-risk file list is also raised to high.
+  calls = fakeGh({
+    labels: [{ name: "risk:low" }],
+    files: HIGH_FILES,
+    securityMissing: true,
+  });
+  withEnv(() => main());
+  assert.equal(NOT_ARMED_WITH_AUTO(calls), false);
+  // With the review line present, the same PR arms.
+  calls = fakeGh({ labels: [], files: HIGH_FILES });
+  withEnv(() => main());
+  assert.equal(NOT_ARMED_WITH_AUTO(calls), true);
+});
+
+test("an unlabelled PR, or one whose files cannot be read, counts as high", () => {
+  let calls = fakeGh({ labels: [], securityMissing: true });
+  withEnv(() => main());
+  assert.equal(NOT_ARMED_WITH_AUTO(calls), false);
+  calls = fakeGh({
+    labels: [{ name: "risk:low" }],
+    files: "fail",
+    securityMissing: true,
+  });
+  withEnv(() => main());
+  assert.equal(NOT_ARMED_WITH_AUTO(calls), false);
+});
+
+test("effectiveRisk takes the higher of label and recomputed tier, and any ambiguity is high", () => {
+  assert.equal(effectiveRisk(["risk:low"], "low"), "risk:low");
+  assert.equal(effectiveRisk(["risk:standard"], "low"), "risk:standard");
+  assert.equal(effectiveRisk(["risk:low"], "standard"), "risk:standard");
+  assert.equal(effectiveRisk(["risk:low"], "high"), "risk:high");
+  assert.equal(effectiveRisk(["risk:high"], "low"), "risk:high");
+  assert.equal(effectiveRisk([], "low"), "risk:high");
+  assert.equal(effectiveRisk(["risk:low"], undefined), "risk:high");
+  assert.equal(effectiveRisk(["risk:low"], "bogus"), "risk:high");
+  assert.equal(effectiveRisk(["risk:weird"], "low"), "risk:high");
+  assert.equal(effectiveRisk(["risk:low", "risk:high"], "low"), "risk:high");
+});
+
 test("any failure after arming disables auto-merge", () => {
   let calls = fakeGh({ failEdit: true });
   assert.throws(() => withEnv(() => main()), EDIT_FAILED);
@@ -628,7 +687,7 @@ test("a backup slot after the PR merged does nothing (dev not ahead)", () => {
   const calls = fakeGh({ ahead: "0" });
   withEnv(() => main());
   assert.deepEqual(
-    calls.filter((c) => /^pr (list|create|edit|merge)/u.test(c)),
+    calls.filter((c) => PR_MUTATION.test(c)),
     []
   );
 });
@@ -684,7 +743,7 @@ test("dev CI still running at the deadline skips the slot without a PR", () => {
   withEnv(() => main());
   assert.equal(calls.filter((c) => c.startsWith("sleep")).length, 25);
   assert.deepEqual(
-    calls.filter((c) => /^pr (list|create|edit|merge)/u.test(c)),
+    calls.filter((c) => PR_MUTATION.test(c)),
     []
   );
 });
