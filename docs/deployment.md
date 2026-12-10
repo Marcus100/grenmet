@@ -13,6 +13,8 @@ Each environment runs on its own dedicated Digital Ocean droplet. Elections Gren
 is the exception: it deploys independently to Cloudflare Pages; see [its deployment guide](web/elections-deployment.md).
 The static sites (Barrels homepage, Babydoll, Elections, `commit.barrels.gd`) are all on Cloudflare Pages ([ADR-0036](adr/0036-hosting-split.md) amendment), with `main` as the production branch.
 
+Cloudflare configuration (DNS, domains, Access, R2, zone rules) is moving to code under `infra/cloudflare/tofu`; see [ADR-0083](adr/0083-cloudflare-configuration-as-code.md). Until it lands, changes follow the current process.
+
 For operational SSH access, use the `deploy` account on both production and
 staging. On staging it has sudo, and root login and password login over SSH are
 off (checked by the owner on 2026-11-13: root refused, `deploy` accepted). Authenticate with the existing SSH key; DigitalOcean API authentication
