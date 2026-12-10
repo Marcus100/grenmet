@@ -472,7 +472,7 @@ async def record_payment(
         order_id=order.id,
         intent_id=intent.id,
     )
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action="order.payment_recorded",
@@ -525,7 +525,7 @@ async def refund_order(
         reason_code="organiser_refund",
         amount_minor=body.amount_minor,
     )
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action="order.refunded" if outcome == "refunded" else "order.refund_queued",
@@ -712,7 +712,7 @@ async def cancel_order(
                 refund_minor = due
             elif outcome == "queued":
                 refund_minor = queued_minor
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action="order.cancelled",
