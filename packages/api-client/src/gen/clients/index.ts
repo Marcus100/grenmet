@@ -716,6 +716,7 @@ export { janitorialReportProblem } from "./janitorialReportProblem.js";
 export { janitorialReportPublicProblem } from "./janitorialReportPublicProblem.js";
 export { janitorialResolveProblem } from "./janitorialResolveProblem.js";
 export { janitorialRevokeGrant } from "./janitorialRevokeGrant.js";
+export { janitorialSetContractorOrganisation } from "./janitorialSetContractorOrganisation.js";
 export { janitorialSpec } from "./janitorialSpec.js";
 export { janitorialStartVisit } from "./janitorialStartVisit.js";
 export { janitorialUpdateArea } from "./janitorialUpdateArea.js";
