@@ -25,6 +25,10 @@ DOMAIN = Domain(
             "eregister.qc",
             "Accept, reject or reopen a register observation and change station settings (QC; reviewing another observer's record is optional)",
         ),
+        PermissionDef(
+            "eregister.export",
+            "Download register observations as CSV or JSON for a date range (no observer initials)",
+        ),
     ),
     # Its feed in the staff freshness report (monitoring imports no eRegister code).
     registrations=("src.eregister.monitoring_feed",),

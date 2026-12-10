@@ -3,24 +3,29 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from src.audit import service as audit
 from src.auth.browser import BrowserUser
 from src.auth.models import User
 from src.auth.policy import has_permission, require_permission
 from src.dependencies import SessionDep
 from src.eregister.registry import StationNotFoundError
+from src.exceptions import AppException
 from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import AUTHENTICATED, RateLimitedBody, ResponseMap
 from src.rate_limit import limiter
+from src.streaming import release_before_streaming
+from src.utils import export_stream
 from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
     crosscheck,
     derive,
     entries,
+    export,
     metar,
     public,
     qc,
@@ -1000,4 +1005,76 @@ async def list_awc_crosscheck(
         results=[AwcCrosscheckRead.model_validate(row) for row in rows],
         total=total,
         last_failure=AwcFailureRead.model_validate(failure) if failure else None,
+    )
+
+
+@router.get(
+    "/export",
+    response_model=None,
+    summary="Export register observations",
+    description=(
+        "Streams every register observation observed in `start` (inclusive) to "
+        "`end` (exclusive), at most 366 days, optionally for one station, as CSV or "
+        "JSON with the same columns: id, station, name, kind, observation time, "
+        "state, review time and the coded fields. Observer initials and user ids "
+        "are left out. Read-only; needs `eregister.export`. Each export writes one "
+        "audit entry."
+    ),
+    responses={
+        **AUTHENTICATED,
+        403: {"model": ApiError, "description": "Missing `eregister.export`"},
+        413: {"model": ApiError, "description": "Too many rows for one export"},
+        422: {"model": ApiError, "description": "Invalid range"},
+        200: {
+            "description": "The observations",
+            "content": {
+                "text/csv": {"schema": {"type": "string"}},
+                "application/json": {"schema": {"type": "array", "items": {}}},
+            },
+        },
+    },
+)
+async def export_register_observations(
+    *,
+    user: BrowserUser,
+    session: RegisterSession,
+    app_session: SessionDep,
+    start: Annotated[datetime, Query(description="Inclusive start (with time zone)")],
+    end: Annotated[datetime, Query(description="Exclusive end (with time zone)")],
+    station_id: Annotated[SqlText | None, Query(max_length=64)] = None,
+    export_format: Annotated[
+        export_stream.ExportFormat, Query(alias="format")
+    ] = export_stream.ExportFormat.CSV,
+) -> StreamingResponse:
+    require_permission(current_user=user, permission_key="eregister.export")
+    export_stream.check_range(start, end)
+    rows = await export.count(session, start, end, station_id)
+    if rows > export_stream.MAX_ROWS:
+        raise AppException("Too many rows for one export; choose a shorter range", 413)
+    audit.set_actor(app_session, user.id)
+    await audit.record_change(
+        app_session,
+        entity_type="gms_export",
+        entity_id="eregister",
+        record_type="export",
+        record_id="eregister",
+        action="export",
+        changes={
+            "format": (None, export_format.value),
+            "start": (None, start.isoformat()),
+            "end": (None, end.isoformat()),
+            "station_id": (None, station_id),
+            "rows": (None, rows),
+        },
+    )
+    await app_session.commit()
+    await release_before_streaming(app_session, session)
+    return StreamingResponse(
+        export.stream(start, end, station_id, export_format),
+        media_type=export_stream.MEDIA_TYPES[export_format],
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f'attachment; filename="register.{export_format.value}"',
+        },
     )

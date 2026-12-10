@@ -59038,6 +59038,127 @@
         }
       }
     },
+    "/api/v1/wxproducts/export": {
+      "get": {
+        "tags": [
+          "wxproducts"
+        ],
+        "summary": "Export published weather products",
+        "description": "Streams every published product revision whose publication time is in `start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON with the same columns: product, kind, issue time, revision, action, publication time, forecaster name and fields. Read-only; needs `wxproducts.export`. Each export writes one audit entry.",
+        "operationId": "wxproductsExportProducts",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Inclusive start (with time zone)",
+              "title": "Start"
+            },
+            "description": "Inclusive start (with time zone)"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Exclusive end (with time zone)",
+              "title": "End"
+            },
+            "description": "Exclusive end (with time zone)"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExportFormat",
+              "default": "csv"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Export permission denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Weather database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many rows for one export",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthoringError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eregister/observations": {
       "get": {
         "tags": [
@@ -61179,6 +61300,134 @@
           },
           "403": {
             "description": "Missing `eregister.observe`, `eregister.qc` or `eregister.send`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/export": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Export register observations",
+        "description": "Streams every register observation observed in `start` (inclusive) to `end` (exclusive), at most 366 days, optionally for one station, as CSV or JSON with the same columns: id, station, name, kind, observation time, state, review time and the coded fields. Observer initials and user ids are left out. Read-only; needs `eregister.export`. Each export writes one audit entry.",
+        "operationId": "eregisterExportRegisterObservations",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Inclusive start (with time zone)",
+              "title": "Start"
+            },
+            "description": "Inclusive start (with time zone)"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Exclusive end (with time zone)",
+              "title": "End"
+            },
+            "description": "Exclusive end (with time zone)"
+          },
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExportFormat",
+              "default": "csv"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The observations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {}
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing `eregister.export`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many rows for one export",
             "content": {
               "application/json": {
                 "schema": {
@@ -122388,6 +122637,14 @@
           "data"
         ],
         "title": "EventCategoryTree"
+      },
+      "ExportFormat": {
+        "type": "string",
+        "enum": [
+          "csv",
+          "json"
+        ],
+        "title": "ExportFormat"
       },
       "ExternalCalendarFeedCreate": {
         "properties": {

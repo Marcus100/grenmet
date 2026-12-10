@@ -23,6 +23,7 @@ Migration `0001` adopts verified Drizzle history and intentionally refuses to in
 - New schema changes: add an Alembic revision with `-c src/wxproducts/alembic.ini`. Never add Drizzle migrations in gaa-admin.
 
 - Reviewed NHC guidance is optional typed content in immutable revisions; source facts remain in WxWatch. Compose public scalar summaries compatibly. Each outlook system owns its probabilities; never distribute legacy bulletin-wide values. Explicit identity/embedded links require forecaster confirmation; source-backed marine publication requires a local assessment.
+- **Export (#2906):** `GET /wxproducts/export` (`export.py`, key `wxproducts.export`, granted to `gms-lead`): published revisions in a date range (at most 366 days), CSV or JSON, streamed in keyset batches on their own sessions; one `gms_export` audit row per request, written before the stream; no actor id, and an email-shaped forecaster name is blanked. Tests `tests/wxproducts/test_export.py`.
 
 ## Tests
 `tests/wxproducts/` (authoring, aviation, forecast, migrations, PDF, preview, public products, validation). Shared template/clone fixtures live in the root `tests/conftest.py`.

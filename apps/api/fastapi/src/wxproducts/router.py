@@ -5,18 +5,25 @@ from typing import Annotated, Any, get_args
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Response, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
-from src.exceptions import NotFoundError
+from src.audit import service as audit
+from src.auth.browser import BrowserUser
+from src.auth.policy import require_permission
+from src.dependencies import SessionDep
+from src.exceptions import AppException, NotFoundError
+from src.streaming import release_before_streaming
+from src.utils import export_stream
 from src.utils.pdf_response import pdf_response
 from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
     advisories,
     aviation_rules,
+    export,
     forecast,
     forecast_pdf,
     guidance,
@@ -988,4 +995,78 @@ async def get_public_tropical_system(
                 TropicalSystemPublicEntry.model_validate(entry) for entry in entries
             ],
         }
+    )
+
+
+@router.get(
+    "/wxproducts/export",
+    response_model=None,
+    status_code=200,
+    summary="Export published weather products",
+    description=(
+        "Streams every published product revision whose publication time is in "
+        "`start` (inclusive) to `end` (exclusive), at most 366 days, as CSV or JSON "
+        "with the same columns: product, kind, issue time, revision, action, "
+        "publication time, forecaster name and fields. Read-only; needs "
+        "`wxproducts.export`. Each export writes one audit entry."
+    ),
+    tags=["wxproducts"],
+    responses={
+        **STAFF_ERRORS,
+        403: {"model": AuthoringError, "description": "Export permission denied"},
+        413: {"model": AuthoringError, "description": "Too many rows for one export"},
+        422: {"model": AuthoringError, "description": "Invalid range"},
+        200: {
+            "description": "The revisions",
+            "content": {
+                "text/csv": {"schema": {"type": "string"}},
+                "application/json": {"schema": {"type": "array", "items": {}}},
+            },
+        },
+    },
+)
+async def export_products(
+    *,
+    user: BrowserUser,
+    app_session: SessionDep,
+    session: AuthoringSessionDep,
+    start: Annotated[datetime, Query(description="Inclusive start (with time zone)")],
+    end: Annotated[datetime, Query(description="Exclusive end (with time zone)")],
+    export_format: Annotated[
+        export_stream.ExportFormat, Query(alias="format")
+    ] = export_stream.ExportFormat.CSV,
+) -> StreamingResponse:
+    require_permission(current_user=user, permission_key="wxproducts.export")
+    export_stream.check_range(start, end)
+    try:
+        rows = await export.count(session, start, end)
+    except SQLAlchemyError, OSError, TimeoutError:
+        raise WeatherUnavailable()
+    if rows > export_stream.MAX_ROWS:
+        raise AppException("Too many rows for one export; choose a shorter range", 413)
+    audit.set_actor(app_session, user.id)
+    await audit.record_change(
+        app_session,
+        entity_type="gms_export",
+        entity_id="wxproducts",
+        record_type="export",
+        record_id="wxproducts",
+        action="export",
+        changes={
+            "format": (None, export_format.value),
+            "start": (None, start.isoformat()),
+            "end": (None, end.isoformat()),
+            "rows": (None, rows),
+        },
+    )
+    await app_session.commit()
+    await release_before_streaming(app_session, session)
+    return StreamingResponse(
+        export.stream(start, end, export_format),
+        media_type=export_stream.MEDIA_TYPES[export_format],
+        headers={
+            **NO_STORE,
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f'attachment; filename="gms-products.{export_format.value}"',
+        },
     )
