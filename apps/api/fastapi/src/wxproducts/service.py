@@ -243,6 +243,35 @@ async def list_authored(
     return list((await session.execute(statement)).scalars())
 
 
+async def actor_names(
+    main_session: AsyncSession,
+    rows: list[ProductRevision] | list[AviationDraftRevision],
+) -> dict[str, str]:
+    """Names for the actors of history rows, looked up in the main database.
+
+    The revision trails store the user id only. A row written before 0007 keeps its
+    stored name; a user no longer found shows as "Former staff member".
+    """
+    ids: dict[str, UUID] = {}
+    for row in rows:
+        try:
+            ids[row.actor_id] = UUID(row.actor_id)
+        except ValueError:
+            continue
+    users = (
+        (await main_session.execute(select(User).where(User.id.in_(ids.values()))))
+        .scalars()
+        .all()
+        if ids
+        else []
+    )
+    found = {str(user.id): user.full_name or user.email for user in users}
+    return {
+        row.actor_id: found.get(row.actor_id) or row.actor_name or "Former staff member"
+        for row in rows
+    }
+
+
 async def history(
     session: AsyncSession, product_id: UUID, allowed_kinds: list[str]
 ) -> list[ProductRevision]:
@@ -414,7 +443,6 @@ async def write_product(
                 action=body.action,
                 content=content,
                 actor_id=str(actor.id),
-                actor_name=actor.full_name or actor.email,
                 change_summary=body.changeSummary,
                 created_at=now,
             )
@@ -489,7 +517,6 @@ async def save_aviation_draft(
                 revision=row.revision,
                 content=content,
                 actor_id=row.actor_id,
-                actor_name=row.actor_name,
                 recorded_at=now,
             )
         )

@@ -2,11 +2,16 @@
 
 ``authored_product_revisions`` and ``aviation_draft_revisions`` are the change
 history of the weather products (#2906). They were immutable by convention only.
-Triggers now refuse UPDATE, DELETE and TRUNCATE on both from the application and
-any ordinary role, as migration 0006 does for ``tropical_system_changes``. It is
-not a hard guarantee: the table owner or a superuser can still disable or drop a
-trigger. Expand only: nothing is dropped; the downgrade removes the guards.
+Triggers now refuse UPDATE, DELETE and TRUNCATE on both, so the application cannot
+change history, as migration 0006 does for ``tropical_system_changes``. This is not
+tamper-proofing: the database owner role can still disable or drop the triggers
+(#3410 review). New rows store the user id only and ``actor_name`` becomes nullable
+(existing rows keep theirs); names are looked up when the history is shown. Expand
+only: nothing is dropped. The downgrade removes the guards, fills any missing name
+from the user id and restores NOT NULL.
 """
+
+import sqlalchemy as sa
 
 from alembic import op
 
@@ -52,9 +57,18 @@ def _remove_guard(table: str) -> None:
 
 def upgrade() -> None:
     for table in TABLES:
+        op.alter_column(table, "actor_name", nullable=True)
         _install_guard(table)  # migration-safety: no destructive ops
 
 
 def downgrade() -> None:
     for table in TABLES:
         _remove_guard(table)
+        name = sa.column("actor_name", sa.Text)
+        user = sa.column("actor_id", sa.Text)
+        op.execute(
+            sa.update(sa.table(table, name, user))
+            .where(name.is_(None))
+            .values(actor_name=user)
+        )
+        op.alter_column(table, "actor_name", nullable=False)

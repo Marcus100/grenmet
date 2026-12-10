@@ -10,6 +10,7 @@ from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
+from src.dependencies import SessionDep
 from src.exceptions import NotFoundError
 from src.utils.pdf_response import pdf_response
 from src.utils.query_types import SqlDatetime, SqlText
@@ -414,14 +415,27 @@ async def load_history(
     *,
     author: AuthorDep,
     session: AuthoringSessionDep,
+    main_session: SessionDep,
     response: Response,
     product_id: UUID,
 ) -> ProductHistory:
     response.headers.update(NO_STORE)
     try:
         rows = await service.history(session, product_id, author.allowed_kinds)
+        names = await service.actor_names(main_session, rows)
         return ProductHistory(
-            history=[ProductHistoryEntry.model_validate(row) for row in rows]
+            history=[
+                ProductHistoryEntry.model_validate(
+                    {
+                        "revision": row.revision,
+                        "action": row.action,
+                        "actor_name": names[row.actor_id],
+                        "change_summary": row.change_summary,
+                        "created_at": row.created_at,
+                    }
+                )
+                for row in rows
+            ]
         )
     except SQLAlchemyError, OSError, TimeoutError:
         raise WeatherUnavailable()
@@ -589,6 +603,7 @@ async def load_aviation_history(
     *,
     author: AuthorDep,
     session: AuthoringSessionDep,
+    main_session: SessionDep,
     response: Response,
     draft_id: UUID,
 ) -> AviationHistory:
@@ -596,13 +611,14 @@ async def load_aviation_history(
     author.require_kind("aviation")
     try:
         rows = await service.aviation_history(session, draft_id)
+        names = await service.actor_names(main_session, rows)
         return AviationHistory(
             revisions=[
                 AviationRevisionRead(
                     **row.content,
                     revision=row.revision,
                     actor_id=row.actor_id,
-                    actor_name=row.actor_name,
+                    actor_name=names[row.actor_id],
                     recorded_at=row.recorded_at,
                 )
                 for row in rows

@@ -286,9 +286,14 @@ async def test_history_failure_rolls_back_product(
 
 
 async def test_private_routes_check_access_validate_and_preserve_contract(
-    async_client: httpx.AsyncClient, weather_sessions, actor, monkeypatch
+    async_client: httpx.AsyncClient, weather_sessions, actor, monkeypatch, db_async
 ):
     assert weather_sessions is not None
+    # History rows store the user id; the name is looked up in the main database.
+    actor.username = "duty-forecaster"
+    actor.hashed_password = "not-a-real-hash"
+    db_async.add(actor)
+    await db_async.commit()
     response = await async_client.get(
         "/api/v1/wxproducts/products?kind=marine&issue_date=2026-09-08"
     )

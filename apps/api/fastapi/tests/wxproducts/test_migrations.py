@@ -410,6 +410,36 @@ def test_revision_trails_refuse_update_delete_and_truncate(
                 connection.execute(text(statement))
     with fresh_weather_engine.connect() as connection:
         assert (
-            connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
-            == 1
+            connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() == 1
+        )
+
+
+def test_0007_downgrade_removes_the_revision_guards(
+    fresh_weather_engine: Engine,
+) -> None:
+    migrate(fresh_weather_engine)
+    config = Config(str(ROOT / "src/wxproducts/alembic.ini"))
+    config.attributes["expected_database"] = fresh_weather_engine.url.database
+    with fresh_weather_engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.downgrade(config, "wxproducts_0006")
+    with fresh_weather_engine.connect() as connection:
+        assert (
+            connection.execute(
+                text(
+                    "SELECT count(*) FROM pg_trigger WHERE tgname LIKE "
+                    "'authored_product_revisions_append_only%' OR tgname LIKE "
+                    "'aviation_draft_revisions_append_only%'"
+                )
+            ).scalar_one()
+            == 0
+        )
+        assert (
+            connection.execute(
+                text(
+                    "SELECT count(*) FROM pg_proc WHERE proname LIKE "
+                    "'%revisions_append_only'"
+                )
+            ).scalar_one()
+            == 0
         )
