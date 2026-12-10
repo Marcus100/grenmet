@@ -43,7 +43,7 @@ from src.auth.schemas import SessionLoginResponse
 from src.dependencies import SessionDep
 from src.models import ApiError, Message
 from src.openapi_responses import RateLimitedBody
-from src.rate_limit import limiter, mail_limit_address
+from src.rate_limit import handoff_redeem_address, limiter, mail_limit_address
 
 router = APIRouter(prefix="/auth/apps/{app}", tags=["auth"])
 account_router = APIRouter(prefix="/auth/account/apps", tags=["auth"])
@@ -332,7 +332,7 @@ async def app_handoff_start(
         503: {"model": ApiError, "description": "Single sign-on is not configured"},
     },
 )
-@limiter.limit("60/minute")
+@limiter.limit("60/minute", key_func=handoff_redeem_address)
 async def app_handoff_redeem(
     *, request: Request, session: SessionDep, app: AppDep, body: AppHandoffRedeem
 ) -> SessionLoginResponse:

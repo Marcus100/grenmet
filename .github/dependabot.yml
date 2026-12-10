@@ -15,8 +15,13 @@ version: 2
 updates:
   # GitHub Actions
   - package-ecosystem: github-actions
-    directory: /
+    # "/" covers .github/workflows; the composite actions each need their own
+    # directory (Dependabot does not look inside .github/actions from "/").
+    directories:
+      - /
+      - /.github/actions/*
     target-branch: dev
+    open-pull-requests-limit: 2
     schedule:
       interval: weekly
     commit-message:
@@ -94,6 +99,10 @@ updates:
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
+      - dependency-name: "*/python"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
 
   # Docker (Web apps — keeps the pinned node:24-alpine digest fresh)
   - package-ecosystem: docker
@@ -105,13 +114,147 @@ updates:
     commit-message:
       prefix: ⬆
     ignore:
-      # Node stays on Active LTS. Node 26 does not enter LTS until October 2026;
-      # taking it now moves the whole chain onto Current. Digest and minor refreshes
-      # of node:24-alpine still flow through. Revisit in October 2026, when 24 also
-      # shifts to Maintenance.
+      # Node stays on 24. Node 26 is held until #1437 (toolchain upgrades) lands,
+      # which replaces Corepack first. Digest and minor refreshes of node:24-alpine
+      # still flow through. Lift this entry when #1437 closes.
       - dependency-name: node
         update-types:
           - version-update:semver-major
+      - dependency-name: "*/node"
+        update-types:
+          - version-update:semver-major
+
+  # Docker (weather collectors image — same Python as the API)
+  - package-ecosystem: docker
+    directory: /infra/weather
+    target-branch: dev
+    open-pull-requests-limit: 2
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ⬆
+    ignore:
+      # Standardized on the uv workspace interpreter; see the API image above.
+      - dependency-name: python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: "*/python"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+
+  # Docker (devcontainer image)
+  - package-ecosystem: docker
+    directory: /.devcontainer
+    target-branch: dev
+    open-pull-requests-limit: 2
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ⬆
+    ignore:
+      # Same Node hold as the web images (#1437).
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "*/node"
+        update-types:
+          - version-update:semver-major
+
+  # Docker (SURFACE, vendored): runtime majors and minors follow upstream (see the
+  # pip entry above). Digest and patch refreshes still flow through.
+  - package-ecosystem: docker
+    directories:
+      - /surface
+      - /surface/api
+      - /surface/nginx
+    target-branch: dev
+    open-pull-requests-limit: 2
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ⬆
+    ignore:
+      - dependency-name: python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: "*/python"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: nginx
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      - dependency-name: "*/nginx"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+
+  # Docker Compose (wis2box). Images are deliberately pinned to wis2box 1.3.0
+  # (Elasticsearch 8, Loki 2, Prometheus 2, Traefik v2): no major bumps by bot.
+  - package-ecosystem: docker-compose
+    directory: /wis2box
+    target-branch: dev
+    open-pull-requests-limit: 2
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ⬆
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+
+  # Docker Compose (weather stack, SURFACE, verification harness)
+  - package-ecosystem: docker-compose
+    directories:
+      - /infra/weather
+      - /surface
+      - /scripts/verification
+    target-branch: dev
+    open-pull-requests-limit: 2
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ⬆
+    ignore:
+      # PostgreSQL majors are planned by hand (#2650, #2588).
+      - dependency-name: postgres
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "*/postgres"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "*postgis"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "*timescaledb-ha"
+        update-types:
+          - version-update:semver-major
+
+  # Dev container features. devcontainer.json has none today, so this is idle until
+  # one is added; kept so a future feature is not missed.
+  - package-ecosystem: devcontainers
+    directory: /
+    target-branch: dev
+    open-pull-requests-limit: 2
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ⬆
+
+  # pre-commit hook revisions (apps/api/fastapi/.pre-commit-config.yaml)
+  - package-ecosystem: pre-commit
+    directory: /apps/api/fastapi
+    target-branch: dev
+    open-pull-requests-limit: 2
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ⬆
 
   # Docker Compose (API)
   - package-ecosystem: docker-compose

@@ -48,10 +48,6 @@ export function ChangePasswordForm({
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const next = String(data.get("new_password") ?? "");
-        if (next !== data.get("confirm_password")) {
-          setError("New passwords must match.");
-          return;
-        }
         setBusy(true);
         setError("");
         try {
@@ -96,12 +92,6 @@ export function ChangePasswordForm({
         name="new_password"
         placeholder="At least 12 characters"
         showStrength
-      />
-      <PasswordField
-        autoComplete="new-password"
-        id="confirm_password"
-        label="Confirm new password"
-        name="confirm_password"
       />
       <button
         className={primaryButtonClass}

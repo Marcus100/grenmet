@@ -1,5 +1,6 @@
 """Exercise fresh installation and non-destructive Drizzle adoption on real DBs."""
 
+import itertools
 import json
 import os
 import subprocess
@@ -158,7 +159,7 @@ def test_wxproducts_migrations_form_one_chain_with_a_single_head() -> None:
     assert len(heads) == 1, heads
     # Ancestry, not the head's name: a new migration must not break this test.
     revisions = list(script.walk_revisions())
-    for newer, older in zip(revisions, revisions[1:], strict=False):
+    for newer, older in itertools.pairwise(revisions):
         assert newer.down_revision == older.revision, newer.revision
     assert revisions[-1].down_revision is None
     chain = {rev.revision for rev in revisions}

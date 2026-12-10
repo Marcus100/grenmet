@@ -8,6 +8,7 @@ from src.audit.models import AuditEntry
 from src.auth.access import effective_roles
 from src.auth.models import Role, RoleAssignmentScope, UserRoleAssignment
 from src.auth.policy import STAFF_ROLE, _active_assignments
+from src.baseline.console_guard import TRUSTED
 from src.exceptions import AppException
 from src.hr import service
 from src.hr.models import EmploymentRecord, EmploymentStatus, Organisation
@@ -84,7 +85,7 @@ async def test_baseline_staff_role_survives_ended_employment(
         current_user=admin,
         target_user_id=user.id,
         employment_update=EmploymentUpdate(status=EmploymentStatus.TERMINATED),
-        approval_update=None,
+        console_guard=TRUSTED,
     )
     await db_async.refresh(own)
     assert own.effective_to is None
@@ -108,7 +109,7 @@ async def test_end_employment_service_expires_assignments_with_audit(
         current_user=admin,
         target_user_id=user.id,
         employment_update=EmploymentUpdate(status=EmploymentStatus.TERMINATED),
-        approval_update=None,
+        console_guard=TRUSTED,
     )
 
     row = await db_async.scalar(
@@ -145,7 +146,7 @@ async def test_nobody_edits_their_own_employment_status(
             current_user=user,
             target_user_id=user.id,
             employment_update=EmploymentUpdate(status=EmploymentStatus.TERMINATED),
-            approval_update=None,
+            console_guard=TRUSTED,
         )
     assert raised.value.status_code == 400
     record = await db_async.scalar(
@@ -165,7 +166,7 @@ async def test_nobody_edits_their_own_employment_status(
         employment_update=EmploymentUpdate(
             status=EmploymentStatus.ACTIVE, position="Senior Officer"
         ),
-        approval_update=None,
+        console_guard=TRUSTED,
     )
     await db_async.refresh(record)
     assert record.position == "Senior Officer"
@@ -270,7 +271,7 @@ async def _end(db: AsyncSession, actor, user, status: EmploymentStatus) -> None:
         current_user=actor,
         target_user_id=user.id,
         employment_update=EmploymentUpdate(status=status),
-        approval_update=None,
+        console_guard=TRUSTED,
     )
 
 
@@ -373,7 +374,7 @@ async def test_empty_employment_status_is_rejected(db_async: AsyncSession) -> No
             current_user=superuser,
             target_user_id=user.id,
             employment_update=EmploymentUpdate.model_validate({"status": None}),
-            approval_update=None,
+            console_guard=TRUSTED,
         )
     assert raised.value.status_code == 400
     await db_async.refresh(record)

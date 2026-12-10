@@ -38,9 +38,31 @@ export function parseModuleTiers(text) {
   return tiers;
 }
 
-const MODULE_TIERS = parseModuleTiers(
-  readFileSync(new URL(`../../${MODULE_TIERS_PATH}`, import.meta.url), "utf8")
-);
+/**
+ * The module tier list, or an empty list when the file is absent (a sparse
+ * checkout that lacks it). An empty list makes every API module risk:high, so
+ * a missing file can only raise a tier, never lower it. Any other read or
+ * parse error still throws.
+ */
+export function loadModuleTiers(
+  read = () =>
+    readFileSync(
+      new URL(`../../${MODULE_TIERS_PATH}`, import.meta.url),
+      "utf8"
+    )
+) {
+  try {
+    return parseModuleTiers(read());
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+    console.error(
+      `risk-tier: ${MODULE_TIERS_PATH} is missing; every API module counts as risk:high`
+    );
+    return {};
+  }
+}
+
+const MODULE_TIERS = loadModuleTiers();
 const modulesAt = (wanted) =>
   Object.entries(MODULE_TIERS)
     .filter(([, tier]) => tier === wanted)
@@ -118,8 +140,8 @@ const HIGH = [
     "container build",
   ],
   [/^\.claude\/(?:hooks|settings[^/]*\.json)|^\.codex\//u, "agent guardrail"],
-  // Agent-rules files are owner-merge with security and Codex review lines
-  // (AGENTS.md): every AGENTS.md, .claude, .agents, docs/agents; guardrail
+  // Agent-rules files merge once the body carries the Security review
+  // line (AGENTS.md): every AGENTS.md, .claude, .agents, docs/agents; guardrail
   // tests are covered by the scripts rule below.
   [
     /(?:^|\/)AGENTS\.md$|^\.(?:claude|agents)\/|^docs\/agents\//u,

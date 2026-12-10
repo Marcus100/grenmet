@@ -9,7 +9,12 @@ from uuid import uuid4
 import pytest
 
 from src.eregister import publisher
-from src.eregister.models import STATUS_FAILED, STATUS_QUEUED, STATUS_SENT, ERegisterSend
+from src.eregister.models import (
+    STATUS_FAILED,
+    STATUS_QUEUED,
+    STATUS_SENT,
+    ERegisterSend,
+)
 from src.utils.datetime import utc_now
 
 TOLERANCE = timedelta(seconds=5)

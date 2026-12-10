@@ -74,6 +74,53 @@ Cloudflare (ADR-0036 amendment, 27 Oct 2026).
   needs (for example a server-to-server token) are Worker secrets set by the
   owner, never committed.
 
+### Phase 2 pilot result (9 December 2026, #2652)
+
+Events builds and runs on workerd with `@opennextjs/cloudflare` 1.20.18 and
+`wrangler` 4.168.0 on Next 16.4.6. No hard blocker was found. Checked locally
+with `wrangler dev`: home, calendar, event page, missing event (404), sign-in
+redirect, the single sign-on start, `runtime-env.js` from Worker vars, the CSP
+header and Sentry delivery. Findings:
+
+- The Worker is about 5.0 MB gzipped, so it needs Workers Paid (limit 10 MB).
+- OpenNext 1.20.18 omits the chunks that only `instrumentation.js` uses; the
+  app's build script copies them (runbook, Files).
+- `@sentry/nextjs` loads and sends events inside workerd; `@sentry/cloudflare`
+  was not needed. No automatic spans without Node's diagnostics channel.
+- `src/proxy.ts` runs as OpenNext's experimental Node.js middleware.
+- Not yet verified: signed-in flows, deployed behaviour, the origin gate for
+  Worker calls to the API, and edge caching of public pages. Runbook:
+  `docs/operations/events-on-workers.md`.
+
+### Phase 3, gms (9 December 2026, #2653)
+
+gms (weather) builds for Workers like Events. Differences: no sign-in; the CMS
+is reached on its public host (Payload stays on Docker); image optimisation is
+off in the Workers build. Additive and off until the owner deploys it.
+Runbook: `docs/operations/gms-on-workers.md`.
+
+### Phase 3, gmsdash (9 December 2026, #2653)
+
+gmsdash builds for Workers with the same config as Events (`wrangler.jsonc`,
+`open-next.config.ts`, build script, Sentry flush). Checked locally with
+`wrangler dev`: health, `/runtime-env.js` from Worker vars, the CSP header and
+the sign-in redirect. Additive and off: Docker still serves traffic until the
+owner cuts over. Runbook: `docs/operations/gmsdash-on-workers.md`.
+
+### Phase 4, account (9 December 2026, #2654)
+
+account builds for Workers like Events. Workers observability is off (an
+invitation token travels in the sign-in `returnTo` query). Additive and off
+until the owner deploys it. Runbook: `docs/operations/account-on-workers.md`.
+
+### Phase 4, bookings (9 December 2026, #2654)
+
+bookings builds for Workers like Events. Differences: Workers observability is
+off (private booking links carry a token in the path, and Traefik turns access
+logs off for them). Additive
+and off until the owner deploys it. Runbook:
+`docs/operations/bookings-on-workers.md`.
+
 ### Rollback
 
 Each moved app keeps its compose service for one release, disabled by a
@@ -116,3 +163,19 @@ sized separately and not changed by this ADR.
 - Apps that sign in now run outside the droplets; sessions and data still live
   in the API on the droplets (ADR-0061 principle).
 - The CAP desk and Payload CMS stay on Docker until a separate decision.
+
+## Amendment, 10 Dec 2026
+
+Refs #2697; configuration method in [ADR-0083](0083-cloudflare-configuration-as-code.md).
+
+- **Object storage and backups** move from DigitalOcean Spaces to R2, after a
+  processing notice to GAA and GMS (ADR-0033). Spaces is kept 30 days after
+  the move, then cancelled. CMS media moves to R2 later.
+- **Sizing.** After ADR-0073 phase 4, staging is rebuilt on a 2 GB droplet. This answers and supersedes the follow-up question in [Bill reduction](#bill-reduction). Production
+  stays at 4 GB until measured headroom is at least 40% across a deploy.
+- **Cutovers and rollbacks** are infrastructure-as-code PRs: changing a host's
+  target is the cutover and reverting the PR is the rollback.
+- **Explicitly not moving:** api, worker, nhc-worker, Postgres, Redis, the CAP
+  desk, the weather hosts and Traefik. No D1, KV, Queues or Hyperdrive for
+  domain data.
+- **Payload CMS on Workers** needs its own decision.

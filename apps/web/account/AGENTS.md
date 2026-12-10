@@ -60,6 +60,7 @@ src/app/
   profile/name|phone/page.tsx  ← one-field editors; server actions in `profile/actions.ts` PATCH `/auth/users/me/profile`, then `/profile?saved=…`
   appearance/page.tsx          ← Appearance (#2476): the theme choice (`ThemeChoice`); a "Data & privacy" row beside notification preferences
   security/page.tsx            ← Security: two-step sign-in, recovery codes, sign-in methods, email change (server read, client mutations)
+  security/page.tsx (Passkeys, #3094) ← hidden when `GET /auth/passkeys` is 404 (flag `passkeys` off); `components/passkeys/` lists, renames and removes through the generated hooks; a `recent_sign_in_required`/`two_step_session_required` 403 on remove shows `SignInAgainForm` (`/auth/reauth`, back to `/security`), never the inline confirm, because the API ignores that proof for passkeys; "Add a passkey" links to `auth.barrels.gd/passkeys/new?returnTo=<this origin>/security`
   security/password/page.tsx   ← change password (asks for the current one; every session ends), or for an email-code account `AddPasswordForm` (#3078): two fields right after a code sign-in, else an inline emailed 6-digit code; this session stays signed in
   security/sessions/page.tsx   ← devices signed in, sign one out, sign out everywhere
   apps/page.tsx                ← my apps (#2728): a logo grid in two shelves, "Your apps" and "More apps" (both always shown); a joined tile with a known address opens the app, any other tile opens its sheet (native `<dialog>`, `components/app-gallery/`); every sheet trigger is a real link to `/apps?app=<key>`, which shows the same details in the page without script; Join, Leave and the wording live in the sheet (`apps/actions.ts`, `lib/account-apps.ts`, `lib/app-gallery.ts`); the API's session is this app's cookie
@@ -228,3 +229,8 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   next sign-in asks for the authenticator; #2366). Other 4xx keep `/auth/start`.
 - Preference errors never show the API's wording (`lib/notification-preferences.ts`);
   only 5xx and network failures are reported (`account-notification-preferences`).
+
+## Cloudflare Workers (ADR-0073, #2654)
+
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-account-workers.yml`; Docker `web-account` stays the live service until the owner cuts the domain over. Workers observability stays off: an invitation token travels in `/signin?returnTo=`. Runbook: `docs/operations/account-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks.
+

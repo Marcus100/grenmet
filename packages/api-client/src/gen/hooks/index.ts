@@ -199,6 +199,11 @@ export {
   useAuthConfirmActivation,
 } from "./useAuthConfirmActivation.js";
 export {
+  authConfirmIdentityMeMutationKey,
+  authConfirmIdentityMeMutationOptions,
+  useAuthConfirmIdentityMe,
+} from "./useAuthConfirmIdentityMe.js";
+export {
   authCreateOnboardingAccountMutationKey,
   authCreateOnboardingAccountMutationOptions,
   useAuthCreateOnboardingAccount,
@@ -218,6 +223,11 @@ export {
   authCreateRoleAssignmentMutationOptions,
   useAuthCreateRoleAssignment,
 } from "./useAuthCreateRoleAssignment.js";
+export {
+  authCreateStepUpRequestMutationKey,
+  authCreateStepUpRequestMutationOptions,
+  useAuthCreateStepUpRequest,
+} from "./useAuthCreateStepUpRequest.js";
 export {
   authCreateSuperuserInvitationMutationKey,
   authCreateSuperuserInvitationMutationOptions,
@@ -248,6 +258,11 @@ export {
   authDeleteUserMeMutationOptions,
   useAuthDeleteUserMe,
 } from "./useAuthDeleteUserMe.js";
+export {
+  authDescribeStepUpMutationKey,
+  authDescribeStepUpMutationOptions,
+  useAuthDescribeStepUp,
+} from "./useAuthDescribeStepUp.js";
 export {
   authEmailConfirmMutationKey,
   authEmailConfirmMutationOptions,
@@ -394,6 +409,11 @@ export {
   useAuthListAccountApps,
 } from "./useAuthListAccountApps.js";
 export {
+  authListPasskeysQueryKey,
+  authListPasskeysQueryOptions,
+  useAuthListPasskeys,
+} from "./useAuthListPasskeys.js";
+export {
   authListSuperuserInvitationsQueryKey,
   authListSuperuserInvitationsQueryOptions,
   useAuthListSuperuserInvitations,
@@ -419,6 +439,11 @@ export {
   useAuthLogoutSession,
 } from "./useAuthLogoutSession.js";
 export {
+  authPasskeyEligibilityQueryKey,
+  authPasskeyEligibilityQueryOptions,
+  useAuthPasskeyEligibility,
+} from "./useAuthPasskeyEligibility.js";
+export {
   authRecordAccessReviewMutationKey,
   authRecordAccessReviewMutationOptions,
   useAuthRecordAccessReview,
@@ -434,15 +459,40 @@ export {
   useAuthRecoverPasswordHtmlContent,
 } from "./useAuthRecoverPasswordHtmlContent.js";
 export {
+  authRedeemStepUpMutationKey,
+  authRedeemStepUpMutationOptions,
+  useAuthRedeemStepUp,
+} from "./useAuthRedeemStepUp.js";
+export {
   authRefreshSessionMutationKey,
   authRefreshSessionMutationOptions,
   useAuthRefreshSession,
 } from "./useAuthRefreshSession.js";
 export {
+  authRegisterOptionsMutationKey,
+  authRegisterOptionsMutationOptions,
+  useAuthRegisterOptions,
+} from "./useAuthRegisterOptions.js";
+export {
   authRegisterUserMutationKey,
   authRegisterUserMutationOptions,
   useAuthRegisterUser,
 } from "./useAuthRegisterUser.js";
+export {
+  authRegisterVerifyMutationKey,
+  authRegisterVerifyMutationOptions,
+  useAuthRegisterVerify,
+} from "./useAuthRegisterVerify.js";
+export {
+  authRemovePasskeyMutationKey,
+  authRemovePasskeyMutationOptions,
+  useAuthRemovePasskey,
+} from "./useAuthRemovePasskey.js";
+export {
+  authRenamePasskeyMutationKey,
+  authRenamePasskeyMutationOptions,
+  useAuthRenamePasskey,
+} from "./useAuthRenamePasskey.js";
 export {
   authReplaceRecoveryCodesMutationKey,
   authReplaceRecoveryCodesMutationOptions,
@@ -484,20 +534,60 @@ export {
   useAuthRevokeSuperuserInvitation,
 } from "./useAuthRevokeSuperuserInvitation.js";
 export {
+  authSecondStepOptionsMutationKey,
+  authSecondStepOptionsMutationOptions,
+  useAuthSecondStepOptions,
+} from "./useAuthSecondStepOptions.js";
+export {
+  authSecondStepRecoveryMutationKey,
+  authSecondStepRecoveryMutationOptions,
+  useAuthSecondStepRecovery,
+} from "./useAuthSecondStepRecovery.js";
+export {
+  authSecondStepVerifyMutationKey,
+  authSecondStepVerifyMutationOptions,
+  useAuthSecondStepVerify,
+} from "./useAuthSecondStepVerify.js";
+export {
   authSendAddPasswordCodeMutationKey,
   authSendAddPasswordCodeMutationOptions,
   useAuthSendAddPasswordCode,
 } from "./useAuthSendAddPasswordCode.js";
+export {
+  authSendConfirmIdentityCodeMutationKey,
+  authSendConfirmIdentityCodeMutationOptions,
+  useAuthSendConfirmIdentityCode,
+} from "./useAuthSendConfirmIdentityCode.js";
 export {
   authSendEmailChangeCodeMutationKey,
   authSendEmailChangeCodeMutationOptions,
   useAuthSendEmailChangeCode,
 } from "./useAuthSendEmailChangeCode.js";
 export {
+  authSignInOptionsMutationKey,
+  authSignInOptionsMutationOptions,
+  useAuthSignInOptions,
+} from "./useAuthSignInOptions.js";
+export {
+  authSignInVerifyMutationKey,
+  authSignInVerifyMutationOptions,
+  useAuthSignInVerify,
+} from "./useAuthSignInVerify.js";
+export {
+  authStepUpOptionsMutationKey,
+  authStepUpOptionsMutationOptions,
+  useAuthStepUpOptions,
+} from "./useAuthStepUpOptions.js";
+export {
   authStepUpSessionMutationKey,
   authStepUpSessionMutationOptions,
   useAuthStepUpSession,
 } from "./useAuthStepUpSession.js";
+export {
+  authStepUpVerifyMutationKey,
+  authStepUpVerifyMutationOptions,
+  useAuthStepUpVerify,
+} from "./useAuthStepUpVerify.js";
 export {
   authSuperuserInvitationCodeMutationKey,
   authSuperuserInvitationCodeMutationOptions,
@@ -558,6 +648,41 @@ export {
   authUpdateUserMeMutationOptions,
   useAuthUpdateUserMe,
 } from "./useAuthUpdateUserMe.js";
+export {
+  aviationmetCancelWarningMutationKey,
+  aviationmetCancelWarningMutationOptions,
+  useAviationmetCancelWarning,
+} from "./useAviationmetCancelWarning.js";
+export {
+  aviationmetCheckWarningMutationKey,
+  aviationmetCheckWarningMutationOptions,
+  useAviationmetCheckWarning,
+} from "./useAviationmetCheckWarning.js";
+export {
+  aviationmetCreateWarningMutationKey,
+  aviationmetCreateWarningMutationOptions,
+  useAviationmetCreateWarning,
+} from "./useAviationmetCreateWarning.js";
+export {
+  aviationmetGetWarningQueryKey,
+  aviationmetGetWarningQueryOptions,
+  useAviationmetGetWarning,
+} from "./useAviationmetGetWarning.js";
+export {
+  aviationmetIssueWarningMutationKey,
+  aviationmetIssueWarningMutationOptions,
+  useAviationmetIssueWarning,
+} from "./useAviationmetIssueWarning.js";
+export {
+  aviationmetListWarningsQueryKey,
+  aviationmetListWarningsQueryOptions,
+  useAviationmetListWarnings,
+} from "./useAviationmetListWarnings.js";
+export {
+  aviationmetUpdateWarningMutationKey,
+  aviationmetUpdateWarningMutationOptions,
+  useAviationmetUpdateWarning,
+} from "./useAviationmetUpdateWarning.js";
 export {
   billingCreateAppSubscriptionCheckoutMutationKey,
   billingCreateAppSubscriptionCheckoutMutationOptions,
@@ -2199,6 +2324,11 @@ export {
   useHrActionShiftSwap,
 } from "./useHrActionShiftSwap.js";
 export {
+  hrAddStaffMemberMutationKey,
+  hrAddStaffMemberMutationOptions,
+  useHrAddStaffMember,
+} from "./useHrAddStaffMember.js";
+export {
   hrAddTerminalUserMutationKey,
   hrAddTerminalUserMutationOptions,
   useHrAddTerminalUser,
@@ -3314,6 +3444,21 @@ export {
   useIncidentsUpdateParty,
 } from "./useIncidentsUpdateParty.js";
 export {
+  janitorialAttachProblemPhotoMutationKey,
+  janitorialAttachProblemPhotoMutationOptions,
+  useJanitorialAttachProblemPhoto,
+} from "./useJanitorialAttachProblemPhoto.js";
+export {
+  janitorialAttachVisitPhotoMutationKey,
+  janitorialAttachVisitPhotoMutationOptions,
+  useJanitorialAttachVisitPhoto,
+} from "./useJanitorialAttachVisitPhoto.js";
+export {
+  janitorialCompleteVisitMutationKey,
+  janitorialCompleteVisitMutationOptions,
+  useJanitorialCompleteVisit,
+} from "./useJanitorialCompleteVisit.js";
+export {
   janitorialCreateAreaMutationKey,
   janitorialCreateAreaMutationOptions,
   useJanitorialCreateArea,
@@ -3369,6 +3514,11 @@ export {
   useJanitorialGetAccess,
 } from "./useJanitorialGetAccess.js";
 export {
+  janitorialGetAreaQrQueryKey,
+  janitorialGetAreaQrQueryOptions,
+  useJanitorialGetAreaQr,
+} from "./useJanitorialGetAreaQr.js";
+export {
   janitorialGetCatalogueQueryKey,
   janitorialGetCatalogueQueryOptions,
   useJanitorialGetCatalogue,
@@ -3384,10 +3534,55 @@ export {
   useJanitorialListGrants,
 } from "./useJanitorialListGrants.js";
 export {
+  janitorialListMyProblemsQueryKey,
+  janitorialListMyProblemsQueryOptions,
+  useJanitorialListMyProblems,
+} from "./useJanitorialListMyProblems.js";
+export {
+  janitorialListMyShiftsQueryKey,
+  janitorialListMyShiftsQueryOptions,
+  useJanitorialListMyShifts,
+} from "./useJanitorialListMyShifts.js";
+export {
+  janitorialListMyVisitsQueryKey,
+  janitorialListMyVisitsQueryOptions,
+  useJanitorialListMyVisits,
+} from "./useJanitorialListMyVisits.js";
+export {
+  janitorialListProblemsQueryKey,
+  janitorialListProblemsQueryOptions,
+  useJanitorialListProblems,
+} from "./useJanitorialListProblems.js";
+export {
   janitorialListStaffQueryKey,
   janitorialListStaffQueryOptions,
   useJanitorialListStaff,
 } from "./useJanitorialListStaff.js";
+export {
+  janitorialPhotoUploadSetupQueryKey,
+  janitorialPhotoUploadSetupQueryOptions,
+  useJanitorialPhotoUploadSetup,
+} from "./useJanitorialPhotoUploadSetup.js";
+export {
+  janitorialProblemPhotoLinkQueryKey,
+  janitorialProblemPhotoLinkQueryOptions,
+  useJanitorialProblemPhotoLink,
+} from "./useJanitorialProblemPhotoLink.js";
+export {
+  janitorialReportProblemMutationKey,
+  janitorialReportProblemMutationOptions,
+  useJanitorialReportProblem,
+} from "./useJanitorialReportProblem.js";
+export {
+  janitorialReportPublicProblemMutationKey,
+  janitorialReportPublicProblemMutationOptions,
+  useJanitorialReportPublicProblem,
+} from "./useJanitorialReportPublicProblem.js";
+export {
+  janitorialResolveProblemMutationKey,
+  janitorialResolveProblemMutationOptions,
+  useJanitorialResolveProblem,
+} from "./useJanitorialResolveProblem.js";
 export {
   janitorialRevokeGrantMutationKey,
   janitorialRevokeGrantMutationOptions,
@@ -3398,6 +3593,11 @@ export {
   janitorialSpecQueryOptions,
   useJanitorialSpec,
 } from "./useJanitorialSpec.js";
+export {
+  janitorialStartVisitMutationKey,
+  janitorialStartVisitMutationOptions,
+  useJanitorialStartVisit,
+} from "./useJanitorialStartVisit.js";
 export {
   janitorialUpdateAreaMutationKey,
   janitorialUpdateAreaMutationOptions,

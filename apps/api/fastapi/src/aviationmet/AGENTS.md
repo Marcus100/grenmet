@@ -1,0 +1,43 @@
+# aviationmet AGENTS.md
+
+Aerodrome and wind-shear warnings with a second-person check and a transmission
+log (ADR-0079 decision 5, issue #2884). GMS owns the data (ADR-0033); Barrels
+processes it. Module notes and what is not built yet: `__init__.py`.
+
+## Owners and scope
+
+- Product module, tier `high`, schema `aviationmet`, entitlement `aviationmet`.
+- Routes in the `org` zone only (`/aviationmet/org/warnings`), each behind one
+  `aviationmet.warnings.*` organisation key declared in `register.py`. No
+  superuser bypass, no API keys: the product is in `entitlements.NO_API_KEY_PRODUCTS`.
+- Cooperates by six integration events (`aviationmet.{aerodrome,wind_shear}_warning_{issued,cancelled,expired}`,
+  declared in `register.py`, published by `events.py`) and stored ids; never imports
+  another product (ADR-0077).
+
+## Invariants
+
+- **Two-person rule:** the drafter never checks their own warning, and the
+  checker never issues it (`transitions.py`; the database also refuses
+  `issued_by = checked_by`). No issue without a check.
+- **Independent check:** only the drafter edits a draft (403 otherwise), so the
+  content a checker reads was written by the drafter alone.
+- **A check names the revision it read** (`revision`, bumped by each edit); an edit since is a 409, so the checker approves exactly what they saw.
+- **One transition table:** every status write is in `transitions.py`; the row
+  lock in `service.py` settles concurrent moves.
+- **Validity:** a draft or edit must not have ended and may start at most 24 hours
+  ahead (`schemas.MAX_LEAD`) and at most 10 minutes ago (`schemas.PAST_TOLERANCE`); times need a zone. Check and issue refuse a warning
+  whose validity has ended. An issued warning that has ended is not cancelled; the
+  worker job `expire_warnings` (every five minutes) moves it to `expired`.
+- **Issue and cancel** each write one `transmission` row and publish one
+  `aviationmet.*` integration event in the caller's transaction (expiry publishes
+  the `_expired` event); the key is `<warning id>:<issue|cancel|expire>`,
+  so a repeat adds nothing. Nothing consumes them yet, so no outbox row exists. The text as sent is kept on the warning.
+- **Transmission log is insert only:** a database trigger refuses UPDATE and DELETE,
+  and its foreign keys restrict. Test cleanup lifts the trigger in `tests/conftest.py`.
+- **Free text** (`remarks`, `runway`, the cancel reason) is limited to the AFTN character set (no `=`,
+  no line breaks, no `NNNN` or `ZCZC`); it flows into the text sent.
+
+## Tests
+
+`tests/aviationmet/` (transitions, rendering, routes, validity), the cross-tenant
+matrix, the state-machine inventory row, `tests/organisations/test_api_keys.py`.

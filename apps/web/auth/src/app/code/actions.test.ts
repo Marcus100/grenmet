@@ -7,6 +7,9 @@ vi.mock("@barrelsgd/auth/server", () => ({ authApiFetch }));
 vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 const reportError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError }));
+// The one-time passkey prompt has its own tests (lib/passkey-offer.test.ts).
+const passkeyUpgradeDestination = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/passkey-offer", () => ({ passkeyUpgradeDestination }));
 vi.mock("@/lib/return-to", () => ({
   getSafeReturnTo: (value: string | null) =>
     value?.startsWith("/") ? value : null,
@@ -189,5 +192,33 @@ describe("emailCodeAction", () => {
     );
     expect(result.needsCheck).toBe(true);
     expect(result.step).toBe("code");
+  });
+});
+
+describe("emailCodeAction and the one-time passkey prompt", () => {
+  it("goes to the prompt when the offer is made, with returnTo kept", async () => {
+    authApiFetch.mockResolvedValueOnce({
+      access_token: "access",
+      session_token: "account-session",
+      session_expires_at: "2030-01-01T00:00:00Z",
+    });
+    passkeyUpgradeDestination.mockResolvedValueOnce(
+      "/passkeys/new?returnTo=%2Fcontinue"
+    );
+    const result = await outcome(
+      emailCodeAction(
+        { email: "kezia@example.com", error: null, step: "code" },
+        form({
+          email: "kezia@example.com",
+          code: "123456",
+          returnTo: "/continue?app=events",
+        })
+      )
+    );
+    expect(passkeyUpgradeDestination).toHaveBeenCalledWith(
+      "access",
+      "/continue?app=events"
+    );
+    expect(result).toBe("redirect:/passkeys/new?returnTo=%2Fcontinue");
   });
 });

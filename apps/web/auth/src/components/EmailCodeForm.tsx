@@ -193,7 +193,7 @@ function EmailCodeStep({
           </label>
           <input
             autoCapitalize="none"
-            autoComplete="email"
+            autoComplete="username webauthn"
             className={inputClass}
             defaultValue={state.email}
             id="email"

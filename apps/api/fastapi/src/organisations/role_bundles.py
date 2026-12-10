@@ -13,6 +13,8 @@ slice S4.
 
 from types import MappingProxyType
 
+from src.auth.permissions import ENTITLEMENT_OF_KEY
+
 ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     {
         # Events (ADR-0044 decision 3). Refunds and team management are separate
@@ -59,6 +61,18 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "incidents.incidents.manage",
                 "incidents.settings.manage",
             }
+        ),
+        # Aviation met (ADR-0079). Forecasters draft and issue; checkers give the
+        # second-person check and cannot issue what they checked.
+        "aviationmet-forecaster": frozenset(
+            {
+                "aviationmet.warnings.read",
+                "aviationmet.warnings.write",
+                "aviationmet.warnings.issue",
+            }
+        ),
+        "aviationmet-checker": frozenset(
+            {"aviationmet.warnings.read", "aviationmet.warnings.check"}
         ),
         # Safety (ADR-0069). Officers work cases; managers also accept risk,
         # verify actions, close cases and set the risk grid.
@@ -116,6 +130,14 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Incident manager",
             "Respond, close and reopen incidents, read private notes and set up categories.",
         ),
+        "aviationmet-forecaster": (
+            "Met forecaster",
+            "Draft, edit, issue and cancel aerodrome and wind-shear warnings.",
+        ),
+        "aviationmet-checker": (
+            "Met checker",
+            "Read warnings and give the second-person check on another person's draft.",
+        ),
         "safety-officer": (
             "Safety officer",
             "Report and work safety cases, assess risk and manage corrective actions.",
@@ -143,5 +165,8 @@ def bundle_keys(role_key: str) -> frozenset[str] | None:
 
 
 def product_of_key(permission_key: str) -> str:
-    """The entitlement key of an organisation key (``events.door.scan`` -> ``events``)."""
-    return permission_key.partition(".")[0]
+    """The entitlement of an organisation key (``events.door.scan`` -> ``events``).
+
+    Read from the key's manifest declaration (``PermissionDef.entitlement``, ADR-0080);
+    a key no manifest declares falls back to its first segment."""
+    return ENTITLEMENT_OF_KEY.get(permission_key, permission_key.partition(".")[0])

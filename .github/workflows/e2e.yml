@@ -41,7 +41,7 @@ jobs:
     outputs:
       journeys: ${{ steps.select.outputs.journeys }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           filter: blob:none
@@ -122,7 +122,7 @@ jobs:
         # The mail catcher: tests read the emailed codes from its API (#3066).
         # Same pinned image as infra/docker/docker-compose.yml (mirrored). CI and
         # the local test stack only; staging and production have none.
-        image: ghcr.io/marcus100/base/axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+        image: ghcr.io/barrels-grenada/base/axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
         options: >-
           --health-cmd "/mailpit readyz"
           --health-interval 10s
@@ -134,7 +134,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Install Redis and PDF system libraries
         # Redis comes from the runner's package archive, not a service container:
@@ -173,7 +173,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-local-path: ~/.cache/uv
@@ -204,6 +204,9 @@ jobs:
           exit 1
 
       - name: Start the API
+        env:
+          # The gate scanner app (served on :3064, below) calls the API from the browser.
+          BACKEND_CORS_ORIGINS: http://localhost:3064
         run: |
           nohup bash scripts/verification/e2e-api.sh serve > "$RUNNER_TEMP/api.log" 2>&1 &
           for attempt in $(seq 1 60); do
@@ -233,6 +236,12 @@ jobs:
           --filter=@barrelsgd/web-cap
           --filter=@barrelsgd/web-gaa-admin
           --filter=@barrelsgd/web-gms
+
+      - name: Build the gate scanner app under test
+        # Vite bakes the API address into the files at build time (apps/pwa/printix).
+        env:
+          VITE_API_URL: http://127.0.0.1:8000
+        run: pnpm --filter @barrelsgd/pwa-printix run build
 
       - name: Read the Playwright version
         id: playwright
@@ -278,6 +287,10 @@ jobs:
       - name: Journeys - gms (public pages)
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: pnpm --filter @barrelsgd/web-gms run test:e2e
+
+      - name: Journeys - events scanner (scan twice)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm --filter @barrelsgd/pwa-printix run test:e2e
 
       # UI smoke (#2760): the pages a pull request touches, opened in a real
       # browser at phone and desktop width, light and dark, against the build

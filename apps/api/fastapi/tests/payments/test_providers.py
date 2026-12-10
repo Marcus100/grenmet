@@ -1,4 +1,3 @@
-# ruff: noqa: ARG001  (pytest fixtures requested for their side effects)
 """Provider adapters: the live-key refusal, signatures and the Stripe test-mode client."""
 
 import inspect

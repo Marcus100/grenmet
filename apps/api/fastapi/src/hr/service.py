@@ -21,7 +21,11 @@ from src.auth.models import (
     UserImage,
 )
 from src.auth.policy import can_act_on_user, require_permission
-from src.baseline.employment_status import set_employment_status
+from src.baseline.console_guard import TRUSTED, ConsoleCheck, check_console_roles
+from src.baseline.employment_status import (
+    roles_ended_by_employment_change,
+    set_employment_status,
+)
 from src.baseline.staff_validation import validate_service_facts, validate_supervisor
 from src.config import settings
 from src.hr.leave import ledger
@@ -61,7 +65,6 @@ from .models import (
 from .schemas import (
     AddressPublic,
     ApprovalAuthorityPublic,
-    ApprovalAuthorityUpdate,
     DepartmentCreate,
     DepartmentPublic,
     DepartmentUpdate,
@@ -850,28 +853,20 @@ def _apply_employment_update(
     return employment
 
 
-def _apply_approval_update(
-    authority: ApprovalAuthority, updates: ApprovalAuthorityUpdate
-) -> ApprovalAuthority:
-    approval_data = updates.model_dump(exclude_unset=True)
-    if approval_data:
-        for key, value in approval_data.items():
-            setattr(authority, key, value)
-        authority.updated_at = utc_now()
-    return authority
-
-
 async def update_employment_for_user(
     *,
     session: AsyncSession,
     current_user: User,
     target_user_id: uuid.UUID,
     employment_update: EmploymentUpdate | None,
-    approval_update: ApprovalAuthorityUpdate | None,
+    console_guard: ConsoleCheck,
 ) -> UserProfilePublic:
+    # Lock order: user row, then employment row (below). save_staff and offboard take
+    # them the same way, so two writers on one person cannot deadlock (#3344).
     stmt = (
         select(User)
         .where(User.id == target_user_id)
+        .with_for_update(of=User)
         .options(
             selectinload(cast(Any, User.roles)).selectinload(
                 cast(Any, Role.permissions)
@@ -1004,12 +999,38 @@ async def update_employment_for_user(
             raise HRPermissionDeniedError(
                 hr_constants.ERROR_END_DATE_NEEDS_ORGANISATION_AUTHORITY
             )
+        # A transfer, a status change, or setting or moving an end date stops the
+        # person's roles. A console role among them needs console step-up, checked
+        # here under the locks and before the first write (#3344). Any end date
+        # counts, whatever the day: the daily job ends the roles later with no actor.
+        # Clearing an end date is not checked here.
+        end_date_set = end_date_changed and resulting_end_date is not None
+        employment_stops = end_date_set or (
+            status_changed and employment_update.status != EmploymentStatus.ACTIVE
+        )
+        if transfer or status_changed or end_date_set:
+            await check_console_roles(
+                console_guard,
+                await roles_ended_by_employment_change(
+                    session,
+                    user_id=target_user_id,
+                    organisation_id=employment.organisation_id,
+                    # Employment that stops being live stops organisation-wide roles
+                    # too (paused roles fail the read-time gate), whoever acts.
+                    organisation_wide=organisation_wide
+                    or reinstated_employment
+                    or employment_stops,
+                    employment_stops=employment_stops,
+                ),
+            )
         if status_changed and employment_update.status is not None:
             await set_employment_status(
                 session=session,
                 employment=employment,
                 status=employment_update.status,
                 organisation_wide=reinstated_employment or organisation_wide,
+                # Checked above together with transfer and end date.
+                console_guard=TRUSTED,
             )
         _apply_employment_update(employment, employment_update)
         session.add(employment)
@@ -1020,13 +1041,6 @@ async def update_employment_for_user(
                 organisation_id=employment.organisation_id,
                 organisation_wide=organisation_wide,
             )
-
-    if approval_update:
-        authority = await _get_or_create_approval_authority(
-            session=session, user_id=target_user_id
-        )
-        _apply_approval_update(authority, approval_update)
-        session.add(authority)
 
     await session.commit()
     await session.refresh(target_user)

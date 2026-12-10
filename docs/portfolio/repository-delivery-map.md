@@ -91,6 +91,7 @@ transition:
 | `packages/api-client` | Barrels platform generated client | Generated | Regenerate from FastAPI OpenAPI; never edit generated output manually |
 | `packages/email-templates` | Barrels platform messaging | Active | Product/client branding supplied by caller |
 | `packages/tsconfig` | Barrels engineering configuration | Active | Shared compile policy only |
+| `packages/mutation-testing` | Barrels engineering configuration | Active | Weekly mutation-test tooling only (#3277); no runtime code |
 
 ## FastAPI domains and data responsibility
 
@@ -156,7 +157,6 @@ GMS or GAA.
 | `.github/dependabot.yml` and `.github/labeler.yml` | Repository maintenance automation | Active | Dependency and change classification only; no product authority |
 | `.github/CODEOWNERS` | Barrels engineering review routing | Active | Requests owner review on security-sensitive paths; enforcement is a ruleset setting |
 | `.gitleaks.toml` | Barrels engineering secret-scan policy | Active | Default gitleaks rules plus reviewed placeholder allowlists for the secret-scan workflow |
-| `.coderabbit.yaml` | Barrels engineering review automation (trial, issue #1944) | Trial | Advisory pull request comments only; never approves, blocks or sets a status; no product authority |
 | `.github/ISSUE_TEMPLATE` | Barrels engineering issue intake | Active | Agent-task template: deliverable, constraints, non-goals and acceptance check |
 | `docs/operations` | Mixed Barrels engineering and GMS operational controls | Active | Each runbook identifies its operational owner and environment |
 | `docs/products` | Product specifications and implementation plans, classified by their named owner | Planned/reference | Keep product scope and acceptance criteria aligned with the portfolio and client programme plans |
@@ -248,6 +248,7 @@ documented data boundaries.
 | GAA corporate site | GAA public-service delivery | Later | GAA content owner, domain, scope, and acceptance |
 | Shop Keeper (`apps/pwa/shopkeeper`, `shopkeeper.barrels.gd`, port 3043) | Barrels product, accepted 21 Nov 2026 ([ADR-0063](../adr/0063-shopkeeper-salesbus-commerce-core.md)) | Next (after Events, Babydoll and Bookings) | Shared Commerce core first; Shop Keeper pilot |
 | Salesbus (`apps/pwa/salesbus`, `salesbus.barrels.gd`, port 3030) | Barrels product, accepted 21 Nov 2026 ([ADR-0063](../adr/0063-shopkeeper-salesbus-commerce-core.md)) | Next, after Shop Keeper | Same Commerce core; remove the old module from the client portal |
+| Janitor (`apps/pwa/janitor`, `janitor.barrels.gd/<org>`, port 3061) | Barrels crew app, accepted 7 Dec 2026 ([ADR-0079](../adr/0079-airport-and-met-ecosystem.md)); first customer is a janitorial contractor that cleans at several client sites | Now: scaffold (sign-in, Today, Me) built, not live | Cleaner shift endpoints (#2892), area scan with photo proof (#2893), Cloudflare Pages launch steps; pilot: the contractor's cleaners on every shift for a week |
 | Barrels Health (`health.barrels.gd`, port 3042) | Barrels product, accepted 18 Nov 2026 ([ADR-0062](../adr/0062-health-records-foundation.md)) | Now: foundation started | No real patient data before the ADR-0062 go-live gate |
 | Barrels Shop (customer-facing, `shop`, port 3008) | Barrels product option | Explore | Separate product discovery and investment approval |
 | Barrels Human Resource | Barrels product (investment approved 2026-10-18) | Next | Stays inside `apps/web/gaa-admin` until built; decision 2026-10-21: a separate multi-organisation HR app at `hr.barrels.gd` with the organisation in the path (`/<orgSlug>/...`), port 3016 (ADR-0043). Organisation-scoped HR built from shared workforce code; launch needs GAA pilot evidence, signed licence, tenant isolation, support and pricing |

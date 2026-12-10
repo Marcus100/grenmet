@@ -49,7 +49,7 @@ from tests.factories import (
 def _stub_storage(monkeypatch: pytest.MonkeyPatch) -> None:
     """Neutralize the object-storage round trip; keep every other code path live."""
 
-    async def _noop_store(*, key: str, upload: DocumentUpload) -> None:  # noqa: ARG001
+    async def _noop_store(*, key: str, upload: DocumentUpload) -> None:
         return None
 
     monkeypatch.setattr(documents_service, "_store_object", _noop_store)

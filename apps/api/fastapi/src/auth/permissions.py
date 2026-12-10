@@ -47,6 +47,20 @@ EVENTS_OPS_KEYS: tuple[str, ...] = tuple(
 ORGANISATION_BOUND_KEYS: frozenset[str] = frozenset(
     p.key for p in DECLARED_PERMISSIONS if p.binding == "organisation"
 )
+# Each declared key's entitlement (ADR-0080): what an organisation must have switched
+# on for the key to resolve. Declared in the manifest, defaulting to the first segment.
+ENTITLEMENT_OF_KEY: dict[str, str] = {
+    p.key: p.entitlement_key for p in DECLARED_PERMISSIONS
+}
+
+# Keys whose holders must sign in with two-step verification (ADR-0080, S1): every
+# key declared ``elevated`` or ``privileged``. Read from the declared manifests, not
+# only the registered ones, so switching a module off never drops a requirement.
+# ``auth.privileged_mfa`` enforces it; today it is the six keys that module used to
+# list by hand (``tests/auth/test_two_step_keys.py`` proves the equality).
+TWO_STEP_PERMISSION_KEYS: tuple[str, ...] = tuple(
+    p.key for p in DECLARED_PERMISSIONS if p.risk != "standard"
+)
 
 
 # --- Default roles -> permission bundles -----------------------------------------
@@ -315,10 +329,6 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "Docs member: granted on first sign-in",
         ("app.docs.access",),
     ),
-    "elections-member": (
-        "Elections Grenada member: granted on first sign-in",
-        ("app.elections.access",),
-    ),
     "gmsdash-member": (
         "GMS Dashboard member: granted on first sign-in",
         ("app.gmsdash.access",),
@@ -337,6 +347,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     "salesbus-member": (
         "Salesbus app member: sign in to Salesbus; business roles are separate",
         ("app.salesbus.access",),
+    ),
+    # Janitor app access (ADR-0079, #2891). Not self-service: an administrator grants
+    # it. Sign-in only: the janitorial keys and building grants are separate.
+    "janitor-member": (
+        "Janitor app member: sign in to the Janitor app; janitorial roles are separate",
+        ("app.janitor.access",),
     ),
     "bookings-member": (
         "Barrels Bookings member: granted on first sign-in",

@@ -3,11 +3,18 @@
 // Codex each leave their result on GitHub; this reads all of them for the PR's
 // current head and says, one line per check, whether an agent may merge.
 //
-//   node scripts/agents/review-gate.mjs <pr-number> [--sha <full head sha>]
+//   node scripts/agents/review-gate.mjs <pr-number> [--sha <full head sha>] [--json]
+//
+// This is the only rule for whether an agent may merge: no prose exception
+// overrides it. --json prints {exitCode, head, number, results, verdict} on
+// one line (verdict: merge-ok | owner-merge | wait | blocked); land.mjs reads
+// that, never the text. A cross-family review and (while the setting in
+// review-gate.json is "advisory") CodeRabbit are reported but never gate.
 //
 // Exit 0: every check passed, merge with --match-head-commit <head>.
 // Exit 1: at least one FAIL or WAIT (or the gate could not read GitHub).
-// Exit 3: OWNER-MERGE, the PR touches enforcement or agent-rules files; stop.
+// Exit 3: OWNER-MERGE, the PR touches enforcement files; stop. Agent-rules
+//         files only need the Security review line for the head (else FAIL).
 //         It wins over exit 1; any FAIL lines are still printed for the owner.
 // Exit 2: bad arguments.
 //
@@ -25,9 +32,9 @@ import {
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { requiredContextsFrom } from "./pr-queue.mjs";
 import { securityReviewsFor } from "./review-lines.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 export const REPO = GRENMET_REPO;
 export const EXIT_FAIL = 1;
@@ -191,6 +198,13 @@ function readRequired(api, base, ref) {
   }
 }
 
+const CODERABBIT_SETTINGS = new Set(["advisory", "off", "required"]);
+
+/** "required" | "advisory" | "off"; anything else reads as "required". */
+export function coderabbitSetting(value) {
+  return CODERABBIT_SETTINGS.has(value) ? value : "required";
+}
+
 /**
  * The gate's settings on the PR's base branch (scripts/agents/review-gate.json),
  * so a PR cannot relax them for itself. Missing or unreadable: CodeRabbit is
@@ -205,7 +219,7 @@ function readConfig(api, base, ref) {
     const config = JSON.parse(
       Buffer.from(file.content ?? "", "base64").toString("utf8")
     );
-    return { coderabbit: config?.coderabbit === "off" ? "off" : "required" };
+    return { coderabbit: coderabbitSetting(config?.coderabbit) };
   } catch {
     return { coderabbit: "required" };
   }
@@ -609,8 +623,9 @@ export function securityReviewerMissing(body, head) {
   return `Security review: no open findings (security-reviewer, ${head})`;
 }
 
-// 5. risk:high: Security line in the body and a clean review by the family
-// that did not write the PR.
+// 5. risk:high: the Security review line names the head and the security
+// reviewer. A cross-family review is advisory (owner decision, 3 Dec 2026):
+// it is listed as INFO and never fails the gate.
 export function checkHighRisk(data) {
   if (riskLabel(data.pull.labels ?? []) !== "high")
     return result("high-risk", "SKIP", "not risk:high");
@@ -625,33 +640,27 @@ export function checkHighRisk(data) {
     const family = reviewerFamily(record.reviewer);
     return author !== null && family !== null && family !== author;
   });
-  const cross =
-    author === null
-      ? result(
-          "high-risk",
-          "FAIL",
-          'the author family is unknown: add "Author: claude" or "Author: codex" to the PR body (or use a codex/ branch)'
-        )
-      : judge(
-          "high-risk",
-          crossFamily,
-          `no clean ${author === "claude" ? "Codex" : "Claude"} "Cross-family review: <reviewer>" record (or Codex app review) for ${data.head}; author family ${author}`
-        );
-  const details = [...cross.details];
-  if (cross.status === "FAIL") details.unshift(cross.summary);
-  const sameFamily = records.length - crossFamily.length;
-  if (author !== null && sameFamily > 0)
-    details.push(
-      `INFO ${sameFamily} record(s) from the author's own family (${author}) do not count`
-    );
+  let advisoryNote =
+    "INFO cross-family review is advisory and has findings: read them, they do not gate the merge";
+  if (crossFamily.length === 0)
+    advisoryNote =
+      "INFO no cross-family review; it is advisory and never gates the merge";
+  else if (
+    crossFamily.every((record) => cleanVerdict(record.verdict, record.head))
+  )
+    advisoryNote = "INFO cross-family review is advisory and came back clean";
+  const details = [advisoryNote];
   if (security)
-    details.unshift(`PR body lacks, alone on its line: ${security}`);
-  if (security || cross.status === "FAIL")
-    return result("high-risk", "FAIL", "risk:high reviews incomplete", details);
+    return result(
+      "high-risk",
+      "FAIL",
+      "risk:high needs the Security review line",
+      [`PR body lacks, alone on its line: ${security}`, ...details]
+    );
   return result(
     "high-risk",
     "PASS",
-    `Security review line names the head; cross-family ${cross.summary}`,
+    "Security review line names the head",
     details
   );
 }
@@ -917,6 +926,57 @@ function coderabbitFindings(data) {
  * each new head "skipped / Review paused" until someone asks for a review.
  */
 export function coderabbitState(data) {
+  const state = coderabbitCheckState(data);
+  if (
+    (state.state === "skipped" || state.state === "none") &&
+    summaryNamesHead(data)
+  )
+    return { state: "done", title: state.title };
+  return state;
+}
+
+// CodeRabbit's summary comment, edited in place after each review, ends with
+// "Reviewing files that changed from the base of the PR and between <a> and
+// <b>." where <b> is the last head it reviewed. A later manual command it
+// answers with "No files to review" (already reviewed) must not undo that.
+// Only the summary counts: it carries CodeRabbit's generated-comment marker, so
+// a chat reply that merely repeats the sentence does not. The range end must be
+// the full head sha. The range start is not checked: the gate relies on
+// CodeRabbit reviewing incrementally, so an end at the head means it covered it.
+const SUMMARY_MARKER =
+  "<!-- This is an auto-generated comment: summarize by coderabbit.ai -->";
+const SUMMARY_RANGE =
+  /Reviewing files that changed from the base of the PR and between [0-9a-f]{7,40} and ([0-9a-f]{40})(?![0-9a-f])/gu;
+
+/** Does CodeRabbit's latest summary name the head as the end of its range? */
+function summaryNamesHead(data) {
+  const ends = [];
+  for (const comment of data.issueComments) {
+    if (comment.user?.login !== CODERABBIT) continue;
+    if (!(comment.body ?? "").includes(SUMMARY_MARKER)) continue;
+    for (const match of (comment.body ?? "").matchAll(SUMMARY_RANGE))
+      ends.push({
+        at: comment.updated_at ?? comment.created_at ?? "",
+        end: match[1],
+      });
+  }
+  if (ends.length === 0) return false;
+  ends.sort((a, b) => a.at.localeCompare(b.at));
+  const { end } = ends.at(-1);
+  return end === data.head;
+}
+
+const NO_FILES = /No files to review/iu;
+
+/** Has CodeRabbit answered a manual command with "No files to review"? */
+function saidNoFiles(data) {
+  return data.issueComments.some(
+    (comment) =>
+      comment.user?.login === CODERABBIT && NO_FILES.test(comment.body ?? "")
+  );
+}
+
+function coderabbitCheckState(data) {
   if (
     data.reviews.some(
       (review) =>
@@ -968,6 +1028,15 @@ function sortFindings(findings) {
 }
 
 export function checkCodeRabbit(data) {
+  // Retired (10 Dec 2026): "off" reads no CodeRabbit comment, review or check,
+  // so nothing CodeRabbit says (even from a stray run) can block a merge.
+  if (coderabbitSetting(data.config?.coderabbit) === "off")
+    return result(
+      "coderabbit",
+      "SKIP",
+      `CodeRabbit is off in scripts/agents/review-gate.json on ${data.pull.base.ref}; its comments are not read`,
+      []
+    );
   const sorted = sortFindings(coderabbitFindings(data));
   const { info, summary } = sorted;
   const failures = [...sorted.failures];
@@ -986,9 +1055,12 @@ export function checkCodeRabbit(data) {
         `unparsed CodeRabbit body (review ${review.id}; ${problems.join("; ")}): read every finding in it, then answer "CodeRabbit review ${review.id}: Fixed in <sha>", "Not applicable: <reason>" or "Won't fix: <reason>"`
       );
   }
-  const config = data.config?.coderabbit ?? "required";
+  const config = coderabbitSetting(data.config?.coderabbit);
   const { state, title } = coderabbitState(data);
-  const ask = `comment "@coderabbitai review" on the PR, wait about a minute, then run the gate again; if CodeRabbit is unavailable the owner can set "coderabbit": "off" in scripts/agents/review-gate.json`;
+  const advisory = config === "advisory";
+  const ask = saidNoFiles(data)
+    ? `CodeRabbit already answered "No files to review" and its summary does not end at this head, so asking again will not help; push a new commit, or if CodeRabbit is unavailable the owner can set "coderabbit": "off" in scripts/agents/review-gate.json`
+    : `comment "@coderabbitai review" on the PR, wait about a minute, then run the gate again; if CodeRabbit is unavailable the owner can set "coderabbit": "off" in scripts/agents/review-gate.json`;
   if (config !== "off" && (state === "failed" || state === "skipped"))
     failures.unshift(
       `CodeRabbit did not review ${short(data.head)} (${state}: ${title}); ${ask}`
@@ -997,6 +1069,21 @@ export function checkCodeRabbit(data) {
     failures.unshift(
       `CodeRabbit has not reviewed ${short(data.head)} and CI has finished; ${ask}`
     );
+  if (advisory) {
+    // Advisory: everything is reported, nothing gates (flip the setting in
+    // scripts/agents/review-gate.json back to "required" to gate again).
+    const notes = [...failures.map((line) => `INFO ${line}`), ...info];
+    if (state !== "done" && failures.length === 0)
+      notes.push(
+        `INFO CodeRabbit has not finished reviewing ${short(data.head)} (${state})`
+      );
+    return result(
+      "coderabbit",
+      "PASS",
+      `CodeRabbit is advisory in scripts/agents/review-gate.json on ${data.pull.base.ref}; ${summary}`,
+      notes
+    );
+  }
   if (failures.length > 0)
     return result(
       "coderabbit",
@@ -1088,33 +1175,60 @@ export function checkOwnerPaths(data, find = findBlockedPattern) {
       "the safety hook refused paths for an unexpected reason",
       groups.other
     );
-  const details = [
-    ...groups.owner.map((path) => `enforcement: ${path}`),
-    ...groups["agent-rules"].map((path) => `agent-rules: ${path}`),
-  ];
+  const owner = groups.owner.map((path) => `enforcement: ${path}`);
+  if (owner.length > 0)
+    return result(
+      "owner-paths",
+      "OWNER-MERGE",
+      "enforcement files changed; agents stop, the owner merges",
+      [
+        ...owner,
+        ...groups["agent-rules"].map((p) => `agent-rules: ${p}`),
+      ].slice(0, 30)
+    );
   if (groups["agent-rules"].length > 0) {
     const missing = missingReviewLines(
       stripComments(data.pull.body),
       data.head
     );
-    for (const line of missing) details.push(`INFO body lacks: ${line}`);
-  }
-  if (details.length > 0)
+    if (missing.length > 0)
+      return result(
+        "owner-paths",
+        "FAIL",
+        "agent-rules files changed and the PR body lacks the Security review line for this head",
+        [
+          `PR body lacks, alone on its line: ${missing.join(" and ")}`,
+          ...groups["agent-rules"].map((path) => `agent-rules: ${path}`),
+        ].slice(0, 30)
+      );
     return result(
       "owner-paths",
-      "OWNER-MERGE",
-      "enforcement or agent-rules files changed; agents stop, the owner merges",
-      details.slice(0, 30)
+      "PASS",
+      "agent-rules files changed; the Security review line names this head, no owner needed",
+      groups["agent-rules"].map((path) => `agent-rules: ${path}`).slice(0, 30)
     );
+  }
   return result("owner-paths", "PASS", "no enforcement or agent-rules files");
 }
 
-function exitCodeFor(results) {
+/** "merge-ok" | "owner-merge" | "wait" | "blocked": the one machine verdict. */
+export function verdictFor(results) {
   if (results.some((entry) => entry.status === "OWNER-MERGE"))
-    return EXIT_OWNER_MERGE;
-  return results.some((entry) => ["FAIL", "WAIT"].includes(entry.status))
-    ? EXIT_FAIL
-    : 0;
+    return "owner-merge";
+  if (results.some((entry) => entry.status === "FAIL")) return "blocked";
+  return results.some((entry) => entry.status === "WAIT") ? "wait" : "merge-ok";
+}
+
+const EXIT_FOR_VERDICT = {
+  blocked: EXIT_FAIL,
+  "merge-ok": 0,
+  "owner-merge": EXIT_OWNER_MERGE,
+  wait: EXIT_FAIL,
+};
+
+function outcomeOf(head, results) {
+  const verdict = verdictFor(results);
+  return { exitCode: EXIT_FOR_VERDICT[verdict], head, results, verdict };
 }
 
 export function runGate(number, { api, expectedSha, required, find } = {}) {
@@ -1130,7 +1244,7 @@ export function runGate(number, { api, expectedSha, required, find } = {}) {
         `could not read PR #${number}: ${message.split("\n")[0]}`
       ),
     ];
-    return { exitCode: EXIT_FAIL, results: report };
+    return outcomeOf(undefined, report);
   }
   const checks = [
     () => checkHead(data, expectedSha),
@@ -1154,15 +1268,15 @@ export function runGate(number, { api, expectedSha, required, find } = {}) {
       );
     }
   });
-  return { exitCode: exitCodeFor(results), head: data.head, results };
+  return outcomeOf(data.head, results);
 }
 
-function verdictLine(number, { exitCode, head, results }) {
-  if (exitCode === 0)
+function verdictLine(number, { head, verdict }) {
+  if (verdict === "merge-ok")
     return `MERGE OK: gh pr merge ${number} --repo ${REPO} --merge --match-head-commit ${head}`;
-  if (exitCode === EXIT_OWNER_MERGE)
+  if (verdict === "owner-merge")
     return "OWNER-MERGE: do not merge; tell the owner";
-  if (results.every((entry) => entry.status !== "FAIL"))
+  if (verdict === "wait")
     return "WAIT: CI or CodeRabbit is still running; wait and run the gate again, do not fix";
   return "BLOCKED: fix or answer every FAIL, then run the gate again";
 }
@@ -1181,15 +1295,34 @@ export function render(number, outcome) {
   return lines.join("\n");
 }
 
+/** The machine-readable result: what `--json` prints and land.mjs reads. */
+export function toJson(number, outcome) {
+  return JSON.stringify({
+    exitCode: outcome.exitCode,
+    head: outcome.head ?? null,
+    number,
+    results: outcome.results,
+    verdict: outcome.verdict,
+  });
+}
+
 export function parseArgs(argv) {
-  const [number, flag, sha] = argv;
-  if (!PR_NUMBER.test(number ?? ""))
-    throw new Error(
-      "Usage: review-gate.mjs <pr-number> [--sha <full head sha>]"
-    );
-  if (flag !== undefined && !(flag === "--sha" && FULL_SHA.test(sha ?? "")))
-    throw new Error("--sha takes the full 40-character head sha");
-  return { expectedSha: sha, number: Number(number) };
+  const usage =
+    "Usage: review-gate.mjs <pr-number> [--sha <full head sha>] [--json]";
+  const [number, ...rest] = argv;
+  if (!PR_NUMBER.test(number ?? "")) throw new Error(usage);
+  let expectedSha;
+  let json = false;
+  for (let index = 0; index < rest.length; index += 1) {
+    if (rest[index] === "--json") json = true;
+    else if (rest[index] === "--sha") {
+      expectedSha = rest[index + 1];
+      index += 1;
+      if (!FULL_SHA.test(expectedSha ?? ""))
+        throw new Error("--sha takes the full 40-character head sha");
+    } else throw new Error(usage);
+  }
+  return { expectedSha, json, number: Number(number) };
 }
 
 /**
@@ -1220,9 +1353,9 @@ function invokedDirectly() {
 
 if (invokedDirectly()) {
   try {
-    const { number, expectedSha } = parseArgs(process.argv.slice(2));
+    const { number, expectedSha, json } = parseArgs(process.argv.slice(2));
     const outcome = runGate(number, { expectedSha });
-    console.log(render(number, outcome));
+    console.log(json ? toJson(number, outcome) : render(number, outcome));
     process.exitCode = outcome.exitCode;
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
