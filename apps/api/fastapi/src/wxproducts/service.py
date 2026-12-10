@@ -1,5 +1,7 @@
 import logging
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -9,6 +11,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.database import async_session_factory
 
 from . import guidance, transitions, tropical_systems, validation
 from .exceptions import ProductValidationError, RevisionConflict
@@ -244,7 +247,7 @@ async def list_authored(
 
 
 async def actor_names(
-    main_session: AsyncSession | None,
+    main_session: AsyncSession,
     rows: list[ProductRevision] | list[AviationDraftRevision],
 ) -> dict[str, str]:
     """Names for the actors of history rows, looked up in the main database.
@@ -262,7 +265,7 @@ async def actor_names(
         (await main_session.execute(select(User).where(User.id.in_(ids.values()))))
         .scalars()
         .all()
-        if ids and main_session is not None
+        if ids
         else []
     )
     found = {str(user.id): user.full_name or user.email for user in users}
@@ -272,9 +275,70 @@ async def actor_names(
     }
 
 
+@dataclass(frozen=True)
+class ProductHistoryRow:
+    revision: int
+    action: str
+    content: dict[str, Any]
+    actor_id: str
+    actor_name: str
+    change_summary: str
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class AviationHistoryRow:
+    revision: int
+    content: dict[str, Any]
+    actor_id: str
+    actor_name: str
+    recorded_at: datetime
+
+
+async def product_history_rows(
+    rows: list[ProductRevision],
+) -> list[ProductHistoryRow]:
+    """History rows with the actor name looked up in the main database.
+
+    The trails live in the weather database and keep only the user id, so a short
+    main-database session is opened here and the result is detached from the ORM.
+    """
+    async with async_session_factory() as main_session:
+        names = await actor_names(main_session, rows)
+    return [
+        ProductHistoryRow(
+            row.revision,
+            row.action,
+            row.content,
+            row.actor_id,
+            names[row.actor_id],
+            row.change_summary,
+            row.created_at,
+        )
+        for row in rows
+    ]
+
+
+async def aviation_history_rows(
+    rows: list[AviationDraftRevision],
+) -> list[AviationHistoryRow]:
+    async with async_session_factory() as main_session:
+        names = await actor_names(main_session, rows)
+    return [
+        AviationHistoryRow(
+            row.revision,
+            row.content,
+            row.actor_id,
+            names[row.actor_id],
+            row.recorded_at,
+        )
+        for row in rows
+    ]
+
+
 async def history(
     session: AsyncSession, product_id: UUID, allowed_kinds: list[str]
-) -> list[ProductRevision]:
+) -> list[ProductHistoryRow]:
     statement = (
         select(ProductRevision)
         .join(AuthoredProduct, ProductRevision.product_id == AuthoredProduct.id)
@@ -285,7 +349,8 @@ async def history(
         .order_by(ProductRevision.revision.desc())
         .limit(100)
     )
-    return list((await session.execute(statement)).scalars())
+    rows = list((await session.execute(statement)).scalars())
+    return await product_history_rows(rows)
 
 
 async def bulletin_reference(
@@ -541,8 +606,8 @@ async def list_aviation_drafts(
 
 async def aviation_history(
     session: AsyncSession, draft_id: UUID
-) -> list[AviationDraftRevision]:
-    return list(
+) -> list[AviationHistoryRow]:
+    rows = list(
         (
             await session.execute(
                 select(AviationDraftRevision)
@@ -552,6 +617,7 @@ async def aviation_history(
             )
         ).scalars()
     )
+    return await aviation_history_rows(rows)
 
 
 async def pdf_source(
