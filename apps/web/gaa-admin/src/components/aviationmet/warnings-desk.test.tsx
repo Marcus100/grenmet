@@ -117,15 +117,12 @@ function page(data: unknown[]) {
 let me = "bob";
 let keys: string[] = [
   "aviationmet.warnings.read",
+  "aviationmet.warnings.check",
   "aviationmet.warnings.issue",
 ];
 const server = setupServer(
-  http.get("http://localhost/api/v1/auth/access/me", () =>
-    HttpResponse.json({
-      is_superuser: false,
-      permission_keys: keys,
-      role_names: [],
-    })
+  http.get("http://localhost/api/v1/aviationmet/org/access/me", () =>
+    HttpResponse.json({ permission_keys: keys })
   ),
   http.get("http://localhost/api/v1/organisations/mine", () =>
     HttpResponse.json([ORG])
@@ -147,7 +144,11 @@ beforeAll(() => {
 });
 afterEach(() => {
   server.resetHandlers();
-  keys = ["aviationmet.warnings.read", "aviationmet.warnings.issue"];
+  keys = [
+    "aviationmet.warnings.read",
+    "aviationmet.warnings.check",
+    "aviationmet.warnings.issue",
+  ];
 });
 afterAll(() => server.close());
 
@@ -446,9 +447,19 @@ describe("WarningsDesk check and issue", () => {
     expect(screen.queryByLabelText("Cancel reason")).toBeNull();
   });
 
+  it("hides Check from a user without the check key", async () => {
+    keys = ["aviationmet.warnings.read", "aviationmet.warnings.issue"];
+    me = "carol";
+    open("checked", { checked_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    expect(await screen.findByRole("button", { name: "Issue" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
+  });
+
   it("hides Issue and Cancel while access is unknown", async () => {
     server.use(
-      http.get("http://localhost/api/v1/auth/access/me", () =>
+      http.get("http://localhost/api/v1/aviationmet/org/access/me", () =>
         HttpResponse.json({ detail: "no" }, { status: 500 })
       )
     );

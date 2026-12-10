@@ -250,6 +250,7 @@ describe("deskAccess", () => {
   it("shows nothing while access is unknown", () => {
     expect(deskAccess(undefined)).toEqual({
       canCancel: false,
+      canCheck: false,
       canIssue: false,
     });
   });
@@ -257,9 +258,14 @@ describe("deskAccess", () => {
     expect(deskAccess(["aviationmet.warnings.check"]).canIssue).toBe(false);
     expect(deskAccess(["aviationmet.warnings.issue"]).canIssue).toBe(true);
   });
+  it("needs the check key to check", () => {
+    expect(deskAccess(["aviationmet.warnings.issue"]).canCheck).toBe(false);
+    expect(deskAccess(["aviationmet.warnings.check"]).canCheck).toBe(true);
+  });
   it("lets the cancel key cancel without issuing", () => {
     expect(deskAccess(["aviationmet.warnings.cancel"])).toEqual({
       canCancel: true,
+      canCheck: false,
       canIssue: false,
     });
   });

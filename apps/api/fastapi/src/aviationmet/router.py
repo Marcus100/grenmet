@@ -18,12 +18,14 @@ from fastapi import APIRouter, Depends, Query, status
 
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations import grants
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
 
 from . import rendering, service
 from .models import AviationWarning, Transmission, WarningKind, WarningStatus
 from .schemas import (
+    AviationAccess,
     TransmissionPublic,
     WarningCancel,
     WarningCheck,
@@ -79,6 +81,26 @@ def _detail(warning: AviationWarning, rows: list[Transmission]) -> WarningDetail
 async def _detailed(session: SessionDep, warning: AviationWarning) -> WarningDetail:
     found = await service.transmissions_of(session, [warning.id])
     return _detail(warning, found.get(warning.id, []))
+
+
+@router.get(
+    "/org/access/me",
+    response_model=AviationAccess,
+    summary="My aviation met keys",
+    description=(
+        "The `aviationmet.*` keys the caller holds in the organisation named in "
+        "`X-Barrels-Organisation` (role bundle plus live grants). Other modules' "
+        "keys are never listed. The desk uses it to show only the actions the "
+        "caller may take; the server still checks every call."
+    ),
+    operation_id="aviationmetGetMyAccess",
+    responses=READ_ERRORS,
+)
+async def my_access(*, session: SessionDep, org: Reader) -> Any:
+    held = await grants.effective_keys(session, membership=org.membership)
+    return AviationAccess(
+        permission_keys=sorted(k for k in held if k.startswith("aviationmet."))
+    )
 
 
 @router.get(

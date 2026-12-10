@@ -394,17 +394,20 @@ export function actionErrorMessage(error: unknown): string {
   }
 }
 
+export const CHECK_KEY = "aviationmet.warnings.check";
 export const ISSUE_KEY = "aviationmet.warnings.issue";
 export const CANCEL_KEY = "aviationmet.warnings.cancel";
 
 export interface DeskAccess {
   canCancel: boolean;
+  canCheck: boolean;
   canIssue: boolean;
 }
 
 /**
  * What the desk shows. It only hides buttons; the API checks the key on every
- * call. Unknown access (not loaded, or failed) shows nothing: no superuser
+ * call. `keys` come from `/aviationmet/org/access/me`, the caller's keys in the
+ * chosen organisation (staff roles never hold these). Unknown access (not loaded, or failed) shows nothing: no superuser
  * bypass, the product has none.
  */
 export function deskAccess(keys: readonly string[] | undefined): DeskAccess {
@@ -413,5 +416,5 @@ export function deskAccess(keys: readonly string[] | undefined): DeskAccess {
   // TODO(#3424): until the separate cancel key lands (#3434), the issue key
   // also covers cancelling; then only CANCEL_KEY should.
   const canCancel = held.has(CANCEL_KEY) || canIssue;
-  return { canCancel, canIssue };
+  return { canCancel, canCheck: held.has(CHECK_KEY), canIssue };
 }

@@ -1,9 +1,10 @@
 "use client";
 
 import {
+  aviationmetGetMyAccessQueryKey,
   aviationmetListWarningsQueryKey,
-  useAuthGetEffectiveAccess,
   useAuthGetUserMe,
+  useAviationmetGetMyAccess,
   useAviationmetListWarnings,
   useOrganisationsListMine,
   type WarningPublic,
@@ -369,9 +370,22 @@ export function WarningsDesk() {
   // The signed-in user's id is the id the API stores in `drafted_by` and
   // `checked_by` (the same user row), so it decides who may check and issue.
   const identity = useAuthGetUserMe({ query: { retry: false } });
-  const effective = useAuthGetEffectiveAccess({ query: { retry: false } });
   const memberships = (mine.data ?? []).filter((m) => m.status === "active");
   const organisationId = chosenOrg ?? memberships[0]?.organisation.id ?? null;
+  // The keys are the caller's in this organisation, so the key names it.
+  const effective = useAviationmetGetMyAccess(
+    { headers: { "X-Barrels-Organisation": organisationId ?? "" } },
+    {
+      query: {
+        enabled: organisationId !== null,
+        queryKey: [
+          ...aviationmetGetMyAccessQueryKey(),
+          { organisationId },
+        ] as unknown as ReturnType<typeof aviationmetGetMyAccessQueryKey>,
+        retry: false,
+      },
+    }
+  );
 
   if (mine.isPending) return <p role="status">Loading…</p>;
   if (mine.isError || organisationId === null) {

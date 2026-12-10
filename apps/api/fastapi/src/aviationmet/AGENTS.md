@@ -7,7 +7,7 @@ processes it. Module notes and what is not built yet: `__init__.py`.
 ## Owners and scope
 
 - Product module, tier `high`, schema `aviationmet`, entitlement `aviationmet`.
-- Routes in the `org` zone only (`/aviationmet/org/warnings`), each behind one
+- Routes in the `org` zone only (`/aviationmet/org/warnings`; `/aviationmet/org/access/me` lists the caller's own `aviationmet.*` keys for the desk), each behind one
   `aviationmet.warnings.*` organisation key declared in `register.py`. No
   superuser bypass, no API keys: the product is in `entitlements.NO_API_KEY_PRODUCTS`.
 - Cooperates by six integration events (`aviationmet.{aerodrome,wind_shear}_warning_{issued,cancelled,expired}`,

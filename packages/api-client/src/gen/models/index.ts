@@ -1573,6 +1573,7 @@ export type {
   AuthUpdateUserMeStatus422,
   AuthUpdateUserMeStatus429,
 } from "./AuthUpdateUserMe.js";
+export type { AviationAccess } from "./AviationAccess.js";
 export type { AviationDraftList } from "./AviationDraftList.js";
 export type { AviationDraftRead } from "./AviationDraftRead.js";
 export type { AviationDraftReadPropertiesKindEnum } from "./AviationDraftReadPropertiesKindEnum.js";
@@ -1625,6 +1626,18 @@ export type {
   AviationmetCreateWarningStatus404,
   AviationmetCreateWarningStatus422,
 } from "./AviationmetCreateWarning.js";
+export type {
+  AviationmetGetMyAccessHeaders,
+  AviationmetGetMyAccessOptions,
+  AviationmetGetMyAccessResponse,
+  AviationmetGetMyAccessResponses,
+  AviationmetGetMyAccessStatus200,
+  AviationmetGetMyAccessStatus400,
+  AviationmetGetMyAccessStatus401,
+  AviationmetGetMyAccessStatus403,
+  AviationmetGetMyAccessStatus404,
+  AviationmetGetMyAccessStatus422,
+} from "./AviationmetGetMyAccess.js";
 export type {
   AviationmetGetWarningHeaders,
   AviationmetGetWarningOptions,
