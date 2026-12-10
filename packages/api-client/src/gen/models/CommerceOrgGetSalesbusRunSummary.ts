@@ -29,6 +29,12 @@ export type CommerceOrgGetSalesbusRunSummaryStatus200 = SalesbusRunSummary;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type CommerceOrgGetSalesbusRunSummaryStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type CommerceOrgGetSalesbusRunSummaryStatus401 = ApiError;
 
 /**
@@ -58,6 +64,7 @@ export type CommerceOrgGetSalesbusRunSummaryOptions = {
 
 export type CommerceOrgGetSalesbusRunSummaryResponses = {
   "200": CommerceOrgGetSalesbusRunSummaryStatus200;
+  "400": CommerceOrgGetSalesbusRunSummaryStatus400;
   "401": CommerceOrgGetSalesbusRunSummaryStatus401;
   "403": CommerceOrgGetSalesbusRunSummaryStatus403;
   "404": CommerceOrgGetSalesbusRunSummaryStatus404;

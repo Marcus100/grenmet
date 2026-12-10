@@ -20,6 +20,9 @@ export const billingCreateOrgPortalSessionStatus201Schema =
     "A Stripe Customer Portal session URL. The studio only redirects to it after\nchecking the host is billing.stripe.com. A plain string: the URL is Stripe's own,\nso it is returned exactly as Stripe sent it."
   );
 
+export const billingCreateOrgPortalSessionStatus400Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const billingCreateOrgPortalSessionStatus401Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -45,6 +48,7 @@ export const billingCreateOrgPortalSessionResponseSchema =
   billingCreateOrgPortalSessionStatus201Schema;
 
 export const billingCreateOrgPortalSessionErrorSchema = z.union([
+  billingCreateOrgPortalSessionStatus400Schema,
   billingCreateOrgPortalSessionStatus401Schema,
   billingCreateOrgPortalSessionStatus403Schema,
   billingCreateOrgPortalSessionStatus404Schema,

@@ -38,9 +38,10 @@ This guide records the current Barrels Grenada security posture and the rules th
 - Use generated `@barrelsgd/api-client` code for FastAPI calls from web apps.
 - Protect new FastAPI endpoints with `CurrentUser`, `CurrentSuperUser`, or explicit permission checks unless the endpoint is intentionally public.
 - Keep public endpoints documented in `docs/api/contracts.md`.
+- No export of audit rows exists today, and history renders as escaped React text. A future audit export (CSV, PDF or any file) must keep the masking the history views apply and must escape cell values (a leading `=`, `+`, `-` or `@` must not run as a spreadsheet formula), so an export is never a way round either (#3318, ADR-0080).
 - Add rate limiting to new password, login, token, webhook, or public write endpoints.
 - If a webhook has a signing secret available, rejecting unsigned payloads must be the default.
-- Fetch a URL a user, customer or organisation can influence only through `webhooks_out.ssrf.check_url` (or `cap.validation.ensure_public_host`) plus a pinned, no-redirect request (`utils.pinned_post`, `utils.pinned_fetch`; CAP calls the latter through `cap.safe_fetch`); list the module in `tests/test_outbound_http_inventory.py`.
+- Fetch a URL a user, customer or organisation can influence only through `webhooks_out.ssrf.check_url` (or `cap.validation.ensure_public_host`) plus a pinned, no-redirect request (`webhooks_out.pinned_post`, `webhooks_out.pinned_fetch`; CAP calls the latter through `cap.safe_fetch`); list the module in `tests/test_outbound_http_inventory.py`.
 
 ## Authorization Model
 
@@ -424,11 +425,14 @@ Owner decision, 26 Nov 2026: the subject of the emailed sign-in code starts with
 
 - Accepted exposure: the code shows in lock-screen and notification previews. It lasts 10 minutes, works once, and five wrong guesses lock it.
 - The subject is never logged, and this email never goes through the outbox or the delivery log: it is sent straight from memory (`app_service._deliver_code_email`). `send_email` must never log a subject. Test: `tests/auth/test_email_code_send_limit.py`.
-- Email-change and superuser-invitation codes keep generic subjects.
+- Email-change and superuser-invitation codes keep generic subjects (pinned by `tests/auth/test_code_email_subjects.py`).
+- The booking code subject (`{code} is your {business} booking code`) is accepted pending owner confirmation (9 Dec 2026), for the same reason as sign-in: it expires in 10 minutes and works once. Unlike sign-in it is kept in the delivery log for 90 days.
 
 ## Privileged two-step verification
 
 Privileged access has a separately activated MFA gate with encrypted authenticator storage, live session evidence, saved recovery codes and an operator readiness command. The API's own default is `enforce` outside local development: a superuser or privileged-permission holder with no enrolled authenticator is refused with 403 `mfa_enrolment_required` and sent to account security to enrol (issue #501). The deployment renderer still passes `disabled` unless the environment variable is set, so enforcement is switched on per environment by the owner; it was not set in staging or production on 7 Dec 2026 (#935). Known residual: a stolen password alone still lets an attacker enrol their own authenticator on an unenrolled account. Enrolment emails the account owner (detection only), and the first authenticator of a privileged account also needs a code emailed to the account (#625). That emailed code is skipped only when the setup's own session was opened by an emailed code less than 10 minutes earlier (ADR-0059 rule 2); the setup then also marks that session two-step verified once the authenticator code is checked (rule 4). Password, Google and older sessions keep the emailed code and are never upgraded. Residual risk: a session token stolen within that 10-minute window can enrol an authenticator without a second emailed code. See [rollout and recovery](operations/privileged-mfa.md).
+
+**Who counts as privileged (ADR-0080, S1).** The list of keys that require two-step sign-in is no longer written in `privileged_mfa.py`. Each permission key declares a `risk` in its module manifest (`standard`, `elevated` or `privileged`; `PermissionDef`, `src/domain_manifest.py`), and every key that is not `standard` makes its holders privileged. Today that is the same six keys as before: `user.manage` and `app.barrels-admin.access` (`privileged`), and `cap.alert.approve`, `cap.alert.publish`, `cap.alert.publish_emergency` and `cap.library.manage` (`elevated`); `tests/auth/test_two_step_keys.py` pins the list. Raising another key's risk widens who must enrol an authenticator, so it is a reviewed change (slice S6 adds organisation owners and admins). `grant_only` and `audit_reads` are declared on every key (false) for later slices and enforce nothing yet. Organisation-key resolution also ignores keys outside the active catalogue (a module left out of `DOMAINS`), and new key names follow `<entitlement>.<resource>.<action>` with today's exceptions in a baseline that may only shrink.
 
 ## Session lookup commits inside a read
 

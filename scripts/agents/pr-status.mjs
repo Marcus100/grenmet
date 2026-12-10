@@ -8,8 +8,9 @@ import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { checkResult } from "./pr-queue.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
-const DEFAULT_REPO = "Marcus100/grenmet";
+const DEFAULT_REPO = GRENMET_REPO;
 const SHORT = 7;
 const BOT = "coderabbitai[bot]";
 

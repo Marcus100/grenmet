@@ -23,7 +23,7 @@ const CASES: readonly [string, ComponentType, string, string][] = [
   ["bookings", BookingsLoading, "My bookings", "My bookings"],
   ["security", SecurityLoading, "Security", "Security"],
   ["security/password", PasswordLoading, "Password", "Security"],
-  ["security/sessions", SessionsLoading, "Sessions", "Security"],
+  ["security/sessions", SessionsLoading, "Your devices", "Security"],
   ["organisations", OrganisationsLoading, "Organisations", "Organisations"],
   [
     "organisations/accept",

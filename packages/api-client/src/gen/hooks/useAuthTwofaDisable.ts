@@ -15,6 +15,8 @@ import type {
   AuthTwofaDisableOptions,
   AuthTwofaDisableStatus200,
   AuthTwofaDisableStatus400,
+  AuthTwofaDisableStatus401,
+  AuthTwofaDisableStatus403,
   AuthTwofaDisableStatus422,
   AuthTwofaDisableStatus429,
 } from "../models/AuthTwofaDisable.js";
@@ -32,6 +34,8 @@ export function authTwofaDisableMutationOptions<TContext = unknown>(
     AuthTwofaDisableStatus200,
     ResponseErrorConfig<
       | AuthTwofaDisableStatus400
+      | AuthTwofaDisableStatus401
+      | AuthTwofaDisableStatus403
       | AuthTwofaDisableStatus422
       | AuthTwofaDisableStatus429
     >,
@@ -46,7 +50,7 @@ export function authTwofaDisableMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Disable 2FA after confirming the account password.
+ * @description Disable 2FA after confirming the account password and an authenticator or recovery code. An account with no password (it signs in with email codes) sends email_code, the code emailed by POST /auth/users/me/security/2fa/code, instead.
  * @summary Disable 2FA
  * {@link /api/v1/auth/users/me/security/2fa/disable}
  */
@@ -56,6 +60,8 @@ export function useAuthTwofaDisable<TContext>(
       AuthTwofaDisableStatus200,
       ResponseErrorConfig<
         | AuthTwofaDisableStatus400
+        | AuthTwofaDisableStatus401
+        | AuthTwofaDisableStatus403
         | AuthTwofaDisableStatus422
         | AuthTwofaDisableStatus429
       >,
@@ -78,6 +84,8 @@ export function useAuthTwofaDisable<TContext>(
     AuthTwofaDisableStatus200,
     ResponseErrorConfig<
       | AuthTwofaDisableStatus400
+      | AuthTwofaDisableStatus401
+      | AuthTwofaDisableStatus403
       | AuthTwofaDisableStatus422
       | AuthTwofaDisableStatus429
     >,
@@ -89,6 +97,8 @@ export function useAuthTwofaDisable<TContext>(
     AuthTwofaDisableStatus200,
     ResponseErrorConfig<
       | AuthTwofaDisableStatus400
+      | AuthTwofaDisableStatus401
+      | AuthTwofaDisableStatus403
       | AuthTwofaDisableStatus422
       | AuthTwofaDisableStatus429
     >,
@@ -105,6 +115,8 @@ export function useAuthTwofaDisable<TContext>(
     AuthTwofaDisableStatus200,
     ResponseErrorConfig<
       | AuthTwofaDisableStatus400
+      | AuthTwofaDisableStatus401
+      | AuthTwofaDisableStatus403
       | AuthTwofaDisableStatus422
       | AuthTwofaDisableStatus429
     >,

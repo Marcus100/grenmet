@@ -14,6 +14,7 @@ import { janitorialCreateBuilding } from "../clients/janitorialCreateBuilding.js
 import type {
   JanitorialCreateBuildingOptions,
   JanitorialCreateBuildingStatus201,
+  JanitorialCreateBuildingStatus401,
   JanitorialCreateBuildingStatus403,
   JanitorialCreateBuildingStatus404,
   JanitorialCreateBuildingStatus409,
@@ -33,6 +34,7 @@ export function janitorialCreateBuildingMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialCreateBuildingStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateBuildingStatus401
       | JanitorialCreateBuildingStatus403
       | JanitorialCreateBuildingStatus404
       | JanitorialCreateBuildingStatus409
@@ -63,6 +65,7 @@ export function useJanitorialCreateBuilding<TContext>(
     mutation?: UseMutationOptions<
       JanitorialCreateBuildingStatus201,
       ResponseErrorConfig<
+        | JanitorialCreateBuildingStatus401
         | JanitorialCreateBuildingStatus403
         | JanitorialCreateBuildingStatus404
         | JanitorialCreateBuildingStatus409
@@ -87,6 +90,7 @@ export function useJanitorialCreateBuilding<TContext>(
   ) as UseMutationOptions<
     JanitorialCreateBuildingStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateBuildingStatus401
       | JanitorialCreateBuildingStatus403
       | JanitorialCreateBuildingStatus404
       | JanitorialCreateBuildingStatus409
@@ -100,6 +104,7 @@ export function useJanitorialCreateBuilding<TContext>(
   return useMutation<
     JanitorialCreateBuildingStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateBuildingStatus401
       | JanitorialCreateBuildingStatus403
       | JanitorialCreateBuildingStatus404
       | JanitorialCreateBuildingStatus409
@@ -118,6 +123,7 @@ export function useJanitorialCreateBuilding<TContext>(
   ) as UseMutationResult<
     JanitorialCreateBuildingStatus201,
     ResponseErrorConfig<
+      | JanitorialCreateBuildingStatus401
       | JanitorialCreateBuildingStatus403
       | JanitorialCreateBuildingStatus404
       | JanitorialCreateBuildingStatus409

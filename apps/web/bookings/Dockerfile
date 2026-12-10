@@ -47,6 +47,7 @@ COPY packages/bookings-web/package.json packages/bookings-web/
 COPY packages/cms-migrations/package.json packages/cms-migrations/
 COPY packages/email-templates/package.json packages/email-templates/
 COPY packages/gms/package.json packages/gms/
+COPY packages/mutation-testing/package.json packages/mutation-testing/
 COPY packages/pwa-kit/package.json packages/pwa-kit/
 COPY packages/theme/package.json packages/theme/
 COPY packages/tsconfig/package.json packages/tsconfig/
@@ -73,6 +74,8 @@ COPY packages/admin-kit/ packages/admin-kit/
 COPY packages/api-client/ packages/api-client/
 COPY packages/auth/ packages/auth/
 COPY packages/bookings-web/ packages/bookings-web/
+# The e2e specs type-check against the shared Playwright kit (not shipped).
+COPY tests/kit/ tests/kit/
 COPY apps/web/bookings/ apps/web/bookings/
 RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN pnpm exec turbo run build --filter=@barrelsgd/web-bookings
 # First-page JavaScript budget for the home and business pages (#2745): fails

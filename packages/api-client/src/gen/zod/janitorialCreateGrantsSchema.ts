@@ -12,6 +12,10 @@ export const janitorialCreateGrantsStatus201Schema = z.array(
   janitorialGrantSchema
 );
 
+export const janitorialCreateGrantsStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const janitorialCreateGrantsStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -36,6 +40,7 @@ export const janitorialCreateGrantsResponseSchema =
   janitorialCreateGrantsStatus201Schema;
 
 export const janitorialCreateGrantsErrorSchema = z.union([
+  janitorialCreateGrantsStatus401Schema,
   janitorialCreateGrantsStatus403Schema,
   janitorialCreateGrantsStatus404Schema,
   janitorialCreateGrantsStatus409Schema,

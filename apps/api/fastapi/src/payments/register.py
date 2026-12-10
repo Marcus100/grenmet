@@ -17,11 +17,13 @@ DOMAIN = Domain(
             "payments.read",
             "API key: read Barrels Payments data",
             binding="organisation",
+            entitlement="payments",
         ),
         PermissionDef(
             "payments.write",
             "API key: change Barrels Payments data",
             binding="organisation",
+            entitlement="payments",
         ),
         # A refund made in WiPay's dashboard, recorded against the WiPay payment (WiPay has
         # no refund API; #1671 item 9). Owners and admins hold it through the role rule.
@@ -29,6 +31,7 @@ DOMAIN = Domain(
             "payments.refund",
             "Record a refund made in the WiPay dashboard against a WiPay payment",
             binding="organisation",
+            entitlement="payments",
         ),
         # Stripe Connect (ADR-0027, New Zealand, test mode): the business's own card
         # setup and its disputes. Owners and admins hold it through entitlement.
@@ -36,6 +39,7 @@ DOMAIN = Domain(
             "payments.connect.manage",
             "Set up card payments for the organisation (Stripe onboarding and status) and see its disputes",
             binding="organisation",
+            entitlement="payments",
         ),
         # Barrels-side: the platform fee on a business's card payments (superusers).
         PermissionDef(

@@ -15,6 +15,7 @@ import { storageGetFile } from "../clients/storageGetFile.js";
 import type {
   StorageGetFileOptions,
   StorageGetFileStatus200,
+  StorageGetFileStatus400,
   StorageGetFileStatus401,
   StorageGetFileStatus403,
   StorageGetFileStatus404,
@@ -40,6 +41,7 @@ export function storageGetFileQueryOptions(
   return queryOptions<
     StorageGetFileStatus200,
     ResponseErrorConfig<
+      | StorageGetFileStatus400
       | StorageGetFileStatus401
       | StorageGetFileStatus403
       | StorageGetFileStatus404
@@ -87,6 +89,7 @@ export function useStorageGetFile<
       QueryObserverOptions<
         StorageGetFileStatus200,
         ResponseErrorConfig<
+          | StorageGetFileStatus400
           | StorageGetFileStatus401
           | StorageGetFileStatus403
           | StorageGetFileStatus404
@@ -123,6 +126,7 @@ export function useStorageGetFile<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
+      | StorageGetFileStatus400
       | StorageGetFileStatus401
       | StorageGetFileStatus403
       | StorageGetFileStatus404

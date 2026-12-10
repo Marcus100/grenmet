@@ -21,11 +21,13 @@ export const MAX_PATHS = 2000;
 //   off    every check runs (selection disabled)
 //   shadow every check runs; what selection WOULD skip is recorded (default)
 //   on     pull requests into dev run only the selected checks
+//   enforce  the same as `on` (#3267); the name the owner flips to
 export const ROLLOUTS = ["off", "shadow", "on"];
 export const normalizeRollout = (value) => {
   const text = String(value ?? "")
     .trim()
     .toLowerCase();
+  if (text === "enforce") return "on";
   return ROLLOUTS.includes(text) ? text : "shadow";
 };
 
@@ -60,7 +62,7 @@ const apiReadsPath =
   /^(packages\/gms\/|apps\/web\/(bookings|hr)\/src\/app\/|apps\/web\/gms\/src\/lib\/metpy-heat-index\.fixture\.json$|apps\/web\/gaa-admin\/src\/components\/wxproducts\/metpy-humidity\.fixture\.json$|apps\/web\/gaa-admin\/drizzle\/|apps\/web\/cms\/src\/lib\/social-distribution\.ts$)/u;
 // Web tests read API sources and the committed contract (parity tests under
 // apps/web/**/*.parity.test.ts and the generated client).
-const webReadsPath =
+export const webReadsPath =
   /^(apps\/api\/fastapi\/src\/|apps\/api\/fastapi\/openapi\.json$|openapi\.json$)/u;
 
 // Only Markdown counts as documentation under the agent and editor folders:
@@ -207,6 +209,23 @@ export const nothingSelected = (decision) =>
   decision.reason === "path map" &&
   GROUPS.every((group) => !decision[group]) &&
   decision.codeql.length === 0;
+
+/**
+ * Whether the web type check and the peer dependency audit must run (#3140).
+ * Both are required checks that promotion reads from the dev push, so only a
+ * pull request into dev whose diff selects nothing (documentation, agent
+ * rules Markdown, SURFACE) skips them; every other event, `ci:full` and any
+ * diff selection cannot classify keeps them. Guardrails, Drift, Biome and
+ * Gitleaks do not depend on this and always run.
+ */
+export function runWebChecks(paths, options = {}) {
+  const selection = selectChecks(paths, options);
+  if (selection.full || !Array.isArray(paths) || paths.length === 0)
+    return true;
+  return !(
+    GROUPS.every((group) => !selection[group]) && selection.codeql.length === 0
+  );
+}
 
 /**
  * Checks a diff needs.

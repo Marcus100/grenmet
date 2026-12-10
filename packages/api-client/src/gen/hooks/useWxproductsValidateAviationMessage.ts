@@ -14,6 +14,7 @@ import { wxproductsValidateAviationMessage } from "../clients/wxproductsValidate
 import type {
   WxproductsValidateAviationMessageOptions,
   WxproductsValidateAviationMessageStatus200,
+  WxproductsValidateAviationMessageStatus401,
   WxproductsValidateAviationMessageStatus403,
   WxproductsValidateAviationMessageStatus422,
 } from "../models/WxproductsValidateAviationMessage.js";
@@ -32,6 +33,7 @@ export function wxproductsValidateAviationMessageMutationOptions<
   return mutationOptions<
     WxproductsValidateAviationMessageStatus200,
     ResponseErrorConfig<
+      | WxproductsValidateAviationMessageStatus401
       | WxproductsValidateAviationMessageStatus403
       | WxproductsValidateAviationMessageStatus422
     >,
@@ -59,6 +61,7 @@ export function useWxproductsValidateAviationMessage<TContext>(
     mutation?: UseMutationOptions<
       WxproductsValidateAviationMessageStatus200,
       ResponseErrorConfig<
+        | WxproductsValidateAviationMessageStatus401
         | WxproductsValidateAviationMessageStatus403
         | WxproductsValidateAviationMessageStatus422
       >,
@@ -81,6 +84,7 @@ export function useWxproductsValidateAviationMessage<TContext>(
   ) as UseMutationOptions<
     WxproductsValidateAviationMessageStatus200,
     ResponseErrorConfig<
+      | WxproductsValidateAviationMessageStatus401
       | WxproductsValidateAviationMessageStatus403
       | WxproductsValidateAviationMessageStatus422
     >,
@@ -91,6 +95,7 @@ export function useWxproductsValidateAviationMessage<TContext>(
   return useMutation<
     WxproductsValidateAviationMessageStatus200,
     ResponseErrorConfig<
+      | WxproductsValidateAviationMessageStatus401
       | WxproductsValidateAviationMessageStatus403
       | WxproductsValidateAviationMessageStatus422
     >,
@@ -106,6 +111,7 @@ export function useWxproductsValidateAviationMessage<TContext>(
   ) as UseMutationResult<
     WxproductsValidateAviationMessageStatus200,
     ResponseErrorConfig<
+      | WxproductsValidateAviationMessageStatus401
       | WxproductsValidateAviationMessageStatus403
       | WxproductsValidateAviationMessageStatus422
     >,

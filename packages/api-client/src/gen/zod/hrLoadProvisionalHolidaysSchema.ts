@@ -16,6 +16,10 @@ export const hrLoadProvisionalHolidaysStatus400Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
+export const hrLoadProvisionalHolidaysStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrLoadProvisionalHolidaysStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -30,6 +34,7 @@ export const hrLoadProvisionalHolidaysResponseSchema =
 
 export const hrLoadProvisionalHolidaysErrorSchema = z.union([
   hrLoadProvisionalHolidaysStatus400Schema,
+  hrLoadProvisionalHolidaysStatus401Schema,
   hrLoadProvisionalHolidaysStatus403Schema,
   hrLoadProvisionalHolidaysStatus422Schema,
 ]);

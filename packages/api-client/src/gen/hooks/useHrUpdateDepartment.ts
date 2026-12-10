@@ -15,6 +15,7 @@ import type {
   HrUpdateDepartmentOptions,
   HrUpdateDepartmentStatus200,
   HrUpdateDepartmentStatus400,
+  HrUpdateDepartmentStatus401,
   HrUpdateDepartmentStatus403,
   HrUpdateDepartmentStatus404,
   HrUpdateDepartmentStatus422,
@@ -33,6 +34,7 @@ export function hrUpdateDepartmentMutationOptions<TContext = unknown>(
     HrUpdateDepartmentStatus200,
     ResponseErrorConfig<
       | HrUpdateDepartmentStatus400
+      | HrUpdateDepartmentStatus401
       | HrUpdateDepartmentStatus403
       | HrUpdateDepartmentStatus404
       | HrUpdateDepartmentStatus422
@@ -63,6 +65,7 @@ export function useHrUpdateDepartment<TContext>(
       HrUpdateDepartmentStatus200,
       ResponseErrorConfig<
         | HrUpdateDepartmentStatus400
+        | HrUpdateDepartmentStatus401
         | HrUpdateDepartmentStatus403
         | HrUpdateDepartmentStatus404
         | HrUpdateDepartmentStatus422
@@ -86,6 +89,7 @@ export function useHrUpdateDepartment<TContext>(
     HrUpdateDepartmentStatus200,
     ResponseErrorConfig<
       | HrUpdateDepartmentStatus400
+      | HrUpdateDepartmentStatus401
       | HrUpdateDepartmentStatus403
       | HrUpdateDepartmentStatus404
       | HrUpdateDepartmentStatus422
@@ -98,6 +102,7 @@ export function useHrUpdateDepartment<TContext>(
     HrUpdateDepartmentStatus200,
     ResponseErrorConfig<
       | HrUpdateDepartmentStatus400
+      | HrUpdateDepartmentStatus401
       | HrUpdateDepartmentStatus403
       | HrUpdateDepartmentStatus404
       | HrUpdateDepartmentStatus422
@@ -115,6 +120,7 @@ export function useHrUpdateDepartment<TContext>(
     HrUpdateDepartmentStatus200,
     ResponseErrorConfig<
       | HrUpdateDepartmentStatus400
+      | HrUpdateDepartmentStatus401
       | HrUpdateDepartmentStatus403
       | HrUpdateDepartmentStatus404
       | HrUpdateDepartmentStatus422

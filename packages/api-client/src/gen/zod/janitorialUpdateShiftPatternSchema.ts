@@ -13,6 +13,9 @@ export const janitorialUpdateShiftPatternPathPatternIdSchema = z.int();
 export const janitorialUpdateShiftPatternStatus200Schema =
   janitorialShiftPatternSchema;
 
+export const janitorialUpdateShiftPatternStatus401Schema =
+  apiErrorSchema.describe("Stable error envelope for documented API failures.");
+
 export const janitorialUpdateShiftPatternStatus403Schema =
   apiErrorSchema.describe("Stable error envelope for documented API failures.");
 
@@ -32,6 +35,7 @@ export const janitorialUpdateShiftPatternResponseSchema =
   janitorialUpdateShiftPatternStatus200Schema;
 
 export const janitorialUpdateShiftPatternErrorSchema = z.union([
+  janitorialUpdateShiftPatternStatus401Schema,
   janitorialUpdateShiftPatternStatus403Schema,
   janitorialUpdateShiftPatternStatus404Schema,
   janitorialUpdateShiftPatternStatus409Schema,

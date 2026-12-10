@@ -13,6 +13,8 @@ slice S4.
 
 from types import MappingProxyType
 
+from src.auth.permissions import ENTITLEMENT_OF_KEY
+
 ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     {
         # Events (ADR-0044 decision 3). Refunds and team management are separate
@@ -143,5 +145,8 @@ def bundle_keys(role_key: str) -> frozenset[str] | None:
 
 
 def product_of_key(permission_key: str) -> str:
-    """The entitlement key of an organisation key (``events.door.scan`` -> ``events``)."""
-    return permission_key.partition(".")[0]
+    """The entitlement of an organisation key (``events.door.scan`` -> ``events``).
+
+    Read from the key's manifest declaration (``PermissionDef.entitlement``, ADR-0080);
+    a key no manifest declares falls back to its first segment."""
+    return ENTITLEMENT_OF_KEY.get(permission_key, permission_key.partition(".")[0])

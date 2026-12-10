@@ -68,7 +68,7 @@ class LoginLockout:
             if client is None:
                 return False
             locked = bool(await client.exists(self._lock_key(identifier)))
-        except Exception:  # noqa: BLE001 - fail open
+        except Exception:
             logger.warning("Login lockout check failed; allowing login", exc_info=True)
             report_store_unavailable(STORE_SOURCE)
             return False
@@ -96,7 +96,7 @@ class LoginLockout:
                         self._lock_key(identifier), "1", ex=self._lock_ttl, nx=True
                     )
                 )
-        except Exception:  # noqa: BLE001 - fail open
+        except Exception:
             logger.warning("Login lockout record failed", exc_info=True)
             report_store_unavailable(STORE_SOURCE)
             return False
@@ -138,7 +138,7 @@ class LoginLockout:
             if client is None:
                 return
             await client.delete(self._fail_key(identifier), self._lock_key(identifier))
-        except Exception:  # noqa: BLE001 - fail open
+        except Exception:
             logger.warning("Login lockout reset failed", exc_info=True)
             report_store_unavailable(STORE_SOURCE)
             return
@@ -182,10 +182,15 @@ async def sign_in_locked(email: str, address: str) -> bool:
     ) or await login_address_lockout.is_locked(_address_key(email, address))
 
 
-async def record_sign_in_failure(email: str, address: str) -> None:
-    """Count one wrong password (or emailed code) on both keys."""
-    await login_address_lockout.record_failure(_address_key(email, address))
-    await login_lockout.record_failure(email)
+async def record_sign_in_failure(email: str, address: str) -> bool:
+    """Count one wrong password (or emailed code) on both keys.
+
+    True when this failure set a lock on either key (the lockout audit row, #2916)."""
+    by_address = await login_address_lockout.record_failure(
+        _address_key(email, address)
+    )
+    by_account = await login_lockout.record_failure(email)
+    return by_address or by_account
 
 
 async def reset_sign_in(email: str, address: str) -> None:
@@ -289,6 +294,28 @@ password_recovery_ip_limit = LoginLockout(
     lockout_seconds=3600,
     window_seconds=3600,
     prefix="recoveryip",
+)
+
+
+# Passkeys (ADR-0082 decision 8). Fail open without Redis like the limits above, so the
+# single-use challenge store is the real guard. Options are limited by the route (30 a
+# minute per client address).
+# Failed verifications: ten an hour per account, counted only after a valid challenge
+# and credential (the per-address limit is the route's).
+passkey_fail_account_limit = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=10,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="passkeyfailacct",
+)
+# Make ceremonies started: ten an hour per account.
+passkey_make_limit = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=10,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="passkeymake",
 )
 
 

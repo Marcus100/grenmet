@@ -8,8 +8,14 @@
 CI fuzzes every endpoint against a test database, the staging smoke
 checks a fixed page list and production has uptime monitors, but none of them
 checks the live API's signed-in replies against the contract. These checks do.
-They are read-only: the only writes are the sign-in that opens a session and the
-sign-out that closes it.
+Every check is a GET, but they are not side-effect free: the sign-in opens a
+session and the sign-out closes it, and the Events app sign-in has lasting
+effects. The first sign-in to Events grants the contract account the
+`events-member` role and an app connection (the scheduled subset does this on
+production too). On staging, `GET /events/me/profile` and `/events/me/network`
+create that account's public Events profile on first use. The checker does not
+set it private (the route is a `PATCH`, a write); it is a staging test account,
+so leave it.
 
 | Part | Where | When | Scope |
 | --- | --- | --- | --- |
@@ -50,6 +56,7 @@ contract gains one that is neither approved nor in `sweep.skip`. Exports and
 downloads (`/api/v1/cap/statistics/export.csv`, the profile photo) and routes
 that call out and store the answer (`/api/v1/payments/org/connect`) are skipped.
 The `admin` role only calls its own short allowlist, `sweep.roleScope.admin`.
+Events routes take an Events app session, and Events refuses an account token with `401` on purpose (ADR-0016). `sweep.appSessions.events` lists them: the `member` role also signs in to the app (`POST /api/v1/auth/apps/events/login`, same account, no extra secret) and calls them with that token; roles not listed do not call them. Each path names the statuses it must answer: `200` for member routes and `403` for the organiser and moderator routes, because the contract member is neither (a `200` there means the member gained privileges). One route (`accountTokenRefused`, `/events/me/tickets`) is also called with the account token and must answer `401`, so the ADR-0016 refusal stays monitored. The scheduled subset's `events` journey uses the same session (`appSession` on the check). If #3106's `sweep.appSession` list and `expectStatusSignedIn` are on dev, remove them: this replaces them.
 
 Contract paths are data from the commit under test, so only plain API paths
 are ever called: a path must start with `/api/` and may hold only letters,
@@ -151,7 +158,16 @@ the default branch to run the sweep in GitHub.
 ## Owner steps to switch it on
 
 1. Create the staging accounts above (member, staff; admin optional) and add
-   their repository secrets.
+   their repository secrets. Add the staff account with **Users → Add staff**
+   ([staff onboarding](staff-onboarding.md#add-staff-in-one-step)): one form
+   covers the account, department, approval and roles.
+   That account signs in with an emailed code and has no password, but the checker
+   needs one (`CONTRACT_STAFF_PASSWORD`; without it the staff role is skipped, not
+   failed). Sign in once with the emailed code, then use **Users → Manage → Set up
+   sign-in for this person** ([set up
+   sign-in](staff-onboarding.md#set-up-sign-in-for-someone-who-cannot-receive-email-codes)):
+   the account holder chooses the password through the link. Store it as the
+   `STAGING_CONTRACT_STAFF_PASSWORD` repository secret.
 2. Create the member accounts on staging and production and add
    `CONTRACT_MEMBER_EMAIL` and `CONTRACT_MEMBER_PASSWORD` to the `staging` and
    `production` environments.

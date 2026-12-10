@@ -24,7 +24,7 @@ describe("AccountCards", () => {
     for (const title of [
       "Two-step sign-in",
       "Recovery codes",
-      "Sessions",
+      "Your devices",
       "Password",
       "Connected apps",
     ]) {

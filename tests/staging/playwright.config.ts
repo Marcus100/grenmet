@@ -30,6 +30,19 @@ function printixRehearsal(): StagingOptions["printixRehearsal"] {
   return { emailCodeFile, totpFile, secondGateBrowser };
 }
 
+const productionOnly = process.env.SITE_SMOKE === "production";
+const PRODUCTION_SITE = /@production-site/u;
+const QUARANTINE =
+  /(?<=^|\s)@quarantine-issue-\d+-until-\d{4}-\d{2}-\d{2}(?=\s|$)/u;
+const PRODUCTION_OR_QUARANTINE = new RegExp(
+  [PRODUCTION_SITE.source, QUARANTINE.source].join("|"),
+  "u"
+);
+
+// The grepInvert per mode: CI also skips the dated quarantine tags.
+const SKIP_IN_CI = productionOnly ? QUARANTINE : PRODUCTION_OR_QUARANTINE;
+const SKIP_LOCALLY = productionOnly ? undefined : PRODUCTION_SITE;
+
 const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
 
 /**
@@ -40,14 +53,33 @@ const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
  */
 export default defineConfig<StagingOptions>({
   testDir: ".",
+  // With STAGING_SHA set (the Staging Smoke workflow), stop untested when staging
+  // serves another commit, and fail as "staging changed" if a deploy lands
+  // mid-run (#3063, ADR-0081).
+  globalSetup: "./global-setup.mjs",
+  globalTeardown: "./global-teardown.mjs",
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  // One retry in CI only, for a cold staging container; a second failure is real.
-  retries: process.env.CI ? 1 : 0,
+  // Flake policy (ADR-0081 step 7, docs/testing.md "Flaky tests"): CI retries
+  // twice and keeps a trace of the first retry; a test that passes only after a
+  // retry fails the run (failOnFlakyTests) and gets an issue. Quarantined tests are skipped in CI.
+  retries: process.env.CI ? 2 : 0,
+  // A run where a test passed only after a retry fails: the retry keeps the
+  // trace, it must not hide an intermittent real failure.
+  failOnFlakyTests: Boolean(process.env.CI),
+  // Only the full tag form skips a test (check-browser-tests.mjs enforces it).
+  // The production Pages sites (@production-site, #3306) are outside the
+  // release gate: SITE_SMOKE=production runs only them, anything else skips them.
+  grep: productionOnly ? PRODUCTION_SITE : undefined,
+  grepInvert: process.env.CI ? SKIP_IN_CI : SKIP_LOCALLY,
   workers: 2,
+  // The commit under test; read by global-setup.mjs and global-teardown.mjs.
+  metadata: { stagingSha: process.env.STAGING_SHA },
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
     : "list",
+  // A committed .only must fail the CI run, not skip the other tests.
+  forbidOnly: Boolean(process.env.CI),
   use: {
     account: account(),
     stagingDomain,
@@ -79,7 +111,7 @@ export default defineConfig<StagingOptions>({
       origins: [],
     },
     httpCredentials: basicAuth(),
-    trace: "retain-on-failure",
+    trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
   projects: [

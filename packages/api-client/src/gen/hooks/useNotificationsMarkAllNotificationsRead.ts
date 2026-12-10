@@ -14,6 +14,7 @@ import { notificationsMarkAllNotificationsRead } from "../clients/notificationsM
 import type {
   NotificationsMarkAllNotificationsReadStatus200,
   NotificationsMarkAllNotificationsReadStatus401,
+  NotificationsMarkAllNotificationsReadStatus403,
   NotificationsMarkAllNotificationsReadStatus422,
 } from "../models/NotificationsMarkAllNotificationsRead.js";
 
@@ -32,6 +33,7 @@ export function notificationsMarkAllNotificationsReadMutationOptions<
     NotificationsMarkAllNotificationsReadStatus200,
     ResponseErrorConfig<
       | NotificationsMarkAllNotificationsReadStatus401
+      | NotificationsMarkAllNotificationsReadStatus403
       | NotificationsMarkAllNotificationsReadStatus422
     >,
     undefined,
@@ -58,6 +60,7 @@ export function useNotificationsMarkAllNotificationsRead<TContext>(
       NotificationsMarkAllNotificationsReadStatus200,
       ResponseErrorConfig<
         | NotificationsMarkAllNotificationsReadStatus401
+        | NotificationsMarkAllNotificationsReadStatus403
         | NotificationsMarkAllNotificationsReadStatus422
       >,
       undefined,
@@ -80,6 +83,7 @@ export function useNotificationsMarkAllNotificationsRead<TContext>(
     NotificationsMarkAllNotificationsReadStatus200,
     ResponseErrorConfig<
       | NotificationsMarkAllNotificationsReadStatus401
+      | NotificationsMarkAllNotificationsReadStatus403
       | NotificationsMarkAllNotificationsReadStatus422
     >,
     undefined,
@@ -90,6 +94,7 @@ export function useNotificationsMarkAllNotificationsRead<TContext>(
     NotificationsMarkAllNotificationsReadStatus200,
     ResponseErrorConfig<
       | NotificationsMarkAllNotificationsReadStatus401
+      | NotificationsMarkAllNotificationsReadStatus403
       | NotificationsMarkAllNotificationsReadStatus422
     >,
     undefined,
@@ -105,6 +110,7 @@ export function useNotificationsMarkAllNotificationsRead<TContext>(
     NotificationsMarkAllNotificationsReadStatus200,
     ResponseErrorConfig<
       | NotificationsMarkAllNotificationsReadStatus401
+      | NotificationsMarkAllNotificationsReadStatus403
       | NotificationsMarkAllNotificationsReadStatus422
     >,
     undefined,

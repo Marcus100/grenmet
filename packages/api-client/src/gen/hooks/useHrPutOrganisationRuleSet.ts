@@ -14,6 +14,7 @@ import { hrPutOrganisationRuleSet } from "../clients/hrPutOrganisationRuleSet.js
 import type {
   HrPutOrganisationRuleSetOptions,
   HrPutOrganisationRuleSetStatus200,
+  HrPutOrganisationRuleSetStatus401,
   HrPutOrganisationRuleSetStatus403,
   HrPutOrganisationRuleSetStatus422,
 } from "../models/HrPutOrganisationRuleSet.js";
@@ -32,7 +33,9 @@ export function hrPutOrganisationRuleSetMutationOptions<TContext = unknown>(
   return mutationOptions<
     HrPutOrganisationRuleSetStatus200,
     ResponseErrorConfig<
-      HrPutOrganisationRuleSetStatus403 | HrPutOrganisationRuleSetStatus422
+      | HrPutOrganisationRuleSetStatus401
+      | HrPutOrganisationRuleSetStatus403
+      | HrPutOrganisationRuleSetStatus422
     >,
     HrPutOrganisationRuleSetOptions,
     TContext
@@ -59,7 +62,9 @@ export function useHrPutOrganisationRuleSet<TContext>(
     mutation?: UseMutationOptions<
       HrPutOrganisationRuleSetStatus200,
       ResponseErrorConfig<
-        HrPutOrganisationRuleSetStatus403 | HrPutOrganisationRuleSetStatus422
+        | HrPutOrganisationRuleSetStatus401
+        | HrPutOrganisationRuleSetStatus403
+        | HrPutOrganisationRuleSetStatus422
       >,
       HrPutOrganisationRuleSetOptions,
       TContext
@@ -79,7 +84,9 @@ export function useHrPutOrganisationRuleSet<TContext>(
   ) as UseMutationOptions<
     HrPutOrganisationRuleSetStatus200,
     ResponseErrorConfig<
-      HrPutOrganisationRuleSetStatus403 | HrPutOrganisationRuleSetStatus422
+      | HrPutOrganisationRuleSetStatus401
+      | HrPutOrganisationRuleSetStatus403
+      | HrPutOrganisationRuleSetStatus422
     >,
     HrPutOrganisationRuleSetOptions,
     TContext
@@ -88,7 +95,9 @@ export function useHrPutOrganisationRuleSet<TContext>(
   return useMutation<
     HrPutOrganisationRuleSetStatus200,
     ResponseErrorConfig<
-      HrPutOrganisationRuleSetStatus403 | HrPutOrganisationRuleSetStatus422
+      | HrPutOrganisationRuleSetStatus401
+      | HrPutOrganisationRuleSetStatus403
+      | HrPutOrganisationRuleSetStatus422
     >,
     HrPutOrganisationRuleSetOptions,
     TContext
@@ -102,7 +111,9 @@ export function useHrPutOrganisationRuleSet<TContext>(
   ) as UseMutationResult<
     HrPutOrganisationRuleSetStatus200,
     ResponseErrorConfig<
-      HrPutOrganisationRuleSetStatus403 | HrPutOrganisationRuleSetStatus422
+      | HrPutOrganisationRuleSetStatus401
+      | HrPutOrganisationRuleSetStatus403
+      | HrPutOrganisationRuleSetStatus422
     >,
     HrPutOrganisationRuleSetOptions,
     TContext

@@ -2,8 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { reportError } from "@/lib/report-error";
+import { rememberResetReturn, takeResetReturn } from "@/lib/reset-return";
 import { getRequestedAppName, getSafeReturnTo } from "@/lib/return-to";
-import type { SessionLoginResponse } from "@/lib/session";
+import type {
+  PasswordResetSignInResponse,
+  SessionLoginResponse,
+} from "@/lib/session";
 import {
   clearSessionCookie,
   createSession,
@@ -12,7 +16,7 @@ import {
   logoutSession,
   readSessionCookie,
   requestPasswordRecovery,
-  resetPassword,
+  resetPasswordAndSignIn,
   writeSessionCookie,
 } from "@/lib/session";
 import type {
@@ -149,6 +153,8 @@ export async function forgotPasswordAction(
 
   try {
     await requestPasswordRecovery(email);
+    // The emailed link carries no return address, so keep it in this browser.
+    await rememberResetReturn(readString(formData, "returnTo"));
     // Always show success — avoids leaking whether the address is registered.
     return { email, error: null, success: true };
   } catch (error) {
@@ -169,33 +175,62 @@ export async function resetPasswordAction(
 ): Promise<ResetPasswordState> {
   const token = readString(formData, "token");
   const newPassword = readString(formData, "new_password");
-  const confirmPassword = readString(formData, "confirm_password");
+  const totpCode = readString(formData, "totp_code");
 
   if (!token) {
     return {
       error: "Reset token is missing. Request a new link.",
+      next: null,
       success: false,
     };
   }
 
   if (!newPassword) {
-    return { error: "New password is required.", success: false };
+    return { error: "New password is required.", next: null, success: false };
   }
 
-  if (newPassword !== confirmPassword) {
-    return { error: "Passwords do not match.", success: false };
-  }
-
+  let response: PasswordResetSignInResponse;
   try {
-    await resetPassword({ token, newPassword });
-    return { error: null, success: true };
+    response = await resetPasswordAndSignIn({ token, newPassword, totpCode });
   } catch (error) {
     reportError(error, "auth-reset-password");
+    if (isAuthApiError(error) && error.detail === MFA_REQUIRED_DETAIL) {
+      // The first attempt without a code is the prompt, not a failure. Nothing
+      // has changed yet and the link still works.
+      return {
+        error: totpCode
+          ? "That code was not accepted. Try the current code from your authenticator."
+          : null,
+        next: "mfa",
+        success: false,
+      };
+    }
     return {
       error: isAuthApiError(error)
         ? error.detail
         : "Unable to reach the auth service.",
+      next: null,
       success: false,
     };
   }
+
+  const session = response.session;
+  if (!session) {
+    // Saved, but this account has to sign in with an emailed code.
+    return { error: null, next: null, success: true };
+  }
+
+  try {
+    await writeSessionCookie(session.session_token, session.session_expires_at);
+  } catch (error) {
+    reportError(error, "auth-session");
+    return {
+      error:
+        "Your password was changed, but we could not sign you in. Sign in with your new password.",
+      next: null,
+      success: false,
+    };
+  }
+
+  redirect((await takeResetReturn()) ?? "/");
 }

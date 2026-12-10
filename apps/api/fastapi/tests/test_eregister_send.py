@@ -3,6 +3,7 @@
 import asyncio
 import csv
 import io
+import itertools
 import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -1889,6 +1890,7 @@ async def test_a_refused_hand_off_survives_the_rollback_that_expires_the_user(
     # Neither WIS2 nor recipients are configured here: a fault, not a refusal by
     # design, so the failed-send duty alert still counts both (#2789).
     assert [log.detail for log in logs] == [{"refused": True, "policy": False}] * 2
+    assert [log.refused_by_policy for log in logs] == [False, False]
 
 
 @pytest.mark.usefixtures("incoming")
@@ -1914,6 +1916,11 @@ async def test_a_hand_off_the_gate_refuses_is_marked_as_by_design(
     assert {log.target: log.detail.get("policy") for log in logs} == {
         "wis2": True,
         # No recipients here: still a fault duty hears about.
+        "email": False,
+    }
+    # The column the monitoring role reads says the same (#3030).
+    assert {log.target: log.refused_by_policy for log in logs} == {
+        "wis2": True,
         "email": False,
     }
 
@@ -2447,7 +2454,7 @@ def test_the_register_migrations_form_one_chain_with_a_single_head() -> None:
     # One linear chain from the head down to the first revision, whatever the
     # head is called, so adding a migration never breaks this test.
     revisions = list(script.walk_revisions())
-    for newer, older in zip(revisions, revisions[1:], strict=False):
+    for newer, older in itertools.pairwise(revisions):
         assert newer.down_revision == older.revision, newer.revision
     assert revisions[-1].down_revision is None
     assert {f"eregister_000{n}" for n in range(1, 9)} <= {r.revision for r in revisions}

@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { env as processEnv } from "node:process";
 import test, { before } from "node:test";
+import {
+  apiOriginFor,
+  cspForApi,
+  PRODUCTION_API_ORIGIN,
+  STAGING_API_ORIGIN,
+} from "./api-origin.mjs";
 import { NOINDEX_ROBOTS } from "./build.mjs";
 import {
   awaitingToken,
@@ -17,6 +24,10 @@ import {
 
 // Every test below reads dist/, so build it first. A test key is used so the
 // Notify me forms are built; the no-key build is tested on its own.
+const CONNECT_SRC = /connect-src ([^;]*);/u;
+const QUOTED = /"([^"]+)"/u;
+const WORK_WITH_US_QUIET =
+  /class="button-link button-link-quiet" href="\/work-with-us\/"\s*>Work with us/u;
 const BUILD = new URL("./build.mjs", import.meta.url).pathname;
 const TEST_SITE_KEY = "0xTESTKEY";
 const buildWith = (key) => execFileSync("node", [BUILD, key]);
@@ -298,14 +309,79 @@ test("contact form targets the per-site barrels route, not the deprecated one", 
     !forms.includes('site: "barrels"'),
     "contact body has no site field"
   );
-  // Production API origin is parsed exactly.
-  const origins = [...forms.matchAll(/"(https?:\/\/[^"]+)"/gu)].map(
-    ([, candidate]) => new URL(candidate)
-  );
+  // The API origin comes from the build (#2183); forms.mjs never names production.
+  assert.ok(forms.includes('from "./api-config.mjs"'));
   assert.ok(
-    origins.some((url) => url.origin === "https://api.barrels.gd"),
-    "production API origin is present"
+    !quotedOrigins(forms).includes(PRODUCTION_API_ORIGIN),
+    "forms.mjs does not name the production API origin"
   );
+});
+
+// Origins of every http(s) URL inside "double", 'single' or `template` quotes,
+// ending at the matching quote or at a template placeholder.
+const quotedOrigins = (source) =>
+  [...source.matchAll(/(["'`])(https?:\/\/(?:(?!\1|\$\{).)+)/gu)].map(
+    ([, , candidate]) => new URL(candidate).origin
+  );
+
+test("quotedOrigins finds URLs in all three quote styles", () => {
+  const samples = [
+    'const a = "https://api.barrels.gd/x";',
+    "const a = 'https://api.barrels.gd/x';",
+    "const a = `https://api.barrels.gd/x`;",
+    ["const a = `https://api.barrels.gd", "$", "{path}`;"].join(""),
+  ];
+  for (const sample of samples)
+    assert.deepEqual(quotedOrigins(sample), [PRODUCTION_API_ORIGIN], sample);
+  assert.deepEqual(
+    quotedOrigins(["const a = `", "$", "{API_ORIGIN}/x`;"].join("")),
+    []
+  );
+});
+
+const buildEnv = (env) =>
+  execFileSync("node", [BUILD, TEST_SITE_KEY], {
+    env: { ...processEnv, CF_PAGES_BRANCH: "", ...env },
+  });
+
+test("apiOriginFor: production only for the main branch (#2183)", () => {
+  assert.equal(
+    apiOriginFor({ CF_PAGES_BRANCH: "main" }),
+    PRODUCTION_API_ORIGIN
+  );
+  for (const env of [
+    {},
+    { CF_PAGES_BRANCH: "dev" },
+    { CF_PAGES_BRANCH: "main-fix" },
+    { CF_PAGES_BRANCH: "" },
+    { VERCEL_ENV: "production" }, // Vercel is exited: ignored
+  ])
+    assert.equal(apiOriginFor(env), STAGING_API_ORIGIN, JSON.stringify(env));
+});
+
+test("a preview build calls staging; the main build calls production (#2183)", () => {
+  try {
+    for (const [env, origin] of [
+      [{ CF_PAGES_BRANCH: "dev" }, STAGING_API_ORIGIN],
+      [{}, STAGING_API_ORIGIN],
+      [{ CF_PAGES_BRANCH: "main" }, PRODUCTION_API_ORIGIN],
+    ]) {
+      buildEnv(env);
+      assert.equal(
+        read("api-config.mjs"),
+        `export const API_ORIGIN = ${JSON.stringify(origin)};\n`
+      );
+      const connect = read("_headers").match(CONNECT_SRC)[1].split(" ");
+      assert.ok(connect.includes(origin), "CSP allows the build's API");
+      const other =
+        origin === STAGING_API_ORIGIN
+          ? PRODUCTION_API_ORIGIN
+          : STAGING_API_ORIGIN;
+      assert.ok(!connect.includes(other), "CSP does not allow the other API");
+    }
+  } finally {
+    buildEnv({});
+  }
 });
 
 test("forms post JSON to FastAPI with the barrels list, never a native submit", () => {
@@ -510,9 +586,15 @@ test("Cloudflare Pages serves the same response headers as vercel.json", () => {
   );
   const lines = read("_headers").split("\n");
   assert.equal(lines[0], "/*");
+  // Only the API origin in the CSP differs by build (#2183).
+  const origin = read("api-config.mjs").match(QUOTED)[1];
   for (const header of config.headers[0].headers) {
+    const value =
+      header.key === "Content-Security-Policy"
+        ? cspForApi(header.value, origin)
+        : header.value;
     assert.ok(
-      lines.includes(`  ${header.key}: ${header.value}`),
+      lines.includes(`  ${header.key}: ${value}`),
       `${header.key} is missing from _headers`
     );
   }
@@ -946,7 +1028,7 @@ test("the store shows featured, available, coming soon and business sections", (
   ])
     assert.ok(html.includes(`>${heading}</h2>`), heading);
   assert.ok(html.includes("Know before you step outside"));
-  assert.ok(html.includes('href="/work-with-us/">Work with us'));
+  assert.match(html, WORK_WITH_US_QUIET);
   assert.ok(html.includes('id="store-search-input"'), "search entry");
   assert.ok(html.includes('href="https://account.barrels.gd">Sign in'));
   for (const { id } of appCatalogue.categories)
@@ -1424,6 +1506,29 @@ test("old products address redirects to the store home", () => {
   );
 });
 
+const WORK_WITH_US_LLMS = /\(https:\/\/barrels\.gd\/work-with-us\/\)/u;
+const WORK_WITH_US_SITEMAP =
+  /<loc>https:\/\/barrels\.gd\/work-with-us\/<\/loc>/u;
+const SIGNUP_ACTION =
+  /class="button-link"\s+href="https:\/\/bookings\.barrels\.gd\/studio\/signup"\s*>Start taking bookings/u;
+test("the business sections lead with self-serve bookings signup (#3348)", () => {
+  for (const page of ["index.html", "work-with-us/index.html"]) {
+    const html = read(page);
+    assert.match(html, SIGNUP_ACTION, `${page} primary signup action`);
+    const at = html.indexOf('id="business-title"');
+    assert.ok(at > 0, `${page} business section`);
+    assert.ok(
+      html.slice(at).indexOf("studio/signup") < 700,
+      `${page} signup sits in the business section`
+    );
+  }
+  assert.match(
+    read("llms.txt"),
+    WORK_WITH_US_LLMS,
+    "llms.txt still lists work with us"
+  );
+  assert.match(read("sitemap.xml"), WORK_WITH_US_SITEMAP);
+});
 test("header and footer link to work with us and the services page on every page", () => {
   for (const page of PAGES) {
     const html = read(page);

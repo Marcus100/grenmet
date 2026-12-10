@@ -5,8 +5,9 @@ name: Staging Pipeline
 # and the required checks already ran on that dev commit and on the
 # dev → staging pull request. This pipeline finds the dev commit with the same
 # git tree, verifies its required checks passed, retags those exact digests for
-# staging, deploys them, and after a successful deploy records them as the
-# digests production may promote.
+# staging and deploys them. It does not mark them verified: staging-smoke.yml
+# does that only after the smoke and journeys passed on this commit (ADR-0081,
+# #3064), so production receives only tested commits.
 on:
   push:
     branches: [staging]
@@ -128,10 +129,14 @@ jobs:
       contents: read
       packages: read
 
-  # Only digests that staging deployed and accepted (smoke tests included) can
-  # reach production.
+  # TRANSITION RELEASE ONLY (promote-images.mjs LEGACY_VERIFIED_TAG, #3064).
+  # workflow_run workflows run the default branch's copy, so until the release
+  # carrying the gate is on main, main's staging-smoke has no `verify` job and
+  # nothing would tag that release's tree. This job writes the OLD tag, which
+  # production accepts only while the transition switch is on. The follow-up PR
+  # after that release deletes this job and turns the switch off.
   mark-verified:
-    name: Record staging-verified images
+    name: Record legacy staging-verified images (transition)
     needs: [promote, deploy]
     runs-on: ubuntu-latest
     permissions:
@@ -148,4 +153,4 @@ jobs:
       - env:
           TREE: ${{ needs.promote.outputs.tree }}
           DEPLOY_IMAGE_DIGESTS: ${{ needs.promote.outputs.digests }}
-        run: node scripts/ci/promote-images.mjs verified
+        run: node scripts/ci/promote-images.mjs verified-legacy

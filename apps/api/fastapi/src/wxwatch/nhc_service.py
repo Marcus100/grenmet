@@ -88,7 +88,7 @@ async def browse(
     sql = (
         "SELECT * FROM (SELECT selected.*,row_number() OVER(PARTITION BY product_key,coalesce(storm_id,'') ORDER BY issued_at DESC NULLS LAST,first_received_at DESC,id DESC) AS rank FROM ("  # noqa: S608 -- only constant SQL; values are bound
         + EDITION_SELECT
-        + ") selected) editions WHERE true"  # noqa: S608 -- constant SQL only; inputs use bound parameters
+        + ") selected) editions WHERE true"
     )
     params: dict[str, Any] = {"offset": offset, "limit": limit + 1}
     for key, value, clause in (

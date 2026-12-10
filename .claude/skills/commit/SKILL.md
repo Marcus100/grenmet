@@ -26,13 +26,13 @@ Claude Code fills these in; in Codex, run the commands.
    before a risky merge. Review the final diff and resolve failures before
    committing. Then run
    `node scripts/guardrails/risk-tier.mjs --base origin/dev`: for `standard` or
-   `high` risk, run `/code-review` first (Codex: `/review`; a fresh-context reviewer) unless it
+   `high` risk, run a fresh-context review first (the `team-roles` skill, `code-reviewer` role) unless it
    already ran on this diff, and fix or answer each finding. If a gate fails twice
    on the same error, stop and report it (failure budget in `AGENTS.md`).
    For web UI changes in `gms` or `gaa-admin`, also run `pnpm e2e` (a SKIP
    means no dev server is running; say so in the recap). Tests, builds,
    commits and pushes are heavy commands: on the shared machine they run through
-   `~/.local/bin/heavy`, one at a time (the hooks enforce it;
+   `~/.local/bin/heavy`, within its `HEAVY_SLOTS` limit (the hooks enforce it;
    `docs/agents/tool-usage.md` → Heavy commands).
 
 3. Stage only authorized changes, preserving unrelated staged and unstaged work.
@@ -44,16 +44,17 @@ Claude Code fills these in; in Codex, run the commands.
    updating the PR. Unattended scheduled runs (`docs/agents/routines.md`) do the
    same from their `agent/<n>-<slug>` branch. Then, one command per call, with
    long text written to a file first (no heredocs, no long inline `--body`):
-   1. Write the step 7 recap to a file, with `Author: claude` (or
-      `Author: codex`) alone on a line, and open the PR into `dev`:
-      `gh pr create --base dev --title "<title>" --body-file <file>`. Then run
-      exactly: `gh pr ready <num>`. A repository or account default can open the
-      PR as a draft, and a draft can never be merged; `gh pr create` has no
-      `--ready` flag, so `gh pr ready` is the only way back, and it exits 0 on a
-      PR that is already ready. A cloud sandbox cannot un-draft (`gh pr` is
-      blocked and REST cannot clear the flag), so read
-      `gh api repos/Marcus100/grenmet/pulls/<num> --jq .draft` there instead and
-      treat `true` as merge-blocked under step 6.
+   1. Write the step 7 recap to a file with a `## Test plan` section, and open
+      the PR into `dev` with `node scripts/agents/pr-open.mjs --title "<title>"
+      --body-file <file>` (`--author codex` for Codex; extra `--label <name>`).
+      It sets the computed `risk:*` label, adds `Author:` and the footer, refuses
+      an empty test plan and runs `gh pr ready`; `--dry-run` previews. After a dev
+      merge, `pr-open.mjs --update <num>` fixes a stale risk label. Never use a
+      bare `gh pr create` (cloud: the `gh api` forms below). A default can open the
+      PR as a draft, and a draft can never be merged; `gh pr ready <num>` clears it
+      (a cloud sandbox cannot, so read
+      `gh api repos/barrels-grenada/grenmet/pulls/<num> --jq .draft` there instead and
+      treat `true` as merge-blocked under step 6).
    2. Wait for CI: `gh pr checks <num> --watch --fail-fast` until it exits 0 on
       the PR head.
    3. Get the fresh-context review of that head, write it to a file and post it:
@@ -67,7 +68,7 @@ Claude Code fills these in; in Codex, run the commands.
       `CodeRabbit <comment id>: Won't fix: <reason>`. A `risk:high` PR also
       needs a clean `security-reviewer` pass, named in the PR body; a
       cross-family review is advisory and never gates the merge
-      (`docs/agents/workflow.md` → Cross-family review for risk:high). For a cross-tool review, post the block from
+      (`docs/agents/workflow.md` → Review layers). For a cross-tool review, post the block from
       `pnpm agents:handoff` as a PR comment the same way.
    4. Enforcement files stop after CI and review: the hook refuses an agent
       merge of one outright. An agent-rules file merges once its security line
@@ -92,11 +93,14 @@ Claude Code fills these in; in Codex, run the commands.
       running, so wait, do not fix. When it asks for `@coderabbitai review`,
       post that comment and wait about a minute. Exit 3: owner-merge for an enforcement file, stop as
       in step 4; for an agent-rules file only, the gate still exits 3 until it is
-      updated, so check CI and the security line yourself and merge. Exit 2: bad arguments. A
+      updated, so check every gate line yourself and merge only when all of them pass: CI green on
+      the head, the `Security review` line for this exact head, and each other line the gate prints
+      (the risk label, the review records, every CodeRabbit Major or Critical answered, the commit
+      trailers). A FAIL or WAIT on any of them blocks the merge. Exit 2: bad arguments. A
       `risk:high` cross-family FAIL is informational ONLY when the missing cross-family record is the sole gate failure, CI is green on the head, and the PR body has `Security review: no open findings (<reviewer>, <full head sha>)` for this exact head; any other gate failure blocks the merge (the script patch is with the owner).
       Only on exit 0, or with that one informational FAIL, merge it yourself,
       alone in its command:
-      `gh pr merge <num> --repo Marcus100/grenmet --merge --match-head-commit <full head sha>`.
+      `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`.
    6. Send the owner a phone alert: the PR number, title and link. Send one just
       as loudly when the PR is **not** merged — owner-merge, a draft you could
       not clear, a refused or failed merge command, a red check you cannot fix:
@@ -104,14 +108,14 @@ Claude Code fills these in; in Codex, run the commands.
       to `blocked` or `manual` with that reason. Never end with an open PR
       nobody was told about. For an agent-rules PR send a separate alert that
       lists the files changed. Use `PushNotification` when the session has it.
-      There is no fallback until the owner creates the `factory-landed` issue
-      (`docs/agents/factory.md` → Follow-ups): without the tool, say in your
-      report that no alert was sent.
+      The fallback is the `factory-landed` issue, #2663
+      (`docs/agents/factory.md` → Follow-ups): without the tool, post the same
+      text as a comment on it (`docs/agents/workflow.md` → Merging into dev step 4).
 
    In a cloud session `gh pr` is blocked: use the `gh api` forms in
    `docs/agents/tool-usage.md` → GitHub from a cloud session (create the PR,
    list the check runs, comment, and merge with
-   `gh api -X PUT repos/Marcus100/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`).
+   `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`).
    Full rule: `docs/agents/workflow.md` → Merging into dev.
 
 5. Use PRs for `dev → staging → main` promotion, reusing an existing promotion PR.

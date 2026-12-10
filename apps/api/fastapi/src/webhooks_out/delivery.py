@@ -29,10 +29,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
-from src.utils import pinned_post, secret_box
+from src.utils import secret_box
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, is_exhausted
 from src.utils.signing import sign_timestamped
+from src.webhooks_out import pinned_post
 
 from . import events, service, ssrf
 from .exceptions import WebhookDeliveryError

@@ -3,6 +3,7 @@
  * Do not edit manually.
  */
 
+import type { ApiError } from "./ApiError.js";
 import type { AuthoringError } from "./AuthoringError.js";
 import type { AviationHistory } from "./AviationHistory.js";
 import type { ValidationErrorResponse } from "./ValidationErrorResponse.js";
@@ -17,6 +18,12 @@ export type WxproductsLoadAviationHistoryPath = {
 };
 
 export type WxproductsLoadAviationHistoryStatus200 = AviationHistory;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type WxproductsLoadAviationHistoryStatus401 = ApiError;
 
 export type WxproductsLoadAviationHistoryStatus403 = AuthoringError;
 
@@ -37,6 +44,7 @@ export type WxproductsLoadAviationHistoryOptions = {
 
 export type WxproductsLoadAviationHistoryResponses = {
   "200": WxproductsLoadAviationHistoryStatus200;
+  "401": WxproductsLoadAviationHistoryStatus401;
   "403": WxproductsLoadAviationHistoryStatus403;
   "422": WxproductsLoadAviationHistoryStatus422;
   "503": WxproductsLoadAviationHistoryStatus503;

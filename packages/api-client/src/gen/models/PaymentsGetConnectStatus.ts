@@ -25,6 +25,12 @@ export type PaymentsGetConnectStatusStatus200 = ConnectStatusPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type PaymentsGetConnectStatusStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type PaymentsGetConnectStatusStatus401 = ApiError;
 
 /**
@@ -52,6 +58,7 @@ export type PaymentsGetConnectStatusOptions = {
 
 export type PaymentsGetConnectStatusResponses = {
   "200": PaymentsGetConnectStatusStatus200;
+  "400": PaymentsGetConnectStatusStatus400;
   "401": PaymentsGetConnectStatusStatus401;
   "403": PaymentsGetConnectStatusStatus403;
   "422": PaymentsGetConnectStatusStatus422;

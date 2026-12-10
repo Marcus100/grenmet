@@ -16,6 +16,12 @@ export type HrDeleteDepartmentRuleSetStatus204 = unknown;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrDeleteDepartmentRuleSetStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrDeleteDepartmentRuleSetStatus403 = ApiError;
 
 /**
@@ -33,6 +39,7 @@ export type HrDeleteDepartmentRuleSetOptions = {
 
 export type HrDeleteDepartmentRuleSetResponses = {
   "204": HrDeleteDepartmentRuleSetStatus204;
+  "401": HrDeleteDepartmentRuleSetStatus401;
   "403": HrDeleteDepartmentRuleSetStatus403;
   "422": HrDeleteDepartmentRuleSetStatus422;
 };

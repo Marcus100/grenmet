@@ -22,6 +22,12 @@ export type AuthGetOnboardingStatusStatus200 = OnboardingStatus;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthGetOnboardingStatusStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthGetOnboardingStatusStatus403 = ApiError;
 
 /**
@@ -45,6 +51,7 @@ export type AuthGetOnboardingStatusOptions = {
 
 export type AuthGetOnboardingStatusResponses = {
   "200": AuthGetOnboardingStatusStatus200;
+  "401": AuthGetOnboardingStatusStatus401;
   "403": AuthGetOnboardingStatusStatus403;
   "404": AuthGetOnboardingStatusStatus404;
   "422": AuthGetOnboardingStatusStatus422;

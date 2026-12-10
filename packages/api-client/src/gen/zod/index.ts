@@ -23,6 +23,7 @@ export { activationIssueSchema } from "./activationIssueSchema.js";
 export { activationLinkSchema } from "./activationLinkSchema.js";
 export { activityEntryPropertiesActorCapacityEnumSchema } from "./activityEntryPropertiesActorCapacityEnumSchema.js";
 export { activityEntrySchema } from "./activityEntrySchema.js";
+export { addPasswordSchema } from "./addPasswordSchema.js";
 export { addressPublicSchema } from "./addressPublicSchema.js";
 export { addressUpdateSchema } from "./addressUpdateSchema.js";
 export { adjustmentCreateSchema } from "./adjustmentCreateSchema.js";
@@ -113,6 +114,7 @@ export { archivePageSchema } from "./archivePageSchema.js";
 export { archiveRetrievalSchema } from "./archiveRetrievalSchema.js";
 export { areaCreatePropertiesSpaceTypeAnyOfEnumSchema } from "./areaCreatePropertiesSpaceTypeAnyOfEnumSchema.js";
 export { areaCreateSchema } from "./areaCreateSchema.js";
+export { areaQrSchema } from "./areaQrSchema.js";
 export { areaUpdateSchema } from "./areaUpdateSchema.js";
 export { areaViewSchema } from "./areaViewSchema.js";
 export { astronomyDaySchema } from "./astronomyDaySchema.js";
@@ -139,6 +141,7 @@ export {
   auditGetHistoryQuerySizeSchema,
   auditGetHistoryResponseSchema,
   auditGetHistoryStatus200Schema,
+  auditGetHistoryStatus401Schema,
   auditGetHistoryStatus403Schema,
   auditGetHistoryStatus404Schema,
   auditGetHistoryStatus422Schema,
@@ -156,6 +159,7 @@ export {
   auditListAdminAuditEntriesQuerySchema,
   auditListAdminAuditEntriesResponseSchema,
   auditListAdminAuditEntriesStatus200Schema,
+  auditListAdminAuditEntriesStatus401Schema,
   auditListAdminAuditEntriesStatus403Schema,
   auditListAdminAuditEntriesStatus422Schema,
 } from "./auditListAdminAuditEntriesSchema.js";
@@ -188,12 +192,24 @@ export {
   authAccountEmailCodeVerifyStatus429Schema,
 } from "./authAccountEmailCodeVerifySchema.js";
 export {
+  authAddPasswordMeBodySchema,
+  authAddPasswordMeErrorSchema,
+  authAddPasswordMeResponseSchema,
+  authAddPasswordMeStatus200Schema,
+  authAddPasswordMeStatus400Schema,
+  authAddPasswordMeStatus401Schema,
+  authAddPasswordMeStatus403Schema,
+  authAddPasswordMeStatus422Schema,
+  authAddPasswordMeStatus429Schema,
+} from "./authAddPasswordMeSchema.js";
+export {
   authAdminActivateAccountBodySchema,
   authAdminActivateAccountErrorSchema,
   authAdminActivateAccountPathSchema,
   authAdminActivateAccountPathUserIdSchema,
   authAdminActivateAccountResponseSchema,
   authAdminActivateAccountStatus200Schema,
+  authAdminActivateAccountStatus401Schema,
   authAdminActivateAccountStatus403Schema,
   authAdminActivateAccountStatus404Schema,
   authAdminActivateAccountStatus409Schema,
@@ -344,6 +360,7 @@ export {
   authAdminResendVerificationPathUserIdSchema,
   authAdminResendVerificationResponseSchema,
   authAdminResendVerificationStatus200Schema,
+  authAdminResendVerificationStatus401Schema,
   authAdminResendVerificationStatus403Schema,
   authAdminResendVerificationStatus404Schema,
   authAdminResendVerificationStatus409Schema,
@@ -584,10 +601,22 @@ export {
   authConfirmActivationStatus422Schema,
 } from "./authConfirmActivationSchema.js";
 export {
+  authConfirmIdentityMeBodySchema,
+  authConfirmIdentityMeErrorSchema,
+  authConfirmIdentityMeResponseSchema,
+  authConfirmIdentityMeStatus200Schema,
+  authConfirmIdentityMeStatus400Schema,
+  authConfirmIdentityMeStatus401Schema,
+  authConfirmIdentityMeStatus403Schema,
+  authConfirmIdentityMeStatus422Schema,
+  authConfirmIdentityMeStatus429Schema,
+} from "./authConfirmIdentityMeSchema.js";
+export {
   authCreateOnboardingAccountBodySchema,
   authCreateOnboardingAccountErrorSchema,
   authCreateOnboardingAccountResponseSchema,
   authCreateOnboardingAccountStatus201Schema,
+  authCreateOnboardingAccountStatus401Schema,
   authCreateOnboardingAccountStatus403Schema,
   authCreateOnboardingAccountStatus409Schema,
   authCreateOnboardingAccountStatus422Schema,
@@ -625,6 +654,7 @@ export {
   authCreateSuperuserInvitationResponseSchema,
   authCreateSuperuserInvitationStatus201Schema,
   authCreateSuperuserInvitationStatus400Schema,
+  authCreateSuperuserInvitationStatus401Schema,
   authCreateSuperuserInvitationStatus403Schema,
   authCreateSuperuserInvitationStatus422Schema,
   authCreateSuperuserInvitationStatus429Schema,
@@ -635,6 +665,7 @@ export {
   authCreateUserResponseSchema,
   authCreateUserStatus201Schema,
   authCreateUserStatus400Schema,
+  authCreateUserStatus401Schema,
   authCreateUserStatus403Schema,
   authCreateUserStatus422Schema,
 } from "./authCreateUserSchema.js";
@@ -644,6 +675,8 @@ export {
   authDeleteRoleAssignmentPathSchema,
   authDeleteRoleAssignmentResponseSchema,
   authDeleteRoleAssignmentStatus204Schema,
+  authDeleteRoleAssignmentStatus401Schema,
+  authDeleteRoleAssignmentStatus403Schema,
   authDeleteRoleAssignmentStatus404Schema,
   authDeleteRoleAssignmentStatus422Schema,
 } from "./authDeleteRoleAssignmentSchema.js";
@@ -654,6 +687,8 @@ export {
   authDeleteRoleResponseSchema,
   authDeleteRoleStatus204Schema,
   authDeleteRoleStatus400Schema,
+  authDeleteRoleStatus401Schema,
+  authDeleteRoleStatus403Schema,
   authDeleteRoleStatus404Schema,
   authDeleteRoleStatus422Schema,
 } from "./authDeleteRoleSchema.js";
@@ -662,6 +697,7 @@ export {
   authDeleteUserMeErrorSchema,
   authDeleteUserMeResponseSchema,
   authDeleteUserMeStatus200Schema,
+  authDeleteUserMeStatus401Schema,
   authDeleteUserMeStatus403Schema,
   authDeleteUserMeStatus422Schema,
 } from "./authDeleteUserMeSchema.js";
@@ -671,6 +707,7 @@ export {
   authDeleteUserPathUserIdSchema,
   authDeleteUserResponseSchema,
   authDeleteUserStatus200Schema,
+  authDeleteUserStatus401Schema,
   authDeleteUserStatus403Schema,
   authDeleteUserStatus404Schema,
   authDeleteUserStatus409Schema,
@@ -767,6 +804,7 @@ export {
   authGetOnboardingStatusPathUserIdSchema,
   authGetOnboardingStatusResponseSchema,
   authGetOnboardingStatusStatus200Schema,
+  authGetOnboardingStatusStatus401Schema,
   authGetOnboardingStatusStatus403Schema,
   authGetOnboardingStatusStatus404Schema,
   authGetOnboardingStatusStatus422Schema,
@@ -777,6 +815,8 @@ export {
   authGetPermissionPathSchema,
   authGetPermissionResponseSchema,
   authGetPermissionStatus200Schema,
+  authGetPermissionStatus401Schema,
+  authGetPermissionStatus403Schema,
   authGetPermissionStatus404Schema,
   authGetPermissionStatus422Schema,
 } from "./authGetPermissionSchema.js";
@@ -797,6 +837,8 @@ export {
   authGetRoleAssignmentPathSchema,
   authGetRoleAssignmentResponseSchema,
   authGetRoleAssignmentStatus200Schema,
+  authGetRoleAssignmentStatus401Schema,
+  authGetRoleAssignmentStatus403Schema,
   authGetRoleAssignmentStatus404Schema,
   authGetRoleAssignmentStatus422Schema,
 } from "./authGetRoleAssignmentSchema.js";
@@ -816,6 +858,8 @@ export {
   authGetRolePathSchema,
   authGetRoleResponseSchema,
   authGetRoleStatus200Schema,
+  authGetRoleStatus401Schema,
+  authGetRoleStatus403Schema,
   authGetRoleStatus404Schema,
   authGetRoleStatus422Schema,
 } from "./authGetRoleSchema.js";
@@ -844,6 +888,7 @@ export {
   authGetUserByIdPathUserIdSchema,
   authGetUserByIdResponseSchema,
   authGetUserByIdStatus200Schema,
+  authGetUserByIdStatus401Schema,
   authGetUserByIdStatus403Schema,
   authGetUserByIdStatus422Schema,
 } from "./authGetUserByIdSchema.js";
@@ -901,6 +946,7 @@ export {
   authIssueActivationResponseSchema,
   authIssueActivationStatus201Schema,
   authIssueActivationStatus400Schema,
+  authIssueActivationStatus401Schema,
   authIssueActivationStatus403Schema,
   authIssueActivationStatus404Schema,
   authIssueActivationStatus409Schema,
@@ -914,6 +960,7 @@ export {
   authIssueSignInSetupResponseSchema,
   authIssueSignInSetupStatus201Schema,
   authIssueSignInSetupStatus400Schema,
+  authIssueSignInSetupStatus401Schema,
   authIssueSignInSetupStatus403Schema,
   authIssueSignInSetupStatus404Schema,
   authIssueSignInSetupStatus409Schema,
@@ -953,9 +1000,19 @@ export {
   authListAccountAppsStatus422Schema,
 } from "./authListAccountAppsSchema.js";
 export {
+  authListPasskeysErrorSchema,
+  authListPasskeysResponseSchema,
+  authListPasskeysStatus200Schema,
+  authListPasskeysStatus401Schema,
+  authListPasskeysStatus403Schema,
+  authListPasskeysStatus404Schema,
+  authListPasskeysStatus422Schema,
+} from "./authListPasskeysSchema.js";
+export {
   authListSuperuserInvitationsErrorSchema,
   authListSuperuserInvitationsResponseSchema,
   authListSuperuserInvitationsStatus200Schema,
+  authListSuperuserInvitationsStatus401Schema,
   authListSuperuserInvitationsStatus403Schema,
   authListSuperuserInvitationsStatus422Schema,
 } from "./authListSuperuserInvitationsSchema.js";
@@ -1031,6 +1088,17 @@ export {
   authRefreshSessionStatus422Schema,
 } from "./authRefreshSessionSchema.js";
 export {
+  authRegisterOptionsErrorSchema,
+  authRegisterOptionsResponseSchema,
+  authRegisterOptionsStatus200Schema,
+  authRegisterOptionsStatus400Schema,
+  authRegisterOptionsStatus401Schema,
+  authRegisterOptionsStatus403Schema,
+  authRegisterOptionsStatus404Schema,
+  authRegisterOptionsStatus422Schema,
+  authRegisterOptionsStatus429Schema,
+} from "./authRegisterOptionsSchema.js";
+export {
   authRegisterUserBodySchema,
   authRegisterUserErrorSchema,
   authRegisterUserResponseSchema,
@@ -1040,11 +1108,49 @@ export {
   authRegisterUserStatus429Schema,
 } from "./authRegisterUserSchema.js";
 export {
+  authRegisterVerifyBodySchema,
+  authRegisterVerifyErrorSchema,
+  authRegisterVerifyResponseSchema,
+  authRegisterVerifyStatus201Schema,
+  authRegisterVerifyStatus400Schema,
+  authRegisterVerifyStatus401Schema,
+  authRegisterVerifyStatus403Schema,
+  authRegisterVerifyStatus404Schema,
+  authRegisterVerifyStatus422Schema,
+  authRegisterVerifyStatus429Schema,
+} from "./authRegisterVerifySchema.js";
+export {
+  authRemovePasskeyErrorSchema,
+  authRemovePasskeyPathPasskeyIdSchema,
+  authRemovePasskeyPathSchema,
+  authRemovePasskeyResponseSchema,
+  authRemovePasskeyStatus200Schema,
+  authRemovePasskeyStatus401Schema,
+  authRemovePasskeyStatus403Schema,
+  authRemovePasskeyStatus404Schema,
+  authRemovePasskeyStatus409Schema,
+  authRemovePasskeyStatus422Schema,
+} from "./authRemovePasskeySchema.js";
+export {
+  authRenamePasskeyBodySchema,
+  authRenamePasskeyErrorSchema,
+  authRenamePasskeyPathPasskeyIdSchema,
+  authRenamePasskeyPathSchema,
+  authRenamePasskeyResponseSchema,
+  authRenamePasskeyStatus200Schema,
+  authRenamePasskeyStatus401Schema,
+  authRenamePasskeyStatus403Schema,
+  authRenamePasskeyStatus404Schema,
+  authRenamePasskeyStatus422Schema,
+} from "./authRenamePasskeySchema.js";
+export {
   authReplaceRecoveryCodesBodySchema,
   authReplaceRecoveryCodesErrorSchema,
   authReplaceRecoveryCodesResponseSchema,
   authReplaceRecoveryCodesStatus200Schema,
   authReplaceRecoveryCodesStatus400Schema,
+  authReplaceRecoveryCodesStatus401Schema,
+  authReplaceRecoveryCodesStatus403Schema,
   authReplaceRecoveryCodesStatus422Schema,
   authReplaceRecoveryCodesStatus429Schema,
 } from "./authReplaceRecoveryCodesSchema.js";
@@ -1056,6 +1162,15 @@ export {
   authRequestStaffAccessStatus403Schema,
   authRequestStaffAccessStatus422Schema,
 } from "./authRequestStaffAccessSchema.js";
+export {
+  authResetPasswordAndSignInBodySchema,
+  authResetPasswordAndSignInErrorSchema,
+  authResetPasswordAndSignInResponseSchema,
+  authResetPasswordAndSignInStatus200Schema,
+  authResetPasswordAndSignInStatus400Schema,
+  authResetPasswordAndSignInStatus422Schema,
+  authResetPasswordAndSignInStatus429Schema,
+} from "./authResetPasswordAndSignInSchema.js";
 export {
   authResetPasswordBodySchema,
   authResetPasswordErrorSchema,
@@ -1070,6 +1185,7 @@ export {
   authRevokeActivationPathUserIdSchema,
   authRevokeActivationResponseSchema,
   authRevokeActivationStatus204Schema,
+  authRevokeActivationStatus401Schema,
   authRevokeActivationStatus403Schema,
   authRevokeActivationStatus404Schema,
   authRevokeActivationStatus422Schema,
@@ -1080,6 +1196,8 @@ export {
   authRevokeSecuritySessionPathSessionIdSchema,
   authRevokeSecuritySessionResponseSchema,
   authRevokeSecuritySessionStatus200Schema,
+  authRevokeSecuritySessionStatus401Schema,
+  authRevokeSecuritySessionStatus403Schema,
   authRevokeSecuritySessionStatus404Schema,
   authRevokeSecuritySessionStatus422Schema,
 } from "./authRevokeSecuritySessionSchema.js";
@@ -1089,6 +1207,7 @@ export {
   authRevokeSignInSetupPathUserIdSchema,
   authRevokeSignInSetupResponseSchema,
   authRevokeSignInSetupStatus204Schema,
+  authRevokeSignInSetupStatus401Schema,
   authRevokeSignInSetupStatus403Schema,
   authRevokeSignInSetupStatus404Schema,
   authRevokeSignInSetupStatus422Schema,
@@ -1099,19 +1218,60 @@ export {
   authRevokeSuperuserInvitationPathSchema,
   authRevokeSuperuserInvitationResponseSchema,
   authRevokeSuperuserInvitationStatus200Schema,
+  authRevokeSuperuserInvitationStatus401Schema,
   authRevokeSuperuserInvitationStatus403Schema,
   authRevokeSuperuserInvitationStatus404Schema,
   authRevokeSuperuserInvitationStatus409Schema,
   authRevokeSuperuserInvitationStatus422Schema,
 } from "./authRevokeSuperuserInvitationSchema.js";
 export {
+  authSendAddPasswordCodeErrorSchema,
+  authSendAddPasswordCodeResponseSchema,
+  authSendAddPasswordCodeStatus200Schema,
+  authSendAddPasswordCodeStatus400Schema,
+  authSendAddPasswordCodeStatus401Schema,
+  authSendAddPasswordCodeStatus403Schema,
+  authSendAddPasswordCodeStatus422Schema,
+  authSendAddPasswordCodeStatus429Schema,
+} from "./authSendAddPasswordCodeSchema.js";
+export {
+  authSendConfirmIdentityCodeErrorSchema,
+  authSendConfirmIdentityCodeResponseSchema,
+  authSendConfirmIdentityCodeStatus200Schema,
+  authSendConfirmIdentityCodeStatus400Schema,
+  authSendConfirmIdentityCodeStatus401Schema,
+  authSendConfirmIdentityCodeStatus403Schema,
+  authSendConfirmIdentityCodeStatus422Schema,
+  authSendConfirmIdentityCodeStatus429Schema,
+} from "./authSendConfirmIdentityCodeSchema.js";
+export {
   authSendEmailChangeCodeErrorSchema,
   authSendEmailChangeCodeResponseSchema,
   authSendEmailChangeCodeStatus200Schema,
   authSendEmailChangeCodeStatus400Schema,
+  authSendEmailChangeCodeStatus401Schema,
+  authSendEmailChangeCodeStatus403Schema,
   authSendEmailChangeCodeStatus422Schema,
   authSendEmailChangeCodeStatus429Schema,
 } from "./authSendEmailChangeCodeSchema.js";
+export {
+  authSignInOptionsErrorSchema,
+  authSignInOptionsResponseSchema,
+  authSignInOptionsStatus200Schema,
+  authSignInOptionsStatus404Schema,
+  authSignInOptionsStatus422Schema,
+  authSignInOptionsStatus429Schema,
+} from "./authSignInOptionsSchema.js";
+export {
+  authSignInVerifyBodySchema,
+  authSignInVerifyErrorSchema,
+  authSignInVerifyResponseSchema,
+  authSignInVerifyStatus200Schema,
+  authSignInVerifyStatus400Schema,
+  authSignInVerifyStatus404Schema,
+  authSignInVerifyStatus422Schema,
+  authSignInVerifyStatus429Schema,
+} from "./authSignInVerifySchema.js";
 export {
   authStepUpSessionBodySchema,
   authStepUpSessionErrorSchema,
@@ -1137,6 +1297,8 @@ export {
   authTwofaActivateResponseSchema,
   authTwofaActivateStatus200Schema,
   authTwofaActivateStatus400Schema,
+  authTwofaActivateStatus401Schema,
+  authTwofaActivateStatus403Schema,
   authTwofaActivateStatus422Schema,
   authTwofaActivateStatus429Schema,
 } from "./authTwofaActivateSchema.js";
@@ -1146,9 +1308,21 @@ export {
   authTwofaDisableResponseSchema,
   authTwofaDisableStatus200Schema,
   authTwofaDisableStatus400Schema,
+  authTwofaDisableStatus401Schema,
+  authTwofaDisableStatus403Schema,
   authTwofaDisableStatus422Schema,
   authTwofaDisableStatus429Schema,
 } from "./authTwofaDisableSchema.js";
+export {
+  authTwofaSendCodeErrorSchema,
+  authTwofaSendCodeResponseSchema,
+  authTwofaSendCodeStatus200Schema,
+  authTwofaSendCodeStatus400Schema,
+  authTwofaSendCodeStatus401Schema,
+  authTwofaSendCodeStatus403Schema,
+  authTwofaSendCodeStatus422Schema,
+  authTwofaSendCodeStatus429Schema,
+} from "./authTwofaSendCodeSchema.js";
 export {
   authTwofaSetupErrorSchema,
   authTwofaSetupResponseSchema,
@@ -1182,6 +1356,8 @@ export {
   authUpdatePasswordMeResponseSchema,
   authUpdatePasswordMeStatus200Schema,
   authUpdatePasswordMeStatus400Schema,
+  authUpdatePasswordMeStatus401Schema,
+  authUpdatePasswordMeStatus403Schema,
   authUpdatePasswordMeStatus422Schema,
   authUpdatePasswordMeStatus429Schema,
 } from "./authUpdatePasswordMeSchema.js";
@@ -1192,6 +1368,8 @@ export {
   authUpdateRoleAssignmentPathSchema,
   authUpdateRoleAssignmentResponseSchema,
   authUpdateRoleAssignmentStatus200Schema,
+  authUpdateRoleAssignmentStatus401Schema,
+  authUpdateRoleAssignmentStatus403Schema,
   authUpdateRoleAssignmentStatus404Schema,
   authUpdateRoleAssignmentStatus422Schema,
 } from "./authUpdateRoleAssignmentSchema.js";
@@ -1202,6 +1380,8 @@ export {
   authUpdateRolePathSchema,
   authUpdateRoleResponseSchema,
   authUpdateRoleStatus200Schema,
+  authUpdateRoleStatus401Schema,
+  authUpdateRoleStatus403Schema,
   authUpdateRoleStatus404Schema,
   authUpdateRoleStatus422Schema,
 } from "./authUpdateRoleSchema.js";
@@ -1211,6 +1391,8 @@ export {
   authUpdateUserMeResponseSchema,
   authUpdateUserMeStatus200Schema,
   authUpdateUserMeStatus400Schema,
+  authUpdateUserMeStatus401Schema,
+  authUpdateUserMeStatus403Schema,
   authUpdateUserMeStatus409Schema,
   authUpdateUserMeStatus422Schema,
   authUpdateUserMeStatus429Schema,
@@ -1222,6 +1404,7 @@ export {
   authUpdateUserPathUserIdSchema,
   authUpdateUserResponseSchema,
   authUpdateUserStatus200Schema,
+  authUpdateUserStatus401Schema,
   authUpdateUserStatus403Schema,
   authUpdateUserStatus404Schema,
   authUpdateUserStatus409Schema,
@@ -1258,6 +1441,7 @@ export {
   billingCreateAppSubscriptionCheckoutHeaderXBarrelsOrganisationSchema,
   billingCreateAppSubscriptionCheckoutResponseSchema,
   billingCreateAppSubscriptionCheckoutStatus201Schema,
+  billingCreateAppSubscriptionCheckoutStatus400Schema,
   billingCreateAppSubscriptionCheckoutStatus401Schema,
   billingCreateAppSubscriptionCheckoutStatus403Schema,
   billingCreateAppSubscriptionCheckoutStatus404Schema,
@@ -1293,6 +1477,7 @@ export {
   billingCreateOrgPortalSessionHeaderXBarrelsOrganisationSchema,
   billingCreateOrgPortalSessionResponseSchema,
   billingCreateOrgPortalSessionStatus201Schema,
+  billingCreateOrgPortalSessionStatus400Schema,
   billingCreateOrgPortalSessionStatus401Schema,
   billingCreateOrgPortalSessionStatus403Schema,
   billingCreateOrgPortalSessionStatus404Schema,
@@ -1306,6 +1491,7 @@ export {
   billingCreateSubscriptionCheckoutResponseSchema,
   billingCreateSubscriptionCheckoutStatus201Schema,
   billingCreateSubscriptionCheckoutStatus401Schema,
+  billingCreateSubscriptionCheckoutStatus403Schema,
   billingCreateSubscriptionCheckoutStatus422Schema,
   billingCreateSubscriptionCheckoutStatus502Schema,
   billingCreateSubscriptionCheckoutStatus503Schema,
@@ -1385,6 +1571,7 @@ export {
   billingListAppSubscriptionsHeaderXBarrelsOrganisationSchema,
   billingListAppSubscriptionsResponseSchema,
   billingListAppSubscriptionsStatus200Schema,
+  billingListAppSubscriptionsStatus400Schema,
   billingListAppSubscriptionsStatus401Schema,
   billingListAppSubscriptionsStatus403Schema,
   billingListAppSubscriptionsStatus404Schema,
@@ -3748,6 +3935,9 @@ export { challengeStatusSchema } from "./challengeStatusSchema.js";
 export { checkInCreateSchema } from "./checkInCreateSchema.js";
 export { checkInPublicSchema } from "./checkInPublicSchema.js";
 export { checkoutSessionPublicSchema } from "./checkoutSessionPublicSchema.js";
+export { cleanerAreaSchema } from "./cleanerAreaSchema.js";
+export { cleanerShiftSchema } from "./cleanerShiftSchema.js";
+export { cleanerVisitSchema } from "./cleanerVisitSchema.js";
 export { clientErrorAppSchema } from "./clientErrorAppSchema.js";
 export { clientErrorReportSchema } from "./clientErrorReportSchema.js";
 export { clockPunchApproveBodySchema } from "./clockPunchApproveBodySchema.js";
@@ -3864,6 +4054,7 @@ export {
   commerceOrgGetProductPathSchema,
   commerceOrgGetProductResponseSchema,
   commerceOrgGetProductStatus200Schema,
+  commerceOrgGetProductStatus400Schema,
   commerceOrgGetProductStatus401Schema,
   commerceOrgGetProductStatus403Schema,
   commerceOrgGetProductStatus404Schema,
@@ -3877,6 +4068,7 @@ export {
   commerceOrgGetSalePathSchema,
   commerceOrgGetSaleResponseSchema,
   commerceOrgGetSaleStatus200Schema,
+  commerceOrgGetSaleStatus400Schema,
   commerceOrgGetSaleStatus401Schema,
   commerceOrgGetSaleStatus403Schema,
   commerceOrgGetSaleStatus404Schema,
@@ -3890,6 +4082,7 @@ export {
   commerceOrgGetSalesbusRunPathSchema,
   commerceOrgGetSalesbusRunResponseSchema,
   commerceOrgGetSalesbusRunStatus200Schema,
+  commerceOrgGetSalesbusRunStatus400Schema,
   commerceOrgGetSalesbusRunStatus401Schema,
   commerceOrgGetSalesbusRunStatus403Schema,
   commerceOrgGetSalesbusRunStatus404Schema,
@@ -3903,6 +4096,7 @@ export {
   commerceOrgGetSalesbusRunSummaryPathSchema,
   commerceOrgGetSalesbusRunSummaryResponseSchema,
   commerceOrgGetSalesbusRunSummaryStatus200Schema,
+  commerceOrgGetSalesbusRunSummaryStatus400Schema,
   commerceOrgGetSalesbusRunSummaryStatus401Schema,
   commerceOrgGetSalesbusRunSummaryStatus403Schema,
   commerceOrgGetSalesbusRunSummaryStatus404Schema,
@@ -3914,6 +4108,7 @@ export {
   commerceOrgGetSettingsHeaderXBarrelsOrganisationSchema,
   commerceOrgGetSettingsResponseSchema,
   commerceOrgGetSettingsStatus200Schema,
+  commerceOrgGetSettingsStatus400Schema,
   commerceOrgGetSettingsStatus401Schema,
   commerceOrgGetSettingsStatus403Schema,
   commerceOrgGetSettingsStatus404Schema,
@@ -3928,6 +4123,7 @@ export {
   commerceOrgListFavouritesQuerySizeSchema,
   commerceOrgListFavouritesResponseSchema,
   commerceOrgListFavouritesStatus200Schema,
+  commerceOrgListFavouritesStatus400Schema,
   commerceOrgListFavouritesStatus401Schema,
   commerceOrgListFavouritesStatus403Schema,
   commerceOrgListFavouritesStatus404Schema,
@@ -3944,6 +4140,7 @@ export {
   commerceOrgListPricesQuerySizeSchema,
   commerceOrgListPricesResponseSchema,
   commerceOrgListPricesStatus200Schema,
+  commerceOrgListPricesStatus400Schema,
   commerceOrgListPricesStatus401Schema,
   commerceOrgListPricesStatus403Schema,
   commerceOrgListPricesStatus404Schema,
@@ -3958,6 +4155,7 @@ export {
   commerceOrgListProductsQuerySizeSchema,
   commerceOrgListProductsResponseSchema,
   commerceOrgListProductsStatus200Schema,
+  commerceOrgListProductsStatus400Schema,
   commerceOrgListProductsStatus401Schema,
   commerceOrgListProductsStatus403Schema,
   commerceOrgListProductsStatus404Schema,
@@ -3972,6 +4170,7 @@ export {
   commerceOrgListSalesbusRoutesQuerySizeSchema,
   commerceOrgListSalesbusRoutesResponseSchema,
   commerceOrgListSalesbusRoutesStatus200Schema,
+  commerceOrgListSalesbusRoutesStatus400Schema,
   commerceOrgListSalesbusRoutesStatus401Schema,
   commerceOrgListSalesbusRoutesStatus403Schema,
   commerceOrgListSalesbusRoutesStatus404Schema,
@@ -3987,6 +4186,7 @@ export {
   commerceOrgListSalesbusRunsQuerySizeSchema,
   commerceOrgListSalesbusRunsResponseSchema,
   commerceOrgListSalesbusRunsStatus200Schema,
+  commerceOrgListSalesbusRunsStatus400Schema,
   commerceOrgListSalesbusRunsStatus401Schema,
   commerceOrgListSalesbusRunsStatus403Schema,
   commerceOrgListSalesbusRunsStatus404Schema,
@@ -4000,6 +4200,7 @@ export {
   commerceOrgListSalesbusVisitsPathSchema,
   commerceOrgListSalesbusVisitsResponseSchema,
   commerceOrgListSalesbusVisitsStatus200Schema,
+  commerceOrgListSalesbusVisitsStatus400Schema,
   commerceOrgListSalesbusVisitsStatus401Schema,
   commerceOrgListSalesbusVisitsStatus403Schema,
   commerceOrgListSalesbusVisitsStatus404Schema,
@@ -4031,6 +4232,7 @@ export {
   commerceOrgListUnitsQuerySizeSchema,
   commerceOrgListUnitsResponseSchema,
   commerceOrgListUnitsStatus200Schema,
+  commerceOrgListUnitsStatus400Schema,
   commerceOrgListUnitsStatus401Schema,
   commerceOrgListUnitsStatus403Schema,
   commerceOrgListUnitsStatus404Schema,
@@ -4044,6 +4246,7 @@ export {
   commerceOrgLookupBarcodePathSchema,
   commerceOrgLookupBarcodeResponseSchema,
   commerceOrgLookupBarcodeStatus200Schema,
+  commerceOrgLookupBarcodeStatus400Schema,
   commerceOrgLookupBarcodeStatus401Schema,
   commerceOrgLookupBarcodeStatus403Schema,
   commerceOrgLookupBarcodeStatus404Schema,
@@ -4074,6 +4277,7 @@ export {
   commerceOrgRemoveFavouritePathSchema,
   commerceOrgRemoveFavouriteResponseSchema,
   commerceOrgRemoveFavouriteStatus200Schema,
+  commerceOrgRemoveFavouriteStatus400Schema,
   commerceOrgRemoveFavouriteStatus401Schema,
   commerceOrgRemoveFavouriteStatus403Schema,
   commerceOrgRemoveFavouriteStatus404Schema,
@@ -4100,6 +4304,7 @@ export {
   commerceOrgSetFavouritePathSchema,
   commerceOrgSetFavouriteResponseSchema,
   commerceOrgSetFavouriteStatus200Schema,
+  commerceOrgSetFavouriteStatus400Schema,
   commerceOrgSetFavouriteStatus401Schema,
   commerceOrgSetFavouriteStatus403Schema,
   commerceOrgSetFavouriteStatus404Schema,
@@ -4129,6 +4334,7 @@ export {
   commerceOrgUpdateProductPathSchema,
   commerceOrgUpdateProductResponseSchema,
   commerceOrgUpdateProductStatus200Schema,
+  commerceOrgUpdateProductStatus400Schema,
   commerceOrgUpdateProductStatus401Schema,
   commerceOrgUpdateProductStatus403Schema,
   commerceOrgUpdateProductStatus404Schema,
@@ -4152,6 +4358,7 @@ export {
   commerceOrgVoidSaleStatus409Schema,
   commerceOrgVoidSaleStatus422Schema,
 } from "./commerceOrgVoidSaleSchema.js";
+export { confirmIdentitySchema } from "./confirmIdentitySchema.js";
 export { connectFeePublicSchema } from "./connectFeePublicSchema.js";
 export { connectionCreateSchema } from "./connectionCreateSchema.js";
 export { connectionPublicPropertiesStateEnumSchema } from "./connectionPublicPropertiesStateEnumSchema.js";
@@ -4901,6 +5108,7 @@ export {
   eventsCreateSuggestionErrorSchema,
   eventsCreateSuggestionResponseSchema,
   eventsCreateSuggestionStatus201Schema,
+  eventsCreateSuggestionStatus401Schema,
   eventsCreateSuggestionStatus422Schema,
   eventsCreateSuggestionStatus429Schema,
 } from "./eventsCreateSuggestionSchema.js";
@@ -4921,6 +5129,7 @@ export {
   eventsGetGroupPathSlugSchema,
   eventsGetGroupResponseSchema,
   eventsGetGroupStatus200Schema,
+  eventsGetGroupStatus401Schema,
   eventsGetGroupStatus404Schema,
   eventsGetGroupStatus422Schema,
 } from "./eventsGetGroupSchema.js";
@@ -4946,6 +5155,7 @@ export {
   eventsGetListingPathSlugSchema,
   eventsGetListingResponseSchema,
   eventsGetListingStatus200Schema,
+  eventsGetListingStatus401Schema,
   eventsGetListingStatus404Schema,
   eventsGetListingStatus422Schema,
 } from "./eventsGetListingSchema.js";
@@ -5032,6 +5242,7 @@ export {
   eventsGetOrganiserPathSlugSchema,
   eventsGetOrganiserResponseSchema,
   eventsGetOrganiserStatus200Schema,
+  eventsGetOrganiserStatus401Schema,
   eventsGetOrganiserStatus404Schema,
   eventsGetOrganiserStatus422Schema,
 } from "./eventsGetOrganiserSchema.js";
@@ -5085,6 +5296,7 @@ export {
   eventsGetPersonPathSchema,
   eventsGetPersonResponseSchema,
   eventsGetPersonStatus200Schema,
+  eventsGetPersonStatus401Schema,
   eventsGetPersonStatus404Schema,
   eventsGetPersonStatus422Schema,
 } from "./eventsGetPersonSchema.js";
@@ -5329,6 +5541,7 @@ export {
   eventsOrgGetOrderPathSchema,
   eventsOrgGetOrderResponseSchema,
   eventsOrgGetOrderStatus200Schema,
+  eventsOrgGetOrderStatus400Schema,
   eventsOrgGetOrderStatus401Schema,
   eventsOrgGetOrderStatus403Schema,
   eventsOrgGetOrderStatus404Schema,
@@ -5347,6 +5560,7 @@ export {
   eventsOrgListAttendeesQueryTierIdSchema,
   eventsOrgListAttendeesResponseSchema,
   eventsOrgListAttendeesStatus200Schema,
+  eventsOrgListAttendeesStatus400Schema,
   eventsOrgListAttendeesStatus401Schema,
   eventsOrgListAttendeesStatus403Schema,
   eventsOrgListAttendeesStatus404Schema,
@@ -5364,6 +5578,7 @@ export {
   eventsOrgListOrdersQueryStatusSchema,
   eventsOrgListOrdersResponseSchema,
   eventsOrgListOrdersStatus200Schema,
+  eventsOrgListOrdersStatus400Schema,
   eventsOrgListOrdersStatus401Schema,
   eventsOrgListOrdersStatus403Schema,
   eventsOrgListOrdersStatus404Schema,
@@ -5854,6 +6069,7 @@ export {
   hrActionLeaveRequestPathSchema,
   hrActionLeaveRequestResponseSchema,
   hrActionLeaveRequestStatus200Schema,
+  hrActionLeaveRequestStatus401Schema,
   hrActionLeaveRequestStatus403Schema,
   hrActionLeaveRequestStatus404Schema,
   hrActionLeaveRequestStatus409Schema,
@@ -5867,11 +6083,23 @@ export {
   hrActionShiftSwapResponseSchema,
   hrActionShiftSwapStatus200Schema,
   hrActionShiftSwapStatus400Schema,
+  hrActionShiftSwapStatus401Schema,
   hrActionShiftSwapStatus403Schema,
   hrActionShiftSwapStatus404Schema,
   hrActionShiftSwapStatus409Schema,
   hrActionShiftSwapStatus422Schema,
 } from "./hrActionShiftSwapSchema.js";
+export {
+  hrAddStaffMemberBodySchema,
+  hrAddStaffMemberErrorSchema,
+  hrAddStaffMemberResponseSchema,
+  hrAddStaffMemberStatus200Schema,
+  hrAddStaffMemberStatus401Schema,
+  hrAddStaffMemberStatus403Schema,
+  hrAddStaffMemberStatus404Schema,
+  hrAddStaffMemberStatus409Schema,
+  hrAddStaffMemberStatus422Schema,
+} from "./hrAddStaffMemberSchema.js";
 export {
   hrAddTerminalUserBodySchema,
   hrAddTerminalUserErrorSchema,
@@ -5890,6 +6118,7 @@ export {
   hrApproveClockPunchPathSchema,
   hrApproveClockPunchResponseSchema,
   hrApproveClockPunchStatus200Schema,
+  hrApproveClockPunchStatus401Schema,
   hrApproveClockPunchStatus403Schema,
   hrApproveClockPunchStatus404Schema,
   hrApproveClockPunchStatus409Schema,
@@ -5928,6 +6157,7 @@ export {
   hrApproveStaffRegistrationPathUserIdSchema,
   hrApproveStaffRegistrationResponseSchema,
   hrApproveStaffRegistrationStatus200Schema,
+  hrApproveStaffRegistrationStatus401Schema,
   hrApproveStaffRegistrationStatus403Schema,
   hrApproveStaffRegistrationStatus404Schema,
   hrApproveStaffRegistrationStatus409Schema,
@@ -5941,6 +6171,7 @@ export {
   hrApproveTimesheetResponseSchema,
   hrApproveTimesheetStatus200Schema,
   hrApproveTimesheetStatus400Schema,
+  hrApproveTimesheetStatus401Schema,
   hrApproveTimesheetStatus403Schema,
   hrApproveTimesheetStatus404Schema,
   hrApproveTimesheetStatus409Schema,
@@ -5952,6 +6183,7 @@ export {
   hrArchiveDocumentPathSchema,
   hrArchiveDocumentResponseSchema,
   hrArchiveDocumentStatus200Schema,
+  hrArchiveDocumentStatus401Schema,
   hrArchiveDocumentStatus403Schema,
   hrArchiveDocumentStatus404Schema,
   hrArchiveDocumentStatus422Schema,
@@ -5963,6 +6195,7 @@ export {
   hrArchiveTrainingRecordPathSchema,
   hrArchiveTrainingRecordResponseSchema,
   hrArchiveTrainingRecordStatus200Schema,
+  hrArchiveTrainingRecordStatus401Schema,
   hrArchiveTrainingRecordStatus403Schema,
   hrArchiveTrainingRecordStatus404Schema,
   hrArchiveTrainingRecordStatus422Schema,
@@ -5973,6 +6206,7 @@ export {
   hrBulkAssignmentsResponseSchema,
   hrBulkAssignmentsStatus200Schema,
   hrBulkAssignmentsStatus400Schema,
+  hrBulkAssignmentsStatus401Schema,
   hrBulkAssignmentsStatus403Schema,
   hrBulkAssignmentsStatus404Schema,
   hrBulkAssignmentsStatus409Schema,
@@ -5984,6 +6218,7 @@ export {
   hrCheckPeriodRulesPathSchema,
   hrCheckPeriodRulesResponseSchema,
   hrCheckPeriodRulesStatus200Schema,
+  hrCheckPeriodRulesStatus401Schema,
   hrCheckPeriodRulesStatus403Schema,
   hrCheckPeriodRulesStatus404Schema,
   hrCheckPeriodRulesStatus422Schema,
@@ -5994,6 +6229,7 @@ export {
   hrCheckShiftSwapRulesPathShiftSwapIdSchema,
   hrCheckShiftSwapRulesResponseSchema,
   hrCheckShiftSwapRulesStatus200Schema,
+  hrCheckShiftSwapRulesStatus401Schema,
   hrCheckShiftSwapRulesStatus403Schema,
   hrCheckShiftSwapRulesStatus404Schema,
   hrCheckShiftSwapRulesStatus422Schema,
@@ -6004,6 +6240,7 @@ export {
   hrClockResponseSchema,
   hrClockStatus200Schema,
   hrClockStatus400Schema,
+  hrClockStatus401Schema,
   hrClockStatus403Schema,
   hrClockStatus404Schema,
   hrClockStatus409Schema,
@@ -6029,6 +6266,7 @@ export {
   hrClosePeriodResponseSchema,
   hrClosePeriodStatus200Schema,
   hrClosePeriodStatus400Schema,
+  hrClosePeriodStatus401Schema,
   hrClosePeriodStatus403Schema,
   hrClosePeriodStatus404Schema,
   hrClosePeriodStatus422Schema,
@@ -6065,6 +6303,7 @@ export {
   hrCreateAbsenteeReportResponseSchema,
   hrCreateAbsenteeReportStatus201Schema,
   hrCreateAbsenteeReportStatus400Schema,
+  hrCreateAbsenteeReportStatus401Schema,
   hrCreateAbsenteeReportStatus403Schema,
   hrCreateAbsenteeReportStatus422Schema,
 } from "./hrCreateAbsenteeReportSchema.js";
@@ -6074,6 +6313,7 @@ export {
   hrCreateCalendarEventResponseSchema,
   hrCreateCalendarEventStatus201Schema,
   hrCreateCalendarEventStatus400Schema,
+  hrCreateCalendarEventStatus401Schema,
   hrCreateCalendarEventStatus403Schema,
   hrCreateCalendarEventStatus404Schema,
   hrCreateCalendarEventStatus422Schema,
@@ -6083,6 +6323,7 @@ export {
   hrCreateClockSiteErrorSchema,
   hrCreateClockSiteResponseSchema,
   hrCreateClockSiteStatus201Schema,
+  hrCreateClockSiteStatus401Schema,
   hrCreateClockSiteStatus403Schema,
   hrCreateClockSiteStatus404Schema,
   hrCreateClockSiteStatus422Schema,
@@ -6105,6 +6346,7 @@ export {
   hrCreateDepartmentResponseSchema,
   hrCreateDepartmentStatus201Schema,
   hrCreateDepartmentStatus400Schema,
+  hrCreateDepartmentStatus401Schema,
   hrCreateDepartmentStatus403Schema,
   hrCreateDepartmentStatus422Schema,
 } from "./hrCreateDepartmentSchema.js";
@@ -6139,6 +6381,7 @@ export {
   hrCreateHolidayStatus200Schema,
   hrCreateHolidayStatus201Schema,
   hrCreateHolidayStatus400Schema,
+  hrCreateHolidayStatus401Schema,
   hrCreateHolidayStatus403Schema,
   hrCreateHolidayStatus422Schema,
 } from "./hrCreateHolidaySchema.js";
@@ -6150,6 +6393,7 @@ export {
   hrCreateHrEmploymentResponseSchema,
   hrCreateHrEmploymentStatus201Schema,
   hrCreateHrEmploymentStatus400Schema,
+  hrCreateHrEmploymentStatus401Schema,
   hrCreateHrEmploymentStatus403Schema,
   hrCreateHrEmploymentStatus404Schema,
   hrCreateHrEmploymentStatus422Schema,
@@ -6160,6 +6404,7 @@ export {
   hrCreateInstanceResponseSchema,
   hrCreateInstanceStatus200Schema,
   hrCreateInstanceStatus201Schema,
+  hrCreateInstanceStatus401Schema,
   hrCreateInstanceStatus403Schema,
   hrCreateInstanceStatus404Schema,
   hrCreateInstanceStatus422Schema,
@@ -6170,6 +6415,7 @@ export {
   hrCreateLeaveRequestResponseSchema,
   hrCreateLeaveRequestStatus201Schema,
   hrCreateLeaveRequestStatus400Schema,
+  hrCreateLeaveRequestStatus401Schema,
   hrCreateLeaveRequestStatus403Schema,
   hrCreateLeaveRequestStatus422Schema,
 } from "./hrCreateLeaveRequestSchema.js";
@@ -6178,6 +6424,7 @@ export {
   hrCreateOrganisationErrorSchema,
   hrCreateOrganisationResponseSchema,
   hrCreateOrganisationStatus201Schema,
+  hrCreateOrganisationStatus401Schema,
   hrCreateOrganisationStatus403Schema,
   hrCreateOrganisationStatus409Schema,
   hrCreateOrganisationStatus422Schema,
@@ -6188,6 +6435,7 @@ export {
   hrCreateParkingPermitResponseSchema,
   hrCreateParkingPermitStatus201Schema,
   hrCreateParkingPermitStatus400Schema,
+  hrCreateParkingPermitStatus401Schema,
   hrCreateParkingPermitStatus403Schema,
   hrCreateParkingPermitStatus422Schema,
 } from "./hrCreateParkingPermitSchema.js";
@@ -6247,6 +6495,7 @@ export {
   hrCreatePeriodResponseSchema,
   hrCreatePeriodStatus201Schema,
   hrCreatePeriodStatus400Schema,
+  hrCreatePeriodStatus401Schema,
   hrCreatePeriodStatus403Schema,
   hrCreatePeriodStatus422Schema,
 } from "./hrCreatePeriodSchema.js";
@@ -6256,6 +6505,7 @@ export {
   hrCreateShiftResponseSchema,
   hrCreateShiftStatus201Schema,
   hrCreateShiftStatus400Schema,
+  hrCreateShiftStatus401Schema,
   hrCreateShiftStatus403Schema,
   hrCreateShiftStatus422Schema,
 } from "./hrCreateShiftSchema.js";
@@ -6265,6 +6515,7 @@ export {
   hrCreateShiftSwapResponseSchema,
   hrCreateShiftSwapStatus201Schema,
   hrCreateShiftSwapStatus400Schema,
+  hrCreateShiftSwapStatus401Schema,
   hrCreateShiftSwapStatus403Schema,
   hrCreateShiftSwapStatus422Schema,
 } from "./hrCreateShiftSwapSchema.js";
@@ -6286,6 +6537,7 @@ export {
   hrCreateStatusReportResponseSchema,
   hrCreateStatusReportStatus201Schema,
   hrCreateStatusReportStatus400Schema,
+  hrCreateStatusReportStatus401Schema,
   hrCreateStatusReportStatus403Schema,
   hrCreateStatusReportStatus422Schema,
 } from "./hrCreateStatusReportSchema.js";
@@ -6307,6 +6559,7 @@ export {
   hrCreateTemplateResponseSchema,
   hrCreateTemplateStatus200Schema,
   hrCreateTemplateStatus201Schema,
+  hrCreateTemplateStatus401Schema,
   hrCreateTemplateStatus403Schema,
   hrCreateTemplateStatus422Schema,
 } from "./hrCreateTemplateSchema.js";
@@ -6318,6 +6571,7 @@ export {
   hrCreateTemplateStepResponseSchema,
   hrCreateTemplateStepStatus200Schema,
   hrCreateTemplateStepStatus201Schema,
+  hrCreateTemplateStepStatus401Schema,
   hrCreateTemplateStepStatus403Schema,
   hrCreateTemplateStepStatus404Schema,
   hrCreateTemplateStepStatus422Schema,
@@ -6328,6 +6582,7 @@ export {
   hrCreateTimesheetResponseSchema,
   hrCreateTimesheetStatus201Schema,
   hrCreateTimesheetStatus400Schema,
+  hrCreateTimesheetStatus401Schema,
   hrCreateTimesheetStatus403Schema,
   hrCreateTimesheetStatus422Schema,
 } from "./hrCreateTimesheetSchema.js";
@@ -6337,6 +6592,7 @@ export {
   hrCreateTrainingRecordResponseSchema,
   hrCreateTrainingRecordStatus201Schema,
   hrCreateTrainingRecordStatus400Schema,
+  hrCreateTrainingRecordStatus401Schema,
   hrCreateTrainingRecordStatus403Schema,
   hrCreateTrainingRecordStatus422Schema,
 } from "./hrCreateTrainingRecordSchema.js";
@@ -6348,6 +6604,7 @@ export {
   hrDeleteAbsenteeReportResponseSchema,
   hrDeleteAbsenteeReportStatus204Schema,
   hrDeleteAbsenteeReportStatus400Schema,
+  hrDeleteAbsenteeReportStatus401Schema,
   hrDeleteAbsenteeReportStatus403Schema,
   hrDeleteAbsenteeReportStatus404Schema,
   hrDeleteAbsenteeReportStatus422Schema,
@@ -6358,6 +6615,7 @@ export {
   hrDeleteDepartmentRuleSetPathSchema,
   hrDeleteDepartmentRuleSetResponseSchema,
   hrDeleteDepartmentRuleSetStatus204Schema,
+  hrDeleteDepartmentRuleSetStatus401Schema,
   hrDeleteDepartmentRuleSetStatus403Schema,
   hrDeleteDepartmentRuleSetStatus422Schema,
 } from "./hrDeleteDepartmentRuleSetSchema.js";
@@ -6368,6 +6626,7 @@ export {
   hrDeleteDraftTimesheetResponseSchema,
   hrDeleteDraftTimesheetStatus204Schema,
   hrDeleteDraftTimesheetStatus400Schema,
+  hrDeleteDraftTimesheetStatus401Schema,
   hrDeleteDraftTimesheetStatus403Schema,
   hrDeleteDraftTimesheetStatus404Schema,
   hrDeleteDraftTimesheetStatus422Schema,
@@ -6379,6 +6638,7 @@ export {
   hrDeleteLeaveRequestResponseSchema,
   hrDeleteLeaveRequestStatus204Schema,
   hrDeleteLeaveRequestStatus400Schema,
+  hrDeleteLeaveRequestStatus401Schema,
   hrDeleteLeaveRequestStatus403Schema,
   hrDeleteLeaveRequestStatus404Schema,
   hrDeleteLeaveRequestStatus422Schema,
@@ -6389,6 +6649,7 @@ export {
   hrDeleteMySignatureStatus204Schema,
   hrDeleteMySignatureStatus400Schema,
   hrDeleteMySignatureStatus401Schema,
+  hrDeleteMySignatureStatus403Schema,
   hrDeleteMySignatureStatus422Schema,
 } from "./hrDeleteMySignatureSchema.js";
 export {
@@ -6412,6 +6673,7 @@ export {
   hrDeleteShiftSwapResponseSchema,
   hrDeleteShiftSwapStatus204Schema,
   hrDeleteShiftSwapStatus400Schema,
+  hrDeleteShiftSwapStatus401Schema,
   hrDeleteShiftSwapStatus403Schema,
   hrDeleteShiftSwapStatus404Schema,
   hrDeleteShiftSwapStatus422Schema,
@@ -6423,6 +6685,7 @@ export {
   hrDeleteStatusReportResponseSchema,
   hrDeleteStatusReportStatus204Schema,
   hrDeleteStatusReportStatus400Schema,
+  hrDeleteStatusReportStatus401Schema,
   hrDeleteStatusReportStatus403Schema,
   hrDeleteStatusReportStatus404Schema,
   hrDeleteStatusReportStatus422Schema,
@@ -6433,6 +6696,7 @@ export {
   hrDownloadDocumentPathSchema,
   hrDownloadDocumentResponseSchema,
   hrDownloadDocumentStatus307Schema,
+  hrDownloadDocumentStatus401Schema,
   hrDownloadDocumentStatus403Schema,
   hrDownloadDocumentStatus404Schema,
   hrDownloadDocumentStatus422Schema,
@@ -6446,6 +6710,7 @@ export {
   hrDownloadSignedDocumentStatus200Schema,
   hrDownloadSignedDocumentStatus200SchemaJson,
   hrDownloadSignedDocumentStatus200SchemaPdf,
+  hrDownloadSignedDocumentStatus401Schema,
   hrDownloadSignedDocumentStatus403Schema,
   hrDownloadSignedDocumentStatus404Schema,
   hrDownloadSignedDocumentStatus422Schema,
@@ -6497,6 +6762,7 @@ export {
   hrGetAbsenteeReportsQuerySizeSchema,
   hrGetAbsenteeReportsResponseSchema,
   hrGetAbsenteeReportsStatus200Schema,
+  hrGetAbsenteeReportsStatus401Schema,
   hrGetAbsenteeReportsStatus403Schema,
   hrGetAbsenteeReportsStatus422Schema,
 } from "./hrGetAbsenteeReportsSchema.js";
@@ -6508,6 +6774,7 @@ export {
   hrGetAttendanceReviewResponseSchema,
   hrGetAttendanceReviewStatus200Schema,
   hrGetAttendanceReviewStatus400Schema,
+  hrGetAttendanceReviewStatus401Schema,
   hrGetAttendanceReviewStatus403Schema,
   hrGetAttendanceReviewStatus404Schema,
   hrGetAttendanceReviewStatus409Schema,
@@ -6521,6 +6788,7 @@ export {
   hrGetAttendanceWeekPdfResponseSchema,
   hrGetAttendanceWeekPdfStatus200Schema,
   hrGetAttendanceWeekPdfStatus400Schema,
+  hrGetAttendanceWeekPdfStatus401Schema,
   hrGetAttendanceWeekPdfStatus403Schema,
   hrGetAttendanceWeekPdfStatus404Schema,
   hrGetAttendanceWeekPdfStatus409Schema,
@@ -6534,6 +6802,7 @@ export {
   hrGetAttendanceWeekResponseSchema,
   hrGetAttendanceWeekStatus200Schema,
   hrGetAttendanceWeekStatus400Schema,
+  hrGetAttendanceWeekStatus401Schema,
   hrGetAttendanceWeekStatus403Schema,
   hrGetAttendanceWeekStatus404Schema,
   hrGetAttendanceWeekStatus409Schema,
@@ -6545,6 +6814,7 @@ export {
   hrGetDepartmentRuleSetPathSchema,
   hrGetDepartmentRuleSetResponseSchema,
   hrGetDepartmentRuleSetStatus200Schema,
+  hrGetDepartmentRuleSetStatus401Schema,
   hrGetDepartmentRuleSetStatus403Schema,
   hrGetDepartmentRuleSetStatus422Schema,
 } from "./hrGetDepartmentRuleSetSchema.js";
@@ -6554,6 +6824,7 @@ export {
   hrGetDepartmentRulesPathSchema,
   hrGetDepartmentRulesResponseSchema,
   hrGetDepartmentRulesStatus200Schema,
+  hrGetDepartmentRulesStatus401Schema,
   hrGetDepartmentRulesStatus403Schema,
   hrGetDepartmentRulesStatus422Schema,
 } from "./hrGetDepartmentRulesSchema.js";
@@ -6566,6 +6837,7 @@ export {
   hrGetDepartmentTimesheetsResponseSchema,
   hrGetDepartmentTimesheetsStatus200Schema,
   hrGetDepartmentTimesheetsStatus400Schema,
+  hrGetDepartmentTimesheetsStatus401Schema,
   hrGetDepartmentTimesheetsStatus403Schema,
   hrGetDepartmentTimesheetsStatus422Schema,
 } from "./hrGetDepartmentTimesheetsSchema.js";
@@ -6588,6 +6860,7 @@ export {
   hrGetDocumentPathSchema,
   hrGetDocumentResponseSchema,
   hrGetDocumentStatus200Schema,
+  hrGetDocumentStatus401Schema,
   hrGetDocumentStatus403Schema,
   hrGetDocumentStatus404Schema,
   hrGetDocumentStatus422Schema,
@@ -6604,6 +6877,7 @@ export {
   hrGetDocumentsQueryUserIdSchema,
   hrGetDocumentsResponseSchema,
   hrGetDocumentsStatus200Schema,
+  hrGetDocumentsStatus401Schema,
   hrGetDocumentsStatus403Schema,
   hrGetDocumentsStatus422Schema,
 } from "./hrGetDocumentsSchema.js";
@@ -6621,6 +6895,7 @@ export {
   hrGetHrEmploymentPathUserIdSchema,
   hrGetHrEmploymentResponseSchema,
   hrGetHrEmploymentStatus200Schema,
+  hrGetHrEmploymentStatus401Schema,
   hrGetHrEmploymentStatus403Schema,
   hrGetHrEmploymentStatus404Schema,
   hrGetHrEmploymentStatus422Schema,
@@ -6629,6 +6904,8 @@ export {
   hrGetHrProfileMeErrorSchema,
   hrGetHrProfileMeResponseSchema,
   hrGetHrProfileMeStatus200Schema,
+  hrGetHrProfileMeStatus401Schema,
+  hrGetHrProfileMeStatus403Schema,
   hrGetHrProfileMeStatus404Schema,
   hrGetHrProfileMeStatus422Schema,
 } from "./hrGetHrProfileMeSchema.js";
@@ -6636,6 +6913,7 @@ export {
   hrGetInboxErrorSchema,
   hrGetInboxResponseSchema,
   hrGetInboxStatus200Schema,
+  hrGetInboxStatus401Schema,
   hrGetInboxStatus403Schema,
   hrGetInboxStatus422Schema,
 } from "./hrGetInboxSchema.js";
@@ -6645,6 +6923,7 @@ export {
   hrGetInstancePathSchema,
   hrGetInstanceResponseSchema,
   hrGetInstanceStatus200Schema,
+  hrGetInstanceStatus401Schema,
   hrGetInstanceStatus403Schema,
   hrGetInstanceStatus404Schema,
   hrGetInstanceStatus422Schema,
@@ -6687,6 +6966,7 @@ export {
   hrGetMySignatureStatus200Schema,
   hrGetMySignatureStatus400Schema,
   hrGetMySignatureStatus401Schema,
+  hrGetMySignatureStatus403Schema,
   hrGetMySignatureStatus422Schema,
 } from "./hrGetMySignatureSchema.js";
 export {
@@ -6699,6 +6979,7 @@ export {
   hrGetMySignedDocumentsStatus200Schema,
   hrGetMySignedDocumentsStatus400Schema,
   hrGetMySignedDocumentsStatus401Schema,
+  hrGetMySignedDocumentsStatus403Schema,
   hrGetMySignedDocumentsStatus422Schema,
 } from "./hrGetMySignedDocumentsSchema.js";
 export {
@@ -6727,6 +7008,7 @@ export {
   hrGetOrganisationRuleSetPathSchema,
   hrGetOrganisationRuleSetResponseSchema,
   hrGetOrganisationRuleSetStatus200Schema,
+  hrGetOrganisationRuleSetStatus401Schema,
   hrGetOrganisationRuleSetStatus403Schema,
   hrGetOrganisationRuleSetStatus422Schema,
 } from "./hrGetOrganisationRuleSetSchema.js";
@@ -6746,6 +7028,7 @@ export {
   hrGetParkingPermitsQuerySizeSchema,
   hrGetParkingPermitsResponseSchema,
   hrGetParkingPermitsStatus200Schema,
+  hrGetParkingPermitsStatus401Schema,
   hrGetParkingPermitsStatus403Schema,
   hrGetParkingPermitsStatus422Schema,
 } from "./hrGetParkingPermitsSchema.js";
@@ -6821,6 +7104,7 @@ export {
   hrGetPeriodRevisionsPathSchema,
   hrGetPeriodRevisionsResponseSchema,
   hrGetPeriodRevisionsStatus200Schema,
+  hrGetPeriodRevisionsStatus401Schema,
   hrGetPeriodRevisionsStatus403Schema,
   hrGetPeriodRevisionsStatus404Schema,
   hrGetPeriodRevisionsStatus422Schema,
@@ -6831,6 +7115,7 @@ export {
   hrGetPeriodPathSchema,
   hrGetPeriodResponseSchema,
   hrGetPeriodStatus200Schema,
+  hrGetPeriodStatus401Schema,
   hrGetPeriodStatus403Schema,
   hrGetPeriodStatus404Schema,
   hrGetPeriodStatus422Schema,
@@ -6839,6 +7124,7 @@ export {
   hrGetProductAccessErrorSchema,
   hrGetProductAccessResponseSchema,
   hrGetProductAccessStatus200Schema,
+  hrGetProductAccessStatus401Schema,
   hrGetProductAccessStatus403Schema,
   hrGetProductAccessStatus404Schema,
   hrGetProductAccessStatus409Schema,
@@ -6848,6 +7134,7 @@ export {
   hrGetProductPoliciesErrorSchema,
   hrGetProductPoliciesResponseSchema,
   hrGetProductPoliciesStatus200Schema,
+  hrGetProductPoliciesStatus401Schema,
   hrGetProductPoliciesStatus403Schema,
   hrGetProductPoliciesStatus404Schema,
   hrGetProductPoliciesStatus409Schema,
@@ -6857,6 +7144,7 @@ export {
   hrGetRoleConfigurationErrorSchema,
   hrGetRoleConfigurationResponseSchema,
   hrGetRoleConfigurationStatus200Schema,
+  hrGetRoleConfigurationStatus401Schema,
   hrGetRoleConfigurationStatus403Schema,
   hrGetRoleConfigurationStatus404Schema,
   hrGetRoleConfigurationStatus409Schema,
@@ -6868,6 +7156,7 @@ export {
   hrGetSetupDepartmentsQuerySchema,
   hrGetSetupDepartmentsResponseSchema,
   hrGetSetupDepartmentsStatus200Schema,
+  hrGetSetupDepartmentsStatus401Schema,
   hrGetSetupDepartmentsStatus403Schema,
   hrGetSetupDepartmentsStatus404Schema,
   hrGetSetupDepartmentsStatus409Schema,
@@ -6879,6 +7168,7 @@ export {
   hrGetSetupGradesQuerySchema,
   hrGetSetupGradesResponseSchema,
   hrGetSetupGradesStatus200Schema,
+  hrGetSetupGradesStatus401Schema,
   hrGetSetupGradesStatus403Schema,
   hrGetSetupGradesStatus404Schema,
   hrGetSetupGradesStatus409Schema,
@@ -6890,6 +7180,7 @@ export {
   hrGetSetupPoliciesQuerySchema,
   hrGetSetupPoliciesResponseSchema,
   hrGetSetupPoliciesStatus200Schema,
+  hrGetSetupPoliciesStatus401Schema,
   hrGetSetupPoliciesStatus403Schema,
   hrGetSetupPoliciesStatus404Schema,
   hrGetSetupPoliciesStatus409Schema,
@@ -6899,6 +7190,7 @@ export {
   hrGetStaffCardErrorSchema,
   hrGetStaffCardResponseSchema,
   hrGetStaffCardStatus200Schema,
+  hrGetStaffCardStatus401Schema,
   hrGetStaffCardStatus403Schema,
   hrGetStaffCardStatus404Schema,
   hrGetStaffCardStatus409Schema,
@@ -6912,6 +7204,7 @@ export {
   hrGetStaffSetupResponseSchema,
   hrGetStaffSetupStatus200Schema,
   hrGetStaffSetupStatus400Schema,
+  hrGetStaffSetupStatus401Schema,
   hrGetStaffSetupStatus403Schema,
   hrGetStaffSetupStatus404Schema,
   hrGetStaffSetupStatus409Schema,
@@ -6923,6 +7216,7 @@ export {
   hrGetStatusReportPathSchema,
   hrGetStatusReportResponseSchema,
   hrGetStatusReportStatus200Schema,
+  hrGetStatusReportStatus401Schema,
   hrGetStatusReportStatus403Schema,
   hrGetStatusReportStatus404Schema,
   hrGetStatusReportStatus422Schema,
@@ -6935,6 +7229,7 @@ export {
   hrGetStatusReportsQuerySizeSchema,
   hrGetStatusReportsResponseSchema,
   hrGetStatusReportsStatus200Schema,
+  hrGetStatusReportsStatus401Schema,
   hrGetStatusReportsStatus403Schema,
   hrGetStatusReportsStatus422Schema,
 } from "./hrGetStatusReportsSchema.js";
@@ -6947,6 +7242,7 @@ export {
   hrGetStatusStaffingResponseSchema,
   hrGetStatusStaffingStatus200Schema,
   hrGetStatusStaffingStatus400Schema,
+  hrGetStatusStaffingStatus401Schema,
   hrGetStatusStaffingStatus403Schema,
   hrGetStatusStaffingStatus404Schema,
   hrGetStatusStaffingStatus422Schema,
@@ -6957,6 +7253,7 @@ export {
   hrGetTemplatesQuerySchema,
   hrGetTemplatesResponseSchema,
   hrGetTemplatesStatus200Schema,
+  hrGetTemplatesStatus401Schema,
   hrGetTemplatesStatus403Schema,
   hrGetTemplatesStatus422Schema,
 } from "./hrGetTemplatesSchema.js";
@@ -6977,6 +7274,7 @@ export {
   hrGetTimesheetPathTimesheetIdSchema,
   hrGetTimesheetResponseSchema,
   hrGetTimesheetStatus200Schema,
+  hrGetTimesheetStatus401Schema,
   hrGetTimesheetStatus403Schema,
   hrGetTimesheetStatus404Schema,
   hrGetTimesheetStatus422Schema,
@@ -6987,6 +7285,7 @@ export {
   hrGetTimesheetSummaryPathTimesheetIdSchema,
   hrGetTimesheetSummaryResponseSchema,
   hrGetTimesheetSummaryStatus200Schema,
+  hrGetTimesheetSummaryStatus401Schema,
   hrGetTimesheetSummaryStatus403Schema,
   hrGetTimesheetSummaryStatus404Schema,
   hrGetTimesheetSummaryStatus422Schema,
@@ -7000,6 +7299,7 @@ export {
   hrGetTrainingEmployeesQuerySizeSchema,
   hrGetTrainingEmployeesResponseSchema,
   hrGetTrainingEmployeesStatus200Schema,
+  hrGetTrainingEmployeesStatus401Schema,
   hrGetTrainingEmployeesStatus403Schema,
   hrGetTrainingEmployeesStatus422Schema,
 } from "./hrGetTrainingEmployeesSchema.js";
@@ -7013,6 +7313,7 @@ export {
   hrGetTrainingRecordsQueryUserIdSchema,
   hrGetTrainingRecordsResponseSchema,
   hrGetTrainingRecordsStatus200Schema,
+  hrGetTrainingRecordsStatus401Schema,
   hrGetTrainingRecordsStatus403Schema,
   hrGetTrainingRecordsStatus422Schema,
 } from "./hrGetTrainingRecordsSchema.js";
@@ -7043,6 +7344,7 @@ export {
   hrImportCatalogueErrorSchema,
   hrImportCatalogueResponseSchema,
   hrImportCatalogueStatus200Schema,
+  hrImportCatalogueStatus401Schema,
   hrImportCatalogueStatus403Schema,
   hrImportCatalogueStatus404Schema,
   hrImportCatalogueStatus409Schema,
@@ -7054,6 +7356,7 @@ export {
   hrImportCsvResponseSchema,
   hrImportCsvStatus200Schema,
   hrImportCsvStatus400Schema,
+  hrImportCsvStatus401Schema,
   hrImportCsvStatus403Schema,
   hrImportCsvStatus409Schema,
   hrImportCsvStatus422Schema,
@@ -7064,6 +7367,7 @@ export {
   hrImportGridResponseSchema,
   hrImportGridStatus200Schema,
   hrImportGridStatus400Schema,
+  hrImportGridStatus401Schema,
   hrImportGridStatus403Schema,
   hrImportGridStatus404Schema,
   hrImportGridStatus409Schema,
@@ -7083,6 +7387,7 @@ export {
   hrImportStaffBalancesErrorSchema,
   hrImportStaffBalancesResponseSchema,
   hrImportStaffBalancesStatus200Schema,
+  hrImportStaffBalancesStatus401Schema,
   hrImportStaffBalancesStatus403Schema,
   hrImportStaffBalancesStatus404Schema,
   hrImportStaffBalancesStatus409Schema,
@@ -7107,6 +7412,7 @@ export {
   hrIssueParkingDecalResponseSchema,
   hrIssueParkingDecalStatus200Schema,
   hrIssueParkingDecalStatus400Schema,
+  hrIssueParkingDecalStatus401Schema,
   hrIssueParkingDecalStatus403Schema,
   hrIssueParkingDecalStatus404Schema,
   hrIssueParkingDecalStatus422Schema,
@@ -7122,6 +7428,7 @@ export {
   hrListAssignmentsResponseSchema,
   hrListAssignmentsStatus200Schema,
   hrListAssignmentsStatus400Schema,
+  hrListAssignmentsStatus401Schema,
   hrListAssignmentsStatus403Schema,
   hrListAssignmentsStatus404Schema,
   hrListAssignmentsStatus422Schema,
@@ -7136,6 +7443,7 @@ export {
   hrListCalendarEventsResponseSchema,
   hrListCalendarEventsStatus200Schema,
   hrListCalendarEventsStatus400Schema,
+  hrListCalendarEventsStatus401Schema,
   hrListCalendarEventsStatus403Schema,
   hrListCalendarEventsStatus404Schema,
   hrListCalendarEventsStatus422Schema,
@@ -7146,6 +7454,7 @@ export {
   hrListClockSitesQuerySchema,
   hrListClockSitesResponseSchema,
   hrListClockSitesStatus200Schema,
+  hrListClockSitesStatus401Schema,
   hrListClockSitesStatus403Schema,
   hrListClockSitesStatus404Schema,
   hrListClockSitesStatus422Schema,
@@ -7156,6 +7465,7 @@ export {
   hrListDepartmentMembersPathSchema,
   hrListDepartmentMembersResponseSchema,
   hrListDepartmentMembersStatus200Schema,
+  hrListDepartmentMembersStatus401Schema,
   hrListDepartmentMembersStatus403Schema,
   hrListDepartmentMembersStatus404Schema,
   hrListDepartmentMembersStatus422Schema,
@@ -7166,6 +7476,7 @@ export {
   hrListDepartmentsQuerySchema,
   hrListDepartmentsResponseSchema,
   hrListDepartmentsStatus200Schema,
+  hrListDepartmentsStatus401Schema,
   hrListDepartmentsStatus403Schema,
   hrListDepartmentsStatus422Schema,
 } from "./hrListDepartmentsSchema.js";
@@ -7218,6 +7529,7 @@ export {
   hrListHolidaysQueryYearSchema,
   hrListHolidaysResponseSchema,
   hrListHolidaysStatus200Schema,
+  hrListHolidaysStatus401Schema,
   hrListHolidaysStatus403Schema,
   hrListHolidaysStatus422Schema,
 } from "./hrListHolidaysSchema.js";
@@ -7347,6 +7659,7 @@ export {
   hrListPendingClockPunchesQuerySchema,
   hrListPendingClockPunchesResponseSchema,
   hrListPendingClockPunchesStatus200Schema,
+  hrListPendingClockPunchesStatus401Schema,
   hrListPendingClockPunchesStatus403Schema,
   hrListPendingClockPunchesStatus422Schema,
 } from "./hrListPendingClockPunchesSchema.js";
@@ -7370,6 +7683,7 @@ export {
   hrListPeriodsQuerySchema,
   hrListPeriodsResponseSchema,
   hrListPeriodsStatus200Schema,
+  hrListPeriodsStatus401Schema,
   hrListPeriodsStatus403Schema,
   hrListPeriodsStatus422Schema,
 } from "./hrListPeriodsSchema.js";
@@ -7381,6 +7695,7 @@ export {
   hrListRuleOverridesQuerySchema,
   hrListRuleOverridesResponseSchema,
   hrListRuleOverridesStatus200Schema,
+  hrListRuleOverridesStatus401Schema,
   hrListRuleOverridesStatus403Schema,
   hrListRuleOverridesStatus422Schema,
 } from "./hrListRuleOverridesSchema.js";
@@ -7390,6 +7705,7 @@ export {
   hrListRuleProfilesPathSchema,
   hrListRuleProfilesResponseSchema,
   hrListRuleProfilesStatus200Schema,
+  hrListRuleProfilesStatus401Schema,
   hrListRuleProfilesStatus403Schema,
   hrListRuleProfilesStatus422Schema,
 } from "./hrListRuleProfilesSchema.js";
@@ -7399,6 +7715,7 @@ export {
   hrListShiftCatalogQuerySchema,
   hrListShiftCatalogResponseSchema,
   hrListShiftCatalogStatus200Schema,
+  hrListShiftCatalogStatus401Schema,
   hrListShiftCatalogStatus403Schema,
   hrListShiftCatalogStatus422Schema,
 } from "./hrListShiftCatalogSchema.js";
@@ -7448,6 +7765,7 @@ export {
   hrLoadProvisionalHolidaysResponseSchema,
   hrLoadProvisionalHolidaysStatus201Schema,
   hrLoadProvisionalHolidaysStatus400Schema,
+  hrLoadProvisionalHolidaysStatus401Schema,
   hrLoadProvisionalHolidaysStatus403Schema,
   hrLoadProvisionalHolidaysStatus422Schema,
 } from "./hrLoadProvisionalHolidaysSchema.js";
@@ -7460,6 +7778,7 @@ export {
   hrOffboardStaffPathUserIdSchema,
   hrOffboardStaffResponseSchema,
   hrOffboardStaffStatus200Schema,
+  hrOffboardStaffStatus401Schema,
   hrOffboardStaffStatus403Schema,
   hrOffboardStaffStatus404Schema,
   hrOffboardStaffStatus409Schema,
@@ -7473,6 +7792,7 @@ export {
   hrPatchDocumentResponseSchema,
   hrPatchDocumentStatus200Schema,
   hrPatchDocumentStatus400Schema,
+  hrPatchDocumentStatus401Schema,
   hrPatchDocumentStatus403Schema,
   hrPatchDocumentStatus404Schema,
   hrPatchDocumentStatus422Schema,
@@ -7485,6 +7805,7 @@ export {
   hrPreviewAbsenteeReportPdfStatus200SchemaJson,
   hrPreviewAbsenteeReportPdfStatus200SchemaPdf,
   hrPreviewAbsenteeReportPdfStatus400Schema,
+  hrPreviewAbsenteeReportPdfStatus401Schema,
   hrPreviewAbsenteeReportPdfStatus403Schema,
   hrPreviewAbsenteeReportPdfStatus422Schema,
 } from "./hrPreviewAbsenteeReportPdfSchema.js";
@@ -7494,6 +7815,7 @@ export {
   hrPreviewCatalogueQuerySchema,
   hrPreviewCatalogueResponseSchema,
   hrPreviewCatalogueStatus200Schema,
+  hrPreviewCatalogueStatus401Schema,
   hrPreviewCatalogueStatus403Schema,
   hrPreviewCatalogueStatus404Schema,
   hrPreviewCatalogueStatus409Schema,
@@ -7507,6 +7829,7 @@ export {
   hrPreviewLeaveRequestPdfStatus200SchemaJson,
   hrPreviewLeaveRequestPdfStatus200SchemaPdf,
   hrPreviewLeaveRequestPdfStatus400Schema,
+  hrPreviewLeaveRequestPdfStatus401Schema,
   hrPreviewLeaveRequestPdfStatus403Schema,
   hrPreviewLeaveRequestPdfStatus422Schema,
 } from "./hrPreviewLeaveRequestPdfSchema.js";
@@ -7525,6 +7848,7 @@ export {
   hrPreviewParkingPermitPdfResponseSchema,
   hrPreviewParkingPermitPdfStatus200Schema,
   hrPreviewParkingPermitPdfStatus400Schema,
+  hrPreviewParkingPermitPdfStatus401Schema,
   hrPreviewParkingPermitPdfStatus403Schema,
   hrPreviewParkingPermitPdfStatus422Schema,
 } from "./hrPreviewParkingPermitPdfSchema.js";
@@ -7534,6 +7858,7 @@ export {
   hrPreviewShiftSwapPdfResponseSchema,
   hrPreviewShiftSwapPdfStatus200Schema,
   hrPreviewShiftSwapPdfStatus400Schema,
+  hrPreviewShiftSwapPdfStatus401Schema,
   hrPreviewShiftSwapPdfStatus403Schema,
   hrPreviewShiftSwapPdfStatus422Schema,
 } from "./hrPreviewShiftSwapPdfSchema.js";
@@ -7543,6 +7868,7 @@ export {
   hrPreviewStatusReportPdfResponseSchema,
   hrPreviewStatusReportPdfStatus200Schema,
   hrPreviewStatusReportPdfStatus400Schema,
+  hrPreviewStatusReportPdfStatus401Schema,
   hrPreviewStatusReportPdfStatus403Schema,
   hrPreviewStatusReportPdfStatus404Schema,
   hrPreviewStatusReportPdfStatus422Schema,
@@ -7555,6 +7881,7 @@ export {
   hrProposeAttendanceCorrectionResponseSchema,
   hrProposeAttendanceCorrectionStatus201Schema,
   hrProposeAttendanceCorrectionStatus400Schema,
+  hrProposeAttendanceCorrectionStatus401Schema,
   hrProposeAttendanceCorrectionStatus403Schema,
   hrProposeAttendanceCorrectionStatus404Schema,
   hrProposeAttendanceCorrectionStatus409Schema,
@@ -7568,6 +7895,7 @@ export {
   hrPublishPeriodResponseSchema,
   hrPublishPeriodStatus200Schema,
   hrPublishPeriodStatus400Schema,
+  hrPublishPeriodStatus401Schema,
   hrPublishPeriodStatus403Schema,
   hrPublishPeriodStatus404Schema,
   hrPublishPeriodStatus409Schema,
@@ -7580,6 +7908,7 @@ export {
   hrPutDepartmentRuleSetPathSchema,
   hrPutDepartmentRuleSetResponseSchema,
   hrPutDepartmentRuleSetStatus200Schema,
+  hrPutDepartmentRuleSetStatus401Schema,
   hrPutDepartmentRuleSetStatus403Schema,
   hrPutDepartmentRuleSetStatus422Schema,
 } from "./hrPutDepartmentRuleSetSchema.js";
@@ -7590,6 +7919,7 @@ export {
   hrPutDepartmentRulesPathSchema,
   hrPutDepartmentRulesResponseSchema,
   hrPutDepartmentRulesStatus200Schema,
+  hrPutDepartmentRulesStatus401Schema,
   hrPutDepartmentRulesStatus403Schema,
   hrPutDepartmentRulesStatus422Schema,
 } from "./hrPutDepartmentRulesSchema.js";
@@ -7600,6 +7930,7 @@ export {
   hrPutOrganisationRuleSetPathSchema,
   hrPutOrganisationRuleSetResponseSchema,
   hrPutOrganisationRuleSetStatus200Schema,
+  hrPutOrganisationRuleSetStatus401Schema,
   hrPutOrganisationRuleSetStatus403Schema,
   hrPutOrganisationRuleSetStatus422Schema,
 } from "./hrPutOrganisationRuleSetSchema.js";
@@ -7610,6 +7941,7 @@ export {
   hrPutRuleProfilePathUserIdSchema,
   hrPutRuleProfileResponseSchema,
   hrPutRuleProfileStatus200Schema,
+  hrPutRuleProfileStatus401Schema,
   hrPutRuleProfileStatus403Schema,
   hrPutRuleProfileStatus404Schema,
   hrPutRuleProfileStatus422Schema,
@@ -7634,6 +7966,7 @@ export {
   hrRejectClockPunchPathSchema,
   hrRejectClockPunchResponseSchema,
   hrRejectClockPunchStatus200Schema,
+  hrRejectClockPunchStatus401Schema,
   hrRejectClockPunchStatus403Schema,
   hrRejectClockPunchStatus404Schema,
   hrRejectClockPunchStatus409Schema,
@@ -7645,6 +7978,7 @@ export {
   hrRemoveHolidayPathSchema,
   hrRemoveHolidayResponseSchema,
   hrRemoveHolidayStatus204Schema,
+  hrRemoveHolidayStatus401Schema,
   hrRemoveHolidayStatus403Schema,
   hrRemoveHolidayStatus404Schema,
   hrRemoveHolidayStatus422Schema,
@@ -7667,6 +8001,7 @@ export {
   hrRenameOrganisationPathSchema,
   hrRenameOrganisationResponseSchema,
   hrRenameOrganisationStatus200Schema,
+  hrRenameOrganisationStatus401Schema,
   hrRenameOrganisationStatus403Schema,
   hrRenameOrganisationStatus404Schema,
   hrRenameOrganisationStatus422Schema,
@@ -7702,6 +8037,7 @@ export {
   hrRotateClockSitePathSiteIdSchema,
   hrRotateClockSiteResponseSchema,
   hrRotateClockSiteStatus200Schema,
+  hrRotateClockSiteStatus401Schema,
   hrRotateClockSiteStatus403Schema,
   hrRotateClockSiteStatus404Schema,
   hrRotateClockSiteStatus422Schema,
@@ -7712,6 +8048,7 @@ export {
   hrSaveAttendanceResponseSchema,
   hrSaveAttendanceStatus200Schema,
   hrSaveAttendanceStatus400Schema,
+  hrSaveAttendanceStatus401Schema,
   hrSaveAttendanceStatus403Schema,
   hrSaveAttendanceStatus404Schema,
   hrSaveAttendanceStatus409Schema,
@@ -7724,6 +8061,7 @@ export {
   hrSaveMySignatureStatus200Schema,
   hrSaveMySignatureStatus400Schema,
   hrSaveMySignatureStatus401Schema,
+  hrSaveMySignatureStatus403Schema,
   hrSaveMySignatureStatus422Schema,
 } from "./hrSaveMySignatureSchema.js";
 export {
@@ -7745,6 +8083,7 @@ export {
   hrSetClockSiteActivePathSiteIdSchema,
   hrSetClockSiteActiveResponseSchema,
   hrSetClockSiteActiveStatus200Schema,
+  hrSetClockSiteActiveStatus401Schema,
   hrSetClockSiteActiveStatus403Schema,
   hrSetClockSiteActiveStatus404Schema,
   hrSetClockSiteActiveStatus422Schema,
@@ -7772,6 +8111,7 @@ export {
   hrSubmitAbsenteeReportResponseSchema,
   hrSubmitAbsenteeReportStatus200Schema,
   hrSubmitAbsenteeReportStatus400Schema,
+  hrSubmitAbsenteeReportStatus401Schema,
   hrSubmitAbsenteeReportStatus403Schema,
   hrSubmitAbsenteeReportStatus404Schema,
   hrSubmitAbsenteeReportStatus422Schema,
@@ -7784,6 +8124,7 @@ export {
   hrSubmitAttendanceResponseSchema,
   hrSubmitAttendanceStatus200Schema,
   hrSubmitAttendanceStatus400Schema,
+  hrSubmitAttendanceStatus401Schema,
   hrSubmitAttendanceStatus403Schema,
   hrSubmitAttendanceStatus404Schema,
   hrSubmitAttendanceStatus409Schema,
@@ -7797,6 +8138,7 @@ export {
   hrSubmitLeaveRequestResponseSchema,
   hrSubmitLeaveRequestStatus200Schema,
   hrSubmitLeaveRequestStatus400Schema,
+  hrSubmitLeaveRequestStatus401Schema,
   hrSubmitLeaveRequestStatus403Schema,
   hrSubmitLeaveRequestStatus404Schema,
   hrSubmitLeaveRequestStatus422Schema,
@@ -7809,6 +8151,7 @@ export {
   hrSubmitParkingPermitResponseSchema,
   hrSubmitParkingPermitStatus200Schema,
   hrSubmitParkingPermitStatus400Schema,
+  hrSubmitParkingPermitStatus401Schema,
   hrSubmitParkingPermitStatus403Schema,
   hrSubmitParkingPermitStatus404Schema,
   hrSubmitParkingPermitStatus422Schema,
@@ -7834,6 +8177,7 @@ export {
   hrSubmitShiftSwapResponseSchema,
   hrSubmitShiftSwapStatus200Schema,
   hrSubmitShiftSwapStatus400Schema,
+  hrSubmitShiftSwapStatus401Schema,
   hrSubmitShiftSwapStatus403Schema,
   hrSubmitShiftSwapStatus404Schema,
   hrSubmitShiftSwapStatus422Schema,
@@ -7846,6 +8190,7 @@ export {
   hrSubmitStatusReportResponseSchema,
   hrSubmitStatusReportStatus200Schema,
   hrSubmitStatusReportStatus400Schema,
+  hrSubmitStatusReportStatus401Schema,
   hrSubmitStatusReportStatus403Schema,
   hrSubmitStatusReportStatus404Schema,
   hrSubmitStatusReportStatus422Schema,
@@ -7858,6 +8203,7 @@ export {
   hrSubmitTimesheetResponseSchema,
   hrSubmitTimesheetStatus200Schema,
   hrSubmitTimesheetStatus400Schema,
+  hrSubmitTimesheetStatus401Schema,
   hrSubmitTimesheetStatus403Schema,
   hrSubmitTimesheetStatus404Schema,
   hrSubmitTimesheetStatus409Schema,
@@ -7871,6 +8217,7 @@ export {
   hrTakeActionResponseSchema,
   hrTakeActionStatus200Schema,
   hrTakeActionStatus400Schema,
+  hrTakeActionStatus401Schema,
   hrTakeActionStatus403Schema,
   hrTakeActionStatus404Schema,
   hrTakeActionStatus409Schema,
@@ -7884,6 +8231,7 @@ export {
   hrUpdateAbsenteeReportResponseSchema,
   hrUpdateAbsenteeReportStatus200Schema,
   hrUpdateAbsenteeReportStatus400Schema,
+  hrUpdateAbsenteeReportStatus401Schema,
   hrUpdateAbsenteeReportStatus403Schema,
   hrUpdateAbsenteeReportStatus404Schema,
   hrUpdateAbsenteeReportStatus422Schema,
@@ -7896,6 +8244,7 @@ export {
   hrUpdateCalendarEventResponseSchema,
   hrUpdateCalendarEventStatus200Schema,
   hrUpdateCalendarEventStatus400Schema,
+  hrUpdateCalendarEventStatus401Schema,
   hrUpdateCalendarEventStatus403Schema,
   hrUpdateCalendarEventStatus404Schema,
   hrUpdateCalendarEventStatus422Schema,
@@ -7908,6 +8257,7 @@ export {
   hrUpdateDepartmentResponseSchema,
   hrUpdateDepartmentStatus200Schema,
   hrUpdateDepartmentStatus400Schema,
+  hrUpdateDepartmentStatus401Schema,
   hrUpdateDepartmentStatus403Schema,
   hrUpdateDepartmentStatus404Schema,
   hrUpdateDepartmentStatus422Schema,
@@ -7934,6 +8284,7 @@ export {
   hrUpdateHolidayResponseSchema,
   hrUpdateHolidayStatus200Schema,
   hrUpdateHolidayStatus400Schema,
+  hrUpdateHolidayStatus401Schema,
   hrUpdateHolidayStatus403Schema,
   hrUpdateHolidayStatus404Schema,
   hrUpdateHolidayStatus422Schema,
@@ -7946,6 +8297,7 @@ export {
   hrUpdateHrEmploymentResponseSchema,
   hrUpdateHrEmploymentStatus200Schema,
   hrUpdateHrEmploymentStatus400Schema,
+  hrUpdateHrEmploymentStatus401Schema,
   hrUpdateHrEmploymentStatus403Schema,
   hrUpdateHrEmploymentStatus404Schema,
   hrUpdateHrEmploymentStatus422Schema,
@@ -7955,6 +8307,8 @@ export {
   hrUpdateHrProfileMeErrorSchema,
   hrUpdateHrProfileMeResponseSchema,
   hrUpdateHrProfileMeStatus200Schema,
+  hrUpdateHrProfileMeStatus401Schema,
+  hrUpdateHrProfileMeStatus403Schema,
   hrUpdateHrProfileMeStatus404Schema,
   hrUpdateHrProfileMeStatus422Schema,
 } from "./hrUpdateHrProfileMeSchema.js";
@@ -7966,6 +8320,7 @@ export {
   hrUpdateLeaveRequestResponseSchema,
   hrUpdateLeaveRequestStatus200Schema,
   hrUpdateLeaveRequestStatus400Schema,
+  hrUpdateLeaveRequestStatus401Schema,
   hrUpdateLeaveRequestStatus403Schema,
   hrUpdateLeaveRequestStatus404Schema,
   hrUpdateLeaveRequestStatus422Schema,
@@ -7978,6 +8333,7 @@ export {
   hrUpdateParkingPermitResponseSchema,
   hrUpdateParkingPermitStatus200Schema,
   hrUpdateParkingPermitStatus400Schema,
+  hrUpdateParkingPermitStatus401Schema,
   hrUpdateParkingPermitStatus403Schema,
   hrUpdateParkingPermitStatus404Schema,
   hrUpdateParkingPermitStatus422Schema,
@@ -8029,6 +8385,7 @@ export {
   hrUpdateRoleConfigurationPathSchema,
   hrUpdateRoleConfigurationResponseSchema,
   hrUpdateRoleConfigurationStatus200Schema,
+  hrUpdateRoleConfigurationStatus401Schema,
   hrUpdateRoleConfigurationStatus403Schema,
   hrUpdateRoleConfigurationStatus404Schema,
   hrUpdateRoleConfigurationStatus409Schema,
@@ -8041,6 +8398,7 @@ export {
   hrUpdateSetupGradePathSchema,
   hrUpdateSetupGradeResponseSchema,
   hrUpdateSetupGradeStatus200Schema,
+  hrUpdateSetupGradeStatus401Schema,
   hrUpdateSetupGradeStatus403Schema,
   hrUpdateSetupGradeStatus404Schema,
   hrUpdateSetupGradeStatus409Schema,
@@ -8053,6 +8411,7 @@ export {
   hrUpdateSetupPolicyPathSchema,
   hrUpdateSetupPolicyResponseSchema,
   hrUpdateSetupPolicyStatus200Schema,
+  hrUpdateSetupPolicyStatus401Schema,
   hrUpdateSetupPolicyStatus403Schema,
   hrUpdateSetupPolicyStatus404Schema,
   hrUpdateSetupPolicyStatus409Schema,
@@ -8065,6 +8424,7 @@ export {
   hrUpdateShiftPathSchema,
   hrUpdateShiftResponseSchema,
   hrUpdateShiftStatus200Schema,
+  hrUpdateShiftStatus401Schema,
   hrUpdateShiftStatus403Schema,
   hrUpdateShiftStatus404Schema,
   hrUpdateShiftStatus422Schema,
@@ -8077,6 +8437,7 @@ export {
   hrUpdateShiftSwapResponseSchema,
   hrUpdateShiftSwapStatus200Schema,
   hrUpdateShiftSwapStatus400Schema,
+  hrUpdateShiftSwapStatus401Schema,
   hrUpdateShiftSwapStatus403Schema,
   hrUpdateShiftSwapStatus404Schema,
   hrUpdateShiftSwapStatus422Schema,
@@ -8088,6 +8449,7 @@ export {
   hrUpdateStaffBalancePathUserIdSchema,
   hrUpdateStaffBalanceResponseSchema,
   hrUpdateStaffBalanceStatus200Schema,
+  hrUpdateStaffBalanceStatus401Schema,
   hrUpdateStaffBalanceStatus403Schema,
   hrUpdateStaffBalanceStatus404Schema,
   hrUpdateStaffBalanceStatus409Schema,
@@ -8101,6 +8463,7 @@ export {
   hrUpdateStaffSetupResponseSchema,
   hrUpdateStaffSetupStatus200Schema,
   hrUpdateStaffSetupStatus400Schema,
+  hrUpdateStaffSetupStatus401Schema,
   hrUpdateStaffSetupStatus403Schema,
   hrUpdateStaffSetupStatus404Schema,
   hrUpdateStaffSetupStatus409Schema,
@@ -8114,6 +8477,7 @@ export {
   hrUpdateStatusReportResponseSchema,
   hrUpdateStatusReportStatus200Schema,
   hrUpdateStatusReportStatus400Schema,
+  hrUpdateStatusReportStatus401Schema,
   hrUpdateStatusReportStatus403Schema,
   hrUpdateStatusReportStatus404Schema,
   hrUpdateStatusReportStatus422Schema,
@@ -8124,6 +8488,7 @@ export {
   hrUploadDocumentResponseSchema,
   hrUploadDocumentStatus201Schema,
   hrUploadDocumentStatus400Schema,
+  hrUploadDocumentStatus401Schema,
   hrUploadDocumentStatus403Schema,
   hrUploadDocumentStatus422Schema,
   hrUploadDocumentStatus503Schema,
@@ -8134,6 +8499,7 @@ export {
   hrValidateCsvResponseSchema,
   hrValidateCsvStatus200Schema,
   hrValidateCsvStatus400Schema,
+  hrValidateCsvStatus401Schema,
   hrValidateCsvStatus403Schema,
   hrValidateCsvStatus422Schema,
 } from "./hrValidateCsvSchema.js";
@@ -8142,6 +8508,7 @@ export {
   hrValidateGridErrorSchema,
   hrValidateGridResponseSchema,
   hrValidateGridStatus200Schema,
+  hrValidateGridStatus401Schema,
   hrValidateGridStatus403Schema,
   hrValidateGridStatus404Schema,
   hrValidateGridStatus422Schema,
@@ -8149,6 +8516,7 @@ export {
 export { ibfLevelPublicSchema } from "./ibfLevelPublicSchema.js";
 export { ibfMatrixPublicSchema } from "./ibfMatrixPublicSchema.js";
 export { ibfSuggestionSchema } from "./ibfSuggestionSchema.js";
+export { identityConfirmedSchema } from "./identityConfirmedSchema.js";
 export { imageInputPropertiesTimeBasisEnumSchema } from "./imageInputPropertiesTimeBasisEnumSchema.js";
 export { imageInputSchema } from "./imageInputSchema.js";
 export { imageResultSchema } from "./imageResultSchema.js";
@@ -8550,12 +8918,25 @@ export { janitorialBuildingSchema } from "./janitorialBuildingSchema.js";
 export { janitorialBundleItemSchema } from "./janitorialBundleItemSchema.js";
 export { janitorialBundleSchema } from "./janitorialBundleSchema.js";
 export { janitorialCatalogueSchema } from "./janitorialCatalogueSchema.js";
+export {
+  janitorialCompleteVisitErrorSchema,
+  janitorialCompleteVisitPathSchema,
+  janitorialCompleteVisitPathVisitIdSchema,
+  janitorialCompleteVisitResponseSchema,
+  janitorialCompleteVisitStatus200Schema,
+  janitorialCompleteVisitStatus401Schema,
+  janitorialCompleteVisitStatus403Schema,
+  janitorialCompleteVisitStatus404Schema,
+  janitorialCompleteVisitStatus422Schema,
+  janitorialCompleteVisitStatus503Schema,
+} from "./janitorialCompleteVisitSchema.js";
 export { janitorialContractorSchema } from "./janitorialContractorSchema.js";
 export {
   janitorialCreateAreaBodySchema,
   janitorialCreateAreaErrorSchema,
   janitorialCreateAreaResponseSchema,
   janitorialCreateAreaStatus201Schema,
+  janitorialCreateAreaStatus401Schema,
   janitorialCreateAreaStatus403Schema,
   janitorialCreateAreaStatus404Schema,
   janitorialCreateAreaStatus409Schema,
@@ -8567,6 +8948,7 @@ export {
   janitorialCreateBuildingErrorSchema,
   janitorialCreateBuildingResponseSchema,
   janitorialCreateBuildingStatus201Schema,
+  janitorialCreateBuildingStatus401Schema,
   janitorialCreateBuildingStatus403Schema,
   janitorialCreateBuildingStatus404Schema,
   janitorialCreateBuildingStatus409Schema,
@@ -8578,6 +8960,7 @@ export {
   janitorialCreateContractorErrorSchema,
   janitorialCreateContractorResponseSchema,
   janitorialCreateContractorStatus201Schema,
+  janitorialCreateContractorStatus401Schema,
   janitorialCreateContractorStatus403Schema,
   janitorialCreateContractorStatus404Schema,
   janitorialCreateContractorStatus409Schema,
@@ -8589,6 +8972,7 @@ export {
   janitorialCreateGrantsErrorSchema,
   janitorialCreateGrantsResponseSchema,
   janitorialCreateGrantsStatus201Schema,
+  janitorialCreateGrantsStatus401Schema,
   janitorialCreateGrantsStatus403Schema,
   janitorialCreateGrantsStatus404Schema,
   janitorialCreateGrantsStatus409Schema,
@@ -8600,6 +8984,7 @@ export {
   janitorialCreateSectionErrorSchema,
   janitorialCreateSectionResponseSchema,
   janitorialCreateSectionStatus201Schema,
+  janitorialCreateSectionStatus401Schema,
   janitorialCreateSectionStatus403Schema,
   janitorialCreateSectionStatus404Schema,
   janitorialCreateSectionStatus409Schema,
@@ -8611,6 +8996,7 @@ export {
   janitorialCreateShiftAssignmentErrorSchema,
   janitorialCreateShiftAssignmentResponseSchema,
   janitorialCreateShiftAssignmentStatus201Schema,
+  janitorialCreateShiftAssignmentStatus401Schema,
   janitorialCreateShiftAssignmentStatus403Schema,
   janitorialCreateShiftAssignmentStatus404Schema,
   janitorialCreateShiftAssignmentStatus409Schema,
@@ -8622,6 +9008,7 @@ export {
   janitorialCreateShiftPatternErrorSchema,
   janitorialCreateShiftPatternResponseSchema,
   janitorialCreateShiftPatternStatus201Schema,
+  janitorialCreateShiftPatternStatus401Schema,
   janitorialCreateShiftPatternStatus403Schema,
   janitorialCreateShiftPatternStatus404Schema,
   janitorialCreateShiftPatternStatus409Schema,
@@ -8633,6 +9020,7 @@ export {
   janitorialCreateStaffErrorSchema,
   janitorialCreateStaffResponseSchema,
   janitorialCreateStaffStatus201Schema,
+  janitorialCreateStaffStatus401Schema,
   janitorialCreateStaffStatus403Schema,
   janitorialCreateStaffStatus404Schema,
   janitorialCreateStaffStatus409Schema,
@@ -8646,6 +9034,7 @@ export {
   janitorialCreateTaskPathSchema,
   janitorialCreateTaskResponseSchema,
   janitorialCreateTaskStatus201Schema,
+  janitorialCreateTaskStatus401Schema,
   janitorialCreateTaskStatus403Schema,
   janitorialCreateTaskStatus404Schema,
   janitorialCreateTaskStatus409Schema,
@@ -8657,6 +9046,7 @@ export {
   janitorialCreateZoneErrorSchema,
   janitorialCreateZoneResponseSchema,
   janitorialCreateZoneStatus201Schema,
+  janitorialCreateZoneStatus401Schema,
   janitorialCreateZoneStatus403Schema,
   janitorialCreateZoneStatus404Schema,
   janitorialCreateZoneStatus409Schema,
@@ -8673,11 +9063,24 @@ export {
   janitorialGetAccessStatus422Schema,
 } from "./janitorialGetAccessSchema.js";
 export {
+  janitorialGetAreaQrErrorSchema,
+  janitorialGetAreaQrPathAreaIdSchema,
+  janitorialGetAreaQrPathSchema,
+  janitorialGetAreaQrResponseSchema,
+  janitorialGetAreaQrStatus200Schema,
+  janitorialGetAreaQrStatus401Schema,
+  janitorialGetAreaQrStatus403Schema,
+  janitorialGetAreaQrStatus404Schema,
+  janitorialGetAreaQrStatus422Schema,
+  janitorialGetAreaQrStatus503Schema,
+} from "./janitorialGetAreaQrSchema.js";
+export {
   janitorialGetCatalogueErrorSchema,
   janitorialGetCatalogueQuerySchema,
   janitorialGetCatalogueQuerySiteSchema,
   janitorialGetCatalogueResponseSchema,
   janitorialGetCatalogueStatus200Schema,
+  janitorialGetCatalogueStatus401Schema,
   janitorialGetCatalogueStatus403Schema,
   janitorialGetCatalogueStatus404Schema,
   janitorialGetCatalogueStatus422Schema,
@@ -8691,6 +9094,7 @@ export {
   janitorialGetShiftBoardQueryToSchema,
   janitorialGetShiftBoardResponseSchema,
   janitorialGetShiftBoardStatus200Schema,
+  janitorialGetShiftBoardStatus401Schema,
   janitorialGetShiftBoardStatus403Schema,
   janitorialGetShiftBoardStatus404Schema,
   janitorialGetShiftBoardStatus422Schema,
@@ -8701,14 +9105,37 @@ export {
   janitorialListGrantsErrorSchema,
   janitorialListGrantsResponseSchema,
   janitorialListGrantsStatus200Schema,
+  janitorialListGrantsStatus401Schema,
   janitorialListGrantsStatus403Schema,
   janitorialListGrantsStatus422Schema,
   janitorialListGrantsStatus503Schema,
 } from "./janitorialListGrantsSchema.js";
 export {
+  janitorialListMyShiftsErrorSchema,
+  janitorialListMyShiftsQueryFromSchema,
+  janitorialListMyShiftsQuerySchema,
+  janitorialListMyShiftsQueryToSchema,
+  janitorialListMyShiftsResponseSchema,
+  janitorialListMyShiftsStatus200Schema,
+  janitorialListMyShiftsStatus401Schema,
+  janitorialListMyShiftsStatus403Schema,
+  janitorialListMyShiftsStatus422Schema,
+  janitorialListMyShiftsStatus503Schema,
+} from "./janitorialListMyShiftsSchema.js";
+export {
+  janitorialListMyVisitsErrorSchema,
+  janitorialListMyVisitsResponseSchema,
+  janitorialListMyVisitsStatus200Schema,
+  janitorialListMyVisitsStatus401Schema,
+  janitorialListMyVisitsStatus403Schema,
+  janitorialListMyVisitsStatus422Schema,
+  janitorialListMyVisitsStatus503Schema,
+} from "./janitorialListMyVisitsSchema.js";
+export {
   janitorialListStaffErrorSchema,
   janitorialListStaffResponseSchema,
   janitorialListStaffStatus200Schema,
+  janitorialListStaffStatus401Schema,
   janitorialListStaffStatus403Schema,
   janitorialListStaffStatus422Schema,
   janitorialListStaffStatus503Schema,
@@ -8719,6 +9146,7 @@ export {
   janitorialRevokeGrantPathSchema,
   janitorialRevokeGrantResponseSchema,
   janitorialRevokeGrantStatus204Schema,
+  janitorialRevokeGrantStatus401Schema,
   janitorialRevokeGrantStatus403Schema,
   janitorialRevokeGrantStatus404Schema,
   janitorialRevokeGrantStatus409Schema,
@@ -8742,6 +9170,17 @@ export {
 export { janitorialStaffListSchema } from "./janitorialStaffListSchema.js";
 export { janitorialStaffMemberPropertiesRoleEnumSchema } from "./janitorialStaffMemberPropertiesRoleEnumSchema.js";
 export { janitorialStaffMemberSchema } from "./janitorialStaffMemberSchema.js";
+export {
+  janitorialStartVisitBodySchema,
+  janitorialStartVisitErrorSchema,
+  janitorialStartVisitResponseSchema,
+  janitorialStartVisitStatus201Schema,
+  janitorialStartVisitStatus401Schema,
+  janitorialStartVisitStatus403Schema,
+  janitorialStartVisitStatus409Schema,
+  janitorialStartVisitStatus422Schema,
+  janitorialStartVisitStatus503Schema,
+} from "./janitorialStartVisitSchema.js";
 export { janitorialTaskSchema } from "./janitorialTaskSchema.js";
 export {
   janitorialUpdateAreaBodySchema,
@@ -8750,6 +9189,7 @@ export {
   janitorialUpdateAreaPathSchema,
   janitorialUpdateAreaResponseSchema,
   janitorialUpdateAreaStatus200Schema,
+  janitorialUpdateAreaStatus401Schema,
   janitorialUpdateAreaStatus403Schema,
   janitorialUpdateAreaStatus404Schema,
   janitorialUpdateAreaStatus409Schema,
@@ -8763,6 +9203,7 @@ export {
   janitorialUpdateBuildingPathSchema,
   janitorialUpdateBuildingResponseSchema,
   janitorialUpdateBuildingStatus200Schema,
+  janitorialUpdateBuildingStatus401Schema,
   janitorialUpdateBuildingStatus403Schema,
   janitorialUpdateBuildingStatus404Schema,
   janitorialUpdateBuildingStatus409Schema,
@@ -8776,6 +9217,7 @@ export {
   janitorialUpdateContractorPathSchema,
   janitorialUpdateContractorResponseSchema,
   janitorialUpdateContractorStatus200Schema,
+  janitorialUpdateContractorStatus401Schema,
   janitorialUpdateContractorStatus403Schema,
   janitorialUpdateContractorStatus404Schema,
   janitorialUpdateContractorStatus409Schema,
@@ -8789,6 +9231,7 @@ export {
   janitorialUpdateSectionPathSectionIdSchema,
   janitorialUpdateSectionResponseSchema,
   janitorialUpdateSectionStatus200Schema,
+  janitorialUpdateSectionStatus401Schema,
   janitorialUpdateSectionStatus403Schema,
   janitorialUpdateSectionStatus404Schema,
   janitorialUpdateSectionStatus409Schema,
@@ -8802,6 +9245,7 @@ export {
   janitorialUpdateShiftAssignmentPathSchema,
   janitorialUpdateShiftAssignmentResponseSchema,
   janitorialUpdateShiftAssignmentStatus200Schema,
+  janitorialUpdateShiftAssignmentStatus401Schema,
   janitorialUpdateShiftAssignmentStatus403Schema,
   janitorialUpdateShiftAssignmentStatus404Schema,
   janitorialUpdateShiftAssignmentStatus409Schema,
@@ -8815,6 +9259,7 @@ export {
   janitorialUpdateShiftPatternPathSchema,
   janitorialUpdateShiftPatternResponseSchema,
   janitorialUpdateShiftPatternStatus200Schema,
+  janitorialUpdateShiftPatternStatus401Schema,
   janitorialUpdateShiftPatternStatus403Schema,
   janitorialUpdateShiftPatternStatus404Schema,
   janitorialUpdateShiftPatternStatus409Schema,
@@ -8828,6 +9273,7 @@ export {
   janitorialUpdateStaffPathStaffIdSchema,
   janitorialUpdateStaffResponseSchema,
   janitorialUpdateStaffStatus200Schema,
+  janitorialUpdateStaffStatus401Schema,
   janitorialUpdateStaffStatus403Schema,
   janitorialUpdateStaffStatus404Schema,
   janitorialUpdateStaffStatus409Schema,
@@ -8841,6 +9287,7 @@ export {
   janitorialUpdateTaskPathTaskIdSchema,
   janitorialUpdateTaskResponseSchema,
   janitorialUpdateTaskStatus200Schema,
+  janitorialUpdateTaskStatus401Schema,
   janitorialUpdateTaskStatus403Schema,
   janitorialUpdateTaskStatus404Schema,
   janitorialUpdateTaskStatus409Schema,
@@ -8854,6 +9301,7 @@ export {
   janitorialUpdateZonePathZoneIdSchema,
   janitorialUpdateZoneResponseSchema,
   janitorialUpdateZoneStatus200Schema,
+  janitorialUpdateZoneStatus401Schema,
   janitorialUpdateZoneStatus403Schema,
   janitorialUpdateZoneStatus404Schema,
   janitorialUpdateZoneStatus409Schema,
@@ -8930,6 +9378,7 @@ export {
   modelsCreateAccessRequestHeaderXBarrelsOrganisationSchema,
   modelsCreateAccessRequestResponseSchema,
   modelsCreateAccessRequestStatus201Schema,
+  modelsCreateAccessRequestStatus400Schema,
   modelsCreateAccessRequestStatus401Schema,
   modelsCreateAccessRequestStatus403Schema,
   modelsCreateAccessRequestStatus404Schema,
@@ -8955,6 +9404,7 @@ export {
   modelsGetAccessStatusHeaderXBarrelsOrganisationSchema,
   modelsGetAccessStatusResponseSchema,
   modelsGetAccessStatusStatus200Schema,
+  modelsGetAccessStatusStatus400Schema,
   modelsGetAccessStatusStatus401Schema,
   modelsGetAccessStatusStatus403Schema,
   modelsGetAccessStatusStatus404Schema,
@@ -8966,6 +9416,7 @@ export {
   modelsGetCatalogueHeaderXBarrelsOrganisationSchema,
   modelsGetCatalogueResponseSchema,
   modelsGetCatalogueStatus200Schema,
+  modelsGetCatalogueStatus400Schema,
   modelsGetCatalogueStatus401Schema,
   modelsGetCatalogueStatus403Schema,
   modelsGetCatalogueStatus422Schema,
@@ -8979,6 +9430,7 @@ export {
   modelsGetMeteogramQuerySchema,
   modelsGetMeteogramResponseSchema,
   modelsGetMeteogramStatus200Schema,
+  modelsGetMeteogramStatus400Schema,
   modelsGetMeteogramStatus401Schema,
   modelsGetMeteogramStatus403Schema,
   modelsGetMeteogramStatus404Schema,
@@ -9078,6 +9530,7 @@ export {
   notificationsCreateNotificationSnoozeResponseSchema,
   notificationsCreateNotificationSnoozeStatus201Schema,
   notificationsCreateNotificationSnoozeStatus400Schema,
+  notificationsCreateNotificationSnoozeStatus401Schema,
   notificationsCreateNotificationSnoozeStatus403Schema,
   notificationsCreateNotificationSnoozeStatus404Schema,
   notificationsCreateNotificationSnoozeStatus422Schema,
@@ -9090,6 +9543,7 @@ export {
   notificationsDeleteNotificationSnoozeQuerySchema,
   notificationsDeleteNotificationSnoozeResponseSchema,
   notificationsDeleteNotificationSnoozeStatus204Schema,
+  notificationsDeleteNotificationSnoozeStatus401Schema,
   notificationsDeleteNotificationSnoozeStatus403Schema,
   notificationsDeleteNotificationSnoozeStatus404Schema,
   notificationsDeleteNotificationSnoozeStatus422Schema,
@@ -9099,6 +9553,7 @@ export {
   notificationsGetNotificationPreferencesResponseSchema,
   notificationsGetNotificationPreferencesStatus200Schema,
   notificationsGetNotificationPreferencesStatus401Schema,
+  notificationsGetNotificationPreferencesStatus403Schema,
   notificationsGetNotificationPreferencesStatus422Schema,
 } from "./notificationsGetNotificationPreferencesSchema.js";
 export {
@@ -9107,6 +9562,7 @@ export {
   notificationsGetNotificationSettingsQuerySchema,
   notificationsGetNotificationSettingsResponseSchema,
   notificationsGetNotificationSettingsStatus200Schema,
+  notificationsGetNotificationSettingsStatus401Schema,
   notificationsGetNotificationSettingsStatus403Schema,
   notificationsGetNotificationSettingsStatus422Schema,
 } from "./notificationsGetNotificationSettingsSchema.js";
@@ -9116,6 +9572,7 @@ export {
   notificationsGetNotificationSnoozesQuerySchema,
   notificationsGetNotificationSnoozesResponseSchema,
   notificationsGetNotificationSnoozesStatus200Schema,
+  notificationsGetNotificationSnoozesStatus401Schema,
   notificationsGetNotificationSnoozesStatus403Schema,
   notificationsGetNotificationSnoozesStatus422Schema,
 } from "./notificationsGetNotificationSnoozesSchema.js";
@@ -9128,6 +9585,7 @@ export {
   notificationsGetNotificationsResponseSchema,
   notificationsGetNotificationsStatus200Schema,
   notificationsGetNotificationsStatus401Schema,
+  notificationsGetNotificationsStatus403Schema,
   notificationsGetNotificationsStatus422Schema,
 } from "./notificationsGetNotificationsSchema.js";
 export {
@@ -9135,6 +9593,7 @@ export {
   notificationsGetUnreadCountResponseSchema,
   notificationsGetUnreadCountStatus200Schema,
   notificationsGetUnreadCountStatus401Schema,
+  notificationsGetUnreadCountStatus403Schema,
   notificationsGetUnreadCountStatus422Schema,
 } from "./notificationsGetUnreadCountSchema.js";
 export {
@@ -9142,6 +9601,7 @@ export {
   notificationsMarkAllNotificationsReadResponseSchema,
   notificationsMarkAllNotificationsReadStatus200Schema,
   notificationsMarkAllNotificationsReadStatus401Schema,
+  notificationsMarkAllNotificationsReadStatus403Schema,
   notificationsMarkAllNotificationsReadStatus422Schema,
 } from "./notificationsMarkAllNotificationsReadSchema.js";
 export {
@@ -9150,6 +9610,8 @@ export {
   notificationsMarkNotificationReadPathSchema,
   notificationsMarkNotificationReadResponseSchema,
   notificationsMarkNotificationReadStatus200Schema,
+  notificationsMarkNotificationReadStatus401Schema,
+  notificationsMarkNotificationReadStatus403Schema,
   notificationsMarkNotificationReadStatus404Schema,
   notificationsMarkNotificationReadStatus422Schema,
 } from "./notificationsMarkNotificationReadSchema.js";
@@ -9159,6 +9621,8 @@ export {
   notificationsUpdateNotificationPreferencesResponseSchema,
   notificationsUpdateNotificationPreferencesStatus200Schema,
   notificationsUpdateNotificationPreferencesStatus400Schema,
+  notificationsUpdateNotificationPreferencesStatus401Schema,
+  notificationsUpdateNotificationPreferencesStatus403Schema,
   notificationsUpdateNotificationPreferencesStatus422Schema,
 } from "./notificationsUpdateNotificationPreferencesSchema.js";
 export {
@@ -9171,6 +9635,7 @@ export {
   notificationsUpdateNotificationSettingResponseSchema,
   notificationsUpdateNotificationSettingStatus200Schema,
   notificationsUpdateNotificationSettingStatus400Schema,
+  notificationsUpdateNotificationSettingStatus401Schema,
   notificationsUpdateNotificationSettingStatus403Schema,
   notificationsUpdateNotificationSettingStatus404Schema,
   notificationsUpdateNotificationSettingStatus422Schema,
@@ -9678,6 +10143,7 @@ export {
   organisationsListIssuedGrantsPathSchema,
   organisationsListIssuedGrantsResponseSchema,
   organisationsListIssuedGrantsStatus200Schema,
+  organisationsListIssuedGrantsStatus400Schema,
   organisationsListIssuedGrantsStatus401Schema,
   organisationsListIssuedGrantsStatus403Schema,
   organisationsListIssuedGrantsStatus404Schema,
@@ -9691,6 +10157,7 @@ export {
   organisationsListMemberGrantsPathSchema,
   organisationsListMemberGrantsResponseSchema,
   organisationsListMemberGrantsStatus200Schema,
+  organisationsListMemberGrantsStatus400Schema,
   organisationsListMemberGrantsStatus401Schema,
   organisationsListMemberGrantsStatus403Schema,
   organisationsListMemberGrantsStatus404Schema,
@@ -9769,6 +10236,7 @@ export {
   organisationsListRoleBundlesHeaderXBarrelsOrganisationSchema,
   organisationsListRoleBundlesResponseSchema,
   organisationsListRoleBundlesStatus200Schema,
+  organisationsListRoleBundlesStatus400Schema,
   organisationsListRoleBundlesStatus401Schema,
   organisationsListRoleBundlesStatus403Schema,
   organisationsListRoleBundlesStatus404Schema,
@@ -9783,6 +10251,7 @@ export {
   organisationsListTeamMembersQuerySizeSchema,
   organisationsListTeamMembersResponseSchema,
   organisationsListTeamMembersStatus200Schema,
+  organisationsListTeamMembersStatus400Schema,
   organisationsListTeamMembersStatus401Schema,
   organisationsListTeamMembersStatus403Schema,
   organisationsListTeamMembersStatus404Schema,
@@ -9794,6 +10263,7 @@ export {
   organisationsMyTeamCapabilitiesHeaderXBarrelsOrganisationSchema,
   organisationsMyTeamCapabilitiesResponseSchema,
   organisationsMyTeamCapabilitiesStatus200Schema,
+  organisationsMyTeamCapabilitiesStatus400Schema,
   organisationsMyTeamCapabilitiesStatus401Schema,
   organisationsMyTeamCapabilitiesStatus403Schema,
   organisationsMyTeamCapabilitiesStatus404Schema,
@@ -10028,8 +10498,16 @@ export { parkingPermitIssueSchema } from "./parkingPermitIssueSchema.js";
 export { parkingPermitListPublicSchema } from "./parkingPermitListPublicSchema.js";
 export { parkingPermitPublicSchema } from "./parkingPermitPublicSchema.js";
 export { parkingPermitSubmitSchema } from "./parkingPermitSubmitSchema.js";
+export { passkeyOptionsPublicSchema } from "./passkeyOptionsPublicSchema.js";
+export { passkeyPublicSchema } from "./passkeyPublicSchema.js";
+export { passkeyRegisteredSchema } from "./passkeyRegisteredSchema.js";
+export { passkeyRegisterVerifySchema } from "./passkeyRegisterVerifySchema.js";
+export { passkeyRenameSchema } from "./passkeyRenameSchema.js";
+export { passkeySignInVerifySchema } from "./passkeySignInVerifySchema.js";
 export { passportStopPublicSchema } from "./passportStopPublicSchema.js";
 export { passportTrailPublicSchema } from "./passportTrailPublicSchema.js";
+export { passwordResetSignInResponseSchema } from "./passwordResetSignInResponseSchema.js";
+export { passwordResetSignInSchema } from "./passwordResetSignInSchema.js";
 export { payBasisSchema } from "./payBasisSchema.js";
 export { payCalendarCreateSchema } from "./payCalendarCreateSchema.js";
 export { payCalendarPublicSchema } from "./payCalendarPublicSchema.js";
@@ -10170,6 +10648,7 @@ export {
   paymentsCreateConnectOnboardingLinkHeaderXBarrelsOrganisationSchema,
   paymentsCreateConnectOnboardingLinkResponseSchema,
   paymentsCreateConnectOnboardingLinkStatus200Schema,
+  paymentsCreateConnectOnboardingLinkStatus400Schema,
   paymentsCreateConnectOnboardingLinkStatus401Schema,
   paymentsCreateConnectOnboardingLinkStatus403Schema,
   paymentsCreateConnectOnboardingLinkStatus422Schema,
@@ -10218,6 +10697,7 @@ export {
   paymentsGetBalanceHeaderXBarrelsOrganisationSchema,
   paymentsGetBalanceResponseSchema,
   paymentsGetBalanceStatus200Schema,
+  paymentsGetBalanceStatus400Schema,
   paymentsGetBalanceStatus401Schema,
   paymentsGetBalanceStatus403Schema,
   paymentsGetBalanceStatus422Schema,
@@ -10228,6 +10708,7 @@ export {
   paymentsGetConnectStatusHeaderXBarrelsOrganisationSchema,
   paymentsGetConnectStatusResponseSchema,
   paymentsGetConnectStatusStatus200Schema,
+  paymentsGetConnectStatusStatus400Schema,
   paymentsGetConnectStatusStatus401Schema,
   paymentsGetConnectStatusStatus403Schema,
   paymentsGetConnectStatusStatus422Schema,
@@ -10242,6 +10723,7 @@ export {
   paymentsGetIntentPathSchema,
   paymentsGetIntentResponseSchema,
   paymentsGetIntentStatus200Schema,
+  paymentsGetIntentStatus400Schema,
   paymentsGetIntentStatus401Schema,
   paymentsGetIntentStatus403Schema,
   paymentsGetIntentStatus404Schema,
@@ -10256,6 +10738,7 @@ export {
   paymentsListDisputesQuerySizeSchema,
   paymentsListDisputesResponseSchema,
   paymentsListDisputesStatus200Schema,
+  paymentsListDisputesStatus400Schema,
   paymentsListDisputesStatus401Schema,
   paymentsListDisputesStatus403Schema,
   paymentsListDisputesStatus422Schema,
@@ -10272,6 +10755,7 @@ export {
   paymentsListIntentsQueryStatusSchema,
   paymentsListIntentsResponseSchema,
   paymentsListIntentsStatus200Schema,
+  paymentsListIntentsStatus400Schema,
   paymentsListIntentsStatus401Schema,
   paymentsListIntentsStatus403Schema,
   paymentsListIntentsStatus422Schema,
@@ -10282,6 +10766,7 @@ export {
   paymentsListMerchantAccountsHeaderXBarrelsOrganisationSchema,
   paymentsListMerchantAccountsResponseSchema,
   paymentsListMerchantAccountsStatus200Schema,
+  paymentsListMerchantAccountsStatus400Schema,
   paymentsListMerchantAccountsStatus401Schema,
   paymentsListMerchantAccountsStatus403Schema,
   paymentsListMerchantAccountsStatus422Schema,
@@ -10758,6 +11243,7 @@ export {
   rewardsListActiveChallengesStatus200Schema,
   rewardsListActiveChallengesStatus401Schema,
   rewardsListActiveChallengesStatus403Schema,
+  rewardsListActiveChallengesStatus404Schema,
   rewardsListActiveChallengesStatus422Schema,
 } from "./rewardsListActiveChallengesSchema.js";
 export {
@@ -10801,6 +11287,7 @@ export {
   rewardsListMyLeaderboardOptInsStatus200Schema,
   rewardsListMyLeaderboardOptInsStatus401Schema,
   rewardsListMyLeaderboardOptInsStatus403Schema,
+  rewardsListMyLeaderboardOptInsStatus404Schema,
   rewardsListMyLeaderboardOptInsStatus422Schema,
 } from "./rewardsListMyLeaderboardOptInsSchema.js";
 export {
@@ -10829,6 +11316,7 @@ export {
   rewardsListReceivedGiftsStatus200Schema,
   rewardsListReceivedGiftsStatus401Schema,
   rewardsListReceivedGiftsStatus403Schema,
+  rewardsListReceivedGiftsStatus404Schema,
   rewardsListReceivedGiftsStatus422Schema,
 } from "./rewardsListReceivedGiftsSchema.js";
 export {
@@ -10837,6 +11325,7 @@ export {
   rewardsListSentGiftsStatus200Schema,
   rewardsListSentGiftsStatus401Schema,
   rewardsListSentGiftsStatus403Schema,
+  rewardsListSentGiftsStatus404Schema,
   rewardsListSentGiftsStatus422Schema,
 } from "./rewardsListSentGiftsSchema.js";
 export {
@@ -11187,6 +11676,7 @@ export {
   rewardsWithdrawFromLeaderboardStatus204Schema,
   rewardsWithdrawFromLeaderboardStatus401Schema,
   rewardsWithdrawFromLeaderboardStatus403Schema,
+  rewardsWithdrawFromLeaderboardStatus404Schema,
   rewardsWithdrawFromLeaderboardStatus422Schema,
 } from "./rewardsWithdrawFromLeaderboardSchema.js";
 export { roleAssignmentScopeSchema } from "./roleAssignmentScopeSchema.js";
@@ -11317,6 +11807,8 @@ export { signInSetupIssueSchema } from "./signInSetupIssueSchema.js";
 export { siteSubscribeRequestSchema } from "./siteSubscribeRequestSchema.js";
 export { socialInsuranceSchemeCreateSchema } from "./socialInsuranceSchemeCreateSchema.js";
 export { socialInsuranceSchemePublicSchema } from "./socialInsuranceSchemePublicSchema.js";
+export { staffAddInputSchema } from "./staffAddInputSchema.js";
+export { staffAddResultSchema } from "./staffAddResultSchema.js";
 export { staffCardSchema } from "./staffCardSchema.js";
 export { staffCreateSchema } from "./staffCreateSchema.js";
 export { staffEventRowSchema } from "./staffEventRowSchema.js";
@@ -11361,6 +11853,7 @@ export {
   storageCompleteUploadPathUploadIdSchema,
   storageCompleteUploadResponseSchema,
   storageCompleteUploadStatus200Schema,
+  storageCompleteUploadStatus400Schema,
   storageCompleteUploadStatus401Schema,
   storageCompleteUploadStatus403Schema,
   storageCompleteUploadStatus404Schema,
@@ -11376,6 +11869,7 @@ export {
   storageCreateUploadHeaderXBarrelsOrganisationSchema,
   storageCreateUploadResponseSchema,
   storageCreateUploadStatus201Schema,
+  storageCreateUploadStatus400Schema,
   storageCreateUploadStatus401Schema,
   storageCreateUploadStatus403Schema,
   storageCreateUploadStatus404Schema,
@@ -11391,6 +11885,7 @@ export {
   storageGetFilePathSchema,
   storageGetFileResponseSchema,
   storageGetFileStatus200Schema,
+  storageGetFileStatus400Schema,
   storageGetFileStatus401Schema,
   storageGetFileStatus403Schema,
   storageGetFileStatus404Schema,
@@ -11984,6 +12479,21 @@ export {
 export { ticketingGateAnalyticsSchema } from "./ticketingGateAnalyticsSchema.js";
 export { ticketingGateCountSchema } from "./ticketingGateCountSchema.js";
 export { ticketingGatePhoneSchema } from "./ticketingGatePhoneSchema.js";
+export {
+  ticketingGetOrgScansExportErrorSchema,
+  ticketingGetOrgScansExportHeadersSchema,
+  ticketingGetOrgScansExportHeaderXBarrelsOrganisationSchema,
+  ticketingGetOrgScansExportPathEventIdSchema,
+  ticketingGetOrgScansExportPathExportIdSchema,
+  ticketingGetOrgScansExportPathSchema,
+  ticketingGetOrgScansExportResponseSchema,
+  ticketingGetOrgScansExportStatus200Schema,
+  ticketingGetOrgScansExportStatus400Schema,
+  ticketingGetOrgScansExportStatus401Schema,
+  ticketingGetOrgScansExportStatus403Schema,
+  ticketingGetOrgScansExportStatus404Schema,
+  ticketingGetOrgScansExportStatus422Schema,
+} from "./ticketingGetOrgScansExportSchema.js";
 export { ticketingImportIssueSchema } from "./ticketingImportIssueSchema.js";
 export {
   ticketingImportOrgTicketsBodySchema,
@@ -12226,6 +12736,23 @@ export {
 export { ticketingRefusalCountPropertiesReasonEnumSchema } from "./ticketingRefusalCountPropertiesReasonEnumSchema.js";
 export { ticketingRefusalCountSchema } from "./ticketingRefusalCountSchema.js";
 export {
+  ticketingRequestOrgScansExportErrorSchema,
+  ticketingRequestOrgScansExportHeadersSchema,
+  ticketingRequestOrgScansExportHeaderXBarrelsOrganisationSchema,
+  ticketingRequestOrgScansExportPathEventIdSchema,
+  ticketingRequestOrgScansExportPathSchema,
+  ticketingRequestOrgScansExportResponseSchema,
+  ticketingRequestOrgScansExportStatus202Schema,
+  ticketingRequestOrgScansExportStatus400Schema,
+  ticketingRequestOrgScansExportStatus401Schema,
+  ticketingRequestOrgScansExportStatus403Schema,
+  ticketingRequestOrgScansExportStatus404Schema,
+  ticketingRequestOrgScansExportStatus413Schema,
+  ticketingRequestOrgScansExportStatus422Schema,
+  ticketingRequestOrgScansExportStatus429Schema,
+  ticketingRequestOrgScansExportStatus503Schema,
+} from "./ticketingRequestOrgScansExportSchema.js";
+export {
   ticketingRevokeOrgPairingErrorSchema,
   ticketingRevokeOrgPairingHeadersSchema,
   ticketingRevokeOrgPairingHeaderXBarrelsOrganisationSchema,
@@ -12250,6 +12777,9 @@ export {
   ticketingRevokePairingStatus404Schema,
   ticketingRevokePairingStatus422Schema,
 } from "./ticketingRevokePairingSchema.js";
+export { ticketingScanExportFailureSchema } from "./ticketingScanExportFailureSchema.js";
+export { ticketingScanExportPublicSchema } from "./ticketingScanExportPublicSchema.js";
+export { ticketingScanExportStatusSchema } from "./ticketingScanExportStatusSchema.js";
 export { ticketingScanItemSchema } from "./ticketingScanItemSchema.js";
 export { ticketingScanOutcomeSchema } from "./ticketingScanOutcomeSchema.js";
 export { ticketingScanPageSchema } from "./ticketingScanPageSchema.js";
@@ -12394,6 +12924,7 @@ export {
   transportAddTimetableTripPathVersionIdSchema,
   transportAddTimetableTripResponseSchema,
   transportAddTimetableTripStatus201Schema,
+  transportAddTimetableTripStatus401Schema,
   transportAddTimetableTripStatus403Schema,
   transportAddTimetableTripStatus404Schema,
   transportAddTimetableTripStatus409Schema,
@@ -12406,6 +12937,7 @@ export {
   transportCreateRouteEntryErrorSchema,
   transportCreateRouteEntryResponseSchema,
   transportCreateRouteEntryStatus201Schema,
+  transportCreateRouteEntryStatus401Schema,
   transportCreateRouteEntryStatus403Schema,
   transportCreateRouteEntryStatus409Schema,
   transportCreateRouteEntryStatus422Schema,
@@ -12416,6 +12948,7 @@ export {
   transportCreateStopErrorSchema,
   transportCreateStopResponseSchema,
   transportCreateStopStatus201Schema,
+  transportCreateStopStatus401Schema,
   transportCreateStopStatus403Schema,
   transportCreateStopStatus409Schema,
   transportCreateStopStatus422Schema,
@@ -12426,6 +12959,7 @@ export {
   transportCreateTimetableDraftErrorSchema,
   transportCreateTimetableDraftResponseSchema,
   transportCreateTimetableDraftStatus201Schema,
+  transportCreateTimetableDraftStatus401Schema,
   transportCreateTimetableDraftStatus403Schema,
   transportCreateTimetableDraftStatus409Schema,
   transportCreateTimetableDraftStatus422Schema,
@@ -12438,6 +12972,7 @@ export {
   transportDeleteTimetableTripPathVersionIdSchema,
   transportDeleteTimetableTripResponseSchema,
   transportDeleteTimetableTripStatus204Schema,
+  transportDeleteTimetableTripStatus401Schema,
   transportDeleteTimetableTripStatus403Schema,
   transportDeleteTimetableTripStatus404Schema,
   transportDeleteTimetableTripStatus409Schema,
@@ -12451,6 +12986,7 @@ export {
   transportDiscardTimetableDraftPathVersionIdSchema,
   transportDiscardTimetableDraftResponseSchema,
   transportDiscardTimetableDraftStatus200Schema,
+  transportDiscardTimetableDraftStatus401Schema,
   transportDiscardTimetableDraftStatus403Schema,
   transportDiscardTimetableDraftStatus404Schema,
   transportDiscardTimetableDraftStatus409Schema,
@@ -12477,6 +13013,7 @@ export {
   transportGetCurrentTimetableErrorSchema,
   transportGetCurrentTimetableResponseSchema,
   transportGetCurrentTimetableStatus200Schema,
+  transportGetCurrentTimetableStatus401Schema,
   transportGetCurrentTimetableStatus404Schema,
   transportGetCurrentTimetableStatus422Schema,
   transportGetCurrentTimetableStatus503Schema,
@@ -12487,6 +13024,7 @@ export {
   transportGetTimetableVersionPathVersionIdSchema,
   transportGetTimetableVersionResponseSchema,
   transportGetTimetableVersionStatus200Schema,
+  transportGetTimetableVersionStatus401Schema,
   transportGetTimetableVersionStatus403Schema,
   transportGetTimetableVersionStatus404Schema,
   transportGetTimetableVersionStatus422Schema,
@@ -12496,6 +13034,7 @@ export {
   transportListTimetableVersionsErrorSchema,
   transportListTimetableVersionsResponseSchema,
   transportListTimetableVersionsStatus200Schema,
+  transportListTimetableVersionsStatus401Schema,
   transportListTimetableVersionsStatus403Schema,
   transportListTimetableVersionsStatus422Schema,
   transportListTimetableVersionsStatus503Schema,
@@ -12507,6 +13046,7 @@ export {
   transportPublishTimetableDraftPathVersionIdSchema,
   transportPublishTimetableDraftResponseSchema,
   transportPublishTimetableDraftStatus200Schema,
+  transportPublishTimetableDraftStatus401Schema,
   transportPublishTimetableDraftStatus403Schema,
   transportPublishTimetableDraftStatus404Schema,
   transportPublishTimetableDraftStatus409Schema,
@@ -12521,6 +13061,7 @@ export {
   transportReplaceTimetableTripPathVersionIdSchema,
   transportReplaceTimetableTripResponseSchema,
   transportReplaceTimetableTripStatus200Schema,
+  transportReplaceTimetableTripStatus401Schema,
   transportReplaceTimetableTripStatus403Schema,
   transportReplaceTimetableTripStatus404Schema,
   transportReplaceTimetableTripStatus409Schema,
@@ -12548,6 +13089,7 @@ export {
   transportUpdateRouteEntryPathSchema,
   transportUpdateRouteEntryResponseSchema,
   transportUpdateRouteEntryStatus200Schema,
+  transportUpdateRouteEntryStatus401Schema,
   transportUpdateRouteEntryStatus403Schema,
   transportUpdateRouteEntryStatus404Schema,
   transportUpdateRouteEntryStatus409Schema,
@@ -12561,6 +13103,7 @@ export {
   transportUpdateStopPathStopIdSchema,
   transportUpdateStopResponseSchema,
   transportUpdateStopStatus200Schema,
+  transportUpdateStopStatus401Schema,
   transportUpdateStopStatus403Schema,
   transportUpdateStopStatus404Schema,
   transportUpdateStopStatus409Schema,
@@ -12574,6 +13117,7 @@ export {
   transportUpdateTimetableDraftPathVersionIdSchema,
   transportUpdateTimetableDraftResponseSchema,
   transportUpdateTimetableDraftStatus200Schema,
+  transportUpdateTimetableDraftStatus401Schema,
   transportUpdateTimetableDraftStatus403Schema,
   transportUpdateTimetableDraftStatus404Schema,
   transportUpdateTimetableDraftStatus409Schema,
@@ -12596,6 +13140,7 @@ export { tropicalSystemReadPropertiesClosedReasonAnyOfEnumSchema } from "./tropi
 export { tropicalSystemReadSchema } from "./tropicalSystemReadSchema.js";
 export { tropicalSystemUpdateSchema } from "./tropicalSystemUpdateSchema.js";
 export { turnstileModeSchema } from "./turnstileModeSchema.js";
+export { twoFactorActivatedPublicSchema } from "./twoFactorActivatedPublicSchema.js";
 export { twoFactorCodeRequestSchema } from "./twoFactorCodeRequestSchema.js";
 export { twoFactorDisableRequestSchema } from "./twoFactorDisableRequestSchema.js";
 export { twoFactorSetupResponseSchema } from "./twoFactorSetupResponseSchema.js";
@@ -12662,6 +13207,7 @@ export { verificationRejectionSchema } from "./verificationRejectionSchema.js";
 export { verificationResendSchema } from "./verificationResendSchema.js";
 export { verificationStatusSchema } from "./verificationStatusSchema.js";
 export { visitOutcomeSchema } from "./visitOutcomeSchema.js";
+export { visitStartSchema } from "./visitStartSchema.js";
 export { weatherImageSchema } from "./weatherImageSchema.js";
 export { webhookAdminDisableSchema } from "./webhookAdminDisableSchema.js";
 export { webhookDeliveryListSchema } from "./webhookDeliveryListSchema.js";
@@ -12923,6 +13469,7 @@ export {
   wxproductsLoadAviationDraftsQueryStationSchema,
   wxproductsLoadAviationDraftsResponseSchema,
   wxproductsLoadAviationDraftsStatus200Schema,
+  wxproductsLoadAviationDraftsStatus401Schema,
   wxproductsLoadAviationDraftsStatus403Schema,
   wxproductsLoadAviationDraftsStatus422Schema,
   wxproductsLoadAviationDraftsStatus503Schema,
@@ -12933,6 +13480,7 @@ export {
   wxproductsLoadAviationHistoryPathSchema,
   wxproductsLoadAviationHistoryResponseSchema,
   wxproductsLoadAviationHistoryStatus200Schema,
+  wxproductsLoadAviationHistoryStatus401Schema,
   wxproductsLoadAviationHistoryStatus403Schema,
   wxproductsLoadAviationHistoryStatus422Schema,
   wxproductsLoadAviationHistoryStatus503Schema,
@@ -13049,6 +13597,7 @@ export {
   wxproductsSaveAviationDraftErrorSchema,
   wxproductsSaveAviationDraftResponseSchema,
   wxproductsSaveAviationDraftStatus200Schema,
+  wxproductsSaveAviationDraftStatus401Schema,
   wxproductsSaveAviationDraftStatus403Schema,
   wxproductsSaveAviationDraftStatus409Schema,
   wxproductsSaveAviationDraftStatus422Schema,
@@ -13084,6 +13633,7 @@ export {
   wxproductsValidateAviationMessageErrorSchema,
   wxproductsValidateAviationMessageResponseSchema,
   wxproductsValidateAviationMessageStatus200Schema,
+  wxproductsValidateAviationMessageStatus401Schema,
   wxproductsValidateAviationMessageStatus403Schema,
   wxproductsValidateAviationMessageStatus422Schema,
 } from "./wxproductsValidateAviationMessageSchema.js";
@@ -13098,6 +13648,7 @@ export {
   wxwatchArchiveAssetStatus200SchemaOctetStream,
   wxwatchArchiveAssetStatus200SchemaPng,
   wxwatchArchiveAssetStatus200SchemaWebp,
+  wxwatchArchiveAssetStatus401Schema,
   wxwatchArchiveAssetStatus404Schema,
   wxwatchArchiveAssetStatus422Schema,
   wxwatchArchiveAssetStatus503Schema,

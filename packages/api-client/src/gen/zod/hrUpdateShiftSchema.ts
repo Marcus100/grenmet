@@ -13,6 +13,10 @@ export const hrUpdateShiftPathCodeSchema = z.string();
 
 export const hrUpdateShiftStatus200Schema = shiftCatalogPublicSchema;
 
+export const hrUpdateShiftStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrUpdateShiftStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -29,6 +33,7 @@ export const hrUpdateShiftStatus422Schema =
 export const hrUpdateShiftResponseSchema = hrUpdateShiftStatus200Schema;
 
 export const hrUpdateShiftErrorSchema = z.union([
+  hrUpdateShiftStatus401Schema,
   hrUpdateShiftStatus403Schema,
   hrUpdateShiftStatus404Schema,
   hrUpdateShiftStatus422Schema,

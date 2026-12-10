@@ -34,7 +34,8 @@
       {
         "id": "events",
         "module": "events",
-        "path": "/api/v1/events/me/tickets"
+        "path": "/api/v1/events/me/tickets",
+        "appSession": "events"
       },
       {
         "id": "weather",
@@ -235,6 +236,8 @@
       "/api/v1/janitorial/access",
       "/api/v1/janitorial/catalogue",
       "/api/v1/janitorial/grants",
+      "/api/v1/janitorial/me/shift-assignments",
+      "/api/v1/janitorial/me/visits",
       "/api/v1/janitorial/spec",
       "/api/v1/janitorial/staff",
       "/api/v1/models/access",
@@ -323,6 +326,27 @@
       "/api/v1/wxwatch/public/latest",
       "/api/v1/wxwatch/ready"
     ],
+    "_appSessionsComment": "appSessions: GETs that take an app session, not an account token (ADR-0016: Events refuses a token for another app with 401 on purpose). For each listed role the checker also signs in to the app with that role's own account (POST /api/v1/auth/apps/{app}/login, read-only, no extra secret) and calls these paths with that token; other signed-in roles do not call them. paths maps a route to the statuses it must answer: 200 for member routes, 403 for the organiser and moderator routes because the contract member is neither (a 200 there means the member gained privileges). One route (accountTokenRefused) is also called with the account token and must answer 401: the live signal that Events still refuses account tokens. Anonymous is judged as for any route.",
+    "appSessions": {
+      "events": {
+        "roles": ["member"],
+        "accountTokenRefused": "/api/v1/events/me/tickets",
+        "paths": {
+          "/api/v1/events/groups": [200],
+          "/api/v1/events/listings": [200],
+          "/api/v1/events/manage": [403],
+          "/api/v1/events/manage/settlement": [403],
+          "/api/v1/events/me/network": [200],
+          "/api/v1/events/me/plans": [200],
+          "/api/v1/events/me/profile": [200],
+          "/api/v1/events/me/tickets": [200],
+          "/api/v1/events/moderation/organisers": [403],
+          "/api/v1/events/moderation/reports": [403],
+          "/api/v1/events/moderation/suggestions": [403],
+          "/api/v1/events/threads": [200]
+        }
+      }
+    },
     "roleScope": {
       "admin": [
         "/api/v1/auth/admin/organisations",
@@ -352,6 +376,10 @@
       {
         "path": "/api/v1/profile-images/me/image",
         "reason": "file download (redirects to the stored photo)"
+      },
+      {
+        "path": "/api/v1/auth/passkeys",
+        "reason": "lists the caller's own passkeys; answers 404 while the passkeys flag is off, so the sweep cannot judge it"
       },
       {
         "path": "/api/v1/payments/org/connect",

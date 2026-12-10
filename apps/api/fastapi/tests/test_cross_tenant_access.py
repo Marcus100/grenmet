@@ -67,14 +67,16 @@ from src.organisations.models import (
 from src.orm import Base
 from src.profile_images import service as photo_service
 from src.rate_limit import limiter
-from src.rewards import gamification, social
+from src.rewards import gamification
 from src.rewards import service as rewards_service
 from src.rewards.config import rewards_settings
 from src.rewards.models_gamification import CheckIn, Trail
-from src.rewards.models_social import Challenge, ChallengeMetric, Gift
 from src.rewards.schemas import ProgramCreate
+from src.rewards_social import service as social
+from src.rewards_social.models import Challenge, ChallengeMetric, Gift
 from src.storage import service as storage
 from src.storage.models import OrgUpload, UploadStatus
+from src.ticketing.models import TicketingScanExport
 from src.utils.datetime import utc_now
 from src.webhooks_out import delivery, ssrf
 from tests.bookings.test_bookings_api import _booking, _configure
@@ -93,6 +95,7 @@ from tests.organisations.support import headers_for, make_org
 from tests.profile_images.test_profile_images import FakeStore, _jpeg
 from tests.ticketing import org_support as ticketing_support
 from tests.ticketing.support import make_event, make_pairing, make_ticket
+from tests.ticketing.test_scan_exports import FakeStore as ExportStore
 
 events_db = events_conftest.events_db
 
@@ -196,6 +199,12 @@ ALLOWED: dict[tuple[str, str], str] = {
         "/auth/apps/{app}/me",
     ): "the parameter is an app name, not a record; the answer is the caller's own "
     "identity in that app",
+    (
+        "POST",
+        "/janitorial/me/visits/{visit_id}/complete",
+    ): "janitorial is a separate database with no organisations; the visit is "
+    "matched to the caller's own staff record in the query, and another cleaner's "
+    "visit answers 404 (tests/janitorial/test_cleaner_api.py)",
     ("GET", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("POST", "/cases/org/{programme}/cases"): PROGRAMME + "cases",
     ("GET", "/cases/org/{programme}/contributing-factors"): PROGRAMME + "factors",
@@ -216,7 +225,7 @@ ALLOWED: dict[tuple[str, str], str] = {
         "GET",
         "/rewards/me/leaderboards/{scope_kind}/{scope_id}",
     ): "a board scope (an organisation or trail) is open to anyone; it lists only "
-    "people who opted in, under aliases (tests/rewards/test_social.py)",
+    "people who opted in, under aliases (tests/rewards_social/test_social.py)",
     (
         "PUT",
         "/rewards/me/leaderboard-opt-ins/{scope_kind}/{scope_id}",
@@ -881,12 +890,26 @@ async def printix_event(w: World) -> Params:
     ticket = await make_ticket(w.db, event, "001", "MATRIX-BARCODE-0001")
     void = await make_ticket(w.db, event, "002", "MATRIX-BARCODE-0002", status="void")
     pairing, _ = await make_pairing(w.db, event)
+    # A finished background export of the event (#3061): the status route reads it.
+    w.monkeypatch.setattr(storage, "storage_service", ExportStore())
+    export = TicketingScanExport(
+        id=uuid.uuid4(),
+        event_id=event.id,
+        organisation_id=w.a.org_id,
+        requested_by=uuid.uuid4(),
+        status="ready",
+        object_key=f"ticketing/scan-exports/{w.a.org_id}/matrix.csv",
+        row_count=0,
+        expires_at=utc_now() + timedelta(hours=1),
+    )
+    w.db.add(export)
     await w.db.commit()
     return {
         "event_id": str(event.id),
         "ticket_id": str(ticket.id),
         "void_ticket_id": str(void.id),
         "pairing_id": str(pairing.id),
+        "export_id": str(export.id),
     }
 
 
@@ -1381,6 +1404,8 @@ CASES: list[Case] = [
     Case("POST", f"{PE}/pairings", printix_event, {"gate": "Gate 2"}, auth="app-org"),
     Case("GET", f"{PE}/scans", printix_event, auth="app-org"),
     Case("GET", f"{PE}/scans/export", printix_event, auth="app-org"),
+    Case("POST", f"{PE}/scans/exports", printix_event, auth="app-org"),
+    Case("GET", f"{PE}/scans/exports/{{export_id}}", printix_event, auth="app-org"),
     Case("GET", f"{PE}/summary", printix_event, auth="app-org"),
     Case("GET", f"{PE}/tickets", printix_event, auth="app-org"),
     Case(

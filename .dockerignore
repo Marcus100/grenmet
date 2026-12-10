@@ -5,6 +5,7 @@
 
 # Dev tooling
 .vscode/
+.zed/
 .idea/
 *.swp
 *.swo
@@ -110,3 +111,4 @@ apps/web/cms/media/
 .claude/
 .codex/
 temp-files/
+**/playwright/.auth/

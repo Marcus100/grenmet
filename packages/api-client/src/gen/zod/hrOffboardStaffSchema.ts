@@ -12,6 +12,10 @@ export const hrOffboardStaffPathUserIdSchema = z.uuid();
 
 export const hrOffboardStaffStatus200Schema = messageSchema;
 
+export const hrOffboardStaffStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrOffboardStaffStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -32,6 +36,7 @@ export const hrOffboardStaffStatus422Schema =
 export const hrOffboardStaffResponseSchema = hrOffboardStaffStatus200Schema;
 
 export const hrOffboardStaffErrorSchema = z.union([
+  hrOffboardStaffStatus401Schema,
   hrOffboardStaffStatus403Schema,
   hrOffboardStaffStatus404Schema,
   hrOffboardStaffStatus409Schema,

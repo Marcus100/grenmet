@@ -614,9 +614,9 @@ async def google_finish(
 
 
 async def account_security(
-    *, session: AsyncSession, user: User
+    *, session: AsyncSession, user: User, token: str | None = None
 ) -> AccountSecurityPublic:
-
+    from src.auth import password_add
     from src.auth.models import Session as LoginSession
 
     identities = (
@@ -663,6 +663,8 @@ async def account_security(
         google_linked=bool(identities),
         password_changed_at=user.password_changed_at,
         has_password=has_usable_password(user),
+        password_proof_fresh=token is not None
+        and await password_add.proof_is_fresh(session, user, token),
         totp_enabled=user.totp_enabled,
         sessions=[
             SecuritySessionPublic(

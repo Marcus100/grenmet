@@ -160,3 +160,42 @@ sa.Index(
     sa.func.coalesce(TicketingScanLog.offline_scanned_at, TicketingScanLog.scanned_at),
     TicketingScanLog.id,
 )
+
+
+class TicketingScanExport(Base):
+    """A scans export built in the worker (#3061).
+
+    The row is the job: the request writes it ``queued``, the worker job
+    ``build_scan_exports`` claims it, builds the CSV, stores it in object storage under
+    ``object_key`` and marks it ``ready`` until ``expires_at``. No personal data and no
+    file content: ids, counts and a failure code only. ``requested_by`` is an auth
+    user id with no foreign key, like ``pairing.created_by``."""
+
+    __tablename__ = "scan_export"
+    __table_args__ = (
+        sa.CheckConstraint(
+            "status IN ('queued', 'building', 'ready', 'failed', 'expired')",
+            name="status",
+        ),
+        sa.Index("scan_export_status_idx", "status", "created_at"),
+        sa.Index("scan_export_event_id_idx", "event_id"),
+        {"schema": "printix"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    event_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("printix.event.id", ondelete="CASCADE")
+    )
+    organisation_id: Mapped[str] = mapped_column(String(100))
+    requested_by: Mapped[uuid.UUID]
+    status: Mapped[str] = mapped_column(
+        String(10), default=constants.TicketingScanExportStatus.QUEUED.value
+    )
+    failure: Mapped[str | None] = mapped_column(String(20))
+    object_key: Mapped[str | None] = mapped_column(String(200))
+    row_count: Mapped[int | None]
+    byte_size: Mapped[int | None]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now)
+    #: When the stored file stops being offered and is deleted. Set when it is ready.
+    expires_at: Mapped[datetime | None]

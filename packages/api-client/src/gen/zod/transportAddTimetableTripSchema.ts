@@ -12,6 +12,10 @@ export const transportAddTimetableTripPathVersionIdSchema = z.int();
 
 export const transportAddTimetableTripStatus201Schema = timetableTripViewSchema;
 
+export const transportAddTimetableTripStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const transportAddTimetableTripStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -36,6 +40,7 @@ export const transportAddTimetableTripResponseSchema =
   transportAddTimetableTripStatus201Schema;
 
 export const transportAddTimetableTripErrorSchema = z.union([
+  transportAddTimetableTripStatus401Schema,
   transportAddTimetableTripStatus403Schema,
   transportAddTimetableTripStatus404Schema,
   transportAddTimetableTripStatus409Schema,

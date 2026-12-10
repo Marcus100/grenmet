@@ -13,14 +13,16 @@ API's packages in the shared root `.venv`.
 UV_PROJECT_ENVIRONMENT=notebooks/.venv uv sync --frozen --package notebooks
 ```
 
-## Open in VS Code
+## Run the notebooks
 
-Open this folder (`code notebooks` from the repository root, in WSL), open a
-notebook and pick the kernel `.venv/bin/python`. Cells run with the notebook's
-own folder as the working directory, so `data/` lands next to each notebook.
+Start JupyterLab from the repository root, in WSL:
 
-JupyterLab also works:
-`UV_PROJECT_ENVIRONMENT=notebooks/.venv uv run --frozen --package notebooks jupyter lab`.
+```bash
+UV_PROJECT_ENVIRONMENT=notebooks/.venv uv run --frozen --package notebooks jupyter lab --notebook-dir notebooks
+```
+
+Cells run with the notebook's own folder as the working directory, so `data/`
+lands next to each notebook. Edit the surrounding Python in Zed as usual.
 
 ## Run order
 
@@ -50,7 +52,7 @@ Column names and units shared by every analysis notebook:
 
 `satellite/goes19_gfs_grenada.ipynb` overlays the latest GOES-19 infrared and
 water-vapour imagery on GFS pressure, 850 hPa wind and rain for Grenada. Run
-it from `satellite/` (VS Code does this for you); downloads cache in
+it from `satellite/` (Jupyter does this for you); downloads cache in
 `satellite/data/` (git-ignored). See [`satellite/README.md`](satellite/README.md).
 Use the `notebooks/.venv` environment above, not a plain `uv run` from the
 repository root.

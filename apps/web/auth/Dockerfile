@@ -48,6 +48,7 @@ COPY packages/bookings-web/package.json packages/bookings-web/
 COPY packages/cms-migrations/package.json packages/cms-migrations/
 COPY packages/email-templates/package.json packages/email-templates/
 COPY packages/gms/package.json packages/gms/
+COPY packages/mutation-testing/package.json packages/mutation-testing/
 COPY packages/pwa-kit/package.json packages/pwa-kit/
 COPY packages/theme/package.json packages/theme/
 COPY packages/tsconfig/package.json packages/tsconfig/
@@ -76,6 +77,8 @@ COPY packages/email-templates/ packages/email-templates/
 COPY packages/gms/ packages/gms/
 COPY packages/tsconfig/ packages/tsconfig/
 COPY packages/ui/ packages/ui/
+# The e2e specs type-check against the shared Playwright kit (not shipped).
+COPY tests/kit/ tests/kit/
 COPY apps/web/auth/ apps/web/auth/
 RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN pnpm exec turbo run build --filter=@barrelsgd/web-auth
 # First-page JavaScript budget for the sign-in page (#2718): fails the image

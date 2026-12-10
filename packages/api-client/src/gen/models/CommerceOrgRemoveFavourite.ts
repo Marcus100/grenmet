@@ -29,6 +29,12 @@ export type CommerceOrgRemoveFavouriteStatus200 = ProductPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type CommerceOrgRemoveFavouriteStatus400 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type CommerceOrgRemoveFavouriteStatus401 = ApiError;
 
 /**
@@ -58,6 +64,7 @@ export type CommerceOrgRemoveFavouriteOptions = {
 
 export type CommerceOrgRemoveFavouriteResponses = {
   "200": CommerceOrgRemoveFavouriteStatus200;
+  "400": CommerceOrgRemoveFavouriteStatus400;
   "401": CommerceOrgRemoveFavouriteStatus401;
   "403": CommerceOrgRemoveFavouriteStatus403;
   "404": CommerceOrgRemoveFavouriteStatus404;

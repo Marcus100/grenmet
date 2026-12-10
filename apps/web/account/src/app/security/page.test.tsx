@@ -2,9 +2,24 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const NOT_LOADED = /Passkeys could not be loaded/u;
+const EMAILED_LINK = /We email a link/u;
 const UNAVAILABLE = /Security details could not be loaded/u;
 
-const { loadSecurity } = vi.hoisted(() => ({ loadSecurity: vi.fn() }));
+const { getMyPasskeys, loadSecurity } = vi.hoisted(() => ({
+  getMyPasskeys: vi.fn(),
+  loadSecurity: vi.fn(),
+}));
+
+vi.mock("@/env", () => ({
+  env: { ACCOUNT_APP_URL: "https://account.test" },
+}));
+vi.mock("@/lib/passkeys-api", () => ({ getMyPasskeys }));
+vi.mock("@/components/passkeys/passkeys-section", () => ({
+  PasskeysSection: ({ addUrl }: { addUrl: string }) => (
+    <a href={addUrl}>Add a passkey</a>
+  ),
+}));
 
 vi.mock("@/components/account-launcher", () => ({
   AccountLauncher: () => null,
@@ -77,6 +92,35 @@ async function renderSecurity(notice?: string) {
 describe("security page", () => {
   beforeEach(() => {
     loadSecurity.mockResolvedValue(SECURITY);
+    getMyPasskeys.mockResolvedValue({ status: "off" });
+  });
+
+  it("hides the Passkeys section when the passkeys flag is off", async () => {
+    await renderSecurity();
+
+    expect(
+      screen.queryByRole("region", { name: "Passkeys" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the Passkeys section with an add link back to this page", async () => {
+    getMyPasskeys.mockResolvedValue({ status: "ok", passkeys: [] });
+    await renderSecurity();
+
+    expect(screen.getByRole("region", { name: "Passkeys" })).toBeVisible();
+    const href = screen.getByRole("link", { name: "Add a passkey" });
+    const url = new URL(href.getAttribute("href") ?? "");
+    expect(url.origin + url.pathname).toBe("http://auth.test/passkeys/new");
+    expect(url.searchParams.get("returnTo")).toBe(
+      "https://account.test/security"
+    );
+  });
+
+  it("says passkeys could not be loaded when the read fails", async () => {
+    getMyPasskeys.mockResolvedValue({ status: "error", error: new Error("x") });
+    await renderSecurity();
+
+    expect(screen.getByText(NOT_LOADED)).toBeVisible();
   });
 
   it("renders the three security sections with their status", async () => {
@@ -95,6 +139,21 @@ describe("security page", () => {
     expect(screen.getByText("Set")).toBeVisible();
   });
 
+  it("offers Add a password on this host, with no email link, when there is none", async () => {
+    loadSecurity.mockResolvedValue({
+      ...SECURITY,
+      has_password: false,
+      password_changed_at: null,
+    });
+    await renderSecurity();
+
+    expect(
+      screen.getByRole("link", { name: "Add a password" })
+    ).toHaveAttribute("href", "/security/password");
+    expect(screen.getByText("Not set")).toBeVisible();
+    expect(screen.queryByText(EMAILED_LINK)).not.toBeInTheDocument();
+  });
+
   it("keeps the account's own pages on this host and sends sign-in flows to auth", async () => {
     await renderSecurity();
 
@@ -106,7 +165,7 @@ describe("security page", () => {
       "href",
       "/security/password"
     );
-    expect(screen.getByRole("link", { name: "Sessions" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Your devices" })).toHaveAttribute(
       "href",
       "/security/sessions"
     );

@@ -14,6 +14,10 @@ export const hrActionLeaveRequestPathLeaveRequestIdSchema = z.uuid();
 
 export const hrActionLeaveRequestStatus200Schema = leaveRequestPublicSchema;
 
+export const hrActionLeaveRequestStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const hrActionLeaveRequestStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -36,6 +40,7 @@ export const hrActionLeaveRequestResponseSchema =
   hrActionLeaveRequestStatus200Schema;
 
 export const hrActionLeaveRequestErrorSchema = z.union([
+  hrActionLeaveRequestStatus401Schema,
   hrActionLeaveRequestStatus403Schema,
   hrActionLeaveRequestStatus404Schema,
   hrActionLeaveRequestStatus409Schema,

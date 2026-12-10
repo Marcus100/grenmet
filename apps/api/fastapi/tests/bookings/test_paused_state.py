@@ -146,12 +146,11 @@ async def _lapsed(
 
 
 async def _paused_at(db: AsyncSession, org_id: str) -> datetime | None:
-    value = await db.scalar(
+    return await db.scalar(
         select(BookingProfile.paused_at)
         .where(BookingProfile.organisation_id == org_id)
         .execution_options(populate_existing=True)
     )
-    return value
 
 
 async def _subscribe(

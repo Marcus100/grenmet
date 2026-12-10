@@ -16,6 +16,12 @@ export type BillingCreateSubscriptionCheckoutStatus201 = CheckoutSessionPublic;
 export type BillingCreateSubscriptionCheckoutStatus401 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type BillingCreateSubscriptionCheckoutStatus403 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -36,6 +42,7 @@ export type BillingCreateSubscriptionCheckoutOptions = {
 export type BillingCreateSubscriptionCheckoutResponses = {
   "201": BillingCreateSubscriptionCheckoutStatus201;
   "401": BillingCreateSubscriptionCheckoutStatus401;
+  "403": BillingCreateSubscriptionCheckoutStatus403;
   "422": BillingCreateSubscriptionCheckoutStatus422;
   "502": BillingCreateSubscriptionCheckoutStatus502;
   "503": BillingCreateSubscriptionCheckoutStatus503;

@@ -14,6 +14,8 @@ import { notificationsMarkNotificationRead } from "../clients/notificationsMarkN
 import type {
   NotificationsMarkNotificationReadOptions,
   NotificationsMarkNotificationReadStatus200,
+  NotificationsMarkNotificationReadStatus401,
+  NotificationsMarkNotificationReadStatus403,
   NotificationsMarkNotificationReadStatus404,
   NotificationsMarkNotificationReadStatus422,
 } from "../models/NotificationsMarkNotificationRead.js";
@@ -32,6 +34,8 @@ export function notificationsMarkNotificationReadMutationOptions<
   return mutationOptions<
     NotificationsMarkNotificationReadStatus200,
     ResponseErrorConfig<
+      | NotificationsMarkNotificationReadStatus401
+      | NotificationsMarkNotificationReadStatus403
       | NotificationsMarkNotificationReadStatus404
       | NotificationsMarkNotificationReadStatus422
     >,
@@ -59,6 +63,8 @@ export function useNotificationsMarkNotificationRead<TContext>(
     mutation?: UseMutationOptions<
       NotificationsMarkNotificationReadStatus200,
       ResponseErrorConfig<
+        | NotificationsMarkNotificationReadStatus401
+        | NotificationsMarkNotificationReadStatus403
         | NotificationsMarkNotificationReadStatus404
         | NotificationsMarkNotificationReadStatus422
       >,
@@ -81,6 +87,8 @@ export function useNotificationsMarkNotificationRead<TContext>(
   ) as UseMutationOptions<
     NotificationsMarkNotificationReadStatus200,
     ResponseErrorConfig<
+      | NotificationsMarkNotificationReadStatus401
+      | NotificationsMarkNotificationReadStatus403
       | NotificationsMarkNotificationReadStatus404
       | NotificationsMarkNotificationReadStatus422
     >,
@@ -91,6 +99,8 @@ export function useNotificationsMarkNotificationRead<TContext>(
   return useMutation<
     NotificationsMarkNotificationReadStatus200,
     ResponseErrorConfig<
+      | NotificationsMarkNotificationReadStatus401
+      | NotificationsMarkNotificationReadStatus403
       | NotificationsMarkNotificationReadStatus404
       | NotificationsMarkNotificationReadStatus422
     >,
@@ -106,6 +116,8 @@ export function useNotificationsMarkNotificationRead<TContext>(
   ) as UseMutationResult<
     NotificationsMarkNotificationReadStatus200,
     ResponseErrorConfig<
+      | NotificationsMarkNotificationReadStatus401
+      | NotificationsMarkNotificationReadStatus403
       | NotificationsMarkNotificationReadStatus404
       | NotificationsMarkNotificationReadStatus422
     >,

@@ -10,7 +10,11 @@ from sqlalchemy.orm import Session as SQLAlchemySession
 
 from src.auth import account_notices, breached_passwords, placeholders, usernames
 from src.auth.account_deletion import AccountDeletion
-from src.auth.account_security import record_factor_failure, verify_factor
+from src.auth.account_security import (
+    has_usable_password,
+    record_factor_failure,
+    verify_factor,
+)
 from src.auth.assignments import (
     audit_assignment,
     create_user_role_assignment,
@@ -22,6 +26,7 @@ from src.auth.assignments import (
     require_user_management,
     update_user_role_assignment,
 )
+from src.auth.audit_events import PASSWORD_CHANGED, record_auth_event
 from src.auth.config import auth_settings
 from src.auth.eligibility import (
     has_effective_permission,
@@ -63,6 +68,7 @@ from src.auth.sessions import (
     end_refused_session,
     end_reused_session_chain,
     end_reused_session_chain_with_retry,
+    end_session_past_lifetime,
     exchange_session_for_access_token,
     get_active_session_by_secret,
     get_legacy_access_token_expires_delta,
@@ -71,13 +77,16 @@ from src.auth.sessions import (
     get_session_expires_delta,
     is_session_active,
     issue_access_token_for_user,
+    record_activity,
     revoke_session,
     revoke_user_sessions,
     rotate_session,
+    sync_privilege,
     touch_session,
 )
 from src.auth.totp_enrolment import (
     activate_totp,
+    activate_totp_with_codes,
     begin_totp_setup,
     disable_totp,
     enrolment_needs_email_code,
@@ -103,9 +112,9 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "activate_totp",
+    "activate_totp_with_codes",
     "audit_assignment",
     "begin_totp_setup",
-    "enrolment_needs_email_code",
     "count_role_assignments_for_role",
     "create_permission",
     "create_role",
@@ -115,6 +124,11 @@ __all__ = [
     "delete_role",
     "delete_user_role_assignment",
     "disable_totp",
+    "end_refused_session",
+    "end_reused_session_chain",
+    "end_reused_session_chain_with_retry",
+    "end_session_past_lifetime",
+    "enrolment_needs_email_code",
     "exchange_session_for_access_token",
     "get_active_session_by_secret",
     "get_legacy_access_token_expires_delta",
@@ -136,16 +150,15 @@ __all__ = [
     "is_session_active",
     "is_staff_eligible",
     "issue_access_token_for_user",
+    "record_activity",
     "request_staff_access",
     "require_approved_account",
     "require_assignment_management",
     "require_user_management",
     "revoke_session",
-    "end_refused_session",
-    "end_reused_session_chain",
-    "end_reused_session_chain_with_retry",
     "revoke_user_sessions",
     "rotate_session",
+    "sync_privilege",
     "touch_session",
     "update_permission",
     "update_role",
@@ -367,7 +380,17 @@ async def update_account_profile(
     return user
 
 
-async def set_password(*, session: AsyncSession, user: User, new_password: str) -> None:
+async def set_password(
+    *,
+    session: AsyncSession,
+    user: User,
+    new_password: str,
+    audit_action: str = PASSWORD_CHANGED,
+) -> None:
+    """Set the password, end every session and challenge, and audit it (#2916).
+
+    ``audit_action`` is ``password_changed`` (the signed-in change) or
+    ``password_reset`` (the emailed link). The row holds no password or hash."""
     user.hashed_password = await get_password_hash_async(new_password)
     user.password_changed_at = utc_now()
     session.add(user)
@@ -375,6 +398,7 @@ async def set_password(*, session: AsyncSession, user: User, new_password: str) 
 
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user.id))
     await session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    await record_auth_event(session, user, audit_action, method="password")
     account_notices.notify(
         session, email=user.email, change=account_notices.Change.PASSWORD_CHANGED
     )
@@ -409,26 +433,47 @@ async def update_password(
 
 
 async def verify_disable_proof(
-    *, session: AsyncSession, user: User, password: str, code: str
+    *,
+    session: AsyncSession,
+    user: User,
+    password: str | None,
+    code: str,
+    email_code: str | None = None,
 ) -> None:
-    """Check the password and a factor code before two-step verification is turned off.
+    """Check the proof and a factor code before two-step verification is turned off.
 
-    A wrong password counts on the sign-in key for the account email (shared with
-    password sign-in). A wrong authenticator or recovery code counts on the separate
+    An account with a password proves it with the password. An account with none (it
+    signs in with email codes) proves it with a fresh ``email_code`` instead (#3080),
+    checked first and used up only once the factor code is right. A wrong password
+    counts on the sign-in key for the account email (shared with password sign-in). A
+    wrong authenticator or recovery code counts on the separate
     ``lockout.factor_lockout`` key by account id, so a stolen session cannot lock the
     owner's password sign-in by guessing codes (#1533). Both keys are checked before
     any hash or code check, so a locked account cannot tell whether its proof was right.
     """
+    # Lazy: security_proof imports app_service, which imports this module.
+    from src.auth import security_proof
+
     if await sign_in_locked(user.email, SIGNED_IN) or await factor_lockout.is_locked(
         str(user.id)
     ):
         raise AccountLockedError()
-    if not await authenticate(session=session, email=user.email, password=password):
-        await record_sign_in_failure(user.email, SIGNED_IN)
-        raise AppException("Incorrect password", 400)
+    challenge = None
+    if has_usable_password(user):
+        if not password or not await authenticate(
+            session=session, email=user.email, password=password
+        ):
+            await record_sign_in_failure(user.email, SIGNED_IN)
+            raise AppException("Incorrect password", 400)
+    else:
+        challenge = await security_proof.check_code(
+            session=session, user=user, email_code=email_code
+        )
     if not await verify_factor(session, user, code):
         await record_factor_failure(session, user)
         raise AppException("Authenticator or recovery code was not accepted", 400)
+    if challenge is not None:
+        await security_proof.use_up(session=session, challenge=challenge)
     await reset_sign_in(user.email, SIGNED_IN)
     await factor_lockout.reset(str(user.id))
 

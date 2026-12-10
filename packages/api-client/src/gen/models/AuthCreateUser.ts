@@ -20,6 +20,12 @@ export type AuthCreateUserStatus400 = ApiError;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type AuthCreateUserStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type AuthCreateUserStatus403 = ApiError;
 
 /**
@@ -40,6 +46,7 @@ export type AuthCreateUserOptions = {
 export type AuthCreateUserResponses = {
   "201": AuthCreateUserStatus201;
   "400": AuthCreateUserStatus400;
+  "401": AuthCreateUserStatus401;
   "403": AuthCreateUserStatus403;
   "422": AuthCreateUserStatus422;
 };

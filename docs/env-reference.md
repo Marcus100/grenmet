@@ -24,12 +24,12 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-329 variables.
+337 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `60` |
-| `ACCOUNT_APP_URL` | api: auth; web: auth, bookings | no | no | api auth, web bookings: `"http://localhost:3018"`; web auth: unset |
+| `ACCOUNT_APP_URL` | api: auth; web: account, auth, bookings | no | no | api auth, web account, web bookings: `"http://localhost:3018"`; web auth: unset |
 | `ACCOUNT_SESSION_COOKIE_NAME` | web: account | no | no | `"account_session"` |
 | `ACCOUNT_SSO_CLIENT_SECRET` | api: auth; web: account | yes | no | hidden (secret) |
 | `ACCOUNT_SSO_ENABLED` | web: auth | no | no | unset |
@@ -49,6 +49,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `AUTH_SESSION_COOKIE_NAME` | web: auth | no | no | `"auth_session"` |
 | `AUTH_STEP_UP_MAX_AGE_MINUTES` | api: auth | no | no | `10` |
 | `AUTH_TOTP_ENCRYPTION_KEYS` | api: auth | yes | no | hidden (secret) |
+| `AUTH_TURNSTILE_FLAGGED_NETWORKS` | api: turnstile | no | no | `""` |
 | `AUTH_TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
 | `AUTH_VISITOR_PROXY_HOPS` | web: auth | no | no | `1` |
 | `AWC_BASE_URL` | api: eregister | no | no | `"https://aviationweather.gov/api/data"` |
@@ -209,6 +210,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEWSLETTER_BATCH_SIZE` | api: subscriptions | no | no | `50` |
 | `NEWSLETTER_DIGEST_ENABLED` | api: subscriptions | no | no | `false` |
 | `NEWSLETTER_POSTS_FEED_URL` | api: subscriptions | no | no | unset |
+| `NEXT_PHASE` | web: account | no | no | unset |
 | `NEXT_PUBLIC_API_URL` | web: docs, gaa-admin; pwa: salesbus, shopkeeper | no | no | web docs: `"http://localhost:8000"`; web gaa-admin: `""`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY` | web: auth | no | no | `""` |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | web: gms | no | no | `""` |
@@ -235,6 +237,9 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `OUTBOX_ALERT_THRESHOLD` | api: worker | no | no | `0` |
 | `OUTBOX_DEAD_WINDOW_HOURS` | api: worker | no | no | `24` |
 | `OUTBOX_STALE_MINUTES` | api: worker | no | no | `30` |
+| `PASSKEY_ORIGIN` | api: auth | no | no | `""` |
+| `PASSKEY_RP_ID` | api: auth | no | no | `""` |
+| `PASSKEY_RP_NAME` | api: auth | no | no | `"Barrels"` |
 | `PAYLOAD_SECRET` | web: cms | yes | always (web: cms); deploy (render-env.py) | hidden (secret) |
 | `PAYMENTS_CONNECT_PLATFORM_FEE_CAP_BPS` | api: payments/connect | no | no | `0` |
 | `PAYMENTS_CONNECT_REFUND_APPLICATION_FEE` | api: payments/connect | no | no | `false` |
@@ -283,9 +288,12 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `SENTRY_CRONS_ENABLED` | api: worker | no | no | `false` |
 | `SENTRY_DSN` | api: settings | no | no | unset |
 | `SENTRY_LOGS_ENABLED` | api: telemetry | no | no | `"true"` |
-| `SENTRY_RELEASE` | api: telemetry | no | no | unset |
+| `SENTRY_RELEASE` | api: operations/router, telemetry | no | no | api operations/router: `""`; api telemetry: unset |
 | `SESSION_ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `15` |
 | `SESSION_EXPIRE_DAYS` | api: auth | no | no | `30` |
+| `SESSION_IDLE_DAYS` | api: auth | no | no | `14` |
+| `SESSION_PRIVILEGED_ABSOLUTE_HOURS` | api: auth | no | no | `12` |
+| `SESSION_PRIVILEGED_IDLE_MINUTES` | api: auth | no | no | `30` |
 | `SESSION_REUSE_GRACE_SECONDS` | api: auth | no | no | `30` |
 | `SHOPKEEPER_APP_URL` | api: auth | no | no | `"https://shopkeeper.barrels.gd"` |
 | `SIGNAL_APP_URL` | api: auth; web: auth | no | no | api auth: `"http://localhost:3004"`; web auth: unset |

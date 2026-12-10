@@ -15,6 +15,7 @@ import type {
   HrClockOptions,
   HrClockStatus200,
   HrClockStatus400,
+  HrClockStatus401,
   HrClockStatus403,
   HrClockStatus404,
   HrClockStatus409,
@@ -34,6 +35,7 @@ export function hrClockMutationOptions<TContext = unknown>(
     HrClockStatus200,
     ResponseErrorConfig<
       | HrClockStatus400
+      | HrClockStatus401
       | HrClockStatus403
       | HrClockStatus404
       | HrClockStatus409
@@ -50,7 +52,7 @@ export function hrClockMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Records a PENDING punch for the caller's rostered work shift (arrival, or departure when a shift is already open). The token proves presence at a department clock point. A phone punch is not attendance, hours or timesheet input until a supervisor approves it (ADR-0040). Late, early-departure and overtime minutes are informational only.
+ * @description Records a PENDING punch for the caller's rostered work shift (arrival, or departure when a shift is already open). The token proves presence at a department clock point. A phone punch is not attendance, hours or timesheet input until a supervisor approves it (ADR-0040). Late, early-departure and overtime minutes are informational only. An optional idempotency key makes a retried punch answer with the original result and duplicate=true instead of a second punch; the key is scoped to the caller, and a key first used at another clock point is refused with 409. Device time and location accuracy are stored as evidence only.
  * @summary Clock in or out at a clock point
  * {@link /api/v1/hr/attendance/clock}
  */
@@ -60,6 +62,7 @@ export function useHrClock<TContext>(
       HrClockStatus200,
       ResponseErrorConfig<
         | HrClockStatus400
+        | HrClockStatus401
         | HrClockStatus403
         | HrClockStatus404
         | HrClockStatus409
@@ -81,6 +84,7 @@ export function useHrClock<TContext>(
     HrClockStatus200,
     ResponseErrorConfig<
       | HrClockStatus400
+      | HrClockStatus401
       | HrClockStatus403
       | HrClockStatus404
       | HrClockStatus409
@@ -94,6 +98,7 @@ export function useHrClock<TContext>(
     HrClockStatus200,
     ResponseErrorConfig<
       | HrClockStatus400
+      | HrClockStatus401
       | HrClockStatus403
       | HrClockStatus404
       | HrClockStatus409
@@ -112,6 +117,7 @@ export function useHrClock<TContext>(
     HrClockStatus200,
     ResponseErrorConfig<
       | HrClockStatus400
+      | HrClockStatus401
       | HrClockStatus403
       | HrClockStatus404
       | HrClockStatus409

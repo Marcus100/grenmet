@@ -68,6 +68,10 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("POST", "/auth/password/reset"): "the single-use reset link is the proof",
     (
         "POST",
+        "/auth/password/reset/sign-in",
+    ): "the single-use reset link is the proof; two-step accounts also need the authenticator",
+    (
+        "POST",
         "/auth/password/setup",
     ): "requests a setup link: same reply for every address, capped",
     (
@@ -94,6 +98,14 @@ ALLOWED: dict[tuple[str, str], str] = {
         "POST",
         "/auth/google/finish",
     ): "sign-in: the request carries its own proof (password, code, token or Google state)",
+    (
+        "POST",
+        "/auth/passkeys/sign-in/options",
+    ): "passkey sign-in: starts a ceremony for a signed-out visitor; answers 404 while the passkeys flag is off",
+    (
+        "POST",
+        "/auth/passkeys/sign-in/verify",
+    ): "passkey sign-in: the signed assertion is the proof; answers 404 while the passkeys flag is off",
     (
         "POST",
         "/auth/onboarding/activate",

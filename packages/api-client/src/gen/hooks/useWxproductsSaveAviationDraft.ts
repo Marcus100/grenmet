@@ -14,6 +14,7 @@ import { wxproductsSaveAviationDraft } from "../clients/wxproductsSaveAviationDr
 import type {
   WxproductsSaveAviationDraftOptions,
   WxproductsSaveAviationDraftStatus200,
+  WxproductsSaveAviationDraftStatus401,
   WxproductsSaveAviationDraftStatus403,
   WxproductsSaveAviationDraftStatus409,
   WxproductsSaveAviationDraftStatus422,
@@ -32,6 +33,7 @@ export function wxproductsSaveAviationDraftMutationOptions<TContext = unknown>(
   return mutationOptions<
     WxproductsSaveAviationDraftStatus200,
     ResponseErrorConfig<
+      | WxproductsSaveAviationDraftStatus401
       | WxproductsSaveAviationDraftStatus403
       | WxproductsSaveAviationDraftStatus409
       | WxproductsSaveAviationDraftStatus422
@@ -61,6 +63,7 @@ export function useWxproductsSaveAviationDraft<TContext>(
     mutation?: UseMutationOptions<
       WxproductsSaveAviationDraftStatus200,
       ResponseErrorConfig<
+        | WxproductsSaveAviationDraftStatus401
         | WxproductsSaveAviationDraftStatus403
         | WxproductsSaveAviationDraftStatus409
         | WxproductsSaveAviationDraftStatus422
@@ -84,6 +87,7 @@ export function useWxproductsSaveAviationDraft<TContext>(
   ) as UseMutationOptions<
     WxproductsSaveAviationDraftStatus200,
     ResponseErrorConfig<
+      | WxproductsSaveAviationDraftStatus401
       | WxproductsSaveAviationDraftStatus403
       | WxproductsSaveAviationDraftStatus409
       | WxproductsSaveAviationDraftStatus422
@@ -96,6 +100,7 @@ export function useWxproductsSaveAviationDraft<TContext>(
   return useMutation<
     WxproductsSaveAviationDraftStatus200,
     ResponseErrorConfig<
+      | WxproductsSaveAviationDraftStatus401
       | WxproductsSaveAviationDraftStatus403
       | WxproductsSaveAviationDraftStatus409
       | WxproductsSaveAviationDraftStatus422
@@ -113,6 +118,7 @@ export function useWxproductsSaveAviationDraft<TContext>(
   ) as UseMutationResult<
     WxproductsSaveAviationDraftStatus200,
     ResponseErrorConfig<
+      | WxproductsSaveAviationDraftStatus401
       | WxproductsSaveAviationDraftStatus403
       | WxproductsSaveAviationDraftStatus409
       | WxproductsSaveAviationDraftStatus422

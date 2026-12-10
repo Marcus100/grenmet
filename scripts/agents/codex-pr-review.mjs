@@ -26,7 +26,7 @@
 //   HOME an empty directory, and its environment an allow-list (no GH_*, token
 //   or key variables). Without a working bwrap it refuses unless --unconfined.
 // - `codex exec --skip-git-repo-check --sandbox read-only`, stdin closed, model
-//   gpt-6-sol (--model or CODEX_REVIEW_MODEL overrides it) at high effort.
+//   gpt-6-luna (--model or CODEX_REVIEW_MODEL overrides it) at high effort.
 // - The temp directory is deleted at the end unless --keep is given.
 // - It prints a header naming the model and effort, the final message, and the
 //   verdict. The verdict is the LAST non-empty line of the final message and
@@ -66,19 +66,18 @@ import {
   relative,
 } from "node:path";
 import { fileURLToPath } from "node:url";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
-export const REPO = "Marcus100/grenmet";
+export const REPO = GRENMET_REPO;
 export const EXIT_CLEAN = 0;
 export const EXIT_BLOCKING = 1;
 export const EXIT_ERROR = 2;
 export const EXIT_NO_VERDICT = 3;
 export const VERDICT_CLEAN = "no blocking findings";
 export const VERDICT_BLOCKING = "blocking findings";
-// Owner decision, 1 Dec 2026: Codex reviews use gpt-6-sol at high effort
-// (gpt-6-astra hit the plan's usage limit). Override with --model or
-// CODEX_REVIEW_MODEL, e.g. fall back to gpt-6-luna when the usage limit is hit
-// (and say so in the review comment).
-export const DEFAULT_MODEL = "gpt-6-sol";
+// Owner decision, 9 Dec 2026: Codex is a second-opinion reviewer only, on
+// gpt-6-luna at high effort. Override with --model or CODEX_REVIEW_MODEL.
+export const DEFAULT_MODEL = "gpt-6-luna";
 export const REASONING_EFFORT = "high";
 // The only caller variables codex gets. HOME and CODEX_HOME are set by
 // minimalEnv itself.

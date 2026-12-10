@@ -158,5 +158,10 @@
     "prompt": "The security review of PR 2674 came back clean; write the review line for its head.",
     "should_use": ["attest"],
     "should_not_use": ["land"]
+  },
+  {
+    "prompt": "My PR merged; remove the finished worktree and its branch safely.",
+    "should_use": ["worktree-cleanup"],
+    "should_not_use": ["commit"]
   }
 ]

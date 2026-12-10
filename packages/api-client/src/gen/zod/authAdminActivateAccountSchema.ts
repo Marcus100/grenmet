@@ -13,6 +13,10 @@ export const authAdminActivateAccountPathUserIdSchema = z.uuid();
 
 export const authAdminActivateAccountStatus200Schema = onboardingStatusSchema;
 
+export const authAdminActivateAccountStatus401Schema = apiErrorSchema.describe(
+  "Stable error envelope for documented API failures."
+);
+
 export const authAdminActivateAccountStatus403Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
@@ -34,6 +38,7 @@ export const authAdminActivateAccountResponseSchema =
   authAdminActivateAccountStatus200Schema;
 
 export const authAdminActivateAccountErrorSchema = z.union([
+  authAdminActivateAccountStatus401Schema,
   authAdminActivateAccountStatus403Schema,
   authAdminActivateAccountStatus404Schema,
   authAdminActivateAccountStatus409Schema,

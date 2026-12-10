@@ -30,6 +30,12 @@ export type HrListPendingClockPunchesStatus200 = ClockPunchesPublic;
  * @description Stable error envelope for documented API failures.
  * @type object
  */
+export type HrListPendingClockPunchesStatus401 = ApiError;
+
+/**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
 export type HrListPendingClockPunchesStatus403 = ApiError;
 
 /**
@@ -47,6 +53,7 @@ export type HrListPendingClockPunchesOptions = {
 
 export type HrListPendingClockPunchesResponses = {
   "200": HrListPendingClockPunchesStatus200;
+  "401": HrListPendingClockPunchesStatus401;
   "403": HrListPendingClockPunchesStatus403;
   "422": HrListPendingClockPunchesStatus422;
 };

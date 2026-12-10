@@ -1,3 +1,4 @@
+import contextlib
 import socket
 
 import pytest
@@ -21,10 +22,8 @@ def test_guard_allows_loopback() -> None:
 @pytest.mark.allow_network
 def test_allow_network_marker_lifts_the_guard() -> None:
     # Resolution of a name may fail offline, but never with the guard's error.
-    try:
+    with contextlib.suppress(OSError):
         socket.getaddrinfo("example.com", 443)
-    except OSError:
-        pass
 
 
 def test_guard_lets_address_literals_resolve_but_not_connect() -> None:

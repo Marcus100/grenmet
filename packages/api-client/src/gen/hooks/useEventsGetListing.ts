@@ -15,6 +15,7 @@ import { eventsGetListing } from "../clients/eventsGetListing.js";
 import type {
   EventsGetListingOptions,
   EventsGetListingStatus200,
+  EventsGetListingStatus401,
   EventsGetListingStatus404,
   EventsGetListingStatus422,
 } from "../models/EventsGetListing.js";
@@ -35,7 +36,11 @@ export function eventsGetListingQueryOptions(
   const queryKey = eventsGetListingQueryKey({ path });
   return queryOptions<
     EventsGetListingStatus200,
-    ResponseErrorConfig<EventsGetListingStatus404 | EventsGetListingStatus422>,
+    ResponseErrorConfig<
+      | EventsGetListingStatus401
+      | EventsGetListingStatus404
+      | EventsGetListingStatus422
+    >,
     EventsGetListingStatus200,
     typeof queryKey
   >({
@@ -73,7 +78,9 @@ export function useEventsGetListing<
       QueryObserverOptions<
         EventsGetListingStatus200,
         ResponseErrorConfig<
-          EventsGetListingStatus404 | EventsGetListingStatus422
+          | EventsGetListingStatus401
+          | EventsGetListingStatus404
+          | EventsGetListingStatus422
         >,
         TData,
         TQueryData,
@@ -100,7 +107,11 @@ export function useEventsGetListing<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<EventsGetListingStatus404 | EventsGetListingStatus422>
+    ResponseErrorConfig<
+      | EventsGetListingStatus401
+      | EventsGetListingStatus404
+      | EventsGetListingStatus422
+    >
   > & { queryKey: TQueryKey };
 
   queryResult.queryKey = queryKey as TQueryKey;

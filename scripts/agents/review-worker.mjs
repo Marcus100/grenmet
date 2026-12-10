@@ -27,8 +27,9 @@ import {
   receiptPath,
   reviewBlockers,
 } from "./review-receipt.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 
-export const REPO = "Marcus100/grenmet";
+export const REPO = GRENMET_REPO;
 export const REVIEW_LABEL = "factory-review";
 export const CONTEXTS = {
   code: "Factory review",
@@ -384,8 +385,8 @@ export function eligible(pr, includeDraft = false, advisory = false) {
     (!pr.draft || includeDraft) &&
     (pr.base?.ref === "dev" ||
       (advisory && ADVISORY_BASES.has(pr.base?.ref))) &&
-    pr.base.repo?.full_name === REPO &&
-    pr.head?.repo?.full_name === REPO &&
+    pr.base.repo?.full_name?.toLowerCase() === REPO.toLowerCase() &&
+    pr.head?.repo?.full_name?.toLowerCase() === REPO.toLowerCase() &&
     SHA.test(pr.head.sha) &&
     SHA.test(pr.base.sha)
   );

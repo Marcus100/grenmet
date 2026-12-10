@@ -152,12 +152,11 @@ class User(Base):
         """Compute full name from first_name and last_name."""
         if self.first_name and self.last_name:
             return f"{self.first_name} {self.last_name}"
-        elif self.first_name:
+        if self.first_name:
             return self.first_name
-        elif self.last_name:
+        if self.last_name:
             return self.last_name
-        else:
-            return ""
+        return ""
 
 
 # User Image model
@@ -256,13 +255,35 @@ class Session(Base):
     step_up_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # How the two-step stamp was given ("totp" or "passkey") and which passkey gave each
+    # stamp (ADR-0082 decision 7), so removing or disabling a passkey takes back exactly
+    # the stamps it gave. Carried through rotation like the stamps themselves.
+    mfa_method: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    mfa_credential_id: Mapped[uuid.UUID | None] = mapped_column(
+        nullable=True, index=True
+    )
+    step_up_credential_id: Mapped[uuid.UUID | None] = mapped_column(
+        nullable=True, index=True
+    )
+    # The passkey whose sign-in opened this session, whether or not it gave a stamp, so
+    # removing or disabling that passkey ends the session.
+    sign_in_credential_id: Mapped[uuid.UUID | None] = mapped_column(
+        nullable=True, index=True
+    )
     # When an emailed code opened this session (ADR-0059 rule 2). Naive UTC like
     # expires_at and revoked_at (src.utils.datetime.utc_now). Set only by the
-    # email-code sign-in paths; password, Google and rotated sessions leave it empty.
+    # email-code sign-in paths and copied unchanged to the app session a handoff opens;
+    # password, Google and rotated sessions leave it empty.
     email_code_verified_at: Mapped[datetime | None] = mapped_column(nullable=True)
     # The original sign-in, carried through every refresh (ADR-0061). Naive UTC. NULL
     # on rows from before the column; code falls back to created_at for those.
     signed_in_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # The person holds privileged access (``privileged_mfa.is_privileged``), so the
+    # privileged lifetimes apply to this session whatever its app (#2915). Stamped at
+    # creation; ``sessions.sync_privilege`` raises it when a role is gained.
+    privileged: Mapped[bool] = mapped_column(
+        default=False, server_default=text("false")
+    )
     expires_at: Mapped[datetime]
     client_type: Mapped[str] = mapped_column(String(50), default="web")
     app_name: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)

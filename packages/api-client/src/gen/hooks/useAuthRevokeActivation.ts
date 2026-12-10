@@ -14,6 +14,7 @@ import { authRevokeActivation } from "../clients/authRevokeActivation.js";
 import type {
   AuthRevokeActivationOptions,
   AuthRevokeActivationStatus204,
+  AuthRevokeActivationStatus401,
   AuthRevokeActivationStatus403,
   AuthRevokeActivationStatus404,
   AuthRevokeActivationStatus422,
@@ -31,6 +32,7 @@ export function authRevokeActivationMutationOptions<TContext = unknown>(
   return mutationOptions<
     AuthRevokeActivationStatus204,
     ResponseErrorConfig<
+      | AuthRevokeActivationStatus401
       | AuthRevokeActivationStatus403
       | AuthRevokeActivationStatus404
       | AuthRevokeActivationStatus422
@@ -59,6 +61,7 @@ export function useAuthRevokeActivation<TContext>(
     mutation?: UseMutationOptions<
       AuthRevokeActivationStatus204,
       ResponseErrorConfig<
+        | AuthRevokeActivationStatus401
         | AuthRevokeActivationStatus403
         | AuthRevokeActivationStatus404
         | AuthRevokeActivationStatus422
@@ -81,6 +84,7 @@ export function useAuthRevokeActivation<TContext>(
   ) as UseMutationOptions<
     AuthRevokeActivationStatus204,
     ResponseErrorConfig<
+      | AuthRevokeActivationStatus401
       | AuthRevokeActivationStatus403
       | AuthRevokeActivationStatus404
       | AuthRevokeActivationStatus422
@@ -92,6 +96,7 @@ export function useAuthRevokeActivation<TContext>(
   return useMutation<
     AuthRevokeActivationStatus204,
     ResponseErrorConfig<
+      | AuthRevokeActivationStatus401
       | AuthRevokeActivationStatus403
       | AuthRevokeActivationStatus404
       | AuthRevokeActivationStatus422
@@ -108,6 +113,7 @@ export function useAuthRevokeActivation<TContext>(
   ) as UseMutationResult<
     AuthRevokeActivationStatus204,
     ResponseErrorConfig<
+      | AuthRevokeActivationStatus401
       | AuthRevokeActivationStatus403
       | AuthRevokeActivationStatus404
       | AuthRevokeActivationStatus422

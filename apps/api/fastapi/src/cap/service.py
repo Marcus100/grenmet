@@ -180,16 +180,14 @@ __all__ = [
     "_to_public",
     "_to_public_from_loaded",
     "create_predefined_area",
+    "create_webhook",
     "delete_predefined_area",
-    "update_predefined_area",
     "get_catalogs",
     "get_gms_catalogue",
     "get_or_create_settings",
     "latest_snapshot_for_identifier",
     "list_audit_events",
     "list_integrations",
-    "create_webhook",
-    "update_webhook",
     "list_predefined_areas",
     "public_alert_by_identifier",
     "public_all_alerts",
@@ -199,7 +197,9 @@ __all__ = [
     "public_warnings",
     "read_settings",
     "select_public_warnings",
+    "update_predefined_area",
     "update_settings",
+    "update_webhook",
 ]
 
 
@@ -273,7 +273,7 @@ async def _fetch_document(
     """GET a CAP document through the SSRF guard, reading at most MAX_IMPORT_BYTES.
 
     The host is checked on every fetch, whether or not a client was injected, and the
-    connection goes to the address that check returned (see ``src.utils.pinned_fetch``).
+    connection goes to the address that check returned (see ``src.webhooks_out.pinned_fetch``).
     """
     # One deadline covers the host lookup and the whole exchange.
     loop = asyncio.get_running_loop()
@@ -1738,7 +1738,7 @@ async def ingest_all_active_feeds(
                     system_user=system_user,
                     http_client=client,
                 )
-            except Exception as exc:  # noqa: BLE001 - record + continue to next feed
+            except Exception as exc:
                 feed.last_error = FEED_ERROR_INGEST
                 feed.last_checked_at = utc_now()
                 session.add(feed)

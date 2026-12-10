@@ -10,6 +10,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import account_notices, totp
+from src.auth.audit_events import (
+    FACTOR_FAILED,
+    FAILED,
+    SESSION_REVOKED,
+    record_auth_event,
+)
 from src.auth.config import auth_settings
 from src.auth.lockout import (
     SIGNED_IN,
@@ -40,14 +46,28 @@ async def record_security(session: AsyncSession, user: User, action: str) -> Non
     )
 
 
-async def record_factor_failure(session: AsyncSession, user: User) -> None:
+async def record_factor_failure(
+    session: AsyncSession, user: User, *, audit_each: bool = True
+) -> None:
     """Count a wrong authenticator or recovery code on the per-account factor key.
 
     The count never touches the password sign-in key. Only the failure that sets
-    the lock an ``account_security`` audit entry ``factor_locked`` is written (#1544).
+    the lock an ``account_security`` audit entry ``factor_locked`` is written (#1544);
+    every wrong code also writes ``factor_failed`` (#2916).
     """
-    if await factor_lockout.record_failure(str(user.id)):
+    # Every wrong code is audited (#2916), unless the caller writes its own row.
+    if audit_each:
+        await record_auth_event(
+            session,
+            user,
+            FACTOR_FAILED,
+            method="authenticator",
+            outcome=FAILED,
+        )
+    locked = await factor_lockout.record_failure(str(user.id))
+    if locked:
         await record_security(session, user, "factor_locked")
+    if locked or audit_each:
         await session.commit()
 
 
@@ -99,8 +119,8 @@ RECENT_SIGN_IN_WINDOW = timedelta(minutes=10)
 #: Stable code in the 403 body's ``code`` field; the sentence is for people.
 RECENT_SIGN_IN_REQUIRED_CODE = "recent_sign_in_required"
 RECENT_SIGN_IN_MESSAGE = (
-    "For your safety, sign in again before deleting your account. Deleting needs "
-    "a sign-in from the last 10 minutes."
+    "For your safety, confirm it's you before deleting your account. Deleting needs "
+    "a sign-in or a confirmation from the last 10 minutes."
 )
 
 
@@ -110,12 +130,23 @@ def recent_sign_in_required_error() -> AppException:
     return error
 
 
-async def require_recent_sign_in(session: AsyncSession, user: User, token: str) -> None:
+async def require_recent_sign_in(
+    session: AsyncSession,
+    user: User,
+    token: str,
+    *,
+    accept_confirmation: bool = True,
+) -> None:
     """Refuse (403, ``recent_sign_in_required``) unless the token's session belongs
-    to ``user`` and was first signed in to no more than ``RECENT_SIGN_IN_WINDOW`` ago.
+    to ``user`` and was first signed in to no more than ``RECENT_SIGN_IN_WINDOW`` ago,
+    or confirmed it's you (``confirm_identity``) within ``AUTH_STEP_UP_MAX_AGE_MINUTES``.
 
     A token with no session id (``POST /auth/token``) cannot prove when the person
-    signed in, so it is refused too."""
+    signed in, so it is refused too.
+
+    ``accept_confirmation=False`` ignores the confirm stamp: that proof can be earned
+    without a second factor (password or emailed code only), so changes to the second
+    factor itself (passkeys, ADR-0082 decision 7) need a real recent sign-in."""
     try:
         sid = decode_access_token(token).get("sid")
         session_id = uuid.UUID(str(sid)) if sid is not None else None
@@ -127,8 +158,15 @@ async def require_recent_sign_in(session: AsyncSession, user: User, token: str) 
     if login_session is None or login_session.user_id != user.id:
         raise recent_sign_in_required_error()
     signed_in = login_session.signed_in_at or login_session.created_at
-    if utc_now() - signed_in > RECENT_SIGN_IN_WINDOW:
-        raise recent_sign_in_required_error()
+    if utc_now() - signed_in <= RECENT_SIGN_IN_WINDOW:
+        return
+    # "Confirm it's you" (#3083): a proof on this session within the step-up window
+    # counts like a recent sign-in, so no one has to sign in again.
+    from src.auth import step_up
+
+    if accept_confirmation and step_up.is_fresh(login_session.step_up_verified_at):
+        return
+    raise recent_sign_in_required_error()
 
 
 def has_usable_password(user: User) -> bool:
@@ -139,6 +177,14 @@ def has_usable_password(user: User) -> bool:
     other account has a password, so the password is required for it.
     """
     return not user.password_setup_pending
+
+
+def make_recovery_codes(user: User) -> list[str]:
+    """Eight new recovery codes. Only their hashes are stored; the caller shows the
+    plain codes once and commits."""
+    codes = [secrets.token_hex(12).upper() for _ in range(8)]
+    user.mfa_recovery_hashes = [recovery_hash(item) for item in codes]
+    return codes
 
 
 async def new_recovery_codes(
@@ -169,8 +215,7 @@ async def new_recovery_codes(
         raise AppException("Authenticator or recovery code was not accepted", 400)
     await reset_sign_in(user.email, SIGNED_IN)
     await factor_lockout.reset(str(user.id))
-    codes = [secrets.token_hex(12).upper() for _ in range(8)]
-    user.mfa_recovery_hashes = [recovery_hash(item) for item in codes]
+    codes = make_recovery_codes(user)
     await record_security(session, user, "recovery_replaced")
     session.add(user)
     account_notices.notify(
@@ -198,4 +243,7 @@ async def revoke_owned_session(
         raise AppException("Session not found", 404)
     target.revoked_at = utc_now()
     session.add(target)
+    await record_auth_event(
+        session, user, SESSION_REVOKED, method="account", session_id=target.id
+    )
     await session.commit()

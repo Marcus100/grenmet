@@ -215,7 +215,7 @@ async def test_expired_confirm_token_says_expired_and_confirms_nothing(
     await _subscribe(async_client, address)
     row = await _row(db_async, address)
     assert row is not None
-    expired = service._make_token(  # noqa: SLF001 - building a stale token
+    expired = service._make_token(
         subscription_id=row.id, purpose=CONFIRM_PURPOSE, ttl=timedelta(seconds=-5)
     )
     resp = await async_client.get(
@@ -291,6 +291,21 @@ async def test_unknown_list_and_bad_email_are_rejected(
 ) -> None:
     assert (await _subscribe(async_client, _address(), "nope")).status_code == 422
     assert (await _subscribe(async_client, "not-an-email")).status_code == 422
+
+
+async def test_deprecated_route_refuses_app_waitlist_keys_like_an_unknown_list(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """The app waitlist route has the coming-soon check and the per-address cap;
+    the deprecated route must not reach those lists (#3215)."""
+    unknown = await _subscribe(async_client, _address(), "nope")
+    for key in ("app-open-automotive", "app-open-not-an-app"):
+        address = _address()
+        refused = await _subscribe(async_client, address, key)
+        assert refused.status_code == unknown.status_code == 422
+        assert refused.json() == unknown.json()
+        assert await _row(db_async, address) is None
+        assert await _outbox(db_async, address) == []
 
 
 async def test_worker_skips_suppressed_marketing_but_sends_transactional(

@@ -22,6 +22,12 @@ export type RewardsListSentGiftsStatus401 = ApiError;
 export type RewardsListSentGiftsStatus403 = ApiError;
 
 /**
+ * @description Stable error envelope for documented API failures.
+ * @type object
+ */
+export type RewardsListSentGiftsStatus404 = ApiError;
+
+/**
  * @description Validation error envelope returned for malformed requests.
  * @type object
  */
@@ -38,6 +44,7 @@ export type RewardsListSentGiftsResponses = {
   "200": RewardsListSentGiftsStatus200;
   "401": RewardsListSentGiftsStatus401;
   "403": RewardsListSentGiftsStatus403;
+  "404": RewardsListSentGiftsStatus404;
   "422": RewardsListSentGiftsStatus422;
 };
 

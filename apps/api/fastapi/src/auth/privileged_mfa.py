@@ -10,6 +10,7 @@ from src.auth.config import auth_settings
 from src.auth.exceptions import SignInAgainError
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
+from src.auth.permissions import TWO_STEP_PERMISSION_KEYS
 from src.auth.utils import decode_access_token
 from src.exceptions import AuthorizationError
 
@@ -23,15 +24,10 @@ ENROLMENT_REQUIRED_CODE = "mfa_enrolment_required"
 # every holder of the admin console access key (the console-* roles, ADR-0070): the key
 # is held by people whose tokens reach routes that check only a key, so every token of a
 # holder (account session, app session or one with no session) is MFA-checked, not only
-# their barrels-admin sessions.
-PRIVILEGED_PERMISSION_KEYS = (
-    "user.manage",
-    "cap.alert.approve",
-    "cap.alert.publish",
-    "cap.alert.publish_emergency",
-    "cap.library.manage",
-    "app.barrels-admin.access",
-)
+# their barrels-admin sessions. The list is derived from each key's declared ``risk``
+# (``PermissionDef``, ADR-0080): declare ``risk="elevated"`` or ``"privileged"`` in the
+# owning manifest to add a key; this module names no product key.
+PRIVILEGED_PERMISSION_KEYS = TWO_STEP_PERMISSION_KEYS
 
 
 async def is_privileged(session: AsyncSession, user: User) -> bool:
@@ -113,6 +109,10 @@ async def require_mfa_session(
         )
         or not service.is_session_active(login_session)
         or login_session.mfa_verified_at is None
+        # A passkey never stands in for a superuser's authenticator (ADR-0082
+        # decision 6): a stamp given while the person was staff dies when they become
+        # a superuser.
+        or (login_session.mfa_method == "passkey" and user.is_superuser)
     ):
         raise AuthorizationError(
             "Sign in again with your authenticator or recovery code before using privileged staff tools"

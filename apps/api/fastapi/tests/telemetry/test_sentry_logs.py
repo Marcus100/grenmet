@@ -14,8 +14,8 @@ def _log(body: str, **attributes: object) -> dict[str, object]:
         "severity_number": 13,
         "body": body,
         "attributes": {
-            "logger.name": "src.utils.router",
-            "code.file.path": "src/utils/router.py",
+            "logger.name": "src.operations.router",
+            "code.file.path": "src/operations/router.py",
             "code.line.number": 104,
             "sentry.environment": "staging",
             "sentry.origin": "auto.log.stdlib",
@@ -93,7 +93,7 @@ def test_only_technical_attributes_and_internal_ids_are_kept():
     assert attributes["user_id"] == "0b9f0c1e-1d2f-4a5b-8c6d-7e8f9a0b1c2d"
     assert attributes["request_id"] == "req_123"
     assert attributes["error_type"] == "OperationalError"
-    assert attributes["logger.name"] == "src.utils.router"
+    assert attributes["logger.name"] == "src.operations.router"
     assert attributes["code.line.number"] == 104
     for dropped in ("email", "actor_id", "number"):
         assert dropped not in attributes
