@@ -23,7 +23,9 @@ export function stripComment(line) {
   for (let i = 0; i < line.length; i += 1) {
     const char = line[i];
     if (quote) {
-      if (char === quote) {
+      if (char === "\\" && quote === '"') {
+        i += 1;
+      } else if (char === quote) {
         quote = "";
       }
     } else if (
@@ -97,13 +99,41 @@ const VALIDATED_STRINGS = {
 const ODD_DISPATCH =
   /^\s*(?:-\s*)?(?:["']workflow_dispatch["']\s*:|workflow_dispatch\s+:)/u;
 const FLOW_ON = /^["']?on["']?\s*:\s*[{[].*workflow_dispatch.*\{/u;
-const QUOTE_START = /^[^:]+:\s*(["'])(?:(?!\1).)*$/u;
+const VALUE_QUOTE = /^[^:]+:\s*(["'])/u;
 const SPELLING = /spelling/u;
 const NEVER_CLOSED = /never closed/u;
 const UNSUPPORTED_RUN = /unsupported run/u;
 const DISPATCH_ANY = /^( *)workflow_dispatch:(.*)$/u;
 const PROPERTY = /^ {8}[\w-]+:(\s.*)?$/u;
 const EMPTY_VALUE = /^\s*(\{\s*\}|null|~)?\s*$/u;
+
+// Index of the quote that closes a quoted scalar whose opening quote is already
+// consumed, or -1 when the text ends first. Double quotes take `\\"` escapes,
+// single quotes take `''`.
+export function closingQuote(text, quote) {
+  for (let i = 0; i < text.length; i += 1) {
+    if (quote === '"' && text[i] === "\\") {
+      i += 1;
+    } else if (text[i] === quote) {
+      if (quote === "'" && text[i + 1] === "'") {
+        i += 1;
+      } else {
+        return i;
+      }
+    }
+  }
+  return -1;
+}
+
+// The quote still open at the end of the line for a quoted value, else "".
+function openQuoteOf(line) {
+  const match = VALUE_QUOTE.exec(line);
+  if (!match) {
+    return "";
+  }
+  const rest = line.slice(match[0].length);
+  return closingQuote(rest, match[1]) === -1 ? match[1] : "";
+}
 
 // Reads the inputs of the first workflow_dispatch block and throws on anything it
 // does not understand, so a workflow cannot hide an input from the guardrail with
@@ -136,7 +166,7 @@ export function dispatchInputs(source) {
     if (openQuote) {
       // Inside a quoted multi-line value: its raw text (comment-looking parts
       // included) is not YAML structure, so read it before any comment strip.
-      if (raw.includes(openQuote)) {
+      if (closingQuote(raw, openQuote) !== -1) {
         openQuote = "";
       }
       continue;
@@ -161,7 +191,7 @@ export function dispatchInputs(source) {
       inputs.push({ name, type: "string" });
     } else if (indent === 8) {
       assert.match(line, PROPERTY, `unrecognised input property: ${line}`);
-      openQuote = QUOTE_START.exec(line)?.[1] ?? "";
+      openQuote = openQuoteOf(line);
       const type = INPUT_TYPE.exec(line)?.[1];
       if (type) {
         inputs.at(-1).type = type.replace(QUOTES, "");
@@ -377,6 +407,53 @@ test("a hash inside a quoted value is not a comment", () => {
     "",
   ].join("\n");
   assert.throws(() => dispatchInputs(open), NEVER_CLOSED);
+});
+
+test("escaped and doubled quotes do not close or open a quoted value", () => {
+  const wrap = (...inputLines) =>
+    [
+      "on:",
+      "  workflow_dispatch:",
+      "    inputs:",
+      "      a:",
+      ...inputLines,
+      "",
+    ].join("\n");
+  // An escaped quote on the opening line stays inside the scalar.
+  const escaped = wrap(
+    '        description: "say \\"hi\\" and',
+    "        type: choice",
+    '          more"',
+    "        type: boolean"
+  );
+  assert.deepEqual(dispatchInputs(escaped), [{ name: "a", type: "boolean" }]);
+  // A one-line scalar with escapes is complete, so the next key is a key.
+  const oneLine = wrap(
+    '        description: "say \\"hi\\""',
+    "        type: boolean"
+  );
+  assert.deepEqual(dispatchInputs(oneLine), [{ name: "a", type: "boolean" }]);
+  // `''` inside single quotes is an escape, not a close.
+  const doubled = wrap(
+    "        description: 'it''s open",
+    "        type: choice",
+    "          still'",
+    "        type: boolean"
+  );
+  assert.deepEqual(dispatchInputs(doubled), [{ name: "a", type: "boolean" }]);
+  const doubledOneLine = wrap(
+    "        description: 'it''s done'",
+    "        type: boolean"
+  );
+  assert.deepEqual(dispatchInputs(doubledOneLine), [
+    { name: "a", type: "boolean" },
+  ]);
+  // An escaped quote never closes a multi-line scalar that stays open.
+  const neverClosed = wrap('        description: "a \\" b');
+  assert.throws(() => dispatchInputs(neverClosed), NEVER_CLOSED);
+  assert.equal(closingQuote('x\\"y"', '"'), 4);
+  assert.equal(closingQuote("it''s'", "'"), 5);
+  assert.equal(stripComment('k: "a \\" # b" # c'), 'k: "a \\" # b"');
 });
 
 // Inputs reach scripts through env: only, never inside a run: block, where an
