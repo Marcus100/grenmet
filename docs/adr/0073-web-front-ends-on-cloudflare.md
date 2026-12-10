@@ -99,6 +99,14 @@ is reached on its public host (Payload stays on Docker); image optimisation is
 off in the Workers build. Additive and off until the owner deploys it.
 Runbook: `docs/operations/gms-on-workers.md`.
 
+### Phase 3, gmsdash (9 December 2026, #2653)
+
+gmsdash builds for Workers with the same config as Events (`wrangler.jsonc`,
+`open-next.config.ts`, build script, Sentry flush). Checked locally with
+`wrangler dev`: health, `/runtime-env.js` from Worker vars, the CSP header and
+the sign-in redirect. Additive and off: Docker still serves traffic until the
+owner cuts over. Runbook: `docs/operations/gmsdash-on-workers.md`.
+
 ### Phase 4, account (9 December 2026, #2654)
 
 account builds for Workers like Events. Workers observability is off (an
