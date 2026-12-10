@@ -271,6 +271,37 @@ describe("WarningsDesk states", () => {
     expect(orgs).toContain("org2");
   });
 
+  it("lets a user whose first organisation refuses them switch to one that allows them", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/organisations/mine", () =>
+        HttpResponse.json([
+          ORG,
+          {
+            ...ORG,
+            membership_id: "m2",
+            organisation: { ...ORG.organisation, id: "org2", name: "Other" },
+          },
+        ])
+      ),
+      http.get(LIST, ({ request }) =>
+        request.headers.get("x-barrels-organisation") === "org2"
+          ? HttpResponse.json(
+              page([
+                warning({ aerodrome: "TGZZ", id: "z", status: "cancelled" }),
+              ])
+            )
+          : HttpResponse.json({ detail: "no" }, { status: 403 })
+      )
+    );
+    renderDesk();
+    expect(await screen.findByText(RE_1)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Organisation"), {
+      target: { value: "org2" },
+    });
+    expect((await screen.findAllByText(RE_TGZZ)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(RE_1)).toBeNull();
+  });
+
   it("explains an identity failure without signing the user out", async () => {
     server.use(
       serve([]),

@@ -133,6 +133,35 @@ interface DeskProps {
   setSelected: (value: string | null) => void;
 }
 
+/** The organisation switcher; shown with the desk and with a refusal, so a user can leave an organisation that refuses them. */
+function OrgPicker({
+  memberships,
+  onChoose,
+  organisationId,
+}: {
+  memberships: DeskProps["memberships"];
+  onChoose: (id: string) => void;
+  organisationId: string;
+}) {
+  if (memberships.length < 2) {
+    return null;
+  }
+  return (
+    <select
+      aria-label="Organisation"
+      className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+      onChange={(e) => onChoose(e.target.value)}
+      value={organisationId}
+    >
+      {memberships.map((m) => (
+        <option key={m.organisation.id} value={m.organisation.id}>
+          {m.organisation.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function count(list: { count: number; data: unknown[] } | undefined): boolean {
   return (list?.count ?? 0) > (list?.data.length ?? 0);
 }
@@ -183,9 +212,19 @@ function Desk({
   if (failed) {
     const denied = errorStatus(failed.error) === 403;
     return (
-      <div role="alert">
-        <h1 className="text-lg font-semibold">Aviation warnings</h1>
-        <p>
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-lg font-semibold">Aviation warnings</h1>
+          <OrgPicker
+            memberships={memberships}
+            onChoose={(id) => {
+              setSelected(null);
+              onChooseOrg(id);
+            }}
+            organisationId={organisationId}
+          />
+        </div>
+        <p role="alert">
           {denied
             ? "Aviation warnings access needed. Ask a GMS administrator for an aviation met role."
             : "The warnings could not be loaded."}
@@ -218,23 +257,14 @@ function Desk({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">Aviation warnings</h1>
         <div className="flex items-center gap-2">
-          {memberships.length > 1 ? (
-            <select
-              aria-label="Organisation"
-              className="border-input bg-background h-9 rounded-md border px-2 text-sm"
-              onChange={(e) => {
-                setSelected(null);
-                onChooseOrg(e.target.value);
-              }}
-              value={organisationId}
-            >
-              {memberships.map((m) => (
-                <option key={m.organisation.id} value={m.organisation.id}>
-                  {m.organisation.name}
-                </option>
-              ))}
-            </select>
-          ) : null}
+          <OrgPicker
+            memberships={memberships}
+            onChoose={(id) => {
+              setSelected(null);
+              onChooseOrg(id);
+            }}
+            organisationId={organisationId}
+          />
           <Button
             onClick={() => {
               setDrafting(true);
