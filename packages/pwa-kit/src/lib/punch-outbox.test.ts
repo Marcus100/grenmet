@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   clearAllPunchOutboxes,
   createPunchOutbox,
+  FUTURE_PUNCH_MAX_MS,
   localStorageOutboxStore,
   type OutboxStore,
   PENDING_PUNCH_MAX_AGE_MS,
@@ -562,5 +563,69 @@ describe("punch outbox", () => {
     await outbox.flush();
     expect(store.saved).toHaveLength(1);
     expect(store.saved[0]).not.toHaveProperty("sendingSince");
+  });
+
+  it("drops a punch stored more than a day ahead, keeps a nearer future one", () => {
+    const now = new Date("2026-12-10T08:00:00.000Z");
+    const make = (key: string, offsetMs: number): QueuedPunch => ({
+      key,
+      token: "t",
+      ownerId: "user-a",
+      deviceTime: now.toISOString(),
+      storedAt: new Date(now.getTime() + offsetMs).toISOString(),
+      accuracyMeters: null,
+      status: "pending",
+    });
+    const outbox = createPunchOutbox({
+      ownerId: "user-a",
+      store: memoryStore([
+        make("far", FUTURE_PUNCH_MAX_MS + 1000),
+        make("near", 3 * 60 * 60 * 1000),
+      ]),
+      now: () => now,
+      send: () => Promise.resolve({ outcome: "sent" }),
+    });
+    expect(outbox.list().map((p) => p.key)).toEqual(["near"]);
+  });
+
+  it("arms no wake-up when stop runs during an in-flight send", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-10T08:00:00.000Z"));
+      const at = "2026-12-10T08:00:00.000Z";
+      const base = {
+        token: "t",
+        ownerId: "user-a",
+        deviceTime: at,
+        accuracyMeters: null,
+        status: "pending" as const,
+      };
+      const store = memoryStore([
+        { ...base, key: "first" },
+        { ...base, key: "leased", sendingSince: at },
+      ]);
+      let finish: (r: SendResult) => void = () => undefined;
+      const send = vi.fn(
+        () =>
+          new Promise<SendResult>((resolve) => {
+            finish = resolve;
+          })
+      );
+      const outbox = createPunchOutbox({
+        ownerId: "user-a",
+        store,
+        isOnline: () => true,
+        send,
+      });
+      const stop = outbox.start(new EventTarget() as unknown as Window);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(send).toHaveBeenCalledTimes(1);
+      stop();
+      finish({ outcome: "sent" });
+      await vi.advanceTimersByTimeAsync(PUNCH_SEND_LEASE_MS * 2);
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

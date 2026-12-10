@@ -198,6 +198,8 @@ function isQueuedPunch(value: unknown): value is QueuedPunch {
     typeof v.ownerId === "string" &&
     typeof v.deviceTime === "string" &&
     (v.accuracyMeters === null || typeof v.accuracyMeters === "number") &&
+    (v.storedAt === undefined || typeof v.storedAt === "string") &&
+    (v.sendingSince === undefined || typeof v.sendingSince === "string") &&
     (v.status === "pending" || v.status === "rejected")
   );
 }
@@ -206,6 +208,8 @@ function isQueuedPunch(value: unknown): value is QueuedPunch {
 export const PENDING_PUNCH_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 /** Refused punches are dropped after this. */
 export const REJECTED_PUNCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** A stored time further ahead of now than this counts as expired. */
+export const FUTURE_PUNCH_MAX_MS = 24 * 60 * 60 * 1000;
 /** How long one tab's claim on a punch holds before another tab may send it. */
 export const PUNCH_SEND_LEASE_MS = 60 * 1000;
 
@@ -220,6 +224,8 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   let rerun = false;
   let leaseTimer: ReturnType<typeof setTimeout> | null = null;
   let wakeAt: number | null = null;
+  // Set by stop() and clear(): no wake-up may be armed until start() runs.
+  let stopped = false;
 
   function stopTimer(): void {
     if (leaseTimer !== null) {
@@ -231,14 +237,16 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   // A punch claimed by a tab that may have died is retried once its lease ends.
   function scheduleWake(): void {
     stopTimer();
-    if (wakeAt === null) {
+    if (stopped || wakeAt === null) {
       return;
     }
     const delay = Math.max(wakeAt - now().getTime(), 0) + 1;
     wakeAt = null;
     leaseTimer = setTimeout(() => {
       leaseTimer = null;
-      void flush();
+      if (!stopped) {
+        void flush();
+      }
     }, delay);
   }
 
@@ -247,7 +255,9 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   // the server, which is authoritative on time, decides.
   function expired(p: QueuedPunch): boolean {
     const age = now().getTime() - Date.parse(p.storedAt ?? p.deviceTime);
-    if (Number.isNaN(age)) {
+    // A time more than a day ahead is a clock error that never heals: drop it.
+    // A smaller negative age is kept and sent; the server decides on time.
+    if (Number.isNaN(age) || age < -FUTURE_PUNCH_MAX_MS) {
       return true;
     }
     return (
@@ -408,6 +418,7 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
       );
     },
     clear() {
+      stopped = true;
       stopTimer();
       wakeAt = null;
       commit(() => []);
@@ -420,11 +431,13 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
       const onOnline = () => {
         void flush();
       };
+      stopped = false;
       target.addEventListener("online", onOnline);
       if (isOnline()) {
         void flush();
       }
       return () => {
+        stopped = true;
         target.removeEventListener("online", onOnline);
         stopTimer();
         wakeAt = null;
