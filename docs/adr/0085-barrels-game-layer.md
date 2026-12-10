@@ -286,7 +286,8 @@ birth, until the person adds one: unknown counts as under 13.
   account under 13 today, in Grenada time"; the game reads only that answer.
   #3425 also builds, with tests, every rule under "Who can change it" below:
   the marker that a date was once set, the refusals, the linked-account rule,
-  what ends a link and "Points off", and the staff override.
+  the per-parent switch, what ends a link and "Points off", and the staff
+  overrides.
 - **No date of birth means the defaults.** An account that has not added a
   date of birth is treated as under 13. That covers every existing account
   until its owner adds one. Nothing is blocked: the person still earns,
@@ -304,8 +305,8 @@ birth, until the person adds one: unknown counts as under 13.
   - **Linked accounts.** While a parent link or "Points off" exists on the
     account, a first add that would make the account 13 or over is refused
     for the person alone. It needs the approval of every linked parent, or of
-    Barrels staff. With no linked parent and "Points off" still on, the
-    approval is staff only. The set of linked parents is read when the date
+    Barrels staff (key 2, section 8). With no linked parent and "Points off"
+    still on, the approval is staff only. The set of linked parents is read when the date
     is applied, not when it is requested.
   - Once a date has been set, the person can only move it later, which makes
     them younger. That holds even when the earlier date would still leave
@@ -314,7 +315,7 @@ birth, until the person adds one: unknown counts as under 13.
     The account remembers that a date was once set, without keeping the date.
   - Setting an earlier date, or adding a date again after a removal, is
     refused for the person. Only Barrels staff holding the dedicated global
-    permission key can do it (section 8).
+    permission key can do it (key 3, section 8).
   - Every change is audited, without the date itself in the audit payload.
 - **The parent link.** A parent is linked only when the request is confirmed
   from the child's own signed-in account, and the link, every view through
@@ -325,17 +326,22 @@ birth, until the person adds one: unknown counts as under 13.
   Points off. Beside those, a linked parent can approve the child's own date
   of birth, as above and below; that is a consent, not a power to set, change
   or see a date. A parent gets no further power; any is a new owner decision.
+- **Each linked parent has their own "Points off" switch.** Chosen to close
+  a self-unlock path. Points stay off while any linked parent has their
+  switch on. A parent can lift only their own switch, never another
+  parent's, so a second linked account cannot undo the first.
 - **What ends a parent link and "Points off".** Chosen to close a self-unlock
   path. They end only when:
-  1. the linked parent removes them; or
-  2. Barrels staff remove them with key 4 (section 8), audited; or
-  3. the 13th birthday arrives, judged from a date of birth that was set
-     before the link existed, or that was approved by every linked parent or
-     by staff.
+  1. the linked parent removes their own link or lifts their own switch; or
+  2. Barrels staff remove them, the link with key 5 and "Points off" with
+     key 6 (section 8), audited; or
+  3. the 13th birthday arrives on an approved date of birth: one approved by
+     every parent linked at the time of approval, or by staff.
 
-  A date the person adds alone while a link exists never ends the link or
-  "Points off", even when the birthday later passes. The child cannot remove
-  a link alone.
+  Only an approved date ends them. A date the child entered alone never ends
+  a link or "Points off", whenever it was added, before or while a link or
+  "Points off" exists, and even when the birthday later passes. The child
+  cannot remove a link alone.
 - **The API applies the defaults, not the page.** The leaderboard reader
   returns the generated alias, the invite route refuses, and the nudge sender
   skips the person, whatever a client sends.
@@ -416,32 +422,35 @@ own, declared by the module that owns the action and registered in
 because #3424 lets an organisation grant its own keys and these must not all
 be grantable by a business.
 
-One key per action. The seven staff actions are seven keys, and the three
-business actions are three keys.
+One key per action, chosen to close a self-unlock path: no key covers two
+actions, so granting one never grants another. The nine staff actions are
+nine keys, and the three business actions are three keys.
 
 | # | Action, one key each | Binding | Risk | Also |
 | --- | --- | --- | --- | --- |
 | 1 | Seeing a person's date of birth | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Barrels staff only; every view audited |
-| 2 | Setting an earlier date of birth, adding one again after a removal, or approving a linked account's date of birth | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Barrels staff only; audited, without the date |
-| 3 | Viewing a parent link as Barrels staff | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Every view audited |
-| 4 | Removing a parent link or "Points off" as Barrels staff | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited, reason required |
-| 5 | Managing the Barrels Points programme and its catalogue | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited |
-| 6 | Reviewing abuse flags | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited |
-| 7 | Making a ledger adjustment | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited, reason required |
-| 8 | Confirming a redemption at a business | Organisation-bound | Standard | Needs the `rewards` entitlement |
-| 9 | Managing a business's points programme, earning rules and rewards list | Organisation-bound | Standard | Needs the `rewards` entitlement |
-| 10 | Reading a business's liability report | Organisation-bound | Standard | Needs the `rewards` entitlement |
+| 2 | Approving a linked account's date of birth | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Barrels staff only; audited, without the date |
+| 3 | Setting an earlier date of birth, or adding one again after a removal | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Barrels staff only; audited, without the date |
+| 4 | Viewing a parent link as Barrels staff | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Every view audited |
+| 5 | Removing a parent link as Barrels staff | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited, reason required |
+| 6 | Removing "Points off" as Barrels staff | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited, reason required |
+| 7 | Managing the Barrels Points programme and its catalogue | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited |
+| 8 | Reviewing abuse flags | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited |
+| 9 | Making a ledger adjustment | Global, never organisation-bound | Above standard: two-step sign-in and step-up | Audited, reason required |
+| 10 | Confirming a redemption at a business | Organisation-bound | Standard | Needs the `rewards` entitlement |
+| 11 | Managing a business's points programme, earning rules and rewards list | Organisation-bound | Standard | Needs the `rewards` entitlement |
+| 12 | Reading a business's liability report | Organisation-bound | Standard | Needs the `rewards` entitlement |
 
-A business can never grant, hold or be given any of the seven global keys.
+A business can never grant, hold or be given any of the nine global keys.
 
 Flag review and adjustments both sit under `rewards.manage` today, at
-standard risk. They are split into keys 6 and 7, and adjustments move off
+standard risk. They are split into keys 8 and 9, and adjustments move off
 `rewards.manage` and gain the higher risk level, **before any points
 programme goes live**, a business's or Barrels' own. An adjustment can create
 Points, so it is the most sensitive write in the ledger.
 
 Step-up per key and audited reads are not built yet (ADR-0080). Each route
-that uses keys 1 to 7 is checked for both when its slice is built; the table
+that uses keys 1 to 9 is checked for both when its slice is built; the table
 states the requirement, not what exists. The key names are chosen then.
 Other existing keys keep working until their slice splits them.
 
@@ -525,7 +534,8 @@ person under 13 can be credited Points (slices 7 and 8).
    once a date has been set, any earlier date, and adding a date again after
    a removal, is staff-only; on an account with a parent link or "Points
    off", a first add that makes it 13 or over needs every linked parent or
-   staff; and a link and "Points off" end only as section 5 says. #3425
+   staff; each linked parent has their own "Points off" switch; and a link
+   and "Points off" end only as section 5 says, on an approved date. #3425
    builds these, with tests.
 
 ## Proposed, awaiting owner confirmation
@@ -554,8 +564,8 @@ this record's reading, not owner decisions, until the owner confirms them.
      as under 13, so an adult's account could be linked after a confirmation
      given under pressure. The linked account then watches its Points
      activity, and also holds a veto, because the adult cannot add a true
-     date or end the link alone. The exit is Barrels staff, with keys 2 and
-     4; how a person reaches staff, and what proof staff need, is to decide.
+     date or end the link alone. The exit is Barrels staff, with keys 2, 3,
+     5 and 6; how a person reaches staff, and what proof staff need, is to decide.
 3. **Any further power for a linked parent.** None is given by this record
    beyond seeing Points activity, turning Points off, removing their own
    link, and approving a linked child's date of birth. Any other power is a
