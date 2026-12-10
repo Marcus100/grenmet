@@ -6,6 +6,9 @@
     "dev": "node scripts/copy-maplibre-worker.mjs && next dev --turbopack --port 3001",
     "build": "node scripts/copy-maplibre-worker.mjs && next build",
     "start": "next start --port 3001",
+    "build:cf": "RESEND_API_KEY=build-only-placeholder opennextjs-cloudflare build",
+    "preview:cf": "RESEND_API_KEY=build-only-placeholder opennextjs-cloudflare build && opennextjs-cloudflare preview --port 3001",
+    "deploy:cf": "opennextjs-cloudflare deploy",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "format": "biome format --write .",
@@ -25,6 +28,7 @@
     "@barrelsgd/theme": "workspace:*",
     "@barrelsgd/ui": "workspace:*",
     "@fullcalendar/react": "catalog:",
+    "@opennextjs/cloudflare": "catalog:",
     "@sentry/nextjs": "catalog:",
     "@t3-oss/env-nextjs": "catalog:",
     "@tanstack/react-form": "^1.33.6",
@@ -71,6 +75,7 @@
     "tailwindcss": "catalog:",
     "tw-animate-css": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
   }
 }
