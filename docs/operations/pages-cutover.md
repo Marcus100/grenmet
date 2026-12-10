@@ -67,7 +67,11 @@ Details per site: `docs/deployment.md` ("Docs static export", "Signal static exp
 4. Run one release with the containers still defined. They are behind the `rollback` compose
    profile (`infra/docker/docker-compose.deploy.yml`) and run only while `COMPOSE_PROFILES`
    lists `rollback` (`infra/docker/production.env`, `infra/docker/staging.env`).
-5. After the release is clean, retire the three services in one change, in this order: remove
+5. Only after all three sites (Docs, Signal and MBIA) have finished steps 1 to 4, with each DNS
+   record pointing at Pages and each live host checked, retire the three services in one change.
+   Retiring them earlier makes the next deploy remove the containers of a site that has not cut
+   over yet (`--remove-orphans`, `scripts/production/core.sh`), and the release-scope check does
+   not catch it because the services leave the registry in the same change. In this order: remove
    them from `appServices` in `scripts/ci/release-scope.mjs` (the release check,
    `check-release-scope.mjs --compose`, otherwise fails with "Required core service missing from
    deployment" once they leave the rendered Compose model), from `infra/docker/docker-compose.deploy.yml`
