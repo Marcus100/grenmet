@@ -588,6 +588,43 @@ describe("punch outbox", () => {
     expect(outbox.list().map((p) => p.key)).toEqual(["near"]);
   });
 
+  it("sends nothing more once stop runs during an in-flight send", async () => {
+    const at = "2026-12-10T08:00:00.000Z";
+    const base = {
+      token: "t",
+      ownerId: "user-a",
+      deviceTime: at,
+      accuracyMeters: null,
+      status: "pending" as const,
+    };
+    const store = memoryStore([
+      { ...base, key: "first" },
+      { ...base, key: "second" },
+    ]);
+    let finish: (r: SendResult) => void = () => undefined;
+    const send = vi.fn(
+      () =>
+        new Promise<SendResult>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const outbox = createPunchOutbox({
+      ownerId: "user-a",
+      store,
+      now: () => new Date(at),
+      isOnline: () => true,
+      send,
+    });
+    const stop = outbox.start(new EventTarget() as unknown as Window);
+    await Promise.resolve();
+    expect(send).toHaveBeenCalledTimes(1);
+    stop();
+    finish({ outcome: "sent" });
+    await outbox.flush();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(store.saved.map((p) => p.key)).toEqual(["second"]);
+  });
+
   it("arms no wake-up when stop runs during an in-flight send", async () => {
     vi.useFakeTimers();
     try {
@@ -619,7 +656,6 @@ describe("punch outbox", () => {
       });
       const stop = outbox.start(new EventTarget() as unknown as Window);
       await vi.advanceTimersByTimeAsync(10);
-      expect(send).toHaveBeenCalledTimes(1);
       stop();
       finish({ outcome: "sent" });
       await vi.advanceTimersByTimeAsync(PUNCH_SEND_LEASE_MS * 2);

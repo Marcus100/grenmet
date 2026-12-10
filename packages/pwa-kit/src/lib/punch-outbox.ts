@@ -237,7 +237,11 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
   // A punch claimed by a tab that may have died is retried once its lease ends.
   function scheduleWake(): void {
     stopTimer();
-    if (stopped || wakeAt === null) {
+    if (stopped) {
+      wakeAt = null;
+      return;
+    }
+    if (wakeAt === null) {
       return;
     }
     const delay = Math.max(wakeAt - now().getTime(), 0) + 1;
@@ -329,7 +333,9 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
       .filter((p) => p.status === "pending")
       .map((p) => p.key);
     for (const key of keys) {
-      if (!isOnline()) {
+      // stop() or clear() may have run during the previous send: the answer
+      // to that send is already recorded, but nothing more is sent.
+      if (stopped || !isOnline()) {
         return progressed;
       }
       // Best-effort guard against another tab sending the same punch on one
@@ -378,7 +384,7 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
     do {
       rerun = false;
       progressed = await run();
-    } while (rerun && progressed);
+    } while (rerun && progressed && !stopped);
     scheduleWake();
   }
 
