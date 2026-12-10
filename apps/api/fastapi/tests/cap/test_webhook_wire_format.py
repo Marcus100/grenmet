@@ -10,10 +10,13 @@ signer or to the request shape fails here.
 
 import httpx
 import pytest
+from cryptography.fernet import Fernet
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapIntegrationStatus, CapJobEvent, CapWebhook
 from src.cap.publish import publishers
+from src.organisations.config import organisations_settings
+from src.utils import secret_box
 from src.webhooks_out import ssrf
 
 KEY = "golden-cap-signing-secret-01"
@@ -23,6 +26,18 @@ PAYLOAD = {"event": "published", "alert_id": "cap-golden-0001", "count": 2}
 #: ``json.dumps(PAYLOAD, default=str)``: default separators, key order kept.
 BODY = b'{"event": "published", "alert_id": "cap-golden-0001", "count": 2}'
 SIGNATURE = "sha256=b08e588cce44f452ab2e22529bc031e1ba526aae4e98ce179747faf2fda06971"
+
+#: Every header name on the wire (lower case), as the mock transport sees them.
+HEADER_NAMES = {
+    "host",
+    "content-type",
+    "x-cap-signature",
+    "content-length",
+    "accept",
+    "accept-encoding",
+    "connection",
+    "user-agent",
+}
 
 
 async def _send(
@@ -72,11 +87,25 @@ async def test_signed_request_is_byte_identical(
     assert request.headers["X-Cap-Signature"] == SIGNATURE
     assert request.headers["Host"] == "hooks.test:8443"
     assert request.extensions["sni_hostname"] == "hooks.test"
-    assert request.extensions["timeout"]["read"] == 10.0
-    # Only these headers carry meaning for a receiver; none from the organisation format.
-    names = {name.lower() for name in request.headers}
-    assert not {n for n in names if n.startswith("barrels-")}
-    assert "x-cap-timestamp" not in names
+    assert request.extensions["timeout"] == {
+        "connect": 10.0,
+        "read": 10.0,
+        "write": 10.0,
+        "pool": 10.0,
+    }
+    # The exact header set a receiver sees: nothing from the organisation format.
+    assert {name.lower() for name in request.headers} == HEADER_NAMES
+
+
+async def test_sealed_secret_gives_the_same_request(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    keys = [Fernet.generate_key().decode()]
+    monkeypatch.setattr(organisations_settings, "ORG_SECRET_ENCRYPTION_KEYS", keys)
+    request = await _send(db_async, monkeypatch, secret=secret_box.encrypt(KEY, keys))
+    assert request.content == BODY
+    assert request.headers["X-Cap-Signature"] == SIGNATURE
+    assert {name.lower() for name in request.headers} == HEADER_NAMES
 
 
 async def test_unsigned_hook_sends_no_signature(
@@ -86,3 +115,6 @@ async def test_unsigned_hook_sends_no_signature(
     assert request.content == BODY
     assert request.headers["Content-Type"] == "application/json"
     assert "X-Cap-Signature" not in request.headers
+    assert {name.lower() for name in request.headers} == HEADER_NAMES - {
+        "x-cap-signature"
+    }
