@@ -90,15 +90,30 @@ fails the cron invocation so it shows in Cloudflare. Nothing deploys it from CI.
 
 Owner steps (once):
 
-1. Create a fine-grained token on GitHub: repository `barrels-grenada/grenmet`
-   only, permissions Actions read and write, nothing else (Metadata read is
-   automatic). Set a short expiry and diarise the renewal.
+1. Create a dedicated fine-grained token on GitHub (not one shared with
+   anything else): repository `barrels-grenada/grenmet` only, permission
+   Actions read and write, nothing else (Metadata read is automatic). Set a
+   90-day expiry and diarise the renewal.
 2. From `infra/workers/promote-trigger/`, store it:
    `pnpm exec wrangler secret put GITHUB_DISPATCH_TOKEN` (paste at the prompt).
 3. Deploy: `pnpm exec wrangler deploy`.
-4. Check: Cloudflare, Workers, `promote-trigger`, Triggers shows both crons;
-   after the next slot the Logs show `status 204` and the Actions tab shows a
-   `workflow_dispatch` run.
+4. Check: Cloudflare, Workers, `promote-trigger`, Triggers shows both crons.
+   The Worker writes no success log line: after the next slot, a successful
+   cron invocation in Cloudflare and a `workflow_dispatch` run of
+   `promote-staging.yml` in the Actions tab mean it worked. A failure shows as
+   a failed invocation with the status code in the error.
+
+What the token can do. Actions write is wider than "promote staging": the
+holder can dispatch any `workflow_dispatch` workflow in this repository, with
+any inputs, on any branch, and can cancel or re-run runs. A dispatched
+workflow that targets an environment with no required reviewers runs with that
+environment's secrets without a human click (check Settings, Environments for
+which ones have reviewers; `build` and the staging environments are examples
+without them). The Worker only ever sends `{"ref":"main"}` to
+`promote-staging.yml`, but anyone with Workers edit rights on the Cloudflare
+account can redeploy the Worker or read the secret's use, so treat that
+permission as equal to this token. Keep the token dedicated, expiry at 90 days,
+and revoke it on any doubt.
 
 Token expired: the cron fails with status 401 in Cloudflare; create a new token
 and repeat step 2.

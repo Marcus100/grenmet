@@ -25,6 +25,7 @@ describe("scheduled", () => {
     );
     expect(init.method).toBe("POST");
     expect(init.body).toBe('{"ref":"main"}');
+    expect(init.redirect).toBe("manual");
     const headers = init.headers as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer dispatch-test-token-01");
     expect(headers.Accept).toBe("application/vnd.github+json");
@@ -48,6 +49,16 @@ describe("scheduled", () => {
     await expect(
       worker.scheduled({}, { GITHUB_DISPATCH_TOKEN: "dispatch-test-token-01" })
     ).rejects.toThrow("403");
+  });
+
+  it("treats a redirect as a failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 307 }))
+    );
+    await expect(
+      worker.scheduled({}, { GITHUB_DISPATCH_TOKEN: "dispatch-test-token-01" })
+    ).rejects.toThrow("307");
   });
 
   it("has no fetch handler", () => {

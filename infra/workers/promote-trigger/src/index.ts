@@ -23,7 +23,9 @@ export async function dispatchPromotion(env: Env): Promise<void> {
       "X-GitHub-Api-Version": "2022-11-28",
     },
     body: JSON.stringify({ ref: "main" }),
+    redirect: "manual",
   });
+  // Only 204 is success; any 3xx (redirects are not followed) or other status fails.
   if (response.status !== 204) {
     throw new Error(
       `promote-staging dispatch failed with status ${response.status}`
