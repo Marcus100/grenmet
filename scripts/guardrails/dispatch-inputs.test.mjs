@@ -11,12 +11,11 @@ const WORKFLOWS = new URL(".github/workflows/", ROOT);
 const PINNED_DIGEST = /@sha256:[0-9a-f]{64}$/u;
 const NEWLINE = /\r?\n/u;
 const TRAILING_COMMENT = /\s+#.*$/u;
-const DISPATCH_KEY = /^ {2}workflow_dispatch:\s*$/u;
-const LOOSE_INPUTS_KEY = /^\s*inputs:\s*$/u;
+const LOOSE_INPUTS_KEY = /^ {4}inputs:\s*$/u;
 const INPUT_NAME = /^ {6}([\w-]+):\s*$/u;
 const INPUT_TYPE = /^ {8}type:\s*(\S+)\s*$/u;
 const INDENT = /^( *)\S/u;
-const NONE_PARSED = /none were parsed/u;
+const NONE_PARSED = /none were parsed|unrecognised/u;
 const QUOTES = /^["']|["']$/gu;
 
 const VALIDATED_STRINGS = {
@@ -64,43 +63,56 @@ const VALIDATED_STRINGS = {
   ],
 };
 
+const DISPATCH_ANY = /^( *)workflow_dispatch:(.*)$/u;
+const PROPERTY = /^ {8}[\w-]+:(\s.*)?$/u;
+const EMPTY_VALUE = /^\s*(\{\s*\}|null|~)?\s*$/u;
+
+// Reads the inputs of the first workflow_dispatch block and throws on anything it
+// does not understand, so a workflow cannot hide an input from the guardrail with
+// flow style, other indentation or quoted names.
 export function dispatchInputs(source) {
   const lines = source
     .split(NEWLINE)
     .map((line) => line.replace(TRAILING_COMMENT, ""))
     .filter((line) => line.trim() !== "" && !line.trimStart().startsWith("#"));
-  const start = lines.findIndex((line) => DISPATCH_KEY.test(line));
+  const start = lines.findIndex((line) => DISPATCH_ANY.test(line));
   if (start === -1) {
     return [];
   }
+  const [, lead, rest] = DISPATCH_ANY.exec(lines[start]);
+  assert.equal(lead.length, 2, "workflow_dispatch must be indented 2 spaces");
+  if (!EMPTY_VALUE.test(rest)) {
+    assert.fail("workflow_dispatch must use block style, got: ");
+  }
   const inputs = [];
   let inInputs = false;
-  let sawInputsKey = false;
   for (const line of lines.slice(start + 1)) {
     const indent = INDENT.exec(line)?.[1].length ?? 0;
     if (indent <= 2) {
       break;
     }
-    if (LOOSE_INPUTS_KEY.test(line)) {
+    if (indent === 4) {
+      assert.match(line, LOOSE_INPUTS_KEY, "unrecognised line: ");
       inInputs = true;
-      sawInputsKey = true;
       continue;
     }
-    if (!inInputs || (indent !== 6 && indent !== 8)) {
-      continue;
-    }
-    const name = INPUT_NAME.exec(line)?.[1];
-    if (name) {
+    assert.ok(inInputs, "unrecognised line: ");
+    if (indent === 6) {
+      const name = INPUT_NAME.exec(line)?.[1];
+      assert.ok(name, "unrecognised input line: ");
       inputs.push({ name, type: "string" });
-      continue;
-    }
-    const type = INPUT_TYPE.exec(line)?.[1];
-    if (type && inputs.length > 0) {
-      inputs.at(-1).type = type.replace(QUOTES, "");
+    } else if (indent === 8) {
+      assert.match(line, PROPERTY, "unrecognised input property: ");
+      const type = INPUT_TYPE.exec(line)?.[1];
+      if (type) {
+        inputs.at(-1).type = type.replace(QUOTES, "");
+      }
+    } else {
+      assert.ok(indent >= 10, "unexpected indentation: ");
     }
   }
   assert.ok(
-    !sawInputsKey || inputs.length > 0,
+    !inInputs || inputs.length > 0,
     "workflow_dispatch declares inputs but none were parsed"
   );
   return inputs;
@@ -206,5 +218,25 @@ test("the parser fails when inputs are declared but none parse", () => {
       ),
     NONE_PARSED
   );
+  assert.throws(
+    () => dispatchInputs("on:\n  workflow_dispatch:\n    inputs:\n"),
+    NONE_PARSED
+  );
   assert.deepEqual(dispatchInputs("on:\n  workflow_dispatch:\n"), []);
+});
+
+test("the parser throws on flow style, other indentation and quoted names", () => {
+  const cases = [
+    "on:\n  workflow_dispatch: { inputs: { a: { type: string } } }\n",
+    "on:\n    workflow_dispatch:\n      inputs:\n        a:\n          type: string\n",
+    "on:\n  workflow_dispatch:\n      inputs:\n        a:\n          type: string\n",
+    'on:\n  workflow_dispatch:\n    inputs:\n      "a":\n        type: string\n',
+    "on:\n  workflow_dispatch:\n    inputs:\n      a: { type: string }\n",
+    "on:\n  workflow_dispatch:\n    inputs: { a: { type: string } }\n",
+    "on:\n  workflow_dispatch:\n    inputs:\n      a:\n         type: string\n",
+  ];
+  for (const source of cases) {
+    assert.throws(() => dispatchInputs(source), source);
+  }
+  assert.deepEqual(dispatchInputs("on:\n  workflow_dispatch: {}\n"), []);
 });

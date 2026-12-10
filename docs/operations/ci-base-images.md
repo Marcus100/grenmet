@@ -88,6 +88,8 @@ The mirror must hold an image before anything builds from it. Merge in this orde
 
 Rollback at any step: revert the pull request. Docker Hub references still work.
 
+**Residual risk.** A workflow dispatched from an old ref runs that ref's copy, which may still hold the earlier unchecked `extra_ref`; the owner's fix is to move repository secrets into branch-locked environments, tracked in #3436.
+
 ## Adding or changing an image
 
 1. Write the reference as `ghcr.io/barrels-grenada/base/<name>:<tag>@sha256:<digest>` (the
