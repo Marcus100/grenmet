@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import NotFoundError
 
-from . import nhc_marine
-from .nhc_schemas import (
+from . import marine as nhc_marine
+from .schemas import (
     FactKey,
     GuidanceFact,
     GuidanceGridSample,

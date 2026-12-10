@@ -12,10 +12,10 @@ from src.models import ApiError
 from src.utils.query_types import SqlText
 from src.wxproducts.dependencies import AuthorDep, ProductAuthor
 from src.wxproducts.exceptions import ProductValidationError
+from src.wxwatch.dependencies import ImageSession
 
-from . import nhc_service
-from .dependencies import ImageSession
-from .nhc_schemas import (
+from . import service as nhc_service
+from .schemas import (
     NhcContent,
     NhcFamily,
     NhcJob,

@@ -13,16 +13,16 @@ from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import create_access_token
 from src.baseline import product_access
-from src.wxproducts import service, tropical_systems, validation
-from src.wxproducts.exceptions import ProductValidationError
-from src.wxproducts.models import TropicalSystemChange, TropicalSystemEntry
-from src.wxproducts.schemas import TropicalSystemCreate, TropicalSystemUpdate
-from src.wxwatch.nhc_schemas import (
+from src.nhc.schemas import (
     GuidanceFact,
     GuidanceSource,
     GuidanceSystem,
     ProductGuidance,
 )
+from src.wxproducts import service, tropical_systems, validation
+from src.wxproducts.exceptions import ProductValidationError
+from src.wxproducts.models import TropicalSystemChange, TropicalSystemEntry
+from src.wxproducts.schemas import TropicalSystemCreate, TropicalSystemUpdate
 from tests.factories import make_role_with_permission, make_user
 from tests.wxproducts.test_authoring import actor as actor
 from tests.wxproducts.test_authoring import weather_sessions as weather_sessions

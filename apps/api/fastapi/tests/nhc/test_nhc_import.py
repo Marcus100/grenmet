@@ -5,7 +5,7 @@ from copy import deepcopy
 import pytest
 from sqlalchemy import text
 
-from src.wxwatch.nhc_import import import_manifest, read_local
+from src.nhc.importer import import_manifest, read_local
 from tests.wxwatch.test_migration import migrate
 
 

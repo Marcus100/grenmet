@@ -23,6 +23,7 @@
   "janitorial": "high",
   "models_guidance": "high",
   "monitoring": "high",
+  "nhc": "high",
   "notifications": "high",
   "operations": "high",
   "opslog": "high",

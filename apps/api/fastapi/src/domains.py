@@ -57,6 +57,7 @@ from src.incidents.register import DOMAIN as INCIDENTS
 from src.janitorial.register import DOMAIN as JANITORIAL
 from src.models_guidance.register import DOMAIN as MODELS_GUIDANCE
 from src.monitoring.register import DOMAIN as MONITORING
+from src.nhc.register import DOMAIN as NHC
 from src.notifications.register import DOMAIN as NOTIFICATIONS
 from src.operations.register import DOMAIN as OPERATIONS
 from src.opslog.register import DOMAIN as OPSLOG
@@ -105,6 +106,7 @@ DOMAINS: tuple[Domain, ...] = (
     ENVIRONMENTAL,
     ALMANAC,
     WXWATCH,
+    NHC,
     AUTH,
     AUDIT,
     BASELINE,
@@ -196,7 +198,7 @@ MOUNT_ORDER: tuple[str, ...] = (
     "eregister.eregister",
     "wxwatch.wxwatch",
     "wxwatch.public",
-    "wxwatch.nhc",
+    "nhc.nhc",
     "wxwatch.ingestion",
     "auth.browser",
     "janitorial.janitorial",

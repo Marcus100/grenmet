@@ -19,7 +19,7 @@
 - Tests: `tests/worker/` (`test_health_import.py`, `test_cron_monitor.py`, `test_platform_jobs.py`); CAP publish tests are in `tests/cap/`.
 - Related: `src/cap/AGENTS.md`, `src/notifications/AGENTS.md`.
 
-- The NHC worker (queue `grenmet:nhc`, `NhcWorkerSettings`) belongs to WxWatch and lives in `src/wxwatch/nhc_worker.py` (#2873); it reuses this package's `startup` and `worker_settings`.
+- The NHC worker (queue `grenmet:nhc`, `NhcWorkerSettings`) belongs to the `nhc` module and lives in `src/nhc/worker.py` (#2873, #2997); it reuses this package's `startup` and `worker_settings`.
 
 - `purge_expired_data` (03:30 UTC daily, `retention.py`): deletes contact messages and data requests 24 months after receipt, pending subscriptions after 30 days, and nulls page-feedback comments after 24 months. Since PF2 it also deletes expired `platform.idempotency_key` rows (24 h) and `done`/`dead` `platform.outbox` rows after 30 days (`PurgeResult.idempotency_keys`, `outbox_rows`). Booking manage links are cleared by the Bookings job `clear_old_booking_manage_tokens` (`src/bookings/retention.py`, #2873), so this module imports no product. Idempotent, batched, logs counts only. Policy table: docs/security.md, Data retention.
 - `send_daily_newsletter` (11:30 UTC = 07:30 Grenada, `newsletter_digest.py`, ADR-0052) queues one daily climate newsletter per confirmed, unsuppressed `gms-newsletter` subscriber, deduped per (day, subscriber) and paced with `run_at` (`NEWSLETTER_BATCH_SIZE`, `NEWSLETTER_BATCH_INTERVAL_SECONDS`). It queues nothing until `NEWSLETTER_DIGEST_ENABLED` is true (deployed: the GitHub environment variable of that name, `docs/env.md`), and a day with no alerts and no posts sends nothing.
