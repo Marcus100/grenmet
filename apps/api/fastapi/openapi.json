@@ -66601,6 +66601,16 @@
               }
             }
           },
+          "200": {
+            "description": "Duplicate: an earlier clock-in is returned with duplicate=true",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanerClockIn"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Insufficient permission or building out of scope",
             "content": {

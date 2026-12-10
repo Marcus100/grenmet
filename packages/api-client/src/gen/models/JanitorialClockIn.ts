@@ -16,6 +16,8 @@ export type JanitorialClockInPath = {
   assignment_id: string;
 };
 
+export type JanitorialClockInStatus200 = CleanerClockIn;
+
 export type JanitorialClockInStatus201 = CleanerClockIn;
 
 /**
@@ -64,6 +66,7 @@ export type JanitorialClockInOptions = {
 };
 
 export type JanitorialClockInResponses = {
+  "200": JanitorialClockInStatus200;
   "201": JanitorialClockInStatus201;
   "401": JanitorialClockInStatus401;
   "403": JanitorialClockInStatus403;
@@ -76,4 +79,6 @@ export type JanitorialClockInResponses = {
 /**
  * @description Union of all possible responses
  */
-export type JanitorialClockInResponse = JanitorialClockInStatus201;
+export type JanitorialClockInResponse =
+  | JanitorialClockInStatus200
+  | JanitorialClockInStatus201;

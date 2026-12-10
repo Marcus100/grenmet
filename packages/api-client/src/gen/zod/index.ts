@@ -9172,6 +9172,7 @@ export {
   janitorialClockInPathAssignmentIdSchema,
   janitorialClockInPathSchema,
   janitorialClockInResponseSchema,
+  janitorialClockInStatus200Schema,
   janitorialClockInStatus201Schema,
   janitorialClockInStatus401Schema,
   janitorialClockInStatus403Schema,

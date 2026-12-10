@@ -10,6 +10,8 @@ import { clockInRequestSchema } from "./clockInRequestSchema.js";
 
 export const janitorialClockInPathAssignmentIdSchema = z.uuid();
 
+export const janitorialClockInStatus200Schema = cleanerClockInSchema;
+
 export const janitorialClockInStatus201Schema = cleanerClockInSchema;
 
 export const janitorialClockInStatus401Schema = apiErrorSchema.describe(
@@ -36,7 +38,10 @@ export const janitorialClockInStatus503Schema = apiErrorSchema.describe(
   "Stable error envelope for documented API failures."
 );
 
-export const janitorialClockInResponseSchema = janitorialClockInStatus201Schema;
+export const janitorialClockInResponseSchema = z.union([
+  janitorialClockInStatus200Schema,
+  janitorialClockInStatus201Schema,
+]);
 
 export const janitorialClockInErrorSchema = z.union([
   janitorialClockInStatus401Schema,

@@ -9100,6 +9100,7 @@ export type {
   JanitorialClockInPath,
   JanitorialClockInResponse,
   JanitorialClockInResponses,
+  JanitorialClockInStatus200,
   JanitorialClockInStatus201,
   JanitorialClockInStatus401,
   JanitorialClockInStatus403,

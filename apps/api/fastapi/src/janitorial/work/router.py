@@ -44,7 +44,17 @@ async def list_my_shifts(
     status_code=status.HTTP_201_CREATED,
     summary="Clock in on my shift",
     description="Clocks the signed-in cleaner in on their own scheduled shift, for contractor cleaners who have no HR employment. The server sets the time; the phone's clock is stored as evidence only. Allowed from 15 minutes before the start to 30 after the end (Grenada time), else 403. Repeating the call, or retrying with the same idempotencyKey, returns the same record with duplicate=true (200 instead of 201). Another cleaner's shift is a 404.",
-    responses={**FORBIDDEN, **NOT_FOUND, **CONFLICT, **INVALID, **UNAVAILABLE},
+    responses={
+        status.HTTP_200_OK: {
+            "model": schemas.CleanerClockIn,
+            "description": "Duplicate: an earlier clock-in is returned with duplicate=true",
+        },
+        **FORBIDDEN,
+        **NOT_FOUND,
+        **CONFLICT,
+        **INVALID,
+        **UNAVAILABLE,
+    },
 )
 async def clock_in(
     *,

@@ -13,6 +13,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { janitorialClockIn } from "../clients/janitorialClockIn.js";
 import type {
   JanitorialClockInOptions,
+  JanitorialClockInStatus200,
   JanitorialClockInStatus201,
   JanitorialClockInStatus401,
   JanitorialClockInStatus403,
@@ -34,7 +35,7 @@ export function janitorialClockInMutationOptions<TContext = unknown>(
 ) {
   const mutationKey = janitorialClockInMutationKey();
   return mutationOptions<
-    JanitorialClockInStatus201,
+    JanitorialClockInStatus200 | JanitorialClockInStatus201,
     ResponseErrorConfig<
       | JanitorialClockInStatus401
       | JanitorialClockInStatus403
@@ -66,7 +67,7 @@ export function janitorialClockInMutationOptions<TContext = unknown>(
 export function useJanitorialClockIn<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      JanitorialClockInStatus201,
+      JanitorialClockInStatus200 | JanitorialClockInStatus201,
       ResponseErrorConfig<
         | JanitorialClockInStatus401
         | JanitorialClockInStatus403
@@ -91,7 +92,7 @@ export function useJanitorialClockIn<TContext>(
   const baseOptions = janitorialClockInMutationOptions(
     config
   ) as UseMutationOptions<
-    JanitorialClockInStatus201,
+    JanitorialClockInStatus200 | JanitorialClockInStatus201,
     ResponseErrorConfig<
       | JanitorialClockInStatus401
       | JanitorialClockInStatus403
@@ -105,7 +106,7 @@ export function useJanitorialClockIn<TContext>(
   >;
 
   return useMutation<
-    JanitorialClockInStatus201,
+    JanitorialClockInStatus200 | JanitorialClockInStatus201,
     ResponseErrorConfig<
       | JanitorialClockInStatus401
       | JanitorialClockInStatus403
@@ -124,7 +125,7 @@ export function useJanitorialClockIn<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    JanitorialClockInStatus201,
+    JanitorialClockInStatus200 | JanitorialClockInStatus201,
     ResponseErrorConfig<
       | JanitorialClockInStatus401
       | JanitorialClockInStatus403

@@ -1,8 +1,8 @@
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, Field, StringConstraints
+from pydantic import AfterValidator, Field, StringConstraints, field_validator
 
 from src.janitorial.ids import RowId
 from src.models import BaseModel, UtcDateTime
@@ -65,6 +65,14 @@ class ClockInRequest(BaseModel):
         ),
     ]
     deviceTime: UtcDateTime | None = None
+
+    @field_validator("deviceTime")
+    @classmethod
+    def _device_time_near_now(cls, value: datetime | None) -> datetime | None:
+        # Evidence only, but a year-1 or year-9999 value must be a 422, not a 503.
+        if value is not None and abs(value - datetime.now(UTC)) > timedelta(days=1):
+            raise ValueError("deviceTime must be within a day of the server's time")
+        return value
 
 
 class CleanerClockIn(BaseModel):

@@ -1,8 +1,8 @@
 """Cleaner endpoints: own shifts, signed-QR area visits, tenant and own-record isolation."""
 
 from collections.abc import Callable
-from datetime import date, datetime, time, timedelta
-from uuid import UUID
+from datetime import UTC, date, datetime, time, timedelta
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -196,6 +196,10 @@ async def test_signed_out_callers_are_refused() -> None:
     ) as client:
         for path in ("me/shift-assignments", "me/visits"):
             assert (await client.get(f"{BASE}/{path}")).status_code == 401, path
+        clock_in = await client.post(
+            f"{BASE}/me/shift-assignments/{uuid4()}/clock-in", json={}
+        )
+        assert clock_in.status_code == 401
 
 
 async def test_scanning_a_signed_code_records_a_visit_with_server_time(
@@ -450,7 +454,8 @@ async def test_a_cleaner_clocks_in_with_server_time(
     shift = await _assignment(api, ids["maria"])
     async with api(*WORK, user_id=ids["maria"]) as client:
         sent = await client.post(
-            _clock_path(shift), json={"deviceTime": "2001-01-01T00:00:00Z"}
+            _clock_path(shift),
+            json={"deviceTime": (datetime.now(UTC) - timedelta(hours=3)).isoformat()},
         )
     assert sent.status_code == 201, sent.text
     body = sent.json()
@@ -538,12 +543,22 @@ async def test_clock_in_needs_the_work_key_and_a_staff_record(
         no_key = await client.post(_clock_path(shift), json={})
     async with api(*WORK) as client:
         no_staff = await client.post(_clock_path(shift), json={})
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
-    ) as client:
-        signed_out = await client.post(_clock_path(shift), json={})
     assert no_key.status_code == no_staff.status_code == 403
-    assert signed_out.status_code in (401, 403)  # POST: CSRF check may answer first
+
+
+async def test_device_time_far_from_now_is_a_422(
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
+) -> None:
+    ids = await _roster(api, accounts)
+    shift = await _assignment(api, ids["maria"])
+    async with api(*WORK, user_id=ids["maria"]) as client:
+        results = [
+            (
+                await client.post(_clock_path(shift), json={"deviceTime": value})
+            ).status_code
+            for value in ("0001-01-01T00:00:00Z", "9999-12-31T23:59:59Z")
+        ]
+    assert results == [422, 422]
 
 
 async def test_a_cancelled_shift_cannot_be_clocked_in(
