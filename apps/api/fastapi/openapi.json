@@ -111528,7 +111528,8 @@
                 "type": "null"
               }
             ],
-            "title": "Price Minor"
+            "title": "Price Minor",
+            "description": "Leave it out to keep it; null is refused (422)."
           },
           "price_varies": {
             "anyOf": [
@@ -111552,7 +111553,8 @@
                 "type": "null"
               }
             ],
-            "title": "Deposit Minor"
+            "title": "Deposit Minor",
+            "description": "Leave it out to keep it; null is refused (422)."
           },
           "active": {
             "anyOf": [
