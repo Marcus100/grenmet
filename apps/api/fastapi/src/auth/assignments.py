@@ -486,9 +486,11 @@ async def end_assignments_for_employment(
 
     With `organisation_wide=False` (an actor whose `hr.employment.manage`
     covers only a department) organisation-wide (ALL) assignments are left
-    alone for someone with organisation-wide authority to end (#794); the
-    read-time gate in `src.auth.policy` still suspends them while employment
-    is ended. Callers state this explicitly: there is no default.
+    alone for someone with organisation-wide authority to end (#794). The HR
+    route refuses such an actor a status change when the person holds any
+    (#3352), so this only matters to callers that run without that check; the
+    read-time gate in `src.auth.policy` suspends them while employment is
+    ended. Callers state this explicitly: there is no default.
     """
     now = utc_now()
     conditions = _ending_conditions(
