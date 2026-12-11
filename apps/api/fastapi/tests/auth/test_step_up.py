@@ -119,7 +119,8 @@ async def test_a_right_code_stamps_the_session_and_is_audited(
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["step_up_verified_at"] and body["expires_at"]
+    assert body["step_up_verified_at"]
+    assert body["expires_at"]
     assert await stamp(db_async, admin) is not None
     assert "step_up" in await audit_actions(db_async, admin.user)
 
@@ -261,7 +262,9 @@ async def test_a_stepped_up_session_of_another_app_is_not_enough(
     db_async: AsyncSession,
 ) -> None:
     admin = await make_admin(db_async, app_name="auth", stepped_up=True)
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(
+        Exception, match="Sign in again with your authenticator or recovery code"
+    ) as caught:
         await step_up.require_step_up(
             db_async, admin.user, admin.headers["Authorization"][7:]
         )
@@ -912,9 +915,11 @@ async def test_console_role_writes_through_the_legacy_routes_demand_step_up(
     db_async.expire_all()
     assert await db_async.scalar(select(Role.id).where(Role.name == new_name)) is None
     kept = await db_async.get(Role, console_id)
-    assert kept is not None and kept.description == description
+    assert kept is not None
+    assert kept.description == description
     plain = await db_async.get(Role, ordinary_id)
-    assert plain is not None and plain.name == ordinary_name
+    assert plain is not None
+    assert plain.name == ordinary_name
     role_actions = ("role_create", "role_update", "role_delete")
     assert (
         await db_async.scalar(

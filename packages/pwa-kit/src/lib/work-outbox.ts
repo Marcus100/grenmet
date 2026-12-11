@@ -8,9 +8,12 @@
  * is removed only once the server has answered for it; the job's own key lets
  * the server drop a repeat when a reply was lost.
  *
- * `punch-outbox.ts` stays the clock-in outbox. This one is for apps that keep
- * the queue in `sessionStorage` (one tab, so no cross-tab claim is needed).
- * Storage and the network call are injected: this package holds no API client.
+ * `punch-outbox.ts` stays the clock-in outbox. This one keeps no cross-tab
+ * claim: the host chooses the store (`webStorageWorkStore`; Janitor uses
+ * `localStorage`, so the queue survives closing the app). Two tabs open on the
+ * same person would each send the queue, so a host must keep one tab per
+ * person (the job key still lets the server drop the repeat). Storage and the
+ * network call are injected: this package holds no API client.
  */
 
 export interface WorkJob<P> {
@@ -81,6 +84,23 @@ export interface WorkOutbox<P> {
 export const PENDING_WORK_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 /** A refused job is dropped after this. */
 export const REJECTED_WORK_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** Whether a stored job is past its life (12 h pending, 24 h refused) at `now`. */
+export function isWorkJobExpired(
+  job: Pick<WorkJob<unknown>, "status" | "storedAt">,
+  now: Date
+): boolean {
+  const age = now.getTime() - Date.parse(job.storedAt);
+  if (Number.isNaN(age)) {
+    return true;
+  }
+  return (
+    age >
+    (job.status === "pending"
+      ? PENDING_WORK_MAX_AGE_MS
+      : REJECTED_WORK_MAX_AGE_MS)
+  );
+}
 
 /** One storage key per person, so a shared phone never mixes two people's jobs. */
 export function webStorageWorkStore<P>(
@@ -154,18 +174,7 @@ export function createWorkOutbox<P>(
   let stopped = false;
   let starts = 0;
 
-  function expired(job: WorkJob<P>): boolean {
-    const age = now().getTime() - Date.parse(job.storedAt);
-    if (Number.isNaN(age)) {
-      return true;
-    }
-    return (
-      age >
-      (job.status === "pending"
-        ? PENDING_WORK_MAX_AGE_MS
-        : REJECTED_WORK_MAX_AGE_MS)
-    );
-  }
+  const expired = (job: WorkJob<P>) => isWorkJobExpired(job, now());
 
   function fresh(): WorkJob<P>[] {
     return options.store

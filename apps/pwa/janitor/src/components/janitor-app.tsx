@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { MeTab } from "@/components/me-tab";
 import { SignInScreen } from "@/components/sign-in-screen";
 import { TodayTab } from "@/components/today-tab";
+import { useJobs } from "@/components/waiting-work";
 import { env } from "@/env";
 import { resumeSession } from "@/lib/janitor-api";
 import { type Problem, problemMessage } from "@/lib/problems";
@@ -71,6 +72,9 @@ export function JanitorApp() {
   const personId = screen.name === "signed-in" ? screen.person.id : null;
   const outbox = usePunchOutbox(session, personId);
   const workQueue = useWorkQueue(session, personId);
+  const waiting = useJobs(workQueue).filter(
+    (job) => job.status === "pending"
+  ).length;
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -174,6 +178,7 @@ export function JanitorApp() {
             outbox={outbox}
             person={screen.person}
             session={session}
+            waiting={waiting}
           />
         ) : null}
       </main>

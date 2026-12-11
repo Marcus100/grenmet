@@ -13,8 +13,8 @@ import uuid
 import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.incidents.events import IncidentEvent  # proposed
 
+from src.incidents.events import IncidentEvent  # proposed
 from src.incidents.register import PUBLISHER  # proposed
 from src.integration_events import IntegrationEvent
 from src.opspicture import handlers
