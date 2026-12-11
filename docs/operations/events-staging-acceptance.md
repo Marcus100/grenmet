@@ -2,7 +2,7 @@
 
 **Status:** Acceptance runbook for Events on staging. Written on 22 Oct 2026 for the first bring-up (release PR #520, merged 23 Oct 2026; section 3 is the record of that deploy); the tests in section 5 are the gate for the Events Workers cutover ([events-on-workers.md](events-on-workers.md)). Results are recorded in the run's issue, not here  
 **Owner:** Barrels Grenada engineering (the staging owner runs it)  
-**Last updated:** 2026-11-19
+**Last updated:** 2026-12-11  
 
 A hands-on runbook for the owner to bring Barrels Events up on **staging** and
 prove it works, end to end, with Stripe in **test mode**. It follows the format

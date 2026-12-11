@@ -2,7 +2,7 @@
 
 **Status:** Active checklist, partly done (names re-read on 11 Dec 2026). Steps 1, 4 and 8 are done and step 5 is mostly done (`MONITORING_SECRET_EXPIRY_DATES` is not set). The runner opens and closes the five issues itself, so read their state on GitHub rather than here  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-05 (backups are not checked on staging, [#648](https://github.com/barrels-grenada/grenmet/issues/648); provider settings table last re-checked 2026-11-14)
+**Last updated:** 2026-12-11  
 
 The five daily monitoring issues
 ([#644](https://github.com/barrels-grenada/grenmet/issues/644) sentry,

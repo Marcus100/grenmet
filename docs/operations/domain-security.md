@@ -2,7 +2,7 @@
 
 **Status:** Active runbook. Public DNS on 11 Dec 2026: DNSSEC validates on `eugine.me` (DS published); `barrels.gd` and `weather.gd` have no DS record and no CAA record. The registrar and account items cannot be read from DNS and are not confirmed  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 One checklist for `barrels.gd`, `weather.gd` and `eugine.me`. Each step says
 **why**, what to click or type, how to **verify** and how to **undo**. Items

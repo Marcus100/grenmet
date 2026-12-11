@@ -1,7 +1,7 @@
 # Superuser invitations and recovery codes (ADR-0059)
 
 **Owner:** Barrels Grenada platform engineering  
-**Last updated:** 2026-11-15
+**Last updated:** 2026-12-11  
 
 **Status:** Implemented in #1466 (ADR-0059 rule 1 and rule 5); operator steps need owner review
 

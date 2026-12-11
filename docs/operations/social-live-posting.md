@@ -2,7 +2,7 @@
 
 **Status:** Built and switched off. Posts are dry runs until the steps below are done (no `META_*` setting or `CMS_DISTRIBUTION_SECRET` is set in either GitHub environment, checked 11 Dec 2026).  
 **Owner:** Barrels Grenada engineering (decisions: repository owner)  
-**Last updated:** 2026-10-30
+**Last updated:** 2026-12-11  
 
 GMS posts approved in the CMS can go to the GMS Facebook Page and Instagram
 account automatically. WhatsApp is not automated: an editor copies the stored caption

@@ -2,7 +2,7 @@
 
 **Status:** Active runbook (owner actions; record what is done in the checklist at the end, not here)  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 Every provider account that can change the platform, in the order to secure
 them. For each: where to turn on two-factor authentication (2FA), whether you can

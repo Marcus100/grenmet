@@ -2,7 +2,7 @@
 
 **Status:** Active checklist. Staging: Babydoll seeded, one test booking made and confirmed (2026-11-14). Production: the bookings app is live and Babydoll is seeded (15 Nov 2026: organisation, profile, 14 services, provider, public site); a temporary Barrels owner account is a member; the Book buttons on the Babydoll site open the studio's booking page since v1.2.0; the studio owner's own account and the test booking are not recorded as done here  
 **Owner:** Barrels Grenada engineering (client decisions: Babydoll Beauty Bar owner)  
-**Last updated:** 2026-11-21  
+**Last updated:** 2026-12-11  
 **Go-live:** Saturday 29 November 2026 (owner decision, 21 Nov 2026)
 
 This is the go-live checklist and test plan for moving Babydoll Beauty Bar's

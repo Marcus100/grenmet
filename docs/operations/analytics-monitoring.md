@@ -2,7 +2,7 @@
 
 **Status:** Active reference. Production monitoring is on: ten Better Stack monitors and three heartbeats, declared in `scripts/monitoring/betterstack.json`. Staging is covered by the probe runner only, with a known gap (staging probes report gated web apps as down; see "Known gap" below)
 **Owner:** Barrels Grenada engineering
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 Roll out **development → staging → production**. A successful `dev` push is not
 production delivery. The owner confirmed on 2026-10-03 that all providers use free

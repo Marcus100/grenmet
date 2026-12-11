@@ -2,7 +2,7 @@
 
 **Status:** Active guide  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-17
+**Last updated:** 2026-12-11  
 
 For a Barrels administrator (superuser). Use it to give Printix's
 own staff access to the organiser screens at `scan.barrels.gd/organiser` (ADR-0060 organiser

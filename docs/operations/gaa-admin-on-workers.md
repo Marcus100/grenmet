@@ -2,7 +2,7 @@
 
 **Status:** Built, additive and off; no deploy workflow on `dev`, so nothing deploys it from CI; Docker `web-gaa-admin` serves gms.barrels.gd until the owner cuts over  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-10  
+**Last updated:** 2026-12-11  
 **Issue:** #2653 (ADR-0073 phase 3)
 
 `apps/web/gaa-admin` (the GMS/GAA staff portal) builds for Workers the same way

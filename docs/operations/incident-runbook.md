@@ -2,7 +2,7 @@
 
 **Status:** Active runbook; the contact roles are still to be filled by the owner  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 A short first-response guide for the Barrels Grenada platform and its public
 apps. It deliberately links to existing text instead of repeating it:

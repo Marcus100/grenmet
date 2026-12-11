@@ -2,7 +2,7 @@
 
 **Status:** Active guide  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-11  
 
 For `apps/web/signal`, Grenada Signal, the free news and entertainment publication.
 Code context: `apps/web/signal/AGENTS.md`.

@@ -2,7 +2,7 @@
 
 **Status:** Active reference. Production monitoring is live (see [analytics and monitoring](analytics-monitoring.md)); the dated evidence below is kept as an audit trail  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-14
+**Last updated:** 2026-12-11  
 
 Staging and production use separate DigitalOcean VMs, confirmed by operator SSH
 output on 2026-09-10:

@@ -2,7 +2,7 @@
 
 **Status:** Draft framework (targets not yet adopted by the client)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-10-12
+**Last updated:** 2026-12-11  
 
 The targets below are proposed operational goals, not WMO-mandated thresholds
 or evidence that collection and scoring are implemented. The

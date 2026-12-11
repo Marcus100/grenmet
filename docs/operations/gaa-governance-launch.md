@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** GAA (institutional content); maintained by Barrels Grenada  
-**Last updated:** 2026-09-10
+**Last updated:** 2026-12-11  
 
 GMS went first (target date 14 September 2026). Other departments receive organisational structure only until verified personnel and access decisions are available.
 

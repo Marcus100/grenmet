@@ -2,7 +2,7 @@
 
 **Status:** Active runbook (owner-reviewed target settings; apply and verify)  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-10-20
+**Last updated:** 2026-12-11  
 
 Organization-level Sentry settings that keep personal data and secrets out of
 error reports, and keep the account itself safe. The owner reviewed the target

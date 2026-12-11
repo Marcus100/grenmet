@@ -1,7 +1,7 @@
 # Privileged MFA rollout and recovery
 
 **Owner:** Barrels Grenada platform engineering  
-**Last updated:** 2026-10-08
+**Last updated:** 2026-12-11  
 
 **Status:** Implementation ready for staged acceptance; not enforced in any environment (`AUTH_PRIVILEGED_MFA_MODE` is set in neither GitHub environment, checked 11 Dec 2026)
 

@@ -2,7 +2,7 @@
 
 **Status:** Staging runs PostgreSQL 18 since 2026-11-14. Production is still on 17 and moves with the owner present  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-14
+**Last updated:** 2026-12-11  
 
 How the core database moves from PostgreSQL 17 to 18 without losing data. A database
 major version is a one-way change for the data files, so each environment moves in an

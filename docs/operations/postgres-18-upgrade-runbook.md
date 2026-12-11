@@ -2,7 +2,7 @@
 
 **Status:** Stage 1 done: the restore drill runs on PostgreSQL 18 by default and passed on production dumps on 14 Nov, 22 Nov and 2 Dec 2026. Stage 2 (staging) done 2026-11-14. Stage 3 (production) not done; production is still on 17 (`CORE_POSTGRES_IMAGE`, checked 11 Dec 2026)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 The operator steps and stop rules for moving the core database from PostgreSQL 17
 to 18 (issue #926 for the drill, issue #1024 item 4 for this runbook). The plan, the

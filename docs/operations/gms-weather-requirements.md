@@ -2,7 +2,7 @@
 
 **Status:** Draft proposal for GMS review; consolidates existing documents and does not approve policy or targets  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
-**Last updated:** 2026-10-15
+**Last updated:** 2026-12-11  
 
 One place that says what the weather services must do and how reliable they must be.
 It adds no new policy: each row names the document it comes from, and anything not yet

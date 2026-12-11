@@ -4,7 +4,7 @@
 
 **Owner:** Barrels Grenada product and engineering
 
-**Last updated:** 2026-11-19
+**Last updated:** 2026-12-11  
 
 Barrels uses AI to assist work with defined inputs, checks and human decisions.
 The [AI strategy](../strategy/barrels-ai-strategy.md) describes the platform

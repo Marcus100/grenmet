@@ -2,7 +2,7 @@
 
 **Status:** Active run sheet for a production release (written for the launch, issue #927, closed). Names, numbers and times are filled in privately  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-11  
 
 One page for the production release. Roles only: the owner keeps real names and
 phone numbers in the private contact sheet described in the

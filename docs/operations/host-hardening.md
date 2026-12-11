@@ -2,7 +2,7 @@
 
 **Status:** Active runbook (owner actions). Applied so far: step 2 on staging (the `deploy` sudo user; root and password SSH login off, checked by the owner on 2026-11-13: root refused, `deploy` accepted). This page does not record which other steps have been applied  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-07 (origin firewall marked done)
+**Last updated:** 2026-12-11  
 
 Plain, step-by-step hardening for the DigitalOcean droplets. Every step says
 **why**, gives the exact command or dashboard path, how to **verify** it, and how

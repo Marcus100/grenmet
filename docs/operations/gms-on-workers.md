@@ -2,7 +2,7 @@
 
 **Status:** Built. `deploy-gms-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves weather.barrels.gd (Docker `web-gms` until the cutover)  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-11  
 **Issue:** #2653 (ADR-0073 phase 3)
 
 `apps/web/gms` builds for Workers the same way Events and gmsdash do. Read

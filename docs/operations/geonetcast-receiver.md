@@ -2,7 +2,7 @@
 
 **Status:** Draft — receiver installed; collector not yet deployed  
 **Owner:** GMS (receiver and data); maintained by Barrels Grenada  
-**Last updated:** 2026-10-27
+**Last updated:** 2026-12-11  
 
 The Met office runs a GeoNetCast Americas (GNC-A) receiving station on a
 separate Linux PC on the office network. This runbook covers what it receives,

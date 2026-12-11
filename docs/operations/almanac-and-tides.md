@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels platform  
-**Last updated:** 2026-11-09
+**Last updated:** 2026-12-11  
 
 Domain notes: `apps/api/fastapi/src/almanac/AGENTS.md`.
 Public routes: `docs/api/contracts.md` (almanac section).
