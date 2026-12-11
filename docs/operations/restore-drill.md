@@ -114,7 +114,7 @@ and `wxwatch` (a database that is not restored is simply not configured). It con
 as the throwaway `postgres` user, so the production runtime role and its grants are not
 exercised.
 
-Still not built: nothing opens an issue when the drill fails repeatedly.
+A failed scheduled run opens or updates an issue (see "Schedule" below).
 
 ## One-time setup
 
