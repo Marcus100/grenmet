@@ -34,4 +34,6 @@ Reader = Annotated[OrgContext, Depends(require_org_permission("opspicture.read")
     responses={**AUTHENTICATED},
 )
 async def get_picture(*, session: SessionDep, context: Reader) -> OpsPicture:
-    return await service.read_picture(session, context.organisation_id)
+    return await service.read_picture(
+        session, context.organisation_id, context.membership
+    )

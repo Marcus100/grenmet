@@ -26,7 +26,7 @@ from src.opslog.register import PUBLISHER
 from src.opspicture import handlers
 from src.opspicture.register import DOMAIN
 from src.utils.datetime import utc_now
-from tests.opspicture.test_picture import URL, _items, _org
+from tests.opspicture.test_picture import URL, _grant, _items, _org
 from tests.organisations.support import headers_for
 
 pytestmark = pytest.mark.asyncio
@@ -73,6 +73,7 @@ async def test_a_posted_entry_is_in_the_section_and_a_repeat_changes_nothing(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     org, _, reader, _ = await _org(db_async, "opspicture", "opslog")
+    await _grant(db_async, org, reader, "opslog-writer")
     event = _event(org, "entry-1")
     for _ in range(2):  # a repeat is harmless
         await handlers.on_opslog_entry(db_async, event)
@@ -100,6 +101,7 @@ async def test_a_private_entry_never_reaches_the_picture(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     org, _, reader, _ = await _org(db_async, "opspicture", "opslog")
+    await _grant(db_async, org, reader, "opslog-writer")
     await handlers.on_opslog_entry(db_async, _event(org, "entry-private", private=True))
     await db_async.commit()
     assert [
@@ -113,11 +115,27 @@ async def test_another_organisations_entry_never_appears(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     mine, _, reader, _ = await _org(db_async, "opspicture", "opslog")
+    await _grant(db_async, mine, reader, "opslog-writer")
     theirs, *_ = await _org(db_async, "opspicture", "opslog")
     await handlers.on_opslog_entry(db_async, _event(theirs, "entry-other"))
     await db_async.commit()
     section = await _section(async_client, reader, mine)
     assert section["items"] == []
+
+
+async def test_a_reader_without_the_ops_log_read_key_gets_the_section_off_and_empty(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    org, _, reader, _ = await _org(db_async, "opspicture", "opslog")
+    await handlers.on_opslog_entry(db_async, _event(org, "entry-hidden"))
+    await db_async.commit()
+    # The picture key alone does not show another module's free text.
+    section = await _section(async_client, reader, org)
+    assert section == {"key": "opslog", "enabled": False, "items": []}
+    await _grant(db_async, org, reader, "opslog-writer")
+    section = await _section(async_client, reader, org)
+    assert section["enabled"] is True
+    assert [item["id"] for item in section["items"]] == ["entry-hidden"]
 
 
 async def test_an_organisation_without_the_ops_log_gets_an_empty_section(
