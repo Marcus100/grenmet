@@ -58,6 +58,12 @@ DOMAIN = Domain(
             "src.bookings.jobs:evaluate_paused_businesses",
             cron={"hour": {5}, "minute": {17}},
         ),
+        # Extra-login quantity of running Bookings subscriptions (#2898), every 10 min.
+        # Here, not in billing: a platform module must not import the worker (ADR-0077).
+        WorkerJob(
+            "src.bookings.jobs:sync_bookings_seats",
+            cron={"minute": {0, 10, 20, 30, 40, 50}},
+        ),
         # Manage links of bookings that ended over 90 days ago stop working, daily
         # at 03:35 UTC (moved from the platform purge, which runs at 03:30).
         WorkerJob(

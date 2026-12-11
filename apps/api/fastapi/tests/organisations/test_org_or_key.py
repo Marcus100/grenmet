@@ -228,7 +228,9 @@ async def test_key_reads_programmes_and_confirms_a_redemption(
 def test_org_or_key_rejects_a_scope_of_another_product() -> None:
     from src.organisations.api_key_auth import org_or_key
 
-    with pytest.raises(ValueError):
+    with pytest.raises(
+        ValueError, match=r"Scope rewards\.read does not belong to bookings"
+    ):
         org_or_key("bookings", "rewards.read")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"Unknown API key scope: bookings\.delete"):
         org_or_key("bookings", "bookings.delete")

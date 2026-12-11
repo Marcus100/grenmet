@@ -100,29 +100,44 @@ def _supervisor_view(
     )
 
 
+async def _replay(
+    session: AsyncSession,
+    staff_id: UUID,
+    key: str,
+    payload: schemas.ProblemCreate,
+) -> schemas.CleanerProblem | None:
+    """The cleaner's earlier report under this key, or None; other content is a 409."""
+    earlier = await session.scalar(
+        select(Problem).where(
+            Problem.reported_by_staff_id == staff_id,
+            Problem.idempotency_key == key,
+        )
+    )
+    if earlier is None:
+        return None
+    if (
+        earlier.area_id != payload.areaId
+        or earlier.category != payload.category
+        or earlier.description != payload.description.strip()
+    ):
+        raise JanitorialConflict("This key was used for another report")
+    area = await session.get(Area, earlier.area_id)
+    if area is None:
+        return None
+    shown = await _photos(session, [earlier.id])
+    return _cleaner_view(earlier, area, shown.get(earlier.id, []))
+
+
 async def report_as_cleaner(
     session: AsyncSession, user: User, payload: schemas.ProblemCreate
 ) -> schemas.CleanerProblem:
     staff = await service.cleaner(session, user)
+    staff_id = staff.id
     key = payload.idempotencyKey
     if key is not None:
-        earlier = await session.scalar(
-            select(Problem).where(
-                Problem.reported_by_staff_id == staff.id,
-                Problem.idempotency_key == key,
-            )
-        )
-        if earlier is not None:
-            if (
-                earlier.area_id != payload.areaId
-                or earlier.category != payload.category
-                or earlier.description != payload.description.strip()
-            ):
-                raise JanitorialConflict("This key was used for another report")
-            repeated = await session.get(Area, earlier.area_id)
-            if repeated is not None:
-                shown = await _photos(session, [earlier.id])
-                return _cleaner_view(earlier, repeated, shown.get(earlier.id, []))
+        replay = await _replay(session, staff_id, key, payload)
+        if replay is not None:
+            return replay
     area = await session.scalar(
         select(Area)
         .join(Building, Building.id == Area.building_id)
@@ -145,7 +160,17 @@ async def report_as_cleaner(
         idempotency_key=key,
     )
     session.add(problem)
-    await history.flush(session, "This problem was already reported")
+    try:
+        await history.flush(session, "This problem was already reported")
+    except JanitorialConflict:
+        # A retry of the same key that raced this request won the unique index:
+        # answer with its report instead of a refusal (the phone would show a
+        # filed report as refused).
+        if key is not None:
+            replay = await _replay(session, staff_id, key, payload)
+            if replay is not None:
+                return replay
+        raise
     history.record(
         session,
         entity="problem",

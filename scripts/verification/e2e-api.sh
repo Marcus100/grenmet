@@ -162,6 +162,8 @@ case "${1:-}" in
     "${run[@]}" python scripts/seed_e2e_account.py
     # The cleaner, contractor organisation and today's shift (tests/journeys/janitor).
     "${run[@]}" python scripts/seed_e2e_janitor.py
+    # The passkey flags (local only) of the passkey journey (apps/web/auth/e2e).
+    "${run[@]}" python scripts/seed_e2e_passkeys.py
     ;;
   reset-wis2)
     # Empties the register's observations and the send log (the eRegister journey).
