@@ -6,4 +6,5 @@
 export type SecurityProof = {
   password?: string | null;
   code?: string | null;
+  email_code?: string | null;
 };

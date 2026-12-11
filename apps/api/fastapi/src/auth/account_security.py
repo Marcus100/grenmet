@@ -213,13 +213,18 @@ def make_recovery_codes(user: User) -> list[str]:
 
 
 async def new_recovery_codes(
-    session: AsyncSession, user: User, password: str | None, code: str | None
+    session: AsyncSession,
+    user: User,
+    password: str | None,
+    code: str | None,
+    email_code: str | None = None,
 ) -> list[str]:
     """Replace the recovery codes (ADR-0059 rule 3).
 
     A live authenticator code (or an unused recovery code) is always required. The
-    password is required only when the account has one; an email-code account has
-    nothing to check, so a value sent for it is ignored.
+    password is required only when the account has one; an email-code account sends
+    ``email_code`` (from ``POST .../2fa/code``) instead, as turning two-step off does,
+    so a recovery code alone cannot mint a fresh set (#3083).
 
     ``code=None`` means the caller required a fresh "Confirm it's you" (#3083), which
     already proved the password and the authenticator code; a value sent is checked.
@@ -233,16 +238,26 @@ async def new_recovery_codes(
         )
     if not user.totp_enabled:
         raise AppException("Confirm your password and authenticator code", 400)
+    challenge = None
     if code is not None:
-        if has_usable_password(user) and (
-            not password
-            or not await verify_password_async(password, user.hashed_password)
-        ):
-            await record_sign_in_failure(user.email, SIGNED_IN)
-            raise AppException("Confirm your password and authenticator code", 400)
+        if has_usable_password(user):
+            if not password or not await verify_password_async(
+                password, user.hashed_password
+            ):
+                await record_sign_in_failure(user.email, SIGNED_IN)
+                raise AppException("Confirm your password and authenticator code", 400)
+        else:
+            # Lazy: security_proof imports app_service, which imports this module.
+            from src.auth import security_proof
+
+            challenge = await security_proof.check_code(
+                session=session, user=user, email_code=email_code
+            )
         if not await verify_factor(session, user, code):
             await record_factor_failure(session, user)
             raise AppException("Authenticator or recovery code was not accepted", 400)
+        if challenge is not None:
+            await security_proof.use_up(session=session, challenge=challenge)
         await reset_sign_in(user.email, SIGNED_IN)
         await factor_lockout.reset(str(user.id))
     codes = make_recovery_codes(user)

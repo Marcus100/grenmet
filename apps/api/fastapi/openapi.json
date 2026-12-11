@@ -78030,7 +78030,7 @@
           "modern-auth"
         ],
         "summary": "Replace MFA recovery codes",
-        "description": "Returns eight recovery codes once. Needs \"Confirm it's you\" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the proof in the body instead: an authenticator code or an unused recovery code, and the password when the account has one, so a lost authenticator can be replaced. Only hashes are stored.",
+        "description": "Returns eight recovery codes once. Needs \"Confirm it's you\" (POST /auth/users/me/confirm) from the last 10 minutes (403 `recent_sign_in_required`; a recent sign-in alone is not enough), or the proof in the body instead: an authenticator code or an unused recovery code, and the password when the account has one (an account with no password sends `email_code` from POST /auth/users/me/security/2fa/code), so a lost authenticator can be replaced. Only hashes are stored.",
         "operationId": "authReplaceRecoveryCodes",
         "requestBody": {
           "content": {
@@ -152176,6 +152176,18 @@
               }
             ],
             "title": "Code"
+          },
+          "email_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Code"
           }
         },
         "type": "object",

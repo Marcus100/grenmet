@@ -75,6 +75,9 @@ class SecurityProof(BaseModel):
     # Optional since #3083: a fresh "Confirm it's you" already proved the factor. A
     # value sent is still checked.
     code: str | None = Field(default=None, min_length=6, max_length=64)
+    # An account with no password sends the code emailed by POST .../2fa/code with a
+    # body proof (#3083), as turning two-step off does.
+    email_code: str | None = Field(default=None, max_length=16)
 
 
 class RecoveryCodesPublic(BaseModel):
