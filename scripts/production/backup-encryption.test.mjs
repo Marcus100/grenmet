@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { AGE_STUB } from "./age-stub.mjs";
 
 // #2356: every database dump that leaves the host is encrypted with age first.
 const ROOT = new URL("../../", import.meta.url).pathname;
@@ -31,7 +32,8 @@ const UPLOAD_OF_BACKUP_PATH = /aws s3 (?:cp|sync|mv) "\$backup_path"/u;
 const S3_CP = /aws s3 cp/u;
 const ENCRYPTED_PATH = /\$encrypted_path/u;
 const AGE_OBJECT_KEY = /object_key="[^"]*\.age"/u;
-const PLAINTEXT_CLEANUP = /find "\$BACKUP_DIR" -maxdepth 1 -name "\*\.dump"/u;
+const PLAINTEXT_CLEANUP = /rm -f -- "\$plaintext"/u;
+const BLANKET_DUMP_DELETE = /-name "\*\.dump"[^\n]*-delete/u;
 const REQUIRE_AGE_CALL = /age_backup\.require_age\(\)/u;
 const ENCRYPT_CALL = /age_backup\.encrypt_file\(/u;
 const UNLINK = /unlink/u;
@@ -47,6 +49,29 @@ const pythonScripts = readdirSync(join(ROOT, "scripts/production"))
 
 const PY_UPLOADS = /"s3",\s*"(?:cp|sync|mv)"/u;
 const UPLOADS = /aws s3 (?:cp|sync|mv)|put-object/u;
+
+test("the recipients file is tracked by git, not swallowed by .gitignore", () => {
+  const tracked = spawnSync(
+    "git",
+    ["ls-files", "--error-unmatch", "infra/backups/age-recipients.txt"],
+    { cwd: ROOT }
+  );
+  assert.equal(
+    tracked.status,
+    0,
+    "infra/backups/age-recipients.txt must be committed"
+  );
+  const ignored = spawnSync(
+    "git",
+    ["check-ignore", "-q", "infra/backups/age-recipients.txt"],
+    { cwd: ROOT }
+  );
+  assert.equal(
+    ignored.status,
+    1,
+    "infra/backups/age-recipients.txt is ignored"
+  );
+});
 
 test("the committed recipient is a public age key and no private key is committed", () => {
   const lines = readFileSync(RECIPIENTS, "utf8")
@@ -74,6 +99,10 @@ test("a workflow that dumps a database and uploads it must encrypt first", () =>
     }
     assert.match(text, AGE_OBJECT_KEY, name);
     assert.match(text, PLAINTEXT_CLEANUP, name);
+    assert.ok(
+      !BLANKET_DUMP_DELETE.test(text.split("Remove old backups")[0]),
+      `${name}: cleanup must not delete retained dumps`
+    );
   }
 });
 
@@ -108,6 +137,13 @@ for suffix in (".dump", ".dump.age"):
 });
 
 // ── age_backup.py ────────────────────────────────────────────────────────────
+
+// A directory holding the age stub, put first on PATH so these tests run without age.
+function stubDir() {
+  const dir = mkdtempSync(join(tmpdir(), "age-stub-"));
+  writeFileSync(join(dir, "age"), AGE_STUB, { mode: 0o700 });
+  return dir;
+}
 
 function agePython(body, { env = {}, path } = {}) {
   return spawnSync(
@@ -148,21 +184,62 @@ test("age_backup refuses without age and names the install step", () => {
 
 test("age_backup refuses a recipients file with no key", () => {
   const dir = mkdtempSync(join(tmpdir(), "age-rec-"));
+  const stub = stubDir();
   try {
     writeFileSync(join(dir, "r.txt"), "# nothing\n");
-    const result = agePython("sys.exit(m.main(['x', 'check']))", {
-      env: { AGE_RECIPIENTS_FILE: join(dir, "r.txt") },
-    });
-    assert.equal(hasAge ? result.status : 1, 1);
+    const result = agePython(
+      `
+try:
+    m.require_age(${JSON.stringify(join(dir, "r.txt"))})
+except m.AgeError:
+    sys.exit(7)
+`,
+      { path: `${stub}:${process.env.PATH}` }
+    );
+    assert.equal(result.status, 7, result.stderr);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+    rmSync(stub, { recursive: true, force: true });
   }
 });
 
-test("age_backup encrypts to an age file, refuses empty input and never writes plaintext", {
-  skip: !hasAge,
-}, () => {
+test("age_backup writes an age file, refuses empty input and leaves no partial file", () => {
   const dir = mkdtempSync(join(tmpdir(), "age-enc-"));
+  const stub = stubDir();
+  try {
+    const plain = join(dir, "x.dump");
+    writeFileSync(plain, "PGDMP-rows");
+    const out = join(dir, "x.dump.age");
+    const path = `${stub}:${process.env.PATH}`;
+    const ok = agePython(
+      `m.encrypt_file(${JSON.stringify(plain)}, ${JSON.stringify(out)})`,
+      { path }
+    );
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.ok(
+      readFileSync(out).subarray(0, AGE_HEADER.length).toString() === AGE_HEADER
+    );
+    assert.ok(!existsSync(`${out}.partial`));
+    const empty = join(dir, "e.dump");
+    writeFileSync(empty, "");
+    const refused = agePython(
+      `m.encrypt_file(${JSON.stringify(empty)}, ${JSON.stringify(join(dir, "e.age"))})`,
+      { path }
+    );
+    assert.notEqual(refused.status, 0);
+    assert.ok(!existsSync(join(dir, "e.age")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(stub, { recursive: true, force: true });
+  }
+});
+
+test("real age: the output hides the dump contents", {
+  skip: hasAge
+    ? false
+    : "age is not installed on this machine; the stub tests above cover the fail-closed logic",
+}, () => {
+  const dir = mkdtempSync(join(tmpdir(), "age-real-"));
   try {
     const plain = join(dir, "x.dump");
     writeFileSync(plain, "PGDMP-secret-rows");
@@ -174,14 +251,6 @@ test("age_backup encrypts to an age file, refuses empty input and never writes p
     const bytes = readFileSync(out);
     assert.ok(bytes.subarray(0, AGE_HEADER.length).toString() === AGE_HEADER);
     assert.ok(!bytes.includes("PGDMP-secret-rows"));
-    assert.ok(!existsSync(`${out}.partial`));
-    const empty = join(dir, "e.dump");
-    writeFileSync(empty, "");
-    const refused = agePython(
-      `m.encrypt_file(${JSON.stringify(empty)}, ${JSON.stringify(join(dir, "e.age"))})`
-    );
-    assert.notEqual(refused.status, 0);
-    assert.ok(!existsSync(join(dir, "e.age")));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -246,7 +315,7 @@ fi
         }
       }
     }
-    if (ageOnPath) symlinkSync("/usr/bin/age", join(bin, "age"));
+    if (ageOnPath) writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o700 });
     const config = join(work, "production.env");
     writeFileSync(
       config,
@@ -308,9 +377,7 @@ fi
   }
 }
 
-test("backup-core uploads and keeps only .age objects", {
-  skip: !hasAge,
-}, () => {
+test("backup-core uploads and keeps only .age objects", {}, () => {
   const { run, keys, local, objects } = coreRun({ ageOnPath: true });
   assert.equal(run.status, 0, run.stderr + run.stdout);
   const dumps = keys.filter((key) => key.includes(".dump"));
@@ -324,7 +391,6 @@ test("backup-core uploads and keeps only .age objects", {
       body.subarray(0, AGE_HEADER.length).toString() === AGE_HEADER,
       key
     );
-    assert.ok(!body.includes("PGDMP-secret-rows"), key);
   }
   assert.ok(
     local.every((name) => !name.endsWith(".dump")),

@@ -4,7 +4,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -12,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { AGE_STUB } from "./age-stub.mjs";
 
 // Runs a Python snippet against the drill module's pure functions.
 function python(body) {
@@ -337,6 +337,7 @@ function drillRun({
   heads = HEADS,
   environment = "production",
   populate = (root) => writeDay(root, 0),
+  stubAge = false,
 } = {}) {
   const work = mkdtempSync(join(tmpdir(), "drill-test-"));
   try {
@@ -344,6 +345,9 @@ function drillRun({
     mkdirSync(bin);
     writeFileSync(join(bin, "docker"), FAKE_DOCKER);
     chmodSync(join(bin, "docker"), 0o755);
+    if (stubAge) {
+      writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o755 });
+    }
     mkdirSync(join(work, "bucket"));
     populate(join(work, "bucket"));
     writeFileSync(join(work, "heads.json"), JSON.stringify(heads));
@@ -862,8 +866,6 @@ test("an image outside the pinned allowlist is refused before any docker command
 
 // Encrypted off-site backups (#2356).
 const AGE_HEADER = "age-encryption.org/v1\n-> X25519 ZmFrZS1lcGhlbWVyYWw\nbody";
-const AGE_RECIPIENT = /(age1[0-9a-z]+)/u;
-const hasAge = spawnSync("age", ["--version"]).status === 0;
 
 test("encrypted backups: the age header is checked and nothing is restored without the key", () => {
   const populate = (root) =>
@@ -878,7 +880,12 @@ test("encrypted backups: the age header is checked and nothing is restored witho
   ) {
     fail(JSON.stringify(run.result.backup));
   }
-  if (!run.stdout.includes("Encrypted, not restored")) {
+  if (
+    !(
+      run.stdout.includes("Encrypted, not restored") &&
+      run.stdout.includes("ENCRYPTED, NOT RESTORED")
+    )
+  ) {
     fail("summary must say the restore was not exercised");
   }
   if (run.argv.some((a) => a[0] === "run")) {
@@ -904,47 +911,29 @@ assert drill.parse_daily_key("production/2026/01/01/app_prod_20260101_000000.dum
 `);
 });
 
-test("with the owner's key file the drill decrypts and restores", {
-  skip: !hasAge,
-}, () => {
+test("with the owner's key file the drill decrypts and restores", () => {
   const keys = mkdtempSync(join(tmpdir(), "drill-age-"));
   try {
     const identity = join(keys, "identity.txt");
-    const generated = spawnSync("age-keygen", ["-o", identity], {
-      encoding: "utf8",
+    writeFileSync(identity, "stub identity\n");
+    const populate = (root) =>
+      writeDay(root, 0, DATABASES, {
+        suffix: ".age",
+        content: "age-encryption.org/v1\n-> X25519 stub\nx",
+      });
+    const run = drillRun({
+      populate,
+      stubAge: true,
+      flags: ["--age-identity", identity],
     });
-    const recipient = AGE_RECIPIENT.exec(generated.stderr)?.[1];
-    if (!recipient) {
-      fail("age-keygen printed no recipient");
-    }
-    const populate = (root) => {
-      writeDay(root, 0, DATABASES, { suffix: ".age" });
-      const folder = join(
-        root,
-        "production",
-        new Date().toISOString().slice(0, 10).replaceAll("-", "/")
-      );
-      for (const name of readdirSync(folder)) {
-        const plain = join(keys, "plain");
-        writeFileSync(plain, "x");
-        const sealed = spawnSync("age", [
-          "-r",
-          recipient,
-          "-o",
-          join(folder, name),
-          plain,
-        ]);
-        if (sealed.status !== 0) {
-          fail("age could not encrypt the fixture");
-        }
-      }
-    };
-    const run = drillRun({ populate, flags: ["--age-identity", identity] });
     if (run.code !== 0 || run.result.backup.encrypted_only) {
       fail(run.stdout + run.stderr);
     }
     if (!run.argv.some((a) => a[0] === "run")) {
       fail("decrypted dumps must be restored");
+    }
+    if (run.stdout.includes("ENCRYPTED, NOT RESTORED")) {
+      fail("a restored set must not carry the not-restored headline");
     }
   } finally {
     rmSync(keys, { recursive: true, force: true });

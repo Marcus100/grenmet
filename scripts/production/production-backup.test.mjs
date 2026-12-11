@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -12,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { AGE_STUB } from "./age-stub.mjs";
 
 const WARNING_ANNOTATION = /::warning::/u;
 
@@ -74,12 +76,7 @@ if [[ "$*" == *"SELECT COUNT"* ]]; then echo 3; fi
         '#!/bin/bash\nprintf "aws %s\\n" "$*" >> "$TEST_LOG"\n',
         { mode: 0o700 }
       );
-      // A stand-in for age: same command line, writes an age header then the input.
-      writeFileSync(
-        join(bin, "age"),
-        '#!/bin/bash\n[[ "$1" == --version ]] && exit 0\nwhile getopts "R:o:" opt; do case $opt in R) recipients=$OPTARG;; o) out=$OPTARG;; esac; done\nshift $((OPTIND-1))\ngrep -q "^age1" "$recipients" || exit 1\nprintf "age-encryption.org/v1\\n-> X25519 fake\\n" > "$out"\ncat "$1" >> "$out"\necho "age $*" >> "$TEST_LOG"\n',
-        { mode: 0o700 }
-      );
+      writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o700 });
       // Records that a heartbeat was sent, never the credential-bearing address.
       writeFileSync(
         join(bin, "curl"),
@@ -90,6 +87,8 @@ if [[ "$*" == *"SELECT COUNT"* ]]; then echo 3; fi
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
         BACKUP_DIR: backup,
+        RUNNER_TEMP: root,
+        GITHUB_RUN_ID: "42",
         AGE_RECIPIENTS: new URL(
           "../../infra/backups/age-recipients.txt",
           import.meta.url
@@ -291,6 +290,43 @@ test("backup encryption: an empty recipients file stops the backup", () => {
     });
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, UNENCRYPTED);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("backup encryption: cleanup removes only this run's plaintext, never retained dumps", () => {
+  const step = steps.find((item) => item.name === "Remove plaintext dumps");
+  assert.ok(step);
+  const root = mkdtempSync(join(tmpdir(), "production-backup-"));
+  try {
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "docker"), "#!/bin/bash\nexit 0\n", {
+      mode: 0o700,
+    });
+    const backups = join(root, "backups");
+    mkdirSync(backups);
+    const retained = join(backups, "app_prod_20260101_020000.dump");
+    const mine = join(backups, "app_prod_20261210_020000.dump");
+    const keptEncrypted = join(backups, "app_prod_20261210_020000.dump.age");
+    for (const file of [retained, mine, keptEncrypted])
+      writeFileSync(file, "x");
+    writeFileSync(join(root, "backup-plaintext-42.list"), `${mine}\n`);
+    const result = spawnSync("bash", ["-c", step.script], {
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        BACKUP_DIR: backups,
+        RUNNER_TEMP: root,
+        GITHUB_RUN_ID: "42",
+      },
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!existsSync(mine));
+    assert.ok(existsSync(retained), "retained dumps must survive the cleanup");
+    assert.ok(existsSync(keptEncrypted));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

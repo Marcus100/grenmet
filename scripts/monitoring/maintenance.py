@@ -122,6 +122,10 @@ def inventory(environment):
     ]
 
 
+# First bytes of every age file addressed to an X25519 recipient.
+AGE_HEADER = b"age-encryption.org/v1\n-> X25519 "
+
+
 def validate_manifest(manifest, environment, now):
     if manifest.get("environment") != environment or manifest.get(
         "absent_before_provisioning"
@@ -142,7 +146,7 @@ def validate_manifest(manifest, environment, now):
     batches = set()
     for row in rows:
         match = re.fullmatch(
-            rf"{environment}/core/([0-9]{{8}}T[0-9]{{6}}Z-[0-9a-f]{{8}})/([a-zA-Z_][a-zA-Z0-9_]*)\.dump",
+            rf"{environment}/core/([0-9]{{8}}T[0-9]{{6}}Z-[0-9a-f]{{8}})/([a-zA-Z_][a-zA-Z0-9_]*)\.dump(?:\.age)?",
             str(row.get("key")),
         )
         if (
@@ -230,11 +234,25 @@ def restore(environment, project):
         ).stdout.strip()
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
             raise MaintenanceFailure("docker: image")
+        sealed = set()
         for row in rows:
-            target = directory / f"{row['database']}.dump"
+            encrypted = row["key"].endswith(".age")
+            target = directory / (
+                f"{row['database']}.dump" + (".age" if encrypted else "")
+            )
             download(row["key"], target)
             if target.stat().st_size != row["bytes"]:
                 raise MaintenanceFailure("download: size")
+            if encrypted:
+                # Encrypted since #2356: this job has no private key, so it can only
+                # prove the object is a real age file. The owner's monthly manual
+                # decrypt test covers the restore (docs/operations/restore-drill.md).
+                with target.open("rb") as source:
+                    if source.read(len(AGE_HEADER)) != AGE_HEADER:
+                        raise MaintenanceFailure("download: not an age file")
+                sealed.add(row["database"])
+        if sealed:
+            print(f"{len(sealed)} encrypted backup(s) checked by header only; not restored")
         password_file = directory / "container.conf"
         password_file.write_text(f"POSTGRES_PASSWORD={secrets.token_hex(32)}\n")
         password_file.chmod(0o600)
@@ -295,6 +313,8 @@ def restore(environment, project):
             else:
                 raise MaintenanceFailure("docker: not ready")
             for index, row in enumerate(rows):
+                if row["database"] in sealed:
+                    continue
                 database = f"restore_{index}"
                 run(
                     ["docker", "exec", name, "createdb", "-U", "postgres", database],

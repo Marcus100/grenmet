@@ -137,6 +137,28 @@ Implemented backup behavior:
 - Keeps the local `.dump.age` files for `BACKUP_RETENTION_DAYS=30`.
 - Restore: download the `.age` object, decrypt it with the owner-held key (`age -d -i <key file> -o <name>.dump <name>.dump.age`) and restore as described in [the restore runbook](operations/restore-drill.md#encrypted-backups). Objects written before 2026-12-10 are plain `.dump` files until the 30-day lifecycle rule expires them.
 
+### Hosts that need `age` (#2356)
+
+Every host that runs a backup needs the `age` binary, because each backup stops before any dump when it is missing and never uploads plaintext:
+
+| Host | Backup that runs there |
+| --- | --- |
+| Production core runner (`self-hosted, production`) | `backup-database.yml` (daily), pre-deploy `backup-core.py` |
+| Staging core runner | `backup-core.py` before a staging deploy and the staging monitoring backups |
+| Both weather droplets (staging and production) | `weather-backup.py`, run by `scripts/production/weather.py` before every weather deploy |
+
+On each host, once, as a sudo user (Ubuntu package, no unpinned download), then check it:
+
+```bash
+sudo apt-get install -y age
+command -v age && age --version   # must print a path and a version
+python3 scripts/production/age_backup.py check && echo "age and recipient OK"
+```
+
+Run the last line from a checkout of the repository on that host. A weather deploy on a droplet without `age` fails at the backup step, before any service is stopped.
+
+The weekly isolated restore in `monitoring-maintenance.yml` has no private key: for `.age` objects it checks the age header only and skips the restore (`.dump` objects from before encryption are still restored until they expire).
+
 ### Retention table
 
 Idea taken from wmo-raf/climweb-backup-sync (archived; its README gives daily database copies for 10 days and weekly media archives). Nothing here copies code.

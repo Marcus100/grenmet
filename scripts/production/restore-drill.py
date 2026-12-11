@@ -410,8 +410,14 @@ def render_summary(
     ``backup`` describes the set that was picked (see ``describe_backup``)."""
     total = sum(timings.values())
     verdict = "PASSED" if not problems and total <= max_seconds else "FAILED"
+    # Nothing restored (encrypted backups, no key): never headline that as a pass.
+    headline = (
+        "ENCRYPTED, NOT RESTORED"
+        if verdict == "PASSED" and backup and backup.get("encrypted_only") and not results
+        else verdict
+    )
     lines = [
-        f"## Restore drill: {verdict}",
+        f"## Restore drill: {headline}",
         "",
         f"- Environment: {environment}",
         *([describe_backup(backup)] if backup else []),

@@ -10,7 +10,6 @@ CLI: age_backup.py encrypt <plaintext> <encrypted>   (writes atomically, keeps i
      age_backup.py check                              (preflight only)
 """
 
-import os
 import shutil
 import subprocess
 import sys
@@ -29,7 +28,7 @@ class AgeError(RuntimeError):
 
 
 def recipients_path(path=None):
-    return Path(path or os.environ.get("AGE_RECIPIENTS_FILE") or RECIPIENTS)
+    return Path(path or RECIPIENTS)
 
 
 def require_age(path=None):

@@ -88,6 +88,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="app_prod_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d app_prod \
@@ -129,6 +131,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="wxwatch_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d wxwatch \
@@ -170,6 +174,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="wxproducts_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d wxproducts \
@@ -211,6 +217,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="janitorial_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d janitorial \
@@ -252,6 +260,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="transport_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d transport \
@@ -292,6 +302,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="eregister_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d eregister \
@@ -333,6 +345,8 @@ jobs:
           TIMESTAMP=$(date +%Y%m%d_%H%M%S)
           FILENAME="gms_cms_${TIMESTAMP}.dump"
           BACKUP_PATH="$BACKUP_DIR/$FILENAME"
+          # Recorded before the dump starts, so cleanup removes exactly this run's plaintext.
+          echo "$BACKUP_PATH" >> "${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
 
           docker exec -i grenmet-db-1 pg_dump \
             -U "$POSTGRES_USER" -d gms_cms \
@@ -432,7 +446,14 @@ jobs:
       - name: Remove plaintext dumps
         if: always()
         run: |
-          find "$BACKUP_DIR" -maxdepth 1 -name "*.dump" -type f -delete
+          # Only the files this run wrote: never the dumps retained from earlier days.
+          list="${RUNNER_TEMP:?}/backup-plaintext-${GITHUB_RUN_ID:-local}.list"
+          if [ -f "$list" ]; then
+            while IFS= read -r plaintext; do
+              rm -f -- "$plaintext"
+            done < "$list"
+            rm -f "$list"
+          fi
           docker exec -i grenmet-db-1 rm -f /tmp/backup.dump /tmp/verify.dump || true
 
       # ── Retention & summary ──────────────────────────────────────────────────────

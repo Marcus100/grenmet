@@ -221,6 +221,8 @@ apps/web/mbia/.source/
 
 # Storage and deployment output (never source data).
 backups/
+# The public age recipient for off-site backups is source (#2356); dumps stay ignored.
+!/infra/backups/
 *.dump
 *.sqlite
 *.sqlite3

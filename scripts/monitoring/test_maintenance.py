@@ -509,6 +509,27 @@ class FailureCategoryTests(unittest.TestCase):
         )
         self.assertEqual(self.validate(mixed), "manifest: batch")
 
+    def test_encrypted_and_legacy_keys_are_both_valid(self):
+        encrypted = self.manifest()
+        for row in encrypted["databases"]:
+            row["key"] += ".age"
+        self.assertEqual(
+            len(
+                maintenance.validate_manifest(
+                    encrypted, "staging", datetime.now(timezone.utc)
+                )
+            ),
+            7,
+        )
+        encrypted["databases"][0]["key"] += ".x"
+        self.assertEqual(self.validate(encrypted), "manifest: object")
+
+    def test_encrypted_object_that_is_not_age_fails_the_restore(self):
+        manifest = self.manifest()
+        for row in manifest["databases"]:
+            row["key"] += ".age"
+        self.assertEqual(self.restore(manifest), "download: not an age file")
+
     def restore(self, manifest=None, memory_kb=4194304, free=100 * 1024**3, fail=None):
         manifest = manifest or self.manifest()
         for row in manifest["databases"]:
