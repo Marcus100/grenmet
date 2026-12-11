@@ -173,9 +173,9 @@ GMS or GAA.
 | `docs/hr` | GAA staff-platform design evidence | Active/reference | Subordinate to the GAA client programme and productization gate |
 | `docs/grenada-ict-law.md` | Grenadian ICT legislation | Active | Identify applicable laws, confirm commencement and record feature acceptance checks |
 | `docs/architecture.md`, `docs/data-architecture.md`, `docs/privacy-policy-gap.md`, and `docs/technical-overview.md` | Architecture system of record | Active | Describe current boundaries and approved direction |
-| `docs/deployment.md`, `docs/infrastructure.md`, `docs/staging-prep.md`, and `docs/weather-gd-golive.md` | Delivery and cutover references | Active | Require environment owner and release authorization |
+| `docs/deployment.md` and `docs/infrastructure.md` | Delivery and cutover references | Active | Require environment owner and release authorization |
 | `docs/design`, `docs/design-system.md`, `docs/design-workflow.md`, `docs/email-design.md`, `docs/env.md`, and `docs/env-reference.md` (generated environment variable reference) | Cross-cutting engineering references | Active | Preserve brand and configuration boundaries |
-| `docs/audit-2026-06.md`, `docs/audit-2026-09-documentation.md`, `docs/fastapi-cap-audit.md`, `docs/quality-score.md`, and `docs/security.md` | Audit and quality evidence | Snapshot/active by document | Refresh claims explicitly; never treat a score as acceptance |
+| `docs/quality-score.md` and `docs/security.md` | Audit and quality evidence | Snapshot/active by document | Refresh claims explicitly; never treat a score as acceptance |
 | `docs/legal` | Third-party licence notices and the proposed licence gate | Draft | Owner and lawyer review (#934) before public use |
 | `docs/testing.md` | Barrels engineering repository testing strategy | Active reference | Assign verification by runtime and delivery stage; distinguish passing checks from operational acceptance |
 | `docs/releases` | Release notes, one file per release, published as the GitHub release text | Active | Written before the release cut so the citation and review checks see them (owner decision on #2025); the published text omits the metadata header |
@@ -238,7 +238,7 @@ documented data boundaries.
 | `notebooks` | Data exploration | Research | Results are non-operational until converted to a reviewed package, service, or procedure |
 | `docs/internal/reports` | Source reports and evidence | Reference | Preserve provenance; derived commitments live in an approved plan |
 | `docs/agent-configuration-guide.md` | Agent-workspace design tutorial | Reference | Keep aligned with the configuration it teaches, or retire it when the tooling moves on |
-| `docs/sutron-serial-capture.md` | Operator learning note for the Sutron serial capture | Reference | Promote confirmed findings into `scripts/sutron-collector` documentation |
+| `docs/archive` | Finished or superseded documents, each with an archive note naming its current source | Archived | Read for history only; never cite as current state |
 | `VENDORED.md` | Vendored-system provenance and upgrade policy | Active reference | Update when a vendored release or ownership boundary changes |
 
 ## Planned identities not present as applications

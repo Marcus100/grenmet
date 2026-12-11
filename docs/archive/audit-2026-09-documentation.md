@@ -1,5 +1,7 @@
 # Documentation Consistency & Authority Audit — September 2026
 
+> Archived 2026-12-11: September 2026 documentation audit snapshot, acted on or overtaken by later doc fixes; current source: none.
+
 **Status:** Findings only — no document was edited
 **Recorded:** 2026-09-10
 **Owner:** Barrels Grenada
@@ -13,7 +15,7 @@ agent-instruction files, and root `README.md`, `CONTRIBUTING.md`, `VENDORED.md`.
 headers; (2) verification of load-bearing claims against the code they describe;
 (3) document-versus-document contradiction search; (4) agent-instruction review.
 Findings are locate → verify → recommended fix, following
-[the June 2026 audit](./audit-2026-06.md).
+[the June 2026 audit](audit-2026-06.md).
 
 **Threshold:** everything, including style. Style findings are aggregated rather
 than listed per file so that substance stays readable.

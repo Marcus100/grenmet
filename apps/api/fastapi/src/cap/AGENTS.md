@@ -27,7 +27,7 @@ Imports point one way: `common` and `mapping` ← `public_queries` and `admin_li
 `tests/cap/` (state machine, validation/XML/geo, signing, feeds, public scope, PDF, images, pagination). The schema has two suites: `test_cap_xsd_corpus.py` (every real shape conforms) and `test_cap_xsd_refusal.py` (non-conforming documents are refused).
 
 ## Related
-ADR-0023 (approval gate, current), ADR-0013 (bulletin linkage), ADR-0007 (CAP-XML, audit, feeds), `docs/internal/warning-operations.md`, `docs/operations/gms-products.md`, `docs/fastapi-cap-audit.md`.
+ADR-0023 (approval gate, current), ADR-0013 (bulletin linkage), ADR-0007 (CAP-XML, audit, feeds), `docs/internal/warning-operations.md`, `docs/operations/gms-products.md`, `docs/archive/fastapi-cap-audit.md`.
 
 ## Splitting `service.py`
 

@@ -1,5 +1,7 @@
 # Design audit: the staff portal, `gaa-admin` (2026-11)
 
+> Archived 2026-12-11: November 2026 read-only design audit (open proposals belong in issues); current source: [design/gaa-admin.md](../../../design/gaa-admin.md).
+
 **Status:** Phase 1 audit, read only. Nothing was changed in the app; every fix below is a proposal for the owner.  
 **Owner:** Barrels Grenada engineering (design mastery programme, issue #1453, section 8)  
 **Last updated:** 2026-11-23
@@ -17,7 +19,7 @@ The app is `apps/web/gaa-admin`, the staff portal on the `gms.` host (77 pages).
 7. HR Setup;
 8. the rest, looked at on staging and sampled in code only (calendar, staff, roles, profile, CAP, WxWatch, payroll, bus, janitor, stores).
 
-The rule for judging: a defect is a gap against this app's own lane spec ([`docs/design/gaa-admin.md`](../gaa-admin.md)) or a rule from a design skill, never a difference from another app. The portal is dense on purpose, desktop first, and often used in a darkened operations room; rules for a customer page (large type, one task per screen) do not apply. Owner rules already recorded were respected: empty sections stay visible, HR has its own status colours and a Returned state, navy and sky buttons follow the design system, HR previews follow the weather desk layout, and the top of the paper register is the truth for the observations register.
+The rule for judging: a defect is a gap against this app's own lane spec ([`docs/design/gaa-admin.md`](../../../design/gaa-admin.md)) or a rule from a design skill, never a difference from another app. The portal is dense on purpose, desktop first, and often used in a darkened operations room; rules for a customer page (large type, one task per screen) do not apply. Owner rules already recorded were respected: empty sections stay visible, HR has its own status colours and a Returned state, navy and sky buttons follow the design system, HR previews follow the weather desk layout, and the top of the paper register is the truth for the observations register.
 
 Method:
 

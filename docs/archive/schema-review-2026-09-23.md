@@ -1,5 +1,7 @@
 # FastAPI contract review — 23 September 2026
 
+> Archived 2026-12-11: finished one-off schema review (the approved fixes are in the API contract); current source: [api/contracts.md](../api/contracts.md).
+
 **Status:** Historical record  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-23

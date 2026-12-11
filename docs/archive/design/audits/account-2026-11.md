@@ -1,5 +1,7 @@
 # Design audit: Barrels account, the `account` app (2026-11)
 
+> Archived 2026-12-11: November 2026 read-only design audit (open proposals belong in issues); current source: [design/account.md](../../../design/account.md).
+
 **Status:** Phase 1 audit, read only. Nothing was changed in the app; every fix below is a proposal for the owner.  
 **Owner:** Barrels Grenada engineering (design mastery programme, issue #1453, section 8)  
 **Last updated:** 2026-11-15
@@ -8,9 +10,9 @@
 
 Surfaces audited, all in `apps/web/account`: the profile page (name, email, profile photo upload, replace and remove), My bookings (upcoming and past), the sign-in hand-off page, and the not-found and error pages.
 
-The brief for this audit also named Security, Sessions and Organisations in the account app. They do not exist there yet: `/security`, `/sessions` and `/organisations` answer "Page not found" on staging, and `apps/web/account/AGENTS.md` lists them under "Not built yet". Those screens live in the `auth` app today and are audited in [auth-2026-11.md](auth-2026-11.md).
+The brief for this audit also named Security, Sessions and Organisations in the account app. They do not exist there yet: `/security`, `/sessions` and `/organisations` answer "Page not found" on staging, and `apps/web/account/AGENTS.md` lists them under "Not built yet". Those screens live in the `auth` app today and are audited in [auth-2026-11.md](./auth-2026-11.md).
 
-The rule for judging: a defect is a gap against this app's own lane spec ([`docs/design/account.md`](../account.md)) or a rule from a design skill, never a difference from another app.
+The rule for judging: a defect is a gap against this app's own lane spec ([`docs/design/account.md`](../../../design/account.md)) or a rule from a design skill, never a difference from another app.
 
 Method:
 
@@ -72,7 +74,7 @@ How to read a finding:
 #### 5. My bookings lists bookings that cannot be acted on
 
 - **Where:** `src/components/my-bookings/booking-list.tsx`. A booking shows the business name (a link to that business's booking page), the service, the time and the status. There is no price, no way to change or cancel, no business contact and no "Add to calendar". `AGENTS.md` notes that the API does not return a manage link yet.
-- **Rule or reference:** Fresha's customer appointments page ([booking an appointment](https://mobbin.com/flows/0ae100c9-f9bb-4a81-8837-772fd8ac330c)) pairs the list with "Manage appointment", the venue's details and the booking reference; the bookings audit makes the same point about reaching the business (finding 1 in [bookings-2026-11.md](bookings-2026-11.md)).
+- **Rule or reference:** Fresha's customer appointments page ([booking an appointment](https://mobbin.com/flows/0ae100c9-f9bb-4a81-8837-772fd8ac330c)) pairs the list with "Manage appointment", the venue's details and the booking reference; the bookings audit makes the same point about reaching the business (finding 1 in [bookings-2026-11.md](./bookings-2026-11.md)).
 - **Why it matters:** a person looking at an upcoming booking in their own account has nothing to press if they cannot attend.
 - **Suggested fix:** when the API returns a manage link, show "Change or cancel" on each upcoming row; until then, show the business contact. Size M (needs the API field). VISIBLE. This is not seen with real data (see below).
 

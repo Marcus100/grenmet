@@ -1,5 +1,7 @@
 # Design audit: Printix Scanner (2026-11)
 
+> Archived 2026-12-11: November 2026 read-only design audit (open proposals belong in issues); current source: [design/printix.md](../../../design/printix.md).
+
 **Status:** Phase 1 audit, read only. Nothing was changed in the app; every fix below is a proposal for the owner.  
 **Owner:** Barrels Grenada engineering (design mastery programme, issue #1453, section 8)  
 **Last updated:** 2026-11-23
@@ -11,7 +13,7 @@ Surfaces audited, all in `apps/pwa/printix` and the shared phone-app kit `packag
 - the gate scanner at `/`: the unpaired welcome, a bad pairing link, the scanning screen (signal badge, ticket list line, live count, camera, torch and camera switch, "Type a number", unpair), the full-screen results (admitted, already admitted, void, not a ticket, event closed, too many scans, no signal, not checked), the typed-number sheet, the pairing-problem screen, the "new version" banner and the "not connected" screen;
 - the organiser screens at `/organiser`: sign-in, choose an organisation, events, create an event, and the event page (counts, live dashboard, gate codes and the one-time QR code, tickets, import, close event).
 
-The yardstick is the job, not another app: this scanner works a live gate on Saturday 26 December 2026, held in one hand, outdoors, at night, on cheap phones with poor signal, with a queue waiting. A defect is a gap against the lane spec ([`docs/design/printix.md`](../printix.md)), a rule from a design skill, or something that slows or misleads the person at the gate. The 26 December event uses printed tickets only.
+The yardstick is the job, not another app: this scanner works a live gate on Saturday 26 December 2026, held in one hand, outdoors, at night, on cheap phones with poor signal, with a queue waiting. A defect is a gap against the lane spec ([`docs/design/printix.md`](../../../design/printix.md)), a rule from a design skill, or something that slows or misleads the person at the gate. The 26 December event uses printed tickets only.
 
 Method:
 

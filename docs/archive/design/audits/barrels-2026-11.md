@@ -1,5 +1,7 @@
 # Design audit: Barrels Grenada company homepage (2026-11)
 
+> Archived 2026-12-11: November 2026 read-only design audit (open proposals belong in issues); current source: [design/barrels.md](../../../design/barrels.md).
+
 **Status:** Phase 1 audit, read only. Nothing was changed in the app; every fix below is a proposal for the owner.  
 **Owner:** Barrels Grenada engineering (design mastery programme, issue #1453)  
 **Last updated:** 2026-11-23
@@ -8,7 +10,7 @@
 
 Surfaces audited, all in `apps/web/barrels` (barrels.gd, plain HTML and CSS on Cloudflare Pages): the home page, Services, Products, Contact, the not-found page and the first-visit privacy card. The subscription status page is noindex and was read from code only.
 
-The rule for judging: a defect is a gap against the lane spec ([`docs/design/barrels.md`](../barrels.md)) or a rule from a design skill. The question asked of the whole site: can a business owner who has never heard of Barrels understand what it does and get in touch in under a minute?
+The rule for judging: a defect is a gap against the lane spec ([`docs/design/barrels.md`](../../../design/barrels.md)) or a rule from a design skill. The question asked of the whole site: can a business owner who has never heard of Barrels understand what it does and get in touch in under a minute?
 
 Method:
 
