@@ -517,6 +517,48 @@ BookingsOrgWrite = Annotated[
     ),
 ]
 
+
+def _studio_action(action: str) -> Any:
+    """``BookingsOrgWrite``'s dependency with the member path gated by its own
+    organisation key (``bookings.bookings.<action>``, #3424 B7); the
+    ``bookings.write`` API key is unchanged."""
+    return Depends(
+        with_tenant(
+            org_or_key(
+                "bookings",
+                "bookings.write",
+                session_app="bookings",
+                member_permission=f"bookings.bookings.{action}",
+            )
+        )
+    )
+
+
+BookingsOrgCreate = Annotated[OrgAccess, _studio_action("create")]
+BookingsOrgConfirm = Annotated[OrgAccess, _studio_action("confirm")]
+BookingsOrgReschedule = Annotated[OrgAccess, _studio_action("reschedule")]
+BookingsOrgDecline = Annotated[OrgAccess, _studio_action("decline")]
+BookingsOrgCancel = Annotated[OrgAccess, _studio_action("cancel")]
+BookingsOrgNoShow = Annotated[OrgAccess, _studio_action("no_show")]
+BookingsOrgComplete = Annotated[OrgAccess, _studio_action("complete")]
+
+NotesRead = Annotated[
+    OrgContext,
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.notes.read", session_app="bookings")
+        )
+    ),
+]
+NotesWrite = Annotated[
+    OrgContext,
+    Depends(
+        with_tenant(
+            require_org_permission("bookings.notes.write", session_app="bookings")
+        )
+    ),
+]
+
 # Money routes also need the organisation's `payments` entitlement.
 PaymentsEntitled = Annotated[
     OrgContext,
@@ -1382,6 +1424,7 @@ CustomerId = Annotated[uuid.UUID, Path(description="The customer's id.")]
         "For a signed-in member of the organisation only: an API key is refused, "
         "and the notes are never on a public page, a booking read or an email. "
         "Another business's customer is 404. At most 60 requests a minute."
+        " Needs `bookings.notes.read` (owners, admins and members given the Customer notes role)."
     ),
     operation_id="bookingsGetCustomerNotes",
     responses={
@@ -1395,7 +1438,7 @@ async def get_customer_notes(
     request: Request,
     session: SessionDep,
     # A signed-in member only: notes can hold health detail, so no API key.
-    org: BookingsOrgMember,
+    org: NotesRead,
     customer_id: CustomerId,
 ) -> Any:
     _ = request  # the rate limiter reads it
@@ -1412,6 +1455,7 @@ async def get_customer_notes(
         "rules as the notes: a signed-in member only, never an API key; another "
         "business's customer is 404. Erasing the contact deletes every version. At "
         "most 60 requests a minute."
+        " Needs `bookings.notes.read` (owners, admins and members given the Customer notes role)."
     ),
     operation_id="bookingsGetCustomerNoteHistory",
     responses={
@@ -1424,7 +1468,7 @@ async def get_customer_note_history(
     *,
     request: Request,
     session: SessionDep,
-    org: BookingsOrgMember,
+    org: NotesRead,
     customer_id: CustomerId,
 ) -> Any:
     _ = request  # the rate limiter reads it
@@ -1441,6 +1485,7 @@ async def get_customer_note_history(
         "them too, and merging two contacts keeps both customers' notes. An erased "
         "customer takes no new notes (409). An API key is refused. At most 30 "
         "requests a minute."
+        " Needs `bookings.notes.write` (owners, admins and members given the Customer notes role)."
     ),
     operation_id="bookingsSetCustomerNotes",
     responses={
@@ -1453,7 +1498,7 @@ async def set_customer_notes(
     *,
     request: Request,
     session: SessionDep,
-    org: BookingsOrgMember,
+    org: NotesWrite,
     customer_id: CustomerId,
     payload: BookingCustomerNotesUpdate,
 ) -> Any:
@@ -1523,6 +1568,7 @@ async def get_studio_booking(
         "lead time, horizon or weekly hours, but a provider's time cannot be "
         "double-booked (409). `customer_email` is optional; the customer is "
         "emailed only when `send_confirmation` is true."
+        " A member needs `bookings.bookings.create` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsCreateStudioBooking",
     responses=WRITE_ERRORS,
@@ -1531,7 +1577,7 @@ async def create_studio_booking(
     *,
     response: Response,
     session: SessionDep,
-    org: BookingsOrgWrite,
+    org: BookingsOrgCreate,
     payload: BookingStudioCreate,
     idempotency_key: idempotency.RequiredIdempotencyKey,
 ) -> Any:
@@ -1565,12 +1611,13 @@ async def create_studio_booking(
         "(`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: "
         "the payment hold starts now and paying confirms it. 409 for any other "
         "status, including one still waiting for its payment."
+        " A member needs `bookings.bookings.confirm` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsConfirmStudioBooking",
     responses=WRITE_ERRORS,
 )
 async def confirm_studio_booking(
-    *, session: SessionDep, org: BookingsOrgWrite, booking_id: BookingId
+    *, session: SessionDep, org: BookingsOrgConfirm, booking_id: BookingId
 ) -> Any:
     result = await studio.confirm(
         session, org.organisation_id, booking_id, actor_user_id=org.actor_id
@@ -1590,6 +1637,7 @@ async def confirm_studio_booking(
         "future, on a whole minute and free (409 on a clash, 409 for any other "
         "status, 422 for a time in the past or with seconds). The same time "
         "again changes nothing."
+        " A member needs `bookings.bookings.reschedule` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsRescheduleStudioBooking",
     responses=WRITE_ERRORS,
@@ -1597,7 +1645,7 @@ async def confirm_studio_booking(
 async def reschedule_studio_booking(
     *,
     session: SessionDep,
-    org: BookingsOrgWrite,
+    org: BookingsOrgReschedule,
     booking_id: BookingId,
     payload: BookingStudioReschedule,
 ) -> Any:
@@ -1725,6 +1773,7 @@ async def undo_deposit_received(
     description=(
         "Cancels a `pending` request with a reason, releases the slot, refunds "
         "any captured deposit and emails the customer. 409 for any other status."
+        " A member needs `bookings.bookings.decline` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsDeclineStudioBooking",
     responses=WRITE_ERRORS,
@@ -1732,7 +1781,7 @@ async def undo_deposit_received(
 async def decline_studio_booking(
     *,
     session: SessionDep,
-    org: BookingsOrgWrite,
+    org: BookingsOrgDecline,
     booking_id: BookingId,
     payload: BookingStudioDecline,
 ) -> Any:
@@ -1757,6 +1806,7 @@ async def decline_studio_booking(
         "the customer. A captured deposit is refunded unless the booking starts "
         "inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when "
         "the booking is already finished."
+        " A member needs `bookings.bookings.cancel` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsCancelStudioBooking",
     responses=WRITE_ERRORS,
@@ -1764,7 +1814,7 @@ async def decline_studio_booking(
 async def cancel_studio_booking(
     *,
     session: SessionDep,
-    org: BookingsOrgWrite,
+    org: BookingsOrgCancel,
     booking_id: BookingId,
     payload: BookingStudioCancel,
 ) -> Any:
@@ -1785,12 +1835,15 @@ async def cancel_studio_booking(
     "/org/bookings/{booking_id}/no-show",
     response_model=BookingStudioDetail,
     summary="Mark a booking as a no-show",
-    description="Moves a `confirmed` booking to `no_show`. 409 for any other status.",
+    description=(
+        "Moves a `confirmed` booking to `no_show`. 409 for any other status."
+        " A member needs `bookings.bookings.no_show` (owners and admins hold it); an API key needs `bookings.write`."
+    ),
     operation_id="bookingsNoShowStudioBooking",
     responses=WRITE_ERRORS,
 )
 async def no_show_studio_booking(
-    *, session: SessionDep, org: BookingsOrgWrite, booking_id: BookingId
+    *, session: SessionDep, org: BookingsOrgNoShow, booking_id: BookingId
 ) -> Any:
     result = await studio.no_show(
         session, org.organisation_id, booking_id, actor_user_id=org.actor_id
@@ -1806,12 +1859,13 @@ async def no_show_studio_booking(
     description=(
         "Moves a `confirmed` booking to `completed` and queues the customer's "
         "reward when they have a linked account. 409 for any other status."
+        " A member needs `bookings.bookings.complete` (owners and admins hold it); an API key needs `bookings.write`."
     ),
     operation_id="bookingsCompleteStudioBooking",
     responses=WRITE_ERRORS,
 )
 async def complete_studio_booking(
-    *, session: SessionDep, org: BookingsOrgWrite, booking_id: BookingId
+    *, session: SessionDep, org: BookingsOrgComplete, booking_id: BookingId
 ) -> Any:
     result = await studio.complete(
         session, org.organisation_id, booking_id, actor_user_id=org.actor_id

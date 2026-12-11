@@ -120,6 +120,14 @@
       "audit_reads": false,
       "description": "Sign in to the Grenada Meteorological Service website"
     },
+    "app_waitlists.app_open.send": {
+      "binding": "global",
+      "entitlement": "app_waitlists",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send the now-open mail to a launched app's notify list"
+    },
     "audit.entries.read": {
       "binding": "global",
       "entitlement": "audit",
@@ -224,6 +232,46 @@
       "audit_reads": false,
       "description": "Read the agenda and bookings"
     },
+    "bookings.bookings.cancel": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel a booking"
+    },
+    "bookings.bookings.complete": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark a booking as completed"
+    },
+    "bookings.bookings.confirm": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Confirm a pending booking"
+    },
+    "bookings.bookings.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create a booking for a customer in the studio"
+    },
+    "bookings.bookings.decline": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Decline a pending booking"
+    },
     "bookings.bookings.manage": {
       "binding": "organisation",
       "entitlement": "bookings",
@@ -231,6 +279,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Confirm, move, cancel and complete bookings"
+    },
+    "bookings.bookings.no_show": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark a booking as a no-show"
+    },
+    "bookings.bookings.reschedule": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Move a booking to another time"
     },
     "bookings.deposits.manage": {
       "binding": "organisation",
@@ -247,6 +311,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Approve or withdraw a Barrels Bookings business on the public home page listing"
+    },
+    "bookings.notes.read": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the private notes about a customer and their history"
+    },
+    "bookings.notes.write": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Write the private notes about a customer"
     },
     "bookings.read": {
       "binding": "organisation",
@@ -648,6 +728,46 @@
       "audit_reads": false,
       "description": "Salesbus office: set up van routes and read every run, visit and end-of-day summary of the organisation (organisation-bound, ADR-0063)"
     },
+    "contacts.consents.write": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a contact's consent decision"
+    },
+    "contacts.contacts.create": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add a contact to the organisation's contact book"
+    },
+    "contacts.contacts.erase": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Erase a contact's personal data (irreversible)"
+    },
+    "contacts.contacts.merge": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Merge two contact records into one"
+    },
+    "contacts.contacts.update": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Edit a contact's name and phone"
+    },
     "contacts.read": {
       "binding": "organisation",
       "entitlement": "contacts",
@@ -655,6 +775,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Contacts data"
+    },
+    "contacts.team.manage": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give and remove Contacts roles for other members (needed to grant any contacts key)"
     },
     "contacts.write": {
       "binding": "organisation",
@@ -799,6 +927,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Create and manage events as an organiser"
+    },
+    "events.organisers.approve": {
+      "binding": "global",
+      "entitlement": "events",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Approve an organiser so they can publish events"
     },
     "events.refunds.issue": {
       "binding": "organisation",
@@ -1344,6 +1480,14 @@
       "audit_reads": false,
       "description": "Read parking permits across a department"
     },
+    "payments.balance.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See the organisation's payments balance"
+    },
     "payments.connect.fees": {
       "binding": "global",
       "entitlement": "payments",
@@ -1360,6 +1504,22 @@
       "audit_reads": false,
       "description": "Set up card payments for the organisation (Stripe onboarding and status) and see its disputes"
     },
+    "payments.intents.create": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create a payment (collect money for something the organisation sells)"
+    },
+    "payments.intents.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List and open the organisation's payments"
+    },
     "payments.live.approve": {
       "binding": "global",
       "entitlement": "payments",
@@ -1367,6 +1527,38 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Approve or withdraw live online payments for an organisation (owner only)"
+    },
+    "payments.manual.record": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a cash, bank or cheque payment received outside the card rail"
+    },
+    "payments.merchant.manage": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change the organisation's WiPay account settings"
+    },
+    "payments.merchant.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See the organisation's WiPay account settings"
+    },
+    "payments.merchant.test_checkout": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Start a WiPay test checkout for the organisation"
     },
     "payments.read": {
       "binding": "organisation",
@@ -1383,6 +1575,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Record a refund made in the WiPay dashboard against a WiPay payment"
+    },
+    "payments.refunds.create": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Refund a card payment, in full or in part"
+    },
+    "payments.team.manage": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give and remove Payments roles for other members (needed to grant any payments key)"
     },
     "payments.write": {
       "binding": "organisation",

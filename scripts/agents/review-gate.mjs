@@ -32,6 +32,7 @@ import {
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
+import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { requiredContextsFrom } from "./pr-queue.mjs";
 import { securityReviewsFor } from "./review-lines.mjs";
@@ -323,7 +324,7 @@ export function checkHead(data, expectedSha) {
 }
 
 function latestRun(runs) {
-  return runs.reduce((latest, run) => (run.id > latest.id ? run : latest));
+  return newestChecks(runs, () => "one")[0];
 }
 
 /** "pass" | "fail" | "pending" | "missing" for one required check name. */
@@ -348,7 +349,10 @@ export function checkCi(data, required = data.required) {
     name,
     checkOutcome(name, data.checkRuns, data.statuses),
   ]);
-  const running = data.checkRuns.some((run) => run.status !== "completed");
+  // Judge only the newest run of each check name (#3522). The REST check runs
+  // name no workflow, so same-named checks of two workflows share one key here.
+  const newest = newestChecks(data.checkRuns);
+  const running = newest.some((run) => run.status !== "completed");
   const waiting = (outcome) =>
     outcome === "pending" || (outcome === "missing" && running);
   const problems = outcomes
@@ -359,7 +363,7 @@ export function checkCi(data, required = data.required) {
     details.push(
       "required checks unknown (infra/github/rulesets.json on the base branch unreadable)"
     );
-  const otherFailures = data.checkRuns
+  const otherFailures = newest
     .filter((run) => !names.includes(run.name))
     .filter((run) => run.status === "completed")
     .filter((run) => !PASSING_CONCLUSIONS.has(run.conclusion))
