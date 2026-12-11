@@ -4,9 +4,13 @@
  */
 export interface DeskPermissions {
   approve: boolean;
+  /** `cap.alert.cancel`: withdraw a published alert with a public Cancel message. */
+  cancel: boolean;
   create: boolean;
   edit: boolean;
   emergencyPublish: boolean;
+  /** `cap.alert.expire`: mark a published alert expired without a new message. */
+  expire: boolean;
   /** `cap.feed.manage`: list, add, change and delete external feed sources. */
   feedsManage: boolean;
   /** `cap.integrations.manage`: read the integrations status page. */
@@ -32,9 +36,11 @@ export function deskPermissions(access: Access): DeskPermissions {
     access.is_superuser || access.permission_keys.includes(key);
   return {
     approve: has("cap.alert.approve"),
+    cancel: has("cap.alert.cancel"),
     create: has("cap.alert.create"),
     edit: has("cap.alert.edit"),
     emergencyPublish: has("cap.alert.publish_emergency"),
+    expire: has("cap.alert.expire"),
     feedsManage: has("cap.feed.manage"),
     integrationsManage: has("cap.integrations.manage"),
     libraryManage: has("cap.library.manage"),

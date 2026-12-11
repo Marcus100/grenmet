@@ -17,6 +17,10 @@ export type Problem =
   | { readonly kind: "label-unknown" }
   | { readonly kind: "not-on-shift" }
   | { readonly kind: "visit-open" }
+  | { readonly kind: "clock-in-closed" }
+  | { readonly kind: "already-clocked-in" }
+  | { readonly kind: "clock-wrong" }
+  | { readonly kind: "shift-gone" }
   | { readonly kind: "report-invalid" }
   | { readonly kind: "session-ended" }
   | { readonly kind: "no-signal" }
@@ -62,7 +66,8 @@ export function isHttpError(error: unknown): error is HttpError {
   );
 }
 
-function detailOf(data: unknown): string {
+/** The server's own wording for a refusal, or empty. */
+export function detailOf(data: unknown): string {
   if (typeof data !== "object" || data === null || !("detail" in data)) {
     return "";
   }
@@ -154,6 +159,14 @@ export function problemMessage(problem: Problem): string {
       return "This area is not on your shift now. Ask your supervisor if that looks wrong.";
     case "visit-open":
       return "You already have a visit open here. Mark it done in your list.";
+    case "clock-in-closed":
+      return "You can clock in from 15 minutes before your shift until 30 minutes after it ends.";
+    case "already-clocked-in":
+      return "You are already clocked in on this shift.";
+    case "clock-wrong":
+      return "Check your phone's date and time, then try again.";
+    case "shift-gone":
+      return "Refresh and check your shift. It may have changed.";
     case "report-invalid":
       return "The report could not be sent. Check it and try again.";
     case "session-ended":

@@ -33,9 +33,11 @@ const PATTERN_7 = /A public CAP Cancel message was issued/u;
 
 const ALL: DeskPermissions = {
   approve: true,
+  cancel: true,
   create: true,
   edit: true,
   emergencyPublish: true,
+  expire: true,
   feedsManage: true,
   integrationsManage: true,
   libraryManage: true,
@@ -343,6 +345,37 @@ describe("a published alert", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You do not have permission for this action."
     );
+  });
+});
+
+describe("Cancel and Mark expired follow their own keys", () => {
+  const noWithdraw: DeskPermissions = {
+    ...ALL,
+    cancel: false,
+    expire: false,
+    publish: false,
+  };
+  const both = deskAlert({
+    allowed_actions: ["cancel", "expire"],
+    lifecycle_state: "PUBLISHED",
+  });
+
+  it("a cancel-only role can cancel but not mark expired", () => {
+    show(both, { ...noWithdraw, cancel: true });
+    expect(screen.getByRole("button", { name: "Cancel alert" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Mark expired" })).toBeNull();
+  });
+
+  it("an expire-only role can mark expired but not cancel", () => {
+    show(both, { ...noWithdraw, expire: true });
+    expect(screen.getByRole("button", { name: "Mark expired" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Cancel alert" })).toBeNull();
+  });
+
+  it("a publish-only role gets neither button", () => {
+    show(both, { ...noWithdraw, publish: true });
+    expect(screen.queryByRole("button", { name: "Cancel alert" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark expired" })).toBeNull();
   });
 });
 

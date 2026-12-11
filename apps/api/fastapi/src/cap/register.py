@@ -54,6 +54,16 @@ DOMAIN = Domain(
         PermissionDef("cap.alert.approve", "Approve CAP alerts", risk="elevated"),
         PermissionDef("cap.alert.publish", "Publish CAP alerts", risk="elevated"),
         PermissionDef(
+            "cap.alert.cancel",
+            "Cancel a published CAP alert (withdraw a false or superseded warning)",
+            risk="elevated",
+        ),
+        PermissionDef(
+            "cap.alert.expire",
+            "Expire a published CAP alert by hand before its expiry time",
+            risk="elevated",
+        ),
+        PermissionDef(
             "cap.alert.publish_emergency",
             "Emergency-publish CAP alerts without approval (duty supervisor; audited)",
             risk="elevated",

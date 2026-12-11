@@ -1,6 +1,7 @@
 import { configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -114,7 +115,16 @@ function page(data: unknown[]) {
 }
 
 let me = "bob";
+let keys: string[] = [
+  "aviationmet.warnings.read",
+  "aviationmet.warnings.check",
+  "aviationmet.warnings.issue",
+  "aviationmet.warnings.cancel",
+];
 const server = setupServer(
+  http.get("http://localhost/api/v1/aviationmet/org/access/me", () =>
+    HttpResponse.json({ permission_keys: keys })
+  ),
   http.get("http://localhost/api/v1/organisations/mine", () =>
     HttpResponse.json([ORG])
   ),
@@ -133,7 +143,15 @@ beforeAll(() => {
   configureApiClient({ baseURL: BASE });
   server.listen({ onUnhandledRequest: "error" });
 });
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  keys = [
+    "aviationmet.warnings.read",
+    "aviationmet.warnings.check",
+    "aviationmet.warnings.issue",
+    "aviationmet.warnings.cancel",
+  ];
+});
 afterAll(() => server.close());
 
 function renderDesk() {
@@ -400,7 +418,74 @@ describe("WarningsDesk check and issue", () => {
     expect(body).toBeNull();
     fireEvent.change(reason, { target: { value: "Storm moved away." } });
     fireEvent.click(screen.getByRole("button", { name: "Cancel warning" }));
+    // The reason is valid, but nothing is sent until it is confirmed.
+    const dialog = await screen.findByRole("alertdialog");
+    expect(body).toBeNull();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Keep warning" })
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(body).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel warning" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Confirm cancel" })
+    );
     await waitFor(() => expect(body).toEqual({ reason: "Storm moved away." }));
+  });
+
+  it("hides Issue and Cancel from a user without the issue key", async () => {
+    keys = ["aviationmet.warnings.read", "aviationmet.warnings.check"];
+    me = "carol";
+    open("checked", { checked_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    expect(await screen.findByRole("button", { name: "Check" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Issue" })).toBeNull();
+    cleanup();
+    open("issued", { issued_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    await screen.findByText("Transmission log");
+    expect(screen.queryByLabelText("Cancel reason")).toBeNull();
+  });
+
+  it("shows Cancel to a cancel-only holder and not to an issue-only holder", async () => {
+    me = "carol";
+    keys = ["aviationmet.warnings.read", "aviationmet.warnings.issue"];
+    open("issued", { issued_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    await screen.findByText("Transmission log");
+    expect(screen.queryByLabelText("Cancel reason")).toBeNull();
+    cleanup();
+    keys = ["aviationmet.warnings.read", "aviationmet.warnings.cancel"];
+    open("issued", { issued_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    expect(await screen.findByLabelText("Cancel reason")).toBeTruthy();
+  });
+
+  it("hides Check from a user without the check key", async () => {
+    keys = ["aviationmet.warnings.read", "aviationmet.warnings.issue"];
+    me = "carol";
+    open("checked", { checked_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    expect(await screen.findByRole("button", { name: "Issue" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Check" })).toBeNull();
+  });
+
+  it("hides Issue and Cancel while access is unknown", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/aviationmet/org/access/me", () =>
+        HttpResponse.json({ detail: "no" }, { status: 500 })
+      )
+    );
+    open("issued", { issued_by: "bob" });
+    renderDesk();
+    fireEvent.click(await screen.findByText(RE_4));
+    await screen.findByText("Transmission log");
+    expect(screen.queryByLabelText("Cancel reason")).toBeNull();
   });
 
   it("shows the transmission log in words", async () => {

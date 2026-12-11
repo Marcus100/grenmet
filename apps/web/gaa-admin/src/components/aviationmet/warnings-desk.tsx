@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  aviationmetGetMyAccessQueryKey,
   aviationmetListWarningsQueryKey,
   useAuthGetUserMe,
+  useAviationmetGetMyAccess,
   useAviationmetListWarnings,
   useOrganisationsListMine,
   type WarningPublic,
@@ -11,7 +13,9 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useEffect, useState } from "react";
 import {
   countdown,
+  type DeskAccess,
   type DeskSection,
+  deskAccess,
   errorStatus,
   formatDesk,
   isInForce,
@@ -121,6 +125,7 @@ function Section({
 }
 
 interface DeskProps {
+  access: DeskAccess;
   drafting: boolean;
   identityFailed: boolean;
   me: string | null;
@@ -167,6 +172,7 @@ function count(list: { count: number; data: unknown[] } | undefined): boolean {
 }
 
 function Desk({
+  access,
   drafting,
   identityFailed,
   me,
@@ -336,6 +342,7 @@ function Desk({
         </div>
         {selected ? (
           <WarningPanel
+            access={access}
             key={selected}
             me={me}
             now={now}
@@ -365,6 +372,20 @@ export function WarningsDesk() {
   const identity = useAuthGetUserMe({ query: { retry: false } });
   const memberships = (mine.data ?? []).filter((m) => m.status === "active");
   const organisationId = chosenOrg ?? memberships[0]?.organisation.id ?? null;
+  // The keys are the caller's in this organisation, so the key names it.
+  const effective = useAviationmetGetMyAccess(
+    { headers: { "X-Barrels-Organisation": organisationId ?? "" } },
+    {
+      query: {
+        enabled: organisationId !== null,
+        queryKey: [
+          ...aviationmetGetMyAccessQueryKey(),
+          { organisationId },
+        ] as unknown as ReturnType<typeof aviationmetGetMyAccessQueryKey>,
+        retry: false,
+      },
+    }
+  );
 
   if (mine.isPending) return <p role="status">Loading…</p>;
   if (mine.isError || organisationId === null) {
@@ -379,6 +400,9 @@ export function WarningsDesk() {
 
   return (
     <Desk
+      access={deskAccess(
+        effective.isError ? undefined : effective.data?.permission_keys
+      )}
       drafting={drafting}
       identityFailed={identity.isError}
       key={organisationId}

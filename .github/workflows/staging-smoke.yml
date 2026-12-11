@@ -37,6 +37,8 @@ permissions:
 jobs:
   smoke:
     name: Smoke test staging
+    # Branch-locked environment holds these secrets (#3436, docs/operations/secrets-to-environments.md).
+    environment: staging-e2e
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -47,6 +49,16 @@ jobs:
           # change on staging cannot read STAGING_BASIC_AUTH.
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
+      - name: Require the staging secrets
+        # Fail closed: an empty secret (an environment not set up, #3436) must
+        # never read as a pass that lets `verify` tag the tree.
+        env:
+          STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
+        run: |
+          if [ -z "$STAGING_BASIC_AUTH" ]; then
+            echo "::error::STAGING_BASIC_AUTH is empty; check the staging-e2e environment."
+            exit 1
+          fi
       - name: Run smoke checks
         id: smoke
         env:
@@ -83,6 +95,8 @@ jobs:
 
   journeys:
     name: Staging journeys
+    # Branch-locked environment holds these secrets (#3436, docs/operations/secrets-to-environments.md).
+    environment: staging-e2e
     # Browser journeys and WCAG 2.1 A/AA checks on the deployed stack (testing
     # plan, 11 Nov 2026). Read-only; signed-in journeys skip until the staging
     # test account secrets exist (#933). Reports only, like the smoke job.
@@ -117,8 +131,25 @@ jobs:
           pnpm install --frozen-lockfile --filter barrelsgd-monorepo
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
+      - name: Require the staging secrets
+        # Fail closed (#3436): empty secrets would skip the signed-in journeys
+        # and still go green, and `verify` would tag the tree.
+        env:
+          STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
+          STAGING_E2E_EMAIL: ${{ secrets.STAGING_E2E_EMAIL }}
+          STAGING_E2E_PASSWORD: ${{ secrets.STAGING_E2E_PASSWORD }}
+          STAGING_E2E_TOTP_SECRET: ${{ secrets.STAGING_E2E_TOTP_SECRET }}
+        run: |
+          for name in STAGING_BASIC_AUTH STAGING_E2E_EMAIL STAGING_E2E_PASSWORD STAGING_E2E_TOTP_SECRET; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty; check the staging-e2e environment."
+              exit 1
+            fi
+          done
       - name: Run the journeys
         env:
+          # The signed-in journey throws instead of skipping without the account.
+          STAGING_REQUIRE_ACCOUNT: "1"
           STAGING_BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
           STAGING_E2E_EMAIL: ${{ secrets.STAGING_E2E_EMAIL }}
           STAGING_E2E_PASSWORD: ${{ secrets.STAGING_E2E_PASSWORD }}

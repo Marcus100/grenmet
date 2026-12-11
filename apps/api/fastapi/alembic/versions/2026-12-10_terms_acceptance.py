@@ -6,7 +6,7 @@ exist today have no row, so they see one "Agree" screen at their next sign-in.
 Downgrade drops the table.
 
 Revision ID: termsaccept20261210
-Revises: aviationmet20261209
+Revises: capcancelexpire20261210
 """
 
 import sqlalchemy as sa
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "termsaccept20261210"
-down_revision = "aviationmet20261209"
+down_revision = "capcancelexpire20261210"
 branch_labels = None
 depends_on = None
 

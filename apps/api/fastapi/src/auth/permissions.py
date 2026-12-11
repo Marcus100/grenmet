@@ -230,7 +230,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "cap-publisher": (
         "CAP publisher: publish approved alerts",
-        ("cap.alert.publish", "cap.alert.read"),
+        (
+            "cap.alert.publish",
+            "cap.alert.cancel",
+            "cap.alert.expire",
+            "cap.alert.read",
+        ),
     ),
     "cap-duty-supervisor": (
         "CAP duty supervisor: may emergency-publish without approval (reason required, always audited)",
@@ -239,6 +244,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.edit",
             "cap.alert.submit",
             "cap.alert.publish",
+            "cap.alert.cancel",
+            "cap.alert.expire",
             "cap.alert.publish_emergency",
             "cap.alert.read",
         ),
@@ -251,6 +258,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
             "cap.alert.submit",
             "cap.alert.approve",
             "cap.alert.publish",
+            "cap.alert.cancel",
+            "cap.alert.expire",
             "cap.alert.read",
             "cap.integrations.manage",
             "cap.settings.manage",
@@ -479,6 +488,9 @@ LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     ("hr-admin", "hr.setup.manage"),
     # Tropical system edits: GMS leads hold it; everyone else needs a grant.
     ("gms-lead", "wxproducts.systems.manage"),
+    # Data exports (#2906): GMS leads only; everyone else needs a grant.
+    ("gms-lead", "wxproducts.products.export"),
+    ("gms-lead", "eregister.observations.export"),
 )
 
 

@@ -14,6 +14,14 @@ BASE_MONTHLY_MINOR = 2000
 EXTRA_LOGIN_MONTHLY_MINOR = 1000
 PREMIUM_MONTHLY_MINOR = 3000
 PREMIUM_MESSAGES_INCLUDED = 200
+MAX_STAFF_LOGINS = 100
+
+#: The plan the price list belongs to, and the keys of its two extra Stripe prices in
+#: ``BILLING_STRIPE_PRICES`` (``<key>:XCD``). The per-login price is charged as the
+#: subscription item quantity (staff logins minus one), the Premium price as quantity 1.
+PLAN_KEY = "bookings-monthly"
+EXTRA_LOGIN_PRICE_PLAN_KEY = f"{PLAN_KEY}-extra-login"
+PREMIUM_PRICE_PLAN_KEY = f"{PLAN_KEY}-premium"
 
 #: What Premium unlocks, as stable keys the web can label. Only NEW features (owner,
 #: 10 Dec): email reminders, brand colour and the waitlist stay in the base plan.
