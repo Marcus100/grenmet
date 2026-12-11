@@ -432,7 +432,7 @@ other domains import. Events imports Printix, never the reverse.
 - Privacy: no token or barcode in Printix org and admin responses, the CSV, logs or
   audit history; `holder_user_id` not in history.
 - Scanner (`apps/pwa/printix`): new fields shown, `void_reason` words, online QR
-  scanned in the browser run. Rehearsal checklist (`docs/operations/
+  scanned in the browser run. Rehearsal checklist (`docs/archive/
   printix-rehearsal-checklist.md`) gains an online-ticket step for the pilot event.
 
 ## Blast radius

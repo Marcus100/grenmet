@@ -1,5 +1,7 @@
 # Printix event-day runbook (26 Dec 2026)
 
+> Archived 2026-12-11: the 26 Dec 2026 event is off (#2538, owner decision 7 Dec 2026); current source: [printix onboarding](../operations/printix-onboarding.md).
+
 **Status:** Archived (11 Dec 2026). The 26 Dec 2026 event is off and the 15-27 Dec freeze is lifted (#2538, owner decision 7 Dec 2026). Kept for the Barrels Events ticket scanner.  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-06
@@ -190,7 +192,7 @@ gh run list --repo barrels-grenada/grenmet --workflow=pipeline-prod.yml --limit 
 - **Redeploy** (command shape; fill every value from the run summary. The workflow ref must be the
   last good `v*` release tag, and `image_tag` is `sha-` plus the full 40-character commit.
   The one source of truth is "Rollback by digest" in the
-  [release runbook](release-runbook.md#rollback--redeploy); check it before you run this):
+  [release runbook](../operations/release-runbook.md#rollback--redeploy); check it before you run this):
 
 ```bash
 gh workflow run deploy.yml --repo barrels-grenada/grenmet \
@@ -202,11 +204,11 @@ gh workflow run deploy.yml --repo barrels-grenada/grenmet \
 
   Only if no digest list exists, add `-f manual_redeploy=true`.
 - **Watch it, then verify production** with `gh run watch`, then the "Verify prod"
-  steps in the [release runbook](release-runbook.md#rollback--redeploy).
+  steps in the [release runbook](../operations/release-runbook.md#rollback--redeploy).
 - If an automatic rollback has run, the owner approves it in the `production`
   environment. See "Automatic rollback" in the release runbook.
 - Before any rollback, read the release runbook's rollback section and the
-  [incident runbook](incident-runbook.md#rollback). They list extra steps for some
+  [incident runbook](../operations/incident-runbook.md#rollback). They list extra steps for some
   releases.
 
 To confirm: the input names on `deploy.yml` match the command shape above (check the

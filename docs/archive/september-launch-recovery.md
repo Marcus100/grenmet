@@ -1,11 +1,13 @@
 # September launch and recovery checklist
 
+> Archived 2026-12-11: draft for the 29 Sep 2026 review, never exercised; current source: [launch checklist](../operations/launch-checklist.md), [restore drill](../operations/restore-drill.md), [incident runbook](../operations/incident-runbook.md).
+
 **Status:** Draft — pending operator exercise and acceptance  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-23
 
 Prepared 23 September 2026; **draft pending operator exercise and acceptance**.
-Use the existing [release runbook](release-runbook.md) for actual deployment and
+Use the existing [release runbook](../operations/release-runbook.md) for actual deployment and
 rollback commands and [infrastructure record](../infrastructure.md) for backups.
 This checklist adds journey evidence; it does not replace either runbook.
 
@@ -42,7 +44,7 @@ missing, stale, failed and recovered source states with provenance. J-Obs
 requires persisted structured data and imported/staff separation; do not assume
 unimplemented lifecycle actions. HR evidence is supplied by the separate owner.
 
-For WIS2 follow the [existing publisher runbook](wis2-publishing-runbook.md):
+For WIS2 follow the [existing publisher runbook](../operations/wis2-publishing-runbook.md):
 verify sandbox isolation, unique source record/time, decoder outcome, CSV,
 BUFR hash, matching notification identifier and actual retrieval. Keep queued,
 generated, published and received distinct. For aviation record chosen profile,

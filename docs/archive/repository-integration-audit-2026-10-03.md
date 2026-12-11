@@ -1,5 +1,7 @@
 # Repository integration audit — 3 October 2026
 
+> Archived 2026-12-11: point-in-time audit of 3 Oct 2026 (hosting, app count and inputs are out of date); current source: [technical overview](../technical-overview.md) and [integration readiness](../operations/integration-readiness.md).
+
 **Status:** Architecture and configuration audit; operational limits recorded below
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-10-03
@@ -145,9 +147,9 @@ are not part of the above deployed revision.
 ## References
 
 - [Repository delivery map](../portfolio/repository-delivery-map.md)
-- [Storage and recovery inventory](storage-delivery.md)
-- [Analytics and monitoring](analytics-monitoring.md)
-- [Release runbook](release-runbook.md)
-- [WIS2 publishing runbook](wis2-publishing-runbook.md)
+- [Storage and recovery inventory](../operations/storage-delivery.md)
+- [Analytics and monitoring](../operations/analytics-monitoring.md)
+- [Release runbook](../operations/release-runbook.md)
+- [WIS2 publishing runbook](../operations/wis2-publishing-runbook.md)
 - [Platform direction, ADR-0014](../adr/0014-barrels-platform-core-direction.md)
 - [Vendored applications](../../VENDORED.md)

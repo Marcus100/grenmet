@@ -397,5 +397,5 @@ so empty: soil, radiation, snow, wind gust direction. The ground state E fills `
 - **IWXXM:** METAR and SPECI first slice is built (see the IWXXM section above).
   Still open: TAF (FM 51), Schematron (needs an XSLT 2.0 engine), the agreed
   exchange profile and transport decision with CMO and ROC. The external converter
-  evaluation is in `aviation-converter-evaluation.md`; no converter was adopted.
+  evaluation is in `docs/archive/aviation-converter-evaluation.md`; no converter was adopted.
 - **Annex 3 conformance of a whole SPECI decision** and **TAF forecast quality**.

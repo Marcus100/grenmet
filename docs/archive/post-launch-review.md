@@ -1,5 +1,7 @@
 # Post-launch review template and next-release backlog
 
+> Archived 2026-12-11: unused template for the September 2026 launch; current source: none.
+
 **Status:** Historical record  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-23

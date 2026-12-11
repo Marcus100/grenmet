@@ -1182,7 +1182,7 @@ Extended offline migration smoke passed. Trivy policy then reported one MEDIUM
 Payload finding, zero blockers and zero exceptions. See [security review](../security.md#september-8-verification-update).
 Database migration execution still requires CI/staging acceptance.
 
-The [dependency audit](dependency-audit-2026-09-08.md) tracks remaining Python,
+The [dependency audit](../archive/dependency-audit-2026-09-08.md) tracks remaining Python,
 JavaScript and uv image/CI alignment work. Live OAuth is not configured fully;
 synthetic OAuth unit tests do not establish provider integration acceptance.
 

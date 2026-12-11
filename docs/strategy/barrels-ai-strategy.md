@@ -49,7 +49,7 @@ Existing domain services remain authoritative for transactions and rewards.
 
 ## Internal AI operations
 
-The [Printix operations brief pilot](../operations/printix-operations-brief-pilot.md)
+The [Printix operations brief pilot](../archive/printix-operations-brief-pilot.md)
 tests AI in event operations using operator-verified checklist results and
 aggregate counts. A Barrels operator reviews both a deterministic brief and an
 AI-assisted draft. The comparison measures time through correction, missed

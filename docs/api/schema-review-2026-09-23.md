@@ -92,5 +92,5 @@ independent review, optimistic conflict, unchanged accepted originals, correctio
 chain and duplicate submission handling. WIS2 publication uses only the approved
 handoff with traceable observation/revision; it is not implied by acceptance.
 
-See [readiness evidence](../operations/launch-readiness-coverage.md) and
+See [readiness evidence](../archive/launch-readiness-coverage.md) and
 [Clean/Quality/CMS proposals](../products/gaa-clean-quality-cms-proposals.md).

@@ -1,5 +1,7 @@
 # GMS masterlist adoption and delivery brief
 
+> Archived 2026-12-11: planning brief of 10 Sep 2026; its source document is not in the repository; current source: [SOP index](../operations/sop-index.md).
+
 **Status:** Working plan  
 **Owner:** GMS (operational content); maintained by Barrels Grenada  
 **Last updated:** 2026-09-10
@@ -18,7 +20,7 @@ The source DOCX remains unchanged. This is a metadata inventory, not an import o
 
 ## What changes in project understanding
 
-The [SOP index](sop-index.md) describes software-era procedure gaps, while the masterlist names existing institutional procedures. A repository gap does not establish that GMS lacks a procedure. Retrieve and compare the source documents before drafting replacements. Keep institutional document numbers distinct from repository planning IDs and meteorological product identifiers.
+The [SOP index](../operations/sop-index.md) describes software-era procedure gaps, while the masterlist names existing institutional procedures. A repository gap does not establish that GMS lacks a procedure. Retrieve and compare the source documents before drafting replacements. Keep institutional document numbers distinct from repository planning IDs and meteorological product identifiers.
 
 Existing [authored product storage](../../apps/api/fastapi/src/wxproducts/models.py), [CAP audit records](../../apps/api/fastapi/src/cap/models.py), [staff credentials](../../apps/api/fastapi/src/baseline/models.py), and [SURFACE equipment/maintenance models](../../surface/api/wx/models.py) provide reuse points. They do not, by themselves, establish an accepted controlled-document or competency system.
 
@@ -59,7 +61,7 @@ Owners below are suggested roles, not assigned people. All items remain open.
 | ML-07 | Many storage fields are blank or point to M:/Z: drives, folders, cupboards or CAeM. | Document controller: locate files, establish access classification and durable storage; a path in the CSV is not a retrieved document. |
 | ML-08 | Repository SOP IDs and institutional MET codes differ; source headings include mixed subjects. | Document controller and engineering: approve many-to-many crosswalks without renumbering institutional records. |
 
-The retention difference is between supplied/project documents, not a determination of legal requirements. See [data architecture](../data-architecture.md) and the [draft quality framework](quality-verification-framework.md). Approved policy and applicability evidence must resolve it.
+The retention difference is between supplied/project documents, not a determination of legal requirements. See [data architecture](../data-architecture.md) and the [draft quality framework](../operations/quality-verification-framework.md). Approved policy and applicability evidence must resolve it.
 
 ## Delivery slices
 

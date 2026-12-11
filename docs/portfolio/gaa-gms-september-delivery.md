@@ -7,7 +7,7 @@
 Effective 23 September 2026. This amends September sequencing in the
 [client programme plan](gaa-gms-client-programme-plan.md), preserving original
 memoranda and the [F/E backlog](../internal/gms-product-strategy-and-roadmap.md).
-The [readiness ledger](../operations/launch-readiness-coverage.md) is the only
+The [readiness ledger](../archive/launch-readiness-coverage.md) is the only
 journey acceptance/status record.
 
 ## Active scope

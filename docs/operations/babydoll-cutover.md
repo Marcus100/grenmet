@@ -7,7 +7,7 @@
 
 This is the go-live checklist and test plan for moving Babydoll Beauty Bar's
 booking from its Acuity link onto Barrels Bookings in production. It builds on
-[babydoll-bookings-cutover.md](babydoll-bookings-cutover.md) (written 2026-10-20,
+[babydoll-bookings-cutover.md](../archive/babydoll-bookings-cutover.md) (written 2026-10-20,
 superseded 2026-11-13), which holds the long-form detail for the platform
 prerequisites (`ORG_SECRET_ENCRYPTION_KEYS`, Resend, reminder crons,
 `EMAIL_HASH_PEPPER`). Since that runbook was written the staff booking form

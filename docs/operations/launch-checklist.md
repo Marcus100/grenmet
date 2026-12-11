@@ -158,5 +158,5 @@ Also tick the provider accounts in the [account 2FA checklist](account-2fa-check
 - [Launch monitoring inputs](launch-monitoring-inputs.md)
 - [Incident runbook](incident-runbook.md)
 - [Release runbook](release-runbook.md)
-- [Post-launch review](post-launch-review.md)
-- [Launch findings register](launch-findings.md)
+- [Post-launch review](../archive/post-launch-review.md)
+- [Launch findings register](../archive/launch-findings.md)

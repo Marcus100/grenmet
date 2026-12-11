@@ -52,4 +52,4 @@ amendment). Everything is done from `admin.barrels.gd`; no API calls.
 - A suspended organisation cannot be given new access.
 - Every change appears under History on the organisation page, with your reason.
 
-For the rehearsal and event day, use [printix-rehearsal-checklist.md](printix-rehearsal-checklist.md).
+For the rehearsal and event day, use [printix-rehearsal-checklist.md](../archive/printix-rehearsal-checklist.md).

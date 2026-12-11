@@ -1,5 +1,7 @@
 # Babydoll bookings cutover
 
+> Archived 2026-12-11: superseded on 13 Nov 2026 when booking moved to the Barrels bookings site; current source: [Babydoll cutover](../operations/babydoll-cutover.md).
+
 **Status:** Superseded on 2026-11-13; kept for its production prerequisites  
 **Owner:** Barrels Grenada engineering (client decisions: Babydoll Beauty Bar owner)  
 **Last updated:** 2026-11-16 (state note for v1.3.0 added; the rest is as written on 2026-10-20)
@@ -20,7 +22,7 @@
 > Babydoll site is served by Cloudflare Pages, so every Vercel step below is
 > history.
 >
-> **Use [babydoll-cutover.md](babydoll-cutover.md) for the current state and
+> **Use [babydoll-cutover.md](../operations/babydoll-cutover.md) for the current state and
 > the go-live order** (updated 16 Nov 2026). Corrections to this page, 14 Nov
 > 2026: `POST /bookings/org/bookings`, the `apps/web/bookings` app with
 > `/studio` (agenda, New booking, confirm and the other actions) and its

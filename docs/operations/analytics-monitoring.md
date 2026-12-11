@@ -464,7 +464,7 @@ Each droplet has DigitalOcean alert policies for CPU, memory and disk (warning
 and critical thresholds, sustained 5 minutes, email only); read the current
 policies in the DigitalOcean dashboard. The 2 Oct 2026 pilot evidence (staging
 probe snapshot and provider summary) is archived in
-[`docs/archive/operations/monitoring-evidence/`](../archive/operations/monitoring-evidence/).
+[`docs/archive/monitoring-evidence/`](../archive/monitoring-evidence/).
 
 ## Heartbeats and installation
 

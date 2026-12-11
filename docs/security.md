@@ -103,7 +103,7 @@ The following are not globally implemented yet:
 
 Do not document these as complete controls until code or infrastructure exists.
 
-The [secure development gap check](operations/ssdf-gap-check.md) compares the repository with the NIST SSDF and ranks further gaps. Secret scanning with push protection, Dependabot alerts and Dependabot security updates were switched on after that assessment.
+The [secure development gap check](archive/ssdf-gap-check.md) compares the repository with the NIST SSDF and ranks further gaps. Secret scanning with push protection, Dependabot alerts and Dependabot security updates were switched on after that assessment.
 
 ## Supply-chain checks
 
@@ -336,7 +336,7 @@ regenerated accordingly. Real image scan and staging acceptance remain required.
 Live Google OAuth configuration and provider callback verification are pending;
 local auth tests use synthetic settings and do not contact Google.
 
-The [workspace dependency audit](operations/dependency-audit-2026-09-08.md)
+The [workspace dependency audit](archive/dependency-audit-2026-09-08.md)
 records available upgrades, intentional holds and package-manager version drift.
 
 Framework candidate local verification: Ruff passes; mypy passes all 142 source

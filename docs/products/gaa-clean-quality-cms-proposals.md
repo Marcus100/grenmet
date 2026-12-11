@@ -5,7 +5,7 @@
 **Last updated:** 2026-09-23
 
 Prepared 23 September 2026. **Proposed, not approved or operational.**
-Acceptance evidence belongs in the [readiness ledger](../operations/launch-readiness-coverage.md)
+Acceptance evidence belongs in the [readiness ledger](../archive/launch-readiness-coverage.md)
 (J-Clean, J-Quality, J-CMS). HR/People changes belong to the separate workstream.
 These proposals are concrete review boundaries; no tables, permissions or
 mutation endpoints described below have been installed.
@@ -133,7 +133,7 @@ Acceptance: independent document approval/supersession, restricted-record denial
 action submission and review, rejected closure with unfinished action, independent
 closure/reopening and concurrent revision conflict. Owner: **unassigned**.
 
-Until this module is approved, use the [document findings register](../operations/launch-findings.md).
+Until this module is approved, use the [document findings register](../archive/launch-findings.md).
 
 ## CMS references to Forecast Studio products
 

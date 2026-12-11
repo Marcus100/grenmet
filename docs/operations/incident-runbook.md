@@ -99,8 +99,8 @@ Public posts on `status.barrels.gd` follow the routine and templates in
 
 Within 5 working days, write the review: timeline, impact, cause, what worked,
 what did not, and actions with owners and due dates. Use the structure and
-backlog method in [post-launch review](post-launch-review.md), record the
-findings in [launch findings](launch-findings.md) and, for repeated friction,
+backlog method in [post-launch review](../archive/post-launch-review.md), record the
+findings in [launch findings](../archive/launch-findings.md) and, for repeated friction,
 open GitHub issues. Update this runbook and the affected controls so the same
 incident cannot recur silently.
 
