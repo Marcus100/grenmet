@@ -1,5 +1,7 @@
 # Design System Migration to gaa-admin
 
+> Archived 2026-12-11: `@barrelsgd/ui` is the shared UI package in use and design work follows the lane specs, so this tracker is no longer kept; current source: [design system](../design-system.md) and the lane specs in [docs/design](../design/).
+
 **Status:** In progress
 **Started:** 2026-05-31
 **Owner:** Eugine Whint  

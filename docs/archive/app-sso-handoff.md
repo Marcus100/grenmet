@@ -1,5 +1,7 @@
 # Exec plan: single sign-on handoff across `*.barrels.gd`
 
+> Archived 2026-12-11: all four phases are built and ADR-0017 was accepted on 2026-11-15; current source: [ADR-0017](../adr/0017-single-sign-on-handoff.md) and [auth decisions](../api/auth-decisions.md).
+
 Decision record: ADR-0017 (proposed), building on ADR-0016.
 Status: **steps 1–4 built; each site's "Sign in" switches on with its secret.** Each phase ships and
 **Owner:** Barrels Grenada engineering  

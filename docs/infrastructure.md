@@ -130,7 +130,7 @@ arguments shown in the [manual procedure](deployment.md#manual-deploy-fallback--
 Implemented backup behavior:
 
 - Dumps `app_prod`, `wxwatch`, `wxproducts`, `janitorial`, `transport` and `eregister`, plus `gms_cms` when `CMS_BACKUP_ENABLED=true`, with `pg_dump --format=custom --compress=9`.
-- Does not encrypt the dumps itself: they rely on the Spaces bucket's access control. Off-provider encrypted backups are an open owner item (`docs/exec-plans/product-and-hardening-handoff.md`).
+- Does not encrypt the dumps itself: they rely on the Spaces bucket's access control. Off-provider encrypted backups are an open owner item (owner-blocked table in `docs/archive/product-and-hardening-handoff.md`).
 - Restores each dump into a temporary database to verify integrity.
 - Uploads each dump to DigitalOcean Spaces under `production/YYYY/MM/DD/`.
 - Keeps local dump files for `BACKUP_RETENTION_DAYS=30`.
