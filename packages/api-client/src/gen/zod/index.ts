@@ -1477,6 +1477,7 @@ export {
   authUpdateMyProfileStatus200Schema,
   authUpdateMyProfileStatus401Schema,
   authUpdateMyProfileStatus403Schema,
+  authUpdateMyProfileStatus409Schema,
   authUpdateMyProfileStatus422Schema,
   authUpdateMyProfileStatus429Schema,
 } from "./authUpdateMyProfileSchema.js";
@@ -8599,6 +8600,7 @@ export {
   hrUpdateHrProfileMeStatus401Schema,
   hrUpdateHrProfileMeStatus403Schema,
   hrUpdateHrProfileMeStatus404Schema,
+  hrUpdateHrProfileMeStatus409Schema,
   hrUpdateHrProfileMeStatus422Schema,
 } from "./hrUpdateHrProfileMeSchema.js";
 export {

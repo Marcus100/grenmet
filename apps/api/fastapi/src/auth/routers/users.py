@@ -205,7 +205,7 @@ async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
         },
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
-            "description": "Email already exists",
+            "description": "Email already exists, or the account has been deleted",
         },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": ApiError,
@@ -276,6 +276,10 @@ async def read_my_profile(*, current_user: OwnAccountUser) -> Any:
         status.HTTP_403_FORBIDDEN: {
             "model": ApiError,
             "description": "Date of birth moved earlier, or added again after removal",
+        },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The account has been deleted",
         },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
@@ -752,7 +756,7 @@ _GMS_PORTAL_USER_FIELDS = frozenset(
         status.HTTP_404_NOT_FOUND: {"model": ApiError, "description": "User not found"},
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
-            "description": "Email already exists, or removing superuser status or deactivating the account would leave no active superuser",
+            "description": "Email already exists, the account has been deleted, or removing superuser status or deactivating the account would leave no active superuser",
         },
     },
 )
