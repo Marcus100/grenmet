@@ -723,9 +723,9 @@ def _premium_after(
     Only the subscription's own items decide: true when one is the configured Premium
     price, false when items are listed without it, so removing the item always clears
     the flag. Checkout metadata is never read (it would outlive the item). An event
-    without items keeps the stored flag. A trialing subscription has the base plan but
-    not Premium (owner decision: Premium includes paid messages, so it needs a paid
-    status); the update that ends the trial sets it. Stripe's times are whole seconds,
+    without items keeps the stored flag. Premium needs a paid status (owner decision:
+    it includes paid messages): the flag turns on only for ``active``; ``past_due``
+    keeps it only if it was already on (#3536); trialing, unpaid and the rest clear it. Stripe's times are whole seconds,
     so on a same-second tie with the last applied event the order is unknowable and
     the stored flag is kept; the next subscription event corrects it. Invoice and
     checkout events never reach this function."""
@@ -747,7 +747,15 @@ def _premium_after(
         and item["price"].get("id") == premium_id
         for item in data
     )
-    return bool(premium_id) and has_item and obj.get("status") != "trialing"
+    if not premium_id or not has_item:
+        return False
+    status = obj.get("status")
+    if status == "active":
+        return True
+    # A subscription that has not paid (a trial whose first charge failed) must not
+    # gain Premium during dunning (#3536); one that already had it keeps it until
+    # Stripe says otherwise.
+    return status == "past_due" and subscription.premium
 
 
 async def _subscription_event(
