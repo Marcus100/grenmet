@@ -12,6 +12,8 @@ from src.utils.secret_value import secret_value
 from .config import BillingConfig, billing_settings
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from stripe.params.checkout import SessionCreateParams
 from .exceptions import (
     BillingLiveModeRefusedError,
@@ -66,6 +68,10 @@ class CheckoutSessionState:
     id: str
     status: str
     url: str | None
+    #: The Bookings options the session was created with (#2898), read back from its
+    #: metadata so a repeat checkout with other options can replace it.
+    extra_logins: int = 0
+    premium: bool = False
 
 
 @dataclass(frozen=True)
@@ -107,6 +113,8 @@ class StripeGateway(Protocol):
     def get_app_subscription_checkout(
         self, *, session_id: str
     ) -> CheckoutSessionState: ...
+
+    def expire_app_subscription_checkout(self, *, session_id: str) -> None: ...
 
     def create_billing_portal_session(
         self, *, customer_id: str, return_url: str
@@ -255,11 +263,24 @@ class StripeSdkGateway:
             session = client.v1.checkout.sessions.retrieve(session_id)
         except stripe.StripeError as exc:
             raise BillingProviderError("Stripe Checkout request failed") from exc
+        metadata = cast("Mapping[str, str]", session.metadata or {})
+        extra = metadata.get("extra_logins", "0")
         return CheckoutSessionState(
             id=session.id,
             status=session.status or "",
             url=session.url if session.status == "open" else None,
+            extra_logins=int(extra) if extra.isdigit() else 0,
+            premium=metadata.get("premium") == "true",
         )
+
+    def expire_app_subscription_checkout(self, *, session_id: str) -> None:
+        """Expire an open Checkout Session, so a replacement can take its place."""
+        secret_key = self._stripe_key()
+        try:
+            client = stripe.StripeClient(secret_key, max_network_retries=2)
+            client.v1.checkout.sessions.expire(session_id)
+        except stripe.StripeError as exc:
+            raise BillingProviderError("Stripe Checkout request failed") from exc
 
     def create_billing_portal_session(
         self, *, customer_id: str, return_url: str

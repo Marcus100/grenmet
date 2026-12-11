@@ -72,6 +72,7 @@ class FakeAppGateway:
         self.session_status: dict[str, str] = {}
         self.portal_calls: list[dict[str, Any]] = []
         self.portal_error: Exception | None = None
+        self.expired: list[str] = []
 
     def create_billing_portal_session(self, **kwargs: Any) -> str:
         self.portal_calls.append(kwargs)
@@ -95,7 +96,20 @@ class FakeAppGateway:
             if status == "open"
             else None
         )
-        return CheckoutSessionState(id=session_id, status=status, url=url)
+        # Options come from the call that made the session, as Stripe's metadata would.
+        index = int(session_id.rsplit("_", 1)[1]) - 1
+        made = self.calls[index] if 0 <= index < len(self.calls) else {}
+        return CheckoutSessionState(
+            id=session_id,
+            status=status,
+            url=url,
+            extra_logins=made.get("extra_login_quantity", 0),
+            premium=bool(made.get("premium_price_id")),
+        )
+
+    def expire_app_subscription_checkout(self, *, session_id: str) -> None:
+        self.expired.append(session_id)
+        self.session_status[session_id] = "expired"
 
     def create_subscription_checkout(self, **kwargs: Any) -> CheckoutSessionResult:
         raise AssertionError("the invoicing-era checkout is not used here")
@@ -1232,6 +1246,7 @@ def _retrieving_client(
                 id=session_id,
                 status=status,
                 url=f"https://checkout.stripe.com/c/pay/{session_id}",
+                metadata={"extra_logins": "2", "premium": "true"},
             )
 
     def client(*_args: object, **_kwargs: object) -> SimpleNamespace:
@@ -1257,6 +1272,8 @@ def test_retrieve_returns_the_url_of_an_open_session(
         id="cs_open_1",
         status="open",
         url="https://checkout.stripe.com/c/pay/cs_open_1",
+        extra_logins=2,
+        premium=True,
     )
     assert seen == ["cs_open_1"]
 
@@ -1754,6 +1771,10 @@ async def test_checkout_bills_extra_logins_as_quantity_and_premium_flat(
         {"price": price, "quantity": quantity} for price, quantity in items
     ]
     assert ("premium" in params["metadata"]) is premium
+    if logins > 1:
+        assert params["metadata"]["extra_logins"] == str(logins - 1)
+    else:
+        assert "extra_logins" not in params["metadata"]
 
 
 @pytest.mark.usefixtures("plan_seed")
@@ -1794,6 +1815,88 @@ async def test_staff_login_count_is_bounded(
     response = await async_client.post(
         f"{API}/checkout",
         json={"plan_key": PLAN, "staff_logins": logins},
+        headers=headers_for(user, org.id),
+    )
+
+    assert response.status_code == 422
+    assert fake_gateway.calls == []
+
+
+@pytest.mark.usefixtures("plan_seed", "seat_prices")
+async def test_repeat_checkout_with_the_same_options_resumes_the_session(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    fake_gateway: FakeAppGateway,
+) -> None:
+    user, org = await _org(db_async, MembershipRole.OWNER)
+    headers = headers_for(user, org.id)
+    body = {"plan_key": PLAN, "staff_logins": 3, "premium": True}
+    first = await async_client.post(f"{API}/checkout", json=body, headers=headers)
+    second = await async_client.post(f"{API}/checkout", json=body, headers=headers)
+
+    assert second.json() == first.json()
+    assert len(fake_gateway.calls) == 1
+    assert fake_gateway.expired == []
+
+
+@pytest.mark.usefixtures("plan_seed", "seat_prices")
+async def test_repeat_checkout_with_other_options_replaces_the_session(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    fake_gateway: FakeAppGateway,
+) -> None:
+    # Quoted 1 login, then 5 logins and Premium: the old session must not be resumed.
+    user, org = await _org(db_async, MembershipRole.OWNER)
+    headers = headers_for(user, org.id)
+    first = await async_client.post(
+        f"{API}/checkout", json={"plan_key": PLAN}, headers=headers
+    )
+    second = await async_client.post(
+        f"{API}/checkout",
+        json={"plan_key": PLAN, "staff_logins": 5, "premium": True},
+        headers=headers,
+    )
+
+    assert second.status_code == 201
+    assert second.json()["id"] != first.json()["id"]
+    assert fake_gateway.expired == ["cs_test_app_fake_1"]
+    assert fake_gateway.calls[1]["extra_login_quantity"] == 4
+    assert fake_gateway.calls[1]["premium_price_id"] == PREMIUM_ID
+    old = await _fresh(db_async, uuid.UUID(first.json()["id"]))
+    new = await _fresh(db_async, uuid.UUID(second.json()["id"]))
+    assert old.status == "canceled"
+    assert new.status == "incomplete"
+    assert new.checkout_session_id == "cs_test_app_fake_2"
+
+
+@pytest.mark.usefixtures("plan_seed", "seat_prices")
+async def test_options_on_another_plan_are_refused_with_422(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    fake_gateway: FakeAppGateway,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    other = "other-monthly"
+    db_async.add(
+        Plan(
+            key=other,
+            app_key="other",
+            interval="month",
+            active=True,
+            name="Other monthly",
+        )
+    )
+    await db_async.flush()
+    db_async.add(PlanPrice(plan_key=other, currency="XCD", amount_minor=1000))
+    await db_async.commit()
+    monkeypatch.setitem(
+        billing_settings.STRIPE_PRICES, f"{other}:XCD", "price_test_other_xcd"
+    )
+    user, org = await _org(db_async, MembershipRole.OWNER)
+
+    response = await async_client.post(
+        f"{API}/checkout",
+        json={"plan_key": other, "staff_logins": 2},
         headers=headers_for(user, org.id),
     )
 

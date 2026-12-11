@@ -16,10 +16,10 @@ Slice 2 (the plan page and checkout quantity) is built; this step and the notice
    subscription item quantity, staff logins minus one); Premium add-on 3000.
 3. Put the new price ids in the production `BILLING_STRIPE_PRICES` secret, then
    redeploy. The keys are `bookings-monthly:XCD` (the new base price: today it holds
-   the old flat price id), `bookings-monthly-extra-login:XCD` and
+   the old flat price id: **replace it before release**, because until then a one-login checkout charges the old XCD 30), `bookings-monthly-extra-login:XCD` and
    `bookings-monthly-premium:XCD`. Checkout sends the base at quantity 1, the extra-login
    price at quantity staff logins minus one (left out at 0) and Premium at quantity 1;
-   a missing id answers 503 before Stripe is called. Also update the `bookings-monthly`
+   a missing id answers 503 before Stripe is called, and the plan page hides checkout for a choice whose price is not listed. A repeat checkout with other options expires the old open session and makes a new one. Also update the `bookings-monthly`
    `plan_price` row (still 3000, read as `amount_minor` in the subscription list) in the
    same change. Do not edit or delete the old price: existing subscriptions
    keep it until they are moved.

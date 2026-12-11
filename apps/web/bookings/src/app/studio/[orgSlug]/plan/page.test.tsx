@@ -442,4 +442,37 @@ describe("/studio/[orgSlug]/plan", () => {
     expect(screen.queryByRole("button", START)).not.toBeInTheDocument();
     expect(reportError).toHaveBeenCalledWith(error, "studio");
   });
+
+  it("offers no checkout for logins or Premium whose Stripe prices are not listed", async () => {
+    // Only the base price is listed: three logins would be a 503 at checkout.
+    await renderPage({ logins: "3" });
+    expect(screen.queryByRole("button", START)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("This choice is not available yet")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(SOON_TITLE)).not.toBeInTheDocument();
+  });
+
+  it("offers checkout for the choice when every price it needs is listed", async () => {
+    vi.mocked(listAppSubscriptions).mockResolvedValue(
+      listing(
+        [],
+        [
+          PURCHASABLE,
+          "bookings-monthly-extra-login:XCD",
+          "bookings-monthly-premium:XCD",
+        ]
+      )
+    );
+    await renderPage({ logins: "3", premium: "1" });
+    expect(screen.getByRole("button", START)).toBeInTheDocument();
+    expect(
+      screen.queryByText("This choice is not available yet")
+    ).not.toBeInTheDocument();
+  });
+
+  it("still offers one login without Premium when only the base is listed", async () => {
+    await renderPage({ logins: "1" });
+    expect(screen.getByRole("button", START)).toBeInTheDocument();
+  });
 });

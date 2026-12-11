@@ -39,7 +39,7 @@ import { getBookingsPricing, listAppSubscriptions } from "@/lib/studio-api";
 import type { StudioFailure } from "@/lib/studio-errors";
 import { loadOrganisation } from "@/lib/studio-page";
 import { canManageBookings } from "@/lib/studio-view";
-import { isPurchasable } from "./purchasable";
+import { availability } from "./purchasable";
 
 export const metadata: Metadata = {
   title: "Plan & billing",
@@ -92,6 +92,33 @@ async function readPricing(
 /** A repeated query value is no value, as it was before the quote form. */
 function singleParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? undefined : value;
+}
+
+/** Why there is no checkout button, when the plan or the chosen options cannot be bought yet. */
+function OfferNote({
+  offer,
+  wanted,
+}: {
+  offer: ReturnType<typeof availability>;
+  wanted: boolean;
+}) {
+  if (!wanted || offer === "ready") {
+    return null;
+  }
+  if (offer === "options") {
+    return (
+      <EmptyState
+        description="This number of logins or Premium cannot be bought online yet. Choose one login without Premium to start now, or tell Barrels what you need."
+        title="This choice is not available yet"
+      />
+    );
+  }
+  return (
+    <EmptyState
+      description="You can start the Bookings plan here once paid plans open. Nothing is charged until then."
+      title="Paid plans open soon"
+    />
+  );
 }
 
 function PricingBlock({
@@ -173,13 +200,14 @@ export default async function PlanPage({
   // checkout answers 503 until Stripe is configured, so a plan that is not listed
   // as purchasable shows the "open soon" note instead of any checkout button.
   const wanted = read.ok ? checkoutAction(state) : null;
-  const purchasable =
-    read.ok &&
-    isPurchasable(read.purchasable, BOOKINGS_PLAN_KEY, PLAN_CURRENCY);
+  const offer = read.ok
+    ? availability(read.purchasable, BOOKINGS_PLAN_KEY, PLAN_CURRENCY, choice)
+    : "closed";
+  const purchasable = offer === "ready";
   // Checkout is offered only with a loaded price list, so nobody starts a plan
   // whose price they could not see.
   const action = purchasable && pricing ? wanted : null;
-  const comingSoon = wanted !== null && !purchasable;
+  const comingSoon = wanted !== null && offer === "closed";
   const copy = planCopy(state);
   // An open checkout cannot be continued while paid plans are closed, so its
   // heading must not ask for an action.
@@ -250,12 +278,7 @@ export default async function PlanPage({
             <p className="text-foreground/80 text-sm">{BILLING_CANCEL_NOTE}</p>
           </div>
         ) : null}
-        {comingSoon ? (
-          <EmptyState
-            description="You can start the Bookings plan here once paid plans open. Nothing is charged until then."
-            title="Paid plans open soon"
-          />
-        ) : null}
+        <OfferNote offer={offer} wanted={wanted !== null} />
       </section>
     </div>
   );

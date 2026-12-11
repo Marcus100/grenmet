@@ -161,6 +161,8 @@ async def _resume_pending(
     pending: AppSubscription,
     plan_key: str,
     currency: str,
+    extra_logins: int = 0,
+    premium: bool = False,
 ) -> AppSubscriptionCheckoutPublic | None:
     """Answer a repeat checkout while a live row exists (issue #1723 item 2).
 
@@ -186,7 +188,16 @@ async def _resume_pending(
         gateway.get_app_subscription_checkout,
         session_id=checkout_session_id,
     )
-    if state.status == "open" and state.url:
+    replaced = state.status == "open" and (
+        state.extra_logins != extra_logins or state.premium != premium
+    )
+    if replaced:
+        # The options changed since this session was made (#2898): resuming it would
+        # charge what was quoted before. Expire it and make a new one.
+        await run_in_threadpool(
+            gateway.expire_app_subscription_checkout, session_id=checkout_session_id
+        )
+    elif state.status == "open" and state.url:
         logger.info(
             "App subscription checkout resumed",
             extra={
@@ -197,7 +208,7 @@ async def _resume_pending(
         return AppSubscriptionCheckoutPublic.model_validate(
             {"id": pending.id, "url": state.url}
         )
-    if state.status != "expired":
+    elif state.status != "expired":
         raise AppSubscriptionAlreadyExistsError()
 
     await session.refresh(pending, with_for_update=True)
@@ -424,6 +435,8 @@ async def start_checkout(
             pending=live,
             plan_key=plan.key,
             currency=payload.currency,
+            extra_logins=extra_logins,
+            premium=payload.premium,
         )
         if resumed is not None:
             return resumed
