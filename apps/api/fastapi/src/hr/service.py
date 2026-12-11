@@ -1002,6 +1002,21 @@ async def update_employment_for_user(
             raise HRPermissionDeniedError(
                 hr_constants.ERROR_TRANSFER_NEEDS_ORGANISATION_AUTHORITY
             )
+        # A status change pauses (INACTIVE) or ends (any change, reinstatement
+        # included) the person's organisation-wide roles, so it needs the same
+        # authority as a transfer (#3352).
+        if (
+            status_changed
+            and not organisation_wide
+            and await holds_live_organisation_wide_assignment(
+                session,
+                user_id=target_user_id,
+                organisation_id=employment.organisation_id,
+            )
+        ):
+            raise HRPermissionDeniedError(
+                hr_constants.ERROR_STATUS_CHANGE_NEEDS_ORGANISATION_AUTHORITY
+            )
         # Setting, moving or clearing an end date changes when the person's roles
         # end, so it needs the same authority as a transfer when they hold
         # organisation-wide roles (#794, #797). Clearing one is covered too.
