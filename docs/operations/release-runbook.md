@@ -778,6 +778,12 @@ Security updates ignore that setting and open against `main`. The **Dependabot
 retarget** workflow (`dependabot-retarget.yml`) moves each one to `dev` when it
 opens, so it follows dev → staging → main like any other change.
 
+Routine version updates arrive weekly (Monday 06:00 Grenada time) as one grouped
+pull request per ecosystem: GitHub Actions, uv (the AWS stack in its own group), npm
+(Biome and Ultracite excluded) and one `docker-images` group for every Dockerfile and
+compose file. Major versions are not grouped and open on their own. Security updates
+ignore the schedule, groups and limits, and open at once.
+
 1. **Rebase after a retarget.** The branch was cut from `main`, and a change made
    with the workflow token does not start CI. Comment `@dependabot rebase` on the
    pull request, then review it on `dev` once CI passes.
