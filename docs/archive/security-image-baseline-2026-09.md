@@ -2,10 +2,14 @@
 
 > Archived 2026-12-11: September 2026 baseline review and remediation record, overtaken by later upgrades and the daily registry scan; current source: [security.md](../security.md#image-vulnerability-policy).
 
+**Status:** Archived  
+**Owner:** Barrels Grenada engineering  
+**Last updated:** 2026-12-11
+
 These sections were moved out of the security baseline unchanged. Versions,
 counts and "pending" steps describe September 2026, not the current images.
 
-### Initial baseline review — September 8, 2026
+## Initial baseline review — September 8, 2026
 
 GitHub's open staging alerts were filtered to commit
 `979522b4e18eb8dba5b355a03d830b4d7098c677`, excluding stale commit results.
@@ -26,7 +30,7 @@ compiler used to rebuild affected binaries; installing another Go runtime does
 not fix those embedded binaries. Do not blanket-ignore findings based only on
 an assumed lack of reachability.
 
-### Node runtime remediation candidate
+## Node runtime remediation candidate
 
 The nine Node Dockerfiles now separate `build-base` from `runtime-base`.
 Builders retain Corepack/pnpm for frozen installs and compilation. Final web
@@ -44,7 +48,7 @@ This candidate is not proof of a clean vulnerability baseline. Exact image
 builds/scans and staging acceptance are pending. The framework upgrade and CMS compiler remediation are tracked below;
 full API database regressions and remaining image scans are required. No vulnerability exceptions were added.
 
-### CMS migration compiler remediation candidate
+## CMS migration compiler remediation candidate
 
 The operator's first rebuilt CMS migration image passed offline smoke but failed
 vulnerability policy (133 reported findings; no exceptions). Blocking entries
@@ -61,7 +65,7 @@ for an unchanged schema. This is compatibility evidence, not a clean-image scan
 or a database migration. Rebuild, rescan and run CI/staging database gates before
 acceptance. No exceptions or scanner exclusions were added.
 
-### Cryptography remediation candidate
+## Cryptography remediation candidate
 
 A targeted uv resolution updated only cryptography 49.0.0 to 50.0.1 and
 PyOpenSSL 26.3.0 to 26.4.0 in the shared lockfile. PyOpenSSL is used by the
@@ -86,7 +90,7 @@ References: [Trivy vulnerability detection](https://www.trivy.dev/docs/dev/guide
 [Trivy filtering](https://trivy.dev/docs/dev/docs/configuration/filtering/), and
 [Docker test-before-push](https://docs.docker.com/build/ci/github-actions/test-before-push/).
 
-### September 8 verification update
+## September 8 verification update
 
 The rebuilt CMS migration image (config
 `sha256:46e9d150e03cb903a795b126d510919040ac6ce3e410597cb2e4be0af296bc11`)
@@ -123,7 +127,7 @@ credentials and Starlette's deprecated httpx TestClient integration. The host
 recreated its virtual environment because the previous interpreter link was
 invalid; do not infer that this proves the cause of earlier database timeouts.
 
-### API Debian runtime follow-up
+## API Debian runtime follow-up
 
 The operator's API image scan reported 325 findings with no policy blockers or
 exceptions. Six fixable UNKNOWN entries identify two installed packages:
