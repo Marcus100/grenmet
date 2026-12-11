@@ -92,16 +92,24 @@ class AppDefinition:
             raise ValueError("A public client cannot be a staff app")
         if not self.redirect_uris:
             raise ValueError("A public client needs registered redirect URIs")
+        app_origin = urlsplit(self.url)
         for uri in self.redirect_uris:
             parsed = urlsplit(uri)
-            local = parsed.hostname in {"localhost", "127.0.0.1"}
-            if (
-                parsed.scheme not in ({"https", "http"} if local else {"https"})
-                or not parsed.hostname
-                or parsed.fragment
-                or parsed.query
-            ):
+            loopback = parsed.hostname in {"localhost", "127.0.0.1"}
+            if parsed.username is not None or parsed.password is not None:
+                raise ValueError(f"Redirect URI must not carry credentials: {uri}")
+            if parsed.fragment or parsed.query or not parsed.hostname:
                 raise ValueError(f"Redirect URI must be https with no query: {uri}")
+            if loopback and parsed.scheme == "http":
+                # Local development only; never registered in staging or production.
+                if auth_settings.ENVIRONMENT != "local":
+                    raise ValueError(f"Redirect URI must be https: {uri}")
+            elif parsed.scheme != "https" or (
+                (parsed.scheme, parsed.netloc) != (app_origin.scheme, app_origin.netloc)
+            ):
+                raise ValueError(
+                    f"Redirect URI must be https on the app's own origin: {uri}"
+                )
 
     async def admits(self, *, session: AsyncSession, user: User) -> bool:
         """Whether this app's own rule admits an otherwise staff-eligible user.

@@ -1125,6 +1125,10 @@ async def handoff_redeem(
     matches = data.get("app") == app.key and secrets.compare_digest(
         str(data.get("state", "")), modern_service.digest(body.state)
     )
+    if not app.public_client and "code_challenge" in data:
+        # A code issued to a public client never redeems with a secret alone, even
+        # if the registry has since made this app confidential.
+        matches = False
     if app.public_client and matches:
         matches = (
             body.code_verifier is not None

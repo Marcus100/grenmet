@@ -1,5 +1,6 @@
 """PKCE handoff for public clients: phone apps with no server (ADR-0086, #3611)."""
 
+import asyncio
 import base64
 import hashlib
 import secrets
@@ -325,24 +326,118 @@ async def test_confidential_client_is_unchanged(async_client, db_async, seeded):
     assert redeemed.status_code == 200, redeemed.text
 
 
-def test_public_client_registration_rules():
-    events = replace(apps.get_app("events"), client_secret="events-test-secret-01")
-    with pytest.raises(ValueError, match="redirect"):
-        replace(events, client_secret="", public_client=True, redirect_uris=())
-    with pytest.raises(ValueError, match="secret"):
-        replace(events, public_client=True, redirect_uris=(REDIRECT,))
-    with pytest.raises(ValueError, match="https"):
-        replace(
-            events,
-            client_secret="",
-            public_client=True,
-            redirect_uris=("http://salesbus.barrels.gd/x",),
-        )
-    with pytest.raises(ValueError, match="staff"):
-        replace(
-            events,
-            client_secret="",
-            public_client=True,
-            redirect_uris=(REDIRECT,),
-            scope="staff",
-        )
+def test_public_client_registration_rules(monkeypatch):
+    base = replace(
+        apps.get_app("events"),
+        client_secret="",
+        url="https://salesbus.barrels.gd",
+        scope="app",
+    )
+    ok = replace(base, public_client=True, redirect_uris=(REDIRECT,))
+    assert ok.sso
+
+    def refused(match, **changes):
+        with pytest.raises(ValueError, match=match):
+            replace(
+                base, public_client=True, **{"redirect_uris": (REDIRECT,), **changes}
+            )
+
+    refused("redirect", redirect_uris=())
+    refused("secret", client_secret="events-test-secret-01")
+    refused("staff", scope="staff")
+    refused("https", redirect_uris=("http://salesbus.barrels.gd/x",))
+    refused("credentials", redirect_uris=("https://user:pw@salesbus.barrels.gd/x",))
+    refused("credentials", redirect_uris=("https://user@salesbus.barrels.gd/x",))
+    refused("own origin", redirect_uris=("https://evil.example.com/x",))
+    refused("own origin", redirect_uris=("https://salesbus.barrels.gd:8443/x",))
+    refused("no query", redirect_uris=("https://salesbus.barrels.gd/x?a=1",))
+    refused("no query", redirect_uris=("https://salesbus.barrels.gd/x#f",))
+
+    # Loopback http is for local development only.
+    local = ("http://localhost:3030/",)
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", "local")
+    replace(base, public_client=True, redirect_uris=local)
+    for environment in ("staging", "production"):
+        monkeypatch.setattr(auth_settings, "ENVIRONMENT", environment)
+        refused("https", redirect_uris=local)
+
+
+@pytest.mark.asyncio
+async def test_public_code_is_useless_at_a_confidential_app(
+    async_client, db_async, seeded
+):
+    _ = seeded
+    started, state, verifier = await _issue(async_client, db_async)
+    # Events is confidential: its secret and a verifier do not redeem it, and the
+    # attempt spends the code.
+    response = await _redeem(
+        async_client,
+        started["code"],
+        state,
+        verifier,
+        base="/api/v1/auth/apps/events",
+        client_secret=EVENTS_SECRET,
+    )
+    assert response.status_code == 400
+    assert (
+        await _redeem(async_client, started["code"], state, verifier)
+    ).status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_confidential_code_is_useless_at_a_public_app(
+    async_client, db_async, seeded
+):
+    _ = seeded
+    secret = await _account_session(db_async)
+    state, verifier = _state(), _verifier()
+    started = await async_client.post(
+        "/api/v1/auth/apps/events/handoff",
+        json={"session_token": secret, "state": state, "join": True},
+    )
+    assert started.status_code == 200, started.text
+    response = await _redeem(async_client, started.json()["code"], state, verifier)
+    assert response.status_code == 400
+    # The code is spent, so the app it belongs to can't use it either.
+    spent = await async_client.post(
+        "/api/v1/auth/apps/events/handoff/redeem",
+        json={
+            "code": started.json()["code"],
+            "state": state,
+            "client_secret": EVENTS_SECRET,
+        },
+    )
+    assert spent.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_code_issued_to_a_public_app_is_refused_if_it_turns_confidential(
+    async_client, db_async, seeded, monkeypatch
+):
+    _ = seeded
+    started, state, _verifier_value = await _issue(async_client, db_async)
+    table = apps._apps()
+    table["salesbus"] = replace(
+        table["salesbus"],
+        public_client=False,
+        redirect_uris=(),
+        client_secret=EVENTS_SECRET,
+    )
+    monkeypatch.setattr(apps, "_apps", lambda: table)
+    response = await _redeem(
+        async_client, started["code"], state, client_secret=EVENTS_SECRET
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_concurrent_double_redeem_gives_one_session(
+    async_client, db_async, seeded
+):
+    _ = seeded
+    started, state, verifier = await _issue(async_client, db_async)
+    results = await asyncio.gather(
+        *(_redeem(async_client, started["code"], state, verifier) for _ in range(4))
+    )
+    codes = sorted(response.status_code for response in results)
+    assert codes == [200, 400, 400, 400], codes
