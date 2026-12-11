@@ -27,6 +27,7 @@ const RESEND = /^send a new code$/iu;
 const NEW_CODE_SENT = /new code sent/iu;
 const CODE_SUBJECT = /is your Barrels code/iu;
 const USE_DEVICE = /^use face id or fingerprint$/iu;
+const NOT_NOW = /^not now$/iu;
 const SAVED_CODES = /^i have saved them$/iu;
 const SIGN_IN_WITH_PASSKEY = /^sign in with a passkey$/iu;
 const RENAME = /^rename passkey/iu;
@@ -140,6 +141,11 @@ test("a person adds a passkey, signs in with it, renames it, removes it and stil
     // 5. The emailed code still signs in.
     await context.clearCookies();
     await signInWithCode(page, mailbox, email, true);
+    // Signed in again by the code alone. The offer marker is a cookie that
+    // clearCookies removed and the account has no passkey now, so the upgrade
+    // prompt shows again; "Not now" goes on to the account home.
+    await expect(page).toHaveURL(PASSKEY_PROMPT);
+    await page.getByRole("button", { name: NOT_NOW }).click();
     await expect(page).toHaveURL(ACCOUNT_STUB);
   } finally {
     await authenticator.remove();
