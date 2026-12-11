@@ -33,7 +33,7 @@ if not, triage it first. GitHub CI is the gate and the promotion PR reuses dev's
 results when the tree matches (`scripts/ci/promotion-verified.mjs`), so do not
 re-run `pnpm check:ci` or `pnpm type-check` locally (if a local run is ever
 wanted, go through `~/.local/bin/heavy` and use `turbo run <task> --concurrency=2`: the full run is killed by the
-memory cap). Run the `/pre-merge` checklist, read the promotion diff with
+memory cap). Run the `land` skill's pre-merge checklist (`pre-merge.md`), read the promotion diff with
 migrations first, and write the release notes while CI runs. Report findings.
 Stop and ask if anything is red.
 

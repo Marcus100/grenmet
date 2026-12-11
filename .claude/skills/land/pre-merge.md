@@ -1,10 +1,6 @@
----
-name: pre-merge
-description: "Runs the pre-merge checklist (types, lint, Docker image names, env drift, OpenAPI and client sync, Actions SHA pinning) and reports each failure with its fix; applies fixes only when landing your own branch. Use when about to merge or promote a branch, or asked whether a branch is ready to merge."
-allowed-tools: Bash(pnpm *), Bash(turbo run *), Bash(gh *), Bash(git *), Bash(uv run *), Bash(cd apps/api/fastapi *)
----
+# Pre-merge checklist (local, before a branch is merged or promoted)
 
-## Pre-Merge Check
+Followed from [SKILL.md](SKILL.md).
 
 Run the checks within the `heavy` wrapper's `HEAVY_SLOTS` limit (on the shared machine they go through `~/.local/bin/heavy`; the hooks enforce it). **First pass is analysis only — list findings and show exact fix commands.**
 

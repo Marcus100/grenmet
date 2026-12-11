@@ -1,10 +1,4 @@
----
-name: attest
-description: "Writes the Security review or Code review line (with an optional scope paragraph) in a PR body for the exact head a reviewer passed, replacing a stale line. Use when a security, code or Codex review just came back clean, when land or the review gate reports a missing or stale review line, or after a push moved a reviewed head."
-disable-model-invocation: true
----
-
-# Attest a clean security review
+# Attest a clean review (write the review line)
 
 `scripts/agents/attest.mjs` writes the review line so it is never typed by hand. It runs no review and reads no findings: it records the reviewer and head you state. The review comes first.
 

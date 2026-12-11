@@ -234,7 +234,7 @@ Skills are best for reasoning-heavy procedures and reference material. Scripts a
 
 ## Commands versus skills
 
-Claude Code treats `.claude/commands/` as the legacy format; a skill with the same name wins, and skills add supporting files, automatic invocation and `name`/`paths` frontmatter. This repository keeps every workflow as a skill under `.claude/skills/`, which Codex also reads through `.agents/skills`. The former commands (`ci-triage`, `commit`, `pre-merge`, `release`, `ui-check`) are ordinary skills now; edit their `SKILL.md` directly. Follow [the skill standard](agents/skill-standard.md) when writing or changing one.
+Claude Code treats `.claude/commands/` as the legacy format; a skill with the same name wins, and skills add supporting files, automatic invocation and `name`/`paths` frontmatter. This repository keeps every workflow as a skill under `.claude/skills/`, which Codex also reads through `.agents/skills`. The former commands (`ci-triage`, `commit`, `release`, `ui-check`; the old `pre-merge` is now part of `land`) are ordinary skills now; edit their `SKILL.md` directly. Follow [the skill standard](agents/skill-standard.md) when writing or changing one.
 
 ## Hooks and enforcement
 

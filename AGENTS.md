@@ -80,7 +80,7 @@ FastAPI commands (pytest, alembic, `./scripts/lint.sh`, devcontainer env prefix,
 - Never hand-merge `openapi.json` or `packages/api-client/src/gen/`; regenerate both.
 - No `Co-Authored-By` trailer on commits (owner rule).
 - Read the newest `SESSION_LOG.md` entries (the SessionStart hook shows them) before assuming a task is untouched; append one entry after meaningful work. Read-only reviewers write nothing, including session logs (this overrides `docs/agents/workflow.md`); the author records the review outcome. Run the `file-friction` skill if you worked around anything. Tools, MCP servers, plugins: `docs/agents/tool-usage.md`.
-- Skills first: `api-change` for FastAPI contract changes, `gaa-admin-change` before `apps/web/gaa-admin`, and check `.claude/skills/` before improvising CI triage, pre-merge, release or diagnosis. Skill standard: `docs/agents/skill-standard.md`.
+- Skills first: `api-change` for FastAPI contract changes, `gaa-admin-change` before `apps/web/gaa-admin`, and check `.claude/skills/` before improvising CI triage, pre-merge (`land`), release or diagnosis. Skill standard: `docs/agents/skill-standard.md`.
 - Issues: `gh` on `barrels-grenada/grenmet`; put `Fixes #N` in a commit message (it closes the issue on reaching `dev`). Labels: `docs/agents/triage-labels.md`; domain language: `docs/agents/domain.md`.
 - Sub-agents: use the `team-roles` skill for role-spanning work or a fresh-context review (`docs/agents/roles.md`); otherwise delegate only when asked, passing the relevant nested `AGENTS.md` paths.
 
