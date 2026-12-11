@@ -7,6 +7,7 @@ import {
   ciProblem,
   ciWaitMs,
   deps,
+  devTipTier,
   effectiveRisk,
   gate,
   main,
@@ -26,6 +27,7 @@ import {
   runCheck,
   waitForHealthy,
 } from "../ops/staging-smoke.mjs";
+import { prRiskTier } from "./risk-tier.mjs";
 
 const MERGE_SHA = "a".repeat(40);
 const logLine = (sha, parents, subject) =>
@@ -536,6 +538,7 @@ function fakeGh({
   const calls = [];
   let clock = 0;
   deps.now = () => clock;
+  deps.tier = (pages, expected) => prRiskTier(pages, expected).tier;
   deps.sleep = (ms) => {
     calls.push(`sleep ${ms}`);
     clock += ms;
@@ -872,4 +875,52 @@ test("a red dev CI also disarms an existing promotion PR (#3449)", () => {
       : inner(args);
   withEnv(() => main());
   assert.ok(calls.some((c) => c.includes("--disable-auto")));
+});
+
+const GH_FAILED = /gh api failed/u;
+
+test("a failed lookup in plan disarms an existing promotion PR, then fails the run (#3449)", () => {
+  const calls = fakeGh({ runningPolls: 0 });
+  const inner = deps.gh;
+  let failed = false;
+  deps.gh = (args) => {
+    if (!failed && args.join(" ").startsWith("run list")) {
+      failed = true;
+      throw new Error("gh api failed");
+    }
+    return inner(args);
+  };
+  assert.throws(() => withEnv(() => main()), GH_FAILED);
+  assert.ok(calls.some((c) => c.includes("--disable-auto")));
+});
+
+test("the tier comes from the rules at the dev tip, not from main (#3449)", () => {
+  const pages = [[{ filename: "docs/readme.md" }]];
+  const real = (file) =>
+    readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+  const fakeDev = (script) => {
+    deps.git = (args) => {
+      const file = args[1].split(":")[1];
+      return file.endsWith(".mjs") ? script : real(file);
+    };
+  };
+  const saved = deps.git;
+  try {
+    fakeDev(real("scripts/guardrails/risk-tier.mjs"));
+    assert.equal(devTipTier(pages, 1), "low");
+    // A dev tip whose classifier says high wins over main's own rules.
+    fakeDev('console.log("risk-tier: high");');
+    assert.equal(devTipTier(pages, 1), "high");
+    // Unreadable or unparseable dev rules fail closed.
+    fakeDev("");
+    assert.equal(devTipTier(pages, 1), "high");
+    fakeDev('console.log("nonsense");');
+    assert.equal(devTipTier(pages, 1), "high");
+    deps.git = () => {
+      throw new Error("git show failed");
+    };
+    assert.equal(devTipTier(pages, 1), "high");
+  } finally {
+    deps.git = saved;
+  }
 });
