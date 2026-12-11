@@ -48,14 +48,16 @@ const OWNER_SCRIPT = "scripts/agents/land.mjs";
 const QUEUED_STILL = /^QUEUED: the PR is still in the merge queue/mu;
 const NOT_MERGED_OPEN = /^NOT MERGED: the PR state is OPEN/mu;
 const QUEUED_IN = /^QUEUED: the PR is in the merge queue/mu;
-const QUEUED_LINE = /^QUEUED:/mu;
-const NOT_MERGED_ANY = /NOT MERGED/u;
 const QUEUED_UNKNOWN = /^QUEUED-UNKNOWN:/mu;
 const READY = /^READY$/mu;
+const DISABLED_OK = /auto-merge was disabled/u;
 const ARMED =
   /^REFUSED: the PR is armed for auto-merge but not in the merge queue/mu;
 const ARMED_NOT_MERGED = /^NOT MERGED: the PR is armed for auto-merge/mu;
-const NOT_DISABLED = /could NOT be disabled/u;
+const NOT_DISABLED = /auto-merge is STILL armed/u;
+const ARMED_READ_ONLY = /^ARMED: .*Run with --merge to disarm/mu;
+const UNREADABLE_NOT_MERGED =
+  /^NOT MERGED: GitHub could not say whether the PR is queued/mu;
 const MERGED = /^MERGED 2026-12-05T18:00:00Z$/mu;
 const REFUSED = /^REFUSED: --merge only merges a READY pull request/mu;
 const WAIT_RUNNING = /^WAIT: 1 check\(s\) still running: Build Web Apps$/mu;
@@ -172,6 +174,7 @@ function fakeGh({
   queue,
   armed = false,
   disableFails = false,
+  stuckArmed = false,
   alreadyQueued = false,
   graphqlFails = false,
   graphqlFailsAlways = false,
@@ -193,6 +196,17 @@ function fakeGh({
   const gh = (args) => {
     calls.push(args);
     const [group, action] = args;
+    if (
+      group === "pr" &&
+      action === "view" &&
+      args.includes("autoMergeRequest")
+    )
+      return ok({
+        autoMergeRequest:
+          !state.disarmed && (armed || (state.enqueued && queue?.armed))
+            ? { enabledAt: MERGED_AT }
+            : null,
+      });
     if (group === "pr" && action === "view") {
       state.views++;
       if (state.enqueued && args.includes("state,mergedAt")) {
@@ -217,7 +231,7 @@ function fakeGh({
       action === "merge" &&
       args.includes("--disable-auto")
     ) {
-      state.disarmed = true;
+      if (!(stuckArmed || disableFails)) state.disarmed = true;
       return disableFails ? { status: 1, stderr: "403\n", stdout: "" } : ok("");
     }
     if (group === "pr" && action === "merge") {
@@ -592,16 +606,6 @@ test("a queue entry that appears late is found within the grace polls", () => {
   });
   assert.equal(exitCode, EXIT.READY);
   assert.match(text, MERGED);
-});
-
-test("a GitHub API error while queued is unknown: QUEUED, never NOT MERGED", () => {
-  const { exitCode, text } = land(["7", "--merge"], {
-    graphqlFails: true,
-    queue: { polls: 0, forever: true },
-  });
-  assert.equal(exitCode, EXIT.WAIT);
-  assert.match(text, QUEUED_LINE);
-  assert.doesNotMatch(text, NOT_MERGED_ANY);
 });
 
 test("--merge with an unreadable queue state does not issue the merge", () => {
@@ -1191,14 +1195,42 @@ test("run as a command: bad arguments exit 2 with the usage line", () => {
   assert.match(result.stderr, USAGE);
 });
 
-test("a PR armed for auto-merge but not queued is refused and disarmed", () => {
-  for (const argv of [["7"], ["7", "--merge"]]) {
-    const { exitCode, text, merges, disables } = land(argv, { armed: true });
-    assert.equal(exitCode, EXIT.BLOCKED);
-    assert.match(text, ARMED);
-    assert.deepEqual(merges, []);
-    assert.equal(disables.length, 1);
-  }
+test("--merge refuses a PR armed but not queued and disarms it, verified", () => {
+  const { exitCode, text, merges, disables } = land(["7", "--merge"], {
+    armed: true,
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, ARMED);
+  assert.match(text, DISABLED_OK);
+  assert.deepEqual(merges, []);
+  assert.equal(disables.length, 1);
+});
+
+test("a plain run never disarms: it reports ARMED and exits non-zero", () => {
+  const { exitCode, text, merges, disables } = land(["7"], { armed: true });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, ARMED_READ_ONLY);
+  assert.deepEqual(merges, []);
+  assert.deepEqual(disables, []);
+});
+
+test("a disable that did not take effect fails loudly (re-read still armed)", () => {
+  const { exitCode, text } = land(["7", "--merge"], {
+    armed: true,
+    stuckArmed: true,
+  });
+  assert.equal(exitCode, EXIT.BLOCKED);
+  assert.match(text, NOT_DISABLED);
+});
+
+test("an unreadable queue state after the merge command disarms and is NOT MERGED", () => {
+  const { exitCode, text, disables } = land(["7", "--merge"], {
+    graphqlFails: true,
+    queue: { polls: 99, forever: true },
+  });
+  assert.equal(exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(text, UNREADABLE_NOT_MERGED);
+  assert.equal(disables.length, 1);
 });
 
 test("an armed PR whose auto-merge cannot be disabled says so", () => {

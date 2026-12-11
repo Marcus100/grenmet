@@ -7,7 +7,7 @@
 // Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json]
 //          [--repo owner/name]
 //
-// Read-only unless --merge is given. The line after the verdict says what the
+// Read-only unless --merge is given (only --merge ever disarms auto-merge). The line after the verdict says what the
 // review gate (scripts/agents/review-gate.mjs) found: `--gate` runs it,
 // otherwise it reads "Gate: not run".
 //
@@ -876,23 +876,31 @@ function queueState(gh, report) {
   }
 }
 
-/** Turns auto-merge off; the words to append to a refusal line. */
+/**
+ * Turns auto-merge off, then re-reads it: the words to append to a refusal
+ * line. Never trusts the command's exit status alone.
+ */
 function disarm(gh, report) {
-  const result = gh([
-    "pr",
-    "merge",
-    String(report.number),
-    "--repo",
-    report.repo,
-    "--disable-auto",
-  ]);
-  return result.status === 0
-    ? "auto-merge was disabled"
-    : `auto-merge could NOT be disabled (${firstLine(result.stderr) || "gh exited non-zero"}); disable it by hand now`;
+  const target = [String(report.number), "--repo", report.repo];
+  gh(["pr", "merge", ...target, "--disable-auto"]);
+  const stuck = "auto-merge may STILL be armed; disable it by hand now";
+  const result = gh(["pr", "view", ...target, "--json", "autoMergeRequest"]);
+  if (result.status !== 0) return `${stuck} (could not re-read the PR)`;
+  try {
+    return JSON.parse(result.stdout).autoMergeRequest
+      ? "auto-merge is STILL armed; disable it by hand now"
+      : "auto-merge was disabled";
+  } catch {
+    return `${stuck} (could not re-read the PR)`;
+  }
 }
 
 function armedLine(note) {
   return `REFUSED: the PR is armed for auto-merge but not in the merge queue (a later push would merge unreviewed); ${note}; wait for green checks, run land again`;
+}
+
+function unreadableLine(note) {
+  return `NOT MERGED: GitHub could not say whether the PR is queued after the merge command, so it may be armed for auto-merge instead (a later push would merge unreviewed); ${note}; run land again`;
 }
 
 /** Updates what the polls have seen; returns a final outcome when the PR must stop waiting. */
@@ -906,14 +914,20 @@ function trackQueue(state, gh, report, seen) {
     return null;
   }
   if (state === null) {
-    // Unknown: keep waiting; the end of the wait prints QUEUED, never NOT MERGED.
-    seen.queued = true;
+    // Unreadable after the merge command: it may be armed, not queued. Never
+    // leave that to chance: disarm and report NOT MERGED.
+    if (++seen.unknown > QUEUE_GRACE_POLLS)
+      return {
+        exitCode: EXIT.MERGE_UNCONFIRMED,
+        line: unreadableLine(disarm(gh, report)),
+      };
     return null;
   }
   if (state.queued) {
     seen.queued = true;
     seen.missing = 0;
     seen.armed = 0;
+    seen.unknown = 0;
     return null;
   }
   if (++seen.missing > QUEUE_GRACE_POLLS)
@@ -939,7 +953,7 @@ function droppedLine(sawQueue) {
 function confirmMerged(report, gh, wait) {
   const target = [String(report.number), "--repo", report.repo];
   const maxPolls = Math.ceil((QUEUE_WAIT_MINUTES * 60) / QUEUE_POLL_SECONDS);
-  const seen = { armed: 0, missing: 0, queued: false };
+  const seen = { armed: 0, missing: 0, queued: false, unknown: 0 };
   for (let poll = 0; poll <= maxPolls; poll++) {
     let after;
     try {
@@ -994,11 +1008,14 @@ function settledState(pull, options, gh) {
   if (pull.state === "OPEN" && pull.baseRefName === BASE) {
     const target = { number: options.number, repo: options.repo };
     const state = queueState(gh, target);
-    // Armed but not queued: never leave it armed, and never merge over it.
+    // Armed but not queued: never merge over it. Only --merge disarms; a
+    // read-only run leaves an owner's merge-when-ready alone.
     if (state?.armed)
       return {
         exitCode: EXIT.BLOCKED,
-        line: armedLine(disarm(gh, target)),
+        line: options.merge
+          ? armedLine(disarm(gh, target))
+          : "ARMED: the PR is armed for auto-merge but not in the merge queue (a later push would merge unreviewed); nothing was changed. Run with --merge to disarm, or disarm by hand: gh pr merge <pr> --disable-auto",
       };
     const queued = state === null ? null : state.queued;
     if (queued === true)
