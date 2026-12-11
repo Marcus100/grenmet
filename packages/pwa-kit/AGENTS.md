@@ -2,9 +2,9 @@
 
 The shared base for every phone app in `apps/pwa/*` (owner decision, November
 2026: all mobile apps are installable React web apps, not native or React
-Native apps, and no app-store listing for now). The first user is the Printix
-scanner; planned apps include GMS Weather, Janitor, Bus, Parking, Taxi and
-Traveler, mostly for GAA and later for other companies.
+Native apps, and no app-store listing for now). Built on it today: the events
+scanner (`apps/pwa/printix`), Shop Keeper, Salesbus and Janitor; planned apps
+include GMS Weather, Bus, Parking, Taxi and Traveler.
 
 ## What is here
 
@@ -118,8 +118,8 @@ colour here. An app's stylesheet imports, in order: `tailwindcss`,
 `--public`) creates `apps/pwa/<name>` on this kit and registers it in the root
 dev scripts, every web Dockerfile, the dev container volumes, `docs/ports.md`
 and the root `AGENTS.md` map (name only: that file is at the Codex byte
-budget, and it makes the pull request owner-merged). Pick a port from the 3060–3089 client range in
-`docs/ports.md`; a Reserved row on that port is taken over. Then run
+budget, and it makes the pull request owner-merged). Pick a port by category in `docs/ports.md` (3030–3059 Barrels
+products, 3060–3089 client-dedicated apps); a Reserved row on that port is taken over. Then run
 `pnpm install` and `pnpm dev:pwa:<name>`.
 Before a PWA goes live on a `*.barrels.gd` host (Pages included), add the
 host and its staging host to the Cloudflare "Unbuilt and unknown hosts"
