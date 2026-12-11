@@ -9,7 +9,7 @@ holds ``user.manage``, who may already list the same roles through
 data migration. Additive; re-running is harmless.
 
 Revision ID: hrsetupsplits20261211
-Revises: sessionconfirmed20261211
+Revises: billingapppremium20261213
 """
 
 import uuid
@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "hrsetupsplits20261211"
-down_revision = "sessionconfirmed20261211"
+down_revision = "billingapppremium20261213"
 branch_labels = None
 depends_on = None
 
