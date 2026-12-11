@@ -408,9 +408,7 @@ export function createPunchOutbox(options: PunchOutboxOptions): PunchOutbox {
       running = drain().finally(() => {
         running = null;
         // A flush may land after the drain loop's last check: run again then.
-        if (rerun && !stopped) {
-          return flush();
-        }
+        return rerun && !stopped ? flush() : undefined;
       });
     }
     return running;
