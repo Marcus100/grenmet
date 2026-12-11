@@ -73,7 +73,7 @@ Set by workflows or routines; do not apply them by hand unless a skill says so.
 ## Who may apply `ready-for-agent`
 
 - The owner, on any issue.
-- An agent, on an issue that is inside the current sprint goal and meets the
+- An agent, on an issue not opened by an outsider that is inside the current sprint goal and meets the
   Definition of Ready in [scrum.md](../scrum.md) (type, one area, size,
   acceptance check, why). Anything outside the goal needs the owner at planning.
 - An agent, also on an issue it created itself from a trusted source: a

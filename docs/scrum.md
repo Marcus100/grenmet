@@ -66,7 +66,8 @@ pipeline) comes first.
 
 Agents do not wait for sprint boundaries. When a slot frees, the next builder
 pulls the item at the top of the ordered sprint backlog. When the sprint
-backlog is empty, anything inside the sprint goal can be pulled mid-sprint;
+backlog is empty, anything inside the sprint goal can be pulled mid-sprint once
+it is `ready-for-agent` (and not opened by an outsider);
 anything outside the goal waits for planning.
 
 **Board states**, mapped to what already exists (no new automation):
@@ -128,7 +129,10 @@ An issue is ready when it has:
 1. a **type** (bug, enhancement, safety or factory) and **one area** label;
 2. a **size** (S, M or L; bigger is split first);
 3. an **acceptance check** someone can run or read;
-4. a **why**: who it is for, or the problem it solves.
+4. a **why**: who it is for, or the problem it solves;
+5. **where it lives**: the app or module, its parent epic, and any decision
+   record or document to read;
+6. **no open owner decision, money or secret** blocks it.
 
 Agents may mark an issue `ready-for-agent` when it is inside the sprint goal.
 Anything outside the goal needs the owner at planning. An issue opened by an
@@ -185,7 +189,8 @@ Rules:
 
 1. While `PROMOTE_STAGING_ENABLED` is `true` (on since 2 December 2026),
    agents never open, merge or arm auto-merge on the staging pull request.
-   Merges into `dev` carry on at any time. Details:
+   Merges into `dev` carry on at any time. The owner can pause the automatic
+   cut with the `PROMOTE_STAGING_HOLD` repository variable. Details:
    [operations/staging-promotion-automation.md](operations/staging-promotion-automation.md).
 2. Production takes what is on staging, never anything newer.
 3. **Skip, never force.** No release when staging has nothing new, or the

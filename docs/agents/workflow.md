@@ -131,8 +131,9 @@ Every PR, in this order:
 2. A fresh-context review of that head has no open blocking finding, posted as
    a PR comment in the record format below. Every PR also has a clean
    `security-reviewer` pass (owner, 11 Dec 2026; `docs/scrum.md` → Definition of
-   Done), named in the PR body for `risk:high` and agent-rules PRs and recorded
-   as a review comment for the rest. A cross-family review is advisory and
+   Done). The review gate checks it only for `risk:high` and agent-rules PRs
+   (named in the PR body); for other PRs it is a team rule the gate cannot
+   check, recorded as a review comment. A cross-family review is advisory and
    never gates a merge.
 3. Run `node scripts/agents/review-gate.mjs <num>` (`pnpm agents:review-gate`)
    and continue only on exit 0 (an agent-rules PR passes with a Security review
