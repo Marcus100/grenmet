@@ -72,11 +72,13 @@ staging ruleset's required checks are the final gate; the script's own CI check
 is an extra, not a replacement.
 
 Only merge commits belong on `dev`. The script reads the first-parent commits in
-`origin/staging..origin/dev`; if any is not a `Merge pull request #N from`
-merge (a squash, rebase or custom subject), it names the commit, opens or
-updates nothing and never arms, because that PR's risk tier was not checked
-(#3449). The owner restricts the `dev` ruleset to merge commits so this cannot
-happen.
+`origin/staging..origin/dev`. It refuses when any has fewer than two parents (a
+squash or rebase, whatever its subject says), has a subject that is not
+`Merge pull request #N from` (the merge-queue form qualifies), or names a PR
+that GitHub does not report as MERGED by that exact commit. It names each
+commit, opens or edits no PR, and disables auto-merge on any existing promotion
+PR, so nothing stays armed. A red dev CI run disarms the same way (#3449). The
+owner restricts the `dev` ruleset to merge commits so this cannot happen.
 
 ## Why a token, not GITHUB_TOKEN
 

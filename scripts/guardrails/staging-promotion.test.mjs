@@ -11,8 +11,10 @@ import {
   gate,
   main,
   migrationsFromDiff,
+  mismatchedMerges,
   missingSecurityReview,
   onlyPending,
+  parseFirstParent,
   pullNumbers,
   safeTitle,
   unrecognisedCommits,
@@ -25,6 +27,22 @@ import {
   waitForHealthy,
 } from "../ops/staging-smoke.mjs";
 
+const MERGE_SHA = "a".repeat(40);
+const logLine = (sha, parents, subject) =>
+  [sha, parents.join(" "), subject].join("\t");
+const P1 = "b".repeat(40);
+const P2 = "c".repeat(40);
+const REAL_MERGE = logLine(
+  MERGE_SHA,
+  [P1, P2],
+  "Merge pull request #5 from x/y"
+);
+const SQUASH_SHA = "d".repeat(40);
+const CRAFTED_SQUASH = logLine(
+  SQUASH_SHA,
+  [P1],
+  "Merge pull request #5 from a/b"
+);
 const PR_CREATE_OR_EDIT = /^pr (create|edit)/u;
 const PR_MUTATION = /^pr (list|create|edit|merge)/u;
 
@@ -512,7 +530,8 @@ function fakeGh({
   runningPolls = 0,
   labels = [{ name: "risk:high" }],
   files = [{ filename: "docs/readme.md" }],
-  logLines = ["abc1234 Merge pull request #5 from x/y"],
+  logLines = [REAL_MERGE],
+  mergeOid = MERGE_SHA,
 } = {}) {
   const calls = [];
   let clock = 0;
@@ -566,6 +585,8 @@ function fakeGh({
         labels,
         body: securityMissing ? "" : REVIEWED_BODY,
         headRefOid: REVIEWED_SHA,
+        state: "MERGED",
+        mergeCommit: { oid: mergeOid },
       });
     }
     if (line.includes("autoMergeRequest"))
@@ -769,34 +790,86 @@ test("a red dev CI never waits", () => {
   );
 });
 
-test("unrecognisedCommits names every first-parent commit that is not a PR merge (#3449)", () => {
-  assert.deepEqual(
-    unrecognisedCommits([
-      "abc1234 Merge pull request #5 from x/y",
-      "def5678 feat: squashed change (#6)",
-      "0a1b2c3 Merge branch 'staging' into dev",
-    ]),
-    [
-      "def5678 feat: squashed change (#6)",
-      "0a1b2c3 Merge branch 'staging' into dev",
-    ]
+const commitOf = (line) => parseFirstParent([line])[0];
+
+test("unrecognisedCommits refuses squash, rebase, custom and crafted-subject commits (#3449)", () => {
+  const queue = logLine(
+    MERGE_SHA,
+    [P1, P2],
+    `Merge pull request #7 from o/gh-readonly-queue/dev/pr-7-${"e".repeat(40)}`
   );
-  assert.deepEqual(unrecognisedCommits([]), []);
+  const squash = logLine(SQUASH_SHA, [P1], "feat: squashed change (#6)");
+  const custom = logLine(
+    SQUASH_SHA,
+    [P1, P2],
+    "Merge branch 'staging' into dev"
+  );
+  assert.deepEqual(
+    unrecognisedCommits(parseFirstParent([REAL_MERGE, queue])),
+    []
+  );
+  assert.equal(
+    unrecognisedCommits(
+      parseFirstParent([REAL_MERGE, squash, custom, CRAFTED_SQUASH])
+    ).length,
+    3
+  );
 });
 
-test("a squash, rebase or custom commit in the dev range refuses to arm (#3449)", () => {
-  for (const odd of [
-    "def5678 feat: squashed change (#6)",
-    "def5678 Merge branch 'x' into dev",
+test("mismatchedMerges needs a MERGED PR whose merge commit is this commit (#3449)", () => {
+  const commit = commitOf(REAL_MERGE);
+  const ok = new Map([
+    [5, { state: "MERGED", mergeCommit: { oid: MERGE_SHA } }],
+  ]);
+  assert.deepEqual(mismatchedMerges([commit], ok), []);
+  for (const bad of [
+    { state: "OPEN", mergeCommit: null },
+    { state: "MERGED", mergeCommit: { oid: SQUASH_SHA } },
   ]) {
-    const calls = fakeGh({
-      logLines: ["abc1234 Merge pull request #5 from x/y", odd],
-    });
+    assert.equal(mismatchedMerges([commit], new Map([[5, bad]])).length, 1);
+  }
+  assert.equal(mismatchedMerges([commit], new Map()).length, 1);
+});
+
+test("a crafted squash subject, a mismatched PR or an odd commit refuses to arm (#3449)", () => {
+  const cases = [
+    { logLines: [REAL_MERGE, CRAFTED_SQUASH] },
+    { logLines: [REAL_MERGE, logLine(SQUASH_SHA, [P1], "feat: squash (#6)")] },
+    { mergeOid: SQUASH_SHA },
+  ];
+  for (const options of cases) {
+    const calls = fakeGh(options);
     withEnv(() => main());
-    assert.equal(NOT_ARMED_WITH_AUTO(calls), false);
+    assert.equal(
+      NOT_ARMED_WITH_AUTO(calls.filter((c) => !c.includes("--disable-auto"))),
+      false
+    );
     assert.equal(
       calls.some((c) => PR_CREATE_OR_EDIT.test(c)),
       false
     );
+    // An existing promotion PR is disarmed, never left armed.
+    assert.ok(calls.some((c) => c.includes("--disable-auto")));
   }
+});
+
+test("a real merge is accepted and arms (#3449)", () => {
+  const calls = fakeGh();
+  withEnv(() => main());
+  assert.ok(
+    calls.some((c) => c.includes("--auto") && !c.includes("--disable"))
+  );
+});
+
+test("a red dev CI also disarms an existing promotion PR (#3449)", () => {
+  const calls = fakeGh({ runningPolls: 0 });
+  const inner = deps.gh;
+  deps.gh = (args) =>
+    args.join(" ").startsWith("run list")
+      ? JSON.stringify([
+          { databaseId: 1, status: "completed", conclusion: "failure" },
+        ])
+      : inner(args);
+  withEnv(() => main());
+  assert.ok(calls.some((c) => c.includes("--disable-auto")));
 });
