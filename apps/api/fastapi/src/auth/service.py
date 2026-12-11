@@ -332,6 +332,14 @@ async def _lock_for_edit(session: AsyncSession, user: User) -> None:
         raise AppException(usernames.DELETED_MESSAGE, 409)
 
 
+async def lock_account_for_edit(session: AsyncSession, user: User) -> None:
+    """Public form of ``_lock_for_edit`` for a caller that saves other tables (the HR
+    profile save): serialises it with account deletion even when no name is sent, and
+    refuses an anonymised account (409). Lock order stays: active superusers, account
+    rows, employment (#3457)."""
+    await _lock_for_edit(session, user)
+
+
 async def update_profile_names(
     *, session: AsyncSession, user: User, values: dict[str, Any]
 ) -> None:

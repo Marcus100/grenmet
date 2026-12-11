@@ -41,6 +41,7 @@ from tests.events.test_org_orders import (
     _desk,
     _paid,
     _pending,
+    _refunded,
     _shop_with_events,
 )
 from tests.events.test_org_permissions import ROUTES, Route
@@ -678,10 +679,12 @@ async def _custom_user(
 
 
 @pytest.mark.asyncio
-async def test_event_cancel_that_refunds_needs_the_refunds_key_too(
+async def test_event_cancel_with_paid_sales_needs_the_refunds_key_too(
     db_async: AsyncSession, events_db: SessionFactory
 ) -> None:
-    """events-staff-manager has no refunds key: it may cancel with refund=none only."""
+    """events-staff-manager has no refunds key: on an event with paid sales it is
+    refused whatever `refund` says (a cancelled event is refunded in full), and
+    nothing is refunded. An unsold event needs only the listings key."""
     _, manager = await _staff(db_async, "events-staff-manager")
     _, both = await _custom_user(
         db_async,
@@ -690,8 +693,9 @@ async def test_event_cancel_that_refunds_needs_the_refunds_key_too(
         "events.ops.refunds",
     )
     async with await _desk() as client:
-        for choice in ("follow_policy", "full"):
+        for choice in ("follow_policy", "full", "none"):
             shop = await _shop_with_events(db_async, events_db)
+            order_id = await _paid(db_async, shop)
             refused = await client.post(
                 f"{ORG}/events/{shop.listing_id}/cancel",
                 headers=_with_org(manager, shop),
@@ -701,21 +705,24 @@ async def test_event_cancel_that_refunds_needs_the_refunds_key_too(
             async with events_db() as events:
                 listing = await events.get(Listing, shop.listing_id)
                 assert listing is not None and listing.status == "published"
+            assert await _refunded(db_async, order_id) == 0
         shop = await _shop_with_events(db_async, events_db)
         ok = await client.post(
             f"{ORG}/events/{shop.listing_id}/cancel",
             headers=_with_org(manager, shop),
-            json={"confirm": True, "refund": "none"},
+            json={"confirm": True, "refund": "follow_policy"},
         )
         assert ok.status_code == 200, ok.text
         shop = await _shop_with_events(db_async, events_db)
+        order_id = await _paid(db_async, shop)
         allowed = await client.post(
             f"{ORG}/events/{shop.listing_id}/cancel",
             headers=_with_org(both, shop),
-            json={"confirm": True, "refund": "follow_policy"},
+            json={"confirm": True, "refund": "none"},
         )
         assert allowed.status_code == 200, allowed.text
-        # The member path is unchanged: an owner cancels with the default policy.
+        assert await _refunded(db_async, order_id) > 0
+        # An owner holds every organisation key, so the default policy works.
         from tests.organisations.support import headers_for
 
         shop = await _shop_with_events(db_async, events_db)

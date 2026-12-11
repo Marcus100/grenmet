@@ -66,7 +66,7 @@ export function PhoneForm({ phone, onboarding }: PhoneFormProps) {
         </Button>
         <Link
           className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-          href={onboarding ? "/welcome?step=photo" : "/profile"}
+          href={onboarding ? "/welcome?step=dob" : "/profile"}
         >
           {onboarding ? "Skip" : "Cancel"}
         </Link>

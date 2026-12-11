@@ -75,7 +75,7 @@ describe("onboarding steps (#3427)", () => {
     ).rejects.toThrow("REDIRECT /welcome?step=phone");
   });
 
-  it("goes on to the photo step after a phone saved in the flow", async () => {
+  it("goes on to the date-of-birth step after a phone saved in the flow", async () => {
     authApiFetch.mockResolvedValue({});
 
     await expect(
@@ -83,7 +83,32 @@ describe("onboarding steps (#3427)", () => {
         PHONE_START,
         form({ onboarding: "1", phone: "+1 473 440 1234" })
       )
+    ).rejects.toThrow("REDIRECT /welcome?step=dob");
+  });
+
+  it("goes on to the photo step after a date of birth saved in the flow", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveDateOfBirthAction(
+        { fieldErrors: {}, formError: null, values: { date_of_birth: "" } },
+        form({ date_of_birth: "1990-05-17", onboarding: "1" })
+      )
     ).rejects.toThrow("REDIRECT /welcome?step=photo");
+  });
+
+  it("keeps a refused date of birth on the step with the later-only sentence", async () => {
+    authApiFetch.mockRejectedValue(
+      new AuthApiError(403, "Forbidden", [], "date_of_birth_later_only")
+    );
+
+    const state = await saveDateOfBirthAction(
+      { fieldErrors: {}, formError: null, values: { date_of_birth: "" } },
+      form({ date_of_birth: "1980-01-01", onboarding: "1" })
+    );
+
+    expect(state.formError).toContain("can only move to a later date");
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("keeps a refused step on the form with its error", async () => {

@@ -126,12 +126,14 @@ function Section({
 
 interface DeskProps {
   access: DeskAccess;
+  accessFailed: boolean;
   drafting: boolean;
   identityFailed: boolean;
   me: string | null;
   memberships: { organisation: { id: string; name: string } }[];
   now: Date;
   onChooseOrg: (id: string) => void;
+  onRetryAccess: () => void;
   organisationId: string;
   selected: string | null;
   setDrafting: (value: boolean) => void;
@@ -173,6 +175,8 @@ function count(list: { count: number; data: unknown[] } | undefined): boolean {
 
 function Desk({
   access,
+  accessFailed,
+  onRetryAccess,
   drafting,
   identityFailed,
   me,
@@ -282,6 +286,23 @@ function Desk({
           </Button>
         </div>
       </div>
+
+      {accessFailed ? (
+        <div className="flex flex-wrap items-center gap-2" role="alert">
+          <p className="text-muted-foreground text-sm">
+            We could not check what you may do, so Check, Issue and Cancel are
+            hidden.
+          </p>
+          <Button
+            onClick={onRetryAccess}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            Retry
+          </Button>
+        </div>
+      ) : null}
 
       {identityFailed ? (
         <p className="text-muted-foreground text-sm" role="alert">
@@ -403,6 +424,7 @@ export function WarningsDesk() {
       access={deskAccess(
         effective.isError ? undefined : effective.data?.permission_keys
       )}
+      accessFailed={effective.isError}
       drafting={drafting}
       identityFailed={identity.isError}
       key={organisationId}
@@ -410,6 +432,7 @@ export function WarningsDesk() {
       memberships={memberships}
       now={now}
       onChooseOrg={setChosenOrg}
+      onRetryAccess={() => effective.refetch()}
       organisationId={organisationId}
       selected={selected}
       setDrafting={setDrafting}
