@@ -83,6 +83,9 @@ function runWeb(results) {
   }).status;
 }
 
+const RISK_JOB_NAME = /^ {4}name: Apply risk tier$/mu;
+const NO_PERMISSIONS = /^permissions: \{\}$/mu;
+const NO_SECRETS_OR_PR = /secrets\.|pull_request|checkout/u;
 const MERGE_GROUP_TRIGGER = /^\s*merge_group:/mu;
 const ARMED_CHECK = /armed: !queued && Boolean\(pull\.autoMergeRequest\)/u;
 const DISABLE_AUTO = /--disable-auto/u;
@@ -734,6 +737,16 @@ test("the Turbo remote cache token is never exchanged for a pull request or a me
 test("web, api and api-client CI run on the merge queue's merge_group event (#3268)", () => {
   for (const name of ["ci-web.yml", "ci-api.yml", "ci-api-client.yml"])
     assert.match(readWorkflow(name), MERGE_GROUP_TRIGGER, name);
+});
+
+test("every required check dev's queue waits on is reported for merge_group (#3268)", () => {
+  // "Apply risk tier" runs on pull_request_target only; without this file a
+  // queue entry would wait on it until the timeout.
+  const text = readWorkflow("risk-merge-group.yml");
+  assert.match(text, MERGE_GROUP_TRIGGER);
+  assert.match(text, RISK_JOB_NAME);
+  assert.match(text, NO_PERMISSIONS);
+  assert.doesNotMatch(text, NO_SECRETS_OR_PR);
 });
 
 test("land.mjs refuses a PR armed for auto-merge but not queued (#3268)", () => {

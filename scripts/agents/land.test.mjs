@@ -50,6 +50,11 @@ const QUEUED_STILL = /^QUEUED: the PR is still in the merge queue/mu;
 const NOT_MERGED_OPEN = /^NOT MERGED: the PR state is OPEN/mu;
 const QUEUED_IN = /^QUEUED: the PR is in the merge queue/mu;
 const QUEUED_UNKNOWN = /^QUEUED-UNKNOWN:/mu;
+const STALE_HEAD = /^REFUSED: the PR head is a{40}, not the reviewed b{40}/mu;
+const FULL_HEAD = /full 40-character/u;
+const NOT_CONFIRMED_MERGED =
+  /^NOT CONFIRMED: the PR head is b{40} \(state MERGED\), not the reviewed a{40}/mu;
+const NOT_CONFIRMED_QUEUED = /NOT CONFIRMED: the PR head is b{40}/u;
 const READY = /^READY$/mu;
 const DISABLED_OK = /auto-merge was disabled/u;
 const ARMED =
@@ -179,6 +184,7 @@ function fakeGh({
   alreadyQueued = false,
   graphqlFails = false,
   graphqlFailsAlways = false,
+  mergedHead,
 } = {}) {
   const calls = [];
   const state = { enqueued: false, merged: false, polls: 0, views: 0 };
@@ -210,13 +216,26 @@ function fakeGh({
       });
     if (group === "pr" && action === "view") {
       state.views++;
-      if (state.enqueued && args.includes("state,mergedAt")) {
+      if (
+        state.enqueued &&
+        args.some((arg) => arg.startsWith("state,mergedAt"))
+      ) {
         state.polls++;
         if (state.polls > queue.polls && !queue.forever)
-          return ok({ ...pr, mergedAt: MERGED_AT, state: "MERGED" });
+          return ok({
+            ...pr,
+            ...(mergedHead ? { headRefOid: mergedHead } : {}),
+            mergedAt: MERGED_AT,
+            state: "MERGED",
+          });
       }
       if (state.merged)
-        return ok({ ...pr, mergedAt: MERGED_AT, state: "MERGED" });
+        return ok({
+          ...pr,
+          ...(mergedHead ? { headRefOid: mergedHead } : {}),
+          mergedAt: MERGED_AT,
+          state: "MERGED",
+        });
       return ok(state.views >= 2 && secondView ? { ...pr, ...secondView } : pr);
     }
     if (group === "pr" && action === "checks")
@@ -599,6 +618,25 @@ test("a queued PR reports QUEUED and --merge never re-issues the merge", () => {
     assert.match(text, QUEUED_IN);
     assert.deepEqual(merges, []);
   }
+});
+
+test("a merged or queued head that is not the reviewed head is never reported as landed", () => {
+  const stale = land(["7", "--head", OLD], { alreadyQueued: true });
+  assert.equal(stale.exitCode, EXIT.BLOCKED);
+  assert.match(stale.text, STALE_HEAD);
+  const same = land(["7", "--head", HEAD], { alreadyQueued: true });
+  assert.equal(same.exitCode, EXIT.WAIT);
+  assert.match(same.text, QUEUED_IN);
+  assert.throws(() => land(["7", "--head", "abc"]), FULL_HEAD);
+  const other = land(["7", "--merge"], { mergedHead: OLD });
+  assert.equal(other.exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(other.text, NOT_CONFIRMED_MERGED);
+  const queued = land(["7", "--merge"], {
+    queue: { polls: 3 },
+    mergedHead: OLD,
+  });
+  assert.equal(queued.exitCode, EXIT.MERGE_UNCONFIRMED);
+  assert.match(queued.text, NOT_CONFIRMED_QUEUED);
 });
 
 test("a queue entry that appears late is found within the grace polls", () => {

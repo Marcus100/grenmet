@@ -4,7 +4,7 @@
 // state, risk label, check counts, the Security review line, inline review
 // comments on the head, owner-merge and agent-rules paths, one verdict line.
 //
-// Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json]
+// Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--head <sha>]
 //          [--repo owner/name]
 //
 // Read-only unless --merge is given (only --merge ever disarms auto-merge). The line after the verdict says what the
@@ -179,6 +179,12 @@ function ghJson(gh, args, what) {
   }
 }
 
+function reviewedHead(value) {
+  if (!FULL_SHA.test(value ?? ""))
+    throw new Error("--head takes the full 40-character reviewed head sha");
+  return value;
+}
+
 export function parseArgs(argv) {
   const options = {
     gate: false,
@@ -193,6 +199,7 @@ export function parseArgs(argv) {
     else if (arg === "--json") options.json = true;
     else if (arg === "--gate") options.gate = true;
     else if (arg === "--repo") options.repo = argv[++index] ?? "";
+    else if (arg === "--head") options.head = reviewedHead(argv[++index]);
     else if (number === undefined && PR_NUMBER.test(arg)) number = Number(arg);
     else throw new Error(`unexpected argument '${clean(arg)}'`);
   }
@@ -958,13 +965,23 @@ function confirmMerged(report, gh, wait) {
     try {
       after = ghJson(
         gh,
-        ["pr", "view", ...target, "--json", "state,mergedAt"],
+        ["pr", "view", ...target, "--json", "state,mergedAt,headRefOid"],
         "gh pr view"
       );
     } catch (error) {
       return {
         exitCode: EXIT.MERGE_UNCONFIRMED,
         line: `NOT CONFIRMED: ${clean(error.message)}; check the PR by hand`,
+      };
+    }
+    // What merged, or what the queue is now testing, must be the head that was
+    // reviewed and pinned; a push after the merge command is not that head.
+    if (after.headRefOid !== report.head) {
+      const note =
+        after.state === "OPEN" ? disarm(gh, report) : "nothing to disarm";
+      return {
+        exitCode: EXIT.MERGE_UNCONFIRMED,
+        line: `NOT CONFIRMED: the PR head is ${clean(after.headRefOid)} (state ${clean(after.state)}), not the reviewed ${clean(report.head)}; ${note}; check by hand and review the new head`,
       };
     }
     if (after.state === "MERGED")
@@ -1002,6 +1019,17 @@ function mergeOutcome(report, gateResult, gh, wait) {
 
 /** MERGED or QUEUED for a PR that needs no merge command, else null. */
 function settledState(pull, options, gh) {
+  // --head <sha>: the head that was reviewed. A merged or queued PR whose head
+  // is another commit is never reported as landed.
+  if (
+    options.head !== undefined &&
+    (pull.state === "MERGED" || pull.state === "OPEN") &&
+    pull.headRefOid !== options.head
+  )
+    return {
+      exitCode: EXIT.BLOCKED,
+      line: `REFUSED: the PR head is ${clean(pull.headRefOid)}, not the reviewed ${clean(options.head)}; review the current head`,
+    };
   if (pull.state === "MERGED")
     return { exitCode: EXIT.READY, line: `MERGED ${clean(pull.mergedAt)}` };
   if (pull.state === "OPEN" && pull.baseRefName === BASE) {
@@ -1128,7 +1156,7 @@ if (invokedDirectly()) {
   } catch (error) {
     console.error(`land: ${error instanceof Error ? error.message : error}`);
     console.error(
-      "Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--repo owner/name]"
+      "Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--head <sha>] [--repo owner/name]"
     );
     process.exitCode = EXIT.USAGE;
   }
