@@ -13,7 +13,7 @@
 
 /** Any destructured sign-in account, or a helper that signs in. */
 const SIGNED_IN_USE =
-  /\{[^}]*\b(?:account|adminAccount)\b[^}]*\}|\b(?:signInWithPassword|openAdminConsole|openPasswordSignIn)\(/u;
+  /\{[^}]*\b(?:account|adminAccount)\b[^}]*\}|\b(?:signInWithPassword|openAdminConsole|openPasswordSignIn)\(|STAGING_[A-Z_]*(?:PASSWORD|TOTP)/u;
 
 /** True when a spec's source signs in with a test account. */
 export function usesSignedInFixture(source: string): boolean {
@@ -46,12 +46,13 @@ export const SIGNED_IN_ARTIFACTS = {
   video: "off",
 } as const;
 
-const STAGING_SUFFIX = "staging.barrels.gd";
+/** A host name only: letters, digits, hyphens and dots, ending in the staging domain. */
+const STAGING_DOMAIN_PATTERN = /^(?:[a-z0-9-]+\.)*staging\.barrels\.gd$/u;
 
 /**
  * The journeys only ever run against staging. A STAGING_DOMAIN outside
  * staging.barrels.gd (or a subdomain of it) is refused before any test runs.
  */
 export function isStagingDomain(domain: string): boolean {
-  return domain === STAGING_SUFFIX || domain.endsWith(`.${STAGING_SUFFIX}`);
+  return STAGING_DOMAIN_PATTERN.test(domain);
 }

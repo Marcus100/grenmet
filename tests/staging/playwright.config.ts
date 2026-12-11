@@ -77,9 +77,10 @@ if (!isStagingDomain(stagingDomain)) {
  * (the config loads as CommonJS, where import.meta is not available).
  */
 const SPEC_DIR = join(process.cwd(), "tests/staging");
+const SPEC_FILE = /\.spec\.(?:ts|mts|js|mjs)$/u;
 const signedInSpecs = signedInSpecMatchers(
-  readdirSync(SPEC_DIR)
-    .filter((name) => name.endsWith(".spec.ts"))
+  readdirSync(SPEC_DIR, { recursive: true, encoding: "utf8" })
+    .filter((name) => SPEC_FILE.test(name))
     .map((name) => ({
       name,
       source: readFileSync(join(SPEC_DIR, name), "utf8"),

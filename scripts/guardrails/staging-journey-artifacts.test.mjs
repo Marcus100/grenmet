@@ -9,6 +9,7 @@ import {
   signedInSpecMatchers,
   usesSignedInFixture,
 } from "../../tests/staging/journey-policy.ts";
+import { fillSecret } from "../../tests/staging/secret-fill.ts";
 
 // Pins the staging journeys' routing (#2902 review): every spec that signs in
 // with a test account records no traces, screenshots or video, and the staging
@@ -18,6 +19,11 @@ const STAGING_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
   "../../tests/staging"
 );
+const FIELD_NAMED = /the password field/u;
+const DESKTOP_IGNORES_SIGNED_IN =
+  /name: "desktop",[\s\S]*?testIgnore: signedInSpecs,/u;
+const SIGNED_IN_NO_ARTIFACTS =
+  /name: "signed-in",[\s\S]*?\.\.\.SIGNED_IN_ARTIFACTS[\s\S]*?testMatch: signedInSpecs,/u;
 const SIGNED_IN_SPECS = [
   "signed-in.spec.ts",
   "account-profile-security.spec.ts",
@@ -77,6 +83,11 @@ test("STAGING_DOMAIN must be staging.barrels.gd or a subdomain of it", () => {
     "staging.barrels.gd.evil.example",
     "xstaging.barrels.gd",
     "example.com",
+    "evil.com/.staging.barrels.gd",
+    "staging.barrels.gd#x",
+    "staging.barrels.gd?x=1",
+    "user@staging.barrels.gd",
+    "staging.barrels.gd.",
   ]) {
     assert.equal(isStagingDomain(domain), false, domain);
   }
@@ -98,4 +109,31 @@ test("the config routes every signed-in spec and no signed-out one", () => {
     matchers.some((matcher) => matcher.test("/x/not-signed-in.spec.ts")),
     false
   );
+});
+
+test("a failed secret fill never shows the value", async () => {
+  const secret = "correct-horse-battery-9xq";
+  const target = {
+    fill: (value) =>
+      Promise.reject(
+        new Error(`Timeout 30000ms exceeded while filling "${value}"`)
+      ),
+  };
+  await assert.rejects(
+    fillSecret(target, secret, "the password field"),
+    (error) => {
+      assert.equal(error.message.includes(secret), false, error.message);
+      assert.match(error.message, FIELD_NAMED);
+      return true;
+    }
+  );
+});
+
+test("the config ignores signed-in specs on desktop and records no artifacts on signed-in", () => {
+  const config = readFileSync(
+    join(STAGING_DIR, "playwright.config.ts"),
+    "utf8"
+  );
+  assert.match(config, DESKTOP_IGNORES_SIGNED_IN);
+  assert.match(config, SIGNED_IN_NO_ARTIFACTS);
 });
