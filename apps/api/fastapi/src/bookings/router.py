@@ -33,6 +33,7 @@ from src.openapi_responses import (
     NOT_FOUND,
     RateLimitedBody,
 )
+from src.organisations import grants
 from src.organisations.api_key_auth import OrgAccess, org_or_key
 from src.organisations.dependencies import (
     OrgContext,
@@ -40,6 +41,7 @@ from src.organisations.dependencies import (
     require_org_permission,
     resolve_org_caller,
 )
+from src.organisations.exceptions import OrganisationPermissionError
 from src.organisations.models import MembershipRole
 from src.pagination import PaginationDep
 from src.rate_limit import account_address, limiter
@@ -641,7 +643,7 @@ async def get_setup_checklist(*, session: SessionDep, org: BookingsOrgRead) -> A
         "itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. "
         "`brand_color` and "
         "`logo_file_id` set the accent and logo used in the business's emails."
-        " A member needs `bookings.profile.update` (owners and admins hold it)."
+        " A member needs `bookings.profile.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change the deposit payment link, deposit instructions, deposit collection, manage-booking address, notification email or `enabled`."
     ),
     operation_id="bookingsUpsertProfile",
     responses=WRITE_ERRORS,
@@ -652,6 +654,14 @@ async def upsert_profile(
     org: Annotated[OrgContext, _setup_key("bookings.profile.update")],
     payload: BookingProfileUpdate,
 ) -> Any:
+    if await service.changes_payment_settings(
+        session, organisation_id=org.organisation_id, payload=payload
+    ) and not await grants.has_org_permission(
+        session,
+        membership=org.membership,
+        permission_key="bookings.payment_settings.update",
+    ):
+        raise OrganisationPermissionError()
     profile = await service.upsert_profile(
         session, organisation_id=org.organisation_id, payload=payload
     )

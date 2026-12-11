@@ -33,6 +33,9 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         "bookings-bookings-no-show": frozenset({"bookings.bookings.no_show"}),
         "bookings-bookings-complete": frozenset({"bookings.bookings.complete"}),
         "bookings-profile-update": frozenset({"bookings.profile.update"}),
+        "bookings-payment-settings-update": frozenset(
+            {"bookings.payment_settings.update"}
+        ),
         "bookings-gallery-add": frozenset({"bookings.gallery.add"}),
         "bookings-gallery-reorder": frozenset({"bookings.gallery.reorder"}),
         "bookings-gallery-remove": frozenset({"bookings.gallery.remove"}),
@@ -189,8 +192,15 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Mark bookings as completed.",
         ),
         "bookings-profile-update": (
-            "Edit the studio's public profile",
-            "Edit the studio's public profile.",
+            "Edit the studio's public page",
+            "Edit the studio's public page: name, address, hours rules and contact "
+            "details. Deposit, link, alert and on/off changes need Payment settings too.",
+        ),
+        "bookings-payment-settings-update": (
+            "Change the studio's payment settings",
+            "Change where deposits go (payment link, instructions, who collects), "
+            "the manage-booking address, the alert email and the online booking switch. "
+            "Works together with Edit the studio's public page.",
         ),
         "bookings-gallery-add": (
             "Add a photo to the studio gallery",

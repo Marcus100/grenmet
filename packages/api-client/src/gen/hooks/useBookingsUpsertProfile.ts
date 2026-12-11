@@ -57,7 +57,7 @@ export function bookingsUpsertProfileMutationOptions<TContext = unknown>(
 }
 
 /**
- * @description Set the public booking address, timezone, currency and booking rules. Online booking stays off until `enabled` is true; a business that signed itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. `brand_color` and `logo_file_id` set the accent and logo used in the business's emails. A member needs `bookings.profile.update` (owners and admins hold it).
+ * @description Set the public booking address, timezone, currency and booking rules. Online booking stays off until `enabled` is true; a business that signed itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. `brand_color` and `logo_file_id` set the accent and logo used in the business's emails. A member needs `bookings.profile.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change the deposit payment link, deposit instructions, deposit collection, manage-booking address, notification email or `enabled`.
  * @summary Create or update my booking profile
  * {@link /api/v1/bookings/org/profile}
  */

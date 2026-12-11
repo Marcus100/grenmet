@@ -1,0 +1,186 @@
+"""The studio profile's payment and notification fields need their own key (#3424 B7).
+
+``bookings.profile.update`` covers the public page (name, address, hours rules, contact
+details). Six fields of the same PUT steer money or customer links: the deposit payment
+link, the deposit instructions, who collects the deposit, the manage-booking address
+(it receives booking tokens), the notification address and the on/off switch. A request
+that changes any of them needs ``bookings.payment_settings.update`` too, compared with
+the stored values, so a front end that re-sends the whole profile unchanged still works.
+"""
+
+import uuid
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.organisations import role_bundles
+from tests.bookings.test_deposits import DEPOSIT_LINK
+from tests.bookings.test_setup_action_keys import _grant, _setup
+from tests.organisations.support import headers_for
+
+PROFILE = "/api/v1/bookings/org/profile"
+PUBLIC_BUNDLE = "bookings-profile-update"
+PAYMENT_BUNDLE = "bookings-payment-settings-update"
+
+SENSITIVE_CHANGES: dict[str, dict[str, Any]] = {
+    "deposit_payment_link": {"deposit_payment_link": DEPOSIT_LINK},
+    "deposit_instructions": {"deposit_instructions": "Pay by bank transfer"},
+    "deposit_collection": {"deposit_collection": "business"},
+    "manage_url_template": {"manage_url_template": "https://studio.test/m/{token}"},
+    "notify_email": {"notify_email": "owner@example.com"},
+    "enabled": {"enabled": True},
+}
+
+
+def _body(**changes: Any) -> dict[str, Any]:
+    return {
+        "public_slug": f"studio-{uuid.uuid4().hex[:8]}",
+        "display_name": "Studio",
+    } | changes
+
+
+async def _put(
+    client: httpx.AsyncClient, user: Any, org: Any, body: dict[str, Any]
+) -> httpx.Response:
+    return await client.put(PROFILE, headers=headers_for(user, org.id), json=body)
+
+
+async def _studio_with_profile(
+    client: httpx.AsyncClient, db: AsyncSession, **changes: Any
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    setup = await _setup(db)
+    body = _body(**changes)
+    response = await _put(client, setup["admin"], setup["org"], body)
+    assert response.status_code == 200, response.text
+    return setup, body
+
+
+def test_the_payment_settings_key_has_a_bundle_and_is_not_in_the_member_bundle() -> (
+    None
+):
+    assert PAYMENT_BUNDLE in role_bundles.ROLE_BUNDLES
+    assert (
+        "bookings.payment_settings.update" in role_bundles.ROLE_BUNDLES[PAYMENT_BUNDLE]
+    )
+    for name in ("bookings-member", PUBLIC_BUNDLE):
+        assert "bookings.payment_settings.update" not in role_bundles.ROLE_BUNDLES[name]
+
+
+async def test_a_member_with_only_the_profile_key_edits_the_public_fields(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup, body = await _studio_with_profile(async_client, db_async)
+    await _grant(db_async, setup["org"], setup["owner"], setup["member"], PUBLIC_BUNDLE)
+    response = await _put(
+        async_client,
+        setup["member"],
+        setup["org"],
+        body | {"display_name": "Renamed", "contact_phone": "+14734401234"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["display_name"] == "Renamed"
+
+
+@pytest.mark.parametrize("field", list(SENSITIVE_CHANGES))
+async def test_a_member_with_only_the_profile_key_cannot_change_a_payment_field(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, field: str
+) -> None:
+    setup, body = await _studio_with_profile(async_client, db_async)
+    await _grant(db_async, setup["org"], setup["owner"], setup["member"], PUBLIC_BUNDLE)
+    response = await _put(
+        async_client, setup["member"], setup["org"], body | SENSITIVE_CHANGES[field]
+    )
+    assert response.status_code == 403, field
+    stored = await _put(async_client, setup["admin"], setup["org"], body)
+    assert stored.json()[field] != SENSITIVE_CHANGES[field][field], field
+
+
+async def test_a_member_may_resend_the_stored_payment_fields_unchanged(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup, body = await _studio_with_profile(
+        async_client,
+        db_async,
+        deposit_payment_link=DEPOSIT_LINK,
+        notify_email="owner@example.com",
+        manage_url_template="https://studio.test/m/{token}",
+    )
+    await _grant(db_async, setup["org"], setup["owner"], setup["member"], PUBLIC_BUNDLE)
+    response = await _put(
+        async_client, setup["member"], setup["org"], body | {"display_name": "Again"}
+    )
+    assert response.status_code == 200, response.text
+
+
+async def test_a_member_cannot_clear_a_stored_payment_field(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup, body = await _studio_with_profile(
+        async_client, db_async, deposit_payment_link=DEPOSIT_LINK
+    )
+    await _grant(db_async, setup["org"], setup["owner"], setup["member"], PUBLIC_BUNDLE)
+    response = await _put(
+        async_client,
+        setup["member"],
+        setup["org"],
+        body | {"deposit_payment_link": None},
+    )
+    assert response.status_code == 403
+
+
+async def test_a_member_creating_the_profile_cannot_set_a_payment_field(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup = await _setup(db_async)
+    await _grant(db_async, setup["org"], setup["owner"], setup["member"], PUBLIC_BUNDLE)
+    response = await _put(
+        async_client,
+        setup["member"],
+        setup["org"],
+        _body(notify_email="owner@example.com"),
+    )
+    assert response.status_code == 403
+    created = await _put(async_client, setup["member"], setup["org"], _body())
+    assert created.status_code == 200, created.text
+
+
+async def test_a_member_with_both_keys_changes_a_payment_field(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup, body = await _studio_with_profile(async_client, db_async)
+    for bundle in (PUBLIC_BUNDLE, PAYMENT_BUNDLE):
+        await _grant(db_async, setup["org"], setup["owner"], setup["member"], bundle)
+    response = await _put(
+        async_client,
+        setup["member"],
+        setup["org"],
+        body | {"deposit_payment_link": DEPOSIT_LINK},
+    )
+    assert response.status_code == 200, response.text
+
+
+async def test_the_payment_key_alone_does_not_edit_the_profile(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup, body = await _studio_with_profile(async_client, db_async)
+    await _grant(
+        db_async, setup["org"], setup["owner"], setup["member"], PAYMENT_BUNDLE
+    )
+    response = await _put(async_client, setup["member"], setup["org"], body)
+    assert response.status_code == 403
+
+
+async def test_owners_and_admins_change_a_payment_field_without_a_grant(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup, body = await _studio_with_profile(async_client, db_async)
+    for who in ("owner", "admin"):
+        response = await _put(
+            async_client,
+            setup[who],
+            setup["org"],
+            body | {"notify_email": f"{who}@example.com"},
+        )
+        assert response.status_code == 200, (who, response.text)

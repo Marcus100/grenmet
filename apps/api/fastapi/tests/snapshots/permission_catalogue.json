@@ -440,13 +440,21 @@
       "audit_reads": false,
       "description": "Write the private notes about a customer"
     },
+    "bookings.payment_settings.update": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change where deposits go and where booking links and alerts are sent, and switch online booking on or off"
+    },
     "bookings.profile.update": {
       "binding": "organisation",
       "entitlement": "bookings",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Edit the studio's public profile"
+      "description": "Edit the studio's public page: name, address, hours rules and contact details"
     },
     "bookings.provider_offers.clear": {
       "binding": "organisation",
