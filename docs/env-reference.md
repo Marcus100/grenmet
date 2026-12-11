@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-335 variables.
+336 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -72,6 +72,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `BILLING_INVOICE_NUMBER_PREFIX` | api: billing | no | no | `"BG"` |
 | `BILLING_INVOICE_PAYMENT_TERMS_DAYS` | api: billing | no | no | `30` |
 | `BILLING_INVOICE_REMINDER_GRACE_DAYS` | api: billing | no | no | `2` |
+| `BILLING_SEAT_SYNC_ENABLED` | api: billing | no | no | `false` |
 | `BILLING_STRIPE_LIVE_ENABLED` | api: billing | no | no | `false` |
 | `BILLING_STRIPE_PRICES` | api: billing | no | no | computed |
 | `BILLING_STRIPE_PRICE_ID` | api: billing | no | no | unset |

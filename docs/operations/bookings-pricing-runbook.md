@@ -54,8 +54,7 @@ or Jinja fallback yet, by design: a send is a decision, not a job. To send:
 
 ## Not built yet
 
-Changing the quantity of a running subscription when a business adds or removes a
-login (it is set at checkout).
+Nothing in slices 2 and 3 remains except the owner steps above.
 
 ## Premium entitlement (built, nothing gated yet)
 
@@ -66,3 +65,15 @@ not exist yet; each must call `src.bookings.premium.require_premium` (402
 `PREMIUM_REQUIRED`) when built. Email reminders, brand colour and the waitlist stay
 in the base plan. When the owner moves old subscriptions to the new items, the next
 subscription event sets the flag correctly.
+
+## Seats follow logins (built)
+
+Worker job `sync_bookings_seats` (every 10 minutes, `src/billing/seat_sync.py`) is **off until the owner sets `BILLING_SEAT_SYNC_ENABLED=true`: do that only after step 4 (every subscription moved to the new items, after the 14-day notice)**; it never writes to a subscription that lacks the new base price item (id and XCD 20 amount). When on it sets
+the extra-login item quantity of each active or past-due Bookings subscription to its
+active staff logins minus one (never below 0; zero removes the item). It reads the
+item from Stripe first, so a repeat run changes nothing, and a Stripe failure is logged
+and retried on the next run. **Proration is stated, not left to Stripe's default**: every seat change is sent with
+`proration_behavior=create_prorations` (a change mid-period is prorated onto the next
+invoice). The runbook only said proration is off for the one-off move of old
+subscriptions, so this is an owner-visible choice. It acts in
+whichever Stripe mode the configured key is in; agents only ever test it in test mode.
