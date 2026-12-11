@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -309,7 +310,12 @@ const DATABASES = ["app_prod", "eregister", "wxwatch"];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // One scheduled backup day in the fake bucket, `daysAgo` days back.
-function writeDay(root, daysAgo, databases = DATABASES) {
+function writeDay(
+  root,
+  daysAgo,
+  databases = DATABASES,
+  { suffix = "", content = "x" } = {}
+) {
   const when = new Date(Date.now() - daysAgo * DAY_MS);
   const day = when.toISOString().slice(0, 10).replaceAll("-", "/");
   const stamp = when
@@ -320,7 +326,7 @@ function writeDay(root, daysAgo, databases = DATABASES) {
   const folder = join(root, "production", day);
   mkdirSync(folder, { recursive: true });
   for (const name of databases) {
-    writeFileSync(join(folder, `${name}_${stamp}.dump`), "x");
+    writeFileSync(join(folder, `${name}_${stamp}.dump${suffix}`), content);
   }
 }
 
@@ -851,5 +857,96 @@ test("an image outside the pinned allowlist is refused before any docker command
     }
   } finally {
     rmSync(work, { recursive: true, force: true });
+  }
+});
+
+// Encrypted off-site backups (#2356).
+const AGE_HEADER = "age-encryption.org/v1\n-> X25519 ZmFrZS1lcGhlbWVyYWw\nbody";
+const AGE_RECIPIENT = /(age1[0-9a-z]+)/u;
+const hasAge = spawnSync("age", ["--version"]).status === 0;
+
+test("encrypted backups: the age header is checked and nothing is restored without the key", () => {
+  const populate = (root) =>
+    writeDay(root, 0, DATABASES, { suffix: ".age", content: AGE_HEADER });
+  const run = drillRun({ populate });
+  if (run.code !== 0) {
+    fail(run.stdout + run.stderr);
+  }
+  if (
+    JSON.stringify(run.result.backup.encrypted_only) !==
+    JSON.stringify(DATABASES)
+  ) {
+    fail(JSON.stringify(run.result.backup));
+  }
+  if (!run.stdout.includes("Encrypted, not restored")) {
+    fail("summary must say the restore was not exercised");
+  }
+  if (run.argv.some((a) => a[0] === "run")) {
+    fail("no throwaway database may start when nothing can be restored");
+  }
+});
+
+test("a plaintext dump stored under a .age name fails the drill", () => {
+  const populate = (root) =>
+    writeDay(root, 0, DATABASES, { suffix: ".age", content: "PGDMP plain" });
+  const run = drillRun({ populate });
+  if (run.code === 0 || !run.stdout.includes("not an age file")) {
+    fail(run.stdout + run.stderr);
+  }
+});
+
+test("the encrypted daily names count as fresh dumps for discovery", () => {
+  python(`
+keys = ["production/2026/01/01/app_prod_20260101_000000.dump.age"]
+assert drill.parse_daily_key(keys[0])[0] == "app_prod"
+assert drill.parse_daily_key("production/2026/01/01/app_prod_20260101_000000.dump.age.partial") is None
+assert drill.parse_daily_key("production/2026/01/01/app_prod_20260101_000000.dump")[0] == "app_prod"
+`);
+});
+
+test("with the owner's key file the drill decrypts and restores", {
+  skip: !hasAge,
+}, () => {
+  const keys = mkdtempSync(join(tmpdir(), "drill-age-"));
+  try {
+    const identity = join(keys, "identity.txt");
+    const generated = spawnSync("age-keygen", ["-o", identity], {
+      encoding: "utf8",
+    });
+    const recipient = AGE_RECIPIENT.exec(generated.stderr)?.[1];
+    if (!recipient) {
+      fail("age-keygen printed no recipient");
+    }
+    const populate = (root) => {
+      writeDay(root, 0, DATABASES, { suffix: ".age" });
+      const folder = join(
+        root,
+        "production",
+        new Date().toISOString().slice(0, 10).replaceAll("-", "/")
+      );
+      for (const name of readdirSync(folder)) {
+        const plain = join(keys, "plain");
+        writeFileSync(plain, "x");
+        const sealed = spawnSync("age", [
+          "-r",
+          recipient,
+          "-o",
+          join(folder, name),
+          plain,
+        ]);
+        if (sealed.status !== 0) {
+          fail("age could not encrypt the fixture");
+        }
+      }
+    };
+    const run = drillRun({ populate, flags: ["--age-identity", identity] });
+    if (run.code !== 0 || run.result.backup.encrypted_only) {
+      fail(run.stdout + run.stderr);
+    }
+    if (!run.argv.some((a) => a[0] === "run")) {
+      fail("decrypted dumps must be restored");
+    }
+  } finally {
+    rmSync(keys, { recursive: true, force: true });
   }
 });

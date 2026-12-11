@@ -3,8 +3,10 @@ import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,6 +15,9 @@ import test from "node:test";
 
 const WARNING_ANNOTATION = /::warning::/u;
 
+const ENCRYPTED_UPLOAD = /\.dump\.age s3:\/\/\S+\.dump\.age$/u;
+const INSTALL_HINT = /apt-get install -y age/u;
+const UNENCRYPTED = /unencrypted/u;
 const EREGISTER_UPLOAD = /aws s3 cp .*eregister_/u;
 const HEARTBEAT =
   "https://uptime.betterstack.com/api/v1/heartbeat/DoNotEcho123";
@@ -24,6 +29,7 @@ const workflow = readFileSync(
 const steps = workflow
   .split("      - name: ")
   .slice(1)
+  .filter((block) => block.includes("        run: |\n"))
   .map((block) => {
     const [name] = block.split("\n");
     const script = block
@@ -68,6 +74,12 @@ if [[ "$*" == *"SELECT COUNT"* ]]; then echo 3; fi
         '#!/bin/bash\nprintf "aws %s\\n" "$*" >> "$TEST_LOG"\n',
         { mode: 0o700 }
       );
+      // A stand-in for age: same command line, writes an age header then the input.
+      writeFileSync(
+        join(bin, "age"),
+        '#!/bin/bash\n[[ "$1" == --version ]] && exit 0\nwhile getopts "R:o:" opt; do case $opt in R) recipients=$OPTARG;; o) out=$OPTARG;; esac; done\nshift $((OPTIND-1))\ngrep -q "^age1" "$recipients" || exit 1\nprintf "age-encryption.org/v1\\n-> X25519 fake\\n" > "$out"\ncat "$1" >> "$out"\necho "age $*" >> "$TEST_LOG"\n',
+        { mode: 0o700 }
+      );
       // Records that a heartbeat was sent, never the credential-bearing address.
       writeFileSync(
         join(bin, "curl"),
@@ -78,6 +90,10 @@ if [[ "$*" == *"SELECT COUNT"* ]]; then echo 3; fi
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
         BACKUP_DIR: backup,
+        AGE_RECIPIENTS: new URL(
+          "../../infra/backups/age-recipients.txt",
+          import.meta.url
+        ).pathname,
         BACKUP_RETENTION_DAYS: "30",
         POSTGRES_USER: "test",
         AWS_ACCESS_KEY_ID: "test",
@@ -124,6 +140,21 @@ if [[ "$*" == *"SELECT COUNT"* ]]; then echo 3; fi
         assert.equal((calls.match(/pg_restore/gu) || []).length, databaseCount);
         assert.ok(calls.includes("s3://existing-backups/production/"));
         assert.ok(calls.lastIndexOf("pg_restore") < calls.indexOf("aws s3 cp"));
+        // Only encrypted objects leave the host, and no plaintext dump stays behind.
+        const uploads = calls.match(/aws s3 cp \S+ \S+/gu) || [];
+        assert.equal(uploads.length, databaseCount);
+        for (const upload of uploads) {
+          assert.match(upload, ENCRYPTED_UPLOAD);
+        }
+        assert.deepEqual(
+          readdirSync(backup).filter((name) => name.endsWith(".dump")),
+          []
+        );
+        assert.equal(
+          readdirSync(backup).filter((name) => name.endsWith(".dump.age"))
+            .length,
+          databaseCount
+        );
       }
       // The heartbeat means "all seven databases are safe off the host": it is
       // sent once, last, and never for a failed or CMS-less backup.
@@ -213,4 +244,54 @@ test("backup heartbeat: a failed delivery warns but does not fail the finished b
   assert.equal(result.sent, true);
   assert.match(result.output, WARNING_ANNOTATION);
   assert.ok(!result.output.includes("DoNotEcho123"));
+});
+
+test("backup encryption: the first job step refuses to run without age and says how to install it", () => {
+  const step = steps.find((item) => item.name.startsWith("Require age"));
+  assert.ok(step, "an age preflight step is required");
+  assert.ok(
+    workflow.indexOf(step.name) < workflow.indexOf("- name: Backup app_prod")
+  );
+  const root = mkdtempSync(join(tmpdir(), "production-backup-"));
+  try {
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    // Only grep is reachable, so `age` is genuinely absent.
+    symlinkSync("/usr/bin/grep", join(bin, "grep"));
+    const result = spawnSync("/bin/bash", ["-c", step.script], {
+      env: {
+        PATH: bin,
+        AGE_RECIPIENTS: new URL(
+          "../../infra/backups/age-recipients.txt",
+          import.meta.url
+        ).pathname,
+      },
+      encoding: "utf8",
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, INSTALL_HINT);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("backup encryption: an empty recipients file stops the backup", () => {
+  const step = steps.find((item) => item.name.startsWith("Require age"));
+  const root = mkdtempSync(join(tmpdir(), "production-backup-"));
+  try {
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "age"), "#!/bin/bash\nexit 0\n", { mode: 0o700 });
+    symlinkSync("/usr/bin/grep", join(bin, "grep"));
+    const recipients = join(root, "recipients.txt");
+    writeFileSync(recipients, "# nothing here\n");
+    const result = spawnSync("/bin/bash", ["-c", step.script], {
+      env: { PATH: bin, AGE_RECIPIENTS: recipients },
+      encoding: "utf8",
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, UNENCRYPTED);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

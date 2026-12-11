@@ -216,7 +216,7 @@ class MaintenanceTests(unittest.TestCase):
         self.assert_backup_failure_stops_heartbeat("latest-success.json")
 
     def test_failed_eregister_upload_never_sends_heartbeat(self):
-        self.assert_backup_failure_stops_heartbeat("eregister_staging.dump")
+        self.assert_backup_failure_stops_heartbeat("eregister_staging.dump.age")
 
     def assert_backup_failure_stops_heartbeat(self, failed_object):
         names = maintenance.inventory("staging")
@@ -260,6 +260,14 @@ class MaintenanceTests(unittest.TestCase):
             ),
             patch.object(backup, "run", side_effect=command),
             patch.object(backup.subprocess, "run") as heartbeat,
+            patch.object(backup.age_backup, "require_age"),
+            patch.object(
+                backup.age_backup,
+                "encrypt_file",
+                side_effect=lambda source, destination: destination.write_bytes(
+                    b"age-encryption.org/v1\n"
+                ),
+            ),
         ):
 
             def upload(path, bucket, key, endpoint):
