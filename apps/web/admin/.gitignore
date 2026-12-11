@@ -5,3 +5,4 @@
 # Cloudflare Workers build output (ADR-0073)
 .open-next
 .wrangler
+.dev.vars
