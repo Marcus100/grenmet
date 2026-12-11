@@ -8,7 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.organisations import role_bundles
 from tests.events.support import SessionFactory
-from tests.events.test_org_orders import ORG, _desk, _pending, _shop_with_events
+from tests.events.test_org_orders import (
+    ORG,
+    _desk,
+    _paid,
+    _pending,
+    _shop_with_events,
+)
 from tests.events.test_org_permissions import _member
 from tests.organisations.support import headers_for
 
@@ -25,6 +31,10 @@ def _bundles(monkeypatch: pytest.MonkeyPatch) -> None:
                 ),
                 "test-order-cancel-only": frozenset({"events.orders.cancel"}),
                 "test-event-cancel-only": frozenset({"events.listings.cancel"}),
+                "test-cancel-and-refund": frozenset(
+                    {"events.listings.cancel", "events.listings.cancel_refund"}
+                ),
+                "test-cancel-refund-only": frozenset({"events.listings.cancel_refund"}),
             }
         ),
     )
@@ -91,3 +101,68 @@ def test_default_bundles_keep_every_holder_of_the_old_keys() -> None:
     holders = [k for k, v in bundles.items() if "events.refunds.issue" in v]
     assert holders == ["events-refunds"]
     assert all("events.orders.cancel" in bundles[k] for k in holders)
+
+
+@pytest.mark.asyncio
+async def test_cancel_with_paid_sales_needs_the_cancel_refund_key(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _bundles(monkeypatch)
+    shop = await _shop_with_events(db_async, events_db, allocation=10)
+    await _paid(db_async, shop)
+    cancel_only = await _member(db_async, shop, "test-event-cancel-only")
+    refund_only = await _member(db_async, shop, "test-cancel-refund-only")
+    both = await _member(db_async, shop, "test-cancel-and-refund")
+    url = f"{ORG}/events/{shop.listing_id}/cancel"
+    async with await _desk() as client:
+        for user in (cancel_only, refund_only):
+            refused = await client.post(
+                url,
+                headers=headers_for(user, shop.organisation_id),
+                json={"confirm": True, "refund": "full"},
+            )
+            assert refused.status_code == 403, refused.text
+        # `none` does not skip the key: a cancelled event is refunded in full.
+        refused = await client.post(
+            url,
+            headers=headers_for(cancel_only, shop.organisation_id),
+            json={"confirm": True, "refund": "none"},
+        )
+        assert refused.status_code == 403, refused.text
+        allowed = await client.post(
+            url,
+            headers=headers_for(both, shop.organisation_id),
+            json={"confirm": True, "refund": "full"},
+        )
+        assert allowed.status_code == 200, allowed.text
+        assert allowed.json()["orders_refunded"] == 1
+
+
+@pytest.mark.asyncio
+async def test_unpaid_event_cancel_needs_only_the_cancel_key(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _bundles(monkeypatch)
+    shop = await _shop_with_events(db_async, events_db, allocation=10)
+    await _pending(db_async, shop)
+    cancel_only = await _member(db_async, shop, "test-event-cancel-only")
+    async with await _desk() as client:
+        allowed = await client.post(
+            f"{ORG}/events/{shop.listing_id}/cancel",
+            headers=headers_for(cancel_only, shop.organisation_id),
+            json={"confirm": True, "refund": "full"},
+        )
+    assert allowed.status_code == 200, allowed.text
+
+
+def test_default_manager_keeps_paid_cancel_and_gains_no_refund_key() -> None:
+    bundles = role_bundles.ROLE_BUNDLES
+    assert "events.listings.cancel_refund" in bundles["events-manager"]
+    assert "events.refunds.issue" not in bundles["events-manager"]
+    holders = [k for k, v in bundles.items() if "events.listings.cancel_refund" in v]
+    assert holders == ["events-manager"]
+    assert "events.listings.cancel" in bundles["events-manager"]

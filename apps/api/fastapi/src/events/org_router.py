@@ -29,6 +29,7 @@ from pydantic import BaseModel as PydanticModel
 from src import idempotency
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations import grants
 from src.organisations.dependencies import (
     EventsActor,
     has_staff_access,
@@ -45,6 +46,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/events/org", tags=["events"])
 
+CANCEL_REFUND_KEY = "events.listings.cancel_refund"
 STAFF_WRITE_LIMIT_MONEY = "20/minute"
 STAFF_WRITE_LIMIT_TILL = "120/minute"
 STAFF_READ_LIMIT = "120/minute"
@@ -204,6 +206,19 @@ async def cancel_event(
         org.is_staff
         and body.refund != "none"
         and not await has_staff_access(session, org.user, "events.ops.refunds")
+    ):
+        raise OrganisationPermissionError()
+    # A cancelled event is refunded in full whatever `refund` says, so any paid
+    # money on it makes this a refunding cancel for a member (#3505).
+    if (
+        not org.is_staff
+        and org.membership is not None
+        and await service.event_holds_paid_money(
+            session, org.organisation_id, listing_id
+        )
+        and not await grants.has_org_permission(
+            session, membership=org.membership, permission_key=CANCEL_REFUND_KEY
+        )
     ):
         raise OrganisationPermissionError()
     async with org_orders.conflict_on_deadlock(session):

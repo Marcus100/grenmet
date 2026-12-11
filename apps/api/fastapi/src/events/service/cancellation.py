@@ -77,6 +77,28 @@ async def cancel_event_for_organisation(
     return await cancel_locked_event(db, user, listing, refund)
 
 
+async def event_holds_paid_money(
+    db: AsyncSession, organisation_id: str, listing_id: uuid.UUID
+) -> bool:
+    """True when cancelling the event would refund online buyers (money collected
+    and not yet refunded). Same orders ``event_cancel.cancel_event_orders`` settles."""
+    found = await db.scalar(
+        select(Order.id)
+        .join(Listing, Listing.id == Order.listing_id)
+        .join(Organiser, Organiser.id == Listing.organiser_id)
+        .where(
+            Order.listing_id == listing_id,
+            Organiser.organisation_id == organisation_id,
+            Order.channel == "online",
+            Order.payment_method == "online",
+            Order.status.in_(("confirmed", "pending_payment")),
+            Order.collected_minor - Order.refunded_minor > 0,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def cancel_locked_event(
     db: AsyncSession, user: User, listing: Listing, refund: str
 ) -> schemas.CancelResult:
