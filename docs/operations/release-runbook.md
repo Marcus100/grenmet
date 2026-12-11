@@ -8,7 +8,7 @@ How a change ships from `dev` to production. Agents (Claude Code / Codex) run
 local verification, push their task branch, open a PR into `dev` and merge it
 once CI is green and the review is clean. The `dev → staging` PR is automatic
 (owner, 2-3 Dec 2026): `promote-staging.yml` opens and merges it at the hourly
-weekday cuts (08:17 to 20:17 Grenada) (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
+weekday cuts (08:17 to 17:17 Grenada) (`PROMOTE_STAGING_ENABLED=true`; `docs/scrum.md` → Daily release
 train). Agents never open, edit or merge it by hand while that is on, and do
 not arm auto-merge; a manual cut (section 2) happens only when the owner asks
 with the automation off or held. Staging is checked the same evening and the
@@ -138,7 +138,7 @@ skip.
 ## 2. Promote dev → staging
 
 - **Automated (when `PROMOTE_STAGING_ENABLED` is `true`):** `promote-staging.yml`
-  creates or updates the `dev` to `staging` PR every weekday hour at :17 from 08:17 to 20:17
+  creates or updates the `dev` to `staging` PR every weekday hour at :17 from 08:17 to 17:17
   Grenada time and arms auto-merge on it (staging only). Agents then do not open, edit or
   merge that PR. `staging-smoke.yml` tests the deployed staging and comments the
   result; review that and do the signed-in checks. Setup, hold and recovery:

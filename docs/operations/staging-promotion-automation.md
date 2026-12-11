@@ -11,8 +11,8 @@ only reviews the result on staging. This covers `staging` only. `staging` to
 
 ## What runs
 
-1. `promote-staging.yml` runs hourly at :17 on weekdays, 08:17 to 20:17 in Grenada
-   (13 cuts a day; cron `17 12-23 * * 1-5` and `17 0 * * 2-6`, UTC, no daylight
+1. `promote-staging.yml` runs hourly at :17 on weekdays, 08:17 to 17:17 in Grenada
+   (10 cuts a day; cron `17 12-21 * * 1-5`, UTC, no daylight
    saving), and on demand. GitHub sometimes drops a scheduled slot (#2537); the
    next hourly slot is the backup. A run with nothing to do is harmless: if
    `dev` is not ahead of `staging` it skips; if the PR is still open it is
@@ -97,7 +97,7 @@ enough there.
 GitHub's scheduler drops or delays `promote-staging.yml` runs by hours (10 Dec
 2026). The Worker `infra/workers/promote-trigger/` dispatches the workflow
 (`POST .../actions/workflows/promote-staging.yml/dispatches`, `{"ref":"main"}`)
-at the same hourly weekday slots (`17 12-23 * * 1-5` and `17 0 * * 2-6` UTC, 08:17 to 20:17 in Grenada). The GitHub schedule stays
+at the same hourly weekday slots (`17 12-21 * * MON-FRI` UTC, 08:17 to 17:17 in Grenada; named days because Cloudflare numbers weekdays differently from GitHub). The GitHub schedule stays
 as a fallback; the workflow is idempotent, so a double run is harmless. The
 Worker has no fetch handler, never logs the token (the status code is in the error), and a non-204 answer
 fails the cron invocation so it shows in Cloudflare. Nothing deploys it from CI.

@@ -181,7 +181,7 @@ onward.
 
 | Time (Grenada) | Step | Who |
 | --- | --- | --- |
-| Weekdays, hourly at :17 from 08:17 to 20:17 | `dev → staging` cut, automatic; a dropped slot is covered by the next hour. Skipped when `dev` equals `staging` or a staging deploy is running. | `promote-staging.yml` |
+| Weekdays, hourly at :17 from 08:17 to 17:17 | `dev → staging` cut, automatic; a dropped slot is covered by the next hour. Skipped when `dev` equals `staging` or a staging deploy is running. | `promote-staging.yml` |
 | After each cut | Staging smoke and journeys on that exact commit | `staging-smoke.yml` |
 | Nightly from 21:00 | Go or no-go, then production | The owner decides; the Scrum Master prepares the notes |
 

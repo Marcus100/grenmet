@@ -58,6 +58,7 @@ const smoke = read(".github/workflows/staging-smoke.yml");
 const JOB_LINE = /^ {2}[\w-]+:/u;
 const KEY_LINE = /^ {4}([\w-]+):\s*(.*)$/u;
 const PERM_BLOCK = /\npermissions:\n((?: {2}.*\n)+)/u;
+const STAGING_RUN_QUERY = /--branch (staging|main --event)/u;
 const CRON_LINE = /- cron:/gu;
 const SERIAL_CONCURRENCY =
   /group: promote-staging\n {2}cancel-in-progress: false/u;
@@ -129,12 +130,17 @@ test("promotion is off by default and the hold switch stops it", () => {
   );
   assert.ok(promote.includes("vars.PROMOTE_STAGING_ENABLED"));
   assert.ok(promote.includes("concurrency:"));
-  // Weekday hourly cuts 08:17 to 20:17 Grenada time (UTC-4): 12:17 to 23:17 UTC
-  // Monday to Friday, plus 00:17 UTC Tuesday to Saturday for 20:17. The next
-  // hourly slot is the backup for a dropped one (#2537).
-  assert.ok(promote.includes('cron: "17 12-23 * * 1-5"'));
-  assert.ok(promote.includes('cron: "17 0 * * 2-6"'));
-  assert.equal(promote.match(CRON_LINE).length, 2);
+  // Weekday hourly cuts 08:17 to 17:17 Grenada time (UTC-4): 12:17 to 21:17 UTC
+  // Monday to Friday. The next hourly slot is the backup for a dropped one
+  // (#2537). The Cloudflare Worker numbers weekdays differently (1 = Sunday),
+  // so it uses named days.
+  assert.ok(promote.includes('cron: "17 12-21 * * 1-5"'));
+  assert.equal(promote.match(CRON_LINE).length, 1);
+  assert.ok(
+    read("infra/workers/promote-trigger/wrangler.jsonc").includes(
+      '"crons": ["17 12-21 * * MON-FRI"]'
+    )
+  );
   assert.match(promote, SERIAL_CONCURRENCY);
 });
 
@@ -536,6 +542,7 @@ function fakeGh({
   openPr = true,
   runningPolls = 0,
   stagingBusy = false,
+  smokeBusy = false,
   labels = [{ name: "risk:high" }],
   files = [{ filename: "docs/readme.md" }],
   logLines = [REAL_MERGE],
@@ -563,9 +570,13 @@ function fakeGh({
   deps.gh = (args) => {
     const line = args.join(" ");
     calls.push(line);
-    if (line.startsWith("run list") && line.includes("--branch staging")) {
+    if (line.startsWith("run list") && STAGING_RUN_QUERY.test(line)) {
+      const busy = line.includes("staging-smoke.yml") ? smokeBusy : stagingBusy;
+      // Smoke runs report head branch main, so it is queried with --branch main.
+      if (line.includes("staging-smoke.yml") && !line.includes("--branch main"))
+        return "[]";
       return JSON.stringify(
-        stagingBusy ? [{ databaseId: 7, status: "in_progress" }] : []
+        busy ? [{ databaseId: 7, status: "in_progress" }] : []
       );
     }
     if (line.startsWith("run list")) {
@@ -656,11 +667,26 @@ test("a cut is skipped while a staging deploy or smoke is running", () => {
     false
   );
   assert.equal(
-    calls.some(
-      (c) => c.startsWith("run list") && !c.includes("--branch staging")
-    ),
+    calls.some((c) => c.startsWith("run list --workflow ci")),
     false
   );
+  const smoke = fakeGh({ smokeBusy: true });
+  withEnv(() => main());
+  assert.equal(
+    smoke.some((c) => c.startsWith("pr ")),
+    false
+  );
+  assert.ok(
+    smoke.some(
+      (c) =>
+        c.includes("staging-smoke.yml") &&
+        c.includes("--branch main --event workflow_run")
+    )
+  );
+  // Nothing new on dev: no API call at all, not even the busy check.
+  const none = fakeGh({ ahead: "0" });
+  withEnv(() => main());
+  assert.equal(none.length, 0);
   const idle = fakeGh();
   withEnv(() => main());
   assert.ok(idle.some((c) => c.includes("--auto")));
