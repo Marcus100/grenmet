@@ -24,6 +24,39 @@ const PLAIN_TRIGGERS = /^[a-z_,\s[\]{}'"]*$/u;
 const WORD = /[a-z_]+/gu;
 
 const INDENTED = /^[ \t]/u;
+// Characters YAML reads as a line break (a lone CR, NEL, LS, PS) or does not
+// allow at all (control characters, BOM). The reader splits on \n only, so any
+// of these could hide a line inside a comment or a deeper line.
+const HIDDEN_BREAKS = /\r(?!\n)|[\u0085\u2028\u2029]/u;
+const ALLOWED_CONTROLS = new Set([9, 10, 13]);
+
+/** The first line (1-based) holding a hidden break or non-printable character, or 0. */
+function hiddenCharacterLine(text) {
+  const broken = HIDDEN_BREAKS.exec(text);
+  let at = broken ? broken.index : -1;
+  for (let i = 0; i < text.length && (at === -1 || i < at); i++) {
+    const code = text.charCodeAt(i);
+    const control =
+      (code < 32 && !ALLOWED_CONTROLS.has(code)) ||
+      (code >= 127 && code <= 159);
+    if (control || code === 0xfe_ff || code >= 0xff_fe) {
+      at = i;
+      break;
+    }
+  }
+  return at === -1 ? 0 : text.slice(0, at).split("\n").length;
+}
+
+// The start of a GitHub Actions expression, split so no lint rule mistakes it
+// for a template string.
+const EXPRESSION_OPEN = "${{";
+const TRAILING_CR = /\r$/u;
+const NULL_NAME = /^(?:~|null|Null|NULL)$/u;
+// Real workflows whose job name holds a `${{ }}` expression that could complete
+// a required check name. Each was checked by hand; a new one needs review.
+// build-web-images.yml#build: "Build ${{ matrix.image }}", the matrix is the
+// built image names (select-images.mjs), never "Web Apps"; push-only workflow.
+const EXPRESSION_NAME_ALLOWED = new Set(["build-web-images.yml#build"]);
 const JOBS_KEY_ANY = /^["']?jobs["']?[ \t]*:/u;
 const DOCUMENT_MARK = /^(?:---|\.\.\.)/u;
 const JOB_ID_LINE = /^( +)([A-Za-z0-9_-]+):[ \t]*(?:#.*)?$/u;
@@ -61,11 +94,19 @@ const isBlank = (line) => line.trim() === "" || line.trim().startsWith("#");
  * failure is the safe direction (simplify the workflow). No YAML library at the
  * repo root.
  */
-export function readJobs(file, text) {
-  const lines = text.split("\n");
+export function readJobs(file, text, contexts = requiredNames()) {
+  const lines = text.split("\n").map((l) => l.replace(TRAILING_CR, ""));
   const jobs = [];
   const problems = [];
   const fail = (index, why) => problems.push(`${file}:${index + 1}: ${why}`);
+  const hidden = hiddenCharacterLine(text);
+  if (hidden > 0) {
+    fail(
+      hidden - 1,
+      "a hidden line break or non-printable character (CR, NEL, LS, PS, control)"
+    );
+    return { jobs, problems };
+  }
   const keys = lines.flatMap((line, i) => (JOBS_KEY_ANY.test(line) ? [i] : []));
   const marks = lines.flatMap((line, i) =>
     DOCUMENT_MARK.test(line) ? [i] : []
@@ -143,6 +184,22 @@ export function readJobs(file, text) {
           fail(
             i,
             "a job `name:` that is not a single plain or simply quoted scalar"
+          );
+        } else if (value.trim() === "" || NULL_NAME.test(value.trim())) {
+          fail(
+            i,
+            "an empty or null job name (GitHub falls back to the job id)"
+          );
+        } else if (
+          value.includes(EXPRESSION_OPEN) &&
+          !EXPRESSION_NAME_ALLOWED.has(`${file}#${jobs.at(-1).job}`) &&
+          contexts.some((context) =>
+            context.startsWith(value.slice(0, value.indexOf(EXPRESSION_OPEN)))
+          )
+        ) {
+          fail(
+            i,
+            "a job name with an expression that could evaluate to a required check name"
           );
         } else {
           jobs.at(-1).name = value;
@@ -242,6 +299,11 @@ function allJobChecks() {
     const family = triggerFamily(text);
     return jobChecks(name, text).map((job) => ({ ...job, family }));
   });
+}
+
+/** Every required check name; the reader tests expression names against them. */
+function requiredNames() {
+  return requiredContexts().map((entry) => entry.context);
 }
 
 function requiredContexts() {
@@ -495,4 +557,93 @@ test("an on: scalar followed by an indented line is not read", () => {
     "events"
   );
   assert.equal(triggerFamily("on: merge_group\njobs:\n"), "merge_group");
+});
+
+test("hidden line breaks and control characters fail the file", () => {
+  const ok =
+    "on:\n  pull_request:\njobs:\n  a:\n    name: X\n    steps:\n      - run: x";
+  assert.deepEqual(readJobs("f.yml", ok).problems, []);
+  assert.deepEqual(readJobs("f.yml", ok.replaceAll("\n", "\r\n")).problems, []);
+  const evil = (breaker) =>
+    `${ok}${breaker}  evil:${breaker}    name: CI Success\n`;
+  for (const breaker of ["\r", "\u0085", "\u2028", "\u2029"]) {
+    assert.ok(
+      readJobs("f.yml", evil(breaker)).problems.length > 0,
+      JSON.stringify(breaker)
+    );
+    assert.ok(
+      readJobs("f.yml", `${ok}\n# c${breaker}d\n`).problems.length > 0,
+      `comment ${JSON.stringify(breaker)}`
+    );
+  }
+  for (const char of [
+    "\u0000",
+    "\u000B",
+    "\u000C",
+    "\u001B",
+    "\u007F",
+    "\u0080",
+    "\uFEFF",
+  ]) {
+    assert.ok(
+      readJobs("f.yml", `${ok}\n# a${char}b\n`).problems.length > 0,
+      JSON.stringify(char)
+    );
+  }
+  // Printable non-ASCII (an emoji, a dash) is fine.
+  assert.deepEqual(
+    readJobs("f.yml", `${ok}\n# \u2014 \u{1F680}\n`).problems,
+    []
+  );
+});
+
+test("expression job names that could complete a required check fail the file", () => {
+  const wf = (name) => `on:\n  pull_request:\njobs:\n  a:\n    name: ${name}\n`;
+  const contexts = ["CI Success", "Build Web Apps"];
+  for (const name of [
+    "@{{ 'CI Success' }}",
+    "@{{ matrix.n }}",
+    "CI @{{ matrix.n }}",
+    "Build @{{ matrix.n }}",
+    '"@{{ matrix.n }}"',
+  ]) {
+    assert.ok(
+      readJobs("f.yml", wf(name.replaceAll("@{{", EXPRESSION_OPEN)), contexts)
+        .problems.length > 0,
+      name
+    );
+  }
+  // A literal prefix that no required check starts with cannot complete one.
+  for (const name of [
+    "Scan @{{ matrix.n }}",
+    "pnpm audit (@{{ matrix.ref }})",
+  ]) {
+    assert.deepEqual(
+      readJobs("f.yml", wf(name.replaceAll("@{{", EXPRESSION_OPEN)), contexts)
+        .problems,
+      [],
+      name
+    );
+  }
+});
+
+test("empty and null job names fail the file", () => {
+  const wf = (name) => `on:\n  pull_request:\njobs:\n  a:\n    name: ${name}\n`;
+  for (const name of [
+    '""',
+    "''",
+    "~",
+    "null",
+    "Null",
+    "NULL",
+    '" "',
+    "''  # none",
+  ]) {
+    assert.ok(readJobs("f.yml", wf(name), []).problems.length > 0, name);
+  }
+  assert.ok(
+    readJobs("f.yml", "on:\n  pull_request:\njobs:\n  a:\n    name:\n", [])
+      .problems.length > 0
+  );
+  assert.deepEqual(readJobs("f.yml", wf("nullable"), []).problems, []);
 });
