@@ -27,5 +27,55 @@ DOMAIN = Domain(
             binding="organisation",
             entitlement="webhooks",
         ),
+        # One key per organisation action (#3424). Owners and admins hold them through
+        # the role rule; distinct from the webhooks.read / webhooks.write API-key scopes.
+        PermissionDef(
+            "webhooks.endpoints.read",
+            "List webhook endpoints and the event types they can listen to.",
+            binding="organisation",
+            entitlement="webhooks",
+        ),
+        PermissionDef(
+            "webhooks.endpoints.create",
+            "Register a new webhook endpoint.",
+            binding="organisation",
+            entitlement="webhooks",
+        ),
+        PermissionDef(
+            "webhooks.endpoints.update",
+            "Change a webhook endpoint's URL, events or status.",
+            binding="organisation",
+            entitlement="webhooks",
+        ),
+        PermissionDef(
+            "webhooks.endpoints.delete",
+            "Delete a webhook endpoint.",
+            binding="organisation",
+            entitlement="webhooks",
+        ),
+        PermissionDef(
+            "webhooks.secret.rotate",
+            "Replace a webhook endpoint's signing secret.",
+            binding="organisation",
+            entitlement="webhooks",
+        ),
+        PermissionDef(
+            "webhooks.endpoints.test",
+            "Send a test event to a webhook endpoint.",
+            binding="organisation",
+            entitlement="webhooks",
+        ),
+        PermissionDef(
+            "webhooks.deliveries.read",
+            "See what was sent to a webhook endpoint and how it answered.",
+            binding="organisation",
+            entitlement="webhooks",
+        ),
+        PermissionDef(
+            "webhooks.team.manage",
+            "Give and remove Webhooks roles for others.",
+            binding="organisation",
+            entitlement="webhooks",
+        ),
     ),
 )

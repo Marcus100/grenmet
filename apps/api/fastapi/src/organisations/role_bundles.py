@@ -33,6 +33,15 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         ),
         "events-refunds": frozenset({"events.refunds.issue", "events.orders.cancel"}),
         "events-team": frozenset({"events.team.manage"}),
+        # Webhooks (#3424): one bundle per key; owners and admins hold them all.
+        "webhooks-endpoints-read": frozenset({"webhooks.endpoints.read"}),
+        "webhooks-endpoints-create": frozenset({"webhooks.endpoints.create"}),
+        "webhooks-endpoints-update": frozenset({"webhooks.endpoints.update"}),
+        "webhooks-endpoints-delete": frozenset({"webhooks.endpoints.delete"}),
+        "webhooks-secret-rotate": frozenset({"webhooks.secret.rotate"}),
+        "webhooks-endpoints-test": frozenset({"webhooks.endpoints.test"}),
+        "webhooks-deliveries-read": frozenset({"webhooks.deliveries.read"}),
+        "webhooks-team": frozenset({"webhooks.team.manage"}),
         # Printix (ADR-0060 organiser amendment). The organiser sets up events; the
         # gate lead only makes and cancels gate codes on event night.
         "ticketing-organiser": frozenset(
@@ -120,6 +129,38 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Issue refunds on ticket sales and cancel orders.",
         ),
         "events-team": ("Team manager", "Give and remove Events roles for others."),
+        "webhooks-endpoints-read": (
+            "See webhook endpoints",
+            "List webhook endpoints and the event types they can listen to.",
+        ),
+        "webhooks-endpoints-create": (
+            "Add webhook endpoints",
+            "Register a new webhook endpoint.",
+        ),
+        "webhooks-endpoints-update": (
+            "Edit webhook endpoints",
+            "Change a webhook endpoint's URL, events or status.",
+        ),
+        "webhooks-endpoints-delete": (
+            "Delete webhook endpoints",
+            "Delete a webhook endpoint.",
+        ),
+        "webhooks-secret-rotate": (
+            "Rotate webhook secrets",
+            "Replace a webhook endpoint's signing secret.",
+        ),
+        "webhooks-endpoints-test": (
+            "Test webhook endpoints",
+            "Send a test event to a webhook endpoint.",
+        ),
+        "webhooks-deliveries-read": (
+            "See webhook deliveries",
+            "See what was sent to a webhook endpoint and how it answered.",
+        ),
+        "webhooks-team": (
+            "Webhooks team manager",
+            "Give and remove Webhooks roles for others.",
+        ),
         "ticketing-organiser": (
             "Organiser",
             "Set up events, import tickets and make gate codes.",

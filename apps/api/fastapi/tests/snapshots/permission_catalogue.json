@@ -1816,6 +1816,54 @@
       "audit_reads": false,
       "description": "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)"
     },
+    "webhooks.deliveries.read": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See what was sent to a webhook endpoint and how it answered."
+    },
+    "webhooks.endpoints.create": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register a new webhook endpoint."
+    },
+    "webhooks.endpoints.delete": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Delete a webhook endpoint."
+    },
+    "webhooks.endpoints.read": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List webhook endpoints and the event types they can listen to."
+    },
+    "webhooks.endpoints.test": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send a test event to a webhook endpoint."
+    },
+    "webhooks.endpoints.update": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change a webhook endpoint's URL, events or status."
+    },
     "webhooks.read": {
       "binding": "organisation",
       "entitlement": "webhooks",
@@ -1823,6 +1871,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Webhooks data"
+    },
+    "webhooks.secret.rotate": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Replace a webhook endpoint's signing secret."
+    },
+    "webhooks.team.manage": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give and remove Webhooks roles for others."
     },
     "webhooks.write": {
       "binding": "organisation",
