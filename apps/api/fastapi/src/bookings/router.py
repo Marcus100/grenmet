@@ -33,6 +33,7 @@ from src.openapi_responses import (
     NOT_FOUND,
     RateLimitedBody,
 )
+from src.organisations import grants
 from src.organisations.api_key_auth import OrgAccess, org_or_key
 from src.organisations.dependencies import (
     OrgContext,
@@ -40,6 +41,7 @@ from src.organisations.dependencies import (
     require_org_permission,
     resolve_org_caller,
 )
+from src.organisations.exceptions import OrganisationPermissionError
 from src.organisations.models import MembershipRole
 from src.pagination import PaginationDep
 from src.rate_limit import account_address, limiter
@@ -56,6 +58,7 @@ from . import (
     availability,
     calendar_feed,
     claims,
+    confirmation,
     customers,
     deposit_payments,
     external_calendar,
@@ -534,6 +537,33 @@ def _studio_action(action: str) -> Any:
     )
 
 
+def _setup_key(key: str) -> Any:
+    """The studio setup routes: a member needs the action's own organisation key
+    (``bookings.<area>.<action>``, #3424 B7 setup); owners and admins hold them all.
+    No API key path: these routes never had one (``bookings.write`` covers only the
+    lifecycle actions)."""
+    return Depends(with_tenant(require_org_permission(key, session_app="bookings")))
+
+
+async def _require_payment_key_for_deposit(
+    session: SessionDep, org: OrgContext, token: str, *, changes_deposit: bool
+) -> None:
+    """A service's own ``deposit_minor`` overrides the business deposit rule, and
+    ``new_clients_only`` turns a booking into an unpaid request
+    (``needs_acceptance``), so setting or changing either needs
+    ``bookings.payment_settings.update`` too (#3424), and a fresh "Confirm it's you"
+    on the session, as the profile route asks (#3618)."""
+    if not changes_deposit:
+        return
+    if not await grants.has_org_permission(
+        session,
+        membership=org.membership,
+        permission_key="bookings.payment_settings.update",
+    ):
+        raise OrganisationPermissionError()
+    await confirmation.require_payment_settings_confirmation(session, org.user, token)
+
+
 BookingsOrgCreate = Annotated[OrgAccess, _studio_action("create")]
 BookingsOrgConfirm = Annotated[OrgAccess, _studio_action("confirm")]
 BookingsOrgReschedule = Annotated[OrgAccess, _studio_action("reschedule")]
@@ -633,13 +663,30 @@ async def get_setup_checklist(*, session: SessionDep, org: BookingsOrgRead) -> A
         "itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. "
         "`brand_color` and "
         "`logo_file_id` set the accent and logo used in the business's emails."
+        ' A member needs `bookings.profile.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change the deposit payment link, deposit instructions, deposit collection, deposit rule (mode, percentage, fixed amount, minimum price, non-refundable), deposit hold, payment at booking, late fee and grace, currency, cancellation cutoff, whether requests need confirmation, how long a request waits to be confirmed, booking policy, manage-booking address, notification email or the online booking switch, or to move an existing booking address (`deposit_*`, `payment_at_booking`, `late_*`, `currency`, `cancel_cutoff_hours`, `requires_confirmation`, `pending_expiry_hours`, `booking_policy`, `manage_url_template`, `notify_email`, `enabled`, `public_slug` once set). Such a change also needs a fresh "Confirm it\'s you" on the session (403 `recent_sign_in_required` otherwise).'
     ),
     operation_id="bookingsUpsertProfile",
     responses=WRITE_ERRORS,
 )
 async def upsert_profile(
-    *, session: SessionDep, org: BookingsOrgAdmin, payload: BookingProfileUpdate
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.profile.update")],
+    payload: BookingProfileUpdate,
+    token: TokenDep,
 ) -> Any:
+    if await service.changes_payment_settings(
+        session, organisation_id=org.organisation_id, payload=payload
+    ):
+        if not await grants.has_org_permission(
+            session,
+            membership=org.membership,
+            permission_key="bookings.payment_settings.update",
+        ):
+            raise OrganisationPermissionError()
+        await confirmation.require_payment_settings_confirmation(
+            session, org.user, token
+        )
     profile = await service.upsert_profile(
         session, organisation_id=org.organisation_id, payload=payload
     )
@@ -672,6 +719,7 @@ async def list_gallery(*, session: SessionDep, org: BookingsOrgRead) -> Any:
         f"gallery. At most {gallery.MAX_PHOTOS} photographs; a further one, or a file "
         "that is not a finished upload of this business, is refused with 409. Adding "
         "a file that is already there answers the photograph that is there."
+        " A member needs `bookings.gallery.add` (owners and admins hold it)."
     ),
     operation_id="bookingsAddGalleryPhoto",
     responses=WRITE_ERRORS,
@@ -679,7 +727,7 @@ async def list_gallery(*, session: SessionDep, org: BookingsOrgRead) -> Any:
 async def add_gallery_photo(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.gallery.add")],
     payload: BookingGalleryPhotoCreate,
 ) -> Any:
     photo = await gallery.add_photo(
@@ -696,12 +744,16 @@ async def add_gallery_photo(
     description=(
         "Set the gallery order: each photograph's `sort_order` becomes its position. "
         "Every id must be one of this business's photographs, else 404."
+        " A member needs `bookings.gallery.reorder` (owners and admins hold it)."
     ),
     operation_id="bookingsReorderGallery",
     responses=WRITE_ERRORS,
 )
 async def reorder_gallery(
-    *, session: SessionDep, org: BookingsOrgAdmin, payload: BookingOrder
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.gallery.reorder")],
+    payload: BookingOrder,
 ) -> Any:
     photos = await gallery.reorder(
         session, organisation_id=org.organisation_id, ids=payload.ids
@@ -718,12 +770,16 @@ async def reorder_gallery(
         "Take one photograph out of the gallery. The photographs that are left keep "
         "their order with no gap in it. Its address stops opening within about an hour, "
         "and the file is permanently deleted within 25 hours."
+        " A member needs `bookings.gallery.remove` (owners and admins hold it)."
     ),
     operation_id="bookingsRemoveGalleryPhoto",
     responses=WRITE_ERRORS,
 )
 async def remove_gallery_photo(
-    *, session: SessionDep, org: BookingsOrgAdmin, photo_id: uuid.UUID
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.gallery.remove")],
+    photo_id: uuid.UUID,
 ) -> None:
     await gallery.remove_photo(
         session, organisation_id=org.organisation_id, photo_id=photo_id
@@ -751,13 +807,23 @@ async def list_services(*, session: SessionDep, org: BookingsOrgRead) -> Any:
     response_model=BookingServicePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add a service",
-    description="A bookable service with its duration, buffers, price and deposit.",
+    description='A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule, or to turn on `new_clients_only`, which makes a booking an unpaid request. Such a change also needs a fresh "Confirm it\'s you" on the session (403 `recent_sign_in_required` otherwise).',
     operation_id="bookingsCreateService",
     responses=WRITE_ERRORS,
 )
 async def create_service(
-    *, session: SessionDep, org: BookingsOrgAdmin, payload: BookingServiceCreate
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.services.create")],
+    payload: BookingServiceCreate,
+    token: TokenDep,
 ) -> Any:
+    await _require_payment_key_for_deposit(
+        session,
+        org,
+        token,
+        changes_deposit=payload.deposit_minor != 0 or payload.new_clients_only,
+    )
     row = await service.create_service(
         session, organisation_id=org.organisation_id, payload=payload
     )
@@ -769,19 +835,33 @@ async def create_service(
     "/org/services/{service_id}",
     response_model=BookingServicePublic,
     summary="Update a service",
-    description="Change a service, or set `active` to false to stop new bookings.",
+    description='Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change `deposit_minor` or `new_clients_only`; the price (`price_minor`) stays with the services key. Such a change also needs a fresh "Confirm it\'s you" on the session (403 `recent_sign_in_required` otherwise).',
     operation_id="bookingsUpdateService",
     responses=WRITE_ERRORS,
 )
 async def update_service(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.services.update")],
     service_id: uuid.UUID,
     payload: BookingServiceUpdate,
+    token: TokenDep,
 ) -> Any:
     row = await service.get_service(
         session, service_id, organisation_id=org.organisation_id
+    )
+    await _require_payment_key_for_deposit(
+        session,
+        org,
+        token,
+        changes_deposit=(
+            "deposit_minor" in payload.model_fields_set
+            and payload.deposit_minor != row.deposit_minor
+        )
+        or (
+            "new_clients_only" in payload.model_fields_set
+            and payload.new_clients_only != row.new_clients_only
+        ),
     )
     await service.update_service(session, row, payload)
     await session.commit()
@@ -808,12 +888,15 @@ async def list_providers(*, session: SessionDep, org: BookingsOrgRead) -> Any:
     response_model=BookingProviderPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add a provider",
-    description="Add a provider and the services they perform.",
+    description="Add a provider and the services they perform. A member needs `bookings.providers.create` (owners and admins hold it).",
     operation_id="bookingsCreateProvider",
     responses=WRITE_ERRORS,
 )
 async def create_provider(
-    *, session: SessionDep, org: BookingsOrgAdmin, payload: BookingProviderCreate
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.providers.create")],
+    payload: BookingProviderCreate,
 ) -> Any:
     row = await service.create_provider(
         session, organisation_id=org.organisation_id, payload=payload
@@ -826,14 +909,14 @@ async def create_provider(
     "/org/providers/{provider_id}",
     response_model=BookingProviderPublic,
     summary="Update a provider",
-    description="Rename, deactivate, or replace the services a provider performs.",
+    description="Rename, deactivate, or replace the services a provider performs. A member needs `bookings.providers.update` (owners and admins hold it).",
     operation_id="bookingsUpdateProvider",
     responses=WRITE_ERRORS,
 )
 async def update_provider(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.providers.update")],
     provider_id: uuid.UUID,
     payload: BookingProviderUpdate,
 ) -> Any:
@@ -874,6 +957,7 @@ async def list_provider_offers(
         "(a senior and a junior stylist, for example). A null field uses the "
         "service's own value; both null clears the offer. Bookings made from now on "
         "use the provider's values; bookings already made keep theirs."
+        " A member needs `bookings.provider_offers.set` (owners and admins hold it)."
     ),
     operation_id="bookingsSetProviderOffer",
     responses=WRITE_ERRORS,
@@ -881,7 +965,7 @@ async def list_provider_offers(
 async def set_provider_offer(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.provider_offers.set")],
     provider_id: uuid.UUID,
     service_id: uuid.UUID,
     payload: BookingProviderOfferUpdate,
@@ -910,14 +994,14 @@ async def set_provider_offer(
     "/org/providers/{provider_id}/services/{service_id}/offer",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Clear a provider's own price and length for a service",
-    description="The service's own price and length apply to this provider again.",
+    description="The service's own price and length apply to this provider again. A member needs `bookings.provider_offers.clear` (owners and admins hold it).",
     operation_id="bookingsClearProviderOffer",
     responses=WRITE_ERRORS,
 )
 async def clear_provider_offer(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.provider_offers.clear")],
     provider_id: uuid.UUID,
     service_id: uuid.UUID,
 ) -> Response:
@@ -954,6 +1038,7 @@ async def get_working_hours(
     description=(
         "Send the whole week. Several periods on one day make breaks between "
         "them; a day with no periods is a day off."
+        " A member needs `bookings.hours.replace` (owners and admins hold it)."
     ),
     operation_id="bookingsReplaceWorkingHours",
     responses=WRITE_ERRORS,
@@ -961,7 +1046,7 @@ async def get_working_hours(
 async def replace_working_hours(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.hours.replace")],
     provider_id: uuid.UUID,
     payload: BookingWorkingHoursUpdate,
 ) -> Any:
@@ -1002,14 +1087,14 @@ async def list_exceptions(
     response_model=BookingExceptionPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add time off or extra hours",
-    description="Block time (`time_off`) or open time outside the weekly plan (`extra_hours`).",
+    description="Block time (`time_off`) or open time outside the weekly plan (`extra_hours`). A member needs `bookings.exceptions.create` (owners and admins hold it).",
     operation_id="bookingsCreateException",
     responses=WRITE_ERRORS,
 )
 async def create_exception(
     *,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.exceptions.create")],
     provider_id: uuid.UUID,
     payload: BookingExceptionCreate,
 ) -> Any:
@@ -1025,12 +1110,15 @@ async def create_exception(
     "/org/exceptions/{exception_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Remove time off or extra hours",
-    description="Delete one dated exception.",
+    description="Delete one dated exception. A member needs `bookings.exceptions.delete` (owners and admins hold it).",
     operation_id="bookingsDeleteException",
     responses=WRITE_ERRORS,
 )
 async def delete_exception(
-    *, session: SessionDep, org: BookingsOrgAdmin, exception_id: uuid.UUID
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.exceptions.delete")],
+    exception_id: uuid.UUID,
 ) -> None:
     await service.delete_exception(
         session, exception_id, organisation_id=org.organisation_id
@@ -1116,12 +1204,16 @@ async def list_closures(
         "Closes local days for every provider (both ends inclusive, at most a year). "
         "The response lists the active bookings inside the closure, first name only, "
         "for the studio to follow up. Existing bookings are not cancelled."
+        " A member needs `bookings.closures.create` (owners and admins hold it)."
     ),
     operation_id="bookingsCreateClosure",
     responses=WRITE_ERRORS,
 )
 async def create_closure(
-    *, session: SessionDep, org: BookingsOrgAdmin, payload: BookingClosureCreate
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.closures.create")],
+    payload: BookingClosureCreate,
 ) -> Any:
     result = await service.create_closure(session, org.organisation_id, payload)
     await session.commit()
@@ -1135,12 +1227,16 @@ async def create_closure(
     description=(
         "Removes one closure. Deleting a closure already removed returns 204 again. "
         "Another business's closure answers 404."
+        " A member needs `bookings.closures.delete` (owners and admins hold it)."
     ),
     operation_id="bookingsDeleteClosure",
     responses=WRITE_ERRORS,
 )
 async def delete_closure(
-    *, session: SessionDep, org: BookingsOrgAdmin, closure_id: uuid.UUID
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.closures.delete")],
+    closure_id: uuid.UUID,
 ) -> None:
     await service.delete_closure(
         session, closure_id, organisation_id=org.organisation_id
@@ -1158,12 +1254,15 @@ async def delete_closure(
     description=(
         "Whether the business has a calendar feed, and when it was made or last rotated. "
         "The address is never shown again after it is created; rotate for a new one."
+        " A member needs `bookings.calendar.read` (owners and admins hold it)."
     ),
     operation_id="bookingsGetCalendarFeedStatus",
     responses=READ_ERRORS,
 )
 async def get_calendar_feed_status(
-    *, session: SessionDep, org: BookingsOrgAdmin
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.calendar.read")],
 ) -> Any:
     row = await calendar_feed.get_feed(session, org.organisation_id)
     if row is None:
@@ -1180,11 +1279,16 @@ async def get_calendar_feed_status(
         "Creates the business's private calendar feed and returns its https address once. "
         "Subscribing to it shows every booking (first names only) in Apple Calendar or "
         "Google Calendar. One feed per business: 409 if it exists, rotate it instead."
+        " A member needs `bookings.calendar_feed.create` (owners and admins hold it)."
     ),
     operation_id="bookingsCreateCalendarFeed",
     responses=WRITE_ERRORS,
 )
-async def create_calendar_feed(*, session: SessionDep, org: BookingsOrgAdmin) -> Any:
+async def create_calendar_feed(
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.calendar_feed.create")],
+) -> Any:
     token, row = await calendar_feed.create_feed(session, org.organisation_id)
     payload = calendar_feed.link_payload(token, row)
     await session.commit()
@@ -1198,11 +1302,16 @@ async def create_calendar_feed(*, session: SessionDep, org: BookingsOrgAdmin) ->
     description=(
         "Replaces the feed's address and returns the new one once. The old address stops "
         "working at once; subscribers must add the new one."
+        " A member needs `bookings.calendar_feed.rotate` (owners and admins hold it)."
     ),
     operation_id="bookingsRotateCalendarFeed",
     responses=WRITE_ERRORS,
 )
-async def rotate_calendar_feed(*, session: SessionDep, org: BookingsOrgAdmin) -> Any:
+async def rotate_calendar_feed(
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.calendar_feed.rotate")],
+) -> Any:
     token, row = await calendar_feed.rotate_feed(session, org.organisation_id)
     payload = calendar_feed.link_payload(token, row)
     await session.commit()
@@ -1233,6 +1342,7 @@ async def list_external_calendars(*, session: SessionDep, org: BookingsOrgRead) 
         "Connect a provider's ICS calendar from another booking tool. Its busy time blocks "
         "slots once the worker has read it (within about 15 minutes, or use refresh). "
         "The address is stored and never shown in full. One calendar per provider: 409 if it exists."
+        " A member needs `bookings.external_calendars.create` (owners and admins hold it)."
     ),
     operation_id="bookingsCreateExternalCalendar",
     responses=WRITE_ERRORS,
@@ -1242,7 +1352,7 @@ async def create_external_calendar(
     *,
     request: Request,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.external_calendars.create")],
     payload: ExternalCalendarFeedCreate,
 ) -> Any:
     _ = request  # the rate limiter reads it
@@ -1264,7 +1374,7 @@ async def create_external_calendar(
     "/org/external-calendars/{feed_id}",
     response_model=ExternalCalendarFeedPublic,
     summary="Update an external calendar",
-    description="Turn it on or off, or change its stale window. To change the address, remove it and add it again.",
+    description="Turn it on or off, or change its stale window. To change the address, remove it and add it again. A member needs `bookings.external_calendars.update` (owners and admins hold it).",
     operation_id="bookingsUpdateExternalCalendar",
     responses=WRITE_ERRORS,
 )
@@ -1273,7 +1383,7 @@ async def update_external_calendar(
     *,
     request: Request,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.external_calendars.update")],
     feed_id: uuid.UUID,
     payload: ExternalCalendarFeedUpdate,
 ) -> Any:
@@ -1294,12 +1404,15 @@ async def update_external_calendar(
     "/org/external-calendars/{feed_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Remove an external calendar",
-    description="Delete the calendar and the busy time it imported.",
+    description="Delete the calendar and the busy time it imported. A member needs `bookings.external_calendars.delete` (owners and admins hold it).",
     operation_id="bookingsDeleteExternalCalendar",
     responses=WRITE_ERRORS,
 )
 async def delete_external_calendar(
-    *, session: SessionDep, org: BookingsOrgAdmin, feed_id: uuid.UUID
+    *,
+    session: SessionDep,
+    org: Annotated[OrgContext, _setup_key("bookings.external_calendars.delete")],
+    feed_id: uuid.UUID,
 ) -> None:
     await external_calendar.delete_feed(
         session, feed_id, organisation_id=org.organisation_id
@@ -1314,6 +1427,7 @@ async def delete_external_calendar(
     description=(
         "Read the calendar now instead of waiting for the next 15-minute pass. "
         "409 if it was read in the last minute."
+        " A member needs `bookings.external_calendars.refresh` (owners and admins hold it)."
     ),
     operation_id="bookingsRefreshExternalCalendar",
     responses=WRITE_ERRORS,
@@ -1323,7 +1437,7 @@ async def refresh_external_calendar(
     *,
     request: Request,
     session: SessionDep,
-    org: BookingsOrgAdmin,
+    org: Annotated[OrgContext, _setup_key("bookings.external_calendars.refresh")],
     feed_id: uuid.UUID,
 ) -> Any:
     _ = request  # the rate limiter reads it
@@ -1941,7 +2055,9 @@ async def list_public_businesses(
     summary="Get a business's booking page",
     description=(
         "Active services and providers for a public booking page. Unknown and "
-        "disabled pages both answer 404. A paused business answers 200 with "
+        "disabled pages both answer 404. A business's old address, for 90 days "
+        "after it moved, answers with its current page: `slug` is the new "
+        "address, so redirect to it. A paused business answers 200 with "
         "`accepting_bookings: false`, its contact details and nothing to book."
     ),
     operation_id="bookingsGetStorefront",
@@ -1950,7 +2066,7 @@ async def list_public_businesses(
 @limiter.limit("60/minute")
 async def get_storefront(*, request: Request, session: SessionDep, slug: str) -> Any:
     _ = request
-    profile = await service.get_public_profile(session, slug)
+    profile = await service.get_storefront_profile(session, slug)
     return await service.storefront(session, profile)
 
 

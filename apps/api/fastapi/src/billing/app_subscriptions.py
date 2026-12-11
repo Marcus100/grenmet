@@ -130,6 +130,7 @@ def _view(subscription: AppSubscription, amount_minor: int) -> AppSubscriptionPu
         cancel_at_period_end=subscription.cancel_at_period_end,
         trial_end=subscription.trial_end,
         premium=subscription.premium,
+        bought_logins=subscription.bought_logins,
         created_at=subscription.created_at,
     )
 
@@ -506,6 +507,9 @@ async def start_checkout(
         status=_INCOMPLETE.value,
         checkout_session_id=checkout.id,
         cancel_at_period_end=False,
+        bought_logins=(
+            extra_logins + 1 if plan.key == bookings_pricing.PLAN_KEY else None
+        ),
     )
     session.add(subscription)
     try:

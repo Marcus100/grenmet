@@ -6,7 +6,7 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
+from src.domain_manifest import Domain, EventDef, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="janitorial",
@@ -19,6 +19,10 @@ DOMAIN = Domain(
         EventDef(
             "janitorial.problem_reported", "src.janitorial.events:ProblemReported"
         ),
+    ),
+    # Unattached photo uploads, hourly at :40 (#3590); see photo_sweep.py.
+    jobs=(
+        WorkerJob("src.janitorial.jobs:sweep_janitor_photos", cron={"minute": {40}}),
     ),
     permissions=(
         # Janitorial — cleaning programme (admin portal, janitor app). Where a user
