@@ -65,6 +65,7 @@ services:
       - pgdata:${CORE_POSTGRES_DATA_MOUNT:?Rendered by render-env.py from CORE_POSTGRES_IMAGE}
       - ../postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
       - ../postgres/grant-api-runtime.sh:/opt/grenmet/grant-api-runtime.sh:ro
+      - ../postgres/grant-wxproducts-runtime.sh:/opt/grenmet/grant-wxproducts-runtime.sh:ro
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -168,7 +169,8 @@ services:
       WXWATCH_INGEST_TOKEN: ${WXWATCH_INGEST_TOKEN:-}
       # Better Stack freshness probe (#1718); unset or short, the probe answers 404.
       MONITORING_PROBE_TOKEN: ${MONITORING_PROBE_TOKEN:-}
-      WXPRODUCTS_DATABASE_URL: ${WXPRODUCTS_DB_URL:?WXPRODUCTS_DB_URL required}
+      # Runtime login without ownership (#3420); prestart above keeps the owner URL for migrations.
+      WXPRODUCTS_DATABASE_URL: ${WXPRODUCTS_RUNTIME_DB_URL:?WXPRODUCTS_RUNTIME_DB_URL required}
       WXWATCH_DATABASE_URL: ${WXWATCH_DB_URL:?WXWATCH_DB_URL required}
       EREGISTER_DATABASE_URL: ${EREGISTER_DATABASE_URL:?EREGISTER_DATABASE_URL required}
       JANITORIAL_DATABASE_URL: ${JANITORIAL_DB_URL:?JANITORIAL_DB_URL required}

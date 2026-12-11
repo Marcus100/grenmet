@@ -44,6 +44,12 @@ DOMAIN = Domain(
         "src.events.models:Listing.image_file_id",
     ),
     permissions=(
+        # Was superuser-only with step-up (#3424). A superuser holds every global key.
+        PermissionDef(
+            "events.organisers.approve",
+            "Approve an organiser so they can publish events",
+            risk="elevated",
+        ),
         # Barrels Events — app access is a permission; module keys narrow it further
         PermissionDef("app.events.access", "Sign in to Barrels Events"),
         PermissionDef(

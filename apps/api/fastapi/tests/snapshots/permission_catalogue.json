@@ -120,6 +120,14 @@
       "audit_reads": false,
       "description": "Sign in to the Grenada Meteorological Service website"
     },
+    "app_waitlists.app_open.send": {
+      "binding": "global",
+      "entitlement": "app_waitlists",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send the now-open mail to a launched app's notify list"
+    },
     "audit.entries.read": {
       "binding": "global",
       "entitlement": "audit",
@@ -224,6 +232,46 @@
       "audit_reads": false,
       "description": "Read the agenda and bookings"
     },
+    "bookings.bookings.cancel": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel a booking"
+    },
+    "bookings.bookings.complete": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark a booking as completed"
+    },
+    "bookings.bookings.confirm": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Confirm a pending booking"
+    },
+    "bookings.bookings.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create a booking for a customer in the studio"
+    },
+    "bookings.bookings.decline": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Decline a pending booking"
+    },
     "bookings.bookings.manage": {
       "binding": "organisation",
       "entitlement": "bookings",
@@ -231,6 +279,62 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Confirm, move, cancel and complete bookings"
+    },
+    "bookings.bookings.no_show": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark a booking as a no-show"
+    },
+    "bookings.bookings.reschedule": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Move a booking to another time"
+    },
+    "bookings.calendar.read": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See whether the studio calendar feed is on"
+    },
+    "bookings.calendar_feed.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Turn on the studio calendar feed"
+    },
+    "bookings.calendar_feed.rotate": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Rotate the studio calendar feed address"
+    },
+    "bookings.closures.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Close the studio on a date"
+    },
+    "bookings.closures.delete": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reopen the studio on a closed date"
     },
     "bookings.deposits.manage": {
       "binding": "organisation",
@@ -240,6 +344,86 @@
       "audit_reads": false,
       "description": "Record a deposit paid to the business as received, and undo it"
     },
+    "bookings.exceptions.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add a day off or special hours for a provider"
+    },
+    "bookings.exceptions.delete": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Remove a provider's day off or special hours"
+    },
+    "bookings.external_calendars.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Connect an external calendar"
+    },
+    "bookings.external_calendars.delete": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Disconnect an external calendar"
+    },
+    "bookings.external_calendars.refresh": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Refresh a connected external calendar now"
+    },
+    "bookings.external_calendars.update": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Edit a connected external calendar"
+    },
+    "bookings.gallery.add": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add a photo to the studio gallery"
+    },
+    "bookings.gallery.remove": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Remove a photo from the studio gallery"
+    },
+    "bookings.gallery.reorder": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Reorder the studio gallery"
+    },
+    "bookings.hours.replace": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Replace a provider's weekly working hours"
+    },
     "bookings.listing.approve": {
       "binding": "global",
       "entitlement": "bookings",
@@ -248,6 +432,70 @@
       "audit_reads": false,
       "description": "Approve or withdraw a Barrels Bookings business on the public home page listing"
     },
+    "bookings.notes.read": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the private notes about a customer and their history"
+    },
+    "bookings.notes.write": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Write the private notes about a customer"
+    },
+    "bookings.payment_settings.update": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change how the studio takes money and where links and alerts go: deposit rules and payment link, late fees, currency, cancellation cutoff, confirmation of requests and how long they wait, booking policy, booking address, manage link, alert email, and the online booking switch"
+    },
+    "bookings.profile.update": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Edit the studio's public page: name, hours rules, about text and contact details"
+    },
+    "bookings.provider_offers.clear": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Clear a provider's own price and length for a service, so the service price applies again"
+    },
+    "bookings.provider_offers.set": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Set which services a provider offers and at what price"
+    },
+    "bookings.providers.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add a provider"
+    },
+    "bookings.providers.update": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Edit or retire a provider"
+    },
     "bookings.read": {
       "binding": "organisation",
       "entitlement": "bookings",
@@ -255,6 +503,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Bookings data"
+    },
+    "bookings.services.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add a service, with its price (setting a deposit or new-clients-only also needs payment settings)"
+    },
+    "bookings.services.update": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Edit, hide or retire a service, including its price (changing its deposit or new-clients-only also needs payment settings)"
     },
     "bookings.settings.manage": {
       "binding": "organisation",
@@ -648,6 +912,14 @@
       "audit_reads": false,
       "description": "Salesbus office: set up van routes and read every run, visit and end-of-day summary of the organisation (organisation-bound, ADR-0063)"
     },
+    "contacts.admin.read": {
+      "binding": "global",
+      "entitlement": "contacts",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List contacts across all organisations"
+    },
     "contacts.consents.write": {
       "binding": "organisation",
       "entitlement": "contacts",
@@ -848,6 +1120,14 @@
       "audit_reads": false,
       "description": "Create and manage events as an organiser"
     },
+    "events.organisers.approve": {
+      "binding": "global",
+      "entitlement": "events",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Approve an organiser so they can publish events"
+    },
     "events.refunds.issue": {
       "binding": "organisation",
       "entitlement": "events",
@@ -951,6 +1231,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage employment records"
+    },
+    "hr.organisations.create": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register an employer organisation in HR"
     },
     "hr.payroll.approve": {
       "binding": "global",
@@ -1384,6 +1672,22 @@
       "audit_reads": false,
       "description": "Read parking permits across a department"
     },
+    "payments.admin.read": {
+      "binding": "global",
+      "entitlement": "payments",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See every organisation's payments, ledger, balances and reconciliation"
+    },
+    "payments.balance.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See the organisation's payments balance"
+    },
     "payments.connect.fees": {
       "binding": "global",
       "entitlement": "payments",
@@ -1400,6 +1704,22 @@
       "audit_reads": false,
       "description": "Set up card payments for the organisation (Stripe onboarding and status) and see its disputes"
     },
+    "payments.intents.create": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create a payment (collect money for something the organisation sells)"
+    },
+    "payments.intents.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List and open the organisation's payments"
+    },
     "payments.live.approve": {
       "binding": "global",
       "entitlement": "payments",
@@ -1407,6 +1727,46 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Approve or withdraw live online payments for an organisation (owner only)"
+    },
+    "payments.manual.record": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a cash, bank or cheque payment received outside the card rail"
+    },
+    "payments.merchant.manage": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change the organisation's WiPay account settings"
+    },
+    "payments.merchant.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See the organisation's WiPay account settings"
+    },
+    "payments.merchant.test_checkout": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Start a WiPay test checkout for the organisation"
+    },
+    "payments.payouts.create": {
+      "binding": "global",
+      "entitlement": "payments",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a payout to an organisation (needs a fresh step-up)"
     },
     "payments.read": {
       "binding": "organisation",
@@ -1423,6 +1783,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Record a refund made in the WiPay dashboard against a WiPay payment"
+    },
+    "payments.refunds.create": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Refund a card payment, in full or in part"
+    },
+    "payments.team.manage": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give and remove Payments roles for other members (needed to grant any payments key)"
     },
     "payments.write": {
       "binding": "organisation",
@@ -1864,6 +2240,70 @@
       "audit_reads": false,
       "description": "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)"
     },
+    "webhooks.admin.disable": {
+      "binding": "global",
+      "entitlement": "webhooks",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Disable any organisation's webhook endpoint"
+    },
+    "webhooks.admin.read": {
+      "binding": "global",
+      "entitlement": "webhooks",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List webhook endpoints across all organisations"
+    },
+    "webhooks.deliveries.read": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See what was sent to a webhook endpoint and how it answered."
+    },
+    "webhooks.endpoints.create": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register a new webhook endpoint."
+    },
+    "webhooks.endpoints.delete": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Delete a webhook endpoint."
+    },
+    "webhooks.endpoints.read": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List webhook endpoints and the event types they can listen to."
+    },
+    "webhooks.endpoints.test": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send a test event to a webhook endpoint."
+    },
+    "webhooks.endpoints.update": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change a webhook endpoint's URL, events or status."
+    },
     "webhooks.read": {
       "binding": "organisation",
       "entitlement": "webhooks",
@@ -1871,6 +2311,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Webhooks data"
+    },
+    "webhooks.secret.rotate": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Replace a webhook endpoint's signing secret."
+    },
+    "webhooks.team.manage": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give and remove Webhooks roles for others."
     },
     "webhooks.write": {
       "binding": "organisation",
@@ -1920,13 +2376,29 @@
       "audit_reads": false,
       "description": "Download published weather products as CSV or JSON for a date range (names the forecasters)"
     },
+    "wxproducts.systems.close": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Close or reopen a tracked tropical system"
+    },
     "wxproducts.systems.manage": {
       "binding": "global",
       "entitlement": "wxproducts",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Rename, link NHC identifiers, merge, close or reopen a tracked tropical system (outlook access alone does not allow it)"
+      "description": "Rename a tracked tropical system or link its NHC identifiers (outlook access alone does not allow it)"
+    },
+    "wxproducts.systems.merge": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Merge a tracked tropical system into another (it is closed as merged)"
     }
   },
   "roles": {
@@ -2203,7 +2675,9 @@
         "cap.library.manage",
         "eregister.observations.export",
         "wxproducts.products.export",
-        "wxproducts.systems.manage"
+        "wxproducts.systems.close",
+        "wxproducts.systems.manage",
+        "wxproducts.systems.merge"
       ]
     },
     "gmsdash-member": {
