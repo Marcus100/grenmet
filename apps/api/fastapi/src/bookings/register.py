@@ -168,7 +168,8 @@ DOMAIN = Domain(
         PermissionDef(
             "bookings.payment_settings.update",
             "Change how the studio takes money and where links and alerts go: deposit "
-            "rules and payment link, late fees, currency, booking address, manage link, "
+            "rules and payment link, late fees, currency, cancellation cutoff, "
+            "confirmation of requests, booking policy, booking address, manage link, "
             "alert email, and the online booking switch",
             binding="organisation",
             entitlement="bookings",

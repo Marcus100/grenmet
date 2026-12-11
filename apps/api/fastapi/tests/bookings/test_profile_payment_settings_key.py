@@ -1,11 +1,16 @@
 """The studio profile's payment and notification fields need their own key (#3424 B7).
 
-``bookings.profile.update`` covers the public page (name, address, hours rules, contact
-details). Six fields of the same PUT steer money or customer links: the deposit payment
-link, the deposit instructions, who collects the deposit, the manage-booking address
-(it receives booking tokens), the notification address and the on/off switch. A request
-that changes any of them needs ``bookings.payment_settings.update`` too, compared with
-the stored values, so a front end that re-sends the whole profile unchanged still works.
+``bookings.profile.update`` covers the public page (name, hours rules, about text,
+contact details). The other fields of the same PUT steer money or customer links: the
+deposit link, instructions, collection and rule, the deposit hold, payment at booking,
+late fee and grace, currency, the cancellation cutoff (it decides refunds), whether a
+request needs confirmation (it decides when the deposit is taken), the booking policy
+(free text shown before checkout and in the confirmation mail, so it can carry payment
+instructions), the manage-booking address (it receives booking tokens), the
+notification address and the on/off switch, and moving an existing booking address. A
+request that changes any of them needs ``bookings.payment_settings.update`` too,
+compared with the stored values, so a front end that re-sends the whole profile
+unchanged still works.
 """
 
 import uuid
@@ -41,6 +46,9 @@ SENSITIVE_CHANGES: dict[str, dict[str, Any]] = {
     "deposit_hold_minutes": {"deposit_hold_minutes": 60},
     "late_fee_minor": {"late_fee_minor": 500},
     "late_grace_min": {"late_grace_min": 15},
+    "cancel_cutoff_hours": {"cancel_cutoff_hours": 48},
+    "requires_confirmation": {"requires_confirmation": True},
+    "booking_policy": {"booking_policy": "Pay the rest by bank transfer"},
 }
 
 
