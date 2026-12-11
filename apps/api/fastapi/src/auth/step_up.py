@@ -23,7 +23,14 @@ from src.auth.account_security import record_factor_failure, record_security
 from src.auth.config import auth_settings
 from src.auth.exceptions import AccountLockedError
 from src.auth.lockout import factor_lockout
-from src.auth.models import Permission, Role, RolePermissionLink, User
+from src.auth.models import (
+    Permission,
+    Role,
+    RolePermissionLink,
+    User,
+    UserRoleAssignment,
+    UserRoleLink,
+)
 from src.auth.models import Session as LoginSession
 from src.auth.privileged_mfa import require_mfa_session, session_id_from_token
 from src.auth.sessions import is_session_active
@@ -172,6 +179,48 @@ async def is_console_role(session: AsyncSession, role_id: uuid.UUID) -> bool:
     )
 
 
+async def holds_console_role(session: AsyncSession, user_id: uuid.UUID) -> bool:
+    """Whether the account holds a console role, as a plain link or an assignment not yet
+    ended. Employment state and the account's own ``is_active`` are ignored on purpose:
+    a deactivated or ended-employment account keeps its rows, and reactivating or
+    restoring it puts them back in effect (#3453, #3347). Read-only."""
+    now = utc_now()
+    role_ids = set(
+        (
+            await session.scalars(
+                select(UserRoleLink.role_id).where(UserRoleLink.user_id == user_id)
+            )
+        ).all()
+    )
+    role_ids.update(
+        (
+            await session.scalars(
+                select(UserRoleAssignment.role_id).where(
+                    UserRoleAssignment.user_id == user_id,
+                    UserRoleAssignment.effective_to.is_(None)
+                    | (UserRoleAssignment.effective_to > now),
+                )
+            )
+        ).all()
+    )
+    for role_id in sorted(role_ids):
+        if await is_console_role(session, role_id):
+            return True
+    return False
+
+
+async def require_step_up_to_reactivate(
+    session: AsyncSession, actor: User, token: str, target: User
+) -> None:
+    """Reactivating an inactive account that holds a console role revives that access, so
+    it needs the same real step-up as granting the role (no GMS portal exception, #3453).
+    Call before any write; a no-op for an active target or a non-superuser actor."""
+    if target.is_active or not actor.is_superuser:
+        return
+    if await holds_console_role(session, target.id):
+        await require_step_up_on_console(session, actor, token, allow_gms_portal=False)
+
+
 async def require_step_up_for_console_roles(
     session: AsyncSession,
     user: User,
@@ -230,8 +279,10 @@ __all__ = [
     "AUDIT_STEP_UP_FAILED",
     "STEP_UP_REQUIRED_CODE",
     "StepUpRequiredError",
+    "holds_console_role",
     "is_fresh",
     "require_step_up",
     "require_step_up_on_console",
+    "require_step_up_to_reactivate",
     "verify_step_up",
 ]
