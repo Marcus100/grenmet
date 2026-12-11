@@ -102758,6 +102758,18 @@
             "const": "XCD",
             "title": "Currency",
             "default": "XCD"
+          },
+          "staff_logins": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Staff Logins",
+            "default": 1
+          },
+          "premium": {
+            "type": "boolean",
+            "title": "Premium",
+            "default": false
           }
         },
         "type": "object",
