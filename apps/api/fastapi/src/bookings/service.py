@@ -66,6 +66,7 @@ from .models import (
     BookingStatus,
     BusinessClosure,
     Customer,
+    HeldAddress,
     Provider,
     ProviderService,
     Service,
@@ -239,6 +240,46 @@ async def changes_payment_settings(
     return profile is not None and payload.public_slug != profile.public_slug
 
 
+ADDRESS_HOLD_DAYS = 90
+
+
+async def _require_address_not_held(
+    session: AsyncSession, *, organisation_id: str, slug: str, now: datetime
+) -> None:
+    """409 when another business released ``slug`` less than 90 days ago (#3619). The
+    business that released it may take it back, which ends the hold; an expired row is
+    dropped."""
+    held = await session.get(HeldAddress, slug)
+    if held is None:
+        return
+    if held.held_until > now and held.organisation_id != organisation_id:
+        raise BookingConflictError("That booking address is already in use")
+    await session.delete(held)
+    await session.flush()
+
+
+async def _hold_released_address(
+    session: AsyncSession, *, organisation_id: str, slug: str, now: datetime
+) -> None:
+    """Keep the address a business just left for 90 days. It also answers the old
+    links with the business's current page (``get_storefront_profile``)."""
+    held_until = now + timedelta(days=ADDRESS_HOLD_DAYS)
+    held = await session.get(HeldAddress, slug)
+    if held is None:
+        session.add(
+            HeldAddress(
+                slug=slug,
+                organisation_id=organisation_id,
+                held_until=held_until,
+                created_at=now,
+            )
+        )
+    else:
+        held.organisation_id = organisation_id
+        held.held_until = held_until
+        held.created_at = now
+
+
 async def upsert_profile(
     session: AsyncSession, *, organisation_id: str, payload: BookingProfileUpdate
 ) -> BookingProfile:
@@ -254,6 +295,10 @@ async def upsert_profile(
     )
     if taken is not None:
         raise BookingConflictError("That booking address is already in use")
+    now = utc_now()
+    await _require_address_not_held(
+        session, organisation_id=organisation_id, slug=payload.public_slug, now=now
+    )
     # Contact options, the payment setting and the brand are kept unless the request
     # names them: a client (or a seed) that does not know them must not erase them.
     # An explicit blank or null still clears a contact option or the brand.
@@ -283,8 +328,13 @@ async def upsert_profile(
         profile = BookingProfile(organisation_id=organisation_id, **values)
         session.add(profile)
     else:
+        released = profile.public_slug
         for key, value in values.items():
             setattr(profile, key, value)
+        if released != profile.public_slug:
+            await _hold_released_address(
+                session, organisation_id=organisation_id, slug=released, now=now
+            )
     await go_live.require_ready_to_open(
         session,
         organisation_id=organisation_id,
@@ -1021,6 +1071,32 @@ async def get_public_profile(session: AsyncSession, slug: str) -> BookingProfile
     profile = await session.scalar(
         select(BookingProfile).where(
             BookingProfile.public_slug == slug, BookingProfile.enabled.is_(True)
+        )
+    )
+    if profile is None:
+        raise BookingNotFoundError("Booking page")
+    await require_bookings_entitlement(session, profile)
+    return profile
+
+
+async def get_storefront_profile(session: AsyncSession, slug: str) -> BookingProfile:
+    """``get_public_profile`` for the booking page only. An address the business released
+    less than 90 days ago answers with its current page, whose ``slug`` is the new
+    address, so a client can redirect (#3619). Availability, booking and the other
+    public routes keep the plain 404: nothing is booked at a released address."""
+    try:
+        return await get_public_profile(session, slug)
+    except BookingNotFoundError:
+        pass
+    profile = await session.scalar(
+        select(BookingProfile)
+        .join(
+            HeldAddress, HeldAddress.organisation_id == BookingProfile.organisation_id
+        )
+        .where(
+            HeldAddress.slug == slug,
+            HeldAddress.held_until > utc_now(),
+            BookingProfile.enabled.is_(True),
         )
     )
     if profile is None:
