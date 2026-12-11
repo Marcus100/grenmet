@@ -36,36 +36,89 @@ class Action:
 
 
 ACTIONS = (
-    Action("create_intent", "POST", "/api/v1/payments/org/intents",
-           "payments.intents.create", "payments-intents-create", {}),
-    Action("list_intents", "GET", "/api/v1/payments/org/intents",
-           "payments.intents.read", "payments-intents-read"),
-    Action("get_intent", "GET", f"/api/v1/payments/org/intents/{INTENT}",
-           "payments.intents.read", "payments-intents-read"),
-    Action("get_balance", "GET", "/api/v1/payments/org/balance",
-           "payments.balance.read", "payments-balance-read"),
-    Action("record_wipay_refund", "POST",
-           f"/api/v1/payments/org/intents/{INTENT}/wipay-refunds",
-           "payments.refund", "payments-refund", {}),
-    Action("record_manual_payment", "POST",
-           f"/api/v1/payments/org/intents/{INTENT}/manual-payments",
-           "payments.manual.record", "payments-manual-record", {}),
-    Action("create_refund", "POST",
-           f"/api/v1/payments/org/intents/{INTENT}/refunds",
-           "payments.refunds.create", "payments-refunds-create", {}),
-    Action("list_merchant_accounts", "GET", "/api/v1/payments/org/merchant-accounts",
-           "payments.merchant.read", "payments-merchant-read"),
-    Action("save_merchant_account", "PUT",
-           "/api/v1/payments/org/merchant-accounts/wipay",
-           "payments.merchant.manage", "payments-merchant-manage", {}),
-    Action("start_wipay_test_checkout", "POST",
-           "/api/v1/payments/org/merchant-accounts/wipay/test-checkout",
-           "payments.merchant.test_checkout", "payments-merchant-test-checkout", {}),
+    Action(
+        "create_intent",
+        "POST",
+        "/api/v1/payments/org/intents",
+        "payments.intents.create",
+        "payments-intents-create",
+        {},
+    ),
+    Action(
+        "list_intents",
+        "GET",
+        "/api/v1/payments/org/intents",
+        "payments.intents.read",
+        "payments-intents-read",
+    ),
+    Action(
+        "get_intent",
+        "GET",
+        f"/api/v1/payments/org/intents/{INTENT}",
+        "payments.intents.read",
+        "payments-intents-read",
+    ),
+    Action(
+        "get_balance",
+        "GET",
+        "/api/v1/payments/org/balance",
+        "payments.balance.read",
+        "payments-balance-read",
+    ),
+    Action(
+        "record_wipay_refund",
+        "POST",
+        f"/api/v1/payments/org/intents/{INTENT}/wipay-refunds",
+        "payments.refund",
+        "payments-refund",
+        {},
+    ),
+    Action(
+        "record_manual_payment",
+        "POST",
+        f"/api/v1/payments/org/intents/{INTENT}/manual-payments",
+        "payments.manual.record",
+        "payments-manual-record",
+        {},
+    ),
+    Action(
+        "create_refund",
+        "POST",
+        f"/api/v1/payments/org/intents/{INTENT}/refunds",
+        "payments.refunds.create",
+        "payments-refunds-create",
+        {},
+    ),
+    Action(
+        "list_merchant_accounts",
+        "GET",
+        "/api/v1/payments/org/merchant-accounts",
+        "payments.merchant.read",
+        "payments-merchant-read",
+    ),
+    Action(
+        "save_merchant_account",
+        "PUT",
+        "/api/v1/payments/org/merchant-accounts/wipay",
+        "payments.merchant.manage",
+        "payments-merchant-manage",
+        {},
+    ),
+    Action(
+        "start_wipay_test_checkout",
+        "POST",
+        "/api/v1/payments/org/merchant-accounts/wipay/test-checkout",
+        "payments.merchant.test_checkout",
+        "payments-merchant-test-checkout",
+        {},
+    ),
 )
 IDS = [action.name for action in ACTIONS]
 
 
-async def _org(db: AsyncSession, name: str, *, members: list[tuple[Any, MembershipRole]]):
+async def _org(
+    db: AsyncSession, name: str, *, members: list[tuple[Any, MembershipRole]]
+):
     return await make_org(db, name, members=tuple(members), apps=("payments",))
 
 
@@ -96,10 +149,14 @@ async def _setup(db: AsyncSession) -> dict[str, Any]:
     }
 
 
-async def _grant(db: AsyncSession, org: Any, granter: Any, target: Any, bundle: str) -> None:
+async def _grant(
+    db: AsyncSession, org: Any, granter: Any, target: Any, bundle: str
+) -> None:
     membership = (
         await db.scalars(
-            __import__("sqlalchemy").select(Membership).where(
+            __import__("sqlalchemy")
+            .select(Membership)
+            .where(
                 Membership.organisation_id == org.id, Membership.user_id == target.id
             )
         )
@@ -175,7 +232,5 @@ async def test_another_organisations_admin_is_refused(
     async_client: httpx.AsyncClient, db_async: AsyncSession, action: Action
 ) -> None:
     setup = await _setup(db_async)
-    status = await _send(
-        async_client, action, setup["other_admin"], setup["org"].id
-    )
+    status = await _send(async_client, action, setup["other_admin"], setup["org"].id)
     assert status in (403, 404), action.name

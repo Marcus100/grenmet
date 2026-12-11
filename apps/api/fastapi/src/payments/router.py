@@ -31,10 +31,8 @@ from src.openapi_responses import (
 )
 from src.organisations.dependencies import (
     OrgContext,
-    require_org_app,
     require_org_permission,
 )
-from src.organisations.models import MembershipRole
 from src.pagination import PaginationDep
 from src.rate_limit import account_address, limiter, remember_account
 
@@ -50,15 +48,42 @@ MerchantProvider = Literal["wipay"]
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
-# Organisation routes require the "payments" entitlement (org.organisation_app).
-PaymentsOrgAdmin = Annotated[
-    OrgContext, Depends(require_org_app("payments", MembershipRole.ADMIN))
+# Organisation routes require the "payments" entitlement and one key per action
+# (#3424). Owners and admins hold every organisation key through the role rule, so
+# today's admins keep their access; an organisation can grant a single key to a
+# member. The ``payments.read`` / ``payments.write`` API-key scopes are not these keys.
+PaymentsIntentCreator = Annotated[
+    OrgContext, Depends(require_org_permission("payments.intents.create"))
+]
+PaymentsIntentReader = Annotated[
+    OrgContext, Depends(require_org_permission("payments.intents.read"))
+]
+PaymentsBalanceReader = Annotated[
+    OrgContext, Depends(require_org_permission("payments.balance.read"))
+]
+PaymentsManualRecorder = Annotated[
+    OrgContext, Depends(require_org_permission("payments.manual.record"))
+]
+PaymentsRefunder = Annotated[
+    OrgContext, Depends(require_org_permission("payments.refunds.create"))
 ]
 # The business's WiPay account, read and set from Bookings Studio: the bookings app's
-# own session is accepted too (same owner/admin rule and payments entitlement).
-PaymentsOrgAdminFromStudio = Annotated[
+# own session is accepted too (same payments entitlement).
+PaymentsMerchantReader = Annotated[
     OrgContext,
-    Depends(require_org_app("payments", MembershipRole.ADMIN, session_app="bookings")),
+    Depends(require_org_permission("payments.merchant.read", session_app="bookings")),
+]
+PaymentsMerchantManager = Annotated[
+    OrgContext,
+    Depends(require_org_permission("payments.merchant.manage", session_app="bookings")),
+]
+PaymentsMerchantTester = Annotated[
+    OrgContext,
+    Depends(
+        require_org_permission(
+            "payments.merchant.test_checkout", session_app="bookings"
+        )
+    ),
 ]
 # Recording a refund made in WiPay's dashboard: the org-bound key (owners and admins hold
 # it), from Bookings Studio (its session) or the payments app.
@@ -117,7 +142,10 @@ _BAD_GATEWAY: ResponseMap = {
     responses={**WRITE_ERRORS, **_UNAVAILABLE, **_BAD_GATEWAY},
 )
 async def create_intent(
-    *, session: SessionDep, org: PaymentsOrgAdmin, payload: schemas.PaymentIntentCreate
+    *,
+    session: SessionDep,
+    org: PaymentsIntentCreator,
+    payload: schemas.PaymentIntentCreate,
 ) -> Any:
     service.reject_reserved_source(payload.source_type)
     if payload.provider is ProviderKey.WIPAY:
@@ -143,7 +171,7 @@ async def create_intent(
 async def list_intents(
     *,
     session: SessionDep,
-    org: PaymentsOrgAdmin,
+    org: PaymentsIntentReader,
     pagination: PaginationDep,
     status_filter: Annotated[IntentStatus | None, Query(alias="status")] = None,
     source_type: Annotated[str | None, Query(max_length=60)] = None,
@@ -171,7 +199,7 @@ async def list_intents(
     operation_id="paymentsGetBalance",
     responses={**AUTHENTICATED},
 )
-async def get_balance(*, session: SessionDep, org: PaymentsOrgAdmin) -> Any:
+async def get_balance(*, session: SessionDep, org: PaymentsBalanceReader) -> Any:
     return schemas.PaymentBalanceListPublic(
         data=await service.balances(session, org.organisation_id)
     )
@@ -219,7 +247,7 @@ async def record_wipay_refund(
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def get_intent(
-    *, session: SessionDep, org: PaymentsOrgAdmin, intent_id: uuid.UUID
+    *, session: SessionDep, org: PaymentsIntentReader, intent_id: uuid.UUID
 ) -> Any:
     return await service.get_intent_detail(session, org.organisation_id, intent_id)
 
@@ -236,7 +264,7 @@ async def get_intent(
 async def record_manual_payment(
     *,
     session: SessionDep,
-    org: PaymentsOrgAdmin,
+    org: PaymentsManualRecorder,
     intent_id: uuid.UUID,
     payload: schemas.ManualPaymentCreate,
 ) -> Any:
@@ -271,7 +299,7 @@ async def create_refund(
     *,
     response: Response,
     session: SessionDep,
-    org: PaymentsOrgAdmin,
+    org: PaymentsRefunder,
     intent_id: uuid.UUID,
     payload: schemas.PaymentRefundCreate,
     idempotency_key: idempotency.RequiredIdempotencyKey,
@@ -324,7 +352,7 @@ def _refund_id_for(organisation_id: str, key: str) -> uuid.UUID:
     responses={**AUTHENTICATED},
 )
 async def list_merchant_accounts(
-    *, session: SessionDep, org: PaymentsOrgAdminFromStudio
+    *, session: SessionDep, org: PaymentsMerchantReader
 ) -> Any:
     return schemas.MerchantAccountListPublic(
         data=await merchant_accounts.list_accounts(session, org.organisation_id)
@@ -346,7 +374,7 @@ async def list_merchant_accounts(
 async def save_merchant_account(
     *,
     session: SessionDep,
-    org: PaymentsOrgAdminFromStudio,
+    org: PaymentsMerchantManager,
     provider: MerchantProvider,
     payload: schemas.MerchantAccountUpsert,
 ) -> Any:
@@ -372,7 +400,7 @@ async def save_merchant_account(
     responses={**WRITE_ERRORS, **_UNAVAILABLE},
 )
 async def start_wipay_test_checkout(
-    *, session: SessionDep, org: PaymentsOrgAdminFromStudio
+    *, session: SessionDep, org: PaymentsMerchantTester
 ) -> Any:
     result = await merchant_accounts.start_test_checkout(
         session, organisation_id=org.organisation_id, actor=org.user
