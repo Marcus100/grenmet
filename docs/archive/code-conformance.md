@@ -1,5 +1,7 @@
 # GMS report and BUFR conformance checks
 
+> Archived 2026-12-11: checklist of 25 Sep 2026 that no longer matches the code (eRegister now has its own rules, TAC and IWXXM encoders); current source: [eRegister WMO conformance](../operations/eregister-wmo-conformance.md) and `apps/api/fastapi/src/eregister/AGENTS.md`.
+
 **Status:** implementation checklist; no report type is certified by this page.  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-25

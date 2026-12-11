@@ -1,8 +1,8 @@
 # Barrels Account on Cloudflare Workers: runbook
 
-**Status:** Built, additive and off; nothing deployed, Docker `web-account` still serves account.barrels.gd  
+**Status:** Built. `deploy-account-workers.yml` deploys the staging Worker when `staging` moves (first successful run 10 Dec 2026); the production Worker and the custom domains are owner steps, so check Cloudflare for which origin serves account.barrels.gd (Docker `web-account` until the cutover)  
 **Owner:** Barrels Grenada engineering (the owner runs the Cloudflare steps)  
-**Last updated:** 2026-12-09  
+**Last updated:** 2026-12-11  
 **Issue:** #2654 (ADR-0073 phase 4), tracked with #2653
 
 `apps/web/account` builds for Workers the same way Events, gmsdash, gms and bookings do. Read
@@ -47,4 +47,4 @@ Remove the Custom Domain from the Worker and re-create the DNS record for `accou
 
 ## Not verified
 
-A real deploy, R2 cache population, sign-in, step-up, passkeys, photo upload and deletion on workerd (all need a member session and the API), the nonce CSP through OpenNext middleware on a signed-in page, the origin gate for Worker calls to the API (see the Events runbook), and that two networks get separate sign-in hand-off buckets at the API with the secret set.
+A production deploy, the staging Worker behind its domain, R2 cache population, sign-in, step-up, passkeys, photo upload and deletion on workerd (all need a member session and the API), the nonce CSP through OpenNext middleware on a signed-in page, the origin gate for Worker calls to the API (see the Events runbook), and that two networks get separate sign-in hand-off buckets at the API with the secret set.

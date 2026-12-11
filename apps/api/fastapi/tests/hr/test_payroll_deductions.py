@@ -682,7 +682,7 @@ async def test_approvers_are_counted_across_every_workflow_instance(
 async def test_refresh_needs_read_amounts_and_shows_no_money(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    headers, approver, period_id, nis_id, tables = await _approved_period(
+    _headers, _approver, period_id, _nis_id, _tables = await _approved_period(
         async_client, db_async
     )
     ops, _, _ = await departments(db_async)

@@ -1,5 +1,7 @@
 # Dependency audit — September 8, 2026
 
+> Archived 2026-12-11: one-off audit of 8 Sep 2026; its version tables are long superseded; current source: Dependabot (`.github/dependabot.yml`) and the lockfiles.
+
 **Status:** Historical record  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-09

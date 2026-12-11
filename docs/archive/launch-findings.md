@@ -1,5 +1,7 @@
 # Launch findings and corrective actions
 
+> Archived 2026-12-11: findings register for the September 2026 launch, never assigned; current source: GitHub issues.
+
 **Status:** Active reference — working register  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-09-23
