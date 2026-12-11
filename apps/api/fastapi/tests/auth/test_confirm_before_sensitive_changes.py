@@ -381,3 +381,39 @@ async def test_a_recovery_code_sign_in_can_turn_two_step_off_and_mint_codes(
     assert off.status_code == 200, off.text
     await db_async.refresh(user)
     assert user.totp_enabled is False
+
+
+async def test_an_admin_step_up_stamp_is_not_a_confirmation(async_client, db_async):
+    """A console session that stepped up with the authenticator holds
+    ``step_up_verified_at`` but never passed "Confirm it's you"."""
+    user = await _two_step_user(db_async)
+    db_session, headers = await _session(db_async, user)
+    db_session.step_up_verified_at = utc_now()
+    db_async.add(db_session)
+    await db_async.commit()
+
+    refused = (
+        await async_client.patch(
+            PASSWORD_URL, headers=headers, json={"new_password": NEW_PASSWORD}
+        ),
+        await async_client.post(f"{TWOFA}/disable", headers=headers, json={}),
+        await async_client.post(RECOVERY, headers=headers, json={}),
+        await async_client.post(
+            EMAIL_CODE, headers=headers, json={"email": "new-address@example.com"}
+        ),
+    )
+    assert [response.status_code for response in refused] == [403, 403, 403, 403]
+
+
+async def test_confirming_writes_its_own_stamp(async_client, db_async):
+    user = await make_user(db_async)
+    db_session, headers = await _session(db_async, user)
+    session_id = db_session.id
+    confirmed = await async_client.post(
+        CONFIRM, json={"password": PASSWORD}, headers=headers
+    )
+    assert confirmed.status_code == 200
+    db_async.expire_all()
+    row = await db_async.get(AuthSession, session_id)
+    assert row.identity_confirmed_at is not None
+    assert row.step_up_verified_at is not None

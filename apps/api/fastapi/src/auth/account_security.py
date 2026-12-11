@@ -164,19 +164,21 @@ async def require_recent_sign_in(
     # counts like a recent sign-in, so no one has to sign in again.
     from src.auth import step_up
 
-    if accept_confirmation and step_up.is_fresh(login_session.step_up_verified_at):
+    if accept_confirmation and step_up.is_fresh(login_session.identity_confirmed_at):
         return
     raise recent_sign_in_required_error()
 
 
 async def require_confirmation(session: AsyncSession, user: User, token: str) -> None:
     """Refuse (403, ``recent_sign_in_required``) unless this session holds a live
-    "Confirm it's you" stamp (``confirm_identity``, or a live authenticator step-up).
+    "Confirm it's you" stamp (``confirm_identity``).
 
     Stricter than ``require_recent_sign_in``: a sign-in under ten minutes old does not
     count, because it may have used a recovery code or have been opened before
-    two-step was set up. Turning two-step off and new recovery codes need this. A
-    passkey's stamp (it names its credential) does not count either."""
+    two-step was set up. Turning two-step off and new recovery codes need this. Only
+    ``session.identity_confirmed_at`` counts: not the admin authenticator step-up
+    (``step_up_verified_at``, which a console session also holds) and not a passkey's
+    stamp."""
     try:
         sid = decode_access_token(token).get("sid")
         session_id = uuid.UUID(str(sid)) if sid is not None else None
@@ -187,10 +189,7 @@ async def require_confirmation(session: AsyncSession, user: User, token: str) ->
         raise recent_sign_in_required_error()
     from src.auth import step_up
 
-    if (
-        step_up.is_fresh(login_session.step_up_verified_at)
-        and login_session.step_up_credential_id is None
-    ):
+    if step_up.is_fresh(login_session.identity_confirmed_at):
         return
     raise recent_sign_in_required_error()
 
