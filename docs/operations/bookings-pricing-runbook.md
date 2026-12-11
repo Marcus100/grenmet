@@ -8,14 +8,20 @@ Agents never touch live Stripe; these steps are the owner's. Amounts: `apps/api/
 
 ## Change the live Stripe prices
 
-Do this after slice 2 ships the Stripe wiring, and not before the email notice below.
+Slice 2 (the plan page and checkout quantity) is built; this step and the notice below are still the owner's, in that order: notice first.
 
 1. Check test mode first: create the three prices in Stripe test mode and run a checkout.
 2. In the live dashboard (NZ account), on the Bookings product create three recurring
    monthly XCD prices: base 2000 minor units; per extra staff login 1000 (used as the
    subscription item quantity, staff logins minus one); Premium add-on 3000.
-3. Put the new price ids in the production `BILLING_STRIPE_PRICES` secret as slice 2
-   documents, then redeploy. Do not edit or delete the old price: existing subscriptions
+3. Put the new price ids in the production `BILLING_STRIPE_PRICES` secret, then
+   redeploy. The keys are `bookings-monthly:XCD` (the new base price: today it holds
+   the old flat price id), `bookings-monthly-extra-login:XCD` and
+   `bookings-monthly-premium:XCD`. Checkout sends the base at quantity 1, the extra-login
+   price at quantity staff logins minus one (left out at 0) and Premium at quantity 1;
+   a missing id answers 503 before Stripe is called. Also update the `bookings-monthly`
+   `plan_price` row (still 3000, read as `amount_minor` in the subscription list) in the
+   same change. Do not edit or delete the old price: existing subscriptions
    keep it until they are moved.
 4. Move every subscription to the new items in one pass (everyone moves at once), with
    proration off, effective from the next invoice.
@@ -30,3 +36,23 @@ Email reminders, brand colour and the waitlist stay in the base plan; nothing th
 exists today is gated. Send every Bookings business owner an email
 at least 14 days before the first new invoice, stating the new prices and the date.
 Do not move subscriptions before the notice date.
+
+## Send the notice (owner-triggered; nothing sends it by itself)
+
+The template is `bookings-price-notice` in `packages/email-templates` (see its tests
+for the fields: the minor units from the price endpoint, the business's staff logins,
+the old flat price in minor units, the first-invoice date). There is no FastAPI sender
+or Jinja fallback yet, by design: a send is a decision, not a job. To send:
+
+1. Pick the first-invoice date; it is at least 14 days after the send.
+2. List each Bookings business owner's name, address and staff-login count (read-only
+   query on the production replica or admin console).
+3. Render with `renderTemplate("bookings-price-notice", props)` per owner and send
+   through the transactional mail route you normally use, from a Barrels address with
+   the unsubscribe link. Check a preview for a one-, two- and three-login business first.
+4. Record the send date here before moving any subscription.
+
+## Not built yet
+
+Changing the quantity of a running subscription when a business adds or removes a
+login (it is set at checkout), and the Premium entitlement on the new features.

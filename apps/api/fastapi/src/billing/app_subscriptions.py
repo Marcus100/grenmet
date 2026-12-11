@@ -25,12 +25,13 @@ from src.auth.models import User
 from src.db_io import end_transaction
 from src.utils.secret_value import secret_value
 
-from . import app_hooks
+from . import app_hooks, bookings_pricing
 from .app_subscription_transitions import move_app_subscription
 from .config import billing_settings
 from .exceptions import (
     AppSubscriptionAlreadyExistsError,
     AppSubscriptionNotYetWrittenError,
+    AppSubscriptionOptionsNotSupportedError,
     AppSubscriptionPlanNotFoundError,
     AppSubscriptionPriceNotConfiguredError,
     AppSubscriptionPriceNotFoundError,
@@ -345,6 +346,37 @@ async def _trial_days(
     return math.ceil(left / 86_400) if left > 0 else None
 
 
+def _bookings_items(
+    plan_key: str, payload: AppSubscriptionCheckoutCreate
+) -> tuple[str | None, int, str | None]:
+    """The Stripe price ids and quantity for the Bookings options (#2898).
+
+    Returns ``(extra-login price id, extra logins, Premium price id)``. The quantity is
+    staff logins minus one (``bookings_pricing.extra_logins``), the same figure the
+    public quote bills. A price that is asked for but has no configured Stripe id is a
+    503 before Stripe is called; other plans refuse the options with 422."""
+    if plan_key != bookings_pricing.PLAN_KEY:
+        if payload.staff_logins != 1 or payload.premium:
+            raise AppSubscriptionOptionsNotSupportedError()
+        return None, 0, None
+    extra = bookings_pricing.extra_logins(payload.staff_logins)
+    extra_id: str | None = None
+    if extra:
+        extra_id = billing_settings.STRIPE_PRICES.get(
+            price_key(bookings_pricing.EXTRA_LOGIN_PRICE_PLAN_KEY, payload.currency)
+        )
+        if not extra_id:
+            raise AppSubscriptionPriceNotConfiguredError()
+    premium_id: str | None = None
+    if payload.premium:
+        premium_id = billing_settings.STRIPE_PRICES.get(
+            price_key(bookings_pricing.PREMIUM_PRICE_PLAN_KEY, payload.currency)
+        )
+        if not premium_id:
+            raise AppSubscriptionPriceNotConfiguredError()
+    return extra_id, extra, premium_id
+
+
 async def start_checkout(
     session: AsyncSession,
     *,
@@ -371,6 +403,9 @@ async def start_checkout(
     price_id = billing_settings.STRIPE_PRICES.get(price_key(plan.key, payload.currency))
     if not price_id:
         raise AppSubscriptionPriceNotConfiguredError()
+    extra_login_price_id, extra_logins, premium_price_id = _bookings_items(
+        plan.key, payload
+    )
 
     live = await session.scalar(
         select(AppSubscription)
@@ -442,6 +477,9 @@ async def start_checkout(
         trial_period_days=trial_days,
         success_url=success_url,
         cancel_url=cancel_url,
+        extra_login_price_id=extra_login_price_id,
+        extra_login_quantity=extra_logins,
+        premium_price_id=premium_price_id,
     )
 
     subscription = AppSubscription(

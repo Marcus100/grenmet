@@ -1699,3 +1699,103 @@ async def test_webhook_livemode_matrix(
         assert row.stripe_subscription_id is None
         assert recorded == []
     app.dependency_overrides.pop(get_stripe_gateway, None)
+
+
+# --- Bookings seats and Premium (#2898) ---------------------------------------------
+
+EXTRA_ID = "price_test_bookings_extra_login_xcd"
+PREMIUM_ID = "price_test_bookings_premium_xcd"
+
+
+@pytest.fixture
+def seat_prices(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        billing_settings,
+        "STRIPE_PRICES",
+        {
+            f"{PLAN}:XCD": PRICE_ID,
+            "bookings-monthly-extra-login:XCD": EXTRA_ID,
+            "bookings-monthly-premium:XCD": PREMIUM_ID,
+        },
+    )
+
+
+@pytest.mark.usefixtures("plan_seed", "seat_prices")
+@pytest.mark.parametrize(
+    ("logins", "premium", "items"),
+    [
+        (1, False, [(PRICE_ID, 1)]),
+        (2, False, [(PRICE_ID, 1), (EXTRA_ID, 1)]),
+        (5, True, [(PRICE_ID, 1), (EXTRA_ID, 4), (PREMIUM_ID, 1)]),
+        (1, True, [(PRICE_ID, 1), (PREMIUM_ID, 1)]),
+    ],
+)
+async def test_checkout_bills_extra_logins_as_quantity_and_premium_flat(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    recorded_stripe: list[dict[str, Any]],
+    real_gateway: StripeSdkGateway,
+    logins: int,
+    premium: bool,
+    items: list[tuple[str, int]],
+) -> None:
+    _ = real_gateway
+    user, org = await _org(db_async, MembershipRole.OWNER)
+
+    response = await async_client.post(
+        f"{API}/checkout",
+        json={"plan_key": PLAN, "staff_logins": logins, "premium": premium},
+        headers=headers_for(user, org.id),
+    )
+
+    assert response.status_code == 201
+    params = recorded_stripe[0]
+    assert params["line_items"] == [
+        {"price": price, "quantity": quantity} for price, quantity in items
+    ]
+    assert ("premium" in params["metadata"]) is premium
+
+
+@pytest.mark.usefixtures("plan_seed")
+@pytest.mark.parametrize(
+    "body",
+    [{"staff_logins": 3}, {"premium": True}],
+)
+async def test_seats_without_a_configured_price_are_503_before_stripe(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    fake_gateway: FakeAppGateway,
+    body: dict[str, Any],
+) -> None:
+    # Only the base price is configured: asking for seats or Premium must not
+    # silently charge the base alone.
+    user, org = await _org(db_async, MembershipRole.OWNER)
+
+    response = await async_client.post(
+        f"{API}/checkout",
+        json={"plan_key": PLAN, **body},
+        headers=headers_for(user, org.id),
+    )
+
+    assert response.status_code == 503
+    assert fake_gateway.calls == []
+
+
+@pytest.mark.usefixtures("plan_seed", "seat_prices")
+@pytest.mark.parametrize("logins", [0, 101])
+async def test_staff_login_count_is_bounded(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    fake_gateway: FakeAppGateway,
+    logins: int,
+) -> None:
+    user, org = await _org(db_async, MembershipRole.OWNER)
+
+    response = await async_client.post(
+        f"{API}/checkout",
+        json={"plan_key": PLAN, "staff_logins": logins},
+        headers=headers_for(user, org.id),
+    )
+
+    assert response.status_code == 422
+    assert fake_gateway.calls == []

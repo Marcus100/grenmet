@@ -99,6 +99,9 @@ class StripeGateway(Protocol):
         trial_period_days: int | None,
         success_url: str,
         cancel_url: str,
+        extra_login_price_id: str | None = None,
+        extra_login_quantity: int = 0,
+        premium_price_id: str | None = None,
     ) -> CheckoutSessionResult: ...
 
     def get_app_subscription_checkout(
@@ -178,8 +181,15 @@ class StripeSdkGateway:
         trial_period_days: int | None,
         success_url: str,
         cancel_url: str,
+        extra_login_price_id: str | None = None,
+        extra_login_quantity: int = 0,
+        premium_price_id: str | None = None,
     ) -> CheckoutSessionResult:
         """A subscription Checkout Session for one Barrels app plan (test mode only).
+
+        Bookings (#2898) adds optional items: the per-login price with the number of
+        extra logins as its quantity (left out at 0, which Stripe refuses), and the
+        flat Premium price at quantity 1.
 
         The return URLs are chosen by the service per organisation; this adapter never
         reads a global return URL for app subscriptions.
@@ -194,13 +204,24 @@ class StripeSdkGateway:
             "plan_key": plan_key,
             "app_key": app_key,
         }
+        if extra_login_quantity > 0:
+            metadata["extra_logins"] = str(extra_login_quantity)
+        if premium_price_id:
+            metadata["premium"] = "true"
         subscription_data: dict[str, Any] = {"metadata": metadata}
         if trial_period_days:
             subscription_data["trial_period_days"] = trial_period_days
+        line_items: list[dict[str, Any]] = [{"price": price_id, "quantity": 1}]
+        if extra_login_price_id and extra_login_quantity > 0:
+            line_items.append(
+                {"price": extra_login_price_id, "quantity": extra_login_quantity}
+            )
+        if premium_price_id:
+            line_items.append({"price": premium_price_id, "quantity": 1})
         params: dict[str, Any] = {
             "cancel_url": cancel_url,
             "client_reference_id": subscription_id,
-            "line_items": [{"price": price_id, "quantity": 1}],
+            "line_items": line_items,
             "metadata": metadata,
             "mode": "subscription",
             "subscription_data": subscription_data,
