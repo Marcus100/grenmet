@@ -12,6 +12,7 @@ import logging
 import re
 import uuid
 from collections.abc import AsyncGenerator, Callable, Iterator
+from typing import cast
 from datetime import timedelta
 
 import httpx
@@ -380,7 +381,7 @@ async def test_a_janitorial_database_error_deletes_nothing(
             raise RuntimeError("janitorial database unreachable")
 
     with pytest.raises(RuntimeError):
-        await _sweep(UnreachableJanitorialSession())  # type: ignore[arg-type]
+        await _sweep(cast(AsyncSession, UnreachableJanitorialSession()))
 
     assert await _row_exists(row.id)
     assert store.deleted == []
