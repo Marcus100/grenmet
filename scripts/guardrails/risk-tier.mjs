@@ -46,10 +46,7 @@ export function parseModuleTiers(text) {
  */
 export function loadModuleTiers(
   read = () =>
-    readFileSync(
-      new URL(`../../${MODULE_TIERS_PATH}`, import.meta.url),
-      "utf8"
-    )
+    readFileSync(new URL(`../../${MODULE_TIERS_PATH}`, import.meta.url), "utf8")
 ) {
   try {
     return parseModuleTiers(read());
@@ -97,6 +94,18 @@ export function tierListViolations(head, ...references) {
   return violations;
 }
 
+/** Escapes regex metacharacters so a module name is matched literally. */
+export const escapeRegExp = (text) =>
+  text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+
+/** Files in an API module that is not in the given standard list. */
+export function unlistedApiModulePattern(standardModules) {
+  return new RegExp(
+    `^apps/api/fastapi/src/(?!(?:${standardModules.map(escapeRegExp).join("|")})/)[^/_][^/]*/`,
+    "u"
+  );
+}
+
 // Security, data, delivery, enforcement and dependency surfaces. Order is
 // irrelevant. Keep in step with the enforcement group in
 // docs/agents/workflow.md (Merging into dev).
@@ -106,10 +115,7 @@ const HIGH = [
   // package missing from the list defaults to high (docs/security.md, the
   // security-reviewer brief). Directories starting with "_" are not modules.
   [
-    new RegExp(
-      `^apps/api/fastapi/src/(?!(?:${STANDARD_API_DOMAINS.join("|")})/)[^/_][^/]*/`,
-      "u"
-    ),
+    unlistedApiModulePattern(STANDARD_API_DOMAINS),
     "money, access, personal-data or delivery domain (or an unlisted module)",
   ],
   [
@@ -140,8 +146,8 @@ const HIGH = [
     "container build",
   ],
   [/^\.claude\/(?:hooks|settings[^/]*\.json)|^\.codex\//u, "agent guardrail"],
-  // Agent-rules files are owner-merge with security and Codex review lines
-  // (AGENTS.md): every AGENTS.md, .claude, .agents, docs/agents; guardrail
+  // Agent-rules files merge once the body carries the Security review
+  // line (AGENTS.md): every AGENTS.md, .claude, .agents, docs/agents; guardrail
   // tests are covered by the scripts rule below.
   [
     /(?:^|\/)AGENTS\.md$|^\.(?:claude|agents)\/|^docs\/agents\//u,

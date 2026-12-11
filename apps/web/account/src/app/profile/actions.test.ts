@@ -26,8 +26,16 @@ vi.mock("@/lib/session", () => ({
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect }));
 
-import type { NameFormState, PhoneFormState } from "@/lib/profile-form";
-import { saveNameAction, savePhoneAction } from "./actions";
+import type {
+  DateOfBirthFormState,
+  NameFormState,
+  PhoneFormState,
+} from "@/lib/profile-form";
+import {
+  saveDateOfBirthAction,
+  saveNameAction,
+  savePhoneAction,
+} from "./actions";
 
 const NAME_START: NameFormState = {
   fieldErrors: {},
@@ -53,6 +61,40 @@ beforeEach(() => {
   reportError.mockClear();
   revalidatePath.mockClear();
   redirect.mockClear();
+});
+
+describe("onboarding steps (#3427)", () => {
+  it("goes on to the phone step after a name saved in the flow", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveNameAction(
+        NAME_START,
+        form({ first_name: "Kezia", last_name: "", onboarding: "1" })
+      )
+    ).rejects.toThrow("REDIRECT /welcome?step=phone");
+  });
+
+  it("goes on to the photo step after a phone saved in the flow", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      savePhoneAction(
+        PHONE_START,
+        form({ onboarding: "1", phone: "+1 473 440 1234" })
+      )
+    ).rejects.toThrow("REDIRECT /welcome?step=photo");
+  });
+
+  it("keeps a refused step on the form with its error", async () => {
+    const state = await savePhoneAction(
+      PHONE_START,
+      form({ onboarding: "1", phone: "abc" })
+    );
+
+    expect(state.fieldErrors.phone).toBe(PHONE_SENTENCE);
+    expect(redirect).not.toHaveBeenCalled();
+  });
 });
 
 describe("saveNameAction", () => {
@@ -290,5 +332,101 @@ describe("savePhoneAction", () => {
     expect(state.values).toEqual({ phone: "+14734401234" });
     expect(reportError).toHaveBeenCalledWith(failure, "account-profile-phone");
     expect(JSON.stringify(reportError.mock.calls)).not.toContain("4734401234");
+  });
+});
+
+describe("saveDateOfBirthAction", () => {
+  const DOB_START: DateOfBirthFormState = {
+    fieldErrors: {},
+    formError: null,
+    values: { date_of_birth: "" },
+  };
+
+  it("sends the date with a PATCH and returns to the profile", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveDateOfBirthAction(DOB_START, form({ date_of_birth: "1990-05-17" }))
+    ).rejects.toThrow("REDIRECT /profile?saved=date-of-birth");
+
+    expect(authApiFetch).toHaveBeenCalledWith(
+      expect.anything(),
+      "/auth/users/me/profile",
+      expect.anything(),
+      {
+        accessToken: "tok-1",
+        body: { date_of_birth: "1990-05-17" },
+        method: "PATCH",
+      }
+    );
+  });
+
+  it("removes the date when the remove button was used", async () => {
+    authApiFetch.mockResolvedValue({});
+
+    await expect(
+      saveDateOfBirthAction(DOB_START, form({ intent: "remove" }))
+    ).rejects.toThrow("REDIRECT /profile?saved=date-of-birth-removed");
+
+    expect(authApiFetch).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ body: { date_of_birth: null } })
+    );
+  });
+
+  it("refuses a blank or malformed date before calling the API", async () => {
+    const result = await saveDateOfBirthAction(
+      DOB_START,
+      form({ date_of_birth: "" })
+    );
+
+    expect(result.fieldErrors.date_of_birth).toBe("Enter a date of birth.");
+    expect(authApiFetch).not.toHaveBeenCalled();
+  });
+
+  it("says the later-only rule on a 403, not that the sign-in ended", async () => {
+    authApiFetch.mockRejectedValue(
+      new AuthApiError(403, "Forbidden", [], "date_of_birth_later_only")
+    );
+
+    const result = await saveDateOfBirthAction(
+      DOB_START,
+      form({ date_of_birth: "1980-01-01" })
+    );
+
+    expect(result.formError).toContain("can only move to a later date");
+    expect(result.values.date_of_birth).toBe("1980-01-01");
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("treats a step-up or two-step 403 as a sign-in problem, not the later-only rule", async () => {
+    authApiFetch.mockRejectedValue(
+      new AuthApiError(403, "Forbidden", [], "two_step_session_required")
+    );
+
+    const result = await saveDateOfBirthAction(
+      DOB_START,
+      form({ date_of_birth: "1990-05-17" })
+    );
+
+    expect(result.formError).toBe(
+      "Your sign-in has ended. Sign in again, then save."
+    );
+  });
+
+  it("never reports the date when the save fails", async () => {
+    authApiFetch.mockRejectedValue(new Error("boom"));
+
+    const result = await saveDateOfBirthAction(
+      DOB_START,
+      form({ date_of_birth: "1990-05-17" })
+    );
+
+    expect(result.formError).toBe(
+      "Your date of birth could not be saved. Try again."
+    );
+    expect(JSON.stringify(reportError.mock.calls)).not.toContain("1990");
   });
 });

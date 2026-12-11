@@ -27,7 +27,7 @@ function expected(sentry: boolean, app: "docs" | "signal" = "docs"): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://www.google-analytics.com https://www.googletagmanager.com",
     "font-src 'self'",
-    `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} https://challenges.cloudflare.com${app === "docs" ? " https://api.barrels.gd https://api.staging.barrels.gd" : " https://us.i.posthog.com https://eu.i.posthog.com"}${sentry ? " https://o1.ingest.sentry.io" : ""}`,
+    `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} https://challenges.cloudflare.com${" https://api.barrels.gd https://api.staging.barrels.gd"}${app === "signal" ? " https://us.i.posthog.com https://eu.i.posthog.com" : ""}${sentry ? " https://o1.ingest.sentry.io" : ""}`,
     "frame-src https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'self'",
@@ -175,14 +175,20 @@ describe("bookings policy", () => {
   });
 
   it("is Report-Only in production and absent in development", () => {
+    // Bookings is a nonce app: the proxy sends the policy, not next.config.
     expect(
-      contentSecurityPolicyHeaders({
+      contentSecurityPolicyNonceHeaders({
         app: "bookings",
         isProduction: true,
+        nonce: "n",
       }).map((h) => h.key)
     ).toEqual(["Content-Security-Policy-Report-Only"]);
     expect(
-      contentSecurityPolicyHeaders({ app: "bookings", isProduction: false })
+      contentSecurityPolicyNonceHeaders({
+        app: "bookings",
+        isProduction: false,
+        nonce: "n",
+      })
     ).toEqual([]);
   });
 });
@@ -194,7 +200,24 @@ const GA_IMG =
 const SENTRY_CONNECT = "https://o1.ingest.sentry.io";
 const SENTRY_REPORTING = [`report-uri ${REPORT}`, "report-to csp-endpoint"];
 
-describe("mbia policy (GA4 plus the contact form's Turnstile)", () => {
+const MBIA_API = "https://api.barrels.gd https://api.staging.barrels.gd";
+
+describe("mbia policy (GA4, the contact form's Turnstile and the API origins)", () => {
+  const connect = `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE} ${MBIA_API}`;
+  const base = (connectSrc: string) => [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com ${GA_SCRIPT} ${TURNSTILE}`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${GA_IMG}`,
+    "font-src 'self'",
+    connectSrc,
+    `frame-src ${TURNSTILE}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'self'",
+    "worker-src 'self'",
+  ];
+
   it("serialises the exact policy with reporting", () => {
     expect(
       buildContentSecurityPolicy({
@@ -203,38 +226,13 @@ describe("mbia policy (GA4 plus the contact form's Turnstile)", () => {
         environment: "production",
       })
     ).toBe(
-      [
-        "default-src 'self'",
-        `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com ${GA_SCRIPT} ${TURNSTILE}`,
-        "style-src 'self' 'unsafe-inline'",
-        `img-src 'self' data: blob: ${GA_IMG}`,
-        "font-src 'self'",
-        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE} ${SENTRY_CONNECT}`,
-        `frame-src ${TURNSTILE}`,
-        "object-src 'none'",
-        "base-uri 'self'",
-        "frame-ancestors 'self'",
-        "worker-src 'self'",
-        ...SENTRY_REPORTING,
-      ].join("; ")
+      [...base(`${connect} ${SENTRY_CONNECT}`), ...SENTRY_REPORTING].join("; ")
     );
   });
 
   it("serialises the exact policy without reporting", () => {
     expect(buildContentSecurityPolicy({ app: "mbia" })).toBe(
-      [
-        "default-src 'self'",
-        `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com ${GA_SCRIPT} ${TURNSTILE}`,
-        "style-src 'self' 'unsafe-inline'",
-        `img-src 'self' data: blob: ${GA_IMG}`,
-        "font-src 'self'",
-        `connect-src 'self' https://cloudflareinsights.com ${GA_CONNECT} ${TURNSTILE}`,
-        `frame-src ${TURNSTILE}`,
-        "object-src 'none'",
-        "base-uri 'self'",
-        "frame-ancestors 'self'",
-        "worker-src 'self'",
-      ].join("; ")
+      base(connect).join("; ")
     );
   });
 });
@@ -603,8 +601,38 @@ describe("nonce apps (admin, account, auth)", () => {
   const scriptSources = (policy: string) =>
     NONCE_SCRIPT.exec(policy)?.[1]?.split(" ") ?? [];
 
-  it("lists admin, account and auth in NONCE_APPS", () => {
-    expect([...NONCE_APPS].sort()).toEqual(["account", "admin", "auth"]);
+  it("lists admin, account, auth and bookings in NONCE_APPS", () => {
+    expect([...NONCE_APPS].sort()).toEqual([
+      "account",
+      "admin",
+      "auth",
+      "bookings",
+    ]);
+  });
+
+  it("sends bookings a nonced Report-Only policy only, until it is enforced", () => {
+    // Slice 4 of #2348: enforcing waits for a clean 7-day report window.
+    expect(ENFORCED_APPS.has("bookings")).toBe(false);
+    const headers = contentSecurityPolicyNonceHeaders({
+      app: "bookings",
+      dsn: DSN,
+      isProduction: true,
+      nonce: "abc123==",
+    });
+    expect(headers.map((h) => h.key)).toEqual([
+      "Content-Security-Policy-Report-Only",
+    ]);
+    const sources = scriptSources(headers[0]?.value ?? "");
+    expect(sources).toContain("'nonce-abc123=='");
+    expect(sources).toContain("'strict-dynamic'");
+    expect(sources).not.toContain("'unsafe-inline'");
+    expect(
+      contentSecurityPolicyHeaders({
+        app: "bookings",
+        dsn: DSN,
+        isProduction: true,
+      }).map((h) => h.key)
+    ).toEqual(["Reporting-Endpoints"]);
   });
 
   it.each(["admin", "account", "auth"] as const)(
@@ -981,12 +1009,19 @@ describe("the other apps stay Report-Only", () => {
   it.each(others)(
     "%s never sends an enforcing Content-Security-Policy",
     (app) => {
-      const keys = contentSecurityPolicyHeaders({
+      const options = {
         app,
         dsn: DSN,
         environment: "production",
         isProduction: true,
-      }).map((h) => h.key);
+      };
+      // A nonce app that is not enforced yet (bookings) sends its Report-Only
+      // policy from the proxy, not from next.config.
+      const keys = (
+        NONCE_APPS.has(app)
+          ? contentSecurityPolicyNonceHeaders({ ...options, nonce: "n" })
+          : contentSecurityPolicyHeaders(options)
+      ).map((h) => h.key);
       expect(keys).toContain("Content-Security-Policy-Report-Only");
       expect(keys).not.toContain("Content-Security-Policy");
     }
@@ -1112,10 +1147,11 @@ const HOSTS_BY_APP: Record<CspApp, AppHosts> = {
     ...GA_AND_TURNSTILE,
     connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...API_HOSTS],
   },
-  // Consent-gated PostHog starts after a visitor accepts (#2637): connect only.
+  // Newsletter sign-up: a browser POST to the API. Consent-gated PostHog starts
+  // after a visitor accepts (#2637): connect only.
   signal: {
     ...GA_AND_TURNSTILE,
-    connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...POSTHOG],
+    connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...API_HOSTS, ...POSTHOG],
   },
   // Booking form Turnstile; logos, covers and gallery pictures from the API's
   // public file route, which redirects to the object store; Studio uploads.
@@ -1133,7 +1169,10 @@ const HOSTS_BY_APP: Record<CspApp, AppHosts> = {
     frame: [],
   },
   hr: NO_HOSTS,
-  mbia: GA_AND_TURNSTILE,
+  mbia: {
+    ...GA_AND_TURNSTILE,
+    connect: [...GA_CONNECT_HOSTS, TURNSTILE, ...API_HOSTS],
+  },
   elections: {
     script: [GA_SCRIPT],
     connect: GA_CONNECT_HOSTS,

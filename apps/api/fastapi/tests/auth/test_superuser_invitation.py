@@ -24,7 +24,8 @@ from src.auth.placeholders import is_placeholder_email
 from src.auth.superuser_invitation import accept_link, hash_token
 from src.config import settings
 from src.exceptions import AppException
-from src.notifications.models import OutboundEmail
+from src.notifications import service as notification_service
+from src.notifications.models import OutboundEmail, SuppressionReason
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
@@ -190,6 +191,30 @@ async def test_inactive_and_placeholder_addresses_are_refused(
     assert (
         await invite(async_client, headers, "deleted-abc@example.com")
     ).status_code == 400
+
+
+async def test_suppressed_new_address_is_refused_before_a_code_is_sent(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    _, headers = await superuser_headers(db_async)
+    await notification_service.suppress_email(
+        session=db_async,
+        email="bounced@example.org",
+        reason=SuppressionReason.HARD_BOUNCE,
+        source_event_id=None,
+    )
+    await db_async.commit()
+    assert (
+        await invite(async_client, headers, "bounced@example.org")
+    ).status_code == 400
+    assert (
+        await db_async.scalar(
+            select(func.count())
+            .select_from(SuperuserInvitation)
+            .where(SuperuserInvitation.email == "bounced@example.org")
+        )
+        == 0
+    )
 
 
 async def test_invitations_are_rate_limited_per_inviter(

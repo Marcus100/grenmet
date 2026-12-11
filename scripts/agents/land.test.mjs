@@ -11,7 +11,6 @@ import {
 import { REQUIRED_WORKFLOWS } from "../lib/base-change.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
-import { verdictFor } from "./review-gate.mjs";
 import {
   classifyPaths,
   clean,
@@ -25,6 +24,7 @@ import {
   summariseChecks,
   summariseComments,
 } from "./land.mjs";
+import { verdictFor } from "./review-gate.mjs";
 
 const CONTEXT = /"context":\s*"([^"]+)"/gu;
 const WORKFLOW_FILES = {
@@ -45,6 +45,12 @@ const HIGH_RISK = "apps/api/fastapi/src/auth/service.py";
 const SKILL = ".claude/skills/land/SKILL.md";
 const OWNER_SCRIPT = "scripts/agents/land.mjs";
 
+const QUEUED_STILL = /^QUEUED: the PR is still in the merge queue/mu;
+const NOT_MERGED_OPEN = /^NOT MERGED: the PR state is OPEN/mu;
+const QUEUED_IN = /^QUEUED: the PR is in the merge queue/mu;
+const QUEUED_LINE = /^QUEUED:/mu;
+const NOT_MERGED_ANY = /NOT MERGED/u;
+const QUEUED_UNKNOWN = /^QUEUED-UNKNOWN:/mu;
 const READY = /^READY$/mu;
 const MERGED = /^MERGED 2026-12-05T18:00:00Z$/mu;
 const REFUSED = /^REFUSED: --merge only merges a READY pull request/mu;
@@ -68,7 +74,7 @@ const BLOCKED_REPO =
 const OWNER_MERGE = /^OWNER-MERGE: scripts\/agents\/land\.mjs$/mu;
 const ALSO_FAILING = /^Also: {5}1 failing check/mu;
 const MERGE_FAILED = /^MERGE FAILED: head changed$/mu;
-const NOT_MERGED = /^NOT MERGED: the PR state is OPEN/mu;
+const NOT_MERGED = NOT_MERGED_OPEN;
 const HIDDEN_CHARACTER = /[\u200b-\u200f\u061c]/u;
 const SECRET = /do-not-print-this-body-text/u;
 const USAGE = /Usage: node scripts\/agents\/land\.mjs/u;
@@ -90,7 +96,7 @@ const AGENT_RULES_ROW =
 const COMMENTS_ROW =
   /^Comments: 1 inline on this head \(1 replies, 1 on earlier heads\)$/mu;
 const COMMENT_LINE =
-  /- coderabbitai\[bot\] apps\/web\/gms\/src\/app\/page\.tsx:12 _Potential issue_ \| _Major_$/mu;
+  /- review-bot\[bot\] apps\/web\/gms\/src\/app\/page\.tsx:12 _Potential issue_ \| _Major_$/mu;
 const REPO_RULE = /owner\/name/u;
 
 const PAGE = 100;
@@ -520,7 +526,7 @@ test("--merge reports QUEUED (exit 4) while the queue still holds the PR", () =>
     queue: { forever: true, polls: 0 },
   });
   assert.equal(exitCode, EXIT.WAIT);
-  assert.match(text, /^QUEUED: the PR is still in the merge queue/mu);
+  assert.match(text, QUEUED_STILL);
 });
 
 test("--merge reports a PR the queue dropped as not merged", () => {
@@ -528,7 +534,7 @@ test("--merge reports a PR the queue dropped as not merged", () => {
     queue: { dropped: true, polls: 99 },
   });
   assert.equal(exitCode, EXIT.MERGE_UNCONFIRMED);
-  assert.match(text, /^NOT MERGED: the PR state is OPEN/mu);
+  assert.match(text, NOT_MERGED_OPEN);
 });
 
 test("an already merged PR reports MERGED and runs no merge command", () => {
@@ -546,7 +552,7 @@ test("a queued PR reports QUEUED and --merge never re-issues the merge", () => {
   for (const argv of [["7"], ["7", "--merge"]]) {
     const { exitCode, text, merges } = land(argv, { alreadyQueued: true });
     assert.equal(exitCode, EXIT.WAIT);
-    assert.match(text, /^QUEUED: the PR is in the merge queue/mu);
+    assert.match(text, QUEUED_IN);
     assert.deepEqual(merges, []);
   }
 });
@@ -565,8 +571,8 @@ test("a GitHub API error while queued is unknown: QUEUED, never NOT MERGED", () 
     queue: { polls: 0, forever: true },
   });
   assert.equal(exitCode, EXIT.WAIT);
-  assert.match(text, /^QUEUED:/mu);
-  assert.doesNotMatch(text, /NOT MERGED/u);
+  assert.match(text, QUEUED_LINE);
+  assert.doesNotMatch(text, NOT_MERGED_ANY);
 });
 
 test("--merge with an unreadable queue state does not issue the merge", () => {
@@ -574,7 +580,7 @@ test("--merge with an unreadable queue state does not issue the merge", () => {
     graphqlFailsAlways: true,
   });
   assert.equal(exitCode, EXIT.WAIT);
-  assert.match(text, /^QUEUED-UNKNOWN:/mu);
+  assert.match(text, QUEUED_UNKNOWN);
   assert.deepEqual(merges, []);
   const plain = land(["7"], { graphqlFailsAlways: true });
   assert.equal(plain.exitCode, EXIT.READY);
@@ -646,7 +652,11 @@ test("agent-rules paths merge on the gate's own pass, enforcement paths never do
   // A forged merge-ok verdict beside a FAIL entry never merges.
   const forged = land(["7", "--merge"], {
     ...rules,
-    gate: { ...gateOutcome([NO_FRESH_REVIEW]), exitCode: 0, verdict: "merge-ok" },
+    gate: {
+      ...gateOutcome([NO_FRESH_REVIEW]),
+      exitCode: 0,
+      verdict: "merge-ok",
+    },
   });
   assert.equal(forged.exitCode, EXIT.BLOCKED);
   assert.match(forged.text, REFUSED_GATE);
@@ -931,7 +941,7 @@ test("inline comments on the head are counted and their first lines shown", () =
       line: 12,
       original_commit_id: HEAD,
       path: ORDINARY,
-      user: { login: "coderabbitai[bot]" },
+      user: { login: "review-bot[bot]" },
     },
     {
       body: "Agreed, fixed.",

@@ -32,9 +32,9 @@ import {
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
 import { riskTier } from "../guardrails/risk-tier.mjs";
+import { GRENMET_REPO } from "../lib/repo.mjs";
 import { requiredContextsFrom } from "./pr-queue.mjs";
 import { securityReviewsFor } from "./review-lines.mjs";
-import { GRENMET_REPO } from "../lib/repo.mjs";
 
 export const REPO = GRENMET_REPO;
 export const EXIT_FAIL = 1;
@@ -640,13 +640,16 @@ export function checkHighRisk(data) {
     const family = reviewerFamily(record.reviewer);
     return author !== null && family !== null && family !== author;
   });
-  const details = [
-    crossFamily.length === 0
-      ? "INFO no cross-family review; it is advisory and never gates the merge"
-      : crossFamily.every((record) => cleanVerdict(record.verdict, record.head))
-        ? "INFO cross-family review is advisory and came back clean"
-        : "INFO cross-family review is advisory and has findings: read them, they do not gate the merge",
-  ];
+  let advisoryNote =
+    "INFO cross-family review is advisory and has findings: read them, they do not gate the merge";
+  if (crossFamily.length === 0)
+    advisoryNote =
+      "INFO no cross-family review; it is advisory and never gates the merge";
+  else if (
+    crossFamily.every((record) => cleanVerdict(record.verdict, record.head))
+  )
+    advisoryNote = "INFO cross-family review is advisory and came back clean";
+  const details = [advisoryNote];
   if (security)
     return result(
       "high-risk",
@@ -923,6 +926,57 @@ function coderabbitFindings(data) {
  * each new head "skipped / Review paused" until someone asks for a review.
  */
 export function coderabbitState(data) {
+  const state = coderabbitCheckState(data);
+  if (
+    (state.state === "skipped" || state.state === "none") &&
+    summaryNamesHead(data)
+  )
+    return { state: "done", title: state.title };
+  return state;
+}
+
+// CodeRabbit's summary comment, edited in place after each review, ends with
+// "Reviewing files that changed from the base of the PR and between <a> and
+// <b>." where <b> is the last head it reviewed. A later manual command it
+// answers with "No files to review" (already reviewed) must not undo that.
+// Only the summary counts: it carries CodeRabbit's generated-comment marker, so
+// a chat reply that merely repeats the sentence does not. The range end must be
+// the full head sha. The range start is not checked: the gate relies on
+// CodeRabbit reviewing incrementally, so an end at the head means it covered it.
+const SUMMARY_MARKER =
+  "<!-- This is an auto-generated comment: summarize by coderabbit.ai -->";
+const SUMMARY_RANGE =
+  /Reviewing files that changed from the base of the PR and between [0-9a-f]{7,40} and ([0-9a-f]{40})(?![0-9a-f])/gu;
+
+/** Does CodeRabbit's latest summary name the head as the end of its range? */
+function summaryNamesHead(data) {
+  const ends = [];
+  for (const comment of data.issueComments) {
+    if (comment.user?.login !== CODERABBIT) continue;
+    if (!(comment.body ?? "").includes(SUMMARY_MARKER)) continue;
+    for (const match of (comment.body ?? "").matchAll(SUMMARY_RANGE))
+      ends.push({
+        at: comment.updated_at ?? comment.created_at ?? "",
+        end: match[1],
+      });
+  }
+  if (ends.length === 0) return false;
+  ends.sort((a, b) => a.at.localeCompare(b.at));
+  const { end } = ends.at(-1);
+  return end === data.head;
+}
+
+const NO_FILES = /No files to review/iu;
+
+/** Has CodeRabbit answered a manual command with "No files to review"? */
+function saidNoFiles(data) {
+  return data.issueComments.some(
+    (comment) =>
+      comment.user?.login === CODERABBIT && NO_FILES.test(comment.body ?? "")
+  );
+}
+
+function coderabbitCheckState(data) {
   if (
     data.reviews.some(
       (review) =>
@@ -974,6 +1028,15 @@ function sortFindings(findings) {
 }
 
 export function checkCodeRabbit(data) {
+  // Retired (10 Dec 2026): "off" reads no CodeRabbit comment, review or check,
+  // so nothing CodeRabbit says (even from a stray run) can block a merge.
+  if (coderabbitSetting(data.config?.coderabbit) === "off")
+    return result(
+      "coderabbit",
+      "SKIP",
+      `CodeRabbit is off in scripts/agents/review-gate.json on ${data.pull.base.ref}; its comments are not read`,
+      []
+    );
   const sorted = sortFindings(coderabbitFindings(data));
   const { info, summary } = sorted;
   const failures = [...sorted.failures];
@@ -995,7 +1058,9 @@ export function checkCodeRabbit(data) {
   const config = coderabbitSetting(data.config?.coderabbit);
   const { state, title } = coderabbitState(data);
   const advisory = config === "advisory";
-  const ask = `comment "@coderabbitai review" on the PR, wait about a minute, then run the gate again; if CodeRabbit is unavailable the owner can set "coderabbit": "off" in scripts/agents/review-gate.json`;
+  const ask = saidNoFiles(data)
+    ? `CodeRabbit already answered "No files to review" and its summary does not end at this head, so asking again will not help; push a new commit, or if CodeRabbit is unavailable the owner can set "coderabbit": "off" in scripts/agents/review-gate.json`
+    : `comment "@coderabbitai review" on the PR, wait about a minute, then run the gate again; if CodeRabbit is unavailable the owner can set "coderabbit": "off" in scripts/agents/review-gate.json`;
   if (config !== "off" && (state === "failed" || state === "skipped"))
     failures.unshift(
       `CodeRabbit did not review ${short(data.head)} (${state}: ${title}); ${ask}`
@@ -1116,10 +1181,10 @@ export function checkOwnerPaths(data, find = findBlockedPattern) {
       "owner-paths",
       "OWNER-MERGE",
       "enforcement files changed; agents stop, the owner merges",
-      [...owner, ...groups["agent-rules"].map((p) => `agent-rules: ${p}`)].slice(
-        0,
-        30
-      )
+      [
+        ...owner,
+        ...groups["agent-rules"].map((p) => `agent-rules: ${p}`),
+      ].slice(0, 30)
     );
   if (groups["agent-rules"].length > 0) {
     const missing = missingReviewLines(
@@ -1151,9 +1216,7 @@ export function verdictFor(results) {
   if (results.some((entry) => entry.status === "OWNER-MERGE"))
     return "owner-merge";
   if (results.some((entry) => entry.status === "FAIL")) return "blocked";
-  return results.some((entry) => entry.status === "WAIT")
-    ? "wait"
-    : "merge-ok";
+  return results.some((entry) => entry.status === "WAIT") ? "wait" : "merge-ok";
 }
 
 const EXIT_FOR_VERDICT = {

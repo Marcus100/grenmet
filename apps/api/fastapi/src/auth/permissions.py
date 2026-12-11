@@ -348,6 +348,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "Salesbus app member: sign in to Salesbus; business roles are separate",
         ("app.salesbus.access",),
     ),
+    # Janitor app access (ADR-0079, #2891). Not self-service: an administrator grants
+    # it. Sign-in only: the janitorial keys and building grants are separate.
+    "janitor-member": (
+        "Janitor app member: sign in to the Janitor app; janitorial roles are separate",
+        ("app.janitor.access",),
+    ),
     "bookings-member": (
         "Barrels Bookings member: granted on first sign-in",
         ("app.bookings.access",),
@@ -473,6 +479,9 @@ LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     ("hr-admin", "hr.setup.manage"),
     # Tropical system edits: GMS leads hold it; everyone else needs a grant.
     ("gms-lead", "wxproducts.systems.manage"),
+    # Data exports (#2906): GMS leads only; everyone else needs a grant.
+    ("gms-lead", "wxproducts.products.export"),
+    ("gms-lead", "eregister.observations.export"),
 )
 
 

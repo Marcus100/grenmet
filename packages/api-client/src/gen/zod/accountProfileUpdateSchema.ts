@@ -18,6 +18,12 @@ export const accountProfileUpdateSchema = z
       .describe(
         "With the country code, e.g. +1 473 440 1234. Stored as E.164."
       ),
+    date_of_birth: z
+      .union([z.iso.date(), z.null()])
+      .optional()
+      .describe(
+        "Optional, never asked at sign-up. Once set it can only be moved later; an earlier date, or a re-add after removal, is refused (403). Null removes it and returns the account to the kid-safe defaults."
+      ),
   })
   .describe(
     "The fields a person fills in after a quick sign-up. A field left out is not\nchanged; a blank or null ``phone`` removes the number. A one-word name is\nallowed: the first name is required, the last name may be blank."

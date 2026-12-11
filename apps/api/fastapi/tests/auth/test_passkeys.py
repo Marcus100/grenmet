@@ -133,7 +133,7 @@ async def add_passkey(client, person: Person, device: SoftwareAuthenticator):
     options = await client.post(f"{BASE}/register/options", headers=person.headers)
     assert options.status_code == 200, options.text
     body = options.json()
-    response = await client.post(
+    return await client.post(
         f"{BASE}/register/verify",
         headers=person.headers,
         json={
@@ -141,7 +141,6 @@ async def add_passkey(client, person: Person, device: SoftwareAuthenticator):
             "credential": device.create(body["options"]),
         },
     )
-    return response
 
 
 async def sign_in_with(client, device: SoftwareAuthenticator, **kwargs: Any):
@@ -153,6 +152,18 @@ async def sign_in_with(client, device: SoftwareAuthenticator, **kwargs: Any):
             "credential": device.get(options["options"], **kwargs),
         },
     )
+
+
+async def pass_two_step(
+    db: AsyncSession, person: Person, passkey_id: str, *, tied: bool = True
+) -> None:
+    """Mark the person's session as two-step verified by that passkey, as a passkey
+    second step does (a mailbox-only session never changes an account's factors)."""
+    person.row.mfa_verified_at = utc_now()
+    person.row.mfa_method = "passkey" if tied else "totp"
+    person.row.mfa_credential_id = uuid.UUID(passkey_id) if tied else None
+    db.add(person.row)
+    await db.commit()
 
 
 async def audit_actions(db: AsyncSession, user: User) -> list[str]:
@@ -195,6 +206,7 @@ async def test_every_route_is_404_while_the_flag_is_off(
         ("post", "/register/options"),
         ("post", "/register/verify"),
         ("get", ""),
+        ("get", "/eligibility"),
         ("delete", f"/{uuid.uuid4()}"),
         ("patch", f"/{uuid.uuid4()}"),
     ):
@@ -202,6 +214,24 @@ async def test_every_route_is_404_while_the_flag_is_off(
             method.upper(), f"{BASE}{path}", headers=person.headers, json={}
         )
         assert response.status_code == 404, path
+
+
+async def test_eligibility_is_true_for_a_pilot_member(
+    async_client, db_async: AsyncSession
+) -> None:
+    person = await pilot_person(db_async)
+    response = await async_client.get(f"{BASE}/eligibility", headers=person.headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"can_register": True}
+
+
+async def test_eligibility_is_false_outside_the_pilot(
+    async_client, db_async: AsyncSession
+) -> None:
+    person = await sign_in(db_async, await make_user(db_async))
+    response = await async_client.get(f"{BASE}/eligibility", headers=person.headers)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"can_register": False}
 
 
 async def test_the_flag_needs_everyone_restricted_by_environment(
@@ -478,6 +508,8 @@ async def test_a_passkey_does_not_skip_the_authenticator_of_an_ordinary_account(
     refused = await sign_in_with(async_client, device)
     assert refused.status_code == 400
     assert "Two-factor" in refused.json()["detail"]
+    # The page learns it must ask for the code (the challenge is spent: fresh ceremony).
+    assert refused.json()["code"] == "totp_code_required"
 
 
 # --- Sign count ---------------------------------------------------------------------------
@@ -812,6 +844,7 @@ async def test_a_privileged_account_cannot_remove_its_last_second_factor(
 ) -> None:
     person = await staff_person(db_async, mailbox=True)
     made = await add_passkey(async_client, person, authenticator())
+    await pass_two_step(db_async, person, made.json()["passkey"]["id"])
     removed = await async_client.delete(
         f"{BASE}/{made.json()['passkey']['id']}", headers=person.headers
     )
@@ -1010,6 +1043,7 @@ async def test_two_removals_cannot_take_a_privileged_accounts_last_two_passkeys(
     person = await staff_person(db_async, mailbox=True)
     first = await add_passkey(async_client, person, authenticator())
     assert first.status_code == 201
+    await pass_two_step(db_async, person, first.json()["passkey"]["id"], tied=False)
     second = await add_passkey(async_client, person, authenticator())
     assert second.status_code == 201, second.text
     ids = [first.json()["passkey"]["id"], second.json()["passkey"]["id"]]
@@ -1064,3 +1098,59 @@ async def test_a_nickname_with_a_null_character_is_a_validation_error(
         },
     )
     assert refused.status_code == 422
+
+
+async def test_a_confirm_stamp_does_not_open_passkey_changes(
+    async_client, db_async: AsyncSession, notices
+) -> None:
+    """A staff member whose only second factor is a passkey can "confirm it's you"
+    with an emailed code alone. That stamp lets them delete the account, but must not
+    let the mailbox add or remove a passkey (ADR-0082 decision 7)."""
+    person = await pilot_person(db_async)
+    made = await add_passkey(async_client, person, authenticator())
+    passkey_id = made.json()["passkey"]["id"]
+    notices.clear()
+    person.row.signed_in_at = utc_now() - timedelta(minutes=11)
+    person.row.step_up_verified_at = utc_now()
+    db_async.add(person.row)
+    await db_async.commit()
+
+    added = await async_client.post(f"{BASE}/register/options", headers=person.headers)
+    assert added.status_code == 403
+    assert added.json()["code"] == "recent_sign_in_required"
+    removed = await async_client.delete(f"{BASE}/{passkey_id}", headers=person.headers)
+    assert removed.status_code == 403
+    assert removed.json()["code"] == "recent_sign_in_required"
+    assert notices == []
+    assert len((await async_client.get(BASE, headers=person.headers)).json()) == 1
+
+
+async def test_a_revoked_session_cannot_save_a_passkey_after_the_route_check(
+    async_client, db_async: AsyncSession
+) -> None:
+    """The route checks the session is live, then the account lock is taken. A sign-out
+    in between must still stop the passkey (CodeRabbit 4858361623)."""
+    from src.auth.passkeys import service as passkey_service
+    from src.auth.passkeys.schemas import PasskeyRegisterVerify
+    from src.exceptions import AppException
+
+    person = await pilot_person(db_async)
+    options = (
+        await async_client.post(f"{BASE}/register/options", headers=person.headers)
+    ).json()
+    body = PasskeyRegisterVerify(
+        ceremony_token=options["ceremony_token"],
+        credential=authenticator().create(options["options"]),
+    )
+    person.row.revoked_at = utc_now()
+    db_async.add(person.row)
+    await db_async.commit()
+    with pytest.raises(AppException) as refused:
+        await passkey_service.registration_verify(
+            db_async, person.user, person.headers["Authorization"][7:], body
+        )
+    assert refused.value.status_code == 403
+    rows = await db_async.scalars(
+        select(PasskeyCredential).where(PasskeyCredential.user_id == person.user.id)
+    )
+    assert rows.all() == []

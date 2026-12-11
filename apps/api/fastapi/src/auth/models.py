@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Any
 
@@ -110,6 +110,15 @@ class User(Base):
     # The number a person typed into their own profile (E.164). A contact detail
     # only: not unique, never verified, never a sign-in factor (that is phone_e164).
     contact_phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # Optional date of birth (ADR-0085 s5, #3425). Visible only to the person and to
+    # holders of ``user.date_of_birth.read``; never public, never in telemetry or the
+    # audit payload. Null means the kid-safe defaults.
+    date_of_birth: Mapped[date | None] = mapped_column(nullable=True)
+    # True once a date was ever set. Holds no date and the person cannot clear it:
+    # a re-add after removal is staff-only.
+    date_of_birth_ever_set: Mapped[bool] = mapped_column(
+        default=False, server_default="false"
+    )
     email_verification_required: Mapped[bool] = mapped_column(default=False)
     password_setup_pending: Mapped[bool] = mapped_column(default=False)
     registration_pending: Mapped[bool] = mapped_column(default=False)
@@ -152,12 +161,11 @@ class User(Base):
         """Compute full name from first_name and last_name."""
         if self.first_name and self.last_name:
             return f"{self.first_name} {self.last_name}"
-        elif self.first_name:
+        if self.first_name:
             return self.first_name
-        elif self.last_name:
+        if self.last_name:
             return self.last_name
-        else:
-            return ""
+        return ""
 
 
 # User Image model

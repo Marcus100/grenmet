@@ -262,15 +262,21 @@ async def _recent_issues(
     return int(await session.scalar(statement) or 0)
 
 
-async def _lock_in_id_order(session: AsyncSession, *user_ids: uuid.UUID) -> None:
-    """Row-lock the given accounts one at a time, in ascending id order.
+async def _lock_issuer_and_target(
+    session: AsyncSession, actor_id: uuid.UUID, target_id: uuid.UUID
+) -> None:
+    """Take the one global account lock order (#3443, set by #3465): the active
+    superusers first, in id order, then the account rows, in id order.
 
-    Two administrators issuing links for each other take the same two locks in the
-    same order, so neither waits on a lock the other already holds (#984). The
-    issuer's row stays locked until commit, which serialises the hourly per-admin
-    count so it cannot be raced.
+    Deactivation and offboarding lock the same way, so an issuer who is a superuser
+    and a target being deactivated cannot each hold one row and wait for the other.
+    The issuer's row stays locked until commit, which serialises the hourly per-admin
+    count so it cannot be raced (#984).
     """
-    for user_id in sorted(set(user_ids)):
+    from src.auth import superuser_invitation
+
+    await superuser_invitation.lock_active_superusers(session)
+    for user_id in sorted({actor_id, target_id}):
         await session.execute(
             select(User.id).where(User.id == user_id).with_for_update()
         )
@@ -316,9 +322,17 @@ async def issue(
     """Issue a one-use link for ``user_id``, replacing any earlier sign-in link."""
     if not identity_confirmed:
         raise AppException("Confirm the person's identity before issuing a link", 400)
-    await _lock_in_id_order(session, actor.id, user_id)
+    await _lock_issuer_and_target(session, actor.id, user_id)
     target = await _in_scope(session, actor, user_id)
     await _check_eligible(session, actor, target)
+    if target.email_verified_at is None and not actor.is_superuser:
+        # A code sign-in verifies the address and retires any password set before
+        # it, so only a superuser may set one up for an address nobody has proven.
+        raise AppException(
+            "This person hasn't confirmed their email yet. Ask them to sign in "
+            "with the code we emailed them.",
+            409,
+        )
     delivery_problem = _has_delivery_problem(target)
     if not delivery_problem and (reason is None or len(reason) < REASON_MIN_VERIFIED):
         raise AppException(

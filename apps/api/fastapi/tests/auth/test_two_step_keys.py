@@ -17,20 +17,25 @@ from tests.organisations.support import make_org
 # The list privileged_mfa.py named by hand before S1. Raising another key's risk is
 # a behaviour change (it makes its holders use two-step sign-in): it belongs to
 # slice S6, with its own review, and updates this list on purpose.
-SIX_KEYS = {
+TWO_STEP_KEYS = {
+    "janitorial.scope.manage",  # elevated for #2926 (the organisation link)
     "user.manage",
     "cap.alert.approve",
     "cap.alert.publish",
     "cap.alert.publish_emergency",
     "cap.library.manage",
     "app.barrels-admin.access",
+    "user.date_of_birth.read",  # privileged for #3425 (ADR-0085 s8)
+    "user.date_of_birth.override",
 }
 
 
-def test_the_two_step_list_derived_from_risk_is_the_six_keys_it_replaced() -> None:
-    assert set(TWO_STEP_PERMISSION_KEYS) == SIX_KEYS
-    assert len(TWO_STEP_PERMISSION_KEYS) == len(SIX_KEYS)
-    assert set(PRIVILEGED_PERMISSION_KEYS) == SIX_KEYS
+def test_the_two_step_list_derived_from_risk_is_the_keys_it_replaced_plus_janitorial_scope() -> (
+    None
+):
+    assert set(TWO_STEP_PERMISSION_KEYS) == TWO_STEP_KEYS
+    assert len(TWO_STEP_PERMISSION_KEYS) == len(TWO_STEP_KEYS)
+    assert set(PRIVILEGED_PERMISSION_KEYS) == TWO_STEP_KEYS
 
 
 def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
@@ -42,6 +47,9 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "cap.alert.publish": "elevated",
         "cap.alert.publish_emergency": "elevated",
         "cap.library.manage": "elevated",
+        "janitorial.scope.manage": "elevated",
+        "user.date_of_birth.read": "privileged",
+        "user.date_of_birth.override": "privileged",
     }
 
 

@@ -82,6 +82,18 @@ IF_NOT_YOU = (
     "your other sessions on the Security page of your Barrels account."
 )
 
+#: A password change never removes a passkey and removing a passkey never ends the
+#: sessions already open, so the passkey notice asks for both.
+IF_NOT_YOU_PASSKEY = (
+    "If this was not you, secure your account now. On the Security page of your "
+    "Barrels account, remove the passkey you do not recognise (or contact the Barrels "
+    "team to have it removed), then sign out your other sessions and, if your "
+    "password may be compromised, change it. Removing the passkey alone does not "
+    "end a session that is already signed in, and changing your password does not "
+    "remove a passkey, so do all of these."
+)
+_IF_NOT_YOU_BY_CHANGE = {Change.PASSKEY_ADDED: IF_NOT_YOU_PASSKEY}
+
 
 def security_url() -> str | None:
     """The account site's Security page, or None when the setting is not a usable URL."""
@@ -96,7 +108,11 @@ def card(change: Change) -> layout.EmailCard:
         subject,
         layout.EmailCard(
             title=subject,
-            paragraphs=(WHAT_HAPPENED[change], IF_YOU_DID, IF_NOT_YOU),
+            paragraphs=(
+                WHAT_HAPPENED[change],
+                IF_YOU_DID,
+                _IF_NOT_YOU_BY_CHANGE.get(change, IF_NOT_YOU),
+            ),
             primary=layout.Action(SECURE_LABEL, url) if url else None,
             footer=(
                 "You are getting this email because the sign-in security of your "
@@ -114,6 +130,23 @@ def password_change(*, was_pending: bool) -> Change:
 def notify(session: AsyncSession, *, email: str, change: Change) -> None:
     """Queue the notice to ``email`` in the caller's transaction (it does not commit)."""
     built = card(change)
+    notification_service.enqueue_email(
+        session=session,
+        to_email=email,
+        subject=built.subject,
+        transactional=True,
+        template=layout.CARD_TEMPLATE,
+        props=layout.to_props(built),
+    )
+
+
+def notify_staff_added(
+    session: AsyncSession, *, email: str, department: str, roles: tuple[str, ...]
+) -> None:
+    """Queue the one "you were added as staff" email (Add staff, #3237)."""
+    from src.auth import email_cards
+
+    built = email_cards.staff_added(department=department, roles=roles)
     notification_service.enqueue_email(
         session=session,
         to_email=email,

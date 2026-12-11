@@ -139,6 +139,34 @@ async def test_staff_read_only_their_own_payslips(
 
 
 @pytest.mark.usefixtures("totp_keys")
+async def test_contractor_cleaner_never_reads_payslips(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """A contractor cleaner (a janitorial staff row, no HR employment, #3309).
+
+    The route reads no janitorial data: it needs the self-read key and filters by
+    the caller's id. So the cleaner role is refused, and a cleaner who is also
+    granted the key gets an empty list, never the employee's payslip.
+    """
+    from src.auth.permissions import DEFAULT_ROLES
+
+    await _issued_period(async_client, db_async)  # another person's payslip exists
+    cleaner = await make_user(db_async)
+    cleaner_keys = DEFAULT_ROLES["janitorial-cleaner"][1]
+    assert "hr.payroll.read.self" not in cleaner_keys
+    role, _ = await make_role_with_permission(db_async, *cleaner_keys)
+    await assign_role(db_async, user=cleaner, role=role)
+    own = await headers_for(db_async, cleaner, mfa=True)
+    denied = await async_client.get(f"{API}/me/payslips", headers=own)
+    assert denied.status_code == 403
+    granted, _ = await make_role_with_permission(db_async, "hr.payroll.read.self")
+    await assign_role(db_async, user=cleaner, role=granted)
+    empty = await async_client.get(f"{API}/me/payslips", headers=own)
+    assert empty.status_code == 200, empty.text
+    assert empty.json()["data"] == []
+
+
+@pytest.mark.usefixtures("totp_keys")
 async def test_bank_and_gl_files(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

@@ -31,7 +31,7 @@
 // review-line check (.claude/hooks/block-dangerous-git.mjs, read-only), and
 // the review gate's risk-label and path classification
 // (scripts/agents/review-gate.mjs). The verdict itself does not read review
-// records, CodeRabbit severities, commit trailers or required check names:
+// records, commit trailers or required check names:
 // the review gate does, which is why --merge runs it.
 
 import { spawnSync } from "node:child_process";
@@ -997,7 +997,9 @@ export function run(
     options.gate || (options.merge && ready)
       ? gateFor(report, gate)
       : GATE_NOT_RUN;
-  const outcome = options.merge ? mergeOutcome(report, gateResult, gh, wait) : null;
+  const outcome = options.merge
+    ? mergeOutcome(report, gateResult, gh, wait)
+    : null;
   // Tidy the merged PR's local worktree; a failure here never changes the exit.
   let cleanupLine = null;
   if (outcome?.line.startsWith("MERGED ")) {

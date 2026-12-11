@@ -78,6 +78,7 @@ from src.auth.modern_schemas import (
     GoogleStartPublic,
 )
 from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPublic
+from src.auth.second_factor import passkey_counts
 from src.auth.session_policy import SessionLifetimeError, absolute_end
 from src.auth.sessions import revoke_user_app_sessions
 from src.auth.utils import get_password_hash_async
@@ -223,6 +224,13 @@ async def _create_member(
 ) -> User:
     """A self-service account: no staff approval, no password until set."""
     placeholders.require_usable_identity(email=email, username=None)
+    from src.auth import modern_service
+    from src.notifications import service as notifications
+
+    if await notifications.is_suppressed(
+        session=session, email=email
+    ) or await modern_service._address_is_erased(session, email):
+        raise AppException("This address cannot be used for a new account", 409)
     user = User(
         email=email,
         username=await _unique_username(session, email),
@@ -382,7 +390,16 @@ async def _session_response(
     if not eligible:
         raise AppException("This account can't sign in to this app.", 403)
     # Every method reaches a session here (handoff included), so this is the backstop.
-    _require_app_authenticator(app, user)
+    await _require_app_authenticator(session, app, user)
+    if (
+        app.authenticator_required_of(user)
+        and not user.totp_enabled
+        and mfa_verified_at is None
+        and (mfa_source_session is None or mfa_source_session.mfa_verified_at is None)
+    ):
+        # Only a passkey holder reaches here without an authenticator app, and a code
+        # sign-in cannot carry the passkey stamp: send them to the account session.
+        raise authenticator_required_error(app, verify_again=True)
     user_agent = request.headers.get("user-agent")
     ip_address = request_ip(request)
     new_device = remember_device(user, user_agent)
@@ -451,14 +468,22 @@ async def _require_totp(
     await factor_lockout.reset(str(user.id))
 
 
-def _require_app_authenticator(app: AppDefinition, user: User) -> None:
+async def _require_app_authenticator(
+    session: AsyncSession, app: AppDefinition, user: User
+) -> None:
     """Refuse a person with no enrolled authenticator, for an app that requires one.
 
     Called after the proof of identity (code, password, Google or handoff) and before
     any role is granted or session is created. The refusal is the same for every
     method, so it reveals nothing the proof has not already shown.
     """
-    if app.authenticator_required_of(user) and not user.totp_enabled:
+    if (
+        app.authenticator_required_of(user)
+        and not user.totp_enabled
+        # A passkey stands in for the app for privileged staff who are not superusers
+        # (ADR-0082 decision 6).
+        and not await passkey_counts(session, user)
+    ):
         raise authenticator_required_error(app)
 
 
@@ -648,7 +673,7 @@ async def email_code_verify(
         session.add(user)
     await record_security(session, user, "code_sign_in")
     await session.commit()
-    _require_app_authenticator(app, user)
+    await _require_app_authenticator(session, app, user)
     await ensure_member(session, user, app)
     return await _session_response(
         request,
@@ -687,7 +712,7 @@ async def password_login(
         )
         raise AppException("Incorrect email or password", 400)
     await _require_totp(session, user, body.totp_code)
-    _require_app_authenticator(app, user)
+    await _require_app_authenticator(session, app, user)
     await reset_sign_in(email, address)
     await ensure_member(session, user, app)
     await record_auth_event(
@@ -801,7 +826,7 @@ async def google_finish(
     # before any authenticator is demanded, as an email code does.
     await _retire_unverified_password(session, user)
     await _require_totp(session, user, body.totp_code)
-    _require_app_authenticator(app, user)
+    await _require_app_authenticator(session, app, user)
     identity = await session.get(
         ExternalIdentity, (challenge.data["subject"], "google")
     )
@@ -867,7 +892,7 @@ async def phone_code_verify(
         consume=False,
     )
     await _require_totp(session, user, body.totp_code)
-    _require_app_authenticator(app, user)
+    await _require_app_authenticator(session, app, user)
     await session.delete(challenge)
     await session.commit()
     await ensure_member(session, user, app)
@@ -998,7 +1023,7 @@ async def handoff_start(
             raise AppException(f"{app.label} is for Barrels staff only.", 403)
         if not service.is_staff_eligible(user, superuser_only=app.superuser_only):
             await _staff_app_request(session, user, app, join=body.join)
-        _require_app_authenticator(app, user)
+        await _require_app_authenticator(session, app, user)
     elif not await service.is_eligible_for_app(
         session=session, user=user, app_key=app.key
     ):

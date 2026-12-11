@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
+import { PasskeysSection } from "@/components/passkeys/passkeys-section";
 import { ReauthNotice } from "@/components/reauth-notice";
 import {
   SettingsRow,
@@ -8,7 +9,10 @@ import {
   StatusBadge,
 } from "@/components/settings-rows";
 import { SignInAgainForm } from "@/components/sign-in-again-form";
+import { env } from "@/env";
 import { authPageUrl } from "@/lib/auth-links";
+import { ownOrigin } from "@/lib/passkeys";
+import { getMyPasskeys } from "@/lib/passkeys-api";
 import { reportError } from "@/lib/report-error";
 import { requireSessionDetails } from "@/lib/session";
 import { loadSecurity } from "./actions";
@@ -62,6 +66,31 @@ function MfaGuidance({ security }: { readonly security: Security }) {
   );
 }
 
+async function PasskeysArea({ accessToken }: { readonly accessToken: string }) {
+  const passkeys = await getMyPasskeys(accessToken);
+  // The `passkeys` flag is off (404): the section does not exist.
+  if (passkeys.status === "off") return null;
+  if (passkeys.status === "error") {
+    reportError(passkeys.error, "account-passkeys");
+    return (
+      <SettingsSection title="Passkeys">
+        <p className="text-destructive py-5 text-sm" role="alert">
+          Passkeys could not be loaded. Refresh to try again.
+        </p>
+      </SettingsSection>
+    );
+  }
+  const origin = ownOrigin(env.ACCOUNT_APP_URL);
+  const addUrl = `${authPageUrl("/passkeys/new")}?${new URLSearchParams({
+    returnTo: `${origin}/security`,
+  })}`;
+  return (
+    <SettingsSection title="Passkeys">
+      <PasskeysSection addUrl={addUrl} initial={passkeys.passkeys} />
+    </SettingsSection>
+  );
+}
+
 export default async function SecurityPage({
   searchParams,
 }: {
@@ -72,6 +101,11 @@ export default async function SecurityPage({
   const security = await loadSecurity().catch((error: unknown) => {
     reportError(error, "account-security");
     return null;
+  });
+
+  // Called, not rendered as <PasskeysArea />: it is async, and pages are tested by rendering their output.
+  const passkeysArea = await PasskeysArea({
+    accessToken: session.access_token,
   });
 
   return (
@@ -94,6 +128,8 @@ export default async function SecurityPage({
               storageReady={security.authenticator_storage_ready ?? false}
             />
           </SettingsSection>
+
+          {passkeysArea}
 
           <SettingsSection title="Sign-in methods">
             <SettingsRow

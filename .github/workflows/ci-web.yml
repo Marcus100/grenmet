@@ -80,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Setup Node.js with pnpm
         uses: ./.github/actions/setup-node
@@ -104,7 +104,7 @@ jobs:
       TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw' }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -132,7 +132,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Setup Node.js with pnpm (strict peers)
         uses: ./.github/actions/setup-node
@@ -160,7 +160,7 @@ jobs:
     steps:
       - name: Check out the dev tip's guardrail script (never the PR head)
         if: github.event_name == 'pull_request'
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: dev
           persist-credentials: false
@@ -225,7 +225,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -307,7 +307,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Setup Node.js with pnpm
         uses: ./.github/actions/setup-node
@@ -341,7 +341,7 @@ jobs:
       TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw' }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -383,7 +383,7 @@ jobs:
       TURBO_CACHE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && 'local:rw,remote:rw' || 'local:rw' }}
       TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY || '' }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           # Full history for diffs, but no historic blobs (the repo carries ~2 GB of old images).
@@ -418,7 +418,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.image-selection.outputs.coverage) }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Setup Node.js with pnpm
         # Turbo's task cache is not used: vitest runs directly so the coverage
@@ -488,7 +488,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.image-selection.outputs.web) }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.3.1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Log in to Docker Hub for base images
         # Fork and Dependabot PRs cannot access repository Actions secrets.
         if: github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -543,7 +543,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: ghcr.io/marcus100/base/postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f
+        image: ghcr.io/barrels-grenada/base/postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f
         env:
           POSTGRES_USER: storage_test
           POSTGRES_PASSWORD: test-only-password

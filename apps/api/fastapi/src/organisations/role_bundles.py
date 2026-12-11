@@ -62,6 +62,19 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "incidents.settings.manage",
             }
         ),
+        # Aviation met (ADR-0079). Forecasters draft, issue and cancel; checkers give the
+        # second-person check and cannot issue what they checked.
+        "aviationmet-forecaster": frozenset(
+            {
+                "aviationmet.warnings.read",
+                "aviationmet.warnings.write",
+                "aviationmet.warnings.issue",
+                "aviationmet.warnings.cancel",
+            }
+        ),
+        "aviationmet-checker": frozenset(
+            {"aviationmet.warnings.read", "aviationmet.warnings.check"}
+        ),
         # Safety (ADR-0069). Officers work cases; managers also accept risk,
         # verify actions, close cases and set the risk grid.
         "safety-officer": frozenset({"safety.cases.read", "safety.cases.write"}),
@@ -117,6 +130,14 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "incidents-manager": (
             "Incident manager",
             "Respond, close and reopen incidents, read private notes and set up categories.",
+        ),
+        "aviationmet-forecaster": (
+            "Met forecaster",
+            "Draft, edit, issue and cancel aerodrome and wind-shear warnings.",
+        ),
+        "aviationmet-checker": (
+            "Met checker",
+            "Read warnings and give the second-person check on another person's draft.",
         ),
         "safety-officer": (
             "Safety officer",

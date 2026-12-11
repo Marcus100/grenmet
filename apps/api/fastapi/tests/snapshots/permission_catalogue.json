@@ -64,6 +64,14 @@
       "audit_reads": false,
       "description": "Sign in to the GMS Dashboard"
     },
+    "app.janitor.access": {
+      "binding": "global",
+      "entitlement": "app",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Sign in to the Janitor app"
+    },
     "app.mbia.access": {
       "binding": "global",
       "entitlement": "app",
@@ -127,6 +135,54 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
+    },
+    "aviationmet.team.manage": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give organisation members aviation met roles you hold yourself"
+    },
+    "aviationmet.warnings.cancel": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: cancel issued warnings"
+    },
+    "aviationmet.warnings.check": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: check another person's draft warning (second-person check)"
+    },
+    "aviationmet.warnings.issue": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: issue checked warnings"
+    },
+    "aviationmet.warnings.read": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: read aerodrome and wind-shear warnings and their transmission log"
+    },
+    "aviationmet.warnings.write": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: draft and edit warnings"
     },
     "billing.invoice.read": {
       "binding": "global",
@@ -528,6 +584,14 @@
       "audit_reads": false,
       "description": "API key: change Barrels Contacts data"
     },
+    "eregister.observations.export": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Download register observations as CSV or JSON for a date range (no observer initials)"
+    },
     "eregister.observe": {
       "binding": "global",
       "entitlement": "eregister",
@@ -888,13 +952,29 @@
       "audit_reads": false,
       "description": "Edit cleaning buildings, sections, areas and tasks"
     },
-    "janitorial.scope.manage": {
-      "binding": "global",
+    "janitorial.photos.read": {
+      "binding": "organisation",
       "entitlement": "janitorial",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Grant buildings to supervisors; act on every building"
+      "description": "Janitor: read the photo proof the organisation's cleaners upload"
+    },
+    "janitorial.read": {
+      "binding": "organisation",
+      "entitlement": "janitorial",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "API key: read Barrels Janitor data"
+    },
+    "janitorial.scope.manage": {
+      "binding": "global",
+      "entitlement": "janitorial",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Grant buildings to supervisors; act on every building; link contractors to organisations and set a site's client organisation and contractor links"
     },
     "janitorial.shifts.manage": {
       "binding": "global",
@@ -927,6 +1007,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Record cleaning work in the janitor app"
+    },
+    "janitorial.write": {
+      "binding": "organisation",
+      "entitlement": "janitorial",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "API key: change Barrels Janitor data"
     },
     "leave.request.action": {
       "binding": "global",
@@ -1488,6 +1576,22 @@
       "audit_reads": false,
       "description": "View the bus admin portal"
     },
+    "user.date_of_birth.override": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Set an earlier date of birth, or add one again after removal, for a person (audited, without the date)"
+    },
+    "user.date_of_birth.read": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "View a person's date of birth (each view is audited, without the date; needs a fresh step-up sign-in)"
+    },
     "user.manage": {
       "binding": "global",
       "entitlement": "user",
@@ -1567,6 +1671,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "View workflow templates"
+    },
+    "wxproducts.products.export": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Download published weather products as CSV or JSON for a date range (names the forecasters)"
     },
     "wxproducts.systems.manage": {
       "binding": "global",
@@ -1828,6 +1940,8 @@
         "cap.alert.approve",
         "cap.alert.read",
         "cap.library.manage",
+        "eregister.observations.export",
+        "wxproducts.products.export",
         "wxproducts.systems.manage"
       ]
     },
@@ -1908,6 +2022,12 @@
         "timesheet.submit.proxy",
         "workflow.instance.action",
         "workflow.instance.view"
+      ]
+    },
+    "janitor-member": {
+      "description": "Janitor app member: sign in to the Janitor app; janitorial roles are separate",
+      "keys": [
+        "app.janitor.access"
       ]
     },
     "janitorial-cleaner": {
@@ -2112,6 +2232,14 @@
     [
       "gms-lead",
       "wxproducts.systems.manage"
+    ],
+    [
+      "gms-lead",
+      "wxproducts.products.export"
+    ],
+    [
+      "gms-lead",
+      "eregister.observations.export"
     ]
   ],
   "events_ops_keys": [

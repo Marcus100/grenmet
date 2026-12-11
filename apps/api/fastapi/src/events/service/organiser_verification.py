@@ -233,7 +233,7 @@ async def organiser_follows(
         )
     else:
         action = "organiser.unverified"
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action=action,
@@ -272,7 +272,7 @@ async def resubmit(db: AsyncSession, actor: User, organiser: Organiser) -> None:
     if organiser.organisation_id is None:
         raise EventsNotFound("Verification case not found")
     await organisations.resubmit_verification(db, actor, organiser.organisation_id)
-    activity.record(
+    await activity.record(
         db,
         actor_id=actor.id,
         action="organiser.resubmitted",

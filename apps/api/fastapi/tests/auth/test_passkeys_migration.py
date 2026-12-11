@@ -62,7 +62,12 @@ async def test_one_head_and_the_migration_reverses_and_reapplies(db_async) -> No
     await db_async.rollback()
     require_owned_database(settings.POSTGRES_DB, os.environ)
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert scripts.get_heads() == [REVISION]
+    heads = scripts.get_heads()
+    assert len(heads) == 1
+    # Later migrations stack on top; this one must stay in the single line of history.
+    assert REVISION in {
+        rev.revision for rev in scripts.walk_revisions(base="base", head=heads[0])
+    }
     migration = scripts.get_revision(REVISION).module
     with engine.connect() as raw:
         connection = raw.execution_options(isolation_level="AUTOCOMMIT")
@@ -73,10 +78,10 @@ async def test_one_head_and_the_migration_reverses_and_reapplies(db_async) -> No
             assert not _indexes(connection)
             _run(connection, migration.upgrade)
             assert "credential_id" in _columns(connection, "passkey_credential")
-            assert SESSION_COLUMNS <= _columns(connection, "session")
+            assert _columns(connection, "session") >= SESSION_COLUMNS
             assert _indexes(connection) == INDEXES
         finally:
-            if not SESSION_COLUMNS <= _columns(connection, "session"):
+            if not _columns(connection, "session") >= SESSION_COLUMNS:
                 _run(connection, migration.upgrade)
 
 
