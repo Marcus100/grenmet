@@ -20,6 +20,7 @@ from src.billing.gateway import StripeSdkGateway
 from src.billing.models import AppSubscription, Plan, PlanPrice
 from src.organisations.models import MembershipRole, MembershipStatus
 from src.organisations.service import add_member
+from src.request_context import RequestIdFilter
 from tests.factories import make_user
 from tests.organisations.support import make_org
 
@@ -219,6 +220,9 @@ async def test_a_failure_is_counted_logged_without_personal_data_and_retried(
     gateway = FakeSeatGateway()
     gateway.fail_next = 1
 
+    # The app's logging filter stamps every record with the bound organisation (or
+    # "-"); install it so the test sees what production logs carry.
+    caplog.handler.addFilter(RequestIdFilter())
     with caplog.at_level("ERROR"):
         failed = await seat_sync.reconcile_bookings_seats(db_async, gateway)
 

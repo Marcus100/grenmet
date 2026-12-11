@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.organisations.models import Membership, MembershipStatus
+from src.request_context import bind_organisation_id, reset_organisation_id
 
 from . import bookings_pricing
 from .app_subscriptions import price_key
@@ -184,28 +185,39 @@ async def reconcile_bookings_seats(
             count = _failures.get(key, 0) + 1
             _failures[key] = count
             _skip_runs[key] = min(2**count, MAX_SKIP_RUNS)
-            logger.exception(
-                "Bookings seat sync failed; retried after a pause",
-                extra={
-                    "organisation_id": target.organisation_id,
-                    "target_id": key,
-                    "consecutive_failures": count,
-                },
-            )
+            # The logging filter stamps every record with the bound organisation, so
+            # the id is bound for the line as well as passed (a plain ``extra`` is overwritten
+            # by "-" wherever the filter is installed).
+            token = bind_organisation_id(target.organisation_id)
+            try:
+                logger.exception(
+                    "Bookings seat sync failed; retried after a pause",
+                    extra={
+                        "organisation_id": target.organisation_id,
+                        "target_id": key,
+                        "consecutive_failures": count,
+                    },
+                )
+            finally:
+                reset_organisation_id(token)
             continue
         _failures.pop(key, None)
         if outcome is None:
             unconfigured += 1
         elif outcome:
             changed += 1
-            logger.info(
-                "Bookings seat quantity updated",
-                extra={
-                    "organisation_id": target.organisation_id,
-                    "target_id": key,
-                    "seats": extra_seats(target.staff_logins),
-                },
-            )
+            token = bind_organisation_id(target.organisation_id)
+            try:
+                logger.info(
+                    "Bookings seat quantity updated",
+                    extra={
+                        "organisation_id": target.organisation_id,
+                        "target_id": key,
+                        "seats": extra_seats(target.staff_logins),
+                    },
+                )
+            finally:
+                reset_organisation_id(token)
     return SeatSyncResult(
         checked=checked,
         changed=changed,
