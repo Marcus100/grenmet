@@ -62,9 +62,11 @@ from src.auth.schemas import (
     UserUpdateMe,
 )
 from src.dependencies import (
+    ConfirmIdentityUser,
     CurrentUser,
     OwnAccountAnyUser,
     OwnAccountUser,
+    RateLimitedConfirmIdentityUser,
     RateLimitedOwnAccountAnyUser,
     RateLimitedOwnAccountUser,
     SessionDep,
@@ -586,7 +588,7 @@ async def send_add_password_code(
     },
 )
 async def send_confirm_identity_code(
-    *, session: SessionDep, current_user: OwnAccountAnyUser
+    *, session: SessionDep, current_user: ConfirmIdentityUser
 ) -> Any:
     await confirm_identity.start_code(session=session, user=current_user)
     return Message(message=confirm_identity.CODE_SENT_MESSAGE)
@@ -622,7 +624,7 @@ async def confirm_identity_me(
     request: Request,
     session: SessionDep,
     body: ConfirmIdentity,
-    current_user: RateLimitedOwnAccountAnyUser,
+    current_user: RateLimitedConfirmIdentityUser,
     token: TokenDep,
 ) -> IdentityConfirmed:
     _ = request  # the rate limiter reads it

@@ -244,20 +244,11 @@ async def get_own_account_user(session: SessionDep, token: TokenDep) -> User:
     return user
 
 
-async def get_own_account_any_user(session: SessionDep, token: TokenDep) -> User:
-    """The caller's own account for an end customer's routes (ADR-0058).
-
-    Differs from ``get_own_account_user`` in two ways, and only for the full
-    account token. It keeps the ``AccountUser`` rules: a registration still
-    awaiting staff approval is allowed, and no privileged-MFA gate applies, so a
-    customer's own list is never refused. An account-app session takes the same
-    path as ``get_own_account_user``: only from ``OWN_ACCOUNT_APPS``, and only
-    while the person is eligible for that app. Deactivated accounts get 401 on
-    both. Every other app's token gets 401. The profile photo routes keep
-    ``get_own_account_user`` unchanged.
-    """
+async def _own_account_any_user(
+    session: SessionDep, token: TokenDep, allowed_apps: tuple[str, ...]
+) -> User:
     app = _token_app_claim(token)
-    if app is not None and app not in OWN_ACCOUNT_APPS:
+    if app is not None and app not in allowed_apps:
         raise _unauthorized("This sign-in is limited to another app")
     user_id = _token_user_id(token, app=app)
     await require_live_token_session(session, token)
@@ -274,6 +265,41 @@ async def get_own_account_any_user(session: SessionDep, token: TokenDep) -> User
     if not await is_eligible_for_app(session=session, user=user, app_key=app):
         raise _unauthorized("Sign in to this app to continue")
     return user
+
+
+async def get_own_account_any_user(session: SessionDep, token: TokenDep) -> User:
+    """The caller's own account for an end customer's routes (ADR-0058).
+
+    Differs from ``get_own_account_user`` in two ways, and only for the full
+    account token. It keeps the ``AccountUser`` rules: a registration still
+    awaiting staff approval is allowed, and no privileged-MFA gate applies, so a
+    customer's own list is never refused. An account-app session takes the same
+    path as ``get_own_account_user``: only from ``OWN_ACCOUNT_APPS``, and only
+    while the person is eligible for that app. Deactivated accounts get 401 on
+    both. Every other app's token gets 401. The profile photo routes keep
+    ``get_own_account_user`` unchanged.
+    """
+    return await _own_account_any_user(session, token, OWN_ACCOUNT_APPS)
+
+
+#: Apps whose own sessions may call the three "confirm it's you" routes and no
+#: other own-account route (owner decision, 11 Dec 2026, #3618): the Bookings
+#: Studio asks for proof before changing payment settings. Never widen
+#: ``OWN_ACCOUNT_APPS`` for this: profile and photo routes share that list.
+CONFIRM_IDENTITY_APPS = ("account", "bookings")
+
+
+async def get_confirm_identity_user(session: SessionDep, token: TokenDep) -> User:
+    """``get_own_account_any_user`` for the confirm-it's-you routes only.
+
+    Same eligibility check; the allow-list is ``CONFIRM_IDENTITY_APPS``.
+    """
+    return await _own_account_any_user(session, token, CONFIRM_IDENTITY_APPS)
+
+
+def token_app_claim(token: str) -> str | None:
+    """The token's ``app`` claim, or None for a full account token."""
+    return _token_app_claim(token)
 
 
 def _token_app_claim(token: str) -> str | None:
@@ -351,6 +377,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 AccountUser = Annotated[User, Depends(get_account_user)]
 OwnAccountUser = Annotated[User, Depends(get_own_account_user)]
 OwnAccountAnyUser = Annotated[User, Depends(get_own_account_any_user)]
+ConfirmIdentityUser = Annotated[User, Depends(get_confirm_identity_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
@@ -384,6 +411,19 @@ async def remember_own_account_any_limit(
 
 
 RateLimitedOwnAccountAnyUser = Annotated[User, Depends(remember_own_account_any_limit)]
+
+
+async def remember_confirm_identity_limit(
+    request: Request, current_user: ConfirmIdentityUser
+) -> User:
+    """``ConfirmIdentityUser`` that also keys the route's rate limit on the account."""
+    remember_account(request, current_user.id)
+    return current_user
+
+
+RateLimitedConfirmIdentityUser = Annotated[
+    User, Depends(remember_confirm_identity_limit)
+]
 
 
 async def get_current_active_superuser(current_user: CurrentUser) -> User:

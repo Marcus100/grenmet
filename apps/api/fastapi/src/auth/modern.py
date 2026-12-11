@@ -36,10 +36,12 @@ from src.auth.superuser_invitation_schemas import (
 )
 from src.dependencies import (
     AccountUser,
+    ConfirmIdentityUser,
     OwnAccountAnyUser,
     RateLimitedOwnAccountAnyUser,
     SessionDep,
     TokenDep,
+    token_app_claim,
 )
 from src.models import ApiError, Message
 from src.openapi_responses import RateLimitedBody
@@ -171,18 +173,30 @@ async def google_finish(
     response_model=AccountSecurityPublic,
     status_code=200,
     summary="Read account security",
-    description="Show verified sign-in methods and active sessions for the current account, without exposing session secrets.",
+    description='Show verified sign-in methods and active sessions for the current account, without exposing session secrets. A Bookings Studio session gets only whether the account has a password and two-step (the proof "Confirm it\'s you" asks for): no sessions, addresses or counts.',
     responses={
         401: {"model": ApiError, "description": "Authentication required"},
         403: {"model": ApiError, "description": "Verify account email first"},
     },
 )
 async def read_account_security(
-    *, session: SessionDep, current_user: OwnAccountAnyUser, token: TokenDep
+    *, session: SessionDep, current_user: ConfirmIdentityUser, token: TokenDep
 ) -> AccountSecurityPublic:
-    return await service.account_security(
+    result = await service.account_security(
         session=session, user=current_user, token=token
     )
+    if token_app_claim(token) == "bookings":
+        # The Studio dialog needs only these: which proof to ask for. Session
+        # addresses, recovery-code counts and role flags stay with the account app.
+        return AccountSecurityPublic(
+            email_verified=result.email_verified,
+            google_configured=False,
+            google_linked=False,
+            totp_enabled=result.totp_enabled,
+            has_password=result.has_password,
+            sessions=[],
+        )
+    return result
 
 
 @router.post(
