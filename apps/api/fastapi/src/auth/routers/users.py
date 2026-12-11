@@ -40,11 +40,12 @@ from src.auth.constants import (
     SUCCESS_USER_DELETED,
 )
 from src.auth.exceptions import SuperuserByInvitationError
-from src.auth.models import User
+from src.auth.models import AddressParish, User
 from src.auth.schemas import (
     AccountProfilePublic,
     AccountProfileUpdate,
     AddPassword,
+    GrenadaAddress,
     UpdatePassword,
     UserCreate,
     UserDeleteMe,
@@ -221,6 +222,17 @@ async def update_user_me(
     )
 
 
+def _own_address(user: User) -> GrenadaAddress | None:
+    if not (user.address_line_1 and user.address_town and user.address_parish):
+        return None
+    return GrenadaAddress(
+        line_1=user.address_line_1,
+        line_2=user.address_line_2,
+        town=user.address_town,
+        parish=AddressParish(user.address_parish),
+    )
+
+
 def _account_profile(user: User) -> AccountProfilePublic:
     return AccountProfilePublic(
         email=user.email,
@@ -233,6 +245,7 @@ def _account_profile(user: User) -> AccountProfilePublic:
         date_of_birth=user.date_of_birth,
         kid_safe_defaults=dob.kid_safe_defaults(user),
         date_of_birth_ever_set=user.date_of_birth_ever_set,
+        address=_own_address(user),
     )
 
 
@@ -260,14 +273,15 @@ async def read_my_profile(*, current_user: OwnAccountUser) -> Any:
     summary="Update my profile",
     description=(
         "Save the signed-in person's own title, first name, middle name, last name and "
-        "phone number and optional date of birth. A field left out is not changed. The title is one of the HR "
+        "phone number, optional date of birth and optional postal address in Grenada. A field left out is not changed. The title is one of the HR "
         "profile's honorifics (MR, MRS, MS, MISS, DR); the middle name is at most 100 "
         "characters. The phone number is a contact detail: it is "
         "normalised to E.164, nothing is sent, and it is not a sign-in factor; a "
         "blank or null phone removes it. The date of birth is optional: once set it "
         "can only be moved later or removed; an earlier date, or adding one again "
         "after removal, is refused with 403 (Barrels support can do both). Null "
-        "removes it. "
+        "removes it. The address (line 1, optional line 2, town or village, parish) "
+        "is saved as a whole; null removes it. "
         "Accepts an account token or the account app's session."
     ),
     responses={

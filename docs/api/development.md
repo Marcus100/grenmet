@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-13
+**Last updated:** 2026-12-11
 
 > Scope: FastAPI backend in `apps/api/fastapi`
 
@@ -72,7 +72,7 @@ The API compose file currently defines:
 - `api`
 - `redis`
 - `worker`
-- `nhc-worker`
+- `nhc-worker` (the NHC collection worker, `src/nhc/AGENTS.md`)
 
 It does not define `db`, `adminer`, or `mailcatcher`; those come from `infra/docker/docker-compose.yml`.
 
@@ -261,10 +261,9 @@ While it is running, `scripts/agents/api-env.sh` (and so `pnpm verify:changed`)
 uses it automatically, on `127.0.0.1`, when `POSTGRES_SERVER` and `POSTGRES_PORT`
 are not set. Set either, or `TEST_DB_AUTO=0`, to use another database.
 
-Measured on an 8-core host, full API suite (3,456 tests): 4 workers took 711 s on
-a normal on-disk Postgres and 565 s on this one (about 20% faster); a single test
-file about halves (83 s to 42 s), because database setup dominates there. Workers
-matter more than the database: 2 workers took 1,192 s and 6 workers 523 s.
+It made the full suite about 20% faster than an on-disk Postgres when measured, and
+a single test file about twice as fast, because database setup dominates there.
+The worker count matters more than the database.
 
 ## Running tests from the agent devcontainer
 
@@ -297,7 +296,7 @@ Related scripts:
 
 - `scripts/seed_data.py`
 - `scripts/clear_seed_data.py`
-- `scripts/SEED_DATA.md`
+- `scripts/README.md` (seeding options and the other scripts)
 
 ## OpenAPI Export
 

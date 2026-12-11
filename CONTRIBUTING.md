@@ -117,7 +117,13 @@ The pre-commit hook keeps commit-time checks staged and fast:
 |---|---|
 | JS, TS, JSON, and CSS | Biome check and formatting through lint-staged |
 | `apps/api/fastapi/**/*.py` | Ruff fixes and formatting |
-| All staged paths | Blast-radius companion rules |
+| All staged paths | Blast-radius companion rules (`pnpm guardrails:staged`) |
+| Staged Markdown and paths | Private-content check (`pnpm guardrails:private`): no knowledge-vault wikilinks, note frontmatter or folder layout |
+
+The `commit-msg` hook re-runs the blast-radius check with your drafted message,
+so a route refactor that leaves the contract unchanged can declare it with the
+trailer `API-Contract: unchanged` (CI's OpenAPI regeneration check still
+proves it).
 
 lint-staged temporarily protects unstaged edits while it formats the staged
 version, then restores those edits. The repository's nested
@@ -156,13 +162,12 @@ The checker blocks these incomplete changes:
   document already describes (the check prints the reason)
 - A changed `openapi.json` without generated files under
   `packages/api-client/src/gen/`
-- A legacy weather schema reference without the corresponding FastAPI contract or migration review
 
 Auth and shared UI changes print consumer-validation reminders. Auth validation
 covers auth, gaa-admin, docs, gms, and signal, including the
-`AUTH_API_URL` delegation paths in docs and gms. Consolidated
-admin route changes similarly require checking cap, hr, wxwatch, wxproducts, and
-salesbus. FastAPI contract and migration changes require the generated client, API drift check, and domain tests. CI supplies the
+`AUTH_API_URL` delegation paths in docs and gms. Changes under
+`apps/web/gaa-admin/src/app/(admin)/` print a reminder to check cap, hr,
+wxwatch, wxproducts, and salesbus. FastAPI contract and migration changes require the generated client, API drift check, and domain tests. CI supplies the
 mechanical enforcement available to the repository by requiring the full
 type-check, test, and build jobs.
 
@@ -238,13 +243,18 @@ CI checks that these stay in sync. If the check fails, regenerate and commit.
 
 If you're ever scaffolding a new app:
 
-1. Copy an existing simple app (e.g. `gms`) as a starting point
-2. Add it to `pnpm-workspace.yaml`
+1. Claim its port and host in [docs/ports.md](docs/ports.md) first
+   (`scripts/ci/check-ports.mjs` enforces the table)
+2. Copy an existing simple app (e.g. `gms`) as a starting point; folders under
+   `apps/web/*` and `apps/pwa/*` join the workspace automatically through the
+   globs in `pnpm-workspace.yaml`. For an installable phone app run
+   `pnpm new:pwa` instead (it scaffolds `apps/pwa/<app>` on `packages/pwa-kit`)
 3. Add a `turbo.json` task entry if needed
 4. Add its dev script to the root `package.json`
-5. Add it to the workspace layout table in `README.md`
+5. Add it to the workspace layout in `README.md`
 6. Add its env vars to `docs/env.md`
-7. Create a `README.md` following the [app README template](#app-readme-template)
+7. Create an `AGENTS.md` for the app's rules and, if useful, a short `README.md`
+   following the [app README template](#app-readme-template)
 
 ### App README template
 

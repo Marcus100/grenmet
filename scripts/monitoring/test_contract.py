@@ -1082,6 +1082,24 @@ class SignOutAlwaysTests(unittest.TestCase):
         self.assertTrue(member["signIn"])
         self.assertEqual(self.signed_out(calls), [{"session_token": SECRET}])
 
+    def test_a_200_without_access_token_under_a_lax_contract_is_signed_out(self):
+        calls = []
+        spec = copy.deepcopy(SPEC)
+        schema = spec["paths"][SIGN_IN_PATH]["post"]["responses"]["200"]["content"][
+            "application/json"
+        ]["schema"]
+        schema.pop("$ref", None)
+        schema.clear()
+        send = self.transport(calls, {"session_token": SECRET})
+        session = contract.sign_in(spec, STAGING, contract.account("member", MEMBER), send)
+        self.assertTrue(session.problems)
+        self.assertEqual(session.secret, SECRET)
+        report = run_sweep(spec, CONFIG, STAGING, send, MEMBER, sleep=lambda _: None)
+        self.assertTrue(
+            next(e for e in report["roles"] if e["role"] == "member")["signIn"]
+        )
+        self.assertEqual(self.signed_out(calls)[-1], {"session_token": SECRET})
+
     def test_a_contract_without_the_sign_in_path_still_signs_out(self):
         calls = []
         spec = copy.deepcopy(SPEC)
