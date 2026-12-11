@@ -1614,7 +1614,7 @@ does not persist customers/subscriptions or provision paid access yet.
 
 | Endpoint | Authentication | Contract |
 | --- | --- | --- |
-| `POST /api/v1/billing/checkout-sessions` | Bearer token required | Creates a Stripe Checkout Session in `subscription` mode and returns `{"id":"cs_...","url":"https://checkout.stripe.com/..."}`. Test-only: 503 while `BILLING_STRIPE_LIVE_ENABLED` is on (ADR-0065) |
+| `POST /api/v1/billing/checkout-sessions` | Bearer token required | Creates a Stripe Checkout Session in `subscription` mode and returns `{"id":"cs_...","url":"https://checkout.stripe.com/..."}`. Test-only legacy route: 503 while `BILLING_STRIPE_LIVE_ENABLED` is on (ADR-0065); plan billing uses `POST /billing/org/subscriptions/checkout` |
 
 The Checkout Session associates the authenticated user with Stripe using
 `client_reference_id` plus `user_id` metadata on both the Session and resulting
@@ -1680,8 +1680,9 @@ price. Premium features and keys may be added (additive).
 ### Barrels app subscriptions (ADR-0065)
 
 Barrels sells its own app plans (first plan: `bookings-monthly`, flat XCD 30.00 a month until the new price list is wired to Stripe, #2898)
-through Stripe Billing. Test mode only: a live Stripe key is refused with 503
-before any request is sent. Access is gated by the organisation role alone: an
+through Stripe Billing. Live money is intended for Bookings (ADR-0065, 11 Dec 2026
+amendment): `BILLING_STRIPE_LIVE_ENABLED=false` (default, and staging) accepts only test keys
+and refuses a live key with 503 before any request is sent; `true` accepts only live keys. Access is gated by the organisation role alone: an
 organisation admin or owner passes whether or not they are a superuser, and no
 global permission key applies. A member gets 403, and an organisation the caller
 does not belong to gets 404 (a superuser outside the organisation gets 404 too).
