@@ -517,6 +517,7 @@ BookingsOrgWrite = Annotated[
     ),
 ]
 
+
 def _studio_action(action: str) -> Any:
     """``BookingsOrgWrite``'s dependency with the member path gated by its own
     organisation key (``bookings.bookings.<action>``, #3424 B7); the

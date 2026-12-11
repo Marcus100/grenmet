@@ -15,10 +15,13 @@ import uuid
 from typing import Any
 
 import httpx
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.organisations import role_bundles
-from tests.bookings.test_studio_action_keys import _grant, _setup
+from src.organisations import grants, role_bundles, service
+from src.organisations.dependencies import OrgContext
+from src.organisations.models import Membership, MembershipGrant
+from tests.bookings.test_studio_action_keys import _setup
 from tests.organisations.support import headers_for
 
 API = "/api/v1/bookings"
@@ -27,6 +30,41 @@ DEFAULT_MEMBER_BUNDLE = "bookings-member"
 NOTES = f"{API}/org/customers/{CUSTOMER}/notes"
 HISTORY = f"{API}/org/customers/{CUSTOMER}/notes/history"
 NOTE_BODY = {"staffNotes": "Prefers the window chair"}
+
+
+async def _member_grant(db: AsyncSession, setup: dict[str, Any]) -> MembershipGrant:
+    """The default bundle the member got when they joined the organisation."""
+    membership = (
+        await db.scalars(
+            select(Membership).where(
+                Membership.organisation_id == setup["org"].id,
+                Membership.user_id == setup["member"].id,
+            )
+        )
+    ).one()
+    return (
+        await db.scalars(
+            select(MembershipGrant).where(
+                MembershipGrant.membership_id == membership.id,
+                MembershipGrant.role_key == DEFAULT_MEMBER_BUNDLE,
+                MembershipGrant.revoked_at.is_(None),
+            )
+        )
+    ).one()
+
+
+async def _admin_removes_the_default(db: AsyncSession, setup: dict[str, Any]) -> None:
+    grant = await _member_grant(db, setup)
+    resolved = await service.resolve_membership(
+        db, user_id=setup["admin"].id, organisation_id=setup["org"].id
+    )
+    context = OrgContext(
+        organisation=resolved.organisation,
+        membership=resolved.membership,
+        user=setup["admin"],
+    )
+    await grants.revoke_grant(db, context, grant_id=grant.id)
+    await db.commit()
 
 
 async def _read(client: httpx.AsyncClient, user: Any, organisation_id: str) -> int:
@@ -45,9 +83,8 @@ async def test_a_member_with_the_default_bundle_can_read_the_notes(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     setup = await _setup(db_async)
-    await _grant(
-        db_async, setup["org"], setup["owner"], setup["member"], DEFAULT_MEMBER_BUNDLE
-    )
+    # No grant call: a member of a Bookings organisation gets the bundle on joining.
+    await _member_grant(db_async, setup)
     status = await _read(async_client, setup["member"], setup["org"].id)
     assert status not in (401, 403), status
 
@@ -56,9 +93,8 @@ async def test_a_member_with_the_default_bundle_can_write_the_notes(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     setup = await _setup(db_async)
-    await _grant(
-        db_async, setup["org"], setup["owner"], setup["member"], DEFAULT_MEMBER_BUNDLE
-    )
+    # No grant call: a member of a Bookings organisation gets the bundle on joining.
+    await _member_grant(db_async, setup)
     status = await _write(async_client, setup["member"], setup["org"].id)
     assert status not in (401, 403), status
 
@@ -74,9 +110,9 @@ def test_the_default_bundle_holds_both_notes_keys() -> None:
 async def test_a_member_whose_notes_keys_are_removed_is_refused_read_and_write(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    # Removing the keys means the member's role no longer carries them: a plain member
-    # with no grant stands in for that state.
+    # An admin removes the default bundle from this one member.
     setup = await _setup(db_async)
+    await _admin_removes_the_default(db_async, setup)
     read = await _read(async_client, setup["member"], setup["org"].id)
     write = await _write(async_client, setup["member"], setup["org"].id)
     assert read == 403, "notes read without bookings.notes.read"
@@ -87,6 +123,7 @@ async def test_a_member_whose_notes_keys_are_removed_is_refused_history(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     setup = await _setup(db_async)
+    await _admin_removes_the_default(db_async, setup)
     response = await async_client.get(
         HISTORY, headers=headers_for(setup["member"], setup["org"].id)
     )
