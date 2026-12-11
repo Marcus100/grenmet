@@ -5,6 +5,8 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Response, status
 
 from src.auth.browser import BrowserUser
+from src.dependencies import SessionDep
+from src.janitorial import events
 from src.janitorial.dependencies import CleanerUser, JanitorialSession
 from src.janitorial.ids import RowId
 from src.janitorial.responses import (
@@ -79,9 +81,15 @@ async def clock_in(
     responses={**FORBIDDEN, **CONFLICT, **INVALID, **UNAVAILABLE},
 )
 async def start_visit(
-    *, user: CleanerUser, session: JanitorialSession, payload: schemas.VisitStart
+    *,
+    user: CleanerUser,
+    session: JanitorialSession,
+    main: SessionDep,
+    payload: schemas.VisitStart,
 ) -> Any:
-    return await service.start_visit(session, user, payload)
+    visit = await service.start_visit(session, user, payload)
+    await events.publish_visit(session, main, visit.id)
+    return visit
 
 
 @router.get(
