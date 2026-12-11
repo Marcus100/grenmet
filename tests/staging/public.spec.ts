@@ -8,9 +8,11 @@ const NOT_FOUND = /page not found/iu;
 const EMAIL = /email/iu;
 const AUTH_HOST = /auth\./u;
 
-// One screen for sign-in and sign-up (since 24 Nov 2026): the email, then
-// Continue sends a code; a password sits behind "More ways to sign in".
-const CONTINUE = /^continue$/iu;
+// One screen for sign-in and sign-up (since 24 Nov 2026): the email, then the
+// button sends a code; a password sits behind "More ways to sign in". Before a
+// code is sent the button is the agreement (#3419), so it reads "Agree and
+// create account" here.
+const AGREE_AND_CREATE = /^agree and create account$/iu;
 const MORE_WAYS = /more ways to sign in/iu;
 const WITH_PASSWORD = /sign in with a password/iu;
 
@@ -82,7 +84,9 @@ test.describe("sign-in", () => {
     const errors = watchPageErrors(page);
     await page.goto(host(stagingDomain, "auth"));
     await expect(page.getByLabel(EMAIL).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: CONTINUE })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: AGREE_AND_CREATE })
+    ).toBeVisible();
     await page.getByText(MORE_WAYS).click();
     await expect(page.getByRole("link", { name: WITH_PASSWORD })).toBeVisible();
     expect(errors).toEqual([]);
@@ -94,6 +98,8 @@ test.describe("sign-in", () => {
   }) => {
     await page.goto(host(stagingDomain, "gms"));
     await expect(page).toHaveURL(AUTH_HOST);
-    await expect(page.getByRole("button", { name: CONTINUE })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: AGREE_AND_CREATE })
+    ).toBeVisible();
   });
 });
