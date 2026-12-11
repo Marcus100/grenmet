@@ -14,7 +14,11 @@
 
 import { appendFileSync, readFileSync } from "node:fs";
 
-import { selectImages } from "./select-images.mjs";
+import {
+  dependentsOf,
+  selectImages,
+  workspaceGraph,
+} from "./select-images.mjs";
 
 // One entry per app that has a Playwright suite wired into e2e.yml.
 export const JOURNEYS = [
@@ -27,28 +31,38 @@ export const JOURNEYS = [
   { id: "salesbus", path: "apps/pwa/salesbus" },
 ];
 
-const PWA_SHARED = /^packages\/pwa-kit\//u;
+const PACKAGE_PATH = /^(packages\/[^/]+)\//u;
+const all = () => JOURNEYS.map((journey) => journey.id);
+
 const DOCS_ONLY =
   /^(docs\/|\.devcontainer\/|\.vscode\/|\.agents\/|\.claude\/|\.codex\/)|\.md$/u;
 
 export function selectJourneys(paths) {
   if (paths.length === 0) return [];
-  const all = JOURNEYS.map((journey) => journey.id);
+  const everything = all();
   const relevant = paths.filter((path) => !DOCS_ONLY.test(path));
   if (relevant.length === 0) return [];
   const chosen = new Set();
   const images = selectImages(relevant);
   // The API (or an unknown path, which selects every image) can break any journey.
-  if (images.api) return all;
+  if (images.api) return everything;
   const webPaths = new Set(images.web.map((image) => image.path));
   for (const journey of JOURNEYS) {
     if (webPaths.has(journey.path)) chosen.add(journey.id);
     if (relevant.some((path) => path.startsWith(`${journey.path}/`)))
       chosen.add(journey.id);
   }
-  if (relevant.some((path) => PWA_SHARED.test(path))) {
+  // The phone apps are not images, so the image selection never names them: a
+  // changed workspace package selects every phone app that depends on it, directly
+  // or through another package (the same graph the web apps use).
+  const graph = workspaceGraph();
+  for (const path of relevant) {
+    const dir = PACKAGE_PATH.exec(path)?.[1];
+    if (!dir) continue;
+    const dependents = dependentsOf(dir, graph);
     for (const journey of JOURNEYS)
-      if (journey.path.startsWith("apps/pwa/")) chosen.add(journey.id);
+      if (journey.path.startsWith("apps/pwa/") && dependents.has(journey.path))
+        chosen.add(journey.id);
   }
   return JOURNEYS.filter((journey) => chosen.has(journey.id)).map(
     (journey) => journey.id
@@ -57,12 +71,15 @@ export function selectJourneys(paths) {
 
 export function plan(paths, eventName) {
   const smoke = eventName === "pull_request";
-  if (!smoke) return { apps: JOURNEYS.map((journey) => journey.id), smoke };
+  if (!smoke) return { apps: all(), smoke };
+  // An empty or missing file list is a failed lookup, never "nothing changed": a
+  // pull request always changes a file.
+  if (paths.length === 0) return { apps: all(), smoke };
   try {
     return { apps: selectJourneys(paths), smoke };
   } catch (error) {
     console.error(`select-journeys: ${error.message}; running every app`);
-    return { apps: JOURNEYS.map((journey) => journey.id), smoke };
+    return { apps: all(), smoke };
   }
 }
 

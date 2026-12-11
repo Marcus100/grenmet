@@ -276,6 +276,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+        # bash with pipefail: a failed file list must fail the step, not select nothing.
+        shell: bash
         run: |
           if [ "$EVENT_NAME" = pull_request ]; then
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' \
