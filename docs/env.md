@@ -810,19 +810,20 @@ example files.
 
 Turbo hashes env var **values** (not just names) when deciding whether to use a cached build. Only variables declared in `turbo.json` participate in this hash.
 
-Current `turbo.json` declares global env values and one pass-through for `build`:
+The root `turbo.json` declares global env values and one pass-through for `build`:
 
 ```json
 "globalEnv": ["NODE_ENV", "NEXT_PUBLIC_*", "SENTRY_PROJECT"],
 "build": { "passThroughEnv": ["SENTRY_AUTH_TOKEN"] }
 ```
 
-Server-side env vars such as `AUTH_API_URL`, `AUTH_APP_URL`,
-the per-app session cookie names, `AUTH_ALLOWED_RETURN_HOSTS`,
-`RESEND_API_KEY`, and the module-specific database URLs are validated by each
-app's typed env module, but they are not currently listed as Turbo task env
-inputs. If a build-time server variable starts affecting a Next.js build
-artifact, add it to `turbo.json` before relying on cached builds across
+Seven apps add their own build inputs in a package `turbo.json` (`extends: ["//"]`):
+`auth`, `cms`, `gaa-admin` and `gms` list server variables such as `AUTH_API_URL`,
+`AUTH_API_V1_STR`, the session cookie names and (auth, gms)
+`AUTH_ALLOWED_RETURN_HOSTS`; `docs`, `mbia` and `signal` list `CF_PAGES_BRANCH`,
+`SKIP_ENV_VALIDATION` and `SENTRY_PROJECT`. Other apps rely on `globalEnv` only.
+If a build-time server variable starts affecting a Next.js build artifact, add it
+to that app's `turbo.json` `build.env` before relying on cached builds across
 environments.
 
 ---

@@ -125,7 +125,7 @@ pnpm clean                # removes every node_modules folder (git clean -xdf no
 
 ### `pnpm type-check` passes locally but CI fails
 
-Turbo hashes only the variables named in `turbo.json` `globalEnv` (`NODE_ENV`, `NEXT_PUBLIC_*`, `SENTRY_PROJECT`), so a new non-public variable does not invalidate the cache. Rerun with `--force`, and see [env.md](./env.md) before adding a variable to `globalEnv`.
+Turbo hashes only the variables in the root `turbo.json` `globalEnv` (`NODE_ENV`, `NEXT_PUBLIC_*`, `SENTRY_PROJECT`) and in a package's own `turbo.json` task `env` (for example `apps/web/auth/turbo.json`), so a new variable listed in neither does not invalidate the cache. If a new variable in an app's `env.ts` changes its build, add it to that app's `turbo.json` `build.env`; see [env.md](./env.md#turbo-cache-and-env-vars).
 
 ---
 
