@@ -4,7 +4,8 @@
 contact details). The other fields of the same PUT steer money or customer links: the
 deposit link, instructions, collection and rule, the deposit hold, payment at booking,
 late fee and grace, currency, the cancellation cutoff (it decides refunds), whether a
-request needs confirmation (it decides when the deposit is taken), the booking policy
+request needs confirmation (it decides when the deposit is taken), how long a request
+waits before it expires, the booking policy
 (free text shown before checkout and in the confirmation mail, so it can carry payment
 instructions), the manage-booking address (it receives booking tokens), the
 notification address and the on/off switch, and moving an existing booking address. A
@@ -49,6 +50,7 @@ SENSITIVE_CHANGES: dict[str, dict[str, Any]] = {
     "cancel_cutoff_hours": {"cancel_cutoff_hours": 48},
     "requires_confirmation": {"requires_confirmation": True},
     "booking_policy": {"booking_policy": "Pay the rest by bank transfer"},
+    "pending_expiry_hours": {"pending_expiry_hours": 48},
 }
 
 
@@ -227,3 +229,80 @@ async def test_the_first_booking_address_stays_with_the_profile_key(
     await _grant(db_async, setup["org"], setup["owner"], setup["member"], PUBLIC_BUNDLE)
     created = await _put(async_client, setup["member"], setup["org"], _body())
     assert created.status_code == 200, created.text
+
+
+SERVICES = "/api/v1/bookings/org/services"
+SERVICES_BUNDLES = ("bookings-services-create", "bookings-services-update")
+
+
+def _service(**changes: Any) -> dict[str, Any]:
+    return {"name": "Cut", "duration_min": 30, "price_minor": 5000} | changes
+
+
+async def _member_with_services_keys(
+    db: AsyncSession, setup: dict[str, Any], *extra: str
+) -> None:
+    for bundle in (*SERVICES_BUNDLES, *extra):
+        await _grant(db, setup["org"], setup["owner"], setup["member"], bundle)
+
+
+async def test_a_services_key_alone_cannot_set_a_service_deposit(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup = await _setup(db_async)
+    await _member_with_services_keys(db_async, setup)
+    headers = headers_for(setup["member"], setup["org"].id)
+    refused = await async_client.post(
+        SERVICES, headers=headers, json=_service(deposit_minor=1000)
+    )
+    assert refused.status_code == 403
+    priced = await async_client.post(SERVICES, headers=headers, json=_service())
+    assert priced.status_code == 201, priced.text
+    service_id = priced.json()["id"]
+    refused = await async_client.patch(
+        f"{SERVICES}/{service_id}", headers=headers, json={"deposit_minor": 1000}
+    )
+    assert refused.status_code == 403
+    repriced = await async_client.patch(
+        f"{SERVICES}/{service_id}", headers=headers, json={"price_minor": 6000}
+    )
+    assert repriced.status_code == 200, repriced.text
+    assert repriced.json()["price_minor"] == 6000
+
+
+async def test_resending_the_stored_deposit_needs_no_payment_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup = await _setup(db_async)
+    created = await async_client.post(
+        SERVICES,
+        headers=headers_for(setup["admin"], setup["org"].id),
+        json=_service(deposit_minor=1000),
+    )
+    assert created.status_code == 201, created.text
+    await _member_with_services_keys(db_async, setup)
+    same = await async_client.patch(
+        f"{SERVICES}/{created.json()['id']}",
+        headers=headers_for(setup["member"], setup["org"].id),
+        json={"deposit_minor": 1000, "name": "Cut and finish"},
+    )
+    assert same.status_code == 200, same.text
+
+
+async def test_both_keys_set_a_service_deposit(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup = await _setup(db_async)
+    await _member_with_services_keys(db_async, setup, PAYMENT_BUNDLE)
+    headers = headers_for(setup["member"], setup["org"].id)
+    created = await async_client.post(
+        SERVICES, headers=headers, json=_service(deposit_minor=1000)
+    )
+    assert created.status_code == 201, created.text
+    changed = await async_client.patch(
+        f"{SERVICES}/{created.json()['id']}",
+        headers=headers,
+        json={"deposit_minor": 2000},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["deposit_minor"] == 2000

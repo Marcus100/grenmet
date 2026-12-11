@@ -203,6 +203,7 @@ PAYMENT_SETTINGS_FIELDS: tuple[str, ...] = (
     "cancel_cutoff_hours",
     "requires_confirmation",
     "booking_policy",
+    "pending_expiry_hours",
 )
 
 
