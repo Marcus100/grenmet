@@ -1155,8 +1155,8 @@ admitted. The settlement report lists `refunds` and per-channel `refunded`/`refu
 `/events/org/*` acts for the organisation in `X-Barrels-Organisation` (account or Events app
 session, `events` entitlement). Each route needs an organisation-bound Events key (ADR-0044),
 held by owners and admins and by members through a grant: orders `events.settlement.view`,
-attendees `events.door.scan`, manual payment `events.tickets.sell`, refund and order cancel
-`events.refunds.issue`, event cancel `events.listings.manage`. Another organisation's event or
+attendees `events.door.scan`, manual payment `events.tickets.sell`, refund
+`events.refunds.issue`, order cancel `events.orders.cancel`, event cancel `events.listings.cancel`. Another organisation's event or
 order is 404. The order detail carries the buyer's account email (owner-approved); lists carry none and use `PaginatedResponse`.
 `GET /events/org/events/{id}/orders` (`status`, `page`, `size`), `GET .../attendees` (`status`,
 `tier_id`) and `GET /events/org/orders/{id}` (with `refund_status`) read the desk.
@@ -3779,7 +3779,7 @@ private entry for a member without `opslog.entries.private`.
 
 Organisation zone only, under `/api/v1/incidents/org/`, acting for `X-Barrels-Organisation`.
 The organisation needs the `incidents` entitlement; each route names one organisation key
-(`incidents.incidents.read`, `.write`, `.private`, `.manage`, `incidents.settings.manage`;
+(`incidents.incidents.read`, `.write`, `.private`, `.close`, `.reopen`, `incidents.settings.manage`; the old `.manage` key is no longer checked by any route but bundles still hold it;
 bundles `incidents-responder` and `incidents-manager`; owners and admins hold all).
 Another organisation's records are 404.
 
@@ -3840,8 +3840,10 @@ Another organisation's records are 404.
 Organisation zone only, under `/api/v1/cases/org/{programme}/`, acting for
 `X-Barrels-Organisation`. Only `safety` exists; other programme values are 404. The
 organisation needs the `safety` entitlement and the caller a key: `safety.cases.read`,
-`safety.cases.write`, `safety.cases.approve` or `safety.settings.manage` (bundles
-`safety-officer` and `safety-manager`; owners and admins hold all).
+`safety.cases.write`, `safety.risk.accept`, `safety.investigation.approve`,
+`safety.cases.close`, `safety.actions.verify` or `safety.settings.manage` (bundles
+`safety-officer` and `safety-manager`; owners and admins hold all; `safety.cases.approve`
+is no longer checked by any route, bundles still hold it).
 
 - Risk grid: `GET|PUT /risk-grid`. The default is the ICAO Doc 9859 example grid
   (`custom: false`). A custom grid has 2 to 7 levels each way and one band
@@ -3850,16 +3852,16 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
   `SAF-<year>-<nnnn>`. `source` names the record a case came from; it must be visible to
   the reporter (422 otherwise) and is returned with `title` and `available`.
 - Stages: `POST /cases/{case_id}/status` (`status`, `no_risk`, `reason`): reported,
-  assessing, investigating, actions, monitoring, closed. Closing and reopening need the
-  approve key. Closing is 409 unless every action is verified and the latest residual
+  assessing, investigating, actions, monitoring, closed. Closing and reopening need
+  `safety.cases.close`. Closing is 409 unless every action is verified and the latest residual
   risk is acceptable, or tolerable and accepted; `no_risk` with a `reason` closes a
   report with no hazard. Closed cases refuse every write (409).
 - Risk: `POST /cases/{case_id}/risk-assessments` (`kind` initial or residual,
   `likelihood`, `severity`); `POST .../risk-assessments/{assessment_id}/acceptance`
-  (approve key, `note`; only the latest residual, only `tolerable`).
+  (`safety.risk.accept`, `note`; only the latest residual, only `tolerable`).
 - Corrective actions: `POST /cases/{case_id}/actions`, `PATCH .../actions/{action_id}`,
-  `POST .../actions/{action_id}/status` (open, done, verified; verifying needs the
-  approve key and someone other than the owner). The owner is notified
+  `POST .../actions/{action_id}/status` (open, done, verified; verifying needs
+  `safety.actions.verify` and someone other than the owner). The owner is notified
   (`cases.action_assigned`). `overdue` is true for an open action past its due date.
 - Contributing factors: `GET|POST /contributing-factors`,
   `PATCH /contributing-factors/{factor_id}` (`category`, `name`, `is_active`). Reading
@@ -3882,9 +3884,9 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
   fail.
   `POST .../investigation/submit` (`cases.write`) needs what happened, a root cause and
   at least one why with every answer. `POST .../investigation/approve` and
-  `.../return` (`reason`) need `cases.approve`. Neither may be done by anyone who
+  `.../return` (`reason`) need `investigation.approve`. Neither may be done by anyone who
   created, edited (at any point) or submitted the investigation (403). `POST
-  .../investigation/waiver` (`reason`, `cases.approve`) records that no investigation is
+  .../investigation/waiver` (`reason`, `investigation.approve`) records that no investigation is
   needed; it is 409 when the draft already has content, 403 for those parties, and it is
   allowed while the case is assessing or investigating. Approved and not-needed
   investigations are read-only (409). Their factor names and categories are as they were
