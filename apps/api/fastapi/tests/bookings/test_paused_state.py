@@ -106,7 +106,7 @@ async def plan_seed(db_async: AsyncSession) -> AsyncGenerator[None]:
         )
     )
     await db_async.commit()
-    yield
+    return
 
 
 @pytest.fixture

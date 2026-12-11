@@ -503,7 +503,8 @@ async def test_google_finish_retires_everything_a_squatter_held(
     db_async.expire_all()
     user = await db_async.get(User, user_id)
     assert user.email_verified_at is not None
-    assert user.totp_enabled is False and user.totp_secret is None
+    assert user.totp_enabled is False
+    assert user.totp_secret is None
     assert user.mfa_recovery_hashes == []
     assert user.known_device_keys == []
     assert user.password_setup_pending is True

@@ -147,7 +147,8 @@ async def test_connections_only_profiles_are_restricted(events_db):
     async with client_as(ALEX) as client:
         kayla = (await client.get(f"{BASE}/people/kayla")).json()
         assert kayla["restricted"] is True
-        assert kayla["bio"] is None and kayla["interests"] == []
+        assert kayla["bio"] is None
+        assert kayla["interests"] == []
 
 
 @pytest.mark.asyncio
@@ -167,7 +168,8 @@ async def test_approval_groups_hold_members_pending(events_db):
         assert detail["chat_thread_id"] is None
     async with events_db() as db:
         row = await db.get(GroupMember, (ids["group"], ALEX.id))
-        assert row is not None and row.status == "pending"
+        assert row is not None
+        assert row.status == "pending"
 
 
 @pytest.mark.asyncio
