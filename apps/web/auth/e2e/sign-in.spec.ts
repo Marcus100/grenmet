@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { accountPool, processEnv } from "../../../../tests/kit";
+import { requireJourneyApi } from "./journey-guard";
 
 // Requires: pnpm start (Docker/FastAPI) + pnpm dev:web:auth running.
 // These are the dedicated page sign-in tests (every other journey starts from
@@ -69,6 +70,7 @@ test.describe("Sign-in page", { tag: ["@journey-sign-in", "@smoke"] }, () => {
   });
 
   test("wrong password — shows error, stays on sign-in", async ({ page }) => {
+    await requireJourneyApi();
     const { email } = account();
     await page.goto(PASSWORD_SIGN_IN);
     await page.getByLabel("Email address").fill(email);
