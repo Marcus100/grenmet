@@ -234,3 +234,18 @@ def test_org_or_key_rejects_a_scope_of_another_product() -> None:
         org_or_key("bookings", "rewards.read")
     with pytest.raises(ValueError, match=r"Unknown API key scope: bookings\.delete"):
         org_or_key("bookings", "bookings.delete")
+
+
+def test_member_permission_and_minimum_role_together_are_refused_at_definition() -> (
+    None
+):
+    from src.organisations.api_key_auth import org_or_key
+    from src.organisations.models import MembershipRole
+
+    with pytest.raises(ValueError, match="member_permission replaces minimum_role"):
+        org_or_key(
+            "bookings",
+            "bookings.write",
+            MembershipRole.ADMIN,
+            member_permission="bookings.bookings.create",
+        )

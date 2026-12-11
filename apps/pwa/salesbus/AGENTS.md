@@ -15,10 +15,19 @@ API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
 
 ## What exists (MVP, #2670): online, cash only
 
-- **Sign in and business** as Shop Keeper (`src/lib/session.ts`, `VanSession`):
-  emailed code through `/auth/apps/salesbus/email-code/*`, access token in memory,
-  session token in `sessionStorage`. The business needs the Salesbus app switched
-  on and the person the `salesbus-member` role.
+- **Sign in and business** (ADR-0086, #3611): one "Sign in with Barrels" button sends
+  the browser to `auth.barrels.gd/continue` with a PKCE challenge, state and the app's
+  return address (`<origin>/`, registered exactly in `src/auth/apps.py`). On return
+  `readCallback` (`packages/pwa-kit/src/lib/sign-in-client.ts`) cleans `code`/`state`/
+  `error` from the address before any request, checks `state` and the one-use attempt in
+  `sessionStorage`, and `redeemSignIn` swaps code + verifier for the session
+  (`/auth/apps/salesbus/handoff/redeem`, no secret). Salesbus has no sign-in form and no
+  email-code calls. Session lengths are the everyday 30 days absolute and 14 idle. The
+  Sign out, when online, goes on to `auth.barrels.gd/signed-out?app=salesbus&device=1`, which offers to end this browser's Barrels account session. It also sets `salesbus.fresh-sign-in`, so the next round trip carries `prompt=login`
+  and auth.barrels.gd asks for a fresh credential (shared phones). Two instances share
+  the token: `VanSession` re-reads it under a Web Lock and follows `storage` events. A
+  `?code=` or `?error=` while signed in is ignored and cleaned. The business needs the Salesbus app switched on and the person the `salesbus-member` role.
+  No registered-till device sign-in exists here (ADR-0063 till sign-in is Shop Keeper's).
 - **Today** (`today-screen.tsx`): the run's stops in order with Waiting, Done or
   Skipped; or the routes with "Start today's run" (the API returns the same run
   if it already exists).
@@ -36,8 +45,11 @@ API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
 
 ## Rules
 
-- **Storage: only `sessionStorage`.** Nothing in `localStorage`, IndexedDB, a
-  service-worker cache or a URL (`src/components/van-app.test.tsx` proves it).
+- **Storage (ADR-0086):** the session token and the chosen business id in
+  `localStorage` (keys in `src/lib/session.ts`; the access token stays in memory); the
+  sign-in attempt (verifier, state) in `sessionStorage` for the round trip only. Nothing
+  in IndexedDB, a service-worker cache or a URL (`src/components/van-app.test.tsx`
+  proves it). `NEXT_PUBLIC_AUTH_URL` is the sign-in site (default `https://auth.barrels.gd`).
 - Everything stays static: no server actions, no route handlers, no API logic
   in the app. Backend logic goes in FastAPI (`src/salesbus/`, shared catalogue reads in `src/commerce/`).
 - Money is whole minor units from the keystroke on (`src/lib/money.ts`).

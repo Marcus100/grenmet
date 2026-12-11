@@ -64,5 +64,12 @@ DOMAIN = Domain(
             binding="organisation",
             entitlement="contacts",
         ),
+        # Platform-wide (global) key (#3424): was superuser-only. A superuser holds every
+        # global key; elevated, so a holder who is not a superuser needs an MFA session.
+        PermissionDef(
+            "contacts.admin.read",
+            "List contacts across all organisations",
+            risk="elevated",
+        ),
     ),
 )

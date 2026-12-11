@@ -1267,6 +1267,156 @@
         ]
       }
     },
+    "/api/v1/auth/users/me/terms": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Get the current Terms versions and whether I agreed to them",
+        "description": "The current Terms and Privacy Notice versions and the versions the signed-in person last agreed to. `needs_acceptance` is true when either version is newer than the agreement (or there is none): the sign-in page then shows one \"Agree\" screen (#3419). Needs an account sign-in; a registration awaiting staff approval is fine.",
+        "operationId": "authGetMyTerms",
+        "responses": {
+          "200": {
+            "description": "Terms status returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Agree to the current Terms and Privacy Notice",
+        "description": "Record that the signed-in person agrees to the current Terms and Privacy Notice. The body names the versions the screen showed; they must be the current ones, otherwise 409 (the page changed while it was open: reload and agree again). Agreeing again to the versions already agreed to records nothing new. Needs an account sign-in; a registration awaiting staff approval is fine.",
+        "operationId": "authAcceptMyTerms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsAccept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Agreement recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The versions are not the current ones",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests; try again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authacceptmyterms"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/users/me/username": {
       "get": {
         "tags": [
@@ -1994,7 +2144,7 @@
           "users"
         ],
         "summary": "Password sign-up (retired)",
-        "description": "Retired (#958). This never creates a password account. It answers as the emailed-code start does (the same reply for every address) and sends a sign-in code, which creates the account on first use. Use /auth/email-code/start and /auth/email-code/verify. It cannot carry a Turnstile token, so while AUTH_TURNSTILE_SECRET_KEY is set it answers 400 \"Verification failed\" and sends nothing.",
+        "description": "Retired (#958). This never creates a password account. It answers as the emailed-code start does (the same reply for every address) and sends a sign-in code. It sends no Terms version, so the code cannot create an account (the agreement is the button, #3419); an existing account signs in. Use /auth/email-code/start and /auth/email-code/verify. It cannot carry a Turnstile token, so while AUTH_TURNSTILE_SECRET_KEY is set it answers 400 \"Verification failed\" and sends nothing.",
         "operationId": "authRegisterUser",
         "requestBody": {
           "content": {
@@ -12266,7 +12416,7 @@
           "payments"
         ],
         "summary": "Record a cash, bank or cheque payment",
-        "description": "Staff confirm money received outside the card rail; the payment succeeds now.",
+        "description": "Staff confirm money received outside the card rail; the payment succeeds now. A payment owned by a product (`bookings.deposit`, `events.order`) is refused with 409: record it through that product.",
         "operationId": "paymentsRecordManualPayment",
         "security": [
           {
@@ -12393,7 +12543,7 @@
           "payments"
         ],
         "summary": "Refund a payment",
-        "description": "Hand money back. The total refunded cannot exceed what was collected (422 when it would). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true`, the same key with another body is 409. The refund's id comes from the key, so a retry after a lost answer never refunds twice; after a provider refusal, refund again with a new key.",
+        "description": "Hand money back. The total refunded cannot exceed what was collected (422 when it would). Requires an `Idempotency-Key` header: the same key and body replays the first answer with `Idempotency-Replayed: true`, the same key with another body is 409. The refund's id comes from the key, so a retry after a lost answer never refunds twice; after a provider refusal, refund again with a new key. A payment owned by a product (`bookings.deposit`, `events.order`) is refused with 409: refund it through that product.",
         "operationId": "paymentsCreateRefund",
         "security": [
           {
@@ -13304,7 +13454,7 @@
           "payments"
         ],
         "summary": "List every payment",
-        "description": "Superusers see all organisations' payments, optionally for one.",
+        "description": "Needs `payments.admin.read` (superusers hold it). All organisations' payments, optionally for one.",
         "operationId": "paymentsAdminListIntents",
         "security": [
           {
@@ -13424,7 +13574,7 @@
           "payments"
         ],
         "summary": "List ledger entries",
-        "description": "The append-only ledger, newest first.",
+        "description": "Needs `payments.admin.read` (superusers hold it). The append-only ledger, newest first.",
         "operationId": "paymentsAdminListLedger",
         "security": [
           {
@@ -13544,7 +13694,7 @@
           "payments"
         ],
         "summary": "What Barrels holds for each organisation",
-        "description": "Ledger balances per organisation and currency.",
+        "description": "Needs `payments.admin.read` (superusers hold it). Ledger balances per organisation and currency.",
         "operationId": "paymentsAdminListBalances",
         "responses": {
           "200": {
@@ -13699,7 +13849,7 @@
           "payments"
         ],
         "summary": "Record a payout to an organisation",
-        "description": "Appends a payout entry after Barrels has paid the organisation. It cannot exceed what the organisation is owed.",
+        "description": "Needs `payments.payouts.create` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Appends a payout entry after Barrels has paid the organisation. It cannot exceed what the organisation is owed.",
         "operationId": "paymentsAdminCreatePayout",
         "requestBody": {
           "content": {
@@ -13796,7 +13946,7 @@
           "payments"
         ],
         "summary": "Reconcile the ledger for a period",
-        "description": "Per organisation and currency: opening balance, charges, refunds, fees, adjustments, payouts and closing balance for Grenada days start to end inclusive.",
+        "description": "Needs `payments.admin.read` (superusers hold it). Per organisation and currency: opening balance, charges, refunds, fees, adjustments, payouts and closing balance for Grenada days start to end inclusive.",
         "operationId": "paymentsAdminGetReconciliation",
         "security": [
           {
@@ -13902,7 +14052,7 @@
           "payments"
         ],
         "summary": "Export the reconciliation as CSV",
-        "description": "The reconciliation report as a spreadsheet-ready CSV download.",
+        "description": "Needs `payments.admin.read` (superusers hold it). The reconciliation report as a spreadsheet-ready CSV download.",
         "operationId": "paymentsAdminGetReconciliationCsv",
         "security": [
           {
@@ -17255,7 +17405,7 @@
           "bookings"
         ],
         "summary": "Enter a booking for a customer",
-        "description": "The business books a slot itself: a phone call, a walk-in or an appointment re-entered from another system. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`, same key with another body is 409). The booking is `confirmed` with no deposit and is never limited by lead time, horizon or weekly hours, but a provider's time cannot be double-booked (409). `customer_email` is optional; the customer is emailed only when `send_confirmation` is true.",
+        "description": "The business books a slot itself: a phone call, a walk-in or an appointment re-entered from another system. Requires an `Idempotency-Key` header (same key and body replays the first answer with `Idempotency-Replayed: true`, same key with another body is 409). The booking is `confirmed` with no deposit and is never limited by lead time, horizon or weekly hours, but a provider's time cannot be double-booked (409). `customer_email` is optional; the customer is emailed only when `send_confirmation` is true. A member needs `bookings.bookings.create` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCreateStudioBooking",
         "security": [
           {
@@ -18988,7 +19138,7 @@
           "bookings"
         ],
         "summary": "Read the business's private notes about a customer",
-        "description": "Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute.",
+        "description": "Colour formula, allergies, preferences: what staff keep about the person. For a signed-in member of the organisation only: an API key is refused, and the notes are never on a public page, a booking read or an email. Another business's customer is 404. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsGetCustomerNotes",
         "security": [
           {
@@ -19113,7 +19263,7 @@
           "bookings"
         ],
         "summary": "Replace the business's private notes about a customer",
-        "description": "Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute.",
+        "description": "Any signed-in member may write them (a stylist records a formula). Plain text up to 2000 characters; blank clears them. Erasing the contact clears them too, and merging two contacts keeps both customers' notes. An erased customer takes no new notes (409). An API key is refused. At most 30 requests a minute. Needs `bookings.notes.write` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsSetCustomerNotes",
         "security": [
           {
@@ -19260,7 +19410,7 @@
           "bookings"
         ],
         "summary": "Every saved version of a customer's private notes",
-        "description": "Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute.",
+        "description": "Newest first, at most 50: the text as saved (null when cleared), whether a team member saved it or two customers were merged, who and when. The same rules as the notes: a signed-in member only, never an API key; another business's customer is 404. Erasing the contact deletes every version. At most 60 requests a minute. Needs `bookings.notes.read` (owners, admins and members given the Customer notes role).",
         "operationId": "bookingsGetCustomerNoteHistory",
         "security": [
           {
@@ -19614,7 +19764,7 @@
           "bookings"
         ],
         "summary": "Confirm a booking request",
-        "description": "Accepts a `pending` request and emails the customer. It becomes `confirmed`, or, when a card payment is due only after acceptance (`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: the payment hold starts now and paying confirms it. 409 for any other status, including one still waiting for its payment.",
+        "description": "Accepts a `pending` request and emails the customer. It becomes `confirmed`, or, when a card payment is due only after acceptance (`pay_after_acceptance` with a deposit not yet paid), `pending_payment`: the payment hold starts now and paying confirms it. 409 for any other status, including one still waiting for its payment. A member needs `bookings.bookings.confirm` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsConfirmStudioBooking",
         "security": [
           {
@@ -19736,7 +19886,7 @@
           "bookings"
         ],
         "summary": "Move a booking to another time",
-        "description": "Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing.",
+        "description": "Moves a `pending` or `confirmed` booking to a new start with the same provider and service, and emails the customer. Staff are not held to opening hours, lead time or the horizon, but the time must be in the future, on a whole minute and free (409 on a clash, 409 for any other status, 422 for a time in the past or with seconds). The same time again changes nothing. A member needs `bookings.bookings.reschedule` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsRescheduleStudioBooking",
         "security": [
           {
@@ -20262,7 +20412,7 @@
           "bookings"
         ],
         "summary": "Decline a booking request",
-        "description": "Cancels a `pending` request with a reason, releases the slot, refunds any captured deposit and emails the customer. 409 for any other status.",
+        "description": "Cancels a `pending` request with a reason, releases the slot, refunds any captured deposit and emails the customer. 409 for any other status. A member needs `bookings.bookings.decline` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsDeclineStudioBooking",
         "security": [
           {
@@ -20394,7 +20544,7 @@
           "bookings"
         ],
         "summary": "Cancel a booking as the business",
-        "description": "Cancels an active booking with a reason, releases the slot and emails the customer. A captured deposit is refunded unless the booking starts inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when the booking is already finished.",
+        "description": "Cancels an active booking with a reason, releases the slot and emails the customer. A captured deposit is refunded unless the booking starts inside `cancel_cutoff_hours`; `refund_deposit` overrides that. 409 when the booking is already finished. A member needs `bookings.bookings.cancel` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCancelStudioBooking",
         "security": [
           {
@@ -20526,7 +20676,7 @@
           "bookings"
         ],
         "summary": "Mark a booking as a no-show",
-        "description": "Moves a `confirmed` booking to `no_show`. 409 for any other status.",
+        "description": "Moves a `confirmed` booking to `no_show`. 409 for any other status. A member needs `bookings.bookings.no_show` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsNoShowStudioBooking",
         "security": [
           {
@@ -20648,7 +20798,7 @@
           "bookings"
         ],
         "summary": "Mark a booking as completed",
-        "description": "Moves a `confirmed` booking to `completed` and queues the customer's reward when they have a linked account. 409 for any other status.",
+        "description": "Moves a `confirmed` booking to `completed` and queues the customer's reward when they have a linked account. 409 for any other status. A member needs `bookings.bookings.complete` (owners and admins hold it); an API key needs `bookings.write`.",
         "operationId": "bookingsCompleteStudioBooking",
         "security": [
           {
@@ -48769,7 +48919,7 @@
           "contacts"
         ],
         "summary": "List contacts across organisations",
-        "description": "Superuser read. Filter by `organisation_id`; same search as the organisation list.",
+        "description": "Needs `contacts.admin.read` (superusers hold it). Filter by `organisation_id`; same search as the organisation list.",
         "operationId": "contactsListAdminContacts",
         "security": [
           {
@@ -54297,7 +54447,7 @@
           "webhooks-out"
         ],
         "summary": "List webhook endpoints across organisations",
-        "description": "Superusers only. Optionally filter by organisation.",
+        "description": "Needs `webhooks.admin.read` (superusers hold it). Optionally filter by organisation.",
         "operationId": "webhooksOutAdminListEndpoints",
         "security": [
           {
@@ -54421,7 +54571,7 @@
           "webhooks-out"
         ],
         "summary": "Disable a webhook endpoint",
-        "description": "Superusers only. Stops deliveries and emails the organisation's admins.",
+        "description": "Needs `webhooks.admin.disable` (superusers hold it). Stops deliveries and emails the organisation's admins.",
         "operationId": "webhooksOutAdminDisableEndpoint",
         "security": [
           {
@@ -55857,7 +56007,7 @@
           "subscriptions"
         ],
         "summary": "Send the now-open mail for a launched app",
-        "description": "Superuser only, with a fresh step-up (ADR-0070). For an app moved to the launched list, mails each **confirmed** address on its notify list once: pending, unsubscribed and suppressed addresses are never mailed, and a row already mailed is never mailed again. `dry_run` (the default) only reports the counts. Otherwise the run is queued on the outbox and the worker sends it in paced batches. Every call is audited. 409 when the app is not in the launched list, or a send for it is still queued.",
+        "description": "Needs `app_waitlists.app_open.send` (superusers hold it) and a fresh step-up (ADR-0070). For an app moved to the launched list, mails each **confirmed** address on its notify list once: pending, unsubscribed and suppressed addresses are never mailed, and a row already mailed is never mailed again. `dry_run` (the default) only reports the counts. Otherwise the run is queued on the outbox and the worker sends it in paced batches. Every call is audited. 409 when the app is not in the launched list, or a send for it is still queued.",
         "operationId": "subscriptionsSendAppOpen",
         "security": [
           {
@@ -76221,7 +76371,7 @@
           "events-moderation"
         ],
         "summary": "Approve an organiser",
-        "description": "MFA superuser only, with a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 409 when already verified.",
+        "description": "Needs `events.organisers.approve` (superusers hold it), an MFA session and a fresh step-up (403 `step_up_required`). Verifies the organisation, so its organiser can publish, and queues `organiser.approved`. 403 for a member of the organisation; 409 when already verified, or when rejected and the caller is not a superuser.",
         "operationId": "eventsApproveOrganiser",
         "security": [
           {
@@ -78528,6 +78678,56 @@
         }
       }
     },
+    "/api/v1/auth/terms/current": {
+      "get": {
+        "tags": [
+          "modern-auth"
+        ],
+        "summary": "Current Terms and Privacy Notice versions",
+        "description": "The versions of the Terms and Privacy Notice in force. Public and the same for everyone: the sign-in page reads it when a visitor asks for a code or starts Google, and sends the versions back, so the API is the one source of the current versions (#3419).",
+        "operationId": "authCurrentTerms",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsVersions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authcurrentterms"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/google/start": {
       "post": {
         "tags": [
@@ -78540,7 +78740,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoogleStart"
+                "$ref": "#/components/schemas/AccountGoogleStart"
               }
             }
           },
@@ -82104,7 +82304,7 @@
           "auth"
         ],
         "summary": "Start single sign-on into an app",
-        "description": "Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017).",
+        "description": "Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.",
         "operationId": "authAppHandoffStart",
         "parameters": [
           {
@@ -82226,7 +82426,7 @@
           "auth"
         ],
         "summary": "Redeem a single sign-on code",
-        "description": "Exchange a handoff code and its state for a new session in this app only.",
+        "description": "Exchange a handoff code and its state for a new session in this app only. A confidential app presents its client secret; a public client (ADR-0086) presents the PKCE `code_verifier` and the same `redirect_uri` instead.",
         "operationId": "authAppHandoffRedeem",
         "parameters": [
           {
@@ -82310,7 +82510,7 @@
             }
           },
           "401": {
-            "description": "Wrong app client secret",
+            "description": "Wrong or missing app client secret",
             "content": {
               "application/json": {
                 "schema": {
@@ -101381,6 +101581,30 @@
               }
             ],
             "title": "Turnstile Token"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Version"
           }
         },
         "type": "object",
@@ -101389,6 +101613,44 @@
         ],
         "title": "AccountEmailCodeStart",
         "description": "The account's code start: also carries the Turnstile token (#959)."
+      },
+      "AccountGoogleStart": {
+        "properties": {
+          "browser_binding": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Browser Binding"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "browser_binding"
+        ],
+        "title": "AccountGoogleStart"
       },
       "AccountProfilePublic": {
         "properties": {
@@ -103442,17 +103704,49 @@
             "title": "State"
           },
           "client_secret": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Client Secret"
+          },
+          "code_verifier": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 43,
+                "pattern": "^[A-Za-z0-9._~-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Verifier"
+          },
+          "redirect_uri": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Uri"
           }
         },
         "type": "object",
         "required": [
           "code",
-          "state",
-          "client_secret"
+          "state"
         ],
         "title": "AppHandoffRedeem"
       },
@@ -103474,6 +103768,44 @@
             "type": "boolean",
             "title": "Join",
             "default": false
+          },
+          "code_challenge": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 43,
+                "minLength": 43,
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Challenge"
+          },
+          "code_challenge_method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "S256"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Challenge Method"
+          },
+          "redirect_uri": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redirect Uri"
           }
         },
         "type": "object",
@@ -161564,6 +161896,104 @@
           "count"
         ],
         "title": "TerminalUsersPublic"
+      },
+      "TermsAccept": {
+        "properties": {
+          "terms_version": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Privacy Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terms_version",
+          "privacy_version"
+        ],
+        "title": "TermsAccept",
+        "description": "The versions shown on the \"Agree\" screen; they must be the current ones."
+      },
+      "TermsStatus": {
+        "properties": {
+          "terms_version": {
+            "type": "string",
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "type": "string",
+            "title": "Privacy Version"
+          },
+          "accepted_terms_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Terms Version"
+          },
+          "accepted_privacy_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Privacy Version"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "needs_acceptance": {
+            "type": "boolean",
+            "title": "Needs Acceptance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terms_version",
+          "privacy_version",
+          "needs_acceptance"
+        ],
+        "title": "TermsStatus",
+        "description": "The current Terms and Privacy Notice versions and the account's agreement."
+      },
+      "TermsVersions": {
+        "properties": {
+          "terms_version": {
+            "type": "string",
+            "title": "Terms Version"
+          },
+          "privacy_version": {
+            "type": "string",
+            "title": "Privacy Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "terms_version",
+          "privacy_version"
+        ],
+        "title": "TermsVersions",
+        "description": "The Terms and Privacy Notice versions in force; public, the same for everyone."
       },
       "ThreadCreate": {
         "properties": {

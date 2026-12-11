@@ -789,3 +789,40 @@ async def test_a_printix_member_follows_the_privileged_enrolment_rules(
     )
     await db_async.refresh(old)
     assert old.revoked_at is not None
+
+
+def test_salesbus_is_a_public_client_with_everyday_session_lengths():
+    """ADR-0086 step 2 (#3611): Salesbus signs in at auth.barrels.gd with PKCE, keeps
+    people signed in 30 days (14 idle) and registers exact return addresses."""
+    from src.auth.session_policy import session_policy
+
+    salesbus = apps.get_app("salesbus")
+    assert salesbus.public_client is True
+    assert salesbus.sso is True
+    assert salesbus.client_secret == ""
+    assert salesbus.max_session_hours is None
+    assert salesbus.scope == "app"
+    assert set(salesbus.redirect_uris) == {
+        "https://salesbus.barrels.gd/",
+        "http://localhost:3030/",
+    }
+    assert session_policy("salesbus").absolute == timedelta(days=30)
+    assert session_policy("salesbus").idle == timedelta(days=14)
+    # The other phone apps are not switched yet.
+    for key in ("shopkeeper", "janitor", "ticketing"):
+        assert apps.get_app(key).public_client is False
+        assert apps.get_app(key).max_session_hours == 12
+
+
+def test_salesbus_return_address_follows_its_own_url_and_local_is_dev_only(
+    monkeypatch,
+):
+    from src.auth.config import auth_settings
+
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        auth_settings, "SALESBUS_APP_URL", "https://salesbus.staging.barrels.gd"
+    )
+    assert apps.get_app("salesbus").redirect_uris == (
+        "https://salesbus.staging.barrels.gd/",
+    )
