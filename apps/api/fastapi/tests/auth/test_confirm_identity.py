@@ -326,7 +326,9 @@ async def test_a_confirmation_still_opens_account_deletion_but_not_passkey_chang
     await db_async.commit()
 
     await account_security.require_recent_sign_in(db_async, user, token)
-    with pytest.raises(Exception) as refused:
+    with pytest.raises(
+        Exception, match="confirm it's you before deleting your account"
+    ) as refused:
         await account_security.require_recent_sign_in(
             db_async, user, token, accept_confirmation=False
         )

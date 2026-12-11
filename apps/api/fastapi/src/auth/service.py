@@ -952,6 +952,8 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.hashed_password = ANONYMISED_PASSWORD_MARKER
     user.totp_secret = None
     user.totp_enabled = False
+    user.totp_last_step = None
+    user.known_device_keys = []
     user.mfa_recovery_hashes = []
     user.is_active = False
     user.is_superuser = False
@@ -1132,6 +1134,15 @@ async def delete_user(
             onboarding_skipped_at=None,
             title=None,
             date_of_birth=None,
+            # Sign-in factors and remembered devices, also written by other
+            # sessions after the unlocked read (#3509).
+            phone_e164=None,
+            phone_verified_at=None,
+            totp_secret=None,
+            totp_enabled=False,
+            totp_last_step=None,
+            mfa_recovery_hashes=[],
+            known_device_keys=[],
             **dict.fromkeys(ADDRESS_FIELDS),
         )
     )

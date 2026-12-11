@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JanitorApp } from "@/components/janitor-app";
 import { SESSION_STORAGE_KEY } from "@/lib/session";
@@ -125,9 +131,13 @@ describe("Janitor sign-in", () => {
     expect(window.sessionStorage.length).toBe(1);
     // The one localStorage exception: the install hint's own visit record
     // (packages/pwa-kit, "Install hint"), never the session or the person.
-    expect(Object.keys(window.localStorage)).toEqual([
-      "pwa-kit.install.janitor",
-    ]);
+    // The hint records its visit in an effect after Today paints, which can land
+    // a tick after the heading is found on a busy machine: wait for it.
+    await waitFor(() =>
+      expect(Object.keys(window.localStorage)).toEqual([
+        "pwa-kit.install.janitor",
+      ])
+    );
     expect(
       window.localStorage.getItem("pwa-kit.install.janitor")
     ).not.toContain("cleaner");

@@ -234,6 +234,12 @@ superuser in through the API (`cap.setup.ts`); `prepare` seeds the `cap` approva
 policy (`scripts/seed_e2e_cap.py`). It needs the same `--project=signed-in` and
 `E2E_API_URL` settings.
 
+The passkey journey (`apps/web/auth/e2e/passkey.spec.ts`) uses Chromium's virtual
+authenticator (`tests/kit/virtual-authenticator.ts`), so it needs no real device and
+runs in the `chromium` project. `prepare` seeds the `passkeys` and `passkeys-pilot`
+flags, on for the `local` environment only (`scripts/seed_e2e_passkeys.py`); the API
+caches flags for 30 seconds, so seed before `serve`.
+
 `E2E_WEB_SERVER=start` makes Playwright serve the production build instead, as CI
 does; run `pnpm exec turbo run build --filter=@barrelsgd/web-bookings` first. On a
 machine with little memory, build and run one app at a time.

@@ -58,7 +58,7 @@ Port **3009**. Package: `@barrelsgd/web-events`. Design lane:
 
 ## Cloudflare Workers (ADR-0073, #2652)
 
-`wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build the Worker (`pnpm run build:cf`, `preview:cf`); the Docker image stays the rollback for one release. Runbook: `docs/operations/events-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); new server code must not use Node APIs workerd lacks.
+`wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build the Worker (`pnpm run build:cf`, `preview:cf`); the Docker image stays the rollback for one release. Runbook: `docs/operations/events-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); new server code must not use Node APIs workerd lacks.
 
 ## Rules
 

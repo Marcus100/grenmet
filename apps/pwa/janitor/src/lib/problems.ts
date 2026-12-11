@@ -17,6 +17,11 @@ export type Problem =
   | { readonly kind: "label-unknown" }
   | { readonly kind: "not-on-shift" }
   | { readonly kind: "visit-open" }
+  | { readonly kind: "visit-gone" }
+  | { readonly kind: "photo-refused" }
+  | { readonly kind: "photo-limit" }
+  | { readonly kind: "photo-unavailable" }
+  | { readonly kind: "photo-attached" }
   | { readonly kind: "clock-in-closed" }
   | { readonly kind: "already-clocked-in" }
   | { readonly kind: "clock-wrong" }
@@ -159,6 +164,16 @@ export function problemMessage(problem: Problem): string {
       return "This area is not on your shift now. Ask your supervisor if that looks wrong.";
     case "visit-open":
       return "You already have a visit open here. Mark it done in your list.";
+    case "visit-gone":
+      return "That visit is no longer there. Scan the label again if you still need it.";
+    case "photo-refused":
+      return "The photo could not be sent. Take it again.";
+    case "photo-limit":
+      return "A visit or report can have at most 5 photos.";
+    case "photo-unavailable":
+      return "Photos are not set up for your company yet. Ask your supervisor.";
+    case "photo-attached":
+      return "That photo is already attached.";
     case "clock-in-closed":
       return "You can clock in from 15 minutes before your shift until 30 minutes after it ends.";
     case "already-clocked-in":

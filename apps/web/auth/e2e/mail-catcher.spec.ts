@@ -1,4 +1,5 @@
 import { declinedConsent, expect, test } from "../../../../tests/kit";
+import { requireJourneyApi } from "./journey-guard";
 
 // The mail catcher check (#3066): ask for a sign-in code through the page and
 // read it from the catcher the API sends to, never from the page or the log.
@@ -13,13 +14,14 @@ test.use({
   },
 });
 
-const CONTINUE = /^continue$/iu;
+const CONTINUE = /^agree and create account$/iu;
 const SIX_DIGITS = /^[0-9]{6}$/u;
 const CODE_SUBJECT = /is your Barrels code/iu;
 
 test("an emailed sign-in code reaches the mail catcher", {
   tag: "@journey-mail-catcher",
 }, async ({ page, data, mailbox }) => {
+  await requireJourneyApi();
   const email = data.email("catcher");
   const requestedAt = Date.now();
   await page.goto("/");

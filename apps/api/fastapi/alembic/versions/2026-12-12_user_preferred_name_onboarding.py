@@ -6,7 +6,7 @@ records that the person skipped the profile set-up, so it stays skipped on every
 device (the account app keeps a cookie only as a fallback while signed out).
 
 Revision ID: preferredname20261212
-Revises: sessionconfirmed20261211
+Revises: bookingsheldaddress20261211
 """
 
 import sqlalchemy as sa
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "preferredname20261212"
-down_revision = "sessionconfirmed20261211"
+down_revision = "bookingsheldaddress20261211"
 branch_labels = None
 depends_on = None
 

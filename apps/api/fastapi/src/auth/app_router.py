@@ -292,7 +292,7 @@ async def app_phone_link_verify(
     response_model=AppHandoffCode,
     status_code=status.HTTP_200_OK,
     summary="Start single sign-on into an app",
-    description="Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017).",
+    description="Exchange the auth.barrels.gd account session for a one-use, 60-second code bound to this app and the caller's state (ADR-0017). A public client (a phone app, ADR-0086) also sends an S256 `code_challenge` and a registered `redirect_uri`, and gets that URI back as `callback_url`.",
     responses={
         **_PUBLIC,
         401: {
@@ -320,14 +320,14 @@ async def app_handoff_start(
     response_model=SessionLoginResponse,
     status_code=status.HTTP_200_OK,
     summary="Redeem a single sign-on code",
-    description="Exchange a handoff code and its state for a new session in this app only.",
+    description="Exchange a handoff code and its state for a new session in this app only. A confidential app presents its client secret; a public client (ADR-0086) presents the PKCE `code_verifier` and the same `redirect_uri` instead.",
     responses={
         **_PUBLIC,
         400: {
             "model": ApiError,
             "description": "Code expired, already used, or for another app or state",
         },
-        401: {"model": ApiError, "description": "Wrong app client secret"},
+        401: {"model": ApiError, "description": "Wrong or missing app client secret"},
         403: {"model": ApiError, "description": "Account cannot use this app"},
         503: {"model": ApiError, "description": "Single sign-on is not configured"},
     },
