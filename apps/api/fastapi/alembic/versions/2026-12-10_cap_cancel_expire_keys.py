@@ -3,8 +3,10 @@
 Cancelling and expiring a published alert were guarded by ``cap.alert.publish``.
 They now have their own keys, ``cap.alert.cancel`` and ``cap.alert.expire``.
 Role seeding never adds a key to a role that already exists, so this copies every
-role link from ``cap.alert.publish`` to both new keys: nobody who could cancel or
-expire an alert before the deploy loses that ability. Additive; re-running is
+role link from ``cap.alert.publish`` to both new keys, and every link from
+``cap.alert.publish_emergency`` to ``cap.alert.cancel`` (an emergency publish of a
+Cancel message withdrew an alert and now needs the cancel key): nobody who could
+cancel or expire an alert before the deploy loses that ability. Additive; re-running is
 harmless.
 
 Revision ID: capcancelexpire20261210
@@ -22,15 +24,27 @@ down_revision = "userdob20261212"
 branch_labels = None
 depends_on = None
 
-OLD_KEY = "cap.alert.publish"
+PUBLISH = "cap.alert.publish"
+EMERGENCY = "cap.alert.publish_emergency"
+# (key, action, description, keys whose holders gain it)
 NEW_KEYS = (
-    ("cap.alert.cancel", "cancel", "Cancel a published CAP alert"),
-    ("cap.alert.expire", "expire", "Expire a published CAP alert by hand"),
+    (
+        "cap.alert.cancel",
+        "cancel",
+        "Cancel a published CAP alert",
+        [PUBLISH, EMERGENCY],
+    ),
+    (
+        "cap.alert.expire",
+        "expire",
+        "Expire a published CAP alert by hand",
+        [PUBLISH],
+    ),
 )
 
 
 def upgrade() -> None:
-    for key, action, description in NEW_KEYS:
+    for key, action, description, sources in NEW_KEYS:
         op.execute(
             sa.text(
                 """
@@ -55,15 +69,15 @@ def upgrade() -> None:
                 FROM role_permission
                 JOIN permission AS held ON held.id = role_permission.permission_id
                 CROSS JOIN permission AS new_permission
-                WHERE held.key = :old_key AND new_permission.key = :key
+                WHERE held.key = ANY(:sources) AND new_permission.key = :key
                 ON CONFLICT DO NOTHING
                 """
-            ).bindparams(old_key=OLD_KEY, key=key)
+            ).bindparams(sources=sources, key=key)
         )
 
 
 def downgrade() -> None:
-    for key, _action, _description in NEW_KEYS:
+    for key, _action, _description, _sources in NEW_KEYS:
         op.execute(
             sa.text(
                 """

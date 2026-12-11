@@ -127,3 +127,46 @@ def test_a_rerun_changes_nothing(
     _run(connection, migration.upgrade)
     _run(connection, migration.upgrade)
     assert _held(connection, publisher) == {"cap.alert.publish", *NEW_KEYS}
+
+
+def test_a_custom_emergency_only_role_gains_cancel_but_not_expire(
+    roles: tuple[Connection, ModuleType, uuid.UUID, uuid.UUID],
+) -> None:
+    connection, migration, _publisher, _bystander = roles
+    emergency = uuid.uuid4()
+    connection.execute(
+        text(
+            "INSERT INTO role (id, name, description, created_at, updated_at) "
+            "VALUES (:id, :name, '', NOW(), NOW())"
+        ),
+        {"id": emergency, "name": f"MIGTEST_{emergency.hex[:8]}"},
+    )
+    try:
+        connection.execute(
+            text(
+                "INSERT INTO permission (id, key, action, entity, access, "
+                "description, created_at, updated_at) "
+                "VALUES (gen_random_uuid(), 'cap.alert.publish_emergency', "
+                "'publish_emergency', 'cap.alert', 'any', 'Emergency publish', "
+                "NOW(), NOW()) ON CONFLICT (key) DO NOTHING"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO role_permission (role_id, permission_id) "
+                "SELECT :role_id, id FROM permission "
+                "WHERE key = 'cap.alert.publish_emergency'"
+            ),
+            {"role_id": emergency},
+        )
+        _run(connection, migration.upgrade)
+        _run(connection, migration.upgrade)
+        assert _held(connection, emergency) == {
+            "cap.alert.publish_emergency",
+            "cap.alert.cancel",
+        }
+    finally:
+        connection.execute(
+            text("DELETE FROM role_permission WHERE role_id = :id"), {"id": emergency}
+        )
+        connection.execute(text("DELETE FROM role WHERE id = :id"), {"id": emergency})

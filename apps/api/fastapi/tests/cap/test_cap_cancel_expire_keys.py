@@ -191,3 +191,26 @@ async def test_publishing_a_cancel_message_needs_the_cancel_key(
     assert final is not None
     await db_async.refresh(final)
     assert final.lifecycle_state == CapLifecycleState.CANCELLED
+
+
+async def test_an_emergency_role_with_the_migrated_cancel_key_still_withdraws(
+    db_async: AsyncSession,
+) -> None:
+    """The state a custom emergency-only role is in after the migration."""
+    original, draft = await _published_original_and_cancel_draft(db_async)
+    original_id, draft_id = original.id, draft.id
+    duty = await make_user(db_async)
+    role, _ = await make_role_with_permission(
+        db_async, "cap.alert.publish_emergency", "cap.alert.cancel"
+    )
+    await assign_role(db_async, user=duty, role=role)
+    await emergency_publish_alert(
+        session=db_async,
+        current_user=duty,
+        alert_id=draft_id,
+        payload=CapEmergencyPublish(reason="false alarm"),
+    )
+    final = await db_async.get(CapAlert, original_id)
+    assert final is not None
+    await db_async.refresh(final)
+    assert final.lifecycle_state == CapLifecycleState.CANCELLED
