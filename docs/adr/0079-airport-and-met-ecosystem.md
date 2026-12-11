@@ -16,8 +16,11 @@ Extends:
 - [ADR-0069](0069-case-engine.md): the case engine.
 
 The operations log, incidents, cases, janitorial and transport backends are
-built. None of the front ends named below exists yet. The build order is at the
-end.
+built. Since this record (checked 11 Dec 2026): the aviation met module
+(`src/aviationmet`, aerodrome and wind-shear warnings, API only), typed
+integration events (`src/integration_events.py`, #2886) and the Janitor app
+scaffold (`apps/pwa/janitor`, Today and Me tabs). The Operations Center and the
+Bus app do not exist yet. The build order is at the end.
 
 ### Amendment (7 Dec 2026)
 

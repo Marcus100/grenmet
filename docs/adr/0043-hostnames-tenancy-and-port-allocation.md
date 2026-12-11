@@ -15,7 +15,8 @@ stays retired. [ADR-0079](0079-airport-and-met-ecosystem.md) (7 Dec 2026) adds
 `ops`, `janitor` and `bus` as Barrels product hosts with the organisation in the
 path, and makes an organisation's own domain a paid add-on. `docs/ports.md` reserves the two ports; the hosts and reserved
 names move there when each app is built. Built in dev (3 Dec 2026, #2522): the
-`shopkeeper` host on port 3043, browser-only, not deployed.
+`shopkeeper` host on port 3043, browser-only. Where each host is deployed is
+recorded in `docs/ports.md`, not here.
 
 ## Context
 
