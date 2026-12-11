@@ -2045,6 +2045,68 @@ async def test_a_trial_has_the_base_plan_but_not_premium(
 
 
 @pytest.mark.usefixtures("plan_seed", "premium_prices")
+async def test_premium_is_granted_only_by_active_never_by_past_due(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+) -> None:
+    _ = real_gateway
+    both = (PRICE_ID, PREMIUM_PRICE_ID)
+    now = int(time.time())
+
+    # Trial, then the first charge fails: past_due never paid, so no Premium (#3536).
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    trial = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_pd_1",
+        now,
+        price_ids=both,
+        status="trialing",
+    )
+    unpaid = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_pd_2",
+        now + 10,
+        price_ids=both,
+        status="past_due",
+    )
+    assert (trial, unpaid) == (False, False)
+    # Dunning ends with a payment: active grants it.
+    granted = await _send(
+        async_client, db_async, row_id, "evt_pd_3", now + 20, price_ids=both
+    )
+    assert granted is True
+
+    # A paying business that falls into past_due keeps what it had.
+    kept = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_pd_4",
+        now + 30,
+        price_ids=both,
+        status="past_due",
+    )
+    assert kept is True
+    # But dropping the item while past_due still clears it.
+    dropped = await _send(
+        async_client,
+        db_async,
+        row_id,
+        "evt_pd_5",
+        now + 40,
+        price_ids=(PRICE_ID,),
+        status="past_due",
+    )
+    assert dropped is False
+
+
+@pytest.mark.usefixtures("plan_seed", "premium_prices")
 async def test_a_same_second_tie_keeps_the_stored_flag(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
