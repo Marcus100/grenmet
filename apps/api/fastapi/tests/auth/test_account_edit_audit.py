@@ -336,6 +336,48 @@ async def test_hr_profile_save_without_a_name_takes_the_account_lock(
     assert locked == [user.id]
 
 
+async def test_hr_save_for_a_new_user_holds_the_lock_to_the_final_commit(
+    db_async, monkeypatch
+):
+    # A brand-new user has no profile, address or roster row; creating them used to
+    # commit and release the account lock before the save finished (#3457).
+    from src.hr import service as hr_service
+
+    user = await make_user(db_async)
+    events: list[str] = []
+    real_lock = service._lock_for_edit
+    real_commit = db_async.commit
+
+    async def lock_spy(session, target):
+        events.append("lock")
+        await real_lock(session, target)
+
+    async def commit_spy():
+        events.append("commit")
+        await real_commit()
+
+    monkeypatch.setattr(service, "_lock_for_edit", lock_spy)
+    real_read = hr_service.read_profile_for_user
+
+    async def read_spy(**kwargs):
+        events.append("read")
+        return await real_read(**kwargs)
+
+    monkeypatch.setattr(db_async, "commit", commit_spy)
+    monkeypatch.setattr(hr_service, "read_profile_for_user", read_spy)
+    await hr_service.update_profile_for_current_user(
+        session=db_async,
+        current_user=user,
+        payload={
+            "profile": {"phone": "+14735550123"},
+            "address": {"city": "St George's"},
+            "roster_preferences": {},
+        },
+    )
+    assert events.count("lock") == 1
+    assert events[events.index("lock") : events.index("read")] == ["lock", "commit"]
+
+
 def test_edit_routes_declare_the_deleted_account_409():
     from src.main import app
 

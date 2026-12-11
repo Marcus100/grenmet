@@ -789,6 +789,18 @@ async def update_profile_for_current_user(
     # before any HR table is written (#3457).
     from src.auth.service import lock_account_for_edit
 
+    # First-time row creation commits (the get-or-create helpers), which would end
+    # the lock, so create what this save writes before taking it: once the lock is
+    # held nothing below commits until the final commit (#3457).
+    user_id = current_user.id
+    if isinstance(payload.get("profile"), dict) or isinstance(
+        payload.get("emergency_contact"), dict
+    ):
+        await _get_or_create_profile(session=session, user=current_user)
+    if isinstance(payload.get("address"), dict):
+        await _get_or_create_address(session=session, user_id=user_id)
+    if isinstance(payload.get("roster_preferences"), dict):
+        await _get_or_create_roster_preference(session=session, user_id=user_id)
     await lock_account_for_edit(session, current_user)
     profile_updates = payload.get("profile")
     if isinstance(profile_updates, dict):
