@@ -29,6 +29,7 @@ const API_PREFIX = /\/api\/v1(?=\/|$)/u;
 const TOO_MANY_ATTEMPTS =
   "Too many attempts. Wait a few minutes and try again.";
 const SIGN_IN_TO_MANAGE = "Sign in to manage account security";
+const EMAIL_PROOF_PREFIX = "email_change_proof_required: ";
 const RECENT_SIGN_IN_REQUIRED = "recent_sign_in_required";
 const CONFIRM_FIRST = "For your safety, confirm it's you before changing this.";
 const CHANGE_FAILED = "That did not work. Try again in a moment.";
@@ -267,21 +268,27 @@ export async function revokeSecuritySession(id: string) {
 /** The sentence for a refused email change. The API's wording is kept for a 4xx. */
 function describeEmailChangeError(error: unknown): string {
   if (isAuthApiError(error) && error.status === 429) return TOO_MANY_ATTEMPTS;
-  if (isAuthApiError(error) && error.status < 500) return error.detail;
+  if (isAuthApiError(error) && error.status < 500) {
+    return error.detail.startsWith(EMAIL_PROOF_PREFIX)
+      ? error.detail.slice(EMAIL_PROOF_PREFIX.length)
+      : error.detail;
+  }
   return "Unable to change your email. Try again.";
 }
 
 /**
- * Change the sign-in email after "Confirm it's you" (#3083). This device stays
- * signed in and every other one ends; the API emails the old address a notice and
- * the new one a code. An old sign-in comes back as `confirm`, and the page asks
- * inline and sends the form again.
+ * Change the sign-in email in two steps after "Confirm it's you" (#3083). With no
+ * `email_code` this asks the API to send a code to the NEW address; with one it sends
+ * the change, and only then does the address switch. This device stays signed in and
+ * every other one ends; the old address is emailed a notice. An old sign-in comes back
+ * as `confirm`, and the page asks inline and sends the same form again.
  */
 export async function changeEmailAction(
   _previousState: EmailChangeState,
   formData: FormData
 ): Promise<EmailChangeState> {
   const email = readString(formData, "email");
+  const emailCode = readString(formData, "email_code");
   if (!email) {
     return { error: "Enter your new email address.", codeSent: false };
   }
@@ -293,9 +300,18 @@ export async function changeEmailAction(
       config,
       sessionToken
     );
+    if (!emailCode) {
+      await authApiFetch(
+        config,
+        "/auth/users/me/email-change/code",
+        messageParser,
+        { accessToken, body: { email }, method: "POST" }
+      );
+      return { error: null, codeSent: true, confirm: null };
+    }
     await authApiFetch(config, "/auth/users/me", userParser, {
       accessToken,
-      body: { email },
+      body: { email, email_code: emailCode },
       method: "PATCH",
     });
   } catch (error) {
@@ -304,12 +320,19 @@ export async function changeEmailAction(
       error.status === 403 &&
       error.code === RECENT_SIGN_IN_REQUIRED
     ) {
-      return { error: null, codeSent: false, confirm: CONFIRM_FIRST };
+      return {
+        error: null,
+        codeSent: Boolean(emailCode),
+        confirm: CONFIRM_FIRST,
+      };
     }
     reportError(error, "account-security-email-change");
-    return { error: describeEmailChangeError(error), codeSent: false };
+    return {
+      error: describeEmailChangeError(error),
+      codeSent: Boolean(emailCode),
+    };
   }
-  // A redirect, not a re-render: the page shows what to do next.
+  // A redirect, not a re-render: the page tells the person what changed.
   redirect(EMAIL_CHANGED_PATH);
 }
 

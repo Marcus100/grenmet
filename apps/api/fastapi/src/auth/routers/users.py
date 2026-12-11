@@ -24,6 +24,7 @@ from src.auth import (
     password_add,
     service,
     step_up,
+    totp_enrolment,
     usernames,
 )
 from src.auth import superuser_invitation as invitations
@@ -45,6 +46,7 @@ from src.auth.schemas import (
     AccountProfilePublic,
     AccountProfileUpdate,
     AddPassword,
+    EmailChangeCodeRequest,
     UpdatePassword,
     UserCreate,
     UserDeleteMe,
@@ -207,6 +209,10 @@ async def read_user_me(current_user: OwnAccountAnyUser) -> Any:
             "model": ApiError,
             "description": "Changing the email needs a sign-in or confirmation from the last 10 minutes (`code: recent_sign_in_required`)",
         },
+        status.HTTP_400_BAD_REQUEST: {
+            "model": ApiError,
+            "description": "Changing the email needs the code sent to the new address (detail starts email_change_proof_required), or the code is wrong or expired",
+        },
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
             "description": "Email already exists",
@@ -232,7 +238,6 @@ async def update_user_me(
         session=session,
         current_user=current_user,
         user_in=user_in,
-        confirmed=changes_email,
         keep_session_id=session_id_from_token(token),
     )
 
@@ -391,14 +396,17 @@ async def choose_my_username(
     response_model=Message,
     summary="Send a code to change the email address",
     description=(
-        "For an account with no password: email a six-digit code to the current "
-        "address. Send it back as email_code with PATCH /auth/users/me."
+        "Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or "
+        '"Confirm it\'s you" (403 `recent_sign_in_required`). Send the code back as '
+        "email_code with PATCH /auth/users/me; the address changes only then. The reply "
+        "is the same for an address another account uses (nothing is sent). Counts "
+        "toward 10 email-change attempts an hour."
     ),
     responses={
-        status.HTTP_200_OK: {"description": "Code sent to the current address"},
-        status.HTTP_400_BAD_REQUEST: {
+        status.HTTP_200_OK: {"description": "Code sent, if the address can be used"},
+        status.HTTP_403_FORBIDDEN: {
             "model": ApiError,
-            "description": "The account signs in with a password",
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`), or a privileged account without two-step",
         },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": ApiError,
@@ -407,9 +415,17 @@ async def choose_my_username(
     },
 )
 async def send_email_change_code(
-    *, session: SessionDep, current_user: OwnAccountUser
+    *,
+    session: SessionDep,
+    body: EmailChangeCodeRequest,
+    current_user: OwnAccountUser,
+    token: TokenDep,
 ) -> Any:
-    await email_change.start_code(session=session, user=current_user)
+    await require_recent_sign_in(session, current_user, token)
+    await totp_enrolment.ensure_email_change_allowed(session=session, user=current_user)
+    await email_change.start_code(
+        session=session, user=current_user, new_email=str(body.email)
+    )
     return Message(message=email_change.CODE_SENT_MESSAGE)
 
 

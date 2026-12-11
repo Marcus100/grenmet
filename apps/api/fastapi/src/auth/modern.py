@@ -8,7 +8,7 @@ from src.auth import modern_service as service
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import (
     new_recovery_codes,
-    require_recent_sign_in,
+    require_confirmation,
     revoke_owned_session,
 )
 from src.auth.app_schemas import AccountEmailCodeStart, AppEmailCodeVerify
@@ -190,7 +190,7 @@ async def replace_recovery_codes(
     body: SecurityProof,
 ) -> RecoveryCodesPublic:
     _ = request
-    await require_recent_sign_in(session, current_user, token)
+    await require_confirmation(session, current_user, token)
     return RecoveryCodesPublic(
         codes=await new_recovery_codes(session, current_user, body.password, body.code)
     )

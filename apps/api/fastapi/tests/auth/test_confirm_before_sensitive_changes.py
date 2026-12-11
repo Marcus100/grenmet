@@ -7,6 +7,8 @@ the body, the requesting session stays signed in, and a password or email change
 the other sessions.
 """
 
+import secrets
+import uuid
 from datetime import timedelta
 
 import pyotp
@@ -15,17 +17,19 @@ from fakeredis import FakeAsyncRedis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import service
+from src.auth import app_service, service
 from src.auth.lockout import factor_lockout, login_address_lockout, login_lockout
 from src.auth.models import Session as AuthSession
 from src.auth.models import User
-from src.auth.utils import verify_password_async
+from src.auth.utils import get_password_hash_async, verify_password_async
+from src.notifications.models import OutboundEmail
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
 CONFIRM = "/api/v1/auth/users/me/confirm"
 ME = "/api/v1/auth/users/me"
 PASSWORD_URL = "/api/v1/auth/users/me/password"
+EMAIL_CODE = "/api/v1/auth/users/me/email-change/code"
 TWOFA = "/api/v1/auth/users/me/security/2fa"
 RECOVERY = "/api/v1/auth/users/me/security/recovery-codes"
 PASSWORD = "password123"
@@ -69,6 +73,17 @@ async def _alive(db: AsyncSession, session_id) -> bool:
     return found is not None
 
 
+async def _notices(db: AsyncSession, address: str) -> list[OutboundEmail]:
+    db.expire_all()
+    return list(
+        (
+            await db.scalars(
+                select(OutboundEmail).where(OutboundEmail.to_email == address)
+            )
+        ).all()
+    )
+
+
 async def _two_step_user(db: AsyncSession) -> User:
     user = await make_user(db)
     user.totp_enabled = True
@@ -85,31 +100,41 @@ async def test_email_change_is_refused_without_a_fresh_confirmation(
     old_email = user.email
     _, headers = await _session(db_async, user)
 
-    refused = await async_client.patch(
-        ME,
-        headers=headers,
-        json={"email": "new-address@example.com", "current_password": PASSWORD},
-    )
-    assert refused.status_code == 403
-    assert refused.json()["code"] == REFUSED_CODE
+    for method, url, body in (
+        ("POST", EMAIL_CODE, {"email": "new-address@example.com"}),
+        ("PATCH", ME, {"email": "new-address@example.com", "email_code": "123456"}),
+    ):
+        refused = await async_client.request(method, url, headers=headers, json=body)
+        assert refused.status_code == 403, url
+        assert refused.json()["code"] == REFUSED_CODE, url
     await db_async.refresh(user)
     assert user.email == old_email
 
 
 async def test_email_change_keeps_this_device_and_ends_the_others(
-    async_client, db_async
+    async_client, db_async, monkeypatch
 ):
     user = await make_user(db_async)
     this_session, headers = await _session(db_async, user)
     other_session, _ = await _session(db_async, user)
     this_id, other_id = this_session.id, other_session.id
+    sent: list[str] = []
+    monkeypatch.setattr(
+        app_service, "_schedule_code_email", lambda *, code, **_: sent.append(code)
+    )
 
     confirmed = await async_client.post(
         CONFIRM, json={"password": PASSWORD}, headers=headers
     )
     assert confirmed.status_code == 200, confirmed.text
+    asked = await async_client.post(
+        EMAIL_CODE, headers=headers, json={"email": "new-address@example.com"}
+    )
+    assert asked.status_code == 200, asked.text
     changed = await async_client.patch(
-        ME, headers=headers, json={"email": "new-address@example.com"}
+        ME,
+        headers=headers,
+        json={"email": "new-address@example.com", "email_code": sent[0]},
     )
     assert changed.status_code == 200, changed.text
     assert changed.json()["email"] == "new-address@example.com"
@@ -224,6 +249,36 @@ async def test_two_step_changes_are_refused_without_a_fresh_confirmation(
     assert user.totp_enabled is True
 
 
+async def test_a_recent_sign_in_alone_cannot_turn_two_step_off_or_mint_codes(
+    async_client, db_async
+):
+    """A sign-in under ten minutes old may have used a recovery code, or have been
+    opened before two-step was set up: only the confirm stamp counts here."""
+    user = await _two_step_user(db_async)
+    _, headers = await _session(db_async, user, old=False)
+
+    for url, body in ((f"{TWOFA}/disable", {}), (RECOVERY, {})):
+        refused = await async_client.post(url, headers=headers, json=body)
+        assert refused.status_code == 403, url
+        assert refused.json()["code"] == REFUSED_CODE, url
+    await db_async.refresh(user)
+    assert user.totp_enabled is True
+
+
+async def test_a_passkey_stamp_does_not_stand_for_the_confirmation(
+    async_client, db_async
+):
+    user = await _two_step_user(db_async)
+    db_session, headers = await _session(db_async, user)
+    db_session.step_up_verified_at = utc_now()
+    db_session.step_up_credential_id = uuid.uuid4()
+    db_async.add(db_session)
+    await db_async.commit()
+
+    refused = await async_client.post(f"{TWOFA}/disable", headers=headers, json={})
+    assert refused.status_code == 403
+
+
 async def test_two_step_can_be_turned_off_and_codes_replaced_after_confirming(
     async_client, db_async
 ):
@@ -244,6 +299,30 @@ async def test_two_step_can_be_turned_off_and_codes_replaced_after_confirming(
     assert off.status_code == 200, off.text
     await db_async.refresh(user)
     assert user.totp_enabled is False
+
+
+async def test_a_passwordless_account_cannot_change_a_password(async_client, db_async):
+    user = await make_user(db_async)
+    user.hashed_password = await get_password_hash_async(secrets.token_urlsafe(32))
+    user.password_setup_pending = True
+    db_async.add(user)
+    await db_async.commit()
+    _, headers = await _session(db_async, user, old=False)
+    other_session, _ = await _session(db_async, user, old=False)
+    other_id = other_session.id
+    before = user.hashed_password
+    address = user.email
+
+    response = await async_client.patch(
+        PASSWORD_URL, headers=headers, json={"new_password": NEW_PASSWORD}
+    )
+
+    assert response.status_code == 400
+    assert "no password" in response.json()["detail"]
+    await db_async.refresh(user)
+    assert user.hashed_password == before
+    assert await _alive(db_async, other_id)
+    assert await _notices(db_async, address) == []
 
 
 async def test_enrolling_starts_only_after_confirming(async_client, db_async):

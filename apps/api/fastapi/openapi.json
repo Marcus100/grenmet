@@ -1069,6 +1069,16 @@
               }
             }
           },
+          "400": {
+            "description": "Changing the email needs the code sent to the new address (detail starts email_change_proof_required), or the code is wrong or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Email already exists",
             "content": {
@@ -1403,11 +1413,21 @@
           "users"
         ],
         "summary": "Send a code to change the email address",
-        "description": "For an account with no password: email a six-digit code to the current address. Send it back as email_code with PATCH /auth/users/me.",
+        "description": "Email a six-digit code to the NEW address (`email`). Needs a recent sign-in or \"Confirm it's you\" (403 `recent_sign_in_required`). Send the code back as email_code with PATCH /auth/users/me; the address changes only then. The reply is the same for an address another account uses (nothing is sent). Counts toward 10 email-change attempts an hour.",
         "operationId": "authSendEmailChangeCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChangeCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
-            "description": "Code sent to the current address",
+            "description": "Code sent, if the address can be used",
             "content": {
               "application/json": {
                 "schema": {
@@ -1426,8 +1446,8 @@
               }
             }
           },
-          "400": {
-            "description": "The account signs in with a password",
+          "403": {
+            "description": "Sign-in or confirmation older than 10 minutes (`code: recent_sign_in_required`), or a privileged account without two-step",
             "content": {
               "application/json": {
                 "schema": {
@@ -1448,16 +1468,6 @@
           },
           "401": {
             "description": "Missing or invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -120753,6 +120763,21 @@
         ],
         "title": "EffectiveAccess"
       },
+      "EmailChangeCodeRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "EmailChangeCodeRequest",
+        "description": "The new address a code is sent to (#3083)."
+      },
       "EmailConfirm": {
         "properties": {
           "token": {
@@ -165937,18 +165962,6 @@
               }
             ],
             "title": "Last Name"
-          },
-          "current_password": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 256
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Current Password"
           },
           "email_code": {
             "anyOf": [

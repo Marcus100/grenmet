@@ -78,4 +78,6 @@ def skip_freshness_gate(monkeypatch: pytest.MonkeyPatch) -> None:
         return None
 
     for module in (users, modern, twofa):
-        monkeypatch.setattr(module, "require_recent_sign_in", fresh)
+        for name in ("require_recent_sign_in", "require_confirmation"):
+            if hasattr(module, name):
+                monkeypatch.setattr(module, name, fresh)

@@ -173,17 +173,37 @@ it("passes the wait-a-few-minutes sentence through for a rate limit", async () =
   });
 });
 
-it("sends only the new email, keeps the cookie and lands on the notice", async () => {
+it("asks for a code to the new address first and changes nothing yet", async () => {
   mocks.cookie.mockResolvedValue("session-token");
   mocks.exchange.mockResolvedValue({ access_token: "token" });
   mocks.apiFetch.mockResolvedValue({});
   const form = new FormData();
   form.set("email", " new@example.com ");
-  await expect(
-    changeEmailAction({ error: null, codeSent: false }, form)
-  ).rejects.toThrow("redirect:/security?notice=email-changed");
+  const state = await changeEmailAction({ error: null, codeSent: false }, form);
+  expect(state.codeSent).toBe(true);
+  expect(mocks.apiFetch).toHaveBeenCalledTimes(1);
+  expect(mocks.apiFetch.mock.calls[0]?.[1]).toBe(
+    "/auth/users/me/email-change/code"
+  );
   expect(mocks.apiFetch.mock.calls[0]?.[3]).toMatchObject({
     body: { email: "new@example.com" },
+    method: "POST",
+  });
+});
+
+it("sends the code with the change, keeps the cookie and lands on the notice", async () => {
+  mocks.cookie.mockResolvedValue("session-token");
+  mocks.exchange.mockResolvedValue({ access_token: "token" });
+  mocks.apiFetch.mockResolvedValue({});
+  const form = new FormData();
+  form.set("email", "new@example.com");
+  form.set("email_code", " 123456 ");
+  await expect(
+    changeEmailAction({ error: null, codeSent: true }, form)
+  ).rejects.toThrow("redirect:/security?notice=email-changed");
+  expect(mocks.apiFetch.mock.calls[0]?.[1]).toBe("/auth/users/me");
+  expect(mocks.apiFetch.mock.calls[0]?.[3]).toMatchObject({
+    body: { email: "new@example.com", email_code: "123456" },
     method: "PATCH",
   });
   expect(mocks.clear).not.toHaveBeenCalled();
@@ -204,16 +224,19 @@ it("returns a confirm request, not an error, for an old sign-in", async () => {
   expect(state.confirm).toBeTruthy();
 });
 
-it("shows the API's sentence when the new address is taken", async () => {
+it("shows the API's sentence for a wrong code and keeps the code step open", async () => {
   mocks.cookie.mockResolvedValue("session-token");
   mocks.exchange.mockResolvedValue({ access_token: "token" });
   mocks.apiFetch.mockRejectedValue({
-    status: 409,
-    detail: "User with this email already exists",
+    status: 400,
+    detail: "That code is wrong or has expired. Request a new one.",
   });
   const form = new FormData();
   form.set("email", "new@example.com");
-  const state = await changeEmailAction({ error: null, codeSent: false }, form);
-  expect(state.error).toBe("User with this email already exists");
-  expect(state.confirm).toBeFalsy();
+  form.set("email_code", "000000");
+  const state = await changeEmailAction({ error: null, codeSent: true }, form);
+  expect(state.error).toBe(
+    "That code is wrong or has expired. Request a new one."
+  );
+  expect(state.codeSent).toBe(true);
 });

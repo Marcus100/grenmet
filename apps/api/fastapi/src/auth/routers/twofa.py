@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Request, status
 
 from src.auth import security_proof, service, totp
-from src.auth.account_security import require_recent_sign_in
+from src.auth.account_security import require_confirmation, require_recent_sign_in
 from src.auth.privileged_mfa import session_id_from_token
 from src.auth.schemas import (
     TwoFactorActivatedPublic,
@@ -164,7 +164,7 @@ async def twofa_disable(
     payload: TwoFactorDisableRequest,
 ) -> TwoFactorStatusPublic:
     _ = request  # the rate limiter reads it
-    await require_recent_sign_in(session, current_user, token)
+    await require_confirmation(session, current_user, token)
     # A proof sent in the body is still checked, with its lockouts (#1533), in the service.
     if payload.code is None and (payload.password or payload.email_code):
         raise AppException(

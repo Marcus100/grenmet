@@ -7,11 +7,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { CodeField } from "@/components/code-field";
 import { ConfirmItsYou } from "@/components/confirm-its-you";
 import {
   errorBoxClass,
   inputClass,
   labelClass,
+  noticeBoxClass,
   primaryButtonClass,
 } from "@/components/form-styles";
 import { SettingsRow } from "@/components/settings-rows";
@@ -32,11 +34,17 @@ interface EmailChangeSettingsProps {
   readonly twoStep: boolean;
 }
 
+function submitLabel(changing: boolean, codeSent: boolean): string {
+  if (changing) return "Working…";
+  return codeSent ? "Change email" : "Send me a code";
+}
+
 /**
- * Change the sign-in email (#3083). The person types only the new address. When the
- * API wants proof it shows "Confirm it's you" on this page (no sign-out, nothing
- * retyped) and sends the same address again. On success this device stays signed in,
- * every other one ends, and the page says to verify the new address. The action redirects, so this component has no success state.
+ * Change the sign-in email (#3083). The person types the new address and we send a
+ * code to it; the address changes only when that code is entered. When the API wants
+ * proof it is them, "Confirm it's you" shows on this page (no sign-out, nothing
+ * retyped) and the same step is sent again. On success this device stays signed in,
+ * every other one ends and the old address is told. The action redirects, so this component has no success state.
  */
 export function EmailChangeSettings({
   currentEmail,
@@ -52,6 +60,14 @@ export function EmailChangeSettings({
   const [confirmedFor, setConfirmedFor] = useState<unknown>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const hydrated = useHydrated();
+
+  function sendAnotherCode() {
+    const data = new FormData();
+    data.set("email", formRef.current?.email.value ?? "");
+    startTransition(() => {
+      changeAction(data);
+    });
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,8 +111,9 @@ export function EmailChangeSettings({
           <form className="space-y-5" onSubmit={submit} ref={formRef}>
             <p className="text-muted-foreground text-sm">
               We will email {currentEmail} to tell it the address has changed.
-              Your other devices will be signed out; you stay signed in here.
-              Afterwards you confirm the new address with a code.
+              Your other devices will be signed out; you stay signed in here. We
+              send a code to the new address first. The address changes only
+              when you enter it.
             </p>
 
             {changeState.error ? (
@@ -116,17 +133,40 @@ export function EmailChangeSettings({
                 id="new-email"
                 maxLength={254}
                 name="email"
+                readOnly={changeState.codeSent}
                 required
                 type="email"
               />
             </div>
+
+            {changeState.codeSent ? (
+              <div className="space-y-3">
+                <p className={noticeBoxClass} role="status">
+                  If that address can be used, we sent a 6-digit code to it.
+                  Enter it below.
+                </p>
+                <CodeField
+                  id="email_code"
+                  label="6-digit code"
+                  name="email_code"
+                />
+                <button
+                  className={outlineButton}
+                  disabled={!hydrated || changing}
+                  onClick={sendAnotherCode}
+                  type="button"
+                >
+                  Send a new code
+                </button>
+              </div>
+            ) : null}
 
             <button
               className={primaryButtonClass}
               disabled={!hydrated || changing}
               type="submit"
             >
-              {changing ? "Changing…" : "Change email"}
+              {submitLabel(changing, changeState.codeSent)}
             </button>
           </form>
         </div>

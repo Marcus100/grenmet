@@ -423,35 +423,35 @@ async def update_user_me(
     session: AsyncSession,
     current_user: User,
     user_in: UserUpdateMe,
-    confirmed: bool = False,
     keep_session_id: uuid.UUID | None = None,
 ) -> User:
     """Update the person's own fields.
 
-    ``confirmed=True`` means the caller already required a fresh "Confirm it's you"
-    (#3083), so a changed email needs no proof in the body. A changed email ends every
-    session except ``keep_session_id`` (this device stays signed in)."""
+    A changed email needs ``email_code``, the code sent to the NEW address by
+    ``email_change.start_code`` (#3083); the caller has already required a fresh
+    "Confirm it's you". The proven address is marked verified, the old address is told
+    and every session except ``keep_session_id`` ends (this device stays signed in)."""
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
     await _lock_for_edit(session, current_user)
     changes_email = bool(user_in.email) and user_in.email != current_user.email
     # Lazy import: email_change imports app_service, which imports this module.
     from src.auth import email_change
 
-    if changes_email and not confirmed:
-        # Proof comes first, so another address is not revealed without it (#1535).
-        await email_change.require_proof(
+    if changes_email:
+        await ensure_email_change_allowed(session=session, user=current_user)
+        # The new address must be proven before it is used (#3083); the attempt limit
+        # counts here, before the 409 below can tell a taken address.
+        await email_change.require_new_address_code(
             session=session,
             user=current_user,
-            current_password=user_in.current_password,
+            new_email=str(user_in.email),
             email_code=user_in.email_code,
         )
     if user_in.email:
         existing = await get_user_by_email(session=session, email=user_in.email)
         if existing and existing.id != current_user.id:
             raise AppException("User with this email already exists", 409)
-    user_data = user_in.model_dump(
-        exclude_unset=True, exclude={"current_password", "email_code"}
-    )
+    user_data = user_in.model_dump(exclude_unset=True, exclude={"email_code"})
     # A username is never changed here (#2680): PUT /auth/users/me/username decides
     # the choice, the 14-day fix and the lock. A save that echoes the current name is
     # ignored, so it never spends the free choice or trips the lock.
@@ -464,8 +464,8 @@ async def update_user_me(
         )
     old_email = current_user.email
     if changes_email:
-        await ensure_email_change_allowed(session=session, user=current_user)
-        current_user.email_verified_at = None
+        # The code sent to the new address proved the mailbox.
+        current_user.email_verified_at = utc_now()
         current_user.email_verification_required = True
         await _unlink_business_contacts(session, current_user.id)
         ended = delete(AuthSession).where(AuthSession.user_id == current_user.id)
@@ -592,7 +592,7 @@ async def update_password(
 
     A wrong current password counts on the ``lockout.SIGNED_IN`` key for the account
     email and on the account-wide key password sign-in uses (as
-    ``email_change.require_proof`` does, #2342). A
+    the email-change code does, #2342). A
     locked account is refused before the hash is checked, so it learns nothing.
 
     A correct password here never clears the count, so a session holder who knows
@@ -603,7 +603,15 @@ async def update_password(
     ``current_password=None`` means the caller already required a fresh "Confirm it's
     you" (``account_security.require_recent_sign_in``, #3083), which proved the
     password; a value sent is still checked. ``keep_session_id`` keeps that session.
+
+    An account with no usable password (it signs in with emailed codes) is refused:
+    it adds a first one with ``POST /auth/users/me/password`` and nothing here may
+    leave an unusable password, end sessions or send a notice for it.
     """
+    if not has_usable_password(user):
+        raise AppException(
+            "This account has no password yet. Add one instead of changing it.", 400
+        )
     if await sign_in_locked(user.email, SIGNED_IN):
         raise AccountLockedError()
     if current_password is not None:

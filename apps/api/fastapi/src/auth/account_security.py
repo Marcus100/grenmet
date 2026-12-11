@@ -169,6 +169,32 @@ async def require_recent_sign_in(
     raise recent_sign_in_required_error()
 
 
+async def require_confirmation(session: AsyncSession, user: User, token: str) -> None:
+    """Refuse (403, ``recent_sign_in_required``) unless this session holds a live
+    "Confirm it's you" stamp (``confirm_identity``, or a live authenticator step-up).
+
+    Stricter than ``require_recent_sign_in``: a sign-in under ten minutes old does not
+    count, because it may have used a recovery code or have been opened before
+    two-step was set up. Turning two-step off and new recovery codes need this. A
+    passkey's stamp (it names its credential) does not count either."""
+    try:
+        sid = decode_access_token(token).get("sid")
+        session_id = uuid.UUID(str(sid)) if sid is not None else None
+    except jwt.InvalidTokenError, ValueError:
+        session_id = None
+    login_session = await session.get(LoginSession, session_id) if session_id else None
+    if login_session is None or login_session.user_id != user.id:
+        raise recent_sign_in_required_error()
+    from src.auth import step_up
+
+    if (
+        step_up.is_fresh(login_session.step_up_verified_at)
+        and login_session.step_up_credential_id is None
+    ):
+        return
+    raise recent_sign_in_required_error()
+
+
 def has_usable_password(user: User) -> bool:
     """True when the account has a password it can sign in with.
 

@@ -35,7 +35,7 @@ function openForm() {
 }
 
 function submitChange() {
-  fireEvent.click(screen.getByRole("button", { name: "Change email" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send me a code" }));
 }
 
 /** The FormData the change action received on its call number `index`. */
@@ -95,31 +95,49 @@ describe("EmailChangeSettings", () => {
     expect(screen.getByText(STAY_SIGNED_IN)).toBeInTheDocument();
   });
 
-  it("asks only for the new address, with no password or code field", () => {
-    renderOpen();
-    expect(screen.queryByLabelText("Current password")).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Email me a code" })
-    ).toBeNull();
-    typeInto("New email address", NEW_EMAIL);
+  it("sends a code to the new address first and keeps the address unchanged", async () => {
     vi.mocked(changeEmailAction).mockResolvedValue({
       error: null,
-      codeSent: false,
+      codeSent: true,
     });
+    renderOpen();
+    expect(screen.queryByLabelText("Current password")).toBeNull();
+    expect(screen.queryByLabelText("6-digit code")).toBeNull();
+    typeInto("New email address", NEW_EMAIL);
     submitChange();
-    return waitFor(() =>
-      expect(submittedFields().get("email")).toBe(NEW_EMAIL)
+
+    await waitFor(() => expect(submittedFields().get("email")).toBe(NEW_EMAIL));
+    expect(submittedFields().get("email_code")).toBeNull();
+    expect(await screen.findByLabelText("6-digit code")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "we sent a 6-digit code"
     );
   });
 
-  it("shows Confirm it's you inline, then sends the same address again", async () => {
+  it("sends the code back with the address to finish the change", async () => {
+    vi.mocked(changeEmailAction)
+      .mockResolvedValueOnce({ error: null, codeSent: true })
+      .mockResolvedValueOnce({ error: null, codeSent: true });
+    renderOpen();
+    typeInto("New email address", NEW_EMAIL);
+    submitChange();
+    await screen.findByLabelText("6-digit code");
+    typeInto("6-digit code", "123456");
+    fireEvent.click(screen.getByRole("button", { name: "Change email" }));
+
+    await waitFor(() => expect(changeEmailAction).toHaveBeenCalledTimes(2));
+    expect(submittedFields().get("email")).toBe(NEW_EMAIL);
+    expect(submittedFields().get("email_code")).toBe("123456");
+  });
+
+  it("shows Confirm it's you inline, then sends the same step again", async () => {
     vi.mocked(changeEmailAction)
       .mockResolvedValueOnce({
         error: null,
         codeSent: false,
         confirm: "Confirm it's you first.",
       })
-      .mockResolvedValueOnce({ error: null, codeSent: false });
+      .mockResolvedValueOnce({ error: null, codeSent: true });
     vi.mocked(confirmItsYouAction).mockResolvedValue({ ok: true });
     renderOpen();
     typeInto("New email address", NEW_EMAIL);
@@ -134,11 +152,7 @@ describe("EmailChangeSettings", () => {
     await waitFor(() => expect(changeEmailAction).toHaveBeenCalledTimes(2));
     expect(submittedFields(0).get("email")).toBe(NEW_EMAIL);
     expect(submittedFields(1).get("email")).toBe(NEW_EMAIL);
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("region", { name: "Confirm it's you" })
-      ).toBeNull()
-    );
+    expect(await screen.findByLabelText("6-digit code")).toBeInTheDocument();
   });
 
   it("asks a code-only account for an emailed code, not a password", async () => {
@@ -156,17 +170,22 @@ describe("EmailChangeSettings", () => {
     expect(screen.queryByLabelText("Account password")).toBeNull();
   });
 
-  it("shows the API's refusal and keeps the address typed", async () => {
-    vi.mocked(changeEmailAction).mockResolvedValue({
-      error: "User with this email already exists",
-      codeSent: false,
-    });
+  it("shows a wrong-code refusal and keeps the code step open", async () => {
+    vi.mocked(changeEmailAction)
+      .mockResolvedValueOnce({ error: null, codeSent: true })
+      .mockResolvedValueOnce({
+        error: "That code is wrong or has expired. Request a new one.",
+        codeSent: true,
+      });
     renderOpen();
     typeInto("New email address", NEW_EMAIL);
     submitChange();
+    await screen.findByLabelText("6-digit code");
+    typeInto("6-digit code", "000000");
+    fireEvent.click(screen.getByRole("button", { name: "Change email" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "User with this email already exists"
+      "wrong or has expired"
     );
-    expect(screen.getByLabelText("New email address")).toHaveValue(NEW_EMAIL);
+    expect(screen.getByLabelText("6-digit code")).toBeInTheDocument();
   });
 });
