@@ -35,7 +35,8 @@ const RE_HARBOUR_DISTRIBUTORS = /Harbour Distributors/u;
 const RE_CORNER_SHOP = /Corner Shop/u;
 const RE_BAY_MART = /Bay Mart/u;
 const RE_AUTHENTICATOR = /Authenticator code/u;
-const RE_AUTHENTICATOR_PROMPT = /6-digit code from your authenticator app/u;
+const RE_AUTHENTICATOR_PROMPT =
+  /code from your authenticator app \(or a recovery code\)/u;
 const RE_HILL_SHOP = /Hill Shop/u;
 const RE_ALREADY_SAVED_BY_SOMEONE_ELSE = /already saved by someone else/u;
 const RE_NO_ROUTES_YET = /No routes yet/u;

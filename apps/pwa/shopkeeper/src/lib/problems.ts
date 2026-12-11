@@ -163,7 +163,7 @@ export function problemMessage(problem: Problem): string {
     case "rate-limited":
       return `Too many tries. Try again in ${problem.retryAfterSeconds} seconds.`;
     case "authenticator-needed":
-      return "Enter the 6-digit code from your authenticator app, as well as the code from the email.";
+      return "Enter the code from your authenticator app (or a recovery code), as well as the code from the email.";
     case "wrong-code":
       return "That code is wrong or has expired. Check the email and try again.";
     case "forbidden":

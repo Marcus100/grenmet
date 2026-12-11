@@ -30,7 +30,8 @@ const REFRESH = "POST /api/v1/auth/sessions/refresh";
 
 const HARBOUR_SHOP = /Harbour Shop/u;
 const RE_AUTHENTICATOR = /Authenticator code/u;
-const RE_AUTHENTICATOR_PROMPT = /6-digit code from your authenticator app/u;
+const RE_AUTHENTICATOR_PROMPT =
+  /code from your authenticator app \(or a recovery code\)/u;
 const EMAIL = "till@example.test";
 const SHOP = {
   id: "2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c1d",
