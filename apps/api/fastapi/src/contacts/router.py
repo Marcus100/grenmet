@@ -12,8 +12,11 @@ from fastapi import APIRouter, Depends, Query, status
 
 from src.dependencies import AdminUser, SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
-from src.organisations.dependencies import OrgContext, require_org_app
-from src.organisations.models import MembershipRole
+from src.organisations.dependencies import (
+    OrgContext,
+    require_org_app,
+    require_org_permission,
+)
 from src.pagination import PaginationDep
 
 from . import service
@@ -33,8 +36,21 @@ from .schemas import (
 router = APIRouter(prefix="/contacts", tags=["contacts"])
 
 ContactsOrgMember = Annotated[OrgContext, Depends(require_org_app("contacts"))]
-ContactsOrgAdmin = Annotated[
-    OrgContext, Depends(require_org_app("contacts", MembershipRole.ADMIN))
+# Writes need one organisation key each (#3424); owners and admins hold them all.
+ContactCreator = Annotated[
+    OrgContext, Depends(require_org_permission("contacts.contacts.create"))
+]
+ContactUpdater = Annotated[
+    OrgContext, Depends(require_org_permission("contacts.contacts.update"))
+]
+ConsentWriter = Annotated[
+    OrgContext, Depends(require_org_permission("contacts.consents.write"))
+]
+ContactMerger = Annotated[
+    OrgContext, Depends(require_org_permission("contacts.contacts.merge"))
+]
+ContactEraser = Annotated[
+    OrgContext, Depends(require_org_permission("contacts.contacts.erase"))
 ]
 
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
@@ -115,7 +131,7 @@ async def list_org_contacts(
     responses=WRITE_ERRORS,
 )
 async def upsert_org_contact(
-    *, session: SessionDep, org: ContactsOrgAdmin, payload: ContactCreate
+    *, session: SessionDep, org: ContactCreator, payload: ContactCreate
 ) -> Any:
     contact = await service.upsert_contact(
         session,
@@ -156,7 +172,7 @@ async def get_org_contact(
 async def update_org_contact(
     *,
     session: SessionDep,
-    org: ContactsOrgAdmin,
+    org: ContactUpdater,
     contact_id: str,
     payload: ContactUpdate,
 ) -> Any:
@@ -210,7 +226,7 @@ async def get_org_contact_consents(
 async def set_org_contact_consent(
     *,
     session: SessionDep,
-    org: ContactsOrgAdmin,
+    org: ConsentWriter,
     contact_id: str,
     payload: ContactConsentSet,
 ) -> Any:
@@ -237,7 +253,7 @@ async def set_org_contact_consent(
 async def merge_org_contact(
     *,
     session: SessionDep,
-    org: ContactsOrgAdmin,
+    org: ContactMerger,
     contact_id: str,
     payload: ContactMerge,
 ) -> Any:
@@ -265,7 +281,7 @@ async def merge_org_contact(
     responses=WRITE_ERRORS,
 )
 async def erase_org_contact(
-    *, session: SessionDep, org: ContactsOrgAdmin, contact_id: str
+    *, session: SessionDep, org: ContactEraser, contact_id: str
 ) -> Any:
     contact = await service.get_contact(session, org.organisation_id, contact_id)
     await service.erase_contact(session, contact, actor=org.user)
