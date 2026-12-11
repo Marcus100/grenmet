@@ -157,7 +157,7 @@ python3 scripts/production/age_backup.py check && echo "age and recipient OK"
 
 Run the last line from a checkout of the repository on that host. A weather deploy on a droplet without `age` fails at the backup step, before any service is stopped.
 
-The weekly isolated restore in `monitoring-maintenance.yml` has no private key: for `.age` objects it checks the age header only and skips the restore (`.dump` objects from before encryption are still restored until they expire).
+The weekly isolated restore in `monitoring-maintenance.yml` has no private key: for `.age` objects it checks the age header only and starts no restore container. The report status is then `encrypted-not-restored` (or `partially-restored` with older plain objects), with restored and header-checked counts apart, and the run raises a warning annotation instead of a pass (`.dump` objects from before encryption are still restored until they expire).
 
 ### Retention table
 

@@ -530,17 +530,51 @@ class FailureCategoryTests(unittest.TestCase):
             row["key"] += ".age"
         self.assertEqual(self.restore(manifest), "download: not an age file")
 
-    def restore(self, manifest=None, memory_kb=4194304, free=100 * 1024**3, fail=None):
-        manifest = manifest or self.manifest()
+    def test_all_encrypted_is_reported_as_not_restored_and_starts_no_container(self):
+        manifest = self.manifest()
+        body = "age-encryption.org/v1\n-> X25519 stub\nx"
         for row in manifest["databases"]:
-            row["bytes"] = 4
+            row["key"] += ".age"
+        result = self.restore(manifest, body=body, returns=True)
+        self.assertEqual(result["status"], "encrypted-not-restored")
+        self.assertEqual(result["databasesRestored"], 0)
+        self.assertEqual(result["databasesHeaderChecked"], 7)
+        self.assertNotIn("databasesVerified", result)
+        self.assertFalse(
+            any(call[:2] == ["docker", "run"] for call in self.calls),
+            "no restore container may start with nothing to restore",
+        )
+
+    def test_restore_result_statuses(self):
+        self.assertEqual(maintenance.restore_result(7, 0)["status"], "verified")
+        self.assertEqual(
+            maintenance.restore_result(3, 4)["status"], "partially-restored"
+        )
+        self.assertEqual(
+            maintenance.restore_result(0, 7)["status"], "encrypted-not-restored"
+        )
+
+    def restore(
+        self,
+        manifest=None,
+        memory_kb=4194304,
+        free=100 * 1024**3,
+        fail=None,
+        body="dump",
+        returns=False,
+    ):
+        manifest = manifest or self.manifest()
+        self.calls = []
+        for row in manifest["databases"]:
+            row["bytes"] = len(body)
 
         def command(args, **kwargs):
+            self.calls.append(list(args))
             if args[:3] == ["aws", "s3", "cp"]:
                 if fail == "download":
                     raise subprocess.CalledProcessError(1, args, stderr="secret-key")
                 Path(args[4]).write_text(
-                    json.dumps(manifest) if args[3].endswith(".json") else "dump"
+                    json.dumps(manifest) if args[3].endswith(".json") else body
                 )
             if args[:2] == ["docker", "ps"]:
                 return SimpleNamespace(
@@ -580,6 +614,8 @@ class FailureCategoryTests(unittest.TestCase):
             ),
             patch("time.sleep"),
         ):
+            if returns:
+                return maintenance.restore("staging", "grenmet-staging")
             with self.assertRaises(Exception) as caught:
                 maintenance.restore("staging", "grenmet-staging")
         return maintenance.failure_category(caught.exception)

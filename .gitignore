@@ -223,6 +223,8 @@ apps/web/mbia/.source/
 backups/
 # The public age recipient for off-site backups is source (#2356); dumps stay ignored.
 !/infra/backups/
+/infra/backups/*
+!/infra/backups/age-recipients.txt
 *.dump
 *.sqlite
 *.sqlite3

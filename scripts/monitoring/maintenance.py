@@ -253,6 +253,9 @@ def restore(environment, project):
                 sealed.add(row["database"])
         if sealed:
             print(f"{len(sealed)} encrypted backup(s) checked by header only; not restored")
+        if len(sealed) == len(rows):
+            # Nothing can be restored without the private key: start no container.
+            return restore_result(len(rows) - len(sealed), len(sealed))
         password_file = directory / "container.conf"
         password_file.write_text(f"POSTGRES_PASSWORD={secrets.token_hex(32)}\n")
         password_file.chmod(0o600)
@@ -365,7 +368,23 @@ def restore(environment, project):
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
             )
-    return {"databasesVerified": len(rows), "recordContentsExported": False}
+    return restore_result(len(rows) - len(sealed), len(sealed))
+
+
+def restore_result(restored, header_checked):
+    """Report restored and header-only counts apart; only a restore is "verified"."""
+    if restored == 0:
+        status = "encrypted-not-restored"
+    elif header_checked:
+        status = "partially-restored"
+    else:
+        status = "verified"
+    return {
+        "databasesRestored": restored,
+        "databasesHeaderChecked": header_checked,
+        "status": status,
+        "recordContentsExported": False,
+    }
 
 
 def main():
@@ -387,6 +406,7 @@ def main():
         "status": "failed",
     }
     try:
+        status = "verified"
         if args.operation == "backup":
             child_environment = dict(os.environ)
             child_environment.pop("BACKUP_HEARTBEAT_URL", None)
@@ -419,8 +439,10 @@ def main():
                 raise MaintenanceFailure("backup: heartbeat") from None
             report["heartbeatDelivery"] = "accepted-by-provider"
         else:
-            report.update(restore(args.environment, project))
-        report["status"] = "verified"
+            outcome = restore(args.environment, project)
+            status = outcome.pop("status")
+            report.update(outcome)
+        report["status"] = status
     except Exception as error:
         report["failureCategory"] = failure_category(error)
         raise

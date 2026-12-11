@@ -73,6 +73,24 @@ test("the recipients file is tracked by git, not swallowed by .gitignore", () =>
   );
 });
 
+test("everything else under infra/backups stays ignored", () => {
+  for (const name of [
+    "x.dump.age",
+    "key.txt",
+    "identity.age",
+    "archive.tar.gz",
+    "success.json",
+    "age-recipients.txt.bak",
+  ]) {
+    const ignored = spawnSync(
+      "git",
+      ["check-ignore", "-q", `infra/backups/${name}`],
+      { cwd: ROOT }
+    );
+    assert.equal(ignored.status, 0, `${name} must be ignored`);
+  }
+});
+
 test("the committed recipient is a public age key and no private key is committed", () => {
   const lines = readFileSync(RECIPIENTS, "utf8")
     .split("\n")
