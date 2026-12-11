@@ -14,7 +14,10 @@ import {
 } from "@/lib/handoff";
 import { readQueryParam } from "@/lib/return-to";
 import { readSessionCookie } from "@/lib/session";
+import { agreeDestinationForSession } from "@/lib/terms-api";
 import { joinApp } from "./actions";
+
+const ACCOUNT_APP = "account";
 
 export const metadata: Metadata = { title: "Continue — Barrels account" };
 export const dynamic = "force-dynamic";
@@ -60,6 +63,16 @@ export default async function ContinuePage({ searchParams }: PageProps) {
 
   const sessionToken = await readSessionCookie();
   if (!sessionToken) redirect(signInPath(request));
+
+  // A new Terms or Privacy Notice version shows the one "Agree" screen first, then
+  // comes back here (#3419).
+  // The account app is exempt: a person who will not agree must still reach it to
+  // delete their account, see their sessions and sign out.
+  const agree =
+    request.app === ACCOUNT_APP
+      ? null
+      : await agreeDestinationForSession(sessionToken, continuePath(request));
+  if (agree) redirect(agree);
 
   // A self-service app needs no question: the API hands the code over and the
   // app's own callback (which checks `state`) does the joining (#3081). Only a
