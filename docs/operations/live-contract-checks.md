@@ -20,7 +20,7 @@ so leave it.
 | Part | Where | When | Scope |
 | --- | --- | --- | --- |
 | Nightly sweep | `.github/workflows/live-contract.yml` (GitHub-hosted runner) | 03:23 Grenada every night, and on dispatch | Staging: every GET that needs no parameters, anonymously and as each configured role |
-| Nightly production sweep | `.github/workflows/live-contract.yml` › `production` | 03:23 Grenada every night, and on dispatch | Production: the short read-only allowlist `sweep.production`, anonymously and as the member account only, against the contract of the newest release tag |
+| Nightly production sweep | `.github/workflows/live-contract.yml` › `production` | 03:23 Grenada every night, and on dispatch | Production: the short read-only allowlist `sweep.production`, anonymously and as the member account only, against the contract of the release production runs |
 | Scheduled subset | `scripts/monitoring/probe.py` on each server (the probe runner) | Every 5 minutes | Staging and production: sign-in plus one read per main module |
 
 Both use one checker, `scripts/monitoring/contract.py` (Python standard library
@@ -88,6 +88,24 @@ an app-session route, an admin route or an export. The only writes are the
 sign-in and sign-out of the contract account's own session. The job fails (not
 skips) if the member secrets are missing, and a failure opens or updates one
 issue labelled `live-contract-production`; the next clean run closes it.
+The tracking issue is found by that label and by author (the workflow's bot),
+so a label added by someone else never makes the job comment on or close another
+issue.
+
+The contract is the one of the tag in the ref of the last successful
+`production` environment deployment (`scripts/monitoring/contract_ref.py`, read
+through the deployments API with `deployments: read`; the deploy job runs in
+that environment, so each release records one). With no such deployment it falls
+back to the newest `vX.Y.Z` tag. Only plain `vX.Y.Z` names are accepted.
+
+Member-only is enforced when the run starts: a `sweep.production.roles` that is
+anything but `["member"]` is refused, so staff or admin accounts present in the
+environment are never signed in. Besides the sign-in and sign-out POSTs, the
+checker may call the token refresh POST (`/api/v1/auth/sessions/access-token`) for the same
+session when a run outlasts the access token; it sends only that session's own
+token. A path listed in `sweep.production` that is missing from the contract is
+shown as a warning line in the summary (the run stays green); remove or fix the
+entry.
 
 The job reads its secrets from the `production-contract` environment (locked to
 `main`), as `PRODUCTION_CONTRACT_MEMBER_EMAIL` and

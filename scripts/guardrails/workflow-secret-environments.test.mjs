@@ -181,6 +181,9 @@ test("the release gate fails closed on empty staging secrets", () => {
   assert.match(smoke, REQUIRE_ACCOUNT_ENV);
   assert.match(contract, STAGING_ROLES_FLAG);
   assert.match(contract, PRODUCTION_ROLES_FLAG);
+  assert.ok(contract.includes("deployments: read"));
+  assert.ok(contract.includes("--author app/github-actions"));
+  assert.ok(contract.includes("scripts/monitoring/contract_ref.py"));
   const spec = readFileSync(
     new URL("../../tests/staging/signed-in.spec.ts", import.meta.url),
     "utf8"
