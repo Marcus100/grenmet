@@ -76,13 +76,13 @@ ACTIONS = (
         "set_provider_offer",
         "PUT",
         f"{API}/org/providers/{ID}/services/{ID}/offer",
-        "bookings.providers.offer.set",
+        "bookings.provider_offers.set",
     ),
     Action(
         "clear_provider_offer",
         "DELETE",
         f"{API}/org/providers/{ID}/services/{ID}/offer",
-        "bookings.providers.offer.clear",
+        "bookings.provider_offers.clear",
     ),
     Action(
         "replace_working_hours",
@@ -119,13 +119,13 @@ ACTIONS = (
         "create_calendar_feed",
         "POST",
         f"{API}/org/calendar-feed",
-        "bookings.calendar.feed.create",
+        "bookings.calendar_feed.create",
     ),
     Action(
         "rotate_calendar_feed",
         "POST",
         f"{API}/org/calendar-feed/rotate",
-        "bookings.calendar.feed.rotate",
+        "bookings.calendar_feed.rotate",
     ),
     Action(
         "create_external_calendar",

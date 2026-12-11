@@ -904,7 +904,7 @@ async def list_provider_offers(
 async def set_provider_offer(
     *,
     session: SessionDep,
-    org: Annotated[OrgContext, _setup_key("bookings.providers.offer.set")],
+    org: Annotated[OrgContext, _setup_key("bookings.provider_offers.set")],
     provider_id: uuid.UUID,
     service_id: uuid.UUID,
     payload: BookingProviderOfferUpdate,
@@ -940,7 +940,7 @@ async def set_provider_offer(
 async def clear_provider_offer(
     *,
     session: SessionDep,
-    org: Annotated[OrgContext, _setup_key("bookings.providers.offer.clear")],
+    org: Annotated[OrgContext, _setup_key("bookings.provider_offers.clear")],
     provider_id: uuid.UUID,
     service_id: uuid.UUID,
 ) -> Response:
@@ -1221,7 +1221,7 @@ async def get_calendar_feed_status(
 async def create_calendar_feed(
     *,
     session: SessionDep,
-    org: Annotated[OrgContext, _setup_key("bookings.calendar.feed.create")],
+    org: Annotated[OrgContext, _setup_key("bookings.calendar_feed.create")],
 ) -> Any:
     token, row = await calendar_feed.create_feed(session, org.organisation_id)
     payload = calendar_feed.link_payload(token, row)
@@ -1243,7 +1243,7 @@ async def create_calendar_feed(
 async def rotate_calendar_feed(
     *,
     session: SessionDep,
-    org: Annotated[OrgContext, _setup_key("bookings.calendar.feed.rotate")],
+    org: Annotated[OrgContext, _setup_key("bookings.calendar_feed.rotate")],
 ) -> Any:
     token, row = await calendar_feed.rotate_feed(session, org.organisation_id)
     payload = calendar_feed.link_payload(token, row)

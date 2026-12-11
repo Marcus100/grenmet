@@ -202,13 +202,13 @@ DOMAIN = Domain(
             entitlement="bookings",
         ),
         PermissionDef(
-            "bookings.providers.offer.set",
+            "bookings.provider_offers.set",
             "Set which services a provider offers and at what price",
             binding="organisation",
             entitlement="bookings",
         ),
         PermissionDef(
-            "bookings.providers.offer.clear",
+            "bookings.provider_offers.clear",
             "Stop a provider offering a service",
             binding="organisation",
             entitlement="bookings",
@@ -250,13 +250,13 @@ DOMAIN = Domain(
             entitlement="bookings",
         ),
         PermissionDef(
-            "bookings.calendar.feed.create",
+            "bookings.calendar_feed.create",
             "Turn on the studio calendar feed",
             binding="organisation",
             entitlement="bookings",
         ),
         PermissionDef(
-            "bookings.calendar.feed.rotate",
+            "bookings.calendar_feed.rotate",
             "Rotate the studio calendar feed address",
             binding="organisation",
             entitlement="bookings",

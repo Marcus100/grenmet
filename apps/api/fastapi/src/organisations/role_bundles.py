@@ -40,16 +40,16 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         "bookings-services-update": frozenset({"bookings.services.update"}),
         "bookings-providers-create": frozenset({"bookings.providers.create"}),
         "bookings-providers-update": frozenset({"bookings.providers.update"}),
-        "bookings-providers-offer-set": frozenset({"bookings.providers.offer.set"}),
-        "bookings-providers-offer-clear": frozenset({"bookings.providers.offer.clear"}),
+        "bookings-provider-offers-set": frozenset({"bookings.provider_offers.set"}),
+        "bookings-provider-offers-clear": frozenset({"bookings.provider_offers.clear"}),
         "bookings-hours-replace": frozenset({"bookings.hours.replace"}),
         "bookings-exceptions-create": frozenset({"bookings.exceptions.create"}),
         "bookings-exceptions-delete": frozenset({"bookings.exceptions.delete"}),
         "bookings-closures-create": frozenset({"bookings.closures.create"}),
         "bookings-closures-delete": frozenset({"bookings.closures.delete"}),
         "bookings-calendar-read": frozenset({"bookings.calendar.read"}),
-        "bookings-calendar-feed-create": frozenset({"bookings.calendar.feed.create"}),
-        "bookings-calendar-feed-rotate": frozenset({"bookings.calendar.feed.rotate"}),
+        "bookings-calendar-feed-create": frozenset({"bookings.calendar_feed.create"}),
+        "bookings-calendar-feed-rotate": frozenset({"bookings.calendar_feed.rotate"}),
         "bookings-external-calendars-create": frozenset(
             {"bookings.external_calendars.create"}
         ),
@@ -198,11 +198,11 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Edit or retire a provider",
             "Edit or retire a provider.",
         ),
-        "bookings-providers-offer-set": (
+        "bookings-provider-offers-set": (
             "Set which services a provider offers and at what price",
             "Set which services a provider offers and at what price.",
         ),
-        "bookings-providers-offer-clear": (
+        "bookings-provider-offers-clear": (
             "Stop a provider offering a service",
             "Stop a provider offering a service.",
         ),
