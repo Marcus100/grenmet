@@ -227,3 +227,5 @@ Owner steps, in order:
    dashboard (Webhooks, then the destination, then its failed events) so renewals,
    payment failures and cancellations are recorded. If the switch stayed off longer
    than Stripe's retry window, reconcile each subscription by hand against Stripe.
+
+**Amendment, 10 Dec 2026 (#2898, slice 2): per-seat quantity and Premium at checkout.** The Bookings checkout takes `staff_logins` and `premium` and sends Stripe the base price at quantity 1, a per-login price at quantity `staff_logins - 1` and a Premium price at quantity 1, each looked up in `BILLING_STRIPE_PRICES` (`bookings-monthly-extra-login:XCD`, `bookings-monthly-premium:XCD`). The amounts live only in `bookings_pricing.py`; the Stripe prices must match them, and creating them stays an owner step (runbook). Changing the quantity of a running subscription is not built.

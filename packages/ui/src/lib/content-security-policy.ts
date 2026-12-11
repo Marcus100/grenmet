@@ -317,7 +317,8 @@ export const ENFORCED_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
  * `'strict-dynamic'` and no `'unsafe-inline'`. `contentSecurityPolicyHeaders`
  * sends no CSP header for them, because a static header could not carry the
  * nonce. Nonces make every page of the app dynamically rendered (#2348):
- * admin from slice 2, account and auth from slice 3. An inline `<script>` the
+ * admin from slice 2, account and auth from slice 3, bookings from slice 4
+ * (Report-Only first: it is not yet in `ENFORCED_APPS`). An inline `<script>` the
  * app renders itself (next-themes' theme script) must carry the nonce, read
  * with `scriptNonceFromHeaders`.
  */
@@ -325,6 +326,7 @@ export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "admin",
   "account",
   "auth",
+  "bookings",
 ]);
 
 export interface CspOptions {

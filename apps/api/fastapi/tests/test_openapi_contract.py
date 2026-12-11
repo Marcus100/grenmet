@@ -287,6 +287,9 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         "export_gl_csv",
         # Printix organiser scan list: a streamed CSV download (printed numbers only).
         "export_org_scans_endpoint",
+        # GMS data exports (#2906): streamed CSV or JSON downloads.
+        "export_products",
+        "export_register_observations",
         # A booking's iCalendar file (text/calendar).
         "get_public_booking_ics",
         # A business's subscribed calendar feed (text/calendar, private cache).

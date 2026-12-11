@@ -12,6 +12,8 @@ from src.utils.secret_value import secret_value
 from .config import BillingConfig, billing_settings
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from stripe.params.checkout import SessionCreateParams
 from .exceptions import (
     BillingLiveModeRefusedError,
@@ -66,6 +68,10 @@ class CheckoutSessionState:
     id: str
     status: str
     url: str | None
+    #: The Bookings options the session was created with (#2898), read back from its
+    #: metadata so a repeat checkout with other options can replace it.
+    extra_logins: int = 0
+    premium: bool = False
 
 
 @dataclass(frozen=True)
@@ -99,11 +105,16 @@ class StripeGateway(Protocol):
         trial_period_days: int | None,
         success_url: str,
         cancel_url: str,
+        extra_login_price_id: str | None = None,
+        extra_login_quantity: int = 0,
+        premium_price_id: str | None = None,
     ) -> CheckoutSessionResult: ...
 
     def get_app_subscription_checkout(
         self, *, session_id: str
     ) -> CheckoutSessionState: ...
+
+    def expire_app_subscription_checkout(self, *, session_id: str) -> None: ...
 
     def create_billing_portal_session(
         self, *, customer_id: str, return_url: str
@@ -178,8 +189,15 @@ class StripeSdkGateway:
         trial_period_days: int | None,
         success_url: str,
         cancel_url: str,
+        extra_login_price_id: str | None = None,
+        extra_login_quantity: int = 0,
+        premium_price_id: str | None = None,
     ) -> CheckoutSessionResult:
         """A subscription Checkout Session for one Barrels app plan (test mode only).
+
+        Bookings (#2898) adds optional items: the per-login price with the number of
+        extra logins as its quantity (left out at 0, which Stripe refuses), and the
+        flat Premium price at quantity 1.
 
         The return URLs are chosen by the service per organisation; this adapter never
         reads a global return URL for app subscriptions.
@@ -194,13 +212,24 @@ class StripeSdkGateway:
             "plan_key": plan_key,
             "app_key": app_key,
         }
+        if extra_login_quantity > 0:
+            metadata["extra_logins"] = str(extra_login_quantity)
+        if premium_price_id:
+            metadata["premium"] = "true"
         subscription_data: dict[str, Any] = {"metadata": metadata}
         if trial_period_days:
             subscription_data["trial_period_days"] = trial_period_days
+        line_items: list[dict[str, Any]] = [{"price": price_id, "quantity": 1}]
+        if extra_login_price_id and extra_login_quantity > 0:
+            line_items.append(
+                {"price": extra_login_price_id, "quantity": extra_login_quantity}
+            )
+        if premium_price_id:
+            line_items.append({"price": premium_price_id, "quantity": 1})
         params: dict[str, Any] = {
             "cancel_url": cancel_url,
             "client_reference_id": subscription_id,
-            "line_items": [{"price": price_id, "quantity": 1}],
+            "line_items": line_items,
             "metadata": metadata,
             "mode": "subscription",
             "subscription_data": subscription_data,
@@ -234,11 +263,24 @@ class StripeSdkGateway:
             session = client.v1.checkout.sessions.retrieve(session_id)
         except stripe.StripeError as exc:
             raise BillingProviderError("Stripe Checkout request failed") from exc
+        metadata = cast("Mapping[str, str]", session.metadata or {})
+        extra = metadata.get("extra_logins", "0")
         return CheckoutSessionState(
             id=session.id,
             status=session.status or "",
             url=session.url if session.status == "open" else None,
+            extra_logins=int(extra) if extra.isdigit() else 0,
+            premium=metadata.get("premium") == "true",
         )
+
+    def expire_app_subscription_checkout(self, *, session_id: str) -> None:
+        """Expire an open Checkout Session, so a replacement can take its place."""
+        secret_key = self._stripe_key()
+        try:
+            client = stripe.StripeClient(secret_key, max_network_retries=2)
+            client.v1.checkout.sessions.expire(session_id)
+        except stripe.StripeError as exc:
+            raise BillingProviderError("Stripe Checkout request failed") from exc
 
     def create_billing_portal_session(
         self, *, customer_id: str, return_url: str
