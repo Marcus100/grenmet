@@ -37,6 +37,8 @@
 
 - **Assignable roles (#3424):** `GET /auth/org/roles?organisation_id=` (org zone, `auth.roles.read` for that organisation, `org_roles.py`) lists ordinary roles within the caller's own delegation ceiling (organisation-wide assignments holding `user.manage`; superusers see all ordinary roles). It never lists a role the caller could not grant. Tests `tests/auth/test_org_assignable_roles.py`. Role definition and assignment routes stay superuser-only (later slice).
 
+- **Lock order (#3357, #3364):** every auth path locks the account row first, then credential rows, then session rows (`revoke_access_material`, passkey ceremonies, `rotate_session`, `second_step_recovery`). Never lock a session before its account. Tests `tests/auth/test_auth_lock_order.py`.
+
 ## Change checklist
 - New permission: declare in its module's manifest (three-part name, `risk`, `entitlement` for an organisation key) and update the snapshot.
 - Session/cookie behaviour: verify `packages/auth`, `apps/web/auth` and every delegating app (root Blast-Radius).

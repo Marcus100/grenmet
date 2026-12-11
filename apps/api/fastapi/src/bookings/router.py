@@ -2055,7 +2055,9 @@ async def list_public_businesses(
     summary="Get a business's booking page",
     description=(
         "Active services and providers for a public booking page. Unknown and "
-        "disabled pages both answer 404. A paused business answers 200 with "
+        "disabled pages both answer 404. A business's old address, for 90 days "
+        "after it moved, answers with its current page: `slug` is the new "
+        "address, so redirect to it. A paused business answers 200 with "
         "`accepting_bookings: false`, its contact details and nothing to book."
     ),
     operation_id="bookingsGetStorefront",
@@ -2064,7 +2066,7 @@ async def list_public_businesses(
 @limiter.limit("60/minute")
 async def get_storefront(*, request: Request, session: SessionDep, slug: str) -> Any:
     _ = request
-    profile = await service.get_public_profile(session, slug)
+    profile = await service.get_storefront_profile(session, slug)
     return await service.storefront(session, profile)
 
 
