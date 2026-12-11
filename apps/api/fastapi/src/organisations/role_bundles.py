@@ -193,14 +193,16 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "bookings-profile-update": (
             "Edit the studio's public page",
-            "Edit the studio's public page: name, address, hours rules and contact "
-            "details. Deposit, link, alert and on/off changes need Payment settings too.",
+            "Edit the studio's public page: name, hours rules, about text and contact "
+            "details. Money, link, alert, booking-address and on/off changes need "
+            "Payment settings too.",
         ),
         "bookings-payment-settings-update": (
             "Change the studio's payment settings",
-            "Change where deposits go (payment link, instructions, who collects), "
-            "the manage-booking address, the alert email and the online booking switch. "
-            "Works together with Edit the studio's public page.",
+            "Change how the studio takes money (deposit rules and payment link, late "
+            "fees, currency), the booking address, the manage link, the alert email and "
+            "the online booking switch. Works together with Edit the studio's public "
+            "page.",
         ),
         "bookings-gallery-add": (
             "Add a photo to the studio gallery",

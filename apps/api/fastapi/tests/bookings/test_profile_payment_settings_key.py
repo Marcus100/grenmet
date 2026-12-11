@@ -31,6 +31,16 @@ SENSITIVE_CHANGES: dict[str, dict[str, Any]] = {
     "manage_url_template": {"manage_url_template": "https://studio.test/m/{token}"},
     "notify_email": {"notify_email": "owner@example.com"},
     "enabled": {"enabled": True},
+    "currency": {"currency": "USD"},
+    "payment_at_booking": {"payment_at_booking": "full_price"},
+    "deposit_mode": {"deposit_mode": "percent", "deposit_percent": 50},
+    "deposit_percent": {"deposit_percent": 50},
+    "deposit_fixed_minor": {"deposit_fixed_minor": 500},
+    "deposit_min_price_minor": {"deposit_min_price_minor": 1000},
+    "deposit_non_refundable": {"deposit_non_refundable": True},
+    "deposit_hold_minutes": {"deposit_hold_minutes": 60},
+    "late_fee_minor": {"late_fee_minor": 500},
+    "late_grace_min": {"late_grace_min": 15},
 }
 
 
@@ -94,7 +104,7 @@ async def test_a_member_with_only_the_profile_key_cannot_change_a_payment_field(
     )
     assert response.status_code == 403, field
     stored = await _put(async_client, setup["admin"], setup["org"], body)
-    assert stored.json()[field] != SENSITIVE_CHANGES[field][field], field
+    assert stored.json().get(field) != SENSITIVE_CHANGES[field][field], field
 
 
 async def test_a_member_may_resend_the_stored_payment_fields_unchanged(
@@ -184,3 +194,28 @@ async def test_owners_and_admins_change_a_payment_field_without_a_grant(
             body | {"notify_email": f"{who}@example.com"},
         )
         assert response.status_code == 200, (who, response.text)
+
+
+async def test_moving_an_existing_booking_address_needs_the_payment_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup, body = await _studio_with_profile(async_client, db_async)
+    await _grant(db_async, setup["org"], setup["owner"], setup["member"], PUBLIC_BUNDLE)
+    moved = body | {"public_slug": f"moved-{uuid.uuid4().hex[:8]}"}
+    refused = await _put(async_client, setup["member"], setup["org"], moved)
+    assert refused.status_code == 403
+    await _grant(
+        db_async, setup["org"], setup["owner"], setup["member"], PAYMENT_BUNDLE
+    )
+    allowed = await _put(async_client, setup["member"], setup["org"], moved)
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json()["public_slug"] == moved["public_slug"]
+
+
+async def test_the_first_booking_address_stays_with_the_profile_key(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    setup = await _setup(db_async)
+    await _grant(db_async, setup["org"], setup["owner"], setup["member"], PUBLIC_BUNDLE)
+    created = await _put(async_client, setup["member"], setup["org"], _body())
+    assert created.status_code == 200, created.text

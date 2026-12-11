@@ -161,14 +161,15 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "bookings.profile.update",
-            "Edit the studio's public page: name, address, hours rules and contact details",
+            "Edit the studio's public page: name, hours rules, about text and contact details",
             binding="organisation",
             entitlement="bookings",
         ),
         PermissionDef(
             "bookings.payment_settings.update",
-            "Change where deposits go and where booking links and alerts are sent, "
-            "and switch online booking on or off",
+            "Change how the studio takes money and where links and alerts go: deposit "
+            "rules and payment link, late fees, currency, booking address, manage link, "
+            "alert email, and the online booking switch",
             binding="organisation",
             entitlement="bookings",
         ),
