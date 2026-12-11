@@ -96,9 +96,9 @@ async def test_only_the_real_consumers_get_a_row(
     assert checked.status_code == 200, checked.text
     issued = await async_client.post(f"{url}/issue", headers=world.h(world.forecaster))
     assert issued.status_code == 200, issued.text
-    assert [r.consumer for r in live.routes_for("aviationmet.aerodrome_warning_issued")] == [
-        "opspicture"
-    ]
+    assert [
+        r.consumer for r in live.routes_for("aviationmet.aerodrome_warning_issued")
+    ] == ["opspicture"]
     every = await db_async.scalars(
         select(outbox.Outbox).where(outbox.Outbox.topic.like("event:%aviationmet.%"))
     )

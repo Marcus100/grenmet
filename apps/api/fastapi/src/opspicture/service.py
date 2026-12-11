@@ -1,5 +1,7 @@
 """Ops picture read (ADR-0079 decision 4). Reads only; the handlers write."""
 
+from collections.abc import Sequence
+
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,20 +21,23 @@ async def read_picture(session: AsyncSession, organisation_id: str) -> OpsPictur
     now = utc_now()
     entitled = await grants.entitled_products(session, organisation_id)
     wanted = [key for key, product in SECTIONS.items() if product in entitled]
-    rows = (
-        await session.scalars(
-            select(PictureItem)
-            .where(
-                PictureItem.organisation_id == organisation_id,
-                PictureItem.active.is_(True),
-                PictureItem.section.in_(wanted),
-                or_(PictureItem.valid_until.is_(None), PictureItem.valid_until > now),
+    rows: Sequence[PictureItem] = []
+    if wanted:
+        rows = (
+            await session.scalars(
+                select(PictureItem)
+                .where(
+                    PictureItem.organisation_id == organisation_id,
+                    PictureItem.active.is_(True),
+                    PictureItem.section.in_(wanted),
+                    or_(
+                        PictureItem.valid_until.is_(None),
+                        PictureItem.valid_until > now,
+                    ),
+                )
+                .order_by(PictureItem.occurred_at.desc(), PictureItem.source_id)
             )
-            .order_by(PictureItem.occurred_at.desc(), PictureItem.source_id)
-        )
-        if wanted
-        else []
-    )
+        ).all()
     by_section: dict[str, list[PictureItemPublic]] = {key: [] for key in SECTIONS}
     for row in rows:
         by_section[row.section].append(

@@ -23,7 +23,10 @@ AVIATIONMET = "aviationmet"
 #: Step suffix to whether the warning is active afterwards. A new step (``amended``,
 #: #3492) is one entry here plus one event in ``register._STEPS``.
 _STEPS = {"issued": True, "cancelled": False, "expired": False}
-_KINDS = {"aerodrome_warning": "Aerodrome warning", "wind_shear_warning": "Wind shear warning"}
+_KINDS = {
+    "aerodrome_warning": "Aerodrome warning",
+    "wind_shear_warning": "Wind shear warning",
+}
 
 
 def _naive(moment: datetime) -> datetime:
