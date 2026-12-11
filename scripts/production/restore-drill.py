@@ -38,8 +38,13 @@ DEFAULT_MAX_AGE_HOURS = 24
 # Payload CMS tracks its own migrations; it has no Alembic version table.
 DEFAULT_NON_ALEMBIC = "cms"
 # The scheduled production backup (backup-database.yml) writes one dump per database
-# to production/YYYY/MM/DD/<database>_<YYYYMMDD_HHMMSS>.dump and no marker file.
-DAILY_DUMP = re.compile(r"(.+)_(\d{8}_\d{6})\.dump")
+# to production/YYYY/MM/DD/<database>_<YYYYMMDD_HHMMSS>.dump.age (encrypted with age
+# since #2356; older objects are plain .dump until the lifecycle rule expires them)
+# and no marker file.
+DAILY_DUMP = re.compile(r"(.+)_(\d{8}_\d{6})\.dump(?:\.age)?")
+# Every age file starts with this line (age-encryption.org/v1 format).
+AGE_MAGIC = b"age-encryption.org/v1\n"
+AGE_X25519 = b"-> X25519 "
 DAILY_DAY = re.compile(r"\d{4}/\d{2}/\d{2}")
 YEAR_FOLDER = re.compile(r"production/\d{4}/")
 # backup-core.py writes <environment>/core/<batch>/<database>.dump, then
@@ -339,8 +344,47 @@ def check_database(
     return problems
 
 
+def check_age_header(path):
+    """Raise unless ``path`` starts like an age file addressed to an X25519 recipient.
+
+    This is all a job without the private key can prove: the object is a real age
+    file, not a plaintext dump. It cannot show who it is addressed to.
+    """
+    with Path(path).open("rb") as source:
+        head = source.read(len(AGE_MAGIC) + len(AGE_X25519))
+    if head != AGE_MAGIC + AGE_X25519:
+        raise ValueError("Backup object is not an age file addressed to an X25519 key")
+
+
+def decrypt_age(source, destination, identity):
+    """Decrypt with the owner's private key file; never prints age's output."""
+    try:
+        run(
+            ["age", "-d", "-i", str(identity), "-o", str(destination), str(source)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+        )
+    except FileNotFoundError:
+        raise ValueError("age is not installed on this runner") from None
+    except subprocess.CalledProcessError:
+        raise ValueError("age could not decrypt the backup with this key") from None
+
+
 def describe_backup(backup):
     """One summary line for the backup set that was restored."""
+    sealed = backup.get("encrypted_only")
+    line = _describe_pick(backup)
+    if sealed:
+        line += (
+            f"\n- Encrypted, not restored: {', '.join(sealed)}. Only the age header was "
+            "checked (a real age file, not a plaintext dump); the private key is held "
+            "offline, so the restore itself needs the owner's manual decrypt test "
+            "(docs/operations/restore-drill.md)."
+        )
+    return line
+
+
+def _describe_pick(backup):
     if backup.get("pick") != "oldest":
         return "- Backup picked: newest"
     if not backup.get("taken_at"):
@@ -366,8 +410,14 @@ def render_summary(
     ``backup`` describes the set that was picked (see ``describe_backup``)."""
     total = sum(timings.values())
     verdict = "PASSED" if not problems and total <= max_seconds else "FAILED"
+    # Nothing restored (encrypted backups, no key): never headline that as a pass.
+    headline = (
+        "ENCRYPTED, NOT RESTORED"
+        if verdict == "PASSED" and backup and backup.get("encrypted_only") and not results
+        else verdict
+    )
     lines = [
-        f"## Restore drill: {verdict}",
+        f"## Restore drill: {headline}",
         "",
         f"- Environment: {environment}",
         *([describe_backup(backup)] if backup else []),
@@ -452,7 +502,7 @@ class Source:
             if self.source_dir:
                 folder = self.source_dir / prefix
                 keys += (
-                    [f"{prefix}{p.name}" for p in folder.glob("*.dump")]
+                    [f"{prefix}{p.name}" for p in folder.glob("*.dump*")]
                     if folder.is_dir()
                     else []
                 )
@@ -1112,14 +1162,33 @@ def drill(args):
                 "age_days": max(0, (now - taken).days),
                 "skipped_incomplete": skipped,
             }
-        dumps = {}
+        dumps, sealed = {}, []
         for name, key in entries:
-            dumps[name] = work / f"{name}.dump"
-            source.fetch(key, dumps[name])
+            if not key.endswith(".age"):
+                # Legacy plaintext object from before encryption (#2356).
+                dumps[name] = work / f"{name}.dump"
+                source.fetch(key, dumps[name])
+                continue
+            encrypted = work / f"{name}.dump.age"
+            source.fetch(key, encrypted)
+            check_age_header(encrypted)
+            if args.age_identity:
+                dumps[name] = work / f"{name}.dump"
+                decrypt_age(encrypted, dumps[name], args.age_identity)
+            else:
+                sealed.append(name)
+            encrypted.unlink()
+        if sealed:
+            backup["encrypted_only"] = sorted(sealed)
+            if api:
+                problems.append(
+                    "the API check needs --age-identity: encrypted backups cannot be restored without the private key"
+                )
         timings["download"] = time.monotonic() - started
 
         started = time.monotonic()
-        postgres.start()
+        if dumps:
+            postgres.start()
         timings["start database"] = time.monotonic() - started
 
         started = time.monotonic()
@@ -1244,6 +1313,11 @@ def main(argv=None):
     )
     parser.add_argument("--api-timeout", type=int, default=DEFAULT_API_TIMEOUT)
     parser.add_argument("--main-database", default=DEFAULT_MAIN_DATABASE)
+    parser.add_argument(
+        "--age-identity",
+        help="age private key file, to decrypt encrypted backups before restoring. "
+        "Scheduled CI runs have none: they only check the age header",
+    )
     args = parser.parse_args(argv)
     if args.image not in ALLOWED_POSTGRES_IMAGES:
         # The drill holds the production backup, so it only ever runs a reviewed
