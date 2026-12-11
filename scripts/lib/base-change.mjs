@@ -12,13 +12,8 @@
 // nothing about the new base. Only a new push or a close and reopen creates a
 // run that sees the new base.
 
-// Required status contexts that only a pull_request_target workflow reports
-// (Labeler's "Apply risk tier"). It runs on the PR head, re-runs itself when
-// the base changes, and never runs on a push to dev, so the retarget guard
-// and the dev-commit promotion gate both leave it out.
-export const PR_ONLY_CHECKS = new Set(["Apply risk tier"]);
-
-// Workflows that produce the other required status contexts of infra/github/
+// Workflows that produce the required status contexts (except the
+// pull-request-only ones in scripts/ci/promotion-checks.mjs PR_ONLY_CHECKS) of infra/github/
 // rulesets.json (api-client, Biome Check, Build Web Apps, CI Success,
 // Peer Dependencies, Type Check). A test keeps this list in step.
 export const REQUIRED_WORKFLOWS = [

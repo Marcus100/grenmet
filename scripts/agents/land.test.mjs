@@ -8,7 +8,8 @@ import {
   findBlockedPattern,
   missingReviewLines,
 } from "../../.claude/hooks/block-dangerous-git.mjs";
-import { PR_ONLY_CHECKS, REQUIRED_WORKFLOWS } from "../lib/base-change.mjs";
+import { PR_ONLY_CHECKS } from "../ci/promotion-checks.mjs";
+import { REQUIRED_WORKFLOWS } from "../lib/base-change.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { hasSecurityReview } from "../ops/promote-staging.mjs";
 import {

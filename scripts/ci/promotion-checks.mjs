@@ -2,7 +2,14 @@
 // promote-images.mjs and promotion-verified.mjs (kept apart so the two do not
 // import each other through select-images.mjs).
 
-import { PR_ONLY_CHECKS } from "../lib/base-change.mjs";
+/**
+ * Required status contexts that only a pull_request_target workflow reports
+ * (Labeler's "Apply risk tier"). It runs on the PR head, re-runs itself when
+ * the base changes, and never runs on a push to dev, so the dev-commit
+ * promotion gate and the retarget guard both leave it out. Kept in this
+ * owner-merge file on purpose: it decides what promotion may skip.
+ */
+export const PR_ONLY_CHECKS = new Set(["Apply risk tier"]);
 
 const TREE = /^[0-9a-f]{40}$/u;
 const DEV_HISTORY_DEPTH = "2000";
