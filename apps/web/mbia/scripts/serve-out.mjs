@@ -99,6 +99,7 @@ export function containerHeaderEntries(entries) {
   return entries.filter(([key]) => !SET_BY_TRAEFIK.has(key.toLowerCase()));
 }
 
+const PROJECT_ID = /^\d+$/u;
 const REPORTING_ENDPOINT = /^csp-endpoint="([^"]+)"$/u;
 
 /**
@@ -113,15 +114,25 @@ export function reportUrlFromDsn(dsn, environment) {
   } catch {
     return null;
   }
-  const projectId = url.pathname.split("/").filter(Boolean).at(-1);
-  if (url.protocol !== "https:" || !url.username || !projectId) {
+  const segments = url.pathname.split("/").filter(Boolean);
+  const projectId = segments.at(-1);
+  if (
+    url.protocol !== "https:" ||
+    !url.username ||
+    !projectId ||
+    !PROJECT_ID.test(projectId)
+  ) {
     return null;
   }
+  const prefix = segments
+    .slice(0, -1)
+    .map((segment) => `/${segment}`)
+    .join("");
   const params = new URLSearchParams({ sentry_key: url.username });
   if (environment) {
     params.set("sentry_environment", environment);
   }
-  return `${url.origin}/api/${projectId}/security/?${params.toString()}`;
+  return `${url.origin}${prefix}/api/${projectId}/security/?${params.toString()}`;
 }
 
 /**
@@ -163,8 +174,8 @@ export function withRuntimeReporting(entries, env) {
       return [
         key,
         value
-          .replaceAll(baked, runtime)
-          .replaceAll(bakedOrigin, new URL(runtime).origin),
+          .replaceAll(baked, () => runtime)
+          .replaceAll(bakedOrigin, () => new URL(runtime).origin),
       ];
     });
 }
