@@ -1,0 +1,145 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { getMyProfile, getMyProfilePhotoOnce, getMyUsernameStatus } = vi.hoisted(
+  () => ({
+    getMyProfile: vi.fn(),
+    getMyProfilePhotoOnce: vi.fn(),
+    getMyUsernameStatus: vi.fn(),
+  })
+);
+vi.mock("@/lib/account-profile-api", () => ({ getMyProfile }));
+vi.mock("@/lib/profile-photo-api", () => ({ getMyProfilePhotoOnce }));
+vi.mock("@/lib/account-username-api", () => ({ getMyUsernameStatus }));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+vi.mock("@/app/profile/actions", () => ({
+  savePhoneAction: vi.fn(),
+  saveNameAction: vi.fn(),
+}));
+vi.mock("./actions", () => ({ finishOnboardingAction: vi.fn() }));
+vi.mock("@/components/profile-photo/profile-photo-panel", () => ({
+  ProfilePhotoPanel: () => <p>photo panel</p>,
+}));
+vi.mock("@/components/account-page", () => ({
+  AccountPage: ({
+    children,
+    description,
+    title,
+  }: {
+    children: React.ReactNode;
+    description?: string;
+    title: string;
+  }) => (
+    <main>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      {children}
+    </main>
+  ),
+}));
+vi.mock("@/lib/session", () => ({
+  requireSession: vi.fn(async () => ({
+    accessToken: "tok-1",
+    email: "kezia@example.com",
+    name: "kezia",
+    userId: "11111111-1111-4111-8111-111111111111",
+  })),
+}));
+
+import WelcomePage from "./page";
+
+const PURPOSE = /Businesses you book with see it/u;
+const NEW = {
+  email: "kezia@example.com",
+  first_name: "kezia",
+  last_name: "",
+  name_is_placeholder: true,
+  phone: null,
+};
+
+function open(step?: string) {
+  return WelcomePage({ searchParams: Promise.resolve(step ? { step } : {}) });
+}
+
+beforeEach(() => {
+  getMyProfile.mockResolvedValue(NEW);
+  getMyProfilePhotoOnce.mockResolvedValue(null);
+  getMyUsernameStatus.mockResolvedValue({ state: "fix" });
+});
+afterEach(cleanup);
+
+describe("WelcomePage", () => {
+  it("starts a new account on the name step with progress and a purpose line", async () => {
+    render(await open());
+
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "What should we call you?",
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("First name")).toHaveValue("");
+    expect(screen.getByText("Profile 40% complete")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
+    expect(screen.getByText(PURPOSE)).toBeInTheDocument();
+  });
+
+  it("skips a step with a plain link to the next one", async () => {
+    render(await open("name"));
+
+    expect(
+      screen.getByRole("link", { name: "Skip this step" })
+    ).toHaveAttribute("href", "/welcome?step=phone");
+    expect(screen.getByRole("link", { name: "Skip" })).toHaveAttribute(
+      "href",
+      "/welcome?step=phone"
+    );
+    expect(
+      screen.getByRole("button", { name: "Skip setup, go to my account" })
+    ).toBeInTheDocument();
+  });
+
+  it("shows the phone, photo and preferences steps", async () => {
+    render(await open("phone"));
+    expect(screen.getByLabelText("Phone number")).toBeInTheDocument();
+    cleanup();
+
+    render(await open("photo"));
+    expect(screen.getByText("photo panel")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute(
+      "href",
+      "/welcome?step=preferences"
+    );
+    cleanup();
+
+    render(await open("preferences"));
+    expect(
+      screen.getByRole("link", { name: "Open notification preferences" })
+    ).toHaveAttribute("href", "/notifications");
+    expect(screen.getByRole("button", { name: "Finish" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Skip this step" })).toBeNull();
+  });
+
+  it("resumes at the first empty field and ignores an unknown step", async () => {
+    getMyProfile.mockResolvedValue({
+      ...NEW,
+      first_name: "Kezia",
+      name_is_placeholder: false,
+    });
+
+    render(await open("//evil.example"));
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Add a phone number" })
+    ).toBeInTheDocument();
+  });
+
+  it("still opens when the photo and username reads fail", async () => {
+    getMyProfilePhotoOnce.mockRejectedValue(new Error("down"));
+    getMyUsernameStatus.mockRejectedValue(new Error("down"));
+
+    render(await open("name"));
+
+    expect(screen.getByText("Profile 25% complete")).toBeInTheDocument();
+  });
+});
