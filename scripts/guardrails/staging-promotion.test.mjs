@@ -924,3 +924,46 @@ test("the tier comes from the rules at the dev tip, not from main (#3449)", () =
     deps.git = saved;
   }
 });
+
+test("the dev-tip classifier runs without the token (#3449)", () => {
+  const saved = deps.git;
+  const savedToken = process.env.GH_TOKEN;
+  process.env.GH_TOKEN = "secret-token";
+  try {
+    deps.git = (args) =>
+      args[1].endsWith(".mjs")
+        ? "console.log('risk-tier: ' + (process.env.GH_TOKEN ? 'high' : 'low'));"
+        : "{}";
+    assert.equal(devTipTier([[{ filename: "docs/a.md" }]], 1), "low");
+  } finally {
+    deps.git = saved;
+    if (savedToken === undefined) delete process.env.GH_TOKEN;
+    else process.env.GH_TOKEN = savedToken;
+  }
+});
+
+test("a disarm that also fails is reported, and the original error is rethrown (#3449)", () => {
+  fakeGh({ runningPolls: 0 });
+  const inner = deps.gh;
+  let failed = false;
+  deps.gh = (args) => {
+    const line = args.join(" ");
+    if (!failed && line.startsWith("run list")) {
+      failed = true;
+      throw new Error("gh api failed");
+    }
+    if (line.startsWith("pr list")) throw new Error("list failed");
+    return inner(args);
+  };
+  const logged = [];
+  const log = console.log;
+  console.log = (text) => logged.push(String(text));
+  try {
+    assert.throws(() => withEnv(() => main()), GH_FAILED);
+  } finally {
+    console.log = log;
+  }
+  assert.ok(
+    logged.some((l) => l.startsWith("::error::") && l.includes("list failed"))
+  );
+});

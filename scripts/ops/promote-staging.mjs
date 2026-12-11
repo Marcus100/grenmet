@@ -205,7 +205,12 @@ export function devTipTier(pages, expected) {
         "--expected",
         String(expected),
       ],
-      { encoding: "utf8", timeout: 60_000 }
+      {
+        encoding: "utf8",
+        // The dev-tip classifier is pure: it gets no token or other secret.
+        env: { PATH: process.env.PATH },
+        timeout: 60_000,
+      }
     );
     const tier = TIER_LINE.exec(out)?.[1];
     return tier ?? "high";
@@ -597,6 +602,24 @@ function upsertPr(planned) {
   return Number(url.split("/").pop());
 }
 
+/**
+ * A failed lookup refuses and goes red, but must not leave an earlier armed
+ * promotion PR armed for this run (#3449). If the disarm fails too, the caller
+ * still rethrows the original error; this says where the owner will see that a
+ * promotion PR may be left armed.
+ */
+function disarmAfterFailedLookup() {
+  try {
+    disarmOpenPromotion();
+  } catch (disarmError) {
+    const reason =
+      disarmError instanceof Error ? disarmError.message : String(disarmError);
+    const note = `Could not disarm the open promotion PR after a failed lookup (${reason}); check it by hand.`;
+    console.log(`::error::${note}`);
+    summary(note);
+  }
+}
+
 function main() {
   assertStagingOnly();
   const decision = gate(process.env);
@@ -613,13 +636,7 @@ function main() {
   try {
     first = plan({ waitForCi: true });
   } catch (error) {
-    // A failed lookup refuses and goes red, but must not leave an earlier
-    // armed promotion PR armed for this run (#3449).
-    try {
-      disarmOpenPromotion();
-    } catch {
-      // The original error is the one to report.
-    }
+    disarmAfterFailedLookup();
     throw error;
   }
   if (first.skip) {
