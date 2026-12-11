@@ -1,7 +1,9 @@
 """Admin moderation queue for organiser verification (zone ``admin``, ADR-0025).
 
 Staff session routes. Moderators (``events.moderate``) and superusers read the
-queue and cases; only an MFA superuser decides. Decisions go through
+queue and cases; an MFA superuser rejects, and approval needs the global key
+``events.organisers.approve`` with a step-up (never for an organiser the caller belongs to;
+a rejected one only by a superuser). Decisions go through
 ``organisations.service.decide_verification`` (one write path, one audit entry).
 """
 
@@ -91,7 +93,8 @@ async def get_verification_case(
         "Needs `events.organisers.approve` (superusers hold it), an MFA session and a fresh "
         "step-up (403 `step_up_required`). "
         "Verifies the organisation, so its organiser can publish, and queues "
-        "`organiser.approved`. 409 when already verified."
+        "`organiser.approved`. 403 for a member of the organisation; 409 when already "
+        "verified, or when rejected and the caller is not a superuser."
     ),
     responses=_DECIDE,
 )

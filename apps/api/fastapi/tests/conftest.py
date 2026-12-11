@@ -478,6 +478,9 @@ def _open_step_up_gate(
         return
     from src.auth import step_up
     from src.dependencies import (
+        CurrentUser,
+        SessionDep,
+        TokenDep,
         get_current_active_superuser,
         get_current_mfa_superuser,
         get_step_up_superuser,
@@ -502,7 +505,24 @@ def _open_step_up_gate(
     )
     app.dependency_overrides[require_console_step_up] = open_console_gate
     # The keyed variant for routes that hold a global key (#3424): its key check stays.
-    app.dependency_overrides[require_holder_step_up] = open_console_gate
+    # Under ``mfa_step_up_gate`` a superuser keeps the authenticator and MFA-session
+    # checks and only the step-up stamp is skipped.
+    if request.node.get_closest_marker("mfa_step_up_gate"):
+
+        async def mfa_holder_gate(
+            current_user: CurrentUser, session: SessionDep, token: TokenDep
+        ) -> None:
+            from src.auth import privileged_mfa, superuser_mfa
+
+            if current_user.is_superuser:
+                superuser_mfa.require_superuser_mfa(current_user)
+                await privileged_mfa.require_mfa_session(
+                    session, current_user, token=token
+                )
+
+        app.dependency_overrides[require_holder_step_up] = mfa_holder_gate
+    else:
+        app.dependency_overrides[require_holder_step_up] = open_console_gate
     try:
         yield
     finally:
