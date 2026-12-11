@@ -83,7 +83,19 @@ DOMAIN = Domain(
         # its membership, never through a staff role. Role bundles arrive in S1.
         PermissionDef(
             "events.listings.manage",
-            "Create, edit, publish, cancel and postpone the organisation's events",
+            "Create, edit, publish and postpone the organisation's events. No route checks it now; it stays in the events-manager bundle (cancelling is events.listings.cancel)",
+            binding="organisation",
+            entitlement="events",
+        ),
+        PermissionDef(
+            "events.listings.cancel",
+            "Cancel the organisation's events",
+            binding="organisation",
+            entitlement="events",
+        ),
+        PermissionDef(
+            "events.listings.cancel_refund",
+            "Cancel an event that has paid sales, which refunds its buyers (also needs events.listings.cancel)",
             binding="organisation",
             entitlement="events",
         ),
@@ -101,7 +113,13 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "events.refunds.issue",
-            "Record manual refunds of outlet tickets",
+            "Record manual refunds of outlet tickets (cancelling an order is events.orders.cancel)",
+            binding="organisation",
+            entitlement="events",
+        ),
+        PermissionDef(
+            "events.orders.cancel",
+            "Cancel the organisation's ticket orders",
             binding="organisation",
             entitlement="events",
         ),

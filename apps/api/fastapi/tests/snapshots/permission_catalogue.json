@@ -640,13 +640,29 @@
       "audit_reads": false,
       "description": "Admit tickets at the door and see the door manifest"
     },
+    "events.listings.cancel": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel the organisation's events"
+    },
+    "events.listings.cancel_refund": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel an event that has paid sales, which refunds its buyers (also needs events.listings.cancel)"
+    },
     "events.listings.manage": {
       "binding": "organisation",
       "entitlement": "events",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Create, edit, publish, cancel and postpone the organisation's events"
+      "description": "Create, edit, publish and postpone the organisation's events. No route checks it now; it stays in the events-manager bundle (cancelling is events.listings.cancel)"
     },
     "events.member.write": {
       "binding": "global",
@@ -704,6 +720,14 @@
       "audit_reads": false,
       "description": "Staff: take payments at the till for any organiser's event (needs two-step sign-in)"
     },
+    "events.orders.cancel": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel the organisation's ticket orders"
+    },
     "events.organiser.manage": {
       "binding": "global",
       "entitlement": "events",
@@ -718,7 +742,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Record manual refunds of outlet tickets"
+      "description": "Record manual refunds of outlet tickets (cancelling an order is events.orders.cancel)"
     },
     "events.settlement.view": {
       "binding": "organisation",
@@ -896,13 +920,21 @@
       "audit_reads": false,
       "description": "Read training history within assigned departments"
     },
+    "incidents.incidents.close": {
+      "binding": "organisation",
+      "entitlement": "incidents",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Incidents: close incidents"
+    },
     "incidents.incidents.manage": {
       "binding": "organisation",
       "entitlement": "incidents",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: close and reopen incidents"
+      "description": "Incidents: the former combined close and reopen key; no route checks it now, bundles still hold it"
     },
     "incidents.incidents.private": {
       "binding": "organisation",
@@ -919,6 +951,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Incidents: read incidents, categories and checklists (not private notes)"
+    },
+    "incidents.incidents.reopen": {
+      "binding": "organisation",
+      "entitlement": "incidents",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Incidents: reopen closed incidents"
     },
     "incidents.incidents.write": {
       "binding": "organisation",
@@ -1312,13 +1352,29 @@
       "audit_reads": false,
       "description": "View rosters"
     },
+    "safety.actions.verify": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: verify a corrective action"
+    },
     "safety.cases.approve": {
       "binding": "organisation",
       "entitlement": "safety",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: accept a tolerable risk, verify corrective actions, close and reopen cases"
+      "description": "Safety: the former combined approval key; no route checks it now, bundles still hold it"
+    },
+    "safety.cases.close": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: close and reopen cases"
     },
     "safety.cases.read": {
       "binding": "organisation",
@@ -1336,6 +1392,14 @@
       "audit_reads": false,
       "description": "Safety: report and work cases, assess risk, set and progress corrective actions"
     },
+    "safety.investigation.approve": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: approve or return an investigation, or record that none is needed"
+    },
     "safety.read": {
       "binding": "organisation",
       "entitlement": "safety",
@@ -1343,6 +1407,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Safety data"
+    },
+    "safety.risk.accept": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: accept a tolerable residual risk"
     },
     "safety.settings.manage": {
       "binding": "organisation",

@@ -823,3 +823,52 @@ async def test_an_unrelated_edit_needs_no_step_up_even_with_a_console_role(
 
     assert response.status_code == 200, response.text
     assert real_gate == []
+
+
+@pytest.mark.asyncio
+async def test_setting_the_end_date_to_today_restores_and_needs_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    """The last day is still worked, so an end date of today makes the record live
+    again, and the console role with it (#3453)."""
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+    past = local_today() - timedelta(days=3)
+    await _set_employment(db_async, pid, end_date=past)
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={"employment": {"end_date": local_today().isoformat()}},
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    assert await _record_state(db_async, pid) == (EmploymentStatus.ACTIVE, past)
+
+
+@pytest.mark.asyncio
+async def test_status_and_end_date_in_one_request_restore_and_need_step_up(
+    async_client: AsyncClient, db_async: AsyncSession, real_gate: list[str]
+) -> None:
+    caller, person, _ = await _person(db_async, "console-tsu")
+    pid = person.id
+    past = local_today() - timedelta(days=3)
+    await _set_employment(
+        db_async, pid, status=EmploymentStatus.TERMINATED, end_date=past
+    )
+
+    response = await async_client.patch(
+        EMPLOYMENT.format(pid),
+        json={
+            "employment": {
+                "status": "ACTIVE",
+                "end_date": (local_today() + timedelta(days=30)).isoformat(),
+            }
+        },
+        headers=_headers(caller),
+    )
+
+    assert response.status_code == 403, response.text
+    assert real_gate == ["step-up"]
+    assert await _record_state(db_async, pid) == (EmploymentStatus.TERMINATED, past)
