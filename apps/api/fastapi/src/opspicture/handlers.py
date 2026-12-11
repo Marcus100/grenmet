@@ -20,6 +20,12 @@ from .models import PictureItem
 logger = logging.getLogger(__name__)
 
 AVIATIONMET = "aviationmet"
+INCIDENTS = "incidents"
+#: Incident event name to whether the incident is active afterwards.
+_INCIDENT_STEPS = {
+    "incidents.incident_opened": True,
+    "incidents.incident_closed": False,
+}
 #: Step suffix to whether the warning is active afterwards. ``amended`` (#3492) needs
 #: more than an entry here: the superseded item (``supersedes_id``) must be ended too.
 _STEPS = {"issued": True, "cancelled": False, "expired": False}
@@ -81,6 +87,47 @@ async def on_aviationmet_warning(
     )
     if active:
         # An issue never reopens an item an end event already closed.
+        statement = statement.on_conflict_do_nothing(index_elements=_KEY)
+    else:
+        statement = statement.on_conflict_do_update(
+            index_elements=_KEY, set_={"active": False, "updated_at": now}
+        )
+    await session.execute(statement)
+
+
+async def on_incident(session: AsyncSession, event: IntegrationEvent) -> None:
+    """Keep the incidents section: an opening adds the item, a closing ends it.
+    A closing that arrives first stays closed. Anything else is ignored."""
+    active = _INCIDENT_STEPS.get(event.name)
+    data = event.data.model_dump()
+    organisation_id = event.organisation_id
+    incident_id = data.get("incident_id")
+    if active is None or not organisation_id or not incident_id:
+        logger.info(
+            "Ops picture ignored an event it has no handler for",
+            extra={"area": "opspicture"},
+        )
+        return
+    reference = data.get("reference")
+    title = (
+        f"{reference}: {data.get('title', '')}"
+        if reference
+        else str(data.get("title", ""))
+    )
+    now = utc_now()
+    statement = pg_insert(PictureItem).values(
+        organisation_id=organisation_id,
+        section=INCIDENTS,
+        source_id=str(incident_id),
+        title=title[:200],
+        severity=str(data.get("severity", "warning"))[:20],
+        occurred_at=_naive(event.occurred_at),
+        valid_until=None,
+        active=active,
+        updated_at=now,
+    )
+    if active:
+        # An opening never reopens an item a closing already ended.
         statement = statement.on_conflict_do_nothing(index_elements=_KEY)
     else:
         statement = statement.on_conflict_do_update(

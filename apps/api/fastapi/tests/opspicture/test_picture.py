@@ -77,10 +77,14 @@ async def _org(db: AsyncSession, *apps: str) -> tuple[str, User, User, User]:
 
 
 async def test_the_manifest_follows_the_six_declared_warning_events() -> None:
-    warnings = [c for c in DOMAIN.consumes if c.event.startswith("aviationmet.")]
+    warnings = [
+        c for c in DOMAIN.consumes if c.handler.endswith(":on_aviationmet_warning")
+    ]
     assert {c.event for c in warnings} == set(EVENT_NAMES.values())
-    assert {c.handler for c in warnings} == {
-        "src.opspicture.handlers:on_aviationmet_warning"
+    assert {c.handler for c in DOMAIN.consumes} == {
+        "src.opspicture.handlers:on_aviationmet_warning",
+        "src.opspicture.handlers:on_incident",
+        "src.opspicture.handlers:on_opslog_entry",
     }
 
 
@@ -208,7 +212,6 @@ async def test_a_reader_gets_the_active_warnings_in_one_call(
     body = response.json()
     assert body["organisation_id"] == org
     section = {s["key"]: s for s in body["sections"]}["aviationmet"]
-    assert section["key"] == "aviationmet"
     assert section["enabled"] is True
     assert [i["id"] for i in section["items"]] == ["live"]
     assert section["items"][0]["title"] == "Aerodrome warning TGPY: heavy rain"
@@ -241,6 +244,7 @@ async def test_a_switched_off_module_leaves_its_section_empty(
     assert response.status_code == 200, response.text
     assert response.json()["sections"] == [
         {"key": "aviationmet", "enabled": False, "items": []},
+        {"key": "incidents", "enabled": False, "items": []},
         {"key": "opslog", "enabled": False, "items": []},
     ]
 

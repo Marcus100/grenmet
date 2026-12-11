@@ -14,7 +14,11 @@ from .schemas import OpsPicture, PictureItemPublic, PictureSection
 
 #: Section key to the entitlement that feeds it, in display order. A switched-off
 #: product leaves its section empty rather than failing the call.
-SECTIONS: dict[str, str] = {"aviationmet": "aviationmet", "opslog": "opslog"}
+SECTIONS: dict[str, str] = {
+    "aviationmet": "aviationmet",
+    "incidents": "incidents",
+    "opslog": "opslog",
+}
 
 #: Section key to the other module's read key the caller must also hold. A section
 #: that shows another module's free text (an ops log entry) is not an exception
@@ -78,9 +82,7 @@ async def read_picture(
         organisation_id=organisation_id,
         generated_at=now,
         sections=[
-            PictureSection(
-                key=key, enabled=key in visible, items=by_section[key]
-            )
+            PictureSection(key=key, enabled=key in visible, items=by_section[key])
             for key in SECTIONS
         ],
     )
