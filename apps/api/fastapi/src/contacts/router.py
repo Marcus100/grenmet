@@ -10,7 +10,8 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, status
 
-from src.dependencies import AdminUser, SessionDep
+from src.auth.models import User
+from src.dependencies import SessionDep, require_global_permission
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import (
     OrgContext,
@@ -51,6 +52,11 @@ ContactMerger = Annotated[
 ]
 ContactEraser = Annotated[
     OrgContext, Depends(require_org_permission("contacts.contacts.erase"))
+]
+
+# Platform-wide read: one global key; a superuser holds every global key (#3424).
+ContactsAdminReader = Annotated[
+    User, Depends(require_global_permission("contacts.admin.read"))
 ]
 
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
@@ -298,14 +304,17 @@ async def erase_org_contact(
     "/admin/contacts",
     response_model=ContactListPublic,
     summary="List contacts across organisations",
-    description="Superuser read. Filter by `organisation_id`; same search as the organisation list.",
+    description=(
+        "Needs `contacts.admin.read` (superusers hold it). Filter by `organisation_id`; "
+        "same search as the organisation list."
+    ),
     operation_id="contactsListAdminContacts",
     responses={**AUTHENTICATED, **BAD_REQUEST},
 )
 async def list_admin_contacts(
     *,
     session: SessionDep,
-    _admin: AdminUser,
+    _admin: ContactsAdminReader,
     pagination: PaginationDep,
     organisation_id: Annotated[str | None, Query(max_length=100)] = None,
     q: Annotated[str | None, Query(max_length=254)] = None,

@@ -79,6 +79,15 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         ),
         "events-refunds": frozenset({"events.refunds.issue", "events.orders.cancel"}),
         "events-team": frozenset({"events.team.manage"}),
+        # Webhooks (#3424): one bundle per key; owners and admins hold them all.
+        "webhooks-endpoints-read": frozenset({"webhooks.endpoints.read"}),
+        "webhooks-endpoints-create": frozenset({"webhooks.endpoints.create"}),
+        "webhooks-endpoints-update": frozenset({"webhooks.endpoints.update"}),
+        "webhooks-endpoints-delete": frozenset({"webhooks.endpoints.delete"}),
+        "webhooks-secret-rotate": frozenset({"webhooks.secret.rotate"}),
+        "webhooks-endpoints-test": frozenset({"webhooks.endpoints.test"}),
+        "webhooks-deliveries-read": frozenset({"webhooks.deliveries.read"}),
+        "webhooks-team": frozenset({"webhooks.team.manage"}),
         # Payments (#3424). Owners and admins hold every payments key through the role
         # rule; one bundle per key lets an organisation hand out a single action.
         "payments-team": frozenset({"payments.team.manage"}),
@@ -313,6 +322,38 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Issue refunds on ticket sales and cancel orders.",
         ),
         "events-team": ("Team manager", "Give and remove Events roles for others."),
+        "webhooks-endpoints-read": (
+            "See webhook endpoints",
+            "List webhook endpoints and the event types they can listen to.",
+        ),
+        "webhooks-endpoints-create": (
+            "Add webhook endpoints",
+            "Register a new webhook endpoint.",
+        ),
+        "webhooks-endpoints-update": (
+            "Edit webhook endpoints",
+            "Change a webhook endpoint's URL, events or status.",
+        ),
+        "webhooks-endpoints-delete": (
+            "Delete webhook endpoints",
+            "Delete a webhook endpoint.",
+        ),
+        "webhooks-secret-rotate": (
+            "Rotate webhook secrets",
+            "Replace a webhook endpoint's signing secret.",
+        ),
+        "webhooks-endpoints-test": (
+            "Test webhook endpoints",
+            "Send a test event to a webhook endpoint.",
+        ),
+        "webhooks-deliveries-read": (
+            "See webhook deliveries",
+            "See what was sent to a webhook endpoint and how it answered.",
+        ),
+        "webhooks-team": (
+            "Webhooks team manager",
+            "Give and remove Webhooks roles for others.",
+        ),
         "payments-team": (
             "Payments team manager",
             "Give and remove Payments roles for others.",
