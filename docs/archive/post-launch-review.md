@@ -30,6 +30,6 @@ Prioritise remaining work in this order, subject to operational acceptance:
 5. Adoption/guidance refinements and evidence reporting (F32–F33). People/HR
    follow-up belongs to its separate owner.
 
-Retain original F/E identifiers from the [product backlog](../internal/gms-product-strategy-and-roadmap.md).
+Retain original F/E identifiers from the [product backlog](../archive/gms-product-strategy-and-roadmap.md).
 Deferred Bus/Stores/IT/Resources and wider services require reprioritisation;
 their existing navigation is not evidence of readiness.

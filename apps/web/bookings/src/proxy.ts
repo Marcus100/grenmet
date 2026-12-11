@@ -35,7 +35,8 @@ const HANDLER_PATHS: ReadonlySet<string> = new Set([
  * Whether a request is for a route handler that sets its own caching: the
  * `/files/<id>` logos (`public, max-age=60`), the studio manifest
  * (`public, max-age=3600`), robots, sitemap, llms.txt, the report intake,
- * `/api/*` and the `/<slug>/booking/<token>/ics` file. Headers a proxy sets on
+ * `/api/*`, the `/studio-icons/<name>.png` static files and the
+ * `/<business-slug>/booking/<token>/ics` file. Headers a proxy sets on
  * the response override the handler's, so these are left alone (#3462).
  * Everything else is a document. This is an explicit list, never a guess from
  * the shape of the path: a signed token has dots (`v1.<hex>.<expires>.<tag>`)
@@ -50,7 +51,10 @@ export function isHandlerPath(pathname: string): boolean {
   return (
     first === "api" ||
     (first === "files" && segments.length === 2) ||
+    (first === "studio-icons" && segments.length === 2) ||
     (segments.length === 4 &&
+      first !== undefined &&
+      isBusinessSlug(first) &&
       second === "booking" &&
       third !== undefined &&
       fourth === "ics")

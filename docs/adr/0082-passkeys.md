@@ -41,7 +41,7 @@ only signs for the real website address.
 - Sign-in is already central: every app signs in on `auth.barrels.gd` and
   receives a handoff (ADR-0017). Authenticated surfaces stay on `*.barrels.gd`
   because session cookies cannot cross registrable domains
-  (`docs/weather-gd-golive.md`); `weather.gd` and `gaa.gd` are public faces
+  (`docs/archive/weather-gd-golive.md`); `weather.gd` and `gaa.gd` are public faces
   with no sign-in (ADR-0079 treats `gaa.gd` as a later paid add-on).
 - Production is `*.barrels.gd`, staging is `*.staging.barrels.gd`
   (`docs/infrastructure.md`).

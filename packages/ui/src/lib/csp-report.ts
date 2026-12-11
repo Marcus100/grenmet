@@ -261,9 +261,6 @@ export function createCspReportHandler({
     ) {
       return NO_CONTENT();
     }
-    if (!allow()) {
-      return NO_CONTENT();
-    }
     const text = await readCapped(request);
     if (text === null) {
       return NO_CONTENT();
@@ -276,6 +273,11 @@ export function createCspReportHandler({
     }
     const clean = scrubCspReport(payload);
     if (clean === null) {
+      return NO_CONTENT();
+    }
+    // Only a valid, scrubbed report takes from the cap, so junk POSTs cannot
+    // use it up and silence real reports (#3489).
+    if (!allow()) {
       return NO_CONTENT();
     }
     const headers: Record<string, string> = {

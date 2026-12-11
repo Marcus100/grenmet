@@ -2,7 +2,7 @@
 
 Every lookup filters on the caller's organisation in SQL, so another
 organisation's record is 404. A closed incident is locked: nothing about it
-changes until a holder of ``incidents.incidents.manage`` reopens it, and the
+changes until a holder of ``incidents.incidents.reopen`` reopens it, and the
 reopening is a timeline entry with its reason. Opening, closing and reopening
 post an automatic operations-log entry through the outbox (topic
 ``opslog.entry_post``, ADR-0067 decision 3); this module never imports opslog.

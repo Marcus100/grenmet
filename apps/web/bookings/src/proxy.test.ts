@@ -400,6 +400,8 @@ describe("proxy content security policy (nonce, #2348)", () => {
       "/sea-salt/booking/tok/ics",
       "/csp-report",
       "/api/health",
+      "/studio-icons/icon-192.png",
+      "/studio-icons/apple-touch-icon.png",
     ]) {
       for (const cookie of [undefined, "bookings_session=abc"]) {
         const response = await production(path, cookie);
@@ -420,6 +422,9 @@ describe("proxy content security policy (nonce, #2348)", () => {
       "/ics",
       "/ics/booking/tok",
       "/sea-salt/booking/tok/ics/extra",
+      "/Not-A-Slug/booking/tok/ics",
+      "/studio-icons",
+      "/studio-icons/sub/icon.png",
     ]) {
       const guest = await production(path);
       expect(guest.headers.get("cache-control"), path).toContain(
@@ -430,6 +435,16 @@ describe("proxy content security policy (nonce, #2348)", () => {
         `${PRIVATE_NO_STORE}, no-transform`
       );
     }
+  });
+
+  it("keeps a studio page that looks like an ics path a document (#3489)", async () => {
+    const response = await production(
+      "/studio/booking/bookings/ics",
+      "bookings_session=abc"
+    );
+    expect(response.headers.get("cache-control")).toBe(
+      `${PRIVATE_NO_STORE}, no-transform`
+    );
   });
 
   it("keeps a client fetch of sign-in a plain page, with the policy", async () => {

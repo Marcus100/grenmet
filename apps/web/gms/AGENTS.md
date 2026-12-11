@@ -50,16 +50,20 @@ src/app/
     page.tsx                     ← home: today + Bold sky sections
     weather/page.tsx             ← today at /weather
     weather/[year]/[month]/[day] ← a dated forecast day
+    [location]/, [location]/weather/ ← other places (see Locations)
   (pages)/                       ← standing pages, breadcrumbs + max-w-6xl
     alerts/ weather/ marine/ climate/ services/ explore/ about/
     help/ app-guide/ sitemap/ privacy/ accessibility/ disclaimer/
+    plan-your-week/ search/ preview/ (CMS draft preview, noindex)
   (planned)/planned/[...planned]/ ← placeholders for nav links marked `planned` (reached by rewrites)
-  (articles)/                    ← CMS items that 404 when missing: news, updates,
+  (articles)/explore/            ← CMS items that 404 when missing: news, updates,
                                    reports, quiz/[slug], explained/[slug]
                                    (outside (pages) on purpose: see 404s below)
   layout.tsx                     ← root layout: masthead, footer, tab bar
   robots.ts, sitemap.ts          ← crawlers: all pages allowed; sitemap from lib/sitemap-paths.ts
-  api/health/route.ts
+  api/                           ← health, search, data-request, satellite/[id],
+                                   alerts (subscribe, push, rss, geojson),
+                                   newsletter (subscribe, preferences)
 ```
 
 - **404s and streaming:** a `loading.tsx` streams its response

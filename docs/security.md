@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-07 (HSTS: production still 30 days until the next release)
+**Last updated:** 2026-12-11
 
 This guide records the current Barrels Grenada security posture and the rules that keep docs and code aligned. It is not a full organizational security policy; it is the repo-level baseline for engineers.
 
@@ -10,7 +10,7 @@ This guide records the current Barrels Grenada security posture and the rules th
 
 | Area | Current implementation |
 | --- | --- |
-| Secret storage | Local secrets live in `.env.local` files. Staging and production secrets are read from GitHub Environments and written to a temporary `.env` on the runner during deployment. |
+| Secret storage | Local secrets live in `.env.local` files. Staging and production secrets are read from GitHub Environments and rendered into a temporary `runtime/.env.local` on the runner by `scripts/production/render-env.py` during deployment. |
 | Secret validation | FastAPI rejects weak/default deployment secrets for non-local environments in `apps/api/fastapi/src/config.py`. |
 | HTTPS | Traefik terminates TLS with Let's Encrypt on ports 80/443 and redirects HTTP to HTTPS. |
 | Dashboard protection | The Traefik dashboard has no public route: it is served on an internal entrypoint published on `127.0.0.1:8080` only (SSH tunnel) and still asks for `USERNAME`/`HASHED_PASSWORD`. Staging Adminer uses its own `ADMINER_BASIC_AUTH_USERS`. |
@@ -19,7 +19,7 @@ This guide records the current Barrels Grenada security posture and the rules th
 | API auth | FastAPI validates bearer JWTs for API requests. Browser apps exchange the opaque session token for short-lived access tokens server-side. |
 | Session reuse | Refreshing rotates the session secret. A rotated secret replayed after `SESSION_REUSE_GRACE_SECONDS` (30 s) ends the session chain it started, revokes its live end and writes a `session_reuse_detected` audit row (#2193). Sign-out does not trigger this. |
 | Authorization | FastAPI has superuser checks plus role, permission, and scoped role-assignment checks. CAP uses explicit permission keys such as `cap.alert.publish`. |
-| Rate limiting | Login and password recovery/reset endpoints use SlowAPI limits: `10/minute` for login flows and `5/minute` for recovery/reset. Password recovery is also capped at 5 mails per mailbox and 20 requests per client address an hour. |
+| Rate limiting | Every API route has a default per-client limit (`DEFAULT_RATE_LIMIT_PER_MINUTE`, 1000; `DEFAULT_RATE_LIMIT_MODE` defaults to `log`, which records but does not refuse; `src/rate_limit.py`). Login and password recovery/reset endpoints use SlowAPI limits: `10/minute` for login flows and `5/minute` for recovery/reset. Password recovery is also capped at 5 mails per mailbox and 20 requests per client address an hour. |
 | Sign-in lockout | See "Sign-in lockout and recovery caps" below. |
 | Webhooks | The Resend webhook verifies Svix signatures with `RESEND_WEBHOOK_SECRET` and rejects a missing or invalid signature. With the secret unset it fails closed (401) outside local development; only a local stack logs a warning and accepts events (`apps/api/fastapi/src/webhooks/router.py`). |
 | CAP feed and import fetches | Registered CAP feeds must be `https` on port 443, with no credentials and no literal private host (checked when the URL is saved). Every fetch re-checks the host resolves to a public address, connects to that checked address, follows no redirects, has a fixed timeout and reads at most 5 MB (`apps/api/fastapi/src/cap/safe_fetch.py`). A feed registered on plain `http` before the rule keeps working for 14 days from the day it was first flagged, then is skipped with the error "plain http no longer allowed" until its URL is changed to `https`. See `apps/api/fastapi/src/cap/AGENTS.md`. |
@@ -63,16 +63,24 @@ CAP operations rely on permission keys:
 | Permission | Typical use |
 | --- | --- |
 | `cap.alert.read` | Read CAP alert records and audit events |
-| `cap.alert.create` | Create or duplicate alerts |
+| `cap.alert.create` | Create or duplicate alerts, issue an Update, draft from a hazard profile |
+| `cap.alert.import` | Import an alert from XML or a URL (split from create, #3424) |
+| `cap.alert.escalate` | Raise a saved GMS alert to a warning draft (split from create, #3424) |
 | `cap.alert.edit` | Edit draft, submitted, or approved alerts |
 | `cap.alert.submit` | Move draft alerts to submitted for approval (ADR-0023) |
 | `cap.alert.approve` | Approve submitted alerts; never the author (ADR-0023). Privileged MFA applies |
+| `cap.alert.review` | Record a colleague review of an alert (split from approve, #3424). Privileged MFA applies |
 | `cap.alert.publish` | Publish approved alerts (a Cancel message also needs `cap.alert.cancel`). Privileged MFA applies |
 | `cap.alert.cancel` | Cancel a published alert. Privileged MFA applies, like publish |
 | `cap.alert.expire` | Expire a published alert by hand. Privileged MFA applies, like publish |
 | `cap.alert.publish_emergency` | Duty supervisor only: publish without approval with a mandatory reason, always audited as `emergency_publish`. Privileged MFA applies |
-| `cap.settings.manage` | Manage CAP settings and predefined areas |
-| `cap.integrations.manage` | Read integration and job-event state |
+| `cap.settings.manage` | Read and change CAP settings |
+| `cap.areas.manage` | Create, edit and delete predefined areas (split from settings, #3424) |
+| `cap.integrations.manage` | No route checks it since #3424; its holders still receive send-failure notifications (`notifications/gms.py`) |
+| `cap.integrations.read` | Read integration and job-event state |
+| `cap.webhooks.manage` | Register, change and disable CAP webhooks |
+| `cap.feed.manage` | List, add and change external feed sources |
+| `cap.feed.delete` | Delete an external feed source (split from feed.manage, #3424) |
 
 ## Deployment And Infrastructure
 
@@ -80,7 +88,7 @@ Security-sensitive deployment facts:
 
 - Production deployment runs on a self-hosted runner labeled `production`.
 - Staging deployment runs on a self-hosted runner labeled `staging`.
-- The deploy workflows generate a temporary `.env`, sanitize it in logs, and remove it in cleanup.
+- The deploy workflows render a temporary `runtime/.env.local`, sanitize it in logs, and remove it in cleanup.
 - Compose files use private Docker networks per environment.
 - PostgreSQL is published on the droplet's private IP only (`${CORE_PRIVATE_IP}:5432` in `docker-compose.deploy.yml`, validated as an RFC1918 address by `render-env.py`), never on the public interface. Anything else on the same DigitalOcean VPC can reach it, so a DigitalOcean Cloud Firewall must restrict inbound 5432 to the hosts that need it. Local compose exposes port `5432` for development.
 - Adminer is included in staging and local development. Production compose currently does not include Adminer.
@@ -93,11 +101,11 @@ Security-sensitive deployment facts:
 
 The following are not globally implemented yet:
 
-- Content Security Policy for all Next.js apps. Traefik already sends HSTS (one year with `includeSubDomains` on dev and staging since 6 Dec 2026, #2348; production still sends 30 days until the next release reaches main, #2900), nosniff, X-Frame-Options and Referrer-Policy on every host. `admin.barrels.gd` shows no HSTS from outside because Cloudflare Access answers the unauthenticated request with its own 302 before Traefik; see the owner step in #2348. CSP is Report-Only on `docs`, `signal`, `bookings`, `mbia`, `elections`, `cap`, `cms`, `events`, `gaa-admin`, `gms` and `gmsdash` (`packages/ui/src/lib/content-security-policy.ts`, reports go to Sentry where a DSN is set), and on `babydoll` through response headers (`apps/web/babydoll/public/_headers` for Cloudflare Pages, mirrored in `apps/web/babydoll/vercel.json` until the Vercel project is gone; a test keeps the two in step). Babydoll became a static export on 13 Nov 2026, so it has no server code. Enforcement follows a clean 7-day report window per app. `admin` (admin.barrels.gd) enforces from 30 Nov 2026 (`ENFORCED_APPS`, #1657 item 6): it sends the same policy as an enforcing `Content-Security-Policy` without reporting directives, and keeps the Report-Only header, which reports each violation once. `admin` moved to a per-request nonce policy (`NONCE_APPS`, proxy-set, `script-src 'self' 'nonce-<n>' 'strict-dynamic'`, no `'unsafe-inline'`; `style-src` keeps it; #2348 slice 2), the first app off `'unsafe-inline'` for scripts. `account` and `auth` enforce the same way from 4 Dec 2026 (#2348 step 1, `ENFORCED_APPS`), and moved to the same per-request nonce policy in #2348 slice 3 (their proxies set it; the root layouts pass the nonce to next-themes' inline theme script; every page of both apps now renders per request). The three nonce apps' proxies add `no-transform` to `Cache-Control` (`noTransformCacheControl`): Cloudflare then skips its HTML rewrites, whose injected scripts (Email Obfuscation's `email-decode.min.js`) carry no nonce and would be blocked, showing "[email protected]" instead of the address. Their gate is a clean Sentry CSP report window in production: the coordinator checked Sentry production CSP reports on 4 Dec 2026 (`interface_type:csp`, 14 days) and found none for `account` or `auth`. `bookings` moved to the same per-request nonce policy in #2348 slice 4 (`NONCE_APPS`; its proxy sets the policy and `no-transform`, the root layout reads the request headers so every page renders per request, and the studio's `ThemeBootScript` takes the nonce) but stays Report-Only: it is not in `ENFORCED_APPS` until a clean 7-day report window after the `/signin` `connect` report (2 Dec 2026, fixed by #2611) is confirmed in Sentry; adding it is then a one-line change, and rollback of the nonce policy is a revert of that PR. Rollback: remove the app from `ENFORCED_APPS` and redeploy. Its gates were met on 30 Nov 2026: Cloudflare Access is on for admin.barrels.gd, and Sentry showed zero admin CSP reports in production for the previous 14 days. Babydoll has no Sentry and its policy has no report address, so its violations appear only in the browser console, and its 7-day window cannot be measured until a report endpoint exists (follow-up). The eight apps added in this change use a non-nonce policy with no `'unsafe-eval'`. Enforcing any of them still needs its clean report window; `account` and `auth` were enforced on 4 Dec 2026 after theirs, and the rest stay Report-Only. `events` shows images and avatars through `/files/<id>`, a same-origin link that redirects to the storage host; `events`, `account` and `bookings` all list that host: `UPLOADED_IMAGES` in `APP_SOURCES` holds the API origins and the Spaces origin (`https://nyc3.digitaloceanspaces.com`, which presigned links use path-style, the same origin as `STORAGE_ENDPOINT_URL`), so profile photos do not fall back to initials when the policy is enforced. `STORAGE_PUBLIC_BASE_URL` is not used for presigned links. The constant assumes both environments' `STORAGE_ENDPOINT_URL` is that host; confirm it before enforcing (#1335). #2163 (30 Nov 2026) traced the Sentry Report-Only violations of 16–30 Nov to code. The `eval` reports came from Zod 4's browser probe (`new Function("")` on the first object parse). Each app with client-side Zod now calls `config({ jitless: true })` first in `instrumentation-client.ts` (`src/lib/zod-jitless.ts`); no `'unsafe-eval'` was added. The Cloudflare beacon, the uploaded-image origins (`api.barrels.gd`, the Spaces host), GA4's `www.google.com` and the Gravatar fix were already in the policy or the code (18–24 Nov), so the remaining reports should be from before those releases. Gravatar and `data:` fonts are not allowed. Before enforcing another app, confirm that no reports arrive after its release. #2726 (5 Dec 2026) checked the 30-day Sentry reports against the policy on `dev`. One gap was open: the weather site (`gms`) allowed Turnstile in `script-src` and `connect-src` but not in `frame-src`, so the data-request and newsletter widgets would not open under enforcement; `https://challenges.cloudflare.com` is now in all three directives on every app that renders the widget (`auth`, `babydoll`, `bookings`, `docs`, `events`, `gms`, `mbia`, `signal`) and on no other app. The rest were already closed: the Studio settings `eval` was Zod's probe (jitless since v1.16.0, 1 Dec 2026; a production build of the bookings app has only two `Function(...)` calls in its browser bundles: that probe, which jitless mode skips, and a last-resort global lookup in Next's legacy-browser polyfill file, which modern browsers do not load); the Cloudflare Web Analytics beacon (`https://static.cloudflareinsights.com`, reporting to `https://cloudflareinsights.com`) is in the shared baseline of every app; uploaded images are allowed on `bookings`, `events` and `account` from the two API origins and the Spaces origin, and on `gaa-admin` from the Spaces origin; presigned uploads to the Spaces origin are allowed in `connect-src` only on `bookings`, `events` and `account`, the apps that upload from the browser; and the bookings `/signin` report came from a client fetch that followed the redirect to the auth app, which #2611 turned into a full page load. A report names the address before a redirect, so an image blocked at the storage host was reported under `api.barrels.gd` or `bookings.barrels.gd`. Both API origins are listed in every environment because one image is built and promoted by digest to staging and production, and the header is fixed at build time; a per-environment list needs the header to be set at request time (follow-up under #2348). `packages/ui/src/lib/content-security-policy.test.ts` holds the full host list per app and fails on a missing host, an extra host, a wildcard, a bare scheme, `'unsafe-eval'` or `'unsafe-inline'` outside `script-src` and `style-src`. `barrels` already enforces its own policy in `vercel.json`. Report scrubbing (#3462, ADR-0037): a violation report names the page's address, and a manage link or a link with a query string carries a bearer secret, so the four nonce apps (`admin`, `account`, `auth`, `bookings`) report to their own `/csp-report` route handler (`packages/ui/src/lib/csp-report.ts`), which keeps an allow-list of fields, cuts every address to origin plus a path template (no token, query or fragment) and forwards to Sentry. It reads the body as a stream with a 16 KB cap, clamps free text to 300 characters without control characters, and forwards at most 60 reports a minute per server instance (a per-isolate sample: the repository has no rate-limit helper for route handlers, and the Sentry key is public anyway). The other apps still report straight to Sentry; none has a secret in its path, but a query string on one of them would reach Sentry until it moves to the same route.
+- Content Security Policy for all Next.js apps. Traefik already sends HSTS (one year with `includeSubDomains`, #2348, #2900; `api.barrels.gd` answered with it on 11 Dec 2026), nosniff, X-Frame-Options and Referrer-Policy on every host. `admin.barrels.gd` shows no HSTS from outside because Cloudflare Access answers the unauthenticated request with its own 302 before Traefik; see the owner step in #2348. CSP is Report-Only on `docs`, `signal`, `bookings`, `mbia`, `elections`, `cap`, `cms`, `events`, `gaa-admin`, `gms`, `gmsdash` and the undeployed `hr` (`packages/ui/src/lib/content-security-policy.ts`, reports go to Sentry where a DSN is set), and on `babydoll` through response headers (`apps/web/babydoll/public/_headers` for Cloudflare Pages, mirrored in `apps/web/babydoll/vercel.json` until the Vercel project is gone; a test keeps the two in step). Babydoll became a static export on 13 Nov 2026, so it has no server code. Enforcement follows a clean 7-day report window per app. `admin` (admin.barrels.gd) enforces from 30 Nov 2026 (`ENFORCED_APPS`, #1657 item 6): it sends the same policy as an enforcing `Content-Security-Policy` without reporting directives, and keeps the Report-Only header, which reports each violation once. `admin` moved to a per-request nonce policy (`NONCE_APPS`, proxy-set, `script-src 'self' 'nonce-<n>' 'strict-dynamic'`, no `'unsafe-inline'`; `style-src` keeps it; #2348 slice 2), the first app off `'unsafe-inline'` for scripts. `account` and `auth` enforce the same way from 4 Dec 2026 (#2348 step 1, `ENFORCED_APPS`), and moved to the same per-request nonce policy in #2348 slice 3 (their proxies set it; the root layouts pass the nonce to next-themes' inline theme script; every page of both apps now renders per request). The three nonce apps' proxies add `no-transform` to `Cache-Control` (`noTransformCacheControl`): Cloudflare then skips its HTML rewrites, whose injected scripts (Email Obfuscation's `email-decode.min.js`) carry no nonce and would be blocked, showing "[email protected]" instead of the address. Their gate is a clean Sentry CSP report window in production: the coordinator checked Sentry production CSP reports on 4 Dec 2026 (`interface_type:csp`, 14 days) and found none for `account` or `auth`. `bookings` moved to the same per-request nonce policy in #2348 slice 4 (`NONCE_APPS`; its proxy sets the policy and `no-transform`, the root layout reads the request headers so every page renders per request, and the studio's `ThemeBootScript` takes the nonce) but stays Report-Only: it is not in `ENFORCED_APPS` until a clean 7-day report window after the `/signin` `connect` report (2 Dec 2026, fixed by #2611) is confirmed in Sentry; adding it is then a one-line change, and rollback of the nonce policy is a revert of that PR. Rollback: remove the app from `ENFORCED_APPS` and redeploy. Its gates were met on 30 Nov 2026: Cloudflare Access is on for admin.barrels.gd, and Sentry showed zero admin CSP reports in production for the previous 14 days. Babydoll has no Sentry and its policy has no report address, so its violations appear only in the browser console, and its 7-day window cannot be measured until a report endpoint exists (follow-up). The Report-Only apps outside `NONCE_APPS` use a non-nonce policy with no `'unsafe-eval'`. Enforcing any of them still needs its clean report window; `account` and `auth` were enforced on 4 Dec 2026 after theirs, and the rest stay Report-Only. `events` shows images and avatars through `/files/<id>`, a same-origin link that redirects to the storage host; `events`, `account` and `bookings` all list that host: `UPLOADED_IMAGES` in `APP_SOURCES` holds the API origins and the Spaces origin (`https://nyc3.digitaloceanspaces.com`, which presigned links use path-style, the same origin as `STORAGE_ENDPOINT_URL`), so profile photos do not fall back to initials when the policy is enforced. `STORAGE_PUBLIC_BASE_URL` is not used for presigned links. The constant assumes both environments' `STORAGE_ENDPOINT_URL` is that host; confirm it before enforcing (#1335). #2163 (30 Nov 2026) traced the Sentry Report-Only violations of 16–30 Nov to code. The `eval` reports came from Zod 4's browser probe (`new Function("")` on the first object parse). Each app with client-side Zod now calls `config({ jitless: true })` first in `instrumentation-client.ts` (`src/lib/zod-jitless.ts`); no `'unsafe-eval'` was added. The Cloudflare beacon, the uploaded-image origins (`api.barrels.gd`, the Spaces host), GA4's `www.google.com` and the Gravatar fix were already in the policy or the code (18–24 Nov), so the remaining reports should be from before those releases. Gravatar and `data:` fonts are not allowed. Before enforcing another app, confirm that no reports arrive after its release. #2726 (5 Dec 2026) checked the 30-day Sentry reports against the policy on `dev`. One gap was open: the weather site (`gms`) allowed Turnstile in `script-src` and `connect-src` but not in `frame-src`, so the data-request and newsletter widgets would not open under enforcement; `https://challenges.cloudflare.com` is now in all three directives on every app that renders the widget (`auth`, `babydoll`, `bookings`, `docs`, `events`, `gms`, `mbia`, `signal`) and on no other app. The rest were already closed: the Studio settings `eval` was Zod's probe (jitless since v1.16.0, 1 Dec 2026; a production build of the bookings app has only two `Function(...)` calls in its browser bundles: that probe, which jitless mode skips, and a last-resort global lookup in Next's legacy-browser polyfill file, which modern browsers do not load); the Cloudflare Web Analytics beacon (`https://static.cloudflareinsights.com`, reporting to `https://cloudflareinsights.com`) is in the shared baseline of every app; uploaded images are allowed on `bookings`, `events` and `account` from the two API origins and the Spaces origin, and on `gaa-admin` from the Spaces origin; presigned uploads to the Spaces origin are allowed in `connect-src` only on `bookings`, `events` and `account`, the apps that upload from the browser; and the bookings `/signin` report came from a client fetch that followed the redirect to the auth app, which #2611 turned into a full page load. A report names the address before a redirect, so an image blocked at the storage host was reported under `api.barrels.gd` or `bookings.barrels.gd`. Both API origins are listed in every environment because one image is built and promoted by digest to staging and production, and the header is fixed at build time; a per-environment list needs the header to be set at request time (follow-up under #2348). `packages/ui/src/lib/content-security-policy.test.ts` holds the full host list per app and fails on a missing host, an extra host, a wildcard, a bare scheme, `'unsafe-eval'` or `'unsafe-inline'` outside `script-src` and `style-src`. `barrels` enforces its own policy: `build.mjs` turns the headers in its `vercel.json` into the Cloudflare Pages `_headers` file. Report scrubbing (#3462, ADR-0037): a violation report names the page's address, and a manage link or a link with a query string carries a bearer secret, so the four nonce apps (`admin`, `account`, `auth`, `bookings`) report to their own `/csp-report` route handler (`packages/ui/src/lib/csp-report.ts`), which keeps an allow-list of fields, cuts every address to origin plus a path template (no token, query or fragment) and forwards to Sentry. It reads the body as a stream with a 16 KB cap, clamps free text to 300 characters without control characters, and forwards at most 60 reports a minute per server instance (a per-isolate sample: the repository has no rate-limit helper for route handlers, and the Sentry key is public anyway). Only valid reports count against the cap, so junk POSTs cannot use it up; but anyone can still send valid-looking reports, so a quiet Sentry window during a flood is not proof of a clean policy (#3489). The other apps still report straight to Sentry; none has a secret in its path, but a query string on one of them would reach Sentry until it moves to the same route.
 - Complete audit coverage across all domains. Shared HR audit and account-activation history exist; coverage is opt-in.
 - Privileged MFA switched on in the deployed environments. The control exists: authenticator secrets are stored encrypted (Fernet, `AUTH_TOTP_ENCRYPTION_KEYS`; enrolment refuses to store one without a key), and `AUTH_PRIVILEGED_MFA_MODE=enforce` refuses a privileged account without an authenticator (see Privileged two-step verification). But `scripts/production/render-env.py` writes `disabled` when the deployment variable is unset, and on 7 Dec 2026 neither the `production` nor the `staging` environment set it. The rollout (a named second superuser, the readiness check, then `enforce`) is #935.
 - Verification of deployed Redis-backed rate limiting configuration; the implementation already supports Redis.
-- WAF or bot-protection layer.
+- A WAF or bot-protection policy. Every public host is behind the Cloudflare proxy with an origin gate (see Deployment And Infrastructure and the [Cloudflare proxy runbook](operations/cloudflare-proxy.md)); which Cloudflare security rules are switched on is a dashboard fact, not recorded here.
 - A scheduled restore drill that includes the application check. Manual drills against the production backup passed on 2026-11-04 and 2026-11-09 (`docs/operations/restore-drill.md`).
 - Formal data retention and deletion policy in code for account, HR and Events data (public-form retention is implemented, see Data retention below).
 
@@ -133,8 +141,9 @@ pull request would wait forever on it if it were required.
 The shared `.github/actions/scan-image` action scans the locally built image
 before publishing. PR image checks use the same gate. Core web/API, migration,
 and enabled weather images are covered; required branch-check names remain
-unchanged. Production build workflows run the scan again with database updates
-enabled. This is not yet manifest-based promotion or a provenance verifier.
+unchanged. Images are built once on `dev` and promoted by digest, so staging and
+production never rebuild them; the daily registry scan and `pipeline-staging.yml`
+rescan the promoted digests (below). Nothing verifies provenance at deploy time.
 
 Trivy v0.70.0 is installed through a SHA-pinned action. The full
 `trivy-results.json` artifact retains every severity, unfixed criticals
@@ -236,124 +245,6 @@ review; never automatically extend them. Normal protected-branch review applies
 to policy changes. The validator checks metadata and scope, not the truth of a
 risk-acceptance decision. No baseline finding has been silently excepted.
 
-### Initial baseline review — September 8, 2026
-
-GitHub's open staging alerts were filtered to commit
-`979522b4e18eb8dba5b355a03d830b4d7098c677`, excluding stale commit results.
-There were 142 high/critical alert instances, of which 71 reported a fix. These
-are alert instances, not unique CVEs or an exhaustive fresh scan of every image.
-Weather was disabled in that staging run and needs its own image evidence.
-
-| Source of fixable findings | Reviewed installed baseline | Next remediation |
-| --- | --- | --- |
-| API Python libraries | Starlette 0.46.2; cryptography 49.0.0 | Review compatible FastAPI/Starlette upgrade and cryptography 50.0.0; run auth/API and database regressions |
-| Node base image's bundled npm | tar 7.5.15, undici 6.26.0, pacote 21.5.0, ip-address 10.2.0, brace-expansion 5.0.6 | Refresh pinned base or remove unnecessary runtime package-manager tooling, then scan the exact image |
-| CMS migration tool binaries | esbuild with Go 1.20.7 and 1.23.12; TypeScript with Go 1.26.4 and x/text 0.38.0 | Review upstream compatible tool upgrades or removal of unnecessary runtime tools; retain actual Payload CLI/migration checks |
-
-The initial gate candidate will reject this baseline. **Do not promote it as a
-green release until remediation or explicitly reviewed exceptions produce a
-passing image scan and staging run.** Go stdlib fixed versions describe the
-compiler used to rebuild affected binaries; installing another Go runtime does
-not fix those embedded binaries. Do not blanket-ignore findings based only on
-an assumed lack of reachability.
-
-### Node runtime remediation candidate
-
-The nine Node Dockerfiles now separate `build-base` from `runtime-base`.
-Builders retain Corepack/pnpm for frozen installs and compilation. Final web
-and migration stages remove bundled npm, Corepack and Yarn, including
-executables and their global installation directories. Application dependencies
-remain intact; the audited runtime and migration entrypoints invoke Node directly.
-
-The shared image smoke script first checks the exact final Node filesystem for
-package-manager commands and installation directories, with networking disabled.
-A failed tooling check blocks application startup tests and migration checks;
-existing functional smoke and vulnerability scans remain required. This removes
-the bundled-npm finding source rather than suppressing its scan results.
-
-This candidate is not proof of a clean vulnerability baseline. Exact image
-builds/scans and staging acceptance are pending. The framework upgrade and CMS compiler remediation are tracked below;
-full API database regressions and remaining image scans are required. No vulnerability exceptions were added.
-
-### CMS migration compiler remediation candidate
-
-The operator's first rebuilt CMS migration image passed offline smoke but failed
-vulnerability policy (133 reported findings; no exceptions). Blocking entries
-identify esbuild 0.18.20, esbuild 0.25.12 and native TypeScript 7.0.2 binaries.
-Scoped overrides replace esbuild under Drizzle Kit 0.31.7 (a Payload CMS dependency) and
-@esbuild-kit/core-utils 3.3.2 with 0.28.2. A named migration catalog supplies
-TypeScript 6.0.3, preserving the JavaScript compiler API used by Payload tooling;
-the application build/type-check catalog stays on TypeScript 7.
-
-The isolated production dependency package contains only esbuild 0.28.2 and
-TypeScript 6.0.3. Payload's CLI successfully loads the real configuration and
-migration modules, transpiles TypeScript and generates an empty migration diff
-for an unchanged schema. This is compatibility evidence, not a clean-image scan
-or a database migration. Rebuild, rescan and run CI/staging database gates before
-acceptance. No exceptions or scanner exclusions were added.
-
-### Cryptography remediation candidate
-
-A targeted uv resolution updated only cryptography 49.0.0 to 50.0.1 and
-PyOpenSSL 26.3.0 to 26.4.0 in the shared lockfile. PyOpenSSL is used by the
-weather scraper; CAP XML signing uses cryptography through SignXML.
-Cryptography 50 includes the upstream fix for CVE-2026-69247, and 50.0.1
-refreshes bundled OpenSSL in its wheels. See the
-[upstream changelog](https://cryptography.io/en/latest/changelog/).
-
-The two existing CAP signing tests passed against the updated environment,
-including a real certificate/signature round trip. They ran with `--noconftest`
-to avoid unrelated database bootstrap; this does not replace the full API/DB
-suite in CI. All 38 scraper tests also passed with the updated dependencies.
-Exact production image scans remain necessary to verify the finding is cleared.
-
-Policy regression tests cover severity/fix handling, exact exception scope,
-expiry, malformed reports, missing output and scan-before-push ordering. Local
-Docker execution remains unavailable; actual scanner/image behavior must be
-verified in CI. Database and migration checks remain required after dependency
-remediation.
-
-References: [Trivy vulnerability detection](https://www.trivy.dev/docs/dev/guide/scanner/vulnerability/),
-[Trivy filtering](https://trivy.dev/docs/dev/docs/configuration/filtering/), and
-[Docker test-before-push](https://docs.docker.com/build/ci/github-actions/test-before-push/).
-
-### September 8 verification update
-
-The rebuilt CMS migration image (config
-`sha256:46e9d150e03cb903a795b126d510919040ac6ce3e410597cb2e4be0af296bc11`)
-passed the extended offline smoke and operator Trivy 0.70.0 scan at 02:35 UTC:
-one reported finding, zero blocked findings, zero exceptions. The remaining
-MEDIUM CVE-2026-11779 affects Payload 3.88.0, with no patched version listed.
-The active Users collection disables local authentication and the installed
-Payload unlock operation throws Forbidden in that configuration. This is code
-inspection evidence for current configuration, not a scanner suppression or
-proof for future configurations. See the [advisory](https://github.com/advisories/GHSA-jg8r-5jh2-v2xj).
-
-The FastAPI candidate now resolves 0.141.1 with Starlette 1.6.0. Baseline and
-candidate import all 129 paths. OpenAPI differs only by optional `input` and
-`ctx` validation-error properties; the generated TypeScript/Zod client is
-regenerated accordingly. Real image scan and staging acceptance remain required.
-Live Google OAuth configuration and provider callback verification are pending;
-local auth tests use synthetic settings and do not contact Google.
-
-The [workspace dependency audit](archive/dependency-audit-2026-09-08.md)
-records available upgrades, intentional holds and package-manager version drift.
-
-Framework candidate local verification: Ruff passes; mypy passes all 142 source
-files; 16 workspace TypeScript tasks, 10 generated-client tests and 43 guardrail
-tests pass. The existing health/email suite (3 tests) and modern-auth suite
-(8 tests) pass against the dedicated test database. Two full candidate runs
-stopped on PostgreSQL connection timeouts after 40 and 22 passing tests.
-The old framework passed isolated 2FA tests, but its full comparison reached
-105 tests before the 240-second diagnostic timeout. This does not establish the
-cause of the container-side failures. The operator subsequently ran the full
-frozen candidate suite on MARCUS100 against localhost: **306 passed**, 68 warnings,
-297.14 seconds. This clears the host database regression gate; CI, exact image
-scan and staging acceptance remain required. Warnings include local placeholder
-credentials and Starlette's deprecated httpx TestClient integration. The host
-recreated its virtual environment because the previous interpreter link was
-invalid; do not infer that this proves the cause of earlier database timeouts.
-
 ### API image on Debian 13 (trixie)
 
 The production API image (`apps/api/fastapi/Dockerfile.prod`) moved from
@@ -362,36 +253,13 @@ regular security support on 2026-07-11. The one renamed package is `libssl3`,
 now `libssl3t64`; the other runtime packages (including WeasyPrint's Pango,
 HarfBuzz and fontconfig libraries) keep their names. The minimum-version checks
 now name the trixie-security builds, so the image build fails if the security
-mirror cannot supply them. The earlier follow-up below describes the Debian 12
-image and is kept as history. CI proves the build, the vulnerability policy
+mirror cannot supply them. The earlier Debian 12 follow-up is in the
+[archived September 2026 baseline review](archive/security-image-baseline-2026-09.md). CI proves the build, the vulnerability policy
 (298 findings reported on trixie against 381 on bookworm) and, through the
 image smoke step, that WeasyPrint renders a PDF. Compare a rendered forecast
 sheet on staging before promoting: Pango and HarfBuzz are newer and line breaks
 can shift. The development image (`apps/api/fastapi/Dockerfile`) and the weather
 collectors image are still on Debian 12.
-
-### API Debian runtime follow-up
-
-The operator's API image scan reported 325 findings with no policy blockers or
-exceptions. Six fixable UNKNOWN entries identify two installed packages:
-ca-certificates 20230311+deb12u1 and libpcre2-8-0 10.42-1. Debian provides
-Bookworm security updates 20250419~deb12u1 and 10.42-1+deb12u1 respectively.
-The production Dockerfile now explicitly updates both alongside curl and
-checks those minimum versions. This invalidates the runtime apt layer while
-retaining the builder dependency cache. Rebuild, smoke and rescan are pending;
-UNKNOWN severity is not being reclassified or suppressed.
-
-Sources: [CA certificates advisory](https://security-tracker.debian.org/tracker/DLA-4726-1),
-[PCRE2 advisory](https://security-tracker.debian.org/tracker/CVE-2026-86145).
-
-The HIGH list repeats source-package CVEs across related binary packages,
-especially util-linux and curl; counts are finding instances, not unique CVEs.
-No blanket non-applicability decision has been made for those findings.
-Operator checks of the earlier image found Perl pointer size 8 and Archive::Tar
-unavailable on its configured module paths. These support excluding the 32-bit
-Perl condition and missing archive module from current applicability, without
-scanner exclusions. SQLite and the other Perl findings remain under review.
-
 
 ## Sign-in lockout and recovery caps
 
@@ -469,6 +337,7 @@ counts only, never addresses or message text.
 | `bookings.customer.staff_notes` (the business's private notes about a customer) | Free text that can hold health detail (allergies). Kept while the business serves the person; staff can clear it at any time. Every saved version is kept in `bookings.customer_note_version` with who saved it (owner decision, 28 Nov 2026); erasing the contact clears the notes and deletes every version with the contact's own details. Signed-in members only: never an API key, a public page, a booking read, an email or a log line. No automatic purge; the business decides. |
 | `booking-*` uploads (business logo, cover, gallery photographs) | Removing or replacing one takes it off the business's page at once. Its file is deleted by the hourly `sweep_booking_uploads` job (`src/storage/sweep.py`) once it is unreferenced and more than 24 hours old, so within 25 hours of removal. Its address stops opening sooner: `GET /storage/public/{id}` refuses an unreferenced `booking-*` upload more than an hour after it was uploaded (#2014), so the address stops working within about an hour of removal at worst (the preview window plus up to 5 minutes of cached redirect and signed link). |
 | `bookings.booking` manage link hashes (`manage_token_hash`, `manage_secret_hash`) | Both cleared 90 days after the booking ends, so every old manage link stops working. Daily Bookings job `clear_old_booking_manage_tokens` (03:35 UTC, `src/bookings/retention.py`), batched, counts only. |
+| `janitorial.shift_clock_ins` (cleaner clock-in on a shift, #2892) | No period agreed yet: kept indefinitely, no purge job, until the data owner (GAA) decides one (open item of #2892). A claim, not proof of presence (no location). Holds the staff id, the server time and optional phone time; no name. |
 
 Address hash: `hash_email` = HMAC-SHA256 keyed by the `EMAIL_HASH_PEPPER`
 secret over the stripped, lower-cased address, hex encoded. Pending and
@@ -516,7 +385,7 @@ ADR-0070 section 3. `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<au
 
 `POST /auth/permissions` (permission create, a role definition write with no caller outside the admin console, #2368) uses `StepUpAdminUser` as well.
 
-Role definition writes (`/auth/roles`, `PUT /hr/setup/roles/{id}`) and role assignment writes use `require_console_step_up`: it asks only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt; this is temporary and ends at ADR-0070 step 6 (#2274). A superuser on any other app's session, or with a token that has no session, gets 403 `step_up_required` and cannot step up.
+Role definition writes (`/auth/roles`, `PUT /hr/setup/roles/{id}`) and role assignment writes use `require_console_step_up`: it asks only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt; this is temporary and ends at ADR-0070 step 6 (#2274). The exemption never covers reactivating an inactive account that holds a console role or is a superuser (`PATCH /auth/users/{id}` with `is_active: true`, #3453): deactivation keeps the roles and the flag, so that needs a real step-up on an admin console session. A superuser on any other app's session, or with a token that has no session, gets 403 `step_up_required` and cannot step up.
 
 **The access rule (ADR-0070 section 3, owner decision 2 Dec 2026).** Step-up is required on any superuser write that grants or removes access, changes who can sign in, moves money or changes secrets; plain edits (names, descriptions, slugs, kinds) are not gated. Gated by it, besides the lists above: `PUT /organisations/{id}/apps/{key}` (app entitlements; it moved from `AdminUser` to `StepUpAdminUser`, so it now also needs an enrolled authenticator and a two-step session, an intended consequence), `PATCH /organisations/{id}` when it sends `status` (even null, and beside a name edit), `POST /organisations/{id}/verify` and `/unverify`, organiser approval through the Events queue (`POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}`), the member writes under `/organisations/{id}/admin/members`, five Printix writes (`POST /printix/admin/events` when it sends an `organisation_id`, `PUT .../members/{membership}/access`, `POST .../members`, `POST /printix/admin/events/{id}/pairings` which issues a scanner credential, `POST /printix/admin/events/{id}/organisation` which sets who operates an event; `PrintixGrantAdmin`), and `PATCH` and `DELETE /auth/users/{id}` for a superuser (anything beyond names and titles, and delete; `require_step_up_on_console`, so delegated `user.manage` holders are never asked; the GMS portal's own session is exempt only for a `PATCH` of `is_active`, `cms_access` and names, and `DELETE` always needs a real step-up). Left ungated on purpose (each reason is in the ADR; `UNGATED_SUPERUSER_WRITES` in `tests/auth/test_step_up.py` mirrors the list and a test fails on any superuser write in organisations, printix, events, bookings, auth, webhooks-out or rewards that is neither gated nor listed): organisation create, name/slug/kind edits, organiser rejection, bookings listing approve and withdraw, webhook endpoint disable, rewards adjustments and flag resolution, Printix event create without an organisation, close, ticket, import and pairing revoke writes, `admin-activate`, `resend-verification` and the recovery email preview. The reasons are in the ADR. The admin app turns the 403 into `?notice=step-up-required` and shows the code form (`StepUpPrompt`) on the organisation and moderation case pages.
 
