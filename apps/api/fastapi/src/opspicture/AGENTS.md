@@ -21,7 +21,8 @@ Ops picture: a per-organisation read model kept up to date by integration events
   `aviationmet.*_amended` (#2884) needs a handler and a `consumes` entry once it is declared.
 - A section whose product the organisation has not switched on is returned empty with
   `enabled: false`. Rows hold titles and times only, no personal details.
-- Not yet: ops log and incident sections, pruning of old rows, catch-up replay (#2887 slices 2 to 4).
+- Incidents section (#2887 slice 2): `incidents.incident_opened`/`incident_closed` feed it through `on_incident` (an opening never reopens a closed item; a reopening publishes nothing yet; exercises publish nothing).
+- Not yet: ops log section, pruning of old rows, catch-up replay (#2887 slices 3 and 4).
 
 ## Tests
 
