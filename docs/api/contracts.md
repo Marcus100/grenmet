@@ -1013,8 +1013,11 @@ that the worker turns into notifications; no endpoint is involved.
 Admin moderation (zone `admin`, staff session): `GET /admin/moderation/organisers`
 (`?status=pending|approved|rejected`, paginated; `page` is 1 to 1000000 like the shared pagination, otherwise 422) and `GET /admin/moderation/organisers/{organisation_id}`
 (case with owners, listing counts and verification history) are open to superusers and
-`events.moderate` holders; `POST .../approve` and `POST .../reject` (reason required)
-need an MFA superuser and go through `organisations.service.admin_set_verified`
+`events.moderate` holders; `POST .../reject` (reason required) needs an MFA superuser.
+`POST .../approve` needs the global key `events.organisers.approve` (superusers hold it) and
+a fresh step-up (a non-superuser holder also needs an MFA session); it is refused with 403
+for a member of the organisation and 409 for a rejected organiser unless the caller is a
+superuser. Both go through `organisations.service.admin_set_verified`
 (409 on a repeat decision, audit entry with the actor, `organiser.approved` /
 `organiser.rejected` outbox row). A rejected organiser's owners or admins send
 `POST /events/manage/organiser/resubmit` to return to `pending` (409 otherwise).
