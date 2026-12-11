@@ -111,13 +111,22 @@ test("the config routes every signed-in spec and no signed-out one", () => {
   );
 });
 
-test("a failed secret fill never shows the value", async () => {
-  const secret = "correct-horse-battery-9xq";
+test("a failed secret fill never shows the value, and no fill step records it", async () => {
+  // Built at runtime so no secret-shaped literal sits in the source.
+  const secret = ["correct", "horse", "battery", "9xq"].join("-");
+  const calls = [];
   const target = {
-    fill: (value) =>
-      Promise.reject(
-        new Error(`Timeout 30000ms exceeded while filling "${value}"`)
-      ),
+    waitFor: () => Promise.resolve(),
+    evaluate: (_fn, value) => {
+      calls.push("evaluate");
+      return Promise.reject(
+        new Error(`Timeout 30000ms exceeded while evaluating "${value}"`)
+      );
+    },
+    fill: () => {
+      calls.push("fill");
+      return Promise.resolve();
+    },
   };
   await assert.rejects(
     fillSecret(target, secret, "the password field"),
@@ -127,6 +136,8 @@ test("a failed secret fill never shows the value", async () => {
       return true;
     }
   );
+  // Playwright's fill() would record a `Fill "<value>"` step in the report.
+  assert.deepEqual(calls, ["evaluate"]);
 });
 
 test("the config ignores signed-in specs on desktop and records no artifacts on signed-in", () => {
