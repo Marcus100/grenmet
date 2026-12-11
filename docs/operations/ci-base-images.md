@@ -1,8 +1,8 @@
 # CI base images (GHCR mirror)
 
-**Status:** Mirror workflow and script in place; rollout in progress ([#816](https://github.com/barrels-grenada/grenmet/issues/816))  
+**Status:** Rollout in progress ([#816](https://github.com/barrels-grenada/grenmet/issues/816)). Steps 1 and 2 are done: **Mirror base images** runs green on `dev` pushes and is on `main` since 4 Dec 2026. On 11 Dec 2026 only two workflow service images (Mailpit in `e2e.yml`, PostGIS in `ci-web.yml`) pull from the mirror; the Dockerfiles still pull from Docker Hub (steps 3 and 4 open)  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-11
 
 Docker Hub limits how many images one account (or one runner address) may pull.
 About 15 open pull requests build 13 or more images at once, so CI and staging
@@ -88,13 +88,15 @@ The mirror must hold an image before anything builds from it. Merge in this orde
 
 Rollback at any step: revert the pull request. Docker Hub references still work.
 
+**Residual risk.** A workflow dispatched from an old ref runs that ref's copy, which may still hold the earlier unchecked `extra_ref`; the owner's fix is to move repository secrets into branch-locked environments, tracked in #3436.
+
 ## Adding or changing an image
 
 1. Write the reference as `ghcr.io/barrels-grenada/base/<name>:<tag>@sha256:<digest>` (the
    digest is the one Docker Hub serves for `<tag>`: `docker buildx imagetools inspect
    <name>:<tag> --format '{{.Manifest.Digest}}'`).
 2. Get it into the mirror **before** the pull request builds: run **Mirror base images**
-   with the `extra_ref` input set to your branch name (dispatch works once the workflow
+   with the `extra_ref` input set to your branch name (a plain branch on this repository; it may add tags and digests of repositories `main`, `staging` or `dev` already mirror, not a new source repository; dispatch works once the workflow
    is on `main`). A push to `dev`, `staging` or `main` that touches a Dockerfile, compose
    file or workflow runs it automatically, which covers merged changes but not a pull
    request that is still open. A new image name is a new package: make it public

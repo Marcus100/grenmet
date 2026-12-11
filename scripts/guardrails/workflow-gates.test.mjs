@@ -1,8 +1,26 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { MODULE_TIERS_PATH } from "./risk-tier.mjs";
+
+const ENV_TOKEN_CHECK = /check-environment-settings\.mjs --require-token/u;
+const EXIT_ZERO = /exit 0/u;
+const SKIPPING = /skipping/u;
+const GROUP_LINE = /^ {2}group: (.*)$/mu;
+const PR_NUMBER_REF = /pull_request\.number/u;
+const ACTION_LABELED = /action == 'labeled'/u;
+const ACTION_UNLABELED = /action == 'unlabeled'/u;
+const LABEL_OR_CODE = /&& 'label' \|\| 'code'/u;
+const CANCEL_TRUE = /^ {2}cancel-in-progress: true$/mu;
 
 const GHCR_BASE_IMAGE =
   /image: ghcr\.io\/(?:marcus100|barrels-grenada)\/base\//u;
@@ -376,7 +394,11 @@ test("the restore drill runs monthly with production defaults and reports a fail
   assert.match(drill, MONTHLY_DRILL_SCHEDULE);
   // A scheduled run has no inputs, so each one needs a default.
   assert.ok(drill.includes("inputs.environment || 'production'"));
-  assert.ok(drill.includes("inputs.postgres_image || 'postgres:18'"));
+  assert.ok(
+    drill.includes(
+      "inputs.postgres_image || 'postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553'"
+    )
+  );
   assert.ok(drill.includes("inputs.api_check || false"));
   assert.ok(!RAW_ENVIRONMENT_INPUT.test(drill));
   // The self-hosted production runner is reachable only from a schedule or a manual
@@ -682,9 +704,9 @@ test("every workflow declares top-level permissions (#2372)", () => {
 
 test("environment drift check fails, never skips, without its token (#2372)", () => {
   const workflow = readWorkflow("environment-settings-drift.yml");
-  assert.match(workflow, /check-environment-settings\.mjs --require-token/u);
-  assert.doesNotMatch(workflow, /exit 0/u);
-  assert.doesNotMatch(workflow, /skipping/u);
+  assert.match(workflow, ENV_TOKEN_CHECK);
+  assert.doesNotMatch(workflow, EXIT_ZERO);
+  assert.doesNotMatch(workflow, SKIPPING);
 });
 
 test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () => {
@@ -700,10 +722,90 @@ test("permissions guardrail rejects shorthand and misplaced blocks (#2372)", () 
 
 test("a label edit never cancels the API breaking-changes run for a push (#3146)", () => {
   const workflow = readWorkflow("api-breaking-changes.yml");
-  const group = /^ {2}group: (.*)$/mu.exec(workflow)?.[1] ?? "";
-  assert.match(group, /pull_request\.number/u);
-  assert.match(group, /action == 'labeled'/u);
-  assert.match(group, /action == 'unlabeled'/u);
-  assert.match(group, /&& 'label' \|\| 'code'/u);
-  assert.match(workflow, /^ {2}cancel-in-progress: true$/mu);
+  const group = GROUP_LINE.exec(workflow)?.[1] ?? "";
+  assert.match(group, PR_NUMBER_REF);
+  assert.match(group, ACTION_LABELED);
+  assert.match(group, ACTION_UNLABELED);
+  assert.match(group, LABEL_OR_CODE);
+  assert.match(workflow, CANCEL_TRUE);
+});
+
+// Runs the labeler's risk step with fake gh and node on PATH and returns the
+// labels it applied.
+function runRiskStep(
+  nodeScript,
+  { filesFail = false, labelsFail = false } = {}
+) {
+  const risk = readWorkflow("labeler.yml").split("\n  risk:\n")[1] ?? "";
+  const run = risk
+    .split("        run: |\n")[1]
+    .split("\n")
+    .map((line) => line.slice(10))
+    .join("\n");
+  const dir = mkdtempSync(join(tmpdir(), "labeler-"));
+  const fake = (name, body) => {
+    writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${body}\n`);
+    chmodSync(join(dir, name), 0o755);
+  };
+  fake(
+    "gh",
+    `echo "gh $*" >> "${dir}/calls"
+case "$*" in
+  *"/labels?per_page"*) ${labelsFail ? "exit 1" : "echo risk:low"} ;;
+  *"--slurp"*) ${filesFail ? "exit 1" : 'echo "[[]]"'} ;;
+esac`
+  );
+  fake("node", nodeScript);
+  writeFileSync(join(dir, "step.sh"), run);
+  const result = spawnSync("bash", [join(dir, "step.sh")], {
+    encoding: "utf8",
+    env: {
+      PATH: `${dir}:${process.env.PATH}`,
+      GH_REPO: "o/r",
+      PR_NUMBER: "7",
+      CHANGED_FILES: "1",
+      RUNNER_TEMP: dir,
+      GITHUB_STEP_SUMMARY: join(dir, "summary"),
+    },
+  });
+  let calls = "";
+  try {
+    calls = readFileSync(join(dir, "calls"), "utf8");
+  } catch {
+    // No gh call was made.
+  }
+  return { calls, result };
+}
+
+test("the risk label job labels risk:high when the classifier crashes (#3408)", () => {
+  const { calls, result } = runRiskStep("echo boom >&2\nexit 1");
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(calls.includes("labels[]=risk:high"), calls);
+  assert.ok(calls.includes("DELETE"), "the stale risk:low label is removed");
+  const garbage = runRiskStep("echo nonsense");
+  assert.ok(garbage.calls.includes("labels[]=risk:high"), garbage.calls);
+});
+
+test("the risk label job still applies the tier the classifier prints", () => {
+  const { calls, result } = runRiskStep("echo risk-tier: standard");
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(calls.includes("labels[]=risk:standard"), calls);
+  assert.equal(calls.includes("risk:high"), false);
+});
+
+test("a failed file fetch labels risk:high without running the classifier (#3449)", () => {
+  const { calls, result } = runRiskStep("echo risk-tier: low", {
+    filesFail: true,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(calls.includes("labels[]=risk:high"), calls);
+  assert.equal(calls.includes("risk:low"), false);
+});
+
+test("a failed label read marks risk:high and fails the step (#3449)", () => {
+  const { calls, result } = runRiskStep("echo risk-tier: low", {
+    labelsFail: true,
+  });
+  assert.notEqual(result.status, 0);
+  assert.ok(calls.includes("labels[]=risk:high"), calls);
 });

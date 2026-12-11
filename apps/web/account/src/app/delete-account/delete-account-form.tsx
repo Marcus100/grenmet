@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ConfirmItsYou } from "@/components/confirm-its-you";
 import {
   errorBoxClass,
   inputClass,
@@ -22,7 +23,6 @@ import {
 } from "@/lib/delete-account";
 import { useHydrated } from "@/lib/use-hydrated";
 import { deleteMyAccountAction } from "./actions";
-import { ConfirmItsYou } from "./confirm-its-you";
 
 /**
  * The typed confirmation, the opt-in erase of business contact records, and

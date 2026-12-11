@@ -1,5 +1,12 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import { claimTotp } from "../kit/totp";
+import {
+  conditionsFor,
+  type NetworkProfileName,
+  SLOW_PAINT_DEADLINE_MS,
+  scrollsSideways,
+} from "./network-profile";
+import { fillSecret } from "./secret-fill";
 
 /**
  * Shared fixtures for the staging journeys. playwright.config.ts reads the
@@ -19,8 +26,19 @@ export interface StagingOptions {
    * on (#2899); never printed.
    */
   account: StagingAccount | undefined;
+  /**
+   * The admin console test account (#2902): a non-superuser holding only the
+   * console keys (app.barrels-admin.access, user.read.all, audit.entries.read).
+   * Undefined skips the admin journeys. Separate from `account`. Never printed.
+   */
+  adminAccount: StagingAccount | undefined;
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */
   basicAuth: { username: string; password: string } | undefined;
+  /**
+   * "slow" throttles the browser to the #2872 baseline (400 ms, 400 kbit/s) and
+   * records paint and load times; set per project from NETWORK_PROFILE (#2905).
+   */
+  networkProfile: NetworkProfileName;
   /**
    * The Printix rehearsal (#2802): set only when PRINTIX_REHEARSAL=1. The files
    * hold the emailed sign-in code and the authenticator secret; never printed.
@@ -33,12 +51,81 @@ export interface StagingOptions {
         secondGateBrowser: "webkit" | "chromium";
       }
     | undefined;
+  /** True when STAGING_REQUIRE_ACCOUNT=1 (the release gate): a missing account fails instead of skipping. */
+  requireAccount: boolean;
   /** "staging.barrels.gd" unless a rehearsal overrides it. */
   stagingDomain: string;
 }
 
-export const test = base.extend<StagingOptions>({
+interface PageTimings {
+  clientWidth: number;
+  firstPaintMs: number | undefined;
+  loadMs: number | undefined;
+  scrollWidth: number;
+}
+
+/** Paint, load and width of the page as it stands now (the last navigation). */
+function readTimings(page: Page): Promise<PageTimings> {
+  return page.evaluate(() => {
+    const paint = performance
+      .getEntriesByType("paint")
+      .find((entry) => entry.name === "first-contentful-paint");
+    const [navigation] = performance.getEntriesByType(
+      "navigation"
+    ) as PerformanceNavigationTiming[];
+    const root = document.documentElement;
+    return {
+      firstPaintMs: paint ? Math.round(paint.startTime) : undefined,
+      loadMs:
+        navigation && navigation.loadEventEnd > 0
+          ? Math.round(navigation.loadEventEnd)
+          : undefined,
+      scrollWidth: root.scrollWidth,
+      clientWidth: root.clientWidth,
+    };
+  });
+}
+
+export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
+  networkProfile: ["none", { option: true }],
+  // Throttles the page and checks the hard faults only (#2905): no sideways
+  // scroll, something painted within the deadline. Times are annotations, never
+  // a budget. Chromium only (CDP); a no-op when networkProfile is "none".
+  slowNetwork: [
+    async ({ page, networkProfile }, use) => {
+      const conditions = conditionsFor(networkProfile);
+      if (!conditions) {
+        await use(undefined);
+        return;
+      }
+      const session = await page.context().newCDPSession(page);
+      await session.send("Network.enable");
+      await session.send("Network.emulateNetworkConditions", conditions);
+      await use(undefined);
+      if (page.url() === "about:blank") {
+        return;
+      }
+      const timings = await readTimings(page);
+      const info = test.info();
+      info.annotations.push(
+        { type: "first-paint-ms", description: String(timings.firstPaintMs) },
+        { type: "load-ms", description: String(timings.loadMs) }
+      );
+      expect(
+        timings.firstPaintMs !== undefined &&
+          timings.firstPaintMs < SLOW_PAINT_DEADLINE_MS,
+        `nothing painted within ${SLOW_PAINT_DEADLINE_MS} ms on the slow profile`
+      ).toBe(true);
+      expect(
+        scrollsSideways(timings),
+        "the page scrolls sideways at phone width"
+      ).toBe(false);
+    },
+    { auto: true },
+  ],
   account: [undefined, { option: true }],
+  adminAccount: [undefined, { option: true }],
+  requireAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   basicAuth: [undefined, { option: true }],
   printixRehearsal: [undefined, { option: true }],
@@ -109,9 +196,13 @@ export async function signInWithPassword(
 ): Promise<void> {
   await openPasswordSignIn(page);
   const email = page.getByLabel(EMAIL).first();
-  await email.fill(account.email);
+  await fillSecret(email, account.email, "the email field");
   await expect(email).toHaveValue(account.email);
-  await page.getByLabel(PASSWORD).first().fill(account.password);
+  await fillSecret(
+    page.getByLabel(PASSWORD).first(),
+    account.password,
+    "the password field"
+  );
   // Retries, so a late reset of the form is caught before submitting.
   await expect(email).toHaveValue(account.email);
   await page.getByRole("button", { name: SIGN_IN }).click();
@@ -147,7 +238,7 @@ async function enterAuthenticatorCode(
   const code = await claimTotp(secret, {
     onWait: (ms) => test.info().setTimeout(test.info().timeout + ms),
   });
-  await field.fill(code);
+  await fillSecret(field, code, "the authenticator code field");
   await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
 }
 

@@ -175,8 +175,12 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "HR administrator: full HR + workflow management",
         (
             "user.manage",
+            "auth.roles.read",
             "hr.employment.manage",
             "hr.setup.manage",
+            "hr.staff.offboard",
+            "hr.staff.approve_registration",
+            "hr.catalogue.apply",
             "hr.document.create",
             "hr.document.read.department",
             "hr.training.read.department",
@@ -219,6 +223,8 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "CAP author: draft and submit alerts",
         (
             "cap.alert.create",
+            "cap.alert.import",
+            "cap.alert.escalate",
             "cap.alert.edit",
             "cap.alert.submit",
             "cap.alert.read",
@@ -226,19 +232,28 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "cap-approver": (
         "CAP approver: approve submitted alerts",
-        ("cap.alert.approve", "cap.alert.read"),
+        ("cap.alert.approve", "cap.alert.review", "cap.alert.read"),
     ),
     "cap-publisher": (
         "CAP publisher: publish approved alerts",
-        ("cap.alert.publish", "cap.alert.read"),
+        (
+            "cap.alert.publish",
+            "cap.alert.cancel",
+            "cap.alert.expire",
+            "cap.alert.read",
+        ),
     ),
     "cap-duty-supervisor": (
         "CAP duty supervisor: may emergency-publish without approval (reason required, always audited)",
         (
             "cap.alert.create",
+            "cap.alert.import",
+            "cap.alert.escalate",
             "cap.alert.edit",
             "cap.alert.submit",
             "cap.alert.publish",
+            "cap.alert.cancel",
+            "cap.alert.expire",
             "cap.alert.publish_emergency",
             "cap.alert.read",
         ),
@@ -247,15 +262,24 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         "CAP administrator: full alert lifecycle + settings",
         (
             "cap.alert.create",
+            "cap.alert.import",
+            "cap.alert.escalate",
             "cap.alert.edit",
             "cap.alert.submit",
             "cap.alert.approve",
+            "cap.alert.review",
             "cap.alert.publish",
+            "cap.alert.cancel",
+            "cap.alert.expire",
             "cap.alert.read",
             "cap.integrations.manage",
+            "cap.integrations.read",
+            "cap.webhooks.manage",
             "cap.settings.manage",
+            "cap.areas.manage",
             "cap.library.manage",
             "cap.feed.manage",
+            "cap.feed.delete",
         ),
     ),
     "gms-lead": (
@@ -263,6 +287,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         (
             "cap.alert.read",
             "cap.alert.approve",
+            "cap.alert.review",
             "cap.library.manage",
         ),
     ),
@@ -462,6 +487,7 @@ DEPARTMENT_AUTHORITY_KEYS = tuple(
             *DEFAULT_ROLES["staff"][1],
             *DEFAULT_ROLES["hr-supervisor"][1],
             "user.manage",
+            "auth.roles.read",
             "hr.employment.manage",
             "roster.manage",
             "roster.import",
@@ -479,6 +505,9 @@ LATE_BUNDLE_KEYS: tuple[tuple[str, str], ...] = (
     ("hr-admin", "hr.setup.manage"),
     # Tropical system edits: GMS leads hold it; everyone else needs a grant.
     ("gms-lead", "wxproducts.systems.manage"),
+    # Data exports (#2906): GMS leads only; everyone else needs a grant.
+    ("gms-lead", "wxproducts.products.export"),
+    ("gms-lead", "eregister.observations.export"),
 )
 
 

@@ -16,6 +16,7 @@ DOMAIN = Domain(
         Mount("auth.twofa", "src.auth.routers.twofa:router"),
         Mount("auth.roles", "src.auth.routers.roles:router"),
         Mount("auth.permissions", "src.auth.routers.permissions:router"),
+        Mount("auth.org_roles", "src.auth.routers.org_roles:router"),
         Mount("auth.role_assignments", "src.auth.routers.role_assignments:router"),
         Mount("auth.admin", "src.auth.routers.admin:router"),
         Mount("auth.browser", "src.auth.browser:router"),
@@ -38,6 +39,23 @@ DOMAIN = Domain(
         PermissionDef(
             "user.username.change",
             "Change another person's username after their self-service window (audited, needs a fresh step-up sign-in)",
+        ),
+        # Roles an organisation administrator may assign (#3424, B3). Global key held
+        # per organisation; the list is capped by the caller's own delegation ceiling.
+        PermissionDef(
+            "auth.roles.read",
+            "List the roles you may assign in the organisation you administer (never roles above your own access)",
+        ),
+        # Date of birth (ADR-0085 s5, #3425): global keys, one action each.
+        PermissionDef(
+            "user.date_of_birth.read",
+            "View a person's date of birth (each view is audited, without the date; needs a fresh step-up sign-in)",
+            risk="privileged",
+        ),
+        PermissionDef(
+            "user.date_of_birth.override",
+            "Set an earlier date of birth, or add one again after removal, for a person (audited, without the date)",
+            risk="privileged",
         ),
         # Admin console (ADR-0070). Held through the console-* roles; superusers pass
         # everywhere. The new admin-zone people route honours user.read.all only while

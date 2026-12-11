@@ -3,26 +3,37 @@
 import type { CleanerShift, CleanerVisit } from "@barrelsgd/api-client";
 import { InstallHint } from "@barrelsgd/pwa-kit/components/install-hint";
 import { markInstallValue } from "@barrelsgd/pwa-kit/lib/install-state";
+import type { WorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/buttons";
+import { MyReports } from "@/components/my-reports";
+import { PhotoPicker } from "@/components/photo-picker";
 import { ProblemForm } from "@/components/problem-form";
 import { ScanPanel } from "@/components/scan-panel";
+import { useJobs, WaitingWork } from "@/components/waiting-work";
 import {
+  clockIn,
   completeVisit,
   loadToday,
   reportProblem,
+  shiftIsOn,
   startVisit,
   type TodayData,
 } from "@/lib/cleaner-api";
+import { takePendingLabel } from "@/lib/pending-label";
+import { photoDepsFor, queuePhotos } from "@/lib/photo-queue";
+import { indexedDbPhotos, type PhotoStore } from "@/lib/photo-store";
+import { loadPhotoSetup, type PhotoSetup } from "@/lib/photo-upload";
 import { type Problem, problemMessage } from "@/lib/problems";
 import type { JanitorSession } from "@/lib/session";
+import type { WorkPayload } from "@/lib/work-queue";
 
 type Load =
   | { readonly name: "loading" }
   | { readonly name: "failed"; readonly problem: Problem }
   | { readonly name: "ready"; readonly data: TodayData };
 
-type Panel = "none" | "scan" | "problem";
+type Panel = "none" | "scan" | "problem" | "reports";
 
 function visitFor(
   visits: readonly CleanerVisit[],
@@ -72,16 +83,118 @@ function reportableAreas(data: TodayData) {
   return data.shifts.flatMap((shift) => shift.areas);
 }
 
+/** One area's state: Done, done and waiting to send, "Mark done", or not visited. */
+function VisitState(props: {
+  readonly areaName: string;
+  readonly busy: string | null;
+  readonly onDone: (visit: CleanerVisit) => void;
+  /** Adds a photo to this visit; absent when photos are not set up. */
+  readonly onPhoto?: (
+    visit: CleanerVisit,
+    file: File
+  ) => Promise<string | null>;
+  readonly visit: CleanerVisit | undefined;
+  readonly waiting: boolean;
+}) {
+  const { visit } = props;
+  if (!visit) {
+    return <span className="text-pwa-muted text-base">Not visited yet</span>;
+  }
+  const photo = props.onPhoto ? (
+    <PhotoPicker
+      label={`Add a photo, ${props.areaName}`}
+      onPhoto={(file) => props.onPhoto?.(visit, file) ?? Promise.resolve(null)}
+    />
+  ) : null;
+  if (visit.completedAt || props.waiting) {
+    return (
+      <>
+        <span className="text-base font-semibold">
+          {visit.completedAt ? "Done" : "Done, waiting to send"}
+        </span>
+        {photo}
+      </>
+    );
+  }
+  return (
+    <>
+      <button
+        className={PRIMARY_BUTTON}
+        disabled={props.busy !== null}
+        onClick={() => props.onDone(visit)}
+        type="button"
+      >
+        {props.busy === visit.id ? "Saving…" : `Mark ${props.areaName} done`}
+      </button>
+      {photo}
+    </>
+  );
+}
+
+/** A shift's clock-in: a live region that is always mounted, the button and any refusal. */
+function ClockInRow(props: {
+  readonly clockedIn: boolean;
+  readonly disabled: boolean;
+  readonly onClockIn: () => void;
+  readonly open: boolean;
+  readonly pending: boolean;
+  readonly problem: Problem | null;
+  readonly shiftName: string;
+}) {
+  return (
+    <>
+      <p className="text-lg font-semibold" role="status">
+        {props.clockedIn ? "You are clocked in." : null}
+      </p>
+      {!props.clockedIn && props.open ? (
+        <button
+          aria-label={`Clock in, ${props.shiftName}`}
+          className={PRIMARY_BUTTON}
+          disabled={props.disabled}
+          onClick={props.onClockIn}
+          type="button"
+        >
+          {props.pending ? "Clocking in…" : "Clock in"}
+        </button>
+      ) : null}
+      {props.problem ? (
+        <p className="text-pwa-bad text-lg" role="alert">
+          {problemMessage(props.problem)}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * Today: the signed-in cleaner's shifts and areas, scanning an area's label to
- * record a visit, and reporting a problem. Online only; nothing is stored on the
- * phone. A failed load says so with "Try again" and never shows sample data.
+ * record a visit, and reporting a problem. With no signal a scan, a "done" and a
+ * report wait in the work queue (sessionStorage) and go out once on reconnect. A failed load says so with "Try again" and never shows sample data.
  */
 export function TodayTab(props: {
   readonly now?: () => Date;
+  /** The work queue made above the tabs; without it nothing is kept for later. */
+  readonly queue?: WorkOutbox<WorkPayload> | null;
+  /** The signed-in person's id: waiting photos are kept under it. */
+  readonly ownerId?: string | null;
+  /** Where waiting photos are kept; the phone's IndexedDB unless a test says otherwise. */
+  readonly photos?: PhotoStore;
   readonly session: JanitorSession;
 }) {
-  const { session } = props;
+  const { session, queue, ownerId } = props;
+  const photoStore = props.photos ?? indexedDbPhotos;
+  const [photoSetup, setPhotoSetup] = useState<PhotoSetup | null>(null);
+  const jobs = useJobs(queue);
+  const pendingCount = jobs.filter((job) => job.status === "pending").length;
+  const lastPending = useRef(0);
+  // Visits marked done on this phone that the server has not heard about yet.
+  const doneWaiting = new Set(
+    jobs.flatMap((job) =>
+      job.status === "pending" && job.payload.type === "complete"
+        ? [job.payload.visitId]
+        : []
+    )
+  );
   const clock = props.now;
   const [load, setLoad] = useState<Load>({ name: "loading" });
   const [panel, setPanel] = useState<Panel>("none");
@@ -90,23 +203,64 @@ export function TodayTab(props: {
   const [doneId, setDoneId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionProblem, setActionProblem] = useState<Problem | null>(null);
+  const [clockedIn, setClockedIn] = useState<ReadonlySet<string>>(new Set());
+  const [clockingId, setClockingId] = useState<string | null>(null);
+  const [clockProblem, setClockProblem] = useState<{
+    readonly shiftId: string;
+    readonly problem: Problem;
+  } | null>(null);
   const busy = useRef(false);
+  // One key per shift until the server has answered, so a retry after a lost
+  // answer returns the same record. Memory only: nothing is stored on the phone.
+  const clockKeys = useRef(new Map<string, string>());
 
   const refresh = useCallback(async () => {
     const outcome = await loadToday(session, clock ? clock() : new Date());
     if (outcome.ok) {
       setActionProblem(null);
+      // Photos are optional: learn whether they are set up, and keep the last answer
+      // when there is no signal (the organisation id is needed to send later).
+      const setup = await loadPhotoSetup(session);
+      if (setup.ok) {
+        setPhotoSetup(setup.value);
+      }
     }
-    setLoad(
-      outcome.ok
-        ? { name: "ready", data: outcome.value }
-        : { name: "failed", problem: outcome.problem }
-    );
+    // A refresh that fails keeps what is on screen (the phone may have lost
+    // signal since it loaded), so a visit can still be saved for later.
+    setLoad((previous) => {
+      if (outcome.ok) {
+        return { name: "ready", data: outcome.value };
+      }
+      return previous.name === "ready"
+        ? previous
+        : { name: "failed", problem: outcome.problem };
+    });
   }, [session, clock]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Waiting work that has just gone out changes the list: load it again.
+  useEffect(() => {
+    if (pendingCount < lastPending.current) {
+      void refresh();
+    }
+    lastPending.current = pendingCount;
+  }, [pendingCount, refresh]);
+
+  /** Saves work for later when there is no signal. True when it was kept. */
+  async function keep(
+    problem: Problem | null,
+    payload: WorkPayload,
+    key?: string
+  ): Promise<boolean> {
+    if (queue && problem?.kind === "no-signal") {
+      await queue.enqueue(payload.type, payload, key);
+      return true;
+    }
+    return false;
+  }
 
   async function onToken(token: string) {
     if (busy.current) {
@@ -116,9 +270,26 @@ export function TodayTab(props: {
     setScanning(true);
     setScanProblem(null);
     setActionProblem(null);
-    const outcome = await startVisit(session, token);
+    // One key for the first try and any retry from the queue.
+    const key = crypto.randomUUID();
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    const outcome = offline
+      ? ({ ok: false, problem: { kind: "no-signal" } } as const)
+      : await startVisit(session, token, key);
+    const kept = await keep(
+      outcome.ok ? null : outcome.problem,
+      { type: "scan", qrToken: token },
+      key
+    );
     busy.current = false;
     setScanning(false);
+    if (kept) {
+      setPanel("none");
+      setNotice(
+        "Saved on this phone. The visit is recorded when you have signal."
+      );
+      return;
+    }
     if (outcome.ok) {
       markInstallValue("janitor");
       setPanel("none");
@@ -132,6 +303,54 @@ export function TodayTab(props: {
     }
   }
 
+  const start = useRef(onToken);
+  start.current = onToken;
+  const ready = load.name === "ready";
+  useEffect(() => {
+    // A label opened with the phone's own camera starts its visit once Today is up.
+    if (!ready) {
+      return;
+    }
+    const token = takePendingLabel();
+    if (token !== null) {
+      setPanel("scan");
+      void start.current(token);
+    }
+  }, [ready]);
+
+  async function onClockIn(shiftId: string) {
+    if (busy.current) {
+      return;
+    }
+    // The key first: if it cannot be made, nothing is left marked busy.
+    let key = clockKeys.current.get(shiftId);
+    if (key === undefined) {
+      key = crypto.randomUUID();
+      clockKeys.current.set(shiftId, key);
+    }
+    busy.current = true;
+    setClockingId(shiftId);
+    setNotice(null);
+    setClockProblem(null);
+    const outcome = await clockIn(
+      session,
+      shiftId,
+      key,
+      clock ? clock() : new Date()
+    );
+    busy.current = false;
+    setClockingId(null);
+    if (outcome.ok || outcome.problem.kind === "already-clocked-in") {
+      clockKeys.current.delete(shiftId);
+      setClockedIn((previous) => new Set(previous).add(shiftId));
+      return;
+    }
+    if (outcome.problem.kind === "clock-in-closed") {
+      clockKeys.current.delete(shiftId);
+    }
+    setClockProblem({ shiftId, problem: outcome.problem });
+  }
+
   async function markDone(visit: CleanerVisit) {
     if (busy.current) {
       return;
@@ -140,9 +359,23 @@ export function TodayTab(props: {
     setDoneId(visit.id);
     setNotice(null);
     setActionProblem(null);
-    const outcome = await completeVisit(session, visit.id);
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    const outcome = offline
+      ? ({ ok: false, problem: { kind: "no-signal" } } as const)
+      : await completeVisit(session, visit.id);
+    const kept = await keep(outcome.ok ? null : outcome.problem, {
+      type: "complete",
+      visitId: visit.id,
+      areaName: visit.areaName,
+    });
     busy.current = false;
     setDoneId(null);
+    if (kept) {
+      setNotice(
+        `${visit.areaName} is saved as done. It sends when you have signal.`
+      );
+      return;
+    }
     if (outcome.ok) {
       setNotice(`${visit.areaName} is done.`);
       await refresh();
@@ -151,11 +384,60 @@ export function TodayTab(props: {
     setActionProblem(outcome.problem);
   }
 
-  async function sendReport(report: Parameters<typeof reportProblem>[1]) {
-    const outcome = await reportProblem(session, report);
-    if (outcome.ok) {
+  const photoDeps = photoDepsFor(queue, ownerId, photoSetup, photoStore);
+
+  async function addVisitPhoto(visit: CleanerVisit, file: File) {
+    const refused = await queuePhotos(photoDeps, [file], visit.areaName, {
+      kind: "visit",
+      id: visit.id,
+    });
+    if (!refused) {
+      setNotice("Photo kept. It sends when you have signal.");
+    }
+    return refused;
+  }
+
+  async function sendReport(
+    report: Parameters<typeof reportProblem>[1],
+    files: readonly File[]
+  ) {
+    const areaName =
+      load.name === "ready"
+        ? (reportableAreas(load.data).find((area) => area.id === report.areaId)
+            ?.name ?? "this area")
+        : "this area";
+    // One key for the first try and any retry from the queue, so the server
+    // files the report once even when an answer is lost.
+    const key = crypto.randomUUID();
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    const outcome = offline
+      ? ({ ok: false, problem: { kind: "no-signal" } } as const)
+      : await reportProblem(session, { ...report, idempotencyKey: key });
+    const kept = await keep(
+      outcome.ok ? null : outcome.problem,
+      { type: "report", areaName, ...report },
+      key
+    );
+    if (kept || outcome.ok) {
+      const refused = await queuePhotos(
+        photoDeps,
+        files,
+        areaName,
+        outcome.ok
+          ? { kind: "problem", id: outcome.value.id }
+          : { kind: "problem-key", key, report }
+      );
       setPanel("none");
-      setNotice("Your report was sent to your supervisor.");
+      setNotice(
+        [
+          kept
+            ? "Saved on this phone. Your report is sent when you have signal."
+            : "Your report was sent to your supervisor.",
+          refused,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      );
       return null;
     }
     return outcome.problem;
@@ -200,6 +482,8 @@ export function TodayTab(props: {
         </p>
       ) : null}
 
+      {queue ? <WaitingWork queue={queue} /> : null}
+
       {load.name === "ready" &&
       load.data.shifts.length === 0 &&
       orphans(load.data).length === 0 ? (
@@ -225,16 +509,14 @@ export function TodayTab(props: {
             {orphans(load.data).map((visit) => (
               <li className="flex flex-col gap-2" key={visit.id}>
                 <span className="text-lg">{visit.areaName}</span>
-                <button
-                  className={PRIMARY_BUTTON}
-                  disabled={doneId !== null}
-                  onClick={() => void markDone(visit)}
-                  type="button"
-                >
-                  {doneId === visit.id
-                    ? "Saving…"
-                    : `Mark ${visit.areaName} done`}
-                </button>
+                <VisitState
+                  areaName={visit.areaName}
+                  busy={doneId}
+                  onDone={(open) => void markDone(open)}
+                  onPhoto={photoDeps ? addVisitPhoto : undefined}
+                  visit={visit}
+                  waiting={doneWaiting.has(visit.id)}
+                />
               </li>
             ))}
           </ul>
@@ -255,6 +537,19 @@ export function TodayTab(props: {
                 </p>
                 {shift.note ? <p className="text-base">{shift.note}</p> : null}
               </div>
+              <ClockInRow
+                clockedIn={clockedIn.has(shift.id)}
+                disabled={clockingId !== null}
+                onClockIn={() => void onClockIn(shift.id)}
+                open={shiftIsOn(shift, clock ? clock() : new Date())}
+                pending={clockingId === shift.id}
+                problem={
+                  clockProblem?.shiftId === shift.id
+                    ? clockProblem.problem
+                    : null
+                }
+                shiftName={shift.shiftName}
+              />
               <ul className="flex flex-col gap-2">
                 {shift.areas.map((area) => {
                   const visit = visitFor(load.data.visits, shift, area.id);
@@ -264,26 +559,14 @@ export function TodayTab(props: {
                       key={area.id}
                     >
                       <span className="text-lg">{area.name}</span>
-                      {visit?.completedAt ? (
-                        <span className="text-base font-semibold">Done</span>
-                      ) : null}
-                      {visit && !visit.completedAt ? (
-                        <button
-                          className={PRIMARY_BUTTON}
-                          disabled={doneId !== null}
-                          onClick={() => void markDone(visit)}
-                          type="button"
-                        >
-                          {doneId === visit.id
-                            ? "Saving…"
-                            : `Mark ${area.name} done`}
-                        </button>
-                      ) : null}
-                      {visit ? null : (
-                        <span className="text-pwa-muted text-base">
-                          Not visited yet
-                        </span>
-                      )}
+                      <VisitState
+                        areaName={area.name}
+                        busy={doneId}
+                        onDone={(open) => void markDone(open)}
+                        onPhoto={photoDeps ? addVisitPhoto : undefined}
+                        visit={visit}
+                        waiting={visit ? doneWaiting.has(visit.id) : false}
+                      />
                     </li>
                   );
                 })}
@@ -312,7 +595,12 @@ export function TodayTab(props: {
           areas={reportableAreas(load.data)}
           onCancel={() => setPanel("none")}
           onSend={sendReport}
+          photosEnabled={photoDeps !== null}
         />
+      ) : null}
+
+      {panel === "reports" ? (
+        <MyReports onClose={() => setPanel("none")} session={session} />
       ) : null}
 
       {panel === "none" && load.name === "ready" ? (
@@ -344,6 +632,16 @@ export function TodayTab(props: {
               You can report a problem when you have a shift with areas.
             </p>
           )}
+          <button
+            className={SECONDARY_BUTTON}
+            onClick={() => {
+              setNotice(null);
+              setPanel("reports");
+            }}
+            type="button"
+          >
+            My reports
+          </button>
         </div>
       ) : null}
 

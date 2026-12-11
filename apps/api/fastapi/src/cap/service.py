@@ -336,7 +336,7 @@ async def import_alert(
     never published without the author's confirmation. ``origin`` records whether the
     alert came from a feed or a manual import.
     """
-    require_permission(current_user=current_user, permission_key="cap.alert.create")
+    require_permission(current_user=current_user, permission_key="cap.alert.import")
     if source == "url":
         validate_import_url(value)
         _, _, body = await _fetch_document(value, http_client=http_client)
@@ -368,6 +368,7 @@ async def import_alert(
         payload=payload,
         schema_error=import_problem,
         import_source=origin,
+        permission_key="cap.alert.import",
     )
 
 
@@ -378,8 +379,10 @@ async def create_alert(
     payload: CapAlertCreate,
     schema_error: str | None = None,
     import_source: str | None = None,
+    permission_key: str = "cap.alert.create",
 ) -> CapAlertPublic:
-    require_permission(current_user=current_user, permission_key="cap.alert.create")
+    """Create a draft. Import and escalation pass their own key (#3424)."""
+    require_permission(current_user=current_user, permission_key=permission_key)
     settings = await get_or_create_settings(session=session)
     now = utc_now()
     alert = CapAlert(
@@ -840,7 +843,7 @@ async def record_review(
     Asking for one is the existing submit step ("Request review" in the
     portal); a review never changes the alert's state or blocks approval.
     """
-    require_permission(current_user=current_user, permission_key="cap.alert.approve")
+    require_permission(current_user=current_user, permission_key="cap.alert.review")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
     if alert.created_by_user_id == current_user.id:
         from src.exceptions import AppException
@@ -965,6 +968,10 @@ async def _publish(
     note: str | None,
     emergency_reason: str | None = None,
 ) -> tuple[CapAlertPublic, CapSnapshotPublic]:
+    if alert.msg_type == CapMessageType.CANCEL:
+        # Publishing a Cancel message withdraws the alert it references, so it
+        # needs the cancel key as well as publish (#3424).
+        require_permission(current_user=current_user, permission_key="cap.alert.cancel")
     public = await _to_public(session=session, alert=alert)
     validation = validate_cap_alert(public)
     if not validation.is_valid:
@@ -1074,7 +1081,7 @@ async def cancel_alert(
     alert_id: uuid.UUID,
     payload: CapAlertAction,
 ) -> CapAlertPublic:
-    require_permission(current_user=current_user, permission_key="cap.alert.publish")
+    require_permission(current_user=current_user, permission_key="cap.alert.cancel")
     alert = (
         (
             await session.execute(
@@ -1246,7 +1253,7 @@ async def expire_alert(
     alert_id: uuid.UUID,
     payload: CapAlertAction,
 ) -> CapAlertPublic:
-    require_permission(current_user=current_user, permission_key="cap.alert.publish")
+    require_permission(current_user=current_user, permission_key="cap.alert.expire")
     alert = await get_alert_or_404(session=session, alert_id=alert_id, for_update=True)
     identifier = alert.identifier
     public = await _transition(
@@ -1573,7 +1580,7 @@ async def update_feed(
 async def delete_feed(
     *, session: AsyncSession, current_user: User, feed_id: uuid.UUID
 ) -> None:
-    require_permission(current_user=current_user, permission_key="cap.feed.manage")
+    require_permission(current_user=current_user, permission_key="cap.feed.delete")
     feed = await session.get(CapFeedImport, feed_id)
     if feed is None:
         raise CapFeedNotFoundError()

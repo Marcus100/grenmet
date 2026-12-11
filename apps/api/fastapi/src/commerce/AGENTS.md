@@ -58,7 +58,7 @@ Moved to its own module `src/salesbus` (#2996); see `src/salesbus/AGENTS.md`. Co
 - No superuser bypass. Services flush; routers commit.
 
 ## Not built yet (ADR-0063 section 7)
-Stock ledger, till sessions, offline sales and cash-up, credit, devices, links and trade documents, support grants, `shopkeeper` app registration, role bundles for commerce.
+Stock ledger, till sessions, offline sales and cash-up, credit, devices, links and trade documents, support grants, role bundles for the shop (`commerce-van-driver` is the only commerce bundle). The `shopkeeper` app is registered in `src/auth/apps.py` (default role `shopkeeper-member`).
 
 ## Decisions for the owner (allowed today)
 - VAT registration can be saved without a registration number.

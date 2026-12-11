@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JanitorApp } from "@/components/janitor-app";
 import { SESSION_STORAGE_KEY } from "@/lib/session";
@@ -16,7 +22,6 @@ const LOGOUT = "POST /api/v1/auth/sessions/logout";
 const AUTH_START = "POST /api/v1/auth/apps/janitor/email-code/start";
 const AUTH_VERIFY = "POST /api/v1/auth/apps/janitor/email-code/verify";
 
-const RE_COMING_NOT_YET = /Not available yet\. They will show here/u;
 // Cleaners never read an issue number; those stay in code comments.
 const RE_ISSUE_NUMBER = /#\d/u;
 const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
@@ -126,9 +131,13 @@ describe("Janitor sign-in", () => {
     expect(window.sessionStorage.length).toBe(1);
     // The one localStorage exception: the install hint's own visit record
     // (packages/pwa-kit, "Install hint"), never the session or the person.
-    expect(Object.keys(window.localStorage)).toEqual([
-      "pwa-kit.install.janitor",
-    ]);
+    // The hint records its visit in an effect after Today paints, which can land
+    // a tick after the heading is found on a busy machine: wait for it.
+    await waitFor(() =>
+      expect(Object.keys(window.localStorage)).toEqual([
+        "pwa-kit.install.janitor",
+      ])
+    );
     expect(
       window.localStorage.getItem("pwa-kit.install.janitor")
     ).not.toContain("cleaner");
@@ -199,9 +208,17 @@ describe("Janitor Me", () => {
     expect(screen.getByRole("heading", { name: "Me" })).toBeInTheDocument();
     expect(screen.getByText("Test Cleaner")).toBeInTheDocument();
     expect(screen.getByText("cleaner@example.test")).toBeInTheDocument();
-    const coming = screen.getByRole("region", { name: "Coming to Me" });
-    expect(coming).toHaveTextContent("Clock in and out");
-    expect(coming).toHaveTextContent(RE_COMING_NOT_YET);
+    // The shared Me tab (packages/pwa-kit) is on screen: the
+    // sections, with no payslip section for a contractor cleaner.
+    // Clock-in is hidden until cleaners have one of their own (#2892): the HR
+    // clock would refuse them.
+    expect(
+      screen.queryByRole("region", { name: "Clock in or out" })
+    ).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "My roster" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Payslips" })).toBeNull();
     expect(document.body.textContent).not.toMatch(RE_ISSUE_NUMBER);
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));

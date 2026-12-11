@@ -1,27 +1,44 @@
+import { MeTab as SharedMeTab } from "@barrelsgd/pwa-kit/components/me-tab";
+import type { PunchOutbox } from "@barrelsgd/pwa-kit/lib/punch-outbox";
+import { useMemo } from "react";
 import { SECONDARY_BUTTON } from "@/components/buttons";
-import type { Person } from "@/lib/session";
-
-/** What the shared Me tab will hold (ADR-0079 decision 2), shown before it exists. */
-const COMING = [
-  "Clock in and out",
-  "My roster",
-  "Leave",
-  "Payslip (employees only)",
-  "Notices and warnings",
-] as const;
+import { meSource } from "@/lib/me-source";
+import type { JanitorSession, Person } from "@/lib/session";
+import { clearQueuedPunches } from "@/lib/use-punch-outbox";
 
 interface MeTabProps {
   readonly busy: boolean;
   readonly onSignOut: () => void;
+  /** The outbox made above the tabs (usePunchOutbox). */
+  readonly outbox: PunchOutbox;
   readonly person: Person;
+  readonly session: JanitorSession;
+  /** Jobs still waiting to send; signing out drops them, so say so. */
+  readonly waiting?: number;
 }
 
 /**
- * Me: who is signed in, and sign out. The shared Me tab of every department app
- * is built once in packages/pwa-kit (issue #2890); until it lands, its sections
- * are listed here as not yet available, never hidden.
+ * Me: the shared Me tab of every department app (packages/pwa-kit, #2890) above
+ * who is signed in and Sign out. Queued clock-in punches live in sessionStorage,
+ * not localStorage: this app keeps nothing on the phone past the tab
+ * (apps/pwa/janitor/AGENTS.md). They are cleared on sign-out.
  */
-export function MeTab({ busy, onSignOut, person }: MeTabProps) {
+export function MeTab({
+  busy,
+  onSignOut,
+  outbox,
+  person,
+  session,
+  waiting = 0,
+}: MeTabProps) {
+  const source = useMemo(() => meSource(session), [session]);
+
+  function signOut() {
+    outbox.clear();
+    clearQueuedPunches();
+    onSignOut();
+  }
+
   return (
     <section aria-labelledby="me-title" className="flex flex-col gap-5">
       <h2 className="text-2xl font-semibold tracking-tight" id="me-title">
@@ -37,26 +54,24 @@ export function MeTab({ busy, onSignOut, person }: MeTabProps) {
           <dd className="font-semibold break-all">{person.email}</dd>
         </div>
       </dl>
-      <section
-        aria-labelledby="me-coming-title"
-        className="border-pwa-rule flex flex-col gap-2 rounded-xl border-2 p-4"
-      >
-        <h3 className="text-lg font-semibold" id="me-coming-title">
-          Coming to Me
-        </h3>
-        <ul className="flex list-disc flex-col gap-1 pl-5 text-lg">
-          {COMING.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-        <p className="text-pwa-muted text-base">
-          Not available yet. They will show here when they are ready.
+      {/* No clock-in here: the HR clock refuses people with no HR employment.
+          Cleaners clock in on their shift in the Today tab. */}
+      <SharedMeTab
+        clock={false}
+        outbox={outbox}
+        source={source}
+        text={{ title: "Work" }}
+      />
+      {waiting > 0 ? (
+        <p className="text-pwa-bad text-lg" role="status">
+          {waiting} waiting to send. Signing out deletes it. Wait for signal
+          first.
         </p>
-      </section>
+      ) : null}
       <button
         className={SECONDARY_BUTTON}
         disabled={busy}
-        onClick={onSignOut}
+        onClick={signOut}
         type="button"
       >
         {busy ? "Signing out…" : "Sign out"}

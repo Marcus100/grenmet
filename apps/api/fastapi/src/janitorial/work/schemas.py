@@ -1,8 +1,8 @@
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, Field, StringConstraints
+from pydantic import AfterValidator, Field, StringConstraints, field_validator
 
 from src.janitorial.ids import RowId
 from src.models import BaseModel, UtcDateTime
@@ -32,6 +32,14 @@ class VisitStart(BaseModel):
     # The signed value printed on the area's QR label. Time is never accepted
     # from the client: the server clock is the record.
     qrToken: Annotated[str, Field(max_length=100)]
+    # A retry with the same key and the same label answers with the first visit
+    # (the phone's outbox sends a start once, even when the reply is lost).
+    idempotencyKey: Annotated[
+        str | None,
+        Field(
+            default=None, min_length=8, max_length=100, pattern=r"^[A-Za-z0-9._:-]+$"
+        ),
+    ]
 
 
 class ProofPhoto(BaseModel):
@@ -53,6 +61,37 @@ class CleanerVisit(BaseModel):
     shiftAssignmentId: UUID
     startedAt: UtcDateTime
     completedAt: UtcDateTime | None
+
+
+class ClockInRequest(BaseModel):
+    # A retry with the same key answers with the original record. The phone's
+    # clock is stored as evidence only; the clock-in time is the server's.
+    idempotencyKey: Annotated[
+        str | None,
+        Field(
+            default=None, min_length=8, max_length=100, pattern=r"^[A-Za-z0-9._:-]+$"
+        ),
+    ]
+    deviceTime: UtcDateTime | None = None
+
+    @field_validator("deviceTime")
+    @classmethod
+    def _device_time_near_now(cls, value: datetime | None) -> datetime | None:
+        # Evidence only, but a year-1 or year-9999 value must be a 422, not a 503,
+        # and a value with no offset must be a 422, not a 500.
+        if value is not None and value.tzinfo is None:
+            raise ValueError("deviceTime needs a time zone offset")
+        if value is not None and abs(value - datetime.now(UTC)) > timedelta(days=1):
+            raise ValueError("deviceTime must be within a day of the server's time")
+        return value
+
+
+class CleanerClockIn(BaseModel):
+    id: UUID
+    shiftAssignmentId: UUID
+    clockedInAt: UtcDateTime
+    # True when this call returned an earlier clock-in instead of making one.
+    duplicate: bool
 
 
 class AreaQr(BaseModel):
@@ -100,6 +139,14 @@ class ProblemCreate(BaseModel):
     areaId: RowId
     category: ProblemCategory
     description: Description
+    # A retry with the same key answers with the original report (the phone's
+    # outbox sends a report once, even when the reply is lost).
+    idempotencyKey: Annotated[
+        str | None,
+        Field(
+            default=None, min_length=8, max_length=100, pattern=r"^[A-Za-z0-9._:-]+$"
+        ),
+    ]
 
 
 class PublicProblemCreate(BaseModel):

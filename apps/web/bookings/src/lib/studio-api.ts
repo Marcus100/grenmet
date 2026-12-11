@@ -43,12 +43,14 @@ import {
   type BookingStudioCreate,
   type BookingStudioDetail,
   type BookingsCreateExternalCalendarBody,
+  type BookingsPricing,
   type BookingWaitlistEntry,
   type BookingWaitlistSettings,
   type BookingWorkingPeriodIn,
   type BookingWorkingPeriodPublic,
   billingCreateAppSubscriptionCheckout,
   billingCreateOrgPortalSession,
+  billingGetBookingsPricing,
   billingListAppSubscriptions,
   bookingsAddGalleryPhoto,
   bookingsCancelStudioBooking,
@@ -233,14 +235,46 @@ export function listAppSubscriptions(
 export function startAppSubscriptionCheckout(
   accessToken: string,
   organisationId: string,
-  planKey: string
+  planKey: string,
+  choice: { premium: boolean; staffLogins: number }
 ): Promise<AppSubscriptionCheckoutPublic> {
   return billingCreateAppSubscriptionCheckout({
-    body: { plan_key: planKey, currency: "XCD" },
+    body: {
+      plan_key: planKey,
+      currency: "XCD",
+      staff_logins: choice.staffLogins,
+      premium: choice.premium,
+    },
     client: studioClient(accessToken, organisationId),
   })
     .unwrap()
     .catch(redactRequest);
+}
+
+/**
+ * The Bookings price list with a worked monthly quote for the chosen staff logins
+ * and Premium (#2898). Public and the one source of the amounts; no token is sent.
+ */
+export function getBookingsPricing(choice: {
+  premium: boolean;
+  staffLogins: number;
+}): Promise<BookingsPricing> {
+  const config = getAuthConfig();
+  const client = createClient({
+    baseURL: config.authApiBaseUrl,
+    options: { cache: "no-store" },
+  });
+  client.interceptors.request.use((request) => ({
+    ...request,
+    url: request.url.replace(API_PREFIX, config.authApiPrefix),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  }));
+  return billingGetBookingsPricing({
+    client,
+    query: { staff_logins: choice.staffLogins, premium: choice.premium },
+  })
+    .unwrap()
+    .catch(redactRequestAndQuery);
 }
 
 /**

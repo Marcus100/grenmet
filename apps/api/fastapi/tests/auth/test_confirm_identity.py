@@ -21,6 +21,7 @@ from src.auth.lockout import factor_lockout, login_address_lockout, login_lockou
 from src.auth.models import Session as AuthSession
 from src.auth.models import User
 from src.auth.utils import get_password_hash_async
+from src.exceptions import AppException
 from src.utils.datetime import utc_now
 from tests.factories import make_user
 
@@ -317,9 +318,17 @@ async def test_a_confirmation_still_opens_account_deletion_but_not_passkey_chang
     db_session.step_up_verified_at = utc_now()
     db_async.add(db_session)
     await db_async.commit()
+    # An admin step-up stamp alone is not a confirmation (#3083).
+    with pytest.raises(AppException):
+        await account_security.require_recent_sign_in(db_async, user, token)
+    db_session.identity_confirmed_at = utc_now()
+    db_async.add(db_session)
+    await db_async.commit()
 
     await account_security.require_recent_sign_in(db_async, user, token)
-    with pytest.raises(Exception) as refused:
+    with pytest.raises(
+        Exception, match="confirm it's you before deleting your account"
+    ) as refused:
         await account_security.require_recent_sign_in(
             db_async, user, token, accept_confirmation=False
         )

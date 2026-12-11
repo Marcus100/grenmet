@@ -19,18 +19,54 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     {
         # Events (ADR-0044 decision 3). Refunds and team management are separate
         # roles so a manager can see settlement without issuing refunds.
+        # Default for every Bookings member (#3424 B7): the private customer notes, which
+        # any signed-in member could use before they had keys. An admin can take the
+        # grant away from a member.
+        "bookings-member": frozenset({"bookings.notes.read", "bookings.notes.write"}),
+        # Bookings studio actions (#3424 B7): one key each, so a member can be given
+        # exactly one. Owners and admins hold them all without a grant.
+        "bookings-bookings-create": frozenset({"bookings.bookings.create"}),
+        "bookings-bookings-confirm": frozenset({"bookings.bookings.confirm"}),
+        "bookings-bookings-reschedule": frozenset({"bookings.bookings.reschedule"}),
+        "bookings-bookings-decline": frozenset({"bookings.bookings.decline"}),
+        "bookings-bookings-cancel": frozenset({"bookings.bookings.cancel"}),
+        "bookings-bookings-no-show": frozenset({"bookings.bookings.no_show"}),
+        "bookings-bookings-complete": frozenset({"bookings.bookings.complete"}),
         "events-door": frozenset({"events.door.scan"}),
         "events-till": frozenset({"events.tickets.sell"}),
         "events-manager": frozenset(
             {
                 "events.listings.manage",
+                "events.listings.cancel",
+                "events.listings.cancel_refund",
                 "events.door.scan",
                 "events.tickets.sell",
                 "events.settlement.view",
             }
         ),
-        "events-refunds": frozenset({"events.refunds.issue"}),
+        "events-refunds": frozenset({"events.refunds.issue", "events.orders.cancel"}),
         "events-team": frozenset({"events.team.manage"}),
+        # Payments (#3424). Owners and admins hold every payments key through the role
+        # rule; one bundle per key lets an organisation hand out a single action.
+        "payments-team": frozenset({"payments.team.manage"}),
+        "payments-intents-create": frozenset({"payments.intents.create"}),
+        "payments-intents-read": frozenset({"payments.intents.read"}),
+        "payments-balance-read": frozenset({"payments.balance.read"}),
+        "payments-refund": frozenset({"payments.refund"}),
+        "payments-manual-record": frozenset({"payments.manual.record"}),
+        "payments-refunds-create": frozenset({"payments.refunds.create"}),
+        "payments-merchant-read": frozenset({"payments.merchant.read"}),
+        "payments-merchant-manage": frozenset({"payments.merchant.manage"}),
+        "payments-merchant-test-checkout": frozenset(
+            {"payments.merchant.test_checkout"}
+        ),
+        # Contacts (#3424): one bundle per write key; owners and admins hold them all.
+        "contacts-team": frozenset({"contacts.team.manage"}),
+        "contacts-contacts-create": frozenset({"contacts.contacts.create"}),
+        "contacts-contacts-update": frozenset({"contacts.contacts.update"}),
+        "contacts-consents-write": frozenset({"contacts.consents.write"}),
+        "contacts-contacts-merge": frozenset({"contacts.contacts.merge"}),
+        "contacts-contacts-erase": frozenset({"contacts.contacts.erase"}),
         # Printix (ADR-0060 organiser amendment). The organiser sets up events; the
         # gate lead only makes and cancels gate codes on event night.
         "ticketing-organiser": frozenset(
@@ -59,21 +95,26 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "incidents.incidents.write",
                 "incidents.incidents.private",
                 "incidents.incidents.manage",
+                "incidents.incidents.close",
+                "incidents.incidents.reopen",
                 "incidents.settings.manage",
             }
         ),
-        # Aviation met (ADR-0079). Forecasters draft and issue; checkers give the
+        # Aviation met (ADR-0079). Forecasters draft, issue and cancel; checkers give the
         # second-person check and cannot issue what they checked.
         "aviationmet-forecaster": frozenset(
             {
                 "aviationmet.warnings.read",
                 "aviationmet.warnings.write",
                 "aviationmet.warnings.issue",
+                "aviationmet.warnings.cancel",
             }
         ),
         "aviationmet-checker": frozenset(
             {"aviationmet.warnings.read", "aviationmet.warnings.check"}
         ),
+        # Ops picture (ADR-0079). Readers see the organisation's current picture.
+        "opspicture-reader": frozenset({"opspicture.read"}),
         # Safety (ADR-0069). Officers work cases; managers also accept risk,
         # verify actions, close cases and set the risk grid.
         "safety-officer": frozenset({"safety.cases.read", "safety.cases.write"}),
@@ -88,24 +129,124 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "safety.cases.read",
                 "safety.cases.write",
                 "safety.cases.approve",
+                "safety.risk.accept",
+                "safety.investigation.approve",
+                "safety.cases.close",
+                "safety.actions.verify",
                 "safety.settings.manage",
             }
         ),
     }
 )
 
+#: Bundles granted to every member of an organisation that holds the product, once
+#: (``grants.ensure_default_grants``): invitation accepted, member added, product
+#: switched on, and a data migration for members who already exist. An organisation
+#: admin can still revoke one from a member; it is then not granted again (any grant row
+#: of that bundle, live or ended, counts as already granted).
+DEFAULT_BUNDLES: MappingProxyType[str, str] = MappingProxyType(
+    {"bookings": "bookings-member"}
+)
+
 #: Human copy for each bundle: ``(label, description)``. One source of truth for
 #: every screen that lists roles; a registry test requires an entry per bundle.
 BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
     {
+        "bookings-member": (
+            "Customer notes",
+            "Read and write the private notes about customers.",
+        ),
+        "bookings-bookings-create": (
+            "Create bookings",
+            "Create a booking for a customer.",
+        ),
+        "bookings-bookings-confirm": ("Confirm bookings", "Confirm pending bookings."),
+        "bookings-bookings-reschedule": (
+            "Reschedule bookings",
+            "Move bookings to another time.",
+        ),
+        "bookings-bookings-decline": ("Decline bookings", "Decline pending bookings."),
+        "bookings-bookings-cancel": ("Cancel bookings", "Cancel bookings."),
+        "bookings-bookings-no-show": ("Mark no-shows", "Mark bookings as no-shows."),
+        "bookings-bookings-complete": (
+            "Complete bookings",
+            "Mark bookings as completed.",
+        ),
         "events-door": ("Door staff", "Scan tickets at the door."),
         "events-till": ("Ticket seller", "Sell tickets at the till."),
         "events-manager": (
             "Events manager",
-            "Manage listings, scan and sell tickets, and view settlement.",
+            "Manage and cancel listings, scan and sell tickets, and view settlement.",
         ),
-        "events-refunds": ("Refunds", "Issue refunds on ticket sales."),
+        "events-refunds": (
+            "Refunds",
+            "Issue refunds on ticket sales and cancel orders.",
+        ),
         "events-team": ("Team manager", "Give and remove Events roles for others."),
+        "payments-team": (
+            "Payments team manager",
+            "Give and remove Payments roles for others.",
+        ),
+        "payments-intents-create": (
+            "Create payments",
+            "Create a payment to collect money for something the organisation sells.",
+        ),
+        "payments-intents-read": (
+            "See payments",
+            "List and open the organisation's payments.",
+        ),
+        "payments-balance-read": (
+            "See payments balance",
+            "See the organisation's payments balance.",
+        ),
+        "payments-refund": (
+            "Record WiPay refunds",
+            "Record a refund made in the WiPay dashboard against a WiPay payment.",
+        ),
+        "payments-manual-record": (
+            "Record manual payments",
+            "Record cash, bank or cheque money received outside the card rail.",
+        ),
+        "payments-refunds-create": (
+            "Refund card payments",
+            "Refund a card payment, in full or in part.",
+        ),
+        "payments-merchant-read": (
+            "See WiPay settings",
+            "See the organisation's WiPay account settings.",
+        ),
+        "payments-merchant-manage": (
+            "Change WiPay settings",
+            "Change the organisation's WiPay account settings.",
+        ),
+        "payments-merchant-test-checkout": (
+            "Run WiPay test checkout",
+            "Start a WiPay test checkout for the organisation.",
+        ),
+        "contacts-team": (
+            "Contacts team manager",
+            "Give and remove Contacts roles for others.",
+        ),
+        "contacts-contacts-create": (
+            "Add contacts",
+            "Add contacts to the contact book.",
+        ),
+        "contacts-contacts-update": (
+            "Edit contacts",
+            "Edit a contact's name and phone.",
+        ),
+        "contacts-consents-write": (
+            "Record consents",
+            "Record a contact's consent decisions.",
+        ),
+        "contacts-contacts-merge": (
+            "Merge contacts",
+            "Merge two contact records into one.",
+        ),
+        "contacts-contacts-erase": (
+            "Erase contacts",
+            "Erase a contact's personal data (irreversible).",
+        ),
         "ticketing-organiser": (
             "Organiser",
             "Set up events, import tickets and make gate codes.",
@@ -128,7 +269,7 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "incidents-manager": (
             "Incident manager",
-            "Respond, close and reopen incidents, read private notes and set up categories.",
+            "Respond, close and reopen incidents (separate keys), read private notes and set up categories.",
         ),
         "aviationmet-forecaster": (
             "Met forecaster",
@@ -137,6 +278,10 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "aviationmet-checker": (
             "Met checker",
             "Read warnings and give the second-person check on another person's draft.",
+        ),
+        "opspicture-reader": (
+            "Ops picture reader",
+            "Read the organisation's current operations picture.",
         ),
         "safety-officer": (
             "Safety officer",
@@ -148,7 +293,7 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         ),
         "safety-manager": (
             "Safety manager",
-            "Accept risk, verify actions, close and reopen cases and set the risk grid.",
+            "Accept risk, approve investigations, verify actions, close and reopen cases and set the risk grid (each a separate key).",
         ),
     }
 )

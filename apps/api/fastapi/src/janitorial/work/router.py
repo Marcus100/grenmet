@@ -2,9 +2,11 @@ from datetime import date
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 
 from src.auth.browser import BrowserUser
+from src.dependencies import SessionDep
+from src.janitorial import events
 from src.janitorial.dependencies import CleanerUser, JanitorialSession
 from src.janitorial.ids import RowId
 from src.janitorial.responses import (
@@ -39,17 +41,55 @@ async def list_my_shifts(
 
 
 @router.post(
+    "/me/shift-assignments/{assignment_id}/clock-in",
+    response_model=schemas.CleanerClockIn,
+    status_code=status.HTTP_201_CREATED,
+    summary="Clock in on my shift",
+    description="Clocks the signed-in cleaner in on their own scheduled shift, for contractor cleaners who have no HR employment. The server sets the time; the phone's clock is stored as evidence only. Allowed from 15 minutes before the start to 30 after the end (Grenada time), else 403. Repeating the call, or retrying with the same idempotencyKey, returns the same record with duplicate=true (200 instead of 201). Another cleaner's shift is a 404.",
+    responses={
+        status.HTTP_200_OK: {
+            "model": schemas.CleanerClockIn,
+            "description": "Duplicate: an earlier clock-in is returned with duplicate=true",
+        },
+        **FORBIDDEN,
+        **NOT_FOUND,
+        **CONFLICT,
+        **INVALID,
+        **UNAVAILABLE,
+    },
+)
+async def clock_in(
+    *,
+    user: CleanerUser,
+    session: JanitorialSession,
+    assignment_id: UUID,
+    payload: schemas.ClockInRequest,
+    response: Response,
+) -> Any:
+    result = await service.clock_in(session, user, assignment_id, payload)
+    if result.duplicate:
+        response.status_code = status.HTTP_200_OK
+    return result
+
+
+@router.post(
     "/me/visits",
     response_model=schemas.CleanerVisit,
     status_code=status.HTTP_201_CREATED,
     summary="Start an area visit",
-    description="Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409).",
+    description="Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409). Retrying with the same idempotencyKey and label returns the first visit even after the window closes; the key with another label is 409.",
     responses={**FORBIDDEN, **CONFLICT, **INVALID, **UNAVAILABLE},
 )
 async def start_visit(
-    *, user: CleanerUser, session: JanitorialSession, payload: schemas.VisitStart
+    *,
+    user: CleanerUser,
+    session: JanitorialSession,
+    main: SessionDep,
+    payload: schemas.VisitStart,
 ) -> Any:
-    return await service.start_visit(session, user, payload)
+    visit = await service.start_visit(session, user, payload)
+    await events.publish_visit(session, main, visit.id)
+    return visit
 
 
 @router.get(

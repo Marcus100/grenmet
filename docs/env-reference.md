@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-335 variables.
+336 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -72,6 +72,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `BILLING_INVOICE_NUMBER_PREFIX` | api: billing | no | no | `"BG"` |
 | `BILLING_INVOICE_PAYMENT_TERMS_DAYS` | api: billing | no | no | `30` |
 | `BILLING_INVOICE_REMINDER_GRACE_DAYS` | api: billing | no | no | `2` |
+| `BILLING_SEAT_SYNC_ENABLED` | api: billing | no | no | `false` |
 | `BILLING_STRIPE_LIVE_ENABLED` | api: billing | no | no | `false` |
 | `BILLING_STRIPE_PRICES` | api: billing | no | no | computed |
 | `BILLING_STRIPE_PRICE_ID` | api: billing | no | no | unset |
@@ -171,7 +172,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `GOOGLE_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |
 | `GOOGLE_REDIRECT_URI` | api: auth | no | no | `""` |
 | `GOOGLE_SIGNUP_REQUIRE_HD` | api: auth | no | no | `false` |
-| `HR_APP_URL` | api: auth | no | no | `"http://localhost:3016"` |
+| `HR_APP_URL` | api: auth; web: gaa-admin | no | no | api auth: `"http://localhost:3016"`; web gaa-admin: unset |
 | `HR_SESSION_COOKIE_NAME` | web: hr | no | no | `"hr_session"` |
 | `HR_SSO_CLIENT_SECRET` | api: auth; web: hr | yes | no | hidden (secret) |
 | `INTERNAL_CALLER_NETWORK` | api: settings | no | no | `"172.31.250.0/24"` |
@@ -221,7 +222,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEXT_PUBLIC_SITE_URL` | web: bookings, cap, docs, elections, events, gms, mbia, signal | no | no | web bookings: unset; web cap: `"http://localhost:3010"`; web docs: `"http://localhost:3002"`; web elections: `"http://localhost:3007"`; web events: `"http://localhost:3009"`; web gms: `"http://localhost:3003"`; web mbia: `"http://localhost:3005"`; web signal: `"http://localhost:3004"` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web: bookings, docs, events, gms, mbia, signal | no | no | `""` |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | web: gaa-admin | no | no | `"false"` |
-| `NODE_ENV` | web: account, admin, auth | no | no | `"development"` |
+| `NODE_ENV` | web: account, admin, auth, bookings, gaa-admin, gmsdash, hr | no | no | `"development"` |
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | api: notifications | no | no | `""` |
 | `NOTIFICATIONS_GMS_ORGANISATION_ID` | api: notifications | no | no | `"gaa"` |
@@ -326,11 +327,11 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `TICKETING_APP_URL` | api: auth | no | no | `""` |
 | `TRANSPORT_DATABASE_URL` | api: transport | yes | no | hidden (secret) |
 | `TRANSPORT_DB_NAME` | api: transport/migrations/env | no | no | computed |
-| `TRUSTED_WEB_SECRET` | api: settings; web: account, auth, bookings, events, gms, gmsdash | yes | deploy (render-env.py) | hidden (secret) |
+| `TRUSTED_WEB_SECRET` | api: settings; web: account, admin, auth, bookings, events, gaa-admin, gms, gmsdash | yes | deploy (render-env.py) | hidden (secret) |
 | `TURNSTILE_EMERGENCY_OFF` | api: turnstile | no | no | `false` |
 | `TURNSTILE_ENABLED` | api: turnstile | no | no | `false` |
 | `TURNSTILE_SECRET_KEY` | api: turnstile | yes | no | hidden (secret) |
-| `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, bookings, events, gms, gmsdash | no | no | `1` |
+| `VISITOR_IP_PROXY_HOPS` | api: settings; web: account, admin, bookings, events, gaa-admin, gms, gmsdash | no | no | `1` |
 | `VITE_API_URL` | pwa: printix | no | no | see `apps/pwa/printix/src/env.ts` |
 | `WEATHER_APP_URL` | api: auth | no | no | `"http://localhost:3003"` |
 | `WEATHER_SSO_CLIENT_SECRET` | api: auth | yes | no | hidden (secret) |

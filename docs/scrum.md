@@ -35,7 +35,7 @@ Sprints run Monday to Sunday, and every day is a working day.
 | --- | --- | --- |
 | Monday 09:00 | Sprint planning (30 min) | Agree the sprint goal, pull sized items into the milestone |
 | Every morning | Daily stand-up report | Done since yesterday, next, impediments; posted as a phone alert and in `SESSION_LOG.md` |
-| Every day 09:00 and 17:00 | Staging cuts | `dev → staging`, automatic (see below); the morning cut has backup slots at 09:47 and 10:17 |
+| Every day 09:17 and 17:17 | Staging cuts | `dev → staging`, automatic (see below); the morning cut has backup slots at 09:47 and 10:17 |
 | Every night from 21:00 | Release | Go or no-go, then production |
 | Thursday | Backlog refinement | Split, size and clarify the next items |
 | Sunday 15:00 | Sprint review | Show what is done against the goal; the owner accepts or rejects it |
@@ -54,9 +54,9 @@ the owner is at the keyboard.
 
 | Time (Grenada) | Step | Who |
 | --- | --- | --- |
-| 09:00 | **Morning cut:** `dev → staging`. The Scrum Master checks the `staging-check` items in a browser by midday. | `promote-staging.yml` |
-| 17:00 | **Evening cut:** `dev → staging` again, with whatever landed since the morning. | `promote-staging.yml` |
-| 17:00 to 21:00 | **Staging check:** the staging pipeline, the `staging-smoke.yml` run, and browser checks of the evening cut. | Scrum Master |
+| 09:17 | **Morning cut:** `dev → staging`. The Scrum Master checks the `staging-check` items in a browser by midday. | `promote-staging.yml` |
+| 17:17 | **Evening cut:** `dev → staging` again, with whatever landed since the morning. | `promote-staging.yml` |
+| 17:17 to 21:00 | **Staging check:** the staging pipeline, the `staging-smoke.yml` run, and browser checks of the evening cut. | Scrum Master |
 | From 21:00 | **Go or no-go**, then production: the owner merges `staging → main`, publishes the release and approves the deploy. | Owner decides, Scrum Master prepares |
 | Next morning | **Watch:** the stand-up report covers last night's production checks. | Scrum Master |
 

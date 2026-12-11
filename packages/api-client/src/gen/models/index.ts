@@ -29,6 +29,8 @@ export type { ActivityEntry } from "./ActivityEntry.js";
 export type { ActivityEntryPropertiesActorCapacityEnum } from "./ActivityEntryPropertiesActorCapacityEnum.js";
 export { activityEntryPropertiesActorCapacityEnum } from "./ActivityEntryPropertiesActorCapacityEnum.js";
 export type { AddPassword } from "./AddPassword.js";
+export type { AddressParish } from "./AddressParish.js";
+export { addressParish } from "./AddressParish.js";
 export type { AddressPublic } from "./AddressPublic.js";
 export type { AddressUpdate } from "./AddressUpdate.js";
 export type { AdjustmentCreate } from "./AdjustmentCreate.js";
@@ -329,6 +331,18 @@ export type {
   AuthAdminListRolesStatus422,
 } from "./AuthAdminListRoles.js";
 export type {
+  AuthAdminReadDateOfBirthOptions,
+  AuthAdminReadDateOfBirthPath,
+  AuthAdminReadDateOfBirthResponse,
+  AuthAdminReadDateOfBirthResponses,
+  AuthAdminReadDateOfBirthStatus200,
+  AuthAdminReadDateOfBirthStatus401,
+  AuthAdminReadDateOfBirthStatus403,
+  AuthAdminReadDateOfBirthStatus404,
+  AuthAdminReadDateOfBirthStatus422,
+  AuthAdminReadDateOfBirthStatus429,
+} from "./AuthAdminReadDateOfBirth.js";
+export type {
   AuthAdminReadPersonOptions,
   AuthAdminReadPersonPath,
   AuthAdminReadPersonResponse,
@@ -385,6 +399,19 @@ export type {
   AuthAdminRevokeRoleLinkStatus404,
   AuthAdminRevokeRoleLinkStatus422,
 } from "./AuthAdminRevokeRoleLink.js";
+export type {
+  AuthAdminSetDateOfBirthBody,
+  AuthAdminSetDateOfBirthOptions,
+  AuthAdminSetDateOfBirthPath,
+  AuthAdminSetDateOfBirthResponse,
+  AuthAdminSetDateOfBirthResponses,
+  AuthAdminSetDateOfBirthStatus200,
+  AuthAdminSetDateOfBirthStatus401,
+  AuthAdminSetDateOfBirthStatus403,
+  AuthAdminSetDateOfBirthStatus404,
+  AuthAdminSetDateOfBirthStatus422,
+  AuthAdminSetDateOfBirthStatus429,
+} from "./AuthAdminSetDateOfBirth.js";
 export type {
   AuthAdminUpdateRoleBody,
   AuthAdminUpdateRoleOptions,
@@ -1043,6 +1070,16 @@ export type {
   AuthListAccountAppsStatus422,
 } from "./AuthListAccountApps.js";
 export type {
+  AuthListAssignableRolesOptions,
+  AuthListAssignableRolesQuery,
+  AuthListAssignableRolesResponse,
+  AuthListAssignableRolesResponses,
+  AuthListAssignableRolesStatus200,
+  AuthListAssignableRolesStatus401,
+  AuthListAssignableRolesStatus403,
+  AuthListAssignableRolesStatus422,
+} from "./AuthListAssignableRoles.js";
+export type {
   AuthListPasskeysOptions,
   AuthListPasskeysResponse,
   AuthListPasskeysResponses,
@@ -1369,11 +1406,11 @@ export type {
   AuthSendConfirmIdentityCodeStatus429,
 } from "./AuthSendConfirmIdentityCode.js";
 export type {
+  AuthSendEmailChangeCodeBody,
   AuthSendEmailChangeCodeOptions,
   AuthSendEmailChangeCodeResponse,
   AuthSendEmailChangeCodeResponses,
   AuthSendEmailChangeCodeStatus200,
-  AuthSendEmailChangeCodeStatus400,
   AuthSendEmailChangeCodeStatus401,
   AuthSendEmailChangeCodeStatus403,
   AuthSendEmailChangeCodeStatus422,
@@ -1508,6 +1545,7 @@ export type {
   AuthUpdateMyProfileStatus200,
   AuthUpdateMyProfileStatus401,
   AuthUpdateMyProfileStatus403,
+  AuthUpdateMyProfileStatus409,
   AuthUpdateMyProfileStatus422,
   AuthUpdateMyProfileStatus429,
 } from "./AuthUpdateMyProfile.js";
@@ -1573,6 +1611,7 @@ export type {
   AuthUpdateUserMeStatus422,
   AuthUpdateUserMeStatus429,
 } from "./AuthUpdateUserMe.js";
+export type { AviationAccess } from "./AviationAccess.js";
 export type { AviationDraftList } from "./AviationDraftList.js";
 export type { AviationDraftRead } from "./AviationDraftRead.js";
 export type { AviationDraftReadPropertiesKindEnum } from "./AviationDraftReadPropertiesKindEnum.js";
@@ -1625,6 +1664,18 @@ export type {
   AviationmetCreateWarningStatus404,
   AviationmetCreateWarningStatus422,
 } from "./AviationmetCreateWarning.js";
+export type {
+  AviationmetGetMyAccessHeaders,
+  AviationmetGetMyAccessOptions,
+  AviationmetGetMyAccessResponse,
+  AviationmetGetMyAccessResponses,
+  AviationmetGetMyAccessStatus200,
+  AviationmetGetMyAccessStatus400,
+  AviationmetGetMyAccessStatus401,
+  AviationmetGetMyAccessStatus403,
+  AviationmetGetMyAccessStatus404,
+  AviationmetGetMyAccessStatus422,
+} from "./AviationmetGetMyAccess.js";
 export type {
   AviationmetGetWarningHeaders,
   AviationmetGetWarningOptions,
@@ -1790,6 +1841,14 @@ export type {
   BillingDownloadInvoicePdfStatus404,
   BillingDownloadInvoicePdfStatus422,
 } from "./BillingDownloadInvoicePdf.js";
+export type {
+  BillingGetBookingsPricingOptions,
+  BillingGetBookingsPricingQuery,
+  BillingGetBookingsPricingResponse,
+  BillingGetBookingsPricingResponses,
+  BillingGetBookingsPricingStatus200,
+  BillingGetBookingsPricingStatus422,
+} from "./BillingGetBookingsPricing.js";
 export type {
   BillingGetCustomerOptions,
   BillingGetCustomerPath,
@@ -2805,6 +2864,8 @@ export type {
   BookingsNoShowStudioBookingStatus409,
   BookingsNoShowStudioBookingStatus422,
 } from "./BookingsNoShowStudioBooking.js";
+export type { BookingsPriceQuote } from "./BookingsPriceQuote.js";
+export type { BookingsPricing } from "./BookingsPricing.js";
 export type {
   BookingsRecordManualDepositBody,
   BookingsRecordManualDepositHeaders,
@@ -4144,6 +4205,7 @@ export type { CheckInCreate } from "./CheckInCreate.js";
 export type { CheckInPublic } from "./CheckInPublic.js";
 export type { CheckoutSessionPublic } from "./CheckoutSessionPublic.js";
 export type { CleanerArea } from "./CleanerArea.js";
+export type { CleanerClockIn } from "./CleanerClockIn.js";
 export type { CleanerProblem } from "./CleanerProblem.js";
 export type { CleanerProblemPropertiesCategoryEnum } from "./CleanerProblemPropertiesCategoryEnum.js";
 export { cleanerProblemPropertiesCategoryEnum } from "./CleanerProblemPropertiesCategoryEnum.js";
@@ -4154,6 +4216,7 @@ export type { CleanerVisit } from "./CleanerVisit.js";
 export type { ClientErrorApp } from "./ClientErrorApp.js";
 export { clientErrorApp } from "./ClientErrorApp.js";
 export type { ClientErrorReport } from "./ClientErrorReport.js";
+export type { ClockInRequest } from "./ClockInRequest.js";
 export type { ClockPunchApprove } from "./ClockPunchApprove.js";
 export type { ClockPunchApproveBody } from "./ClockPunchApproveBody.js";
 export type { ClockPunchesPublic } from "./ClockPunchesPublic.js";
@@ -4738,6 +4801,7 @@ export type {
   ContentSavePostStatus503,
 } from "./ContentSavePost.js";
 export type { ContractorCreate } from "./ContractorCreate.js";
+export type { ContractorOrganisationSet } from "./ContractorOrganisationSet.js";
 export type { ContractorUpdate } from "./ContractorUpdate.js";
 export type { ContributingFactorCreate } from "./ContributingFactorCreate.js";
 export type { ContributingFactorPublic } from "./ContributingFactorPublic.js";
@@ -4757,6 +4821,8 @@ export { dataFormat } from "./DataFormat.js";
 export type { DataParameter } from "./DataParameter.js";
 export { dataParameter } from "./DataParameter.js";
 export type { DataRequestCreate } from "./DataRequestCreate.js";
+export type { DateOfBirthStaffSet } from "./DateOfBirthStaffSet.js";
+export type { DateOfBirthStaffView } from "./DateOfBirthStaffView.js";
 export type { DeductionCategory } from "./DeductionCategory.js";
 export { deductionCategory } from "./DeductionCategory.js";
 export type { DeductionKind } from "./DeductionKind.js";
@@ -4795,6 +4861,7 @@ export type { DocumentSensitivity } from "./DocumentSensitivity.js";
 export { documentSensitivity } from "./DocumentSensitivity.js";
 export type { EditionAsset } from "./EditionAsset.js";
 export type { EffectiveAccess } from "./EffectiveAccess.js";
+export type { EmailChangeCodeRequest } from "./EmailChangeCodeRequest.js";
 export type { EmailConfirm } from "./EmailConfirm.js";
 export type { EmailOutboxBacklog } from "./EmailOutboxBacklog.js";
 export type { EmailRequest } from "./EmailRequest.js";
@@ -4925,6 +4992,20 @@ export type {
   EregisterEmailRegisterObservationStatus409,
   EregisterEmailRegisterObservationStatus422,
 } from "./EregisterEmailRegisterObservation.js";
+export type {
+  EregisterExportRegisterObservationsOptions,
+  EregisterExportRegisterObservationsQuery,
+  EregisterExportRegisterObservationsResponse,
+  EregisterExportRegisterObservationsResponses,
+  EregisterExportRegisterObservationsStatus200,
+  EregisterExportRegisterObservationsStatus200Csv,
+  EregisterExportRegisterObservationsStatus200Json,
+  EregisterExportRegisterObservationsStatus401,
+  EregisterExportRegisterObservationsStatus403,
+  EregisterExportRegisterObservationsStatus413,
+  EregisterExportRegisterObservationsStatus422,
+  EregisterExportRegisterObservationsStatus429,
+} from "./EregisterExportRegisterObservations.js";
 export type {
   EregisterGetRegistryStationOptions,
   EregisterGetRegistryStationPath,
@@ -6030,6 +6111,8 @@ export type {
   EventsUpdateSuggestionStatus422,
   EventsUpdateSuggestionStatus429,
 } from "./EventsUpdateSuggestion.js";
+export type { ExportFormat } from "./ExportFormat.js";
+export { exportFormat } from "./ExportFormat.js";
 export type { ExternalCalendarFeedCreate } from "./ExternalCalendarFeedCreate.js";
 export type { ExternalCalendarFeedPublic } from "./ExternalCalendarFeedPublic.js";
 export type { ExternalCalendarFeedUpdate } from "./ExternalCalendarFeedUpdate.js";
@@ -6192,6 +6275,7 @@ export type { GrantCreate } from "./GrantCreate.js";
 export type { GrantInactiveReason } from "./GrantInactiveReason.js";
 export { grantInactiveReason } from "./GrantInactiveReason.js";
 export type { GrantRevokePublic } from "./GrantRevokePublic.js";
+export type { GrenadaAddress } from "./GrenadaAddress.js";
 export type { GroupDetail } from "./GroupDetail.js";
 export type { GroupDetailPropertiesCategoryEnum } from "./GroupDetailPropertiesCategoryEnum.js";
 export { groupDetailPropertiesCategoryEnum } from "./GroupDetailPropertiesCategoryEnum.js";
@@ -8467,6 +8551,7 @@ export type {
   HrUpdateHrProfileMeStatus401,
   HrUpdateHrProfileMeStatus403,
   HrUpdateHrProfileMeStatus404,
+  HrUpdateHrProfileMeStatus409,
   HrUpdateHrProfileMeStatus422,
 } from "./HrUpdateHrProfileMe.js";
 export type {
@@ -9092,6 +9177,21 @@ export type { JanitorialBundle } from "./JanitorialBundle.js";
 export type { JanitorialBundleItem } from "./JanitorialBundleItem.js";
 export type { JanitorialCatalogue } from "./JanitorialCatalogue.js";
 export type {
+  JanitorialClockInBody,
+  JanitorialClockInOptions,
+  JanitorialClockInPath,
+  JanitorialClockInResponse,
+  JanitorialClockInResponses,
+  JanitorialClockInStatus200,
+  JanitorialClockInStatus201,
+  JanitorialClockInStatus401,
+  JanitorialClockInStatus403,
+  JanitorialClockInStatus404,
+  JanitorialClockInStatus409,
+  JanitorialClockInStatus422,
+  JanitorialClockInStatus503,
+} from "./JanitorialClockIn.js";
+export type {
   JanitorialCompleteVisitOptions,
   JanitorialCompleteVisitPath,
   JanitorialCompleteVisitResponse,
@@ -9282,6 +9382,18 @@ export type {
   JanitorialGetShiftBoardStatus422,
   JanitorialGetShiftBoardStatus503,
 } from "./JanitorialGetShiftBoard.js";
+export type {
+  JanitorialGetSiteLinksOptions,
+  JanitorialGetSiteLinksPath,
+  JanitorialGetSiteLinksResponse,
+  JanitorialGetSiteLinksResponses,
+  JanitorialGetSiteLinksStatus200,
+  JanitorialGetSiteLinksStatus401,
+  JanitorialGetSiteLinksStatus403,
+  JanitorialGetSiteLinksStatus404,
+  JanitorialGetSiteLinksStatus422,
+  JanitorialGetSiteLinksStatus503,
+} from "./JanitorialGetSiteLinks.js";
 export type { JanitorialGrant } from "./JanitorialGrant.js";
 export type {
   JanitorialListGrantsOptions,
@@ -9417,12 +9529,56 @@ export type {
   JanitorialRevokeGrantStatus503,
 } from "./JanitorialRevokeGrant.js";
 export type { JanitorialSection } from "./JanitorialSection.js";
+export type {
+  JanitorialSetContractorOrganisationBody,
+  JanitorialSetContractorOrganisationOptions,
+  JanitorialSetContractorOrganisationPath,
+  JanitorialSetContractorOrganisationResponse,
+  JanitorialSetContractorOrganisationResponses,
+  JanitorialSetContractorOrganisationStatus200,
+  JanitorialSetContractorOrganisationStatus401,
+  JanitorialSetContractorOrganisationStatus403,
+  JanitorialSetContractorOrganisationStatus404,
+  JanitorialSetContractorOrganisationStatus409,
+  JanitorialSetContractorOrganisationStatus422,
+  JanitorialSetContractorOrganisationStatus503,
+} from "./JanitorialSetContractorOrganisation.js";
+export type {
+  JanitorialSetSiteClientBody,
+  JanitorialSetSiteClientOptions,
+  JanitorialSetSiteClientPath,
+  JanitorialSetSiteClientResponse,
+  JanitorialSetSiteClientResponses,
+  JanitorialSetSiteClientStatus200,
+  JanitorialSetSiteClientStatus401,
+  JanitorialSetSiteClientStatus403,
+  JanitorialSetSiteClientStatus404,
+  JanitorialSetSiteClientStatus409,
+  JanitorialSetSiteClientStatus422,
+  JanitorialSetSiteClientStatus503,
+} from "./JanitorialSetSiteClient.js";
+export type {
+  JanitorialSetSiteContractorBody,
+  JanitorialSetSiteContractorOptions,
+  JanitorialSetSiteContractorPath,
+  JanitorialSetSiteContractorResponse,
+  JanitorialSetSiteContractorResponses,
+  JanitorialSetSiteContractorStatus200,
+  JanitorialSetSiteContractorStatus401,
+  JanitorialSetSiteContractorStatus403,
+  JanitorialSetSiteContractorStatus404,
+  JanitorialSetSiteContractorStatus409,
+  JanitorialSetSiteContractorStatus422,
+  JanitorialSetSiteContractorStatus503,
+} from "./JanitorialSetSiteContractor.js";
 export type { JanitorialShiftAssignment } from "./JanitorialShiftAssignment.js";
 export type { JanitorialShiftAssignmentPropertiesStatusEnum } from "./JanitorialShiftAssignmentPropertiesStatusEnum.js";
 export { janitorialShiftAssignmentPropertiesStatusEnum } from "./JanitorialShiftAssignmentPropertiesStatusEnum.js";
 export type { JanitorialShiftBoard } from "./JanitorialShiftBoard.js";
 export type { JanitorialShiftPattern } from "./JanitorialShiftPattern.js";
 export type { JanitorialSite } from "./JanitorialSite.js";
+export type { JanitorialSiteContractor } from "./JanitorialSiteContractor.js";
+export type { JanitorialSiteLinks } from "./JanitorialSiteLinks.js";
 export type {
   JanitorialSpecOptions,
   JanitorialSpecResponse,
@@ -10175,6 +10331,18 @@ export type {
   OpslogUpdateLogStatus409,
   OpslogUpdateLogStatus422,
 } from "./OpslogUpdateLog.js";
+export type { OpsPicture } from "./OpsPicture.js";
+export type {
+  OpspictureGetPictureHeaders,
+  OpspictureGetPictureOptions,
+  OpspictureGetPictureResponse,
+  OpspictureGetPictureResponses,
+  OpspictureGetPictureStatus200,
+  OpspictureGetPictureStatus400,
+  OpspictureGetPictureStatus401,
+  OpspictureGetPictureStatus403,
+  OpspictureGetPictureStatus422,
+} from "./OpspictureGetPicture.js";
 export type { OrderCreate } from "./OrderCreate.js";
 export type { OrderItemInput } from "./OrderItemInput.js";
 export type { OrderPublic } from "./OrderPublic.js";
@@ -11115,6 +11283,8 @@ export { phenomenon } from "./Phenomenon.js";
 export type { PhotoAttach } from "./PhotoAttach.js";
 export type { PhotoLink } from "./PhotoLink.js";
 export type { PhotoUploadSetup } from "./PhotoUploadSetup.js";
+export type { PictureItemPublic } from "./PictureItemPublic.js";
+export type { PictureSection } from "./PictureSection.js";
 export type { PlansPublic } from "./PlansPublic.js";
 export type { PlatformMemberAdd } from "./PlatformMemberAdd.js";
 export type { PlatformMemberRemove } from "./PlatformMemberRemove.js";
@@ -11967,6 +12137,7 @@ export type { RoleConfiguration } from "./RoleConfiguration.js";
 export type { RoleCreate } from "./RoleCreate.js";
 export type { RolePermissionsInput } from "./RolePermissionsInput.js";
 export type { RolePublic } from "./RolePublic.js";
+export type { RolesPublic } from "./RolesPublic.js";
 export type { RoleUpdate } from "./RoleUpdate.js";
 export type { RosterAssignmentBulkCreate } from "./RosterAssignmentBulkCreate.js";
 export type { RosterAssignmentInput } from "./RosterAssignmentInput.js";
@@ -12104,6 +12275,8 @@ export type { SignaturePublic } from "./SignaturePublic.js";
 export type { SignedDocumentList } from "./SignedDocumentList.js";
 export type { SignedDocumentPublic } from "./SignedDocumentPublic.js";
 export type { SignInSetupIssue } from "./SignInSetupIssue.js";
+export type { SiteClientSet } from "./SiteClientSet.js";
+export type { SiteContractorSet } from "./SiteContractorSet.js";
 export type { SiteSubscribeRequest } from "./SiteSubscribeRequest.js";
 export type { SocialInsuranceSchemeCreate } from "./SocialInsuranceSchemeCreate.js";
 export type { SocialInsuranceSchemePublic } from "./SocialInsuranceSchemePublic.js";
@@ -13744,6 +13917,21 @@ export type {
   WxproductsCreateTropicalSystemStatus422,
   WxproductsCreateTropicalSystemStatus503,
 } from "./WxproductsCreateTropicalSystem.js";
+export type {
+  WxproductsExportProductsOptions,
+  WxproductsExportProductsQuery,
+  WxproductsExportProductsResponse,
+  WxproductsExportProductsResponses,
+  WxproductsExportProductsStatus200,
+  WxproductsExportProductsStatus200Csv,
+  WxproductsExportProductsStatus200Json,
+  WxproductsExportProductsStatus401,
+  WxproductsExportProductsStatus403,
+  WxproductsExportProductsStatus413,
+  WxproductsExportProductsStatus422,
+  WxproductsExportProductsStatus429,
+  WxproductsExportProductsStatus503,
+} from "./WxproductsExportProducts.js";
 export type {
   WxproductsGetPublicProductOptions,
   WxproductsGetPublicProductPath,

@@ -216,6 +216,13 @@ ALLOWED: dict[tuple[str, str], str] = {
     "client's (tests/janitorial/test_problems_api.py)",
     (
         "POST",
+        "/janitorial/me/shift-assignments/{assignment_id}/clock-in",
+    ): "janitorial is a separate database with no organisations; the assignment "
+    "is matched to the caller's own staff record in the query, and another "
+    "cleaner's shift answers 404 with nothing written "
+    "(tests/janitorial/test_cleaner_api.py)",
+    (
+        "POST",
         "/janitorial/me/problems/{problem_id}/photos",
     ): "same as the visit photo: the report is matched to the caller's own staff "
     "record in the query and another cleaner's report answers 404 "
@@ -351,7 +358,7 @@ async def bookings_exception(w: World) -> Params:
 
 
 async def bookings_closure(w: World) -> Params:
-    today = date.today()
+    today = datetime.now(UTC).date()
     row = BusinessClosure(
         organisation_id=w.a.org_id,
         starts_on=today + timedelta(days=10),
@@ -410,7 +417,7 @@ async def bookings_waitlist(w: World) -> Params:
     contact = await contacts_service.create_without_email(
         w.db, w.a.org_id, name="Waiting client", source="test"
     )
-    wanted = date.today() + timedelta(days=5)
+    wanted = datetime.now(UTC).date() + timedelta(days=5)
     row = WaitlistEntry(
         organisation_id=w.a.org_id,
         service_id=uuid.UUID(service_id),
@@ -1206,7 +1213,7 @@ AW = "/aviationmet/org/warnings/{warning_id}"
 OE = "/opslog/org/entries/{entry_id}"
 OL = "/opslog/org/logs/{log_id}"
 SC = "/cases/org/{programme}/cases/{case_id}"
-DUE = (date.today() + timedelta(days=30)).isoformat()
+DUE = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
 PRINTER_LIST = b"number,barcode\n101,MATRIX-BARCODE-0101\n"
 
 CASES: list[Case] = [
@@ -1363,7 +1370,7 @@ CASES: list[Case] = [
         {
             "amount_minor": 100,
             "wipay_reference": "MATRIX-1",
-            "refunded_on": date.today().isoformat(),
+            "refunded_on": datetime.now(UTC).date().isoformat(),
             "reason": "Matrix probe",
         },
         control_ok=False,

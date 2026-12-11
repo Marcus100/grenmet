@@ -146,6 +146,25 @@ events tickets, not for Barrels' subscriptions.
   ignored with 200 so that rows from another environment do not retry for days. The row lookups for webhook events
   take a row lock (`FOR UPDATE`), so a concurrent pair for one subscription waits
   instead of hitting the unique index on `stripe_subscription_id`.
+- **Bookings pricing (amended 10 Dec, #2898):** the 22 November flat XCD 30 is
+  replaced for everyone at once. The price list is XCD 20 a month base, XCD 10 a month
+  for every staff login beyond the first (front-desk logins included), and a flat
+  Premium add-on of XCD 30 a month with 200 messages a month included (extra at cost).
+  What Bookings already has stays in the base plan: email reminders, brand colour and
+  the waitlist. Premium covers only new features: text and WhatsApp reminders, full
+  branding (logo, own domain), multiple locations and marketing (rebooking nudges, text
+  campaigns). Nothing that exists today is gated. Deposits and no-show fees, reports
+  and commissions, packages and gift cards and the rewards stamp card are not Premium
+  for now. Only teams with three or more logins pay more; a one-login business pays 20,
+  down from 30. The one source of the amounts is `src/billing/bookings_pricing.py`,
+  served by the public `GET /billing/public/plans/bookings` (optional worked `quote`);
+  the web reads it and holds no price. Slices: (1) price model, calculation and
+  endpoint; (2) Stripe wiring for the per-seat quantity and the Premium add-on, and the
+  Premium entitlement, gating only features that do not exist yet; (3) the web plan page
+  reads the endpoint, and the notice email goes out before the first new invoice. The
+  `plan_price` row of `bookings-monthly` (XCD 3000) stays until slice 2 moves it.
+  Changing the live Stripe prices is an owner action
+  (`docs/operations/bookings-pricing-runbook.md`).
 - **Naming:** the domain is `billing`. The word "subscriptions" in routes is the
   product name; it does not belong to `src/subscriptions` (mailing lists).
 
@@ -208,3 +227,5 @@ Owner steps, in order:
    dashboard (Webhooks, then the destination, then its failed events) so renewals,
    payment failures and cancellations are recorded. If the switch stayed off longer
    than Stripe's retry window, reconcile each subscription by hand against Stripe.
+
+**Amendment, 10 Dec 2026 (#2898, slice 2): per-seat quantity and Premium at checkout.** The Bookings checkout takes `staff_logins` and `premium` and sends Stripe the base price at quantity 1, a per-login price at quantity `staff_logins - 1` and a Premium price at quantity 1, each looked up in `BILLING_STRIPE_PRICES` (`bookings-monthly-extra-login:XCD`, `bookings-monthly-premium:XCD`). The amounts live only in `bookings_pricing.py`; the Stripe prices must match them, and creating them stays an owner step (runbook). Changing the quantity of a running subscription is not built.

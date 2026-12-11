@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Any
 
@@ -48,6 +48,21 @@ class Title(str, Enum):
     MS = "MS"
     MISS = "MISS"
     DR = "DR"
+
+
+class AddressParish(str, Enum):
+    """Grenada's six parishes plus its two island dependencies, for the person's own
+    postal address (#3427). Same values as the HR address parish; auth is a platform
+    module and does not import HR."""
+
+    SAINT_GEORGE = "SAINT_GEORGE"
+    SAINT_ANDREW = "SAINT_ANDREW"
+    SAINT_DAVID = "SAINT_DAVID"
+    SAINT_JOHN = "SAINT_JOHN"
+    SAINT_MARK = "SAINT_MARK"
+    SAINT_PATRICK = "SAINT_PATRICK"
+    CARRIACOU = "CARRIACOU"
+    PETITE_MARTINIQUE = "PETITE_MARTINIQUE"
 
 
 # Shared properties
@@ -110,6 +125,23 @@ class User(Base):
     # The number a person typed into their own profile (E.164). A contact detail
     # only: not unique, never verified, never a sign-in factor (that is phone_e164).
     contact_phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # Optional date of birth (ADR-0085 s5, #3425). Visible only to the person and to
+    # holders of ``user.date_of_birth.read``; never public, never in telemetry or the
+    # audit payload. Null means the kid-safe defaults.
+    date_of_birth: Mapped[date | None] = mapped_column(nullable=True)
+    # True once a date was ever set. Holds no date and the person cannot clear it:
+    # a re-add after removal is staff-only.
+    date_of_birth_ever_set: Mapped[bool] = mapped_column(
+        default=False, server_default="false"
+    )
+    # The person's own postal address in Grenada (#3427). Own data only: only the
+    # person reads it back (no admin route returns it); never public, never in
+    # telemetry, and the audit row records that it changed, never the text. Cleared
+    # when the account is deleted. The country is always Grenada and is not stored.
+    address_line_1: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    address_line_2: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    address_town: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    address_parish: Mapped[str | None] = mapped_column(String(24), nullable=True)
     email_verification_required: Mapped[bool] = mapped_column(default=False)
     password_setup_pending: Mapped[bool] = mapped_column(default=False)
     registration_pending: Mapped[bool] = mapped_column(default=False)
@@ -253,6 +285,12 @@ class Session(Base):
     # When the person last re-proved an authenticator code for a high-impact admin action
     # (ADR-0070 section 3). Set only by the step-up endpoint; carried through rotation.
     step_up_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # When the person last passed "Confirm it's you" (#3083): ``confirm_identity`` writes
+    # it, and nothing else does (not the admin step-up, not a passkey). Changing the
+    # email or password, turning two-step off and new recovery codes need it fresh.
+    identity_confirmed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     # How the two-step stamp was given ("totp" or "passkey") and which passkey gave each

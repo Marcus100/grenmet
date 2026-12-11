@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountPage } from "@/components/account-page";
+import { noticeBoxClass } from "@/components/form-styles";
 import { PasskeysSection } from "@/components/passkeys/passkeys-section";
 import { ReauthNotice } from "@/components/reauth-notice";
 import {
@@ -18,6 +19,8 @@ import { requireSessionDetails } from "@/lib/session";
 import { loadSecurity } from "./actions";
 import { EmailChangeSettings } from "./email-change-settings";
 import { TwoStepSettings } from "./two-step-settings";
+
+const EMAIL_CHANGED_NOTICE = "email-changed";
 
 export const metadata: Metadata = { title: "Security — Barrels" };
 export const dynamic = "force-dynamic";
@@ -91,6 +94,21 @@ async function PasskeysArea({ accessToken }: { readonly accessToken: string }) {
   );
 }
 
+/** After an email change this device is still signed in: say what to do next. */
+function EmailChangedNotice({
+  value,
+}: {
+  readonly value: string | string[] | undefined;
+}) {
+  if (value !== EMAIL_CHANGED_NOTICE) return null;
+  return (
+    <div className={`${noticeBoxClass} max-w-md`} role="status">
+      Your email was changed to the address you confirmed with the code. Your
+      other devices were signed out.
+    </div>
+  );
+}
+
 export default async function SecurityPage({
   searchParams,
 }: {
@@ -116,6 +134,7 @@ export default async function SecurityPage({
       title="Security"
     >
       <ReauthNotice value={notice} />
+      <EmailChangedNotice value={notice} />
       {security ? (
         <div className="space-y-10">
           <SettingsSection title="Two-step verification">
@@ -201,6 +220,7 @@ export default async function SecurityPage({
             <EmailChangeSettings
               currentEmail={session.user.email}
               hasPassword={security.has_password}
+              twoStep={security.totp_enabled}
             />
           </SettingsSection>
         </div>

@@ -213,9 +213,9 @@ function summaryBody(visits: Record<string, unknown>[]) {
   };
 }
 
-test("a driver completes three stops and sees the day's totals", async ({
-  page,
-}) => {
+test("a driver completes three stops and sees the day's totals", {
+  tag: ["@journey-driver-day", "@smoke"],
+}, async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
 

@@ -45,7 +45,31 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "safety.cases.approve",
-            "Safety: accept a tolerable risk, verify corrective actions, close and reopen cases",
+            "Safety: the former combined approval key; no route checks it now, bundles still hold it",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.risk.accept",
+            "Safety: accept a tolerable residual risk",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.investigation.approve",
+            "Safety: approve or return an investigation, or record that none is needed",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.cases.close",
+            "Safety: close and reopen cases",
+            binding="organisation",
+            entitlement="safety",
+        ),
+        PermissionDef(
+            "safety.actions.verify",
+            "Safety: verify a corrective action",
             binding="organisation",
             entitlement="safety",
         ),

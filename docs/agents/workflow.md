@@ -28,7 +28,7 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 - A new worktree has no `node_modules` (`pnpm new:worktree --install` installs it through heavy). When the diff touches `.ts` or `.tsx`, install
   before pushing with `heavy pnpm install --offline --frozen-lockfile` (warm shared
   store; measured 9 Dec 2026 on the new laptop: 14 s, 8 cores) and run that package's
-  tests (`turbo run test --filter=@barrelsgd/<package>`). CI finding a failure a round
+  tests (`heavy turbo run test --filter=@barrelsgd/<package>`). A diff of only `.mjs` scripts needs no install to run its `node --test` files (through `heavy`), but the push hook runs `pnpm exec biome check` on every pushed file, so install before pushing or the push is refused ("Command biome not found"). CI finding a failure a round
   later is the cost of skipping it (#3128, #3134). Drop `--offline` if the store is cold.
 - API work also needs
   `uv sync --frozen --package fast-back --package gms-ingest`, web type-checks
@@ -60,6 +60,13 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 - Run `pnpm guardrails:fast` (about 3 s; `--all`, `--dry-run`): it runs only the
   checks the diff touches, the same ones CI runs (env reference, ADR index,
   API routes, portfolio map, AGENTS.md chain and Codex byte budget, blast radius).
+- Optional scope check before opening the PR: `node scripts/agents/scope-judge.mjs
+  <issue> [--branch <name>] [--allow <prefix>]` lists the changed paths that fall
+  outside the areas the issue names (another domain, app or package, or an
+  owner-merge path the issue does not cite) and exits 1 for those. It is advisory:
+  an issue that names no area gets `unknown` (exit 0), generated and shared files
+  never count, and `--allow` waives a prefix that is intended (#3274). Paste the
+  verdict line in the PR body. It does not judge missing acceptance.
 - The pre-push hook (`.husky/pre-push`) runs Biome on the files you push;
   `PRE_PUSH_FULL=1` adds `check:ci`, type-check and the tests of changed
   packages. CI is the gate that counts: on PRs into `dev` its type-check and
@@ -105,6 +112,14 @@ Open the PR with `node scripts/agents/pr-open.mjs --title <t> --body-file <recap
 (never a bare `gh pr create`: it sets the computed `risk:*` label, `Author:`
 and the footer, and refuses an empty test plan; `--update <num>` re-labels after
 dev moves). The body is the `/commit` recap.
+
+The labeler (`.github/workflows/labeler.yml`, the `risk:*` and area labels) runs
+on `pull_request_target`, and GitHub runs that trigger from the repository's
+default branch, `main`, not from the PR's base `dev`. A change to the labeler
+workflow therefore takes effect only after a production release; `pr-open.mjs`
+sets the risk label itself in the meantime (#3522). Checks are judged by their
+newest run per check name: a rerun or a run cancelled by a later edit does not
+count against the head.
 
 Every PR, in this order:
 

@@ -784,6 +784,24 @@ async def update_profile_for_current_user(
     current_user: User,
     payload: dict[str, object],
 ) -> UserProfilePublic:
+    # Lock the account row first, even when no name is sent, so every save is
+    # serialised with account deletion and an anonymised account is refused (409)
+    # before any HR table is written (#3457).
+    from src.auth.service import lock_account_for_edit
+
+    # First-time row creation commits (the get-or-create helpers), which would end
+    # the lock, so create what this save writes before taking it: once the lock is
+    # held nothing below commits until the final commit (#3457).
+    user_id = current_user.id
+    if isinstance(payload.get("profile"), dict) or isinstance(
+        payload.get("emergency_contact"), dict
+    ):
+        await _get_or_create_profile(session=session, user=current_user)
+    if isinstance(payload.get("address"), dict):
+        await _get_or_create_address(session=session, user_id=user_id)
+    if isinstance(payload.get("roster_preferences"), dict):
+        await _get_or_create_roster_preference(session=session, user_id=user_id)
+    await lock_account_for_edit(session, current_user)
     profile_updates = payload.get("profile")
     if isinstance(profile_updates, dict):
         await update_profile_details(
@@ -822,9 +840,13 @@ async def update_profile_for_current_user(
             if key in {"title", "first_name", "middle_name", "last_name"}
         }
         if auth_updates:
-            for key, value in auth_updates.items():
-                setattr(current_user, key, value)
-            session.add(current_user)
+            # Same lock, deletion refusal and audit row as the account's own edit
+            # (#2906); it joins this transaction and the commit below.
+            from src.auth.service import update_profile_names
+
+            await update_profile_names(
+                session=session, user=current_user, values=auth_updates
+            )
 
     await session.commit()
     await session.refresh(current_user)
@@ -1003,11 +1025,37 @@ async def update_employment_for_user(
         # person's roles. A console role among them needs console step-up, checked
         # here under the locks and before the first write (#3344). Any end date
         # counts, whatever the day: the daily job ends the roles later with no actor.
-        # Clearing an end date is not checked here.
+        # Clearing or moving an end date back is checked below as a restore (#3347).
         end_date_set = end_date_changed and resulting_end_date is not None
         employment_stops = end_date_set or (
             status_changed and employment_update.status != EmploymentStatus.ACTIVE
         )
+        # The reverse (#3347): a change that takes the record from not live (not
+        # ACTIVE, or past its last day) to live puts the person's assignments and
+        # plain role links back in effect (``assignment_in_effect_clause``), so a
+        # console role among them needs the same step-up. Read with the widest
+        # reach, as the gate does whoever acts.
+        resulting_status = (
+            employment_update.status
+            if employment_update.status is not None
+            else employment.status
+        )
+        today = local_today()
+        resulting_live = resulting_status == EmploymentStatus.ACTIVE and (
+            resulting_end_date is None or resulting_end_date >= today
+        )
+        restores_employment = resulting_live and not employment.is_live(today)
+        if restores_employment:
+            await check_console_roles(
+                console_guard,
+                await roles_ended_by_employment_change(
+                    session,
+                    user_id=target_user_id,
+                    organisation_id=employment.organisation_id,
+                    organisation_wide=True,
+                    employment_stops=True,
+                ),
+            )
         if transfer or status_changed or end_date_set:
             await check_console_roles(
                 console_guard,

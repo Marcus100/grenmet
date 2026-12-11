@@ -14,6 +14,7 @@ from .admission import admit_ticket, manifest
 from .cancellation import (
     cancel_event,
     cancel_event_for_organisation,
+    event_holds_paid_money,
     postpone_event,
     refund_ticket,
 )
@@ -110,6 +111,7 @@ __all__ = [
     "create_organiser",
     "create_report",
     "create_suggestion",
+    "event_holds_paid_money",
     "get_group",
     "get_listing",
     "get_or_create_profile",

@@ -4,12 +4,17 @@
 // attaching one waits for the contractor's organisation (#2926).
 
 import {
+  type CleanerClockIn,
   type CleanerProblem,
   type CleanerProblemPropertiesCategoryEnum,
   type CleanerShift,
   type CleanerVisit,
+  janitorialClockIn,
+  janitorialClockInResponseSchema,
   janitorialCompleteVisit,
   janitorialCompleteVisitResponseSchema,
+  janitorialListMyProblems,
+  janitorialListMyProblemsResponseSchema,
   janitorialListMyShifts,
   janitorialListMyShiftsResponseSchema,
   janitorialListMyVisits,
@@ -20,6 +25,7 @@ import {
   janitorialStartVisitResponseSchema,
 } from "@barrelsgd/api-client";
 import {
+  detailOf,
   failed,
   invalidResponse,
   isHttpError,
@@ -169,12 +175,13 @@ function reportFailure(error: unknown) {
 /** Records a visit from a scanned label's token. */
 export async function startVisit(
   session: JanitorSession,
-  qrToken: string
+  qrToken: string,
+  idempotencyKey?: string
 ): Promise<Outcome<CleanerVisit>> {
   try {
     const data = await session.call(async () => {
       const response = await janitorialStartVisit({
-        body: { qrToken },
+        body: { qrToken, idempotencyKey },
         signal: signal(),
       });
       return response.data;
@@ -208,6 +215,10 @@ export async function completeVisit(
     }
     return { ok: true, value: parsed.data };
   } catch (error) {
+    // 404: the visit is not this cleaner's or is gone; trying again never helps.
+    if (isHttpError(error) && error.status === 404) {
+      return { ok: false, problem: { kind: "visit-gone" } };
+    }
     return failed(error, "janitor-visit");
   }
 }
@@ -219,6 +230,8 @@ export async function reportProblem(
     readonly areaId: number;
     readonly category: CleanerProblemPropertiesCategoryEnum;
     readonly description: string;
+    /** The outbox job's key: a retry of the same report returns the first one. */
+    readonly idempotencyKey?: string;
   }
 ): Promise<Outcome<CleanerProblem>> {
   try {
@@ -236,5 +249,82 @@ export async function reportProblem(
     return { ok: true, value: parsed.data };
   } catch (error) {
     return { ok: false, problem: reportFailure(error) };
+  }
+}
+
+/** The cleaner's own reports, newest as the API returns them. */
+export async function loadMyProblems(
+  session: JanitorSession
+): Promise<Outcome<CleanerProblem[]>> {
+  try {
+    const data = await session.call(async () => {
+      const response = await janitorialListMyProblems({ signal: signal() });
+      return response.data;
+    });
+    const parsed = janitorialListMyProblemsResponseSchema.safeParse(data);
+    if (!parsed.success) {
+      throw invalidResponse();
+    }
+    return { ok: true, value: parsed.data };
+  } catch (error) {
+    return failed(error, "janitor-my-reports");
+  }
+}
+
+/** The server's wording when a clock-in is outside the shift window (`NOT_ON_SHIFT_NOW`). */
+const SHIFT_NOT_ON_NOW = "not on now";
+
+/**
+ * What a refused clock-in means. 403 is the window only when the server says so
+ * (else the account cannot use the app); 404 is a shift that changed, which is
+ * expected and not reported; 422 is a phone clock a day or more off.
+ */
+function clockInFailure(error: unknown) {
+  if (isHttpError(error)) {
+    if (error.status === 403) {
+      return detailOf(error.data).includes(SHIFT_NOT_ON_NOW)
+        ? ({ kind: "clock-in-closed" } as const)
+        : ({ kind: "forbidden" } as const);
+    }
+    if (error.status === 404) {
+      return { kind: "shift-gone" } as const;
+    }
+    if (error.status === 409) {
+      return { kind: "already-clocked-in" } as const;
+    }
+    if (error.status === 422) {
+      return { kind: "clock-wrong" } as const;
+    }
+  }
+  return problemOf(error, "janitor-clock-in");
+}
+
+/**
+ * Clocks the cleaner in on one of their own shifts. The key makes a retry after a
+ * lost answer safe: the server returns the same record with `duplicate` set. The
+ * phone's clock goes along as evidence only; the server sets the time.
+ */
+export async function clockIn(
+  session: JanitorSession,
+  shiftId: string,
+  idempotencyKey: string,
+  deviceTime: Date
+): Promise<Outcome<CleanerClockIn>> {
+  try {
+    const data = await session.call(async () => {
+      const response = await janitorialClockIn({
+        path: { assignment_id: shiftId },
+        body: { idempotencyKey, deviceTime: deviceTime.toISOString() },
+        signal: signal(),
+      });
+      return response.data;
+    });
+    const parsed = janitorialClockInResponseSchema.safeParse(data);
+    if (!parsed.success) {
+      throw invalidResponse();
+    }
+    return { ok: true, value: parsed.data };
+  } catch (error) {
+    return { ok: false, problem: clockInFailure(error) };
   }
 }

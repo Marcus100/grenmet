@@ -136,6 +136,14 @@
       "audit_reads": false,
       "description": "See the values of sensitive fields (medical, address, contact) in change history"
     },
+    "auth.roles.read": {
+      "binding": "global",
+      "entitlement": "auth",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List the roles you may assign in the organisation you administer (never roles above your own access)"
+    },
     "aviationmet.team.manage": {
       "binding": "organisation",
       "entitlement": "aviationmet",
@@ -143,6 +151,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Give organisation members aviation met roles you hold yourself"
+    },
+    "aviationmet.warnings.cancel": {
+      "binding": "organisation",
+      "entitlement": "aviationmet",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Aviation met: cancel issued warnings"
     },
     "aviationmet.warnings.check": {
       "binding": "organisation",
@@ -158,7 +174,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Aviation met: issue checked warnings and cancel issued ones"
+      "description": "Aviation met: issue checked warnings"
     },
     "aviationmet.warnings.read": {
       "binding": "organisation",
@@ -208,6 +224,46 @@
       "audit_reads": false,
       "description": "Read the agenda and bookings"
     },
+    "bookings.bookings.cancel": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel a booking"
+    },
+    "bookings.bookings.complete": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark a booking as completed"
+    },
+    "bookings.bookings.confirm": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Confirm a pending booking"
+    },
+    "bookings.bookings.create": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create a booking for a customer in the studio"
+    },
+    "bookings.bookings.decline": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Decline a pending booking"
+    },
     "bookings.bookings.manage": {
       "binding": "organisation",
       "entitlement": "bookings",
@@ -215,6 +271,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Confirm, move, cancel and complete bookings"
+    },
+    "bookings.bookings.no_show": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Mark a booking as a no-show"
+    },
+    "bookings.bookings.reschedule": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Move a booking to another time"
     },
     "bookings.deposits.manage": {
       "binding": "organisation",
@@ -231,6 +303,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Approve or withdraw a Barrels Bookings business on the public home page listing"
+    },
+    "bookings.notes.read": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the private notes about a customer and their history"
+    },
+    "bookings.notes.write": {
+      "binding": "organisation",
+      "entitlement": "bookings",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Write the private notes about a customer"
     },
     "bookings.read": {
       "binding": "organisation",
@@ -296,6 +384,14 @@
       "audit_reads": false,
       "description": "Approve CAP alerts"
     },
+    "cap.alert.cancel": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel a published CAP alert (withdraw a false or superseded warning)"
+    },
     "cap.alert.create": {
       "binding": "global",
       "entitlement": "cap",
@@ -311,6 +407,30 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Edit CAP alerts"
+    },
+    "cap.alert.escalate": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Raise a saved GMS alert revision to a CAP warning draft"
+    },
+    "cap.alert.expire": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Expire a published CAP alert by hand before its expiry time"
+    },
+    "cap.alert.import": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Import a CAP alert from XML or a URL"
     },
     "cap.alert.publish": {
       "binding": "global",
@@ -336,6 +456,14 @@
       "audit_reads": false,
       "description": "Read CAP alerts"
     },
+    "cap.alert.review": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a review of a CAP alert (split from cap.alert.approve, #3424)"
+    },
     "cap.alert.submit": {
       "binding": "global",
       "entitlement": "cap",
@@ -343,6 +471,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Submit CAP alerts for approval"
+    },
+    "cap.areas.manage": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Manage the saved CAP predefined areas"
+    },
+    "cap.feed.delete": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Delete an external CAP feed source"
     },
     "cap.feed.manage": {
       "binding": "global",
@@ -360,6 +504,14 @@
       "audit_reads": false,
       "description": "Manage CAP integrations"
     },
+    "cap.integrations.read": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Read the CAP integrations status page"
+    },
     "cap.library.manage": {
       "binding": "global",
       "entitlement": "cap",
@@ -375,6 +527,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Manage CAP settings"
+    },
+    "cap.webhooks.manage": {
+      "binding": "global",
+      "entitlement": "cap",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register, change and disable CAP webhooks"
     },
     "cms.article.create": {
       "binding": "global",
@@ -560,6 +720,46 @@
       "audit_reads": false,
       "description": "Salesbus office: set up van routes and read every run, visit and end-of-day summary of the organisation (organisation-bound, ADR-0063)"
     },
+    "contacts.consents.write": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a contact's consent decision"
+    },
+    "contacts.contacts.create": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Add a contact to the organisation's contact book"
+    },
+    "contacts.contacts.erase": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Erase a contact's personal data (irreversible)"
+    },
+    "contacts.contacts.merge": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Merge two contact records into one"
+    },
+    "contacts.contacts.update": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Edit a contact's name and phone"
+    },
     "contacts.read": {
       "binding": "organisation",
       "entitlement": "contacts",
@@ -568,6 +768,14 @@
       "audit_reads": false,
       "description": "API key: read Barrels Contacts data"
     },
+    "contacts.team.manage": {
+      "binding": "organisation",
+      "entitlement": "contacts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give and remove Contacts roles for other members (needed to grant any contacts key)"
+    },
     "contacts.write": {
       "binding": "organisation",
       "entitlement": "contacts",
@@ -575,6 +783,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: change Barrels Contacts data"
+    },
+    "eregister.observations.export": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Download register observations as CSV or JSON for a date range (no observer initials)"
     },
     "eregister.observe": {
       "binding": "global",
@@ -608,13 +824,29 @@
       "audit_reads": false,
       "description": "Admit tickets at the door and see the door manifest"
     },
+    "events.listings.cancel": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel the organisation's events"
+    },
+    "events.listings.cancel_refund": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel an event that has paid sales, which refunds its buyers (also needs events.listings.cancel)"
+    },
     "events.listings.manage": {
       "binding": "organisation",
       "entitlement": "events",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Create, edit, publish, cancel and postpone the organisation's events"
+      "description": "Create, edit, publish and postpone the organisation's events. No route checks it now; it stays in the events-manager bundle (cancelling is events.listings.cancel)"
     },
     "events.member.write": {
       "binding": "global",
@@ -672,6 +904,14 @@
       "audit_reads": false,
       "description": "Staff: take payments at the till for any organiser's event (needs two-step sign-in)"
     },
+    "events.orders.cancel": {
+      "binding": "organisation",
+      "entitlement": "events",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Cancel the organisation's ticket orders"
+    },
     "events.organiser.manage": {
       "binding": "global",
       "entitlement": "events",
@@ -686,7 +926,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Record manual refunds of outlet tickets"
+      "description": "Record manual refunds of outlet tickets (cancelling an order is events.orders.cancel)"
     },
     "events.settlement.view": {
       "binding": "organisation",
@@ -735,6 +975,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Read raw model guidance meteograms without an organisation entitlement"
+    },
+    "hr.catalogue.apply": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Import the missing GMS reference data (grades, approval policies, workflow templates) for a department"
     },
     "hr.document.create": {
       "binding": "global",
@@ -848,6 +1096,22 @@
       "audit_reads": false,
       "description": "Set up HR for the organisation you administer: staff onboarding, grades, approval policies, leave balances and the GMS catalogue"
     },
+    "hr.staff.approve_registration": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Approve a verified staff registration in the organisation you administer (also needed to add a staff member in one step)"
+    },
+    "hr.staff.offboard": {
+      "binding": "global",
+      "entitlement": "hr",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Offboard a staff member in the organisation you administer: invalidate the credential and revoke access"
+    },
     "hr.training.manage": {
       "binding": "global",
       "entitlement": "hr",
@@ -864,13 +1128,21 @@
       "audit_reads": false,
       "description": "Read training history within assigned departments"
     },
+    "incidents.incidents.close": {
+      "binding": "organisation",
+      "entitlement": "incidents",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Incidents: close incidents"
+    },
     "incidents.incidents.manage": {
       "binding": "organisation",
       "entitlement": "incidents",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Incidents: close and reopen incidents"
+      "description": "Incidents: the former combined close and reopen key; no route checks it now, bundles still hold it"
     },
     "incidents.incidents.private": {
       "binding": "organisation",
@@ -887,6 +1159,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Incidents: read incidents, categories and checklists (not private notes)"
+    },
+    "incidents.incidents.reopen": {
+      "binding": "organisation",
+      "entitlement": "incidents",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Incidents: reopen closed incidents"
     },
     "incidents.incidents.write": {
       "binding": "organisation",
@@ -955,10 +1235,10 @@
     "janitorial.scope.manage": {
       "binding": "global",
       "entitlement": "janitorial",
-      "risk": "standard",
+      "risk": "elevated",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Grant buildings to supervisors; act on every building"
+      "description": "Grant buildings to supervisors; act on every building; link contractors to organisations and set a site's client organisation and contractor links"
     },
     "janitorial.shifts.manage": {
       "binding": "global",
@@ -1112,6 +1392,22 @@
       "audit_reads": false,
       "description": "API key: change Barrels Operations Log data"
     },
+    "opspicture.read": {
+      "binding": "organisation",
+      "entitlement": "opspicture",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Ops picture: read the organisation's current operations picture"
+    },
+    "opspicture.team.manage": {
+      "binding": "organisation",
+      "entitlement": "opspicture",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give organisation members ops picture roles you hold yourself"
+    },
     "organisations.api_keys.read": {
       "binding": "global",
       "entitlement": "organisations",
@@ -1160,6 +1456,14 @@
       "audit_reads": false,
       "description": "Read parking permits across a department"
     },
+    "payments.balance.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See the organisation's payments balance"
+    },
     "payments.connect.fees": {
       "binding": "global",
       "entitlement": "payments",
@@ -1176,6 +1480,22 @@
       "audit_reads": false,
       "description": "Set up card payments for the organisation (Stripe onboarding and status) and see its disputes"
     },
+    "payments.intents.create": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Create a payment (collect money for something the organisation sells)"
+    },
+    "payments.intents.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List and open the organisation's payments"
+    },
     "payments.live.approve": {
       "binding": "global",
       "entitlement": "payments",
@@ -1183,6 +1503,38 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Approve or withdraw live online payments for an organisation (owner only)"
+    },
+    "payments.manual.record": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a cash, bank or cheque payment received outside the card rail"
+    },
+    "payments.merchant.manage": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change the organisation's WiPay account settings"
+    },
+    "payments.merchant.read": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See the organisation's WiPay account settings"
+    },
+    "payments.merchant.test_checkout": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Start a WiPay test checkout for the organisation"
     },
     "payments.read": {
       "binding": "organisation",
@@ -1199,6 +1551,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Record a refund made in the WiPay dashboard against a WiPay payment"
+    },
+    "payments.refunds.create": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Refund a card payment, in full or in part"
+    },
+    "payments.team.manage": {
+      "binding": "organisation",
+      "entitlement": "payments",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give and remove Payments roles for other members (needed to grant any payments key)"
     },
     "payments.write": {
       "binding": "organisation",
@@ -1280,13 +1648,29 @@
       "audit_reads": false,
       "description": "View rosters"
     },
+    "safety.actions.verify": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: verify a corrective action"
+    },
     "safety.cases.approve": {
       "binding": "organisation",
       "entitlement": "safety",
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Safety: accept a tolerable risk, verify corrective actions, close and reopen cases"
+      "description": "Safety: the former combined approval key; no route checks it now, bundles still hold it"
+    },
+    "safety.cases.close": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: close and reopen cases"
     },
     "safety.cases.read": {
       "binding": "organisation",
@@ -1304,6 +1688,14 @@
       "audit_reads": false,
       "description": "Safety: report and work cases, assess risk, set and progress corrective actions"
     },
+    "safety.investigation.approve": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: approve or return an investigation, or record that none is needed"
+    },
     "safety.read": {
       "binding": "organisation",
       "entitlement": "safety",
@@ -1311,6 +1703,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Safety data"
+    },
+    "safety.risk.accept": {
+      "binding": "organisation",
+      "entitlement": "safety",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Safety: accept a tolerable residual risk"
     },
     "safety.settings.manage": {
       "binding": "organisation",
@@ -1560,6 +1960,22 @@
       "audit_reads": false,
       "description": "View the bus admin portal"
     },
+    "user.date_of_birth.override": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Set an earlier date of birth, or add one again after removal, for a person (audited, without the date)"
+    },
+    "user.date_of_birth.read": {
+      "binding": "global",
+      "entitlement": "user",
+      "risk": "privileged",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "View a person's date of birth (each view is audited, without the date; needs a fresh step-up sign-in)"
+    },
     "user.manage": {
       "binding": "global",
       "entitlement": "user",
@@ -1640,6 +2056,14 @@
       "audit_reads": false,
       "description": "View workflow templates"
     },
+    "wxproducts.products.export": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Download published weather products as CSV or JSON for a date range (names the forecasters)"
+    },
     "wxproducts.systems.manage": {
       "binding": "global",
       "entitlement": "wxproducts",
@@ -1666,22 +2090,32 @@
       "description": "CAP administrator: full alert lifecycle + settings",
       "keys": [
         "cap.alert.approve",
+        "cap.alert.cancel",
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.escalate",
+        "cap.alert.expire",
+        "cap.alert.import",
         "cap.alert.publish",
         "cap.alert.read",
+        "cap.alert.review",
         "cap.alert.submit",
+        "cap.areas.manage",
+        "cap.feed.delete",
         "cap.feed.manage",
         "cap.integrations.manage",
+        "cap.integrations.read",
         "cap.library.manage",
-        "cap.settings.manage"
+        "cap.settings.manage",
+        "cap.webhooks.manage"
       ]
     },
     "cap-approver": {
       "description": "CAP approver: approve submitted alerts",
       "keys": [
         "cap.alert.approve",
-        "cap.alert.read"
+        "cap.alert.read",
+        "cap.alert.review"
       ]
     },
     "cap-author": {
@@ -1689,6 +2123,8 @@
       "keys": [
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.escalate",
+        "cap.alert.import",
         "cap.alert.read",
         "cap.alert.submit"
       ]
@@ -1696,8 +2132,12 @@
     "cap-duty-supervisor": {
       "description": "CAP duty supervisor: may emergency-publish without approval (reason required, always audited)",
       "keys": [
+        "cap.alert.cancel",
         "cap.alert.create",
         "cap.alert.edit",
+        "cap.alert.escalate",
+        "cap.alert.expire",
+        "cap.alert.import",
         "cap.alert.publish",
         "cap.alert.publish_emergency",
         "cap.alert.read",
@@ -1707,6 +2147,8 @@
     "cap-publisher": {
       "description": "CAP publisher: publish approved alerts",
       "keys": [
+        "cap.alert.cancel",
+        "cap.alert.expire",
         "cap.alert.publish",
         "cap.alert.read"
       ]
@@ -1748,6 +2190,7 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -1782,6 +2225,7 @@
       "keys": [
         "absentee.report.create",
         "absentee.report.read.department",
+        "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
@@ -1899,7 +2343,10 @@
       "keys": [
         "cap.alert.approve",
         "cap.alert.read",
+        "cap.alert.review",
         "cap.library.manage",
+        "eregister.observations.export",
+        "wxproducts.products.export",
         "wxproducts.systems.manage"
       ]
     },
@@ -1921,15 +2368,19 @@
       "keys": [
         "absentee.report.read.department",
         "audit.view_sensitive",
+        "auth.roles.read",
         "calendar.event.create",
         "calendar.manage",
         "calendar.view",
+        "hr.catalogue.apply",
         "hr.document.create",
         "hr.document.manage",
         "hr.document.read.department",
         "hr.document.read.restricted",
         "hr.employment.manage",
         "hr.setup.manage",
+        "hr.staff.approve_registration",
+        "hr.staff.offboard",
         "hr.training.manage",
         "hr.training.read.department",
         "leave.request.action",
@@ -2190,6 +2641,14 @@
     [
       "gms-lead",
       "wxproducts.systems.manage"
+    ],
+    [
+      "gms-lead",
+      "wxproducts.products.export"
+    ],
+    [
+      "gms-lead",
+      "eregister.observations.export"
     ]
   ],
   "events_ops_keys": [
@@ -2225,6 +2684,7 @@
     "hr.training.read.department",
     "calendar.manage",
     "user.manage",
+    "auth.roles.read",
     "hr.employment.manage",
     "roster.manage",
     "roster.import",

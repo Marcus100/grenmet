@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { MeTab } from "@/components/me-tab";
 import { SignInScreen } from "@/components/sign-in-screen";
 import { TodayTab } from "@/components/today-tab";
+import { useJobs } from "@/components/waiting-work";
 import { env } from "@/env";
 import { resumeSession } from "@/lib/janitor-api";
+import { dropPendingLabel } from "@/lib/pending-label";
 import { type Problem, problemMessage } from "@/lib/problems";
 import {
   browserSessionStorage,
@@ -13,6 +15,9 @@ import {
   JanitorSession,
   type Person,
 } from "@/lib/session";
+import { usePunchOutbox } from "@/lib/use-punch-outbox";
+import { useWorkQueue } from "@/lib/use-work-queue";
+import { clearQueuedWork } from "@/lib/work-queue";
 
 type Tab = "today" | "me";
 
@@ -65,6 +70,12 @@ export function JanitorApp() {
   const [tab, setTab] = useState<Tab>("today");
   const [signingOut, setSigningOut] = useState(false);
   const online = useOnline();
+  const personId = screen.name === "signed-in" ? screen.person.id : null;
+  const outbox = usePunchOutbox(session, personId);
+  const workQueue = useWorkQueue(session, personId);
+  const waiting = useJobs(workQueue).filter(
+    (job) => job.status === "pending"
+  ).length;
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -90,6 +101,9 @@ export function JanitorApp() {
 
   async function signOut() {
     setSigningOut(true);
+    workQueue?.clear();
+    clearQueuedWork();
+    dropPendingLabel();
     if (session) {
       await session.signOut();
     }
@@ -157,13 +171,16 @@ export function JanitorApp() {
         ) : null}
 
         {screen.name === "signed-in" && session && tab === "today" ? (
-          <TodayTab session={session} />
+          <TodayTab ownerId={personId} queue={workQueue} session={session} />
         ) : null}
-        {screen.name === "signed-in" && tab === "me" ? (
+        {screen.name === "signed-in" && session && outbox && tab === "me" ? (
           <MeTab
             busy={signingOut}
             onSignOut={() => void signOut()}
+            outbox={outbox}
             person={screen.person}
+            session={session}
+            waiting={waiting}
           />
         ) : null}
       </main>
