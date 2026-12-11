@@ -411,6 +411,35 @@ def test_systems_manage_is_a_registered_key_granted_to_gms_leads():
 
     assert "wxproducts.systems.manage" in ALL_PERMISSION_KEYS
     assert ("gms-lead", "wxproducts.systems.manage") in LATE_BUNDLE_KEYS
+    for key in ("wxproducts.systems.merge", "wxproducts.systems.close"):
+        assert key in ALL_PERMISSION_KEYS
+        assert ("gms-lead", key) in LATE_BUNDLE_KEYS
+
+
+def test_each_action_needs_its_own_key():
+    from src.wxproducts.tropical_systems import required_system_keys
+
+    manage = "wxproducts.systems.manage"
+    merge = "wxproducts.systems.merge"
+    close = "wxproducts.systems.close"
+    update = TropicalSystemUpdate
+    assert required_system_keys(update(name="Kirk")) == [manage]
+    assert required_system_keys(update(nhc_storm_id="al072026")) == [manage]
+    assert required_system_keys(update(status="active")) == [close]
+    assert required_system_keys(
+        update(status="closed", closed_reason="dissipated")
+    ) == [close]
+    assert required_system_keys(
+        update(
+            status="closed",
+            closed_reason="merged",
+            continued_as_id="00000000-0000-4000-8000-000000000001",
+        )
+    ) == [merge]
+    assert required_system_keys(
+        update(name="Kirk", status="closed", closed_reason="dissipated")
+    ) == [manage, close]
+    assert required_system_keys(update()) == [manage]
 
 
 async def _user_headers(db: AsyncSession, *keys: str) -> dict[str, str]:
@@ -443,9 +472,19 @@ async def test_renaming_and_closing_need_the_systems_manage_permission(
     denied = await async_client.patch(url, headers=outlook_only, json={"name": "Kirk"})
     assert denied.status_code == 403
     manager = await _user_headers(db_async, "wxproducts.systems.manage")
-    closed = await async_client.patch(
+    # Rename-only access cannot close, and an organisation can drop close alone.
+    cannot_close = await async_client.patch(
         url,
         headers=manager,
+        json={"status": "closed", "closed_reason": "dissipated"},
+    )
+    assert cannot_close.status_code == 403
+    renamed = await async_client.patch(url, headers=manager, json={"name": "Kirk"})
+    assert renamed.status_code == 200
+    closer = await _user_headers(db_async, "wxproducts.systems.close")
+    closed = await async_client.patch(
+        url,
+        headers=closer,
         json={"status": "closed", "closed_reason": "dissipated"},
     )
     assert closed.status_code == 200 and closed.json()["status"] == "closed"
