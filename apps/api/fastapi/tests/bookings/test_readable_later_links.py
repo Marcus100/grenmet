@@ -337,7 +337,8 @@ async def test_another_business_with_the_same_reference_gets_no_access(
         two_booking.organisation_id,
         two_booking.manage_secret_hash,
     )
-    assert one_hash is not None and two_hash is not None
+    assert one_hash is not None
+    assert two_hash is not None
     assert one_org != two_org
     # A tag minted for one business's booking does not open the other's, whichever
     # side's organisation or hash is swapped in.

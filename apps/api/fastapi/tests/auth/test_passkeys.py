@@ -302,7 +302,8 @@ async def test_make_then_sign_in_opens_an_account_session(
     assert signed.status_code == 200, signed.text
     body = signed.json()
     assert body["user"]["id"] == str(person.user.id)
-    assert body["session_token"] and body["access_token"]
+    assert body["session_token"]
+    assert body["access_token"]
     assert body["session"]["app_name"] == "auth"
     assert "passkey_sign_in" in await audit_actions(db_async, person.user)
     assert (await stored(db_async, person.user)).sign_count == 1
@@ -325,7 +326,8 @@ async def test_the_options_follow_the_adr(async_client, db_async: AsyncSession) 
     algs = [item["alg"] for item in options["pubKeyCredParams"]]
     assert algs == [-7, -257]
     handle = options["user"]["id"]
-    assert str(person.user.id) not in handle and person.user.email not in handle
+    assert str(person.user.id) not in handle
+    assert person.user.email not in handle
     sign_in_options = (await async_client.post(f"{BASE}/sign-in/options")).json()
     assert sign_in_options["options"]["userVerification"] == "required"
     assert not sign_in_options["options"].get("allowCredentials")
@@ -542,7 +544,8 @@ async def test_a_sign_count_going_backwards_disables_the_credential(
     assert "passkey_clone" in await audit_actions(db_async, person.user)
     assert notices == [account_notices.Change.PASSKEY_REFUSED]
     await db_async.refresh(person.row)
-    assert person.row.mfa_verified_at is None and person.row.mfa_method is None
+    assert person.row.mfa_verified_at is None
+    assert person.row.mfa_method is None
     assert person.row.step_up_verified_at is None
     assert (await sign_in_with(async_client, device, sign_count=9)).status_code == 400
     assert person.row.revoked_at is not None
@@ -589,7 +592,8 @@ async def test_a_late_arrival_gets_one_exception_per_stored_write(
     late = await sign_in_with(async_client, device, sign_count=4)
     assert late.status_code == 400
     row = await stored(db_async, person.user)
-    assert row.disabled_at is None and row.tolerance_used is True
+    assert row.disabled_at is None
+    assert row.tolerance_used is True
     assert notices == [account_notices.Change.PASSKEY_REFUSED]
     assert "passkey_failed" in await audit_actions(db_async, person.user)
     # The next refusal against the same stored write disables it.
@@ -607,7 +611,8 @@ async def test_a_good_sign_in_renews_the_exception(
     assert (await sign_in_with(async_client, device, sign_count=4)).status_code == 400
     assert (await sign_in_with(async_client, device, sign_count=6)).status_code == 200
     row = await stored(db_async, person.user)
-    assert row.tolerance_used is False and row.disabled_at is None
+    assert row.tolerance_used is False
+    assert row.disabled_at is None
 
 
 async def test_a_changed_backup_eligible_flag_disables_the_credential(
@@ -688,9 +693,11 @@ async def test_removing_takes_back_exactly_the_stamps_it_gave(
     assert removed.status_code == 200
     for row in (verified.row, other.row, stepped.row):
         await db_async.refresh(row)
-    assert verified.row.mfa_verified_at is None and verified.row.mfa_method is None
+    assert verified.row.mfa_verified_at is None
+    assert verified.row.mfa_method is None
     # Another factor's stamp stays.
-    assert other.row.mfa_verified_at is not None and other.row.mfa_method == "totp"
+    assert other.row.mfa_verified_at is not None
+    assert other.row.mfa_method == "totp"
     # Either column naming the passkey takes both stamps.
     assert stepped.row.mfa_verified_at is None
     assert stepped.row.step_up_verified_at is None
@@ -785,7 +792,8 @@ async def test_the_first_passkey_of_staff_issues_recovery_codes_and_ends_other_s
     made = await add_passkey(async_client, person, authenticator())
     assert made.status_code == 201, made.text
     codes = made.json()["recovery_codes"]
-    assert len(codes) == 8 and len(set(codes)) == 8
+    assert len(codes) == 8
+    assert len(set(codes)) == 8
     await db_async.refresh(person.user)
     assert len(person.user.mfa_recovery_hashes) == 8
     assert codes[0] not in person.user.mfa_recovery_hashes

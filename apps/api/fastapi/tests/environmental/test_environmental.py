@@ -270,7 +270,8 @@ async def test_refresh_then_endpoints_serve_stored_series(
     assert body["is_gms_product"] is False
     assert body["provenance"]["status"] == "external"
     assert body["provenance"]["source"].startswith("Copernicus Marine")
-    assert body["provenance"]["issued_at"] and body["provenance"]["fetched_at"]
+    assert body["provenance"]["issued_at"]
+    assert body["provenance"]["fetched_at"]
     assert body["series"][0]["wave_height_m"] == 1.5
     assert body["latest"]["sea_surface_temp_c"] == 28.46
     assert "s-maxage" in marine.headers["cache-control"]

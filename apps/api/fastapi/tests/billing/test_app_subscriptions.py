@@ -164,7 +164,7 @@ async def plan_seed(db_async: AsyncSession) -> AsyncGenerator[None]:
     )
     db_async.add(PlanPrice(plan_key=PLAN, currency="XCD", amount_minor=3000))
     await db_async.commit()
-    yield
+    return
 
 
 async def _org(

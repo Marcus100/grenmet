@@ -81,7 +81,8 @@ async def test_sent_is_the_publish_time_not_the_drafting_time(
 
     assert published.sent == PUBLISHED
     stored = await db_async.get(CapAlert, alert.id)
-    assert stored is not None and stored.sent == PUBLISHED
+    assert stored is not None
+    assert stored.sent == PUBLISHED
     # The XML snapshot carries the publish time, not the drafting time.
     xml = await _snapshot_xml(db_async, snapshot.id)
     assert f"<sent>{_format_cap_datetime(PUBLISHED)}</sent>" in xml

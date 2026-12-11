@@ -2,6 +2,8 @@
 
 import unittest
 
+import pytest
+
 from tests.database_target import (
     configure_database,
     database_target,
@@ -16,25 +18,25 @@ class DatabaseTargetTests(unittest.TestCase):
             for run in ("a" * 32, "b" * 32)
             for worker in ("", "gw0", "gw1")
         }
-        self.assertEqual(len(names), 6)
-        self.assertTrue(all(len(name) <= 63 for name in names))
+        assert len(names) == 6
+        assert all(len(name) <= 63 for name in names)
 
     def test_worker_inherits_base_without_appending_twice(self):
         env = {"POSTGRES_DB": "app"}
         controller = configure_database(env)
         worker_env = {**env, "PYTEST_XDIST_WORKER": "gw0"}
         worker = configure_database(worker_env)
-        self.assertEqual(worker, controller + "_gw0")
-        self.assertEqual(configure_database(worker_env), worker)
+        assert worker == controller + "_gw0"
+        assert configure_database(worker_env) == worker
         require_owned_database(worker, worker_env)
-        with self.assertRaises(RuntimeError):
+        with pytest.raises(RuntimeError):
             require_owned_database(controller, worker_env)
 
     def test_rejects_other_targets(self):
         env = {"POSTGRES_DB": "app"}
         owned = configure_database(env)
         for target in ("app", "app_prod", "app_staging", "app_test", owned + "_backup"):
-            with self.subTest(target=target), self.assertRaises(RuntimeError):
+            with self.subTest(target=target), pytest.raises(RuntimeError):
                 require_owned_database(target, env)
 
     def test_rejects_unsafe_identifiers(self):
@@ -45,6 +47,6 @@ class DatabaseTargetTests(unittest.TestCase):
         ):
             with (
                 self.subTest(base=base, run=run, worker=worker),
-                self.assertRaises(ValueError),
+                pytest.raises(ValueError, match="Invalid test"),
             ):
                 database_target(base, run, worker)

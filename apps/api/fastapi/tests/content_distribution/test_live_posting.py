@@ -56,7 +56,8 @@ Answer = Callable[[httpx.Request], httpx.Response]
 
 def test_the_post_handlers_are_registered_with_the_outbox() -> None:
     # Importing the module registers both topics; the worker relies on that.
-    assert post_facebook is not None and post_instagram is not None
+    assert post_facebook is not None
+    assert post_instagram is not None
     assert {TOPIC_FB, TOPIC_IG} <= set(outbox.registered_topics())
 
 

@@ -84,7 +84,8 @@ async def test_a_cleaner_reports_a_problem_on_their_shift_and_sees_only_their_ow
     async with api(*WORK, user_id=ids["sam"]) as client:
         theirs = (await client.get(f"{BASE}/me/problems")).json()
     assert made.status_code == 201, made.text
-    assert made.json()["status"] == "open" and made.json()["areaCode"] == "GND-A0010"
+    assert made.json()["status"] == "open"
+    assert made.json()["areaCode"] == "GND-A0010"
     assert [row["id"] for row in mine] == [made.json()["id"]]
     assert theirs == []
 
@@ -252,8 +253,10 @@ async def test_supervisors_see_only_the_buildings_they_hold(
         other = await client.get(f"{BASE}/problems", params={"buildingId": 1})
     assert {row["id"] for row in everything} == {terminal, tower}
     assert [row["id"] for row in scoped] == [tower]
-    assert scoped[0]["source"] == "cleaner" and scoped[0]["buildingId"] == 2
-    assert other.status_code == 200 and other.json() == []
+    assert scoped[0]["source"] == "cleaner"
+    assert scoped[0]["buildingId"] == 2
+    assert other.status_code == 200
+    assert other.json() == []
 
 
 async def test_a_supervisor_without_grants_sees_nothing_and_needs_the_key(
@@ -325,7 +328,8 @@ async def test_a_public_report_needs_no_sign_in_and_stores_no_personal_data(
     fresh_weather_engine: Engine,
 ) -> None:
     sent = await _public(_public_body())
-    assert sent.status_code == 202 and sent.json() == {"received": True}
+    assert sent.status_code == 202
+    assert sent.json() == {"received": True}
     (row,) = _rows(
         fresh_weather_engine,
         "SELECT area_id, source, reported_by_staff_id, status FROM problems",
@@ -339,7 +343,8 @@ async def test_public_reports_reach_the_supervisors_list(
     await _public(_public_body())
     async with api(*MANAGER) as client:
         listed = (await client.get(f"{BASE}/problems")).json()
-    assert listed[0]["source"] == "public" and listed[0]["reporterStaffId"] is None
+    assert listed[0]["source"] == "public"
+    assert listed[0]["reporterStaffId"] is None
 
 
 @pytest.mark.usefixtures("api")
@@ -617,7 +622,8 @@ async def test_a_photo_must_be_owned_by_the_contractors_organisation(
             f"{BASE}/me/visits/{sams_visit}/photos", json={"fileId": str(second)}
         )
     assert setup == {"ready": True, "organisationId": orgs["cleanco"]}
-    assert on_visit.status_code == 201 and on_theirs.status_code == 201
+    assert on_visit.status_code == 201
+    assert on_theirs.status_code == 201
     assert on_visit.json()["organisationId"] == orgs["cleanco"]
     # The organisation is the contractor's, never anything the client sent.
     assert usable == [
@@ -668,7 +674,8 @@ async def test_photos_attach_only_to_the_cleaners_own_records_once_and_up_to_a_c
         on_problem = await client.post(
             f"{BASE}/me/problems/{problem}/photos", json={"fileId": str(uuid4())}
         )
-    assert on_visit.status_code == 404 and on_problem.status_code == 404
+    assert on_visit.status_code == 404
+    assert on_problem.status_code == 404
     same = str(uuid4())
     async with api(*WORK, user_id=ids["maria"]) as client:
         one = await client.post(
