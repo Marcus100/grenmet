@@ -38,7 +38,8 @@ from src.wxproducts import database as wxproducts_database
 from src.wxproducts.config import wxproducts_settings
 from src.wxwatch import database as wxwatch_database
 from src.wxwatch.config import wxwatch_settings
-from tests.database_target import require_throwaway_target
+from tests.database_target import require_throwaway_settings
+from tests.fuzz_deny import deny_filter
 
 # Skipped by default (pyproject addopts); run with `pytest -m fuzz`.
 pytestmark = pytest.mark.fuzz
@@ -53,14 +54,10 @@ read_only = schema.include(method="GET")
 # bodies. Nightly only (FUZZ_WRITES=1, .github/workflows/fuzz-writes.yml), always
 # against the run's own throwaway database. Routes with effects outside the
 # database stay out as a second line behind the autouse email stub and network
-# guard (tests/conftest.py): payments, billing, subscriptions, outbound webhooks,
-# push and notifications, contact forms, content distribution and file storage.
+# guard (tests/conftest.py).
 WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"]
-WRITE_DENY_LIST = (
-    r"^/api/v1/(billing|payments|subscriptions|webhooks-out|push|notifications"
-    r"|contact|content-distribution|storage|profile-images|utils|monitoring)(/|$)"
-)
-writes = schema.include(method=WRITE_METHODS).exclude(path_regex=WRITE_DENY_LIST)
+# tests/fuzz_deny.py derives the deny list from the outbound-request inventory.
+writes = schema.include(method=WRITE_METHODS).exclude(func=deny_filter(app))
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -189,7 +186,7 @@ def test_read_operations_never_return_server_errors(
 @pytest.fixture(scope="module")
 def throwaway_database_only() -> None:
     """Refuse to start unless the target is this run's own loopback database."""
-    require_throwaway_target(os.environ)
+    require_throwaway_settings(os.environ)
 
 
 @pytest.mark.skipif(

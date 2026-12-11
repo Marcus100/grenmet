@@ -28,7 +28,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      issues: write
     env:
       POSTGRES_SERVER: localhost
       POSTGRES_PORT: 5432
@@ -97,32 +96,82 @@ jobs:
           path: apps/api/fastapi/reports/pytest.xml
           if-no-files-found: ignore
 
-      - name: File one issue per distinct failure
-        if: ${{ failure() }}
+  # Only this job may write issues, and it never runs repository code: it reads
+  # the junit artifact. Failures (a 5xx) get one issue per operation, at most
+  # MAX_ISSUES a run; errors (fixture, migration, the refusal guard) and any
+  # overflow go into ONE summary issue. Text from the junit file is neutralised
+  # (backticks, at-signs) before it reaches an issue.
+  report:
+    name: Report failures
+    needs: [fuzz-writes]
+    if: ${{ always() && needs.fuzz-writes.result != 'success' && needs.fuzz-writes.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Download results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fuzz-writes-results
+          path: results
+
+      - name: File issues
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MAX_ISSUES: "5"
         run: |
           python3 - <<'PY'
-          import os, subprocess, xml.etree.ElementTree as ET
-          root = ET.parse("reports/pytest.xml").getroot()
-          for case in root.iter("testcase"):
-              failure = case.find("failure")
-              failure = failure if failure is not None else case.find("error")
-              if failure is None:
-                  continue
-              name = case.get("name", "")
-              operation = name[name.find("[") + 1 : name.rfind("]")] or name
-              title = f"fuzz(api): write fuzz 5xx on {operation}"
-              found = subprocess.run(
-                  ["gh", "issue", "list", "--state", "open", "--search", f'"{title}" in:title',
+          import os, re, subprocess, xml.etree.ElementTree as ET
+
+          def clean(text, limit):
+              text = text.replace("`", "'").replace("@", "(at)")
+              text = re.sub(r"[\r\n]+", " ", text)
+              return text[:limit]
+
+          def issue(title, body):
+              existing = subprocess.run(
+                  ["gh", "issue", "list", "--state", "open", "--search", f"{title} in:title",
                    "--json", "title", "--jq", ".[].title"],
                   capture_output=True, text=True, check=True).stdout.split("\n")
-              if title in found:
-                  continue
-              detail = (failure.get("message") or "")[:1500]
-              body = (f"The nightly write fuzz found a server error.\n\nRun: {os.environ['RUN_URL']}\n\n"
-                      f"```\n{detail}\n```\n")
+              if title in existing:
+                  return False
               subprocess.run(["gh", "issue", "create", "--title", title, "--body", body,
                               "--label", "testing"], check=True)
+              return True
+
+          run_url = os.environ["RUN_URL"]
+          cap = int(os.environ["MAX_ISSUES"])
+          failures, errors = [], []
+          try:
+              root = ET.parse("results/pytest.xml").getroot()
+          except (OSError, ET.ParseError):
+              root = None
+          for case in (root.iter("testcase") if root is not None else []):
+              name = case.get("name", "")
+              operation = clean(name[name.find("[") + 1 : name.rfind("]")] or name, 120)
+              failure = case.find("failure")
+              if failure is not None:
+                  failures.append((operation, clean(failure.get("message") or "", 600)))
+              elif case.find("error") is not None:
+                  errors.append(operation)
+
+          filed, rest = 0, []
+          for operation, detail in failures:
+              if filed >= cap:
+                  rest.append(operation)
+                  continue
+              body = ("The nightly write fuzz found a server error.\n\n"
+                      f"Run: {run_url}\n\nDetail: {detail}\n")
+              filed += issue(f"fuzz(api): write fuzz 5xx on {operation}", body)
+          if errors or rest or root is None:
+              lines = [f"- {o}" for o in (errors + rest)[:50]]
+              body = ("The nightly write fuzz did not finish cleanly.\n\n"
+                      f"Run: {run_url}\n\nErrors (setup or guard, not a 5xx): {len(errors)}. "
+                      f"Failures over the cap of {cap}: {len(rest)}. "
+                      f"Results file missing: {root is None}.\n\n" + "\n".join(lines) + "\n")
+              issue("fuzz(api): nightly write fuzz did not finish cleanly", body)
           PY

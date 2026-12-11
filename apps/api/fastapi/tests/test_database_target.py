@@ -52,32 +52,32 @@ class DatabaseTargetTests(unittest.TestCase):
 
 
 class WriteFuzzTargetTests(unittest.TestCase):
-    def _env(self) -> dict[str, str]:
-        env = {
-            "POSTGRES_DB": "app",
-            "POSTGRES_SERVER": "localhost",
-            "ENVIRONMENT": "local",
+    def _call(self, **overrides: str | None) -> None:
+        env = {"POSTGRES_DB": "app"}
+        owned = configure_database(env)
+        values = {
+            "host": "localhost",
+            "name": owned,
+            "deployment": "local",
+            **overrides,
         }
-        configure_database(env)
-        return env
+        require_throwaway_target(env, **values)
 
     def test_accepts_the_runs_own_loopback_database(self):
-        require_throwaway_target(self._env())
+        self._call()
+        self._call(host="127.0.0.1", deployment="test")
 
     def test_refuses_a_shared_database_name(self):
-        for name in ("app", "app_staging", "postgres", ""):
-            env = {**self._env(), "POSTGRES_DB": name}
+        for name in ("app", "app_staging", "postgres", "", None):
             with self.subTest(name=name), self.assertRaises(RuntimeError):
-                require_throwaway_target(env)
+                self._call(name=name)
 
-    def test_refuses_a_remote_host(self):
-        for host in ("db.staging.internal", "10.0.0.5", ""):
-            env = {**self._env(), "POSTGRES_SERVER": host}
+    def test_refuses_a_remote_or_unset_host(self):
+        for host in ("db.staging.internal", "10.0.0.5", "", None):
             with self.subTest(host=host), self.assertRaises(RuntimeError):
-                require_throwaway_target(env)
+                self._call(host=host)
 
-    def test_refuses_staging_and_production(self):
-        for name in ("staging", "production"):
-            env = {**self._env(), "ENVIRONMENT": name}
-            with self.subTest(environment=name), self.assertRaises(RuntimeError):
-                require_throwaway_target(env)
+    def test_refuses_staging_production_and_unset(self):
+        for deployment in ("staging", "production", "", None):
+            with self.subTest(deployment=deployment), self.assertRaises(RuntimeError):
+                self._call(deployment=deployment)
