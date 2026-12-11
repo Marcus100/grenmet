@@ -311,7 +311,8 @@ async def test_offboarding_someone_with_a_console_role_needs_step_up(
     assert real_gate == ["step-up"]
     db_async.expire_all()
     reloaded = await db_async.get(User, pid)
-    assert reloaded is not None and reloaded.is_active
+    assert reloaded is not None
+    assert reloaded.is_active
     assert await _live_assignments(db_async, pid) == 1
 
 
@@ -329,7 +330,8 @@ async def test_offboarding_succeeds_once_step_up_passes(
     assert passing_gate == ["step-up"]
     db_async.expire_all()
     reloaded = await db_async.get(User, pid)
-    assert reloaded is not None and not reloaded.is_active
+    assert reloaded is not None
+    assert not reloaded.is_active
 
 
 @pytest.mark.asyncio
@@ -411,7 +413,8 @@ async def test_a_past_end_date_that_stops_a_console_role_needs_step_up(
     assert real_gate == ["step-up"]
     db_async.expire_all()
     record = await employment_for(db_async, pid)
-    assert record is not None and record.end_date is None
+    assert record is not None
+    assert record.end_date is None
 
 
 @pytest.mark.asyncio
@@ -449,7 +452,8 @@ async def test_a_future_end_date_that_will_stop_a_console_role_needs_step_up(
     assert real_gate == ["step-up"]
     db_async.expire_all()
     record = await employment_for(db_async, pid)
-    assert record is not None and record.end_date is None
+    assert record is not None
+    assert record.end_date is None
 
 
 @pytest.mark.asyncio
@@ -547,7 +551,8 @@ async def test_a_department_admin_status_change_checks_organisation_wide_console
         console_guard=record,
     )
 
-    assert len(seen) == 1 and console_all.id in seen[0]
+    assert len(seen) == 1
+    assert console_all.id in seen[0]
 
 
 @pytest.mark.asyncio
