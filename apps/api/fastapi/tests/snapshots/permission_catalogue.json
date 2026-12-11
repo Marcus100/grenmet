@@ -584,6 +584,14 @@
       "audit_reads": false,
       "description": "API key: change Barrels Contacts data"
     },
+    "eregister.observations.export": {
+      "binding": "global",
+      "entitlement": "eregister",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Download register observations as CSV or JSON for a date range (no observer initials)"
+    },
     "eregister.observe": {
       "binding": "global",
       "entitlement": "eregister",
@@ -1648,6 +1656,14 @@
       "audit_reads": false,
       "description": "View workflow templates"
     },
+    "wxproducts.products.export": {
+      "binding": "global",
+      "entitlement": "wxproducts",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Download published weather products as CSV or JSON for a date range (names the forecasters)"
+    },
     "wxproducts.systems.manage": {
       "binding": "global",
       "entitlement": "wxproducts",
@@ -1908,6 +1924,8 @@
         "cap.alert.approve",
         "cap.alert.read",
         "cap.library.manage",
+        "eregister.observations.export",
+        "wxproducts.products.export",
         "wxproducts.systems.manage"
       ]
     },
@@ -2198,6 +2216,14 @@
     [
       "gms-lead",
       "wxproducts.systems.manage"
+    ],
+    [
+      "gms-lead",
+      "wxproducts.products.export"
+    ],
+    [
+      "gms-lead",
+      "eregister.observations.export"
     ]
   ],
   "events_ops_keys": [

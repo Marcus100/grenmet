@@ -32,8 +32,8 @@ Actions `GITHUB_TOKEN` cannot list them.
 ## Daily run
 
 `.github/workflows/environment-settings-drift.yml` runs the check every day at
-06:41 UTC, and on demand. It reads the token from the repository secret
-`ENVIRONMENT_SETTINGS_TOKEN`. Without that secret the job fails with an error on
+06:41 UTC, and on demand. It reads the token from the secret
+`ENVIRONMENT_SETTINGS_TOKEN` in the `settings-admin` environment, locked to `main` (`secrets-to-environments.md`). Without that secret the job fails with an error on
 every run, scheduled or manual; it never passes unchecked.
 
 ### The token

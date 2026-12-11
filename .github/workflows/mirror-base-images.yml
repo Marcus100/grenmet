@@ -99,7 +99,15 @@ jobs:
     needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Branch-locked environment (main, staging, dev) holds GHCR_MIRROR_TOKEN
+    # (#3436, docs/operations/secrets-to-environments.md). GitHub Apps cannot
+    # push to GHCR, so the credential is a classic token of a bot account.
+    environment: base-mirror
     permissions:
+      # TODO(#3436): remove `packages: write` once the owner has set each
+      # base/* package's "Manage Actions access" to Read for this repository and
+      # GHCR_MIRROR_TOKEN is in the base-mirror environment (runbook step 7).
+      # Until then GITHUB_TOKEN is the fallback below, and any ref can use it.
       packages: write
     env:
       OWNER: ${{ github.repository_owner }}
@@ -115,8 +123,8 @@ jobs:
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: ${{ vars.GHCR_MIRROR_USER || github.actor }}
+          password: ${{ secrets.GHCR_MIRROR_TOKEN || secrets.GITHUB_TOKEN }}
       # This job holds the write token and runs no repository code. The plan is
       # data, re-validated here: sources must be Docker Hub, targets must be under
       # <owner>/base/.
