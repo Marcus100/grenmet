@@ -285,3 +285,52 @@ async def test_an_edit_of_an_anonymised_account_is_refused(db_async):
         )
     await db_async.refresh(user)
     assert user.first_name != "Late"
+
+
+async def test_update_user_refuses_an_anonymised_account(db_async):
+    user = await make_user(db_async)
+    await service.delete_user(session=db_async, user=user)
+    with pytest.raises(AppException) as raised:
+        await service.update_user(
+            session=db_async, db_user=user, user_in=UserUpdate(first_name="Late")
+        )
+    assert raised.value.status_code == 409
+    await db_async.refresh(user)
+    assert user.first_name != "Late"
+
+
+async def test_hr_profile_save_without_a_name_refuses_an_anonymised_account(db_async):
+    # No name or title key: the save used to skip the lock and the refusal (#3457).
+    from src.hr import service as hr_service
+
+    user = await make_user(db_async)
+    await service.delete_user(session=db_async, user=user)
+    with pytest.raises(AppException) as raised:
+        await hr_service.update_profile_for_current_user(
+            session=db_async,
+            current_user=user,
+            payload={"profile": {"phone": "+14735550123"}},
+        )
+    assert raised.value.status_code == 409
+
+
+async def test_hr_profile_save_without_a_name_takes_the_account_lock(
+    db_async, monkeypatch
+):
+    from src.hr import service as hr_service
+
+    locked: list[object] = []
+    real = service._lock_for_edit
+
+    async def spy(session, user):
+        locked.append(user.id)
+        await real(session, user)
+
+    monkeypatch.setattr(service, "_lock_for_edit", spy)
+    user = await make_user(db_async)
+    await hr_service.update_profile_for_current_user(
+        session=db_async,
+        current_user=user,
+        payload={"profile": {"phone": "+14735550123"}},
+    )
+    assert locked == [user.id]

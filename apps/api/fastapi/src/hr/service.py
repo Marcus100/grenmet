@@ -784,6 +784,12 @@ async def update_profile_for_current_user(
     current_user: User,
     payload: dict[str, object],
 ) -> UserProfilePublic:
+    # Lock the account row first, even when no name is sent, so every save is
+    # serialised with account deletion and an anonymised account is refused (409)
+    # before any HR table is written (#3457).
+    from src.auth.service import lock_account_for_edit
+
+    await lock_account_for_edit(session, current_user)
     profile_updates = payload.get("profile")
     if isinstance(profile_updates, dict):
         await update_profile_details(
