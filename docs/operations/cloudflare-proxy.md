@@ -555,6 +555,38 @@ WebSockets and no server-sent event streams in the codebase.
 
 None is user-facing and long-running. Long work belongs in the worker.
 
+## Dashboard-only rules
+
+These Redirect Rules live only in the Cloudflare dashboard (zone `barrels.gd`,
+Rules → Redirect Rules). `cloudflare_rulesets.py`, the cache script and the
+origin-header script never read or write them, so a re-apply does not touch
+them. This is their record as live on 11 Dec 2026; update it in the same change
+whenever the dashboard changes. Evaluation order matters: the rules run in the
+order below.
+
+1. **`babydoll.barrels.gd` → `babydollbeautybar.com`.** A static redirect of the
+   Barrels address of the Babydoll site to the client's own domain
+   (`https://babydollbeautybar.com/`, 301). Details:
+   [deployment.md](../deployment.md#canonical-app-domains).
+2. **Redirect from WWW to root [Template].** `www.barrels.gd` to `https://barrels.gd/`
+   with a 301, from the dashboard's template. Details:
+   [deployment.md](../deployment.md#wwwbarrelsgd-redirect).
+3. **Unbuilt and unknown hosts to the Barrels homepage** (order 3, after the `www`
+   rule). Expression:
+
+   ```text
+   (ends_with(http.host, ".barrels.gd")
+    and not starts_with(http.request.uri.path, "/.well-known/")
+    and not http.host in {…})
+   ```
+
+   `{…}` is the host allowlist: 47 hosts on 11 Dec 2026, listed with their
+   history in [deployment.md](../deployment.md#unbuilt-and-unknown-hosts).
+   Action: static redirect, **302**, to `https://barrels.gd/`, query string not
+   preserved. Changed 11 Dec 2026: allows `janitor.staging.barrels.gd`, no longer
+   lists `status.barrels.gd` or `status.staging.barrels.gd` (#3054); add
+   `janitor.barrels.gd` when Janitor reaches `main`.
+
 ## Known limits and follow-ups
 
 - **Cloudflare's addresses are shared by every Cloudflare customer.** The
