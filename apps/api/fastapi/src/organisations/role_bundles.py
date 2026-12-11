@@ -75,6 +75,8 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
         "aviationmet-checker": frozenset(
             {"aviationmet.warnings.read", "aviationmet.warnings.check"}
         ),
+        # Ops picture (ADR-0079). Readers see the organisation's current picture.
+        "opspicture-reader": frozenset({"opspicture.read"}),
         # Safety (ADR-0069). Officers work cases; managers also accept risk,
         # verify actions, close cases and set the risk grid.
         "safety-officer": frozenset({"safety.cases.read", "safety.cases.write"}),
@@ -138,6 +140,10 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "aviationmet-checker": (
             "Met checker",
             "Read warnings and give the second-person check on another person's draft.",
+        ),
+        "opspicture-reader": (
+            "Ops picture reader",
+            "Read the organisation's current operations picture.",
         ),
         "safety-officer": (
             "Safety officer",
