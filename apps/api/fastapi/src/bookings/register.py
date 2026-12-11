@@ -169,7 +169,7 @@ DOMAIN = Domain(
             "bookings.payment_settings.update",
             "Change how the studio takes money and where links and alerts go: deposit "
             "rules and payment link, late fees, currency, cancellation cutoff, "
-            "confirmation of requests, booking policy, booking address, manage link, "
+            "confirmation of requests and how long they wait, booking policy, booking address, manage link, "
             "alert email, and the online booking switch",
             binding="organisation",
             entitlement="bookings",
@@ -194,13 +194,13 @@ DOMAIN = Domain(
         ),
         PermissionDef(
             "bookings.services.create",
-            "Add a service",
+            "Add a service, with its price (setting a deposit also needs payment settings)",
             binding="organisation",
             entitlement="bookings",
         ),
         PermissionDef(
             "bookings.services.update",
-            "Edit, hide or retire a service",
+            "Edit, hide or retire a service, including its price (changing its deposit also needs payment settings)",
             binding="organisation",
             entitlement="bookings",
         ),

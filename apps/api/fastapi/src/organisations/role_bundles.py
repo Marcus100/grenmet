@@ -214,7 +214,7 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "bookings-payment-settings-update": (
             "Change the studio's payment settings",
             "Change how the studio takes money (deposit rules and payment link, late "
-            "fees, currency, cancellation cutoff, confirmation of requests, booking "
+            "fees, currency, cancellation cutoff, confirmation of requests and how long they wait, booking "
             "policy), the booking address, the manage link, the alert email and "
             "the online booking switch. Works together with Edit the studio's public "
             "page.",
@@ -231,10 +231,15 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
             "Remove a photo from the studio gallery",
             "Remove a photo from the studio gallery.",
         ),
-        "bookings-services-create": ("Add a service", "Add a service."),
+        "bookings-services-create": (
+            "Add a service",
+            "Add a service with its price. Setting a deposit on it needs Payment "
+            "settings too.",
+        ),
         "bookings-services-update": (
             "Edit, hide or retire a service",
-            "Edit, hide or retire a service.",
+            "Edit, hide or retire a service, including its price. Changing its deposit "
+            "needs Payment settings too.",
         ),
         "bookings-providers-create": ("Add a provider", "Add a provider."),
         "bookings-providers-update": (

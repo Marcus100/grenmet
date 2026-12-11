@@ -544,6 +544,19 @@ def _setup_key(key: str) -> Any:
     return Depends(with_tenant(require_org_permission(key, session_app="bookings")))
 
 
+async def _require_payment_key_for_deposit(
+    session: SessionDep, org: OrgContext, *, changes_deposit: bool
+) -> None:
+    """A service's own ``deposit_minor`` overrides the business deposit rule, so
+    setting or changing it needs ``bookings.payment_settings.update`` too (#3424)."""
+    if changes_deposit and not await grants.has_org_permission(
+        session,
+        membership=org.membership,
+        permission_key="bookings.payment_settings.update",
+    ):
+        raise OrganisationPermissionError()
+
+
 BookingsOrgCreate = Annotated[OrgAccess, _studio_action("create")]
 BookingsOrgConfirm = Annotated[OrgAccess, _studio_action("confirm")]
 BookingsOrgReschedule = Annotated[OrgAccess, _studio_action("reschedule")]
@@ -643,7 +656,7 @@ async def get_setup_checklist(*, session: SessionDep, org: BookingsOrgRead) -> A
         "itself up gets 409 `SETUP_INCOMPLETE` until its setup checklist is done. "
         "`brand_color` and "
         "`logo_file_id` set the accent and logo used in the business's emails."
-        " A member needs `bookings.profile.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change the deposit payment link, deposit instructions, deposit collection, deposit rule (mode, percentage, fixed amount, minimum price, non-refundable), deposit hold, payment at booking, late fee and grace, currency, cancellation cutoff, whether requests need confirmation, booking policy, manage-booking address, notification email or the online booking switch, or to move an existing booking address (`deposit_*`, `payment_at_booking`, `late_*`, `currency`, `cancel_cutoff_hours`, `requires_confirmation`, `booking_policy`, `manage_url_template`, `notify_email`, `enabled`, `public_slug` once set)."
+        " A member needs `bookings.profile.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change the deposit payment link, deposit instructions, deposit collection, deposit rule (mode, percentage, fixed amount, minimum price, non-refundable), deposit hold, payment at booking, late fee and grace, currency, cancellation cutoff, whether requests need confirmation, how long a request waits to be confirmed, booking policy, manage-booking address, notification email or the online booking switch, or to move an existing booking address (`deposit_*`, `payment_at_booking`, `late_*`, `currency`, `cancel_cutoff_hours`, `requires_confirmation`, `pending_expiry_hours`, `booking_policy`, `manage_url_template`, `notify_email`, `enabled`, `public_slug` once set)."
     ),
     operation_id="bookingsUpsertProfile",
     responses=WRITE_ERRORS,
@@ -782,7 +795,7 @@ async def list_services(*, session: SessionDep, org: BookingsOrgRead) -> Any:
     response_model=BookingServicePublic,
     status_code=status.HTTP_201_CREATED,
     summary="Add a service",
-    description="A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it).",
+    description="A bookable service with its duration, buffers, price and deposit. A member needs `bookings.services.create` (owners and admins hold it), and also `bookings.payment_settings.update` to set a deposit (`deposit_minor` other than 0), which overrides the business deposit rule.",
     operation_id="bookingsCreateService",
     responses=WRITE_ERRORS,
 )
@@ -792,6 +805,9 @@ async def create_service(
     org: Annotated[OrgContext, _setup_key("bookings.services.create")],
     payload: BookingServiceCreate,
 ) -> Any:
+    await _require_payment_key_for_deposit(
+        session, org, changes_deposit=payload.deposit_minor != 0
+    )
     row = await service.create_service(
         session, organisation_id=org.organisation_id, payload=payload
     )
@@ -803,7 +819,7 @@ async def create_service(
     "/org/services/{service_id}",
     response_model=BookingServicePublic,
     summary="Update a service",
-    description="Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it).",
+    description="Change a service, or set `active` to false to stop new bookings. A member needs `bookings.services.update` (owners and admins hold it), and also `bookings.payment_settings.update` to change `deposit_minor`; the price (`price_minor`) stays with the services key.",
     operation_id="bookingsUpdateService",
     responses=WRITE_ERRORS,
 )
@@ -816,6 +832,12 @@ async def update_service(
 ) -> Any:
     row = await service.get_service(
         session, service_id, organisation_id=org.organisation_id
+    )
+    await _require_payment_key_for_deposit(
+        session,
+        org,
+        changes_deposit="deposit_minor" in payload.model_fields_set
+        and payload.deposit_minor != row.deposit_minor,
     )
     await service.update_service(session, row, payload)
     await session.commit()
