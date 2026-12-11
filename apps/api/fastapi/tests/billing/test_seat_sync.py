@@ -1,0 +1,348 @@
+"""Extra-login seat sync for running Bookings subscriptions (#2898).
+
+No test reaches Stripe: a fake gateway holds the quantities, and a recording client
+checks what the SDK adapter sends.
+"""
+
+import uuid
+from typing import Any
+
+import pytest
+import stripe
+from pydantic import SecretStr
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.billing import seat_sync
+from src.billing.config import BillingConfig, billing_settings
+from src.billing.exceptions import BillingProviderError
+from src.billing.gateway import StripeSdkGateway
+from src.billing.models import AppSubscription, Plan, PlanPrice
+from src.organisations.models import MembershipRole, MembershipStatus
+from src.organisations.service import add_member
+from tests.factories import make_user
+from tests.organisations.support import make_org
+
+PLAN = "bookings-monthly"
+EXTRA_PRICE = "price_test_bookings_extra_login_xcd"
+
+
+class FakeSeatGateway:
+    """Holds each subscription's extra-login quantity, as Stripe would."""
+
+    def __init__(self) -> None:
+        self.quantity: dict[str, int] = {}
+        self.writes: list[tuple[str, int]] = []
+        self.fail_next = 0
+
+    def sync_extra_login_quantity(
+        self, *, stripe_subscription_id: str, price_id: str, quantity: int
+    ) -> bool:
+        assert price_id == EXTRA_PRICE
+        if self.fail_next:
+            self.fail_next -= 1
+            raise BillingProviderError("Stripe subscription request failed")
+        if self.quantity.get(stripe_subscription_id, 0) == quantity:
+            return False
+        self.quantity[stripe_subscription_id] = quantity
+        self.writes.append((stripe_subscription_id, quantity))
+        return True
+
+
+@pytest.fixture(autouse=True)
+def _prices(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        billing_settings,
+        "STRIPE_PRICES",
+        {f"{PLAN}-extra-login:XCD": EXTRA_PRICE},
+    )
+
+
+async def _business(
+    db: AsyncSession,
+    *,
+    logins: int,
+    sub_id: str | None = "sub_test_seats",
+    status: str = "active",
+    removed: int = 0,
+) -> str:
+    org = await make_org(db, "Seat Co")
+    for n in range(logins + removed):
+        user = await make_user(db)
+        await add_member(
+            db,
+            organisation_id=org.id,
+            user_id=user.id,
+            role=MembershipRole.ADMIN if n == 0 else MembershipRole.MEMBER,
+            status=(
+                MembershipStatus.ACTIVE if n < logins else MembershipStatus.REMOVED
+            ),
+        )
+    if await db.get(Plan, PLAN) is None:
+        db.add(
+            Plan(
+                key=PLAN,
+                app_key="bookings",
+                interval="month",
+                active=True,
+                name="Bookings monthly",
+            )
+        )
+        db.add(PlanPrice(plan_key=PLAN, currency="XCD", amount_minor=2000))
+        await db.flush()
+    if sub_id is not None:
+        db.add(
+            AppSubscription(
+                id=uuid.uuid4(),
+                organisation_id=org.id,
+                plan_key=PLAN,
+                app_key="bookings",
+                channel="stripe",
+                currency="XCD",
+                status=status,
+                stripe_subscription_id=sub_id,
+            )
+        )
+    await db.commit()
+    return str(org.id)
+
+
+@pytest.mark.parametrize(
+    ("logins", "seats"), [(0, 0), (1, 0), (2, 1), (3, 2), (11, 10)]
+)
+def test_the_first_login_is_free_and_seats_never_go_below_zero(
+    logins: int, seats: int
+) -> None:
+    assert seat_sync.extra_seats(logins) == seats
+
+
+async def test_quantity_is_active_logins_minus_one(db_async: AsyncSession) -> None:
+    await _business(db_async, logins=3, removed=2)
+    gateway = FakeSeatGateway()
+
+    result = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    assert (result.checked, result.changed, result.failed) == (1, 1, 0)
+    assert gateway.quantity == {"sub_test_seats": 2}
+
+
+async def test_a_second_run_changes_nothing(db_async: AsyncSession) -> None:
+    await _business(db_async, logins=3)
+    gateway = FakeSeatGateway()
+
+    first = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+    second = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    assert (first.changed, second.changed, second.failed) == (1, 0, 0)
+    assert gateway.writes == [("sub_test_seats", 2)]
+
+
+async def test_a_login_added_or_removed_moves_the_quantity(
+    db_async: AsyncSession,
+) -> None:
+    org_id = await _business(db_async, logins=2)
+    gateway = FakeSeatGateway()
+    await seat_sync.reconcile_bookings_seats(db_async, gateway)
+    assert gateway.quantity["sub_test_seats"] == 1
+
+    user = await make_user(db_async)
+    await add_member(
+        db_async, organisation_id=org_id, user_id=user.id, role=MembershipRole.MEMBER
+    )
+    await db_async.commit()
+    await seat_sync.reconcile_bookings_seats(db_async, gateway)
+    assert gateway.quantity["sub_test_seats"] == 2
+
+    await db_async.execute(
+        text(
+            "update org.membership set status = 'removed' "
+            "where organisation_id = :o and role = 'member'"
+        ),
+        {"o": org_id},
+    )
+    await db_async.commit()
+    await seat_sync.reconcile_bookings_seats(db_async, gateway)
+    assert gateway.quantity["sub_test_seats"] == 0
+
+
+@pytest.mark.parametrize("status", ["incomplete", "canceled", "unpaid"])
+async def test_no_paying_subscription_means_no_stripe_call(
+    db_async: AsyncSession, status: str
+) -> None:
+    await _business(db_async, logins=4, status=status)
+    gateway = FakeSeatGateway()
+
+    result = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    assert result.checked == 0
+    assert gateway.writes == []
+
+
+async def test_no_subscription_at_all_or_no_stripe_id(db_async: AsyncSession) -> None:
+    await _business(db_async, logins=3, sub_id=None)
+    await _business(db_async, logins=3)  # has a row
+    gateway = FakeSeatGateway()
+    result = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+    assert result.checked == 1
+
+
+async def test_an_unconfigured_price_leaves_stripe_alone(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(billing_settings, "STRIPE_PRICES", {})
+    await _business(db_async, logins=4)
+    gateway = FakeSeatGateway()
+
+    result = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    assert (result.checked, result.changed, result.failed) == (1, 0, 0)
+    assert gateway.writes == []
+
+
+async def test_a_failure_is_counted_logged_without_personal_data_and_retried(
+    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    org_id = await _business(db_async, logins=3)
+    gateway = FakeSeatGateway()
+    gateway.fail_next = 1
+
+    with caplog.at_level("ERROR"):
+        failed = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    assert (failed.changed, failed.failed) == (0, 1)
+    record = next(r for r in caplog.records if "seat sync failed" in r.getMessage())
+    assert record.__dict__["organisation_id"] == org_id
+    assert "@" not in caplog.text
+    assert gateway.quantity == {}
+
+    retried = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+    assert (retried.changed, retried.failed) == (1, 0)
+    assert gateway.quantity == {"sub_test_seats": 2}
+
+
+async def test_one_failing_subscription_does_not_stop_the_others(
+    db_async: AsyncSession,
+) -> None:
+    await _business(db_async, logins=3, sub_id="sub_test_a")
+    await _business(db_async, logins=2, sub_id="sub_test_b")
+    gateway = FakeSeatGateway()
+    gateway.fail_next = 1
+
+    result = await seat_sync.reconcile_bookings_seats(db_async, gateway)
+
+    assert (result.checked, result.changed, result.failed) == (2, 1, 1)
+
+
+# --- The Stripe adapter ------------------------------------------------------------
+
+
+class _Items:
+    def __init__(self, calls: list[tuple[str, Any]], held: list[dict[str, Any]]):
+        self.calls = calls
+        self.held = held
+
+    def create(self, params: dict[str, Any], options: dict[str, Any]) -> None:
+        self.calls.append(("create", params, options))
+
+    def update(
+        self, item_id: str, params: dict[str, Any], options: dict[str, Any]
+    ) -> None:
+        self.calls.append(("update", item_id, params, options))
+
+    def delete(self, item_id: str, *, options: dict[str, Any]) -> None:
+        self.calls.append(("delete", item_id, options))
+
+
+def _adapter(
+    monkeypatch: pytest.MonkeyPatch, items: list[dict[str, Any]]
+) -> tuple[StripeSdkGateway, list[Any]]:
+    calls: list[Any] = []
+
+    class Subscriptions:
+        def retrieve(self, subscription_id: str) -> dict[str, Any]:
+            calls.append(("retrieve", subscription_id))
+            return {"items": {"data": items}}
+
+    def client(*_a: object, **_k: object) -> Any:
+        return type(
+            "C",
+            (),
+            {
+                "v1": type(
+                    "V1",
+                    (),
+                    {
+                        "subscriptions": Subscriptions(),
+                        "subscription_items": _Items(calls, items),
+                    },
+                )()
+            },
+        )()
+
+    monkeypatch.setattr(stripe, "StripeClient", client)
+    gateway = StripeSdkGateway(
+        BillingConfig(_env_file=None, STRIPE_SECRET_KEY=SecretStr("sk_test_seat_sync"))
+    )
+    return gateway, calls
+
+
+def _item(quantity: int) -> dict[str, Any]:
+    return {"id": "si_test_extra", "quantity": quantity, "price": {"id": EXTRA_PRICE}}
+
+
+def _write(calls: list[Any]) -> Any:
+    return next(c for c in calls if c[0] != "retrieve")
+
+
+def test_adapter_creates_the_item_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    gateway, calls = _adapter(monkeypatch, [])
+    changed = gateway.sync_extra_login_quantity(
+        stripe_subscription_id="sub_test_1", price_id=EXTRA_PRICE, quantity=2
+    )
+    assert changed is True
+    kind, params, options = _write(calls)
+    assert kind == "create"
+    assert params == {"subscription": "sub_test_1", "price": EXTRA_PRICE, "quantity": 2}
+    assert options["idempotency_key"].startswith("app-seats-sub_test_1-0-2-")
+
+
+def test_adapter_updates_and_deletes(monkeypatch: pytest.MonkeyPatch) -> None:
+    gateway, calls = _adapter(monkeypatch, [_item(1)])
+    assert gateway.sync_extra_login_quantity(
+        stripe_subscription_id="sub_test_1", price_id=EXTRA_PRICE, quantity=3
+    )
+    kind, item_id, params, options = _write(calls)
+    assert (kind, item_id, params) == ("update", "si_test_extra", {"quantity": 3})
+    assert options["idempotency_key"].startswith("app-seats-sub_test_1-1-3-")
+
+    gateway, calls = _adapter(monkeypatch, [_item(1)])
+    assert gateway.sync_extra_login_quantity(
+        stripe_subscription_id="sub_test_1", price_id=EXTRA_PRICE, quantity=0
+    )
+    assert _write(calls)[0] == "delete"
+
+
+def test_adapter_writes_nothing_when_the_quantity_is_right(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for held, quantity in (([_item(2)], 2), ([], 0)):
+        gateway, calls = _adapter(monkeypatch, held)
+        assert not gateway.sync_extra_login_quantity(
+            stripe_subscription_id="sub_test_1", price_id=EXTRA_PRICE, quantity=quantity
+        )
+        assert [c[0] for c in calls] == ["retrieve"]
+
+
+def test_adapter_turns_a_stripe_error_into_a_provider_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gateway, _ = _adapter(monkeypatch, [])
+
+    def boom(*_a: object, **_k: object) -> None:
+        raise stripe.APIConnectionError("down")
+
+    monkeypatch.setattr(stripe, "StripeClient", boom)
+    with pytest.raises(BillingProviderError):
+        gateway.sync_extra_login_quantity(
+            stripe_subscription_id="sub_test_1", price_id=EXTRA_PRICE, quantity=1
+        )

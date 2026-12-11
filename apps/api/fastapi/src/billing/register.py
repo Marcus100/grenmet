@@ -6,13 +6,20 @@ Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
 
-from src.domain_manifest import Domain, Mount, PermissionDef
+from src.domain_manifest import Domain, Mount, PermissionDef, WorkerJob
 
 DOMAIN = Domain(
     name="billing",
     mounts=(
         Mount("billing.billing", "src.billing.router:router"),
         Mount("billing.invoices", "src.billing.invoice_router:router"),
+    ),
+    jobs=(
+        # Extra-login quantity of running Bookings subscriptions (#2898), every 10 min.
+        WorkerJob(
+            "src.billing.jobs:sync_bookings_seats",
+            cron={"minute": {0, 10, 20, 30, 40, 50}},
+        ),
     ),
     permissions=(
         # Platform — Barrels invoicing (customers, invoices, payments, receivables)
