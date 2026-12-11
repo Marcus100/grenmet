@@ -4,14 +4,14 @@ import { expect, test, watchPageErrors } from "./staging";
 const AUDIT_HEADING = /^audit log$/iu;
 
 /**
- * Read-only journey (#2902): a superuser opens the audit log of the admin
+ * Read-only journey (#2902): an admin opens the audit log of the admin
  * console and sees the page with no error. Skipped, with a reason, until
  * STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are set.
  */
 test.describe("Admin console, audit", {
   tag: "@journey-admin-audit",
 }, () => {
-  test("a superuser opens the audit log", async ({
+  test("an admin opens the audit log", async ({
     page,
     adminAccount,
     stagingDomain,

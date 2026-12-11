@@ -5,7 +5,7 @@ const AUTH_HOST_URL = /^https:\/\/auth\./u;
 const ADMIN_HOST_URL = /^https:\/\/admin\./u;
 
 /**
- * Signs the superuser test account into the admin console and opens `path`
+ * Signs the admin test account into the admin console and opens `path`
  * (#2902). A signed-out visit to the console goes to its own sign-in page,
  * which hands off to the Barrels sign-in in one hop (apps/web/admin/src/proxy.ts).
  * After the sign-in the page is opened again so the journey reads the console

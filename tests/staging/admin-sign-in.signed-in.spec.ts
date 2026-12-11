@@ -13,14 +13,14 @@ const ERROR_BOUNDARY = /something went wrong/iu;
 
 /**
  * Read-only journey (#2902): the admin console's sign-in. A signed-out visitor
- * is handed to the Barrels sign-in; a superuser comes back to the console
+ * is handed to the Barrels sign-in; an admin comes back to the console
  * overview. Skipped, with a reason, until STAGING_ADMIN_EMAIL and
  * STAGING_ADMIN_PASSWORD are set (owner step, see the pull request).
  */
 test.describe("Admin console, sign-in", {
   tag: "@journey-admin-sign-in",
 }, () => {
-  test("a superuser signs in through the auth hand-off and reaches the overview", async ({
+  test("an admin signs in through the auth hand-off and reaches the overview", async ({
     page,
     adminAccount,
     stagingDomain,

@@ -1,4 +1,11 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import {
+  isStagingDomain,
+  SIGNED_IN_ARTIFACTS,
+  signedInSpecMatchers,
+} from "./journey-policy";
 import { parseNetworkProfile } from "./network-profile";
 import type { StagingOptions } from "./staging";
 
@@ -18,7 +25,7 @@ function account(): StagingOptions["account"] {
   return email && password ? { email, password, totpSecret } : undefined;
 }
 
-/** The admin console's superuser account (#2902); unset until the owner adds the secrets. */
+/** The admin console test account (#2902); unset until the owner adds the secrets. */
 function adminAccount(): StagingOptions["adminAccount"] {
   const email = process.env.STAGING_ADMIN_EMAIL;
   const password = process.env.STAGING_ADMIN_PASSWORD;
@@ -57,6 +64,22 @@ const SKIP_LOCALLY = productionOnly ? undefined : PRODUCTION_SITE;
 const networkProfile = parseNetworkProfile(process.env.NETWORK_PROFILE);
 
 const stagingDomain = process.env.STAGING_DOMAIN ?? "staging.barrels.gd";
+// Refuse before any journey runs: these tests sign in with real test accounts.
+if (!isStagingDomain(stagingDomain)) {
+  throw new Error(
+    `STAGING_DOMAIN must be staging.barrels.gd or a subdomain of it, not "${stagingDomain}"`
+  );
+}
+
+/** Signed-in specs, decided by their own source (journey-policy.ts). */
+const signedInSpecs = signedInSpecMatchers(
+  readdirSync(import.meta.dirname)
+    .filter((name) => name.endsWith(".spec.ts"))
+    .map((name) => ({
+      name,
+      source: readFileSync(join(import.meta.dirname, name), "utf8"),
+    }))
+);
 
 /**
  * Journeys against the deployed staging stack (owner decision, 11 Nov 2026):
@@ -147,12 +170,23 @@ export default defineConfig<StagingOptions>({
           },
         ]
       : [
-          { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+          {
+            name: "desktop",
+            use: { ...devices["Desktop Chrome"] },
+            testIgnore: signedInSpecs,
+          },
           {
             name: "phone",
             use: { ...devices["Pixel 7"] },
             // Layout on a phone matters for the public site only.
             testMatch: /public\.spec\.ts/u,
+          },
+          {
+            // Every spec that signs in: no traces, screenshots or video (they
+            // would capture passwords, codes and page content on failure).
+            name: "signed-in",
+            use: { ...devices["Desktop Chrome"], ...SIGNED_IN_ARTIFACTS },
+            testMatch: signedInSpecs,
           },
         ],
 });

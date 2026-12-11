@@ -26,9 +26,9 @@ export interface StagingOptions {
    */
   account: StagingAccount | undefined;
   /**
-   * The admin console's superuser test account (#2902); undefined skips the
-   * admin journeys. Separate from `account`: the console admits superusers
-   * only. Never printed.
+   * The admin console test account (#2902): a non-superuser holding only the
+   * console keys (app.barrels-admin.access, user.read.all, audit.entries.read).
+   * Undefined skips the admin journeys. Separate from `account`. Never printed.
    */
   adminAccount: StagingAccount | undefined;
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */

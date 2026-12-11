@@ -4,14 +4,14 @@ import { expect, test, watchPageErrors } from "./staging";
 const PEOPLE_HEADING = /^people$/iu;
 
 /**
- * Read-only journey (#2902): a superuser opens People, the admin console's
+ * Read-only journey (#2902): an admin opens People, the admin console's
  * list of users, and sees the page with no error. Skipped, with a reason,
  * until STAGING_ADMIN_EMAIL and STAGING_ADMIN_PASSWORD are set.
  */
 test.describe("Admin console, people", {
   tag: "@journey-admin-people",
 }, () => {
-  test("a superuser opens the people list", async ({
+  test("an admin opens the people list", async ({
     page,
     adminAccount,
     stagingDomain,
