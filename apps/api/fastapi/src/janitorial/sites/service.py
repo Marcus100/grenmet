@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
-from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
+from src.exceptions import AppValidationError, NotFoundError
 from src.janitorial import access, history
 from src.janitorial.exceptions import JanitorialConflict
 from src.janitorial.models import Contractor, ContractorSite, Site
@@ -58,8 +58,7 @@ async def _links(
 
 
 def _require_manager(user: User) -> None:
-    if not access.all_buildings(user):
-        raise AuthorizationError(LINK_FORBIDDEN)
+    access.require_scope_admin_for(user, LINK_FORBIDDEN)
 
 
 async def _site(session: AsyncSession, site_id: int, *, lock: bool = False) -> Site:
