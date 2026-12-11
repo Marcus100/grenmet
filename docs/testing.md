@@ -280,7 +280,7 @@ minutes locally and hit a 30 s test timeout under instrumentation, so its floor
 stays at the committed value.
 
 `cms`, `elections`, `docs`, `account` and `hr` have no coverage provider yet (`docs` has
-no tests at all); adding one is a separate change.
+Vitest and `node --test` suites but no coverage report); adding one is a separate change.
 
 ## Current gaps and follow-up
 

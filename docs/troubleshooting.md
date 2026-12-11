@@ -120,7 +120,7 @@ Turbo aggressively caches. Force a clean run:
 
 ```bash
 turbo run build --force   # ignore cache for this run
-pnpm clean                # removes every node_modules folder (git clean -xdf node_modules)
+pnpm clean                # removes the root node_modules only (git clean -xdf node_modules)
 ```
 
 ### `pnpm type-check` passes locally but CI fails
@@ -220,7 +220,7 @@ If you added a new dep with `"package-name": "catalog:"` but didn't add the vers
 ### `node_modules` corruption after switching branches
 
 ```bash
-pnpm clean    # removes every node_modules folder via git clean -xdf node_modules
+pnpm clean    # removes the root node_modules only (git clean -xdf node_modules)
 pnpm install
 ```
 

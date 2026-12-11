@@ -394,4 +394,4 @@ These live in `.env.local` / `.env.local.example` and reference `localhost:<port
 In staging/production these use real `*.barrels.gd` hosts, not localhost ports.
 Compose gives `web-auth` exact origins (ADR-0043); the `.${BASE_DOMAIN}` suffix
 that `web-docs` and `web-gms` still pass is ignored by the code. The full list is
-in [env.md](env.md#authallowedreturnhosts--how-it-works).
+in [env.md](env.md) (section "`AUTH_ALLOWED_RETURN_HOSTS` — how it works").
