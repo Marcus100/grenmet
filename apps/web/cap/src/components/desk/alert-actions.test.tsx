@@ -1,5 +1,11 @@
 import type { CapAlertPublic } from "@barrelsgd/api-client";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeskPermissions } from "@/lib/desk/permissions";
 import { deskAlert } from "@/test/desk-alert.fixture";
@@ -33,18 +39,24 @@ const PATTERN_7 = /A public CAP Cancel message was issued/u;
 
 const ALL: DeskPermissions = {
   approve: true,
+  areasManage: true,
   cancel: true,
   create: true,
   edit: true,
   emergencyPublish: true,
+  escalate: true,
   expire: true,
+  feedDelete: true,
   feedsManage: true,
-  integrationsManage: true,
+  importAlert: true,
+  integrationsRead: true,
   libraryManage: true,
   publish: true,
   read: true,
+  review: true,
   settingsManage: true,
   submit: true,
+  webhooksManage: true,
 };
 
 function ok<T>(value: T) {
@@ -144,6 +156,17 @@ describe("approval and publishing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await screen.findByText("Approved.");
     expect(api.capApproveAlert).toHaveBeenCalled();
+  });
+
+  it("offers colleague review only with cap.alert.review, not approve alone", () => {
+    const submitted = deskAlert({ lifecycle_state: "SUBMITTED" });
+    show(submitted, { ...ALL, review: false });
+    expect(screen.queryByRole("button", { name: "Mark reviewed" })).toBeNull();
+    cleanup();
+    show(submitted, { ...ALL, approve: false });
+    expect(
+      screen.getByRole("button", { name: "Mark reviewed" })
+    ).toBeInTheDocument();
   });
 
   it("hides colleague review buttons from the author", () => {
@@ -352,7 +375,9 @@ describe("Cancel and Mark expired follow their own keys", () => {
   const noWithdraw: DeskPermissions = {
     ...ALL,
     cancel: false,
+    escalate: false,
     expire: false,
+    feedDelete: false,
     publish: false,
   };
   const both = deskAlert({

@@ -240,7 +240,7 @@ files; the foundations-plan rows and item 5 were not re-checked.
    `EMAIL_TEST_USER` to `test@weather.gd`; move it to `test@example.com`
    (#448 moved every other fixture). Check `tests/conftest.py` users.
 4. **Stale docs.**
-   - Origin IPs remain in `docs/weather-gd-golive.md` and
+   - Origin IPs remain in `docs/archive/weather-gd-golive.md` and
      `docs/operations/provider-integrations.md`; replace with "see the
      DigitalOcean dashboard".
    - `docs/infrastructure.md` says "nine configured web services";

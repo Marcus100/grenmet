@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-11
 
 This guide documents the operational infrastructure implemented in this repo today. For first-time server setup see [deployment.md](deployment.md). For local development failures see [troubleshooting.md](troubleshooting.md).
 
@@ -18,28 +18,19 @@ Staging and production run as Docker Compose stacks on dedicated DigitalOcean dr
 Both core droplets are DigitalOcean `s-2vcpu-4gb` (4 GB, 2 vCPU, region `nyc1`)
 since 2026-11-12, each running Ubuntu 24.04 and Docker Engine 29.
 
-State on 2026-11-14:
-
-- **Release:** production runs v1.9.0 (released and deployed 2026-11-24; the latest release), published from `main` and
-  deployed by the Production Pipeline. The other points below were recorded on
-  2026-11-14.
-- **Database schema:** `alembic check` was run on production after v1.0.8 and
-  reported no differences between the models and the migrated database (the
-  follow-up from PR #1304).
-- **SSH:** on both droplets the administrator logs in as the `deploy` user. On
-  staging that user has sudo, and root login and password login over SSH are off
-  ([host hardening runbook](operations/host-hardening.md), step 2).
-- **Restarts:** a reboot (with package updates) has been pending on both
-  droplets since 12 Nov 2026; check with the owner before assuming it was done.
+Live state (the release each environment runs, pending reboots, the database
+version on production) is not recorded here: check `gh release list --repo
+barrels-grenada/grenmet`, the readiness probes below, and the
+[host hardening runbook](operations/host-hardening.md) for SSH and sudo.
 
 Each stack includes:
 
-- `db`: PostgreSQL 18 on staging since 2026-11-14; PostgreSQL 17 on production until it runs the upgrade in [the PostgreSQL 18 upgrade plan](operations/postgres-18-upgrade.md) (the image, data mount and volume move together). The same server hosts separate databases for FastAPI (which also holds the `events` schema, ADR-0003), `wxwatch`, `wxproducts`, `janitorial`, `transport`, `eregister` and the CMS (`gms_cms`).
+- `db`: PostgreSQL, image from `CORE_POSTGRES_IMAGE` (18 on staging since 2026-11-14; production moves to 18 with [the PostgreSQL 18 upgrade plan](operations/postgres-18-upgrade.md), where the image, data mount and volume move together). The same server hosts separate databases for FastAPI (which also holds the `events` schema, ADR-0003), `wxwatch`, `wxproducts`, `janitorial`, `transport`, `eregister` and the CMS (`gms_cms`).
 - `api`: FastAPI backend on internal port `8000`.
 - `prestart`: one-shot FastAPI migration/bootstrap container, including all domain Alembic histories and create-once catalogue seeds.
-- `redis` + `worker`: Redis and the arq background worker (CAP publish jobs, notification and email outboxes, retention purge; see `src/worker/AGENTS.md`).
+- `redis` + `worker`: Redis and the arq background worker (CAP publish jobs, notification and email outboxes, retention purge; see `src/worker/AGENTS.md`). `nhc-worker` is the separate NHC collection worker (`src/nhc/AGENTS.md`).
 - `web-cms`, `web-auth`, `web-admin` (Barrels staff console), `web-gmsadmin` (GMS/GAA portal), `web-docs`, `web-gms`, `web-signal`, `web-mbia`, `web-events`, `web-cap`, `web-gmsdash`, `web-bookings` and `web-account`: thirteen configured web services (recounted from `docker-compose.deploy.yml`). The former `wxwatch`/`wxproducts`/`hr`/`salesbus` apps remain path-prefixed routes inside `web-gmsadmin`.
-- `proxy`: Traefik v3, terminating HTTPS and routing by host.
+- `proxy`: Traefik v3, terminating HTTPS and routing by host, reading Docker through the read-only `traefik-socket-proxy`.
 - `adminer`: present in staging only in the current compose files.
 
 ### Memory baseline and limits
@@ -59,15 +50,19 @@ Every deploy service has a `mem_limit` (issue #2657, ADR-0073 phase 0); the reas
 
 ## Deployments
 
-A push to `staging` runs `pipeline-staging.yml`: CI, applicable image builds, and
-deployment with the `staging` tag. Publishing a release runs `pipeline-prod.yml`,
-which promotes the image digests that staging deployed and verified for the same
-git tree and deploys them under the release tag; nothing is rebuilt. Merging to `main` does not build deployment images or deploy.
+Images are built once on `dev` (`dev-images.yml`, tagged `tree-<git tree>`). A push
+to `staging` runs `pipeline-staging.yml`, which retags those digests as
+`staging-sha-<commit>` and deploys them. Publishing a release runs `pipeline-prod.yml`,
+which promotes the digests staging deployed and verified for the same git tree; nothing
+is rebuilt. Merging to `main` does not build deployment images or deploy. The full
+sequence is in [deployment.md](deployment.md#pipeline-overview) and the
+[release runbook](operations/release-runbook.md).
 
-The shared `deploy.yml` layers the committed environment file with temporary
-`.env.secrets`, validates Compose, starts Postgres, ensures databases exist, and
-starts the stack with migrations and health checks. It removes the secrets file
-in cleanup. Runtime containers still hold their configured environment values.
+The shared `deploy.yml` runs `scripts/production/core.sh`, which layers the committed
+environment file with a temporary `runtime/.env.local` rendered from the GitHub
+environment secrets, validates Compose, starts Postgres, ensures databases exist, and
+starts the stack with migrations and health checks. It removes that file in cleanup.
+Runtime containers still hold their configured environment values.
 
 The **Deploy**, **Deploy to Production**, and **Deploy to Staging** manual entry
 points redeploy existing images. Supply an explicit tag and use the matching
@@ -153,7 +148,7 @@ Checked against the code on 2026-11-29 (`backup-database.yml`, `backup-core.py`,
 | Restore drill, newest copy | 1st of the month (`restore-drill.yml`, [restore drill](operations/restore-drill.md)) | Weekly on Sunday at 04:17 UTC by monitoring-maintenance, once enabled; or dispatch `restore-drill.yml` with `environment: staging` | Same |
 | Restore drill, oldest kept copy | 15th of the month (`restore-drill.yml`, `pick: oldest`) | Dispatch `restore-drill.yml` with `environment: staging` and `pick: oldest` | Restore the oldest base backup plus its logs |
 
-Acceptance for #1416: this table is written for production and staging, and the monthly drill restores the oldest kept copy on the 15th. The WAL-G rows stay proposals.
+The WAL-G rows stay proposals.
 Retention values are a policy choice and stay proposals until the owner confirms them. The 30-day rules are checked by the scripts each time they run; the daily dump prefix has no such check. Its coverage rests on the single bucket rule `production-30-days` (prefix `production/`, 30 days, set 9 Dec 2026), which also covers the core, objects, sutron and weather prefixes; if the rule is ever changed, re-read it in the Spaces console.
 
 Until a shorter schedule is implemented, the practical RPO is at most 24 hours for data covered by this workflow. RTO must be proven by restore drills; the internal programme target is under 2 hours, but that should not be treated as verified until a timed restore has passed.
@@ -196,7 +191,7 @@ Owner hardening runbooks (step-by-step, with verify and undo for each step):
 These are not implemented as repo-level controls yet:
 
 - Centralized log storage and retention. API and worker warnings and errors go to Sentry Logs, scrubbed (`apps/api/fastapi/AGENTS.md`, Sentry Logs); the full container output (including Traefik access logs) still stays on each host for its Docker log rotation (3 × 10 MB per container) and is lost when a container is replaced.
-- External uptime monitoring and alert rules in production. Better Stack is the provider (ADR-0037): monitors and heartbeats are defined in `scripts/monitoring/betterstack.json`; all ten production monitors and the three production heartbeats (probe runner, backup, worker poll) are on, with email alerts only (checked in the dashboard 1 Dec 2026).
-- OpenTelemetry for the FastAPI app. The vendored CAP Composer has OTEL support, but the main FastAPI app currently uses Sentry plus request logs.
+- On-call paging. External uptime monitoring is in place with Better Stack (ADR-0037): monitors and heartbeats are defined in `scripts/monitoring/betterstack.json`, alerts go by email and the Better Stack phone app (`docs/operations/analytics-monitoring.md`); which monitors are switched on is a dashboard fact.
+- OpenTelemetry for the FastAPI app. It uses Sentry plus request logs.
 - Verified Redis-backed rate limiting in each environment. `src/rate_limit.py` uses `REDIS_URL` (set in `docker-compose.deploy.yml`); only a deployed check is missing.
 - Timed, end-to-end recovery drills proving application recovery and RTO. The backup workflow already restores each database dump into a temporary database and checks for tables. The [restore drill](operations/restore-drill.md) (ADR-0021) now restores every database into a throwaway container and checks migrations and row floors; it passed against the production backup on 2026-11-04 and end to end on 2026-11-09 ([#926](https://github.com/barrels-grenada/grenmet/issues/926)). It now runs monthly (the 1st, 05:30 UTC) and a failed run opens an issue. Still open: the opt-in `api_check` that starts the application, which is built but unrun.

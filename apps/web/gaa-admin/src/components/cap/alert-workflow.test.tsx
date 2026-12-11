@@ -1,6 +1,6 @@
 import { type CapAlertPublic, configureApiClient } from "@barrelsgd/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import {
@@ -293,9 +293,23 @@ it("hides review actions from users without the approve permission", async () =>
   ).not.toBeInTheDocument();
 });
 
-it("records an optional colleague review without changing the state", async () => {
+it("offers review to a review-only holder, not to an approve-only holder", async () => {
   setState("SUBMITTED");
   permissionKeys = ["cap.alert.approve"];
+  show();
+  await screen.findByRole("button", { name: "Record approval" });
+  expect(
+    screen.queryByRole("button", { name: "Mark reviewed" })
+  ).not.toBeInTheDocument();
+  cleanup();
+  permissionKeys = ["cap.alert.review"];
+  show();
+  await screen.findByRole("button", { name: "Mark reviewed" });
+});
+
+it("records an optional colleague review without changing the state", async () => {
+  setState("SUBMITTED");
+  permissionKeys = ["cap.alert.review"];
   let body: unknown;
   server.use(
     http.post(`${URL}/reviews`, async ({ request }) => {

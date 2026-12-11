@@ -347,8 +347,7 @@ Order: PF1 → PF2 → (PF3, PF5, PF7, PF8) → PF4 → (PF6, PF9) → PF10, PF1
 
 One Barrels ID across every product, with rewards that follow completed
 real-world actions. This follows the
-[product strategy](../strategy/barrels-product-strategy.md#loyalty-and-responsible-gamification)
-and the [loyalty reference study](../strategy/loyalty-reference-study.md).
+[product strategy](../strategy/barrels-product-strategy.md#loyalty-and-responsible-gamification).
 
 | # | Slice | Depends on | Mode |
 | --- | --- | --- | --- |

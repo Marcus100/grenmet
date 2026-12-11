@@ -97,7 +97,7 @@ commit 6 already aligns them.
 
 ### Documents this supersedes
 
-[docs/weather-gd-golive.md](../weather-gd-golive.md) records a 2026-07-11
+[docs/archive/weather-gd-golive.md](../archive/weather-gd-golive.md) records a 2026-07-11
 coexistence decision that predates the Barrels company decision. It assigns
 `api.weather.gd` as the canonical public API host and `hurricane.weather.gd` to
 the standalone Hurricane Plan app. Both are now wrong: `api.barrels.gd` is
@@ -370,7 +370,7 @@ boundaries were derived, so its own output has no home among them:
 - `docs/exec-plans/barrelsgd-transition.md` (reserved identities, Python/ops
   classification, ops-stack exclusion, multi-tenant HR wording, dowden/gdbank
   exclusion)
-- `docs/weather-gd-golive.md` (superseded banner; `api.barrels.gd` is canonical,
+- `docs/archive/weather-gd-golive.md` (superseded banner; `api.barrels.gd` is canonical,
   Hurricane Plan folds into GMS `/sops`, the cookie constraint carried
   forward)
 
@@ -383,9 +383,9 @@ Read on 2026-07-25 and assigned to commits 1–8.
 | Path | Commit | Why |
 | --- | ---: | --- |
 | `docs/data-architecture.md` | 2 | `uv run` → `uv run --frozen --package fast-back` |
-| `docs/fastapi-cap-audit.md` | 2 | same workspace command form |
+| `docs/archive/fastapi-cap-audit.md` | 2 | same workspace command form |
 | `docs/hr/adding-a-form-module.md` | 2 | same workspace command form |
-| `docs/staging-prep.md` | 2 | same workspace command form |
+| `docs/archive/staging-prep.md` | 2 | same workspace command form |
 | `apps/api/fastapi/CLAUDE.md` | 2 | `uv sync`/`uv run` → `--frozen --package fast-back` |
 | `scripts/scrapy-wxwatch/README.md` | 4 | crawler hardening docs (required source argument, exit codes, per-spider scheduling); its `--package wxwatch` command edits are inseparable from the reworked examples |
 | `docs/architecture.md` | 5 | link repair to `./internal/service-catalogue.md` |

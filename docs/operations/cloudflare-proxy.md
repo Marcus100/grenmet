@@ -231,7 +231,7 @@ AUTH=(-u "<one staging basic-auth user:password>")   # production: AUTH=()
    or Traefik refuses every proxied request with 403. The rule covers every
    `<host>.$DOMAIN` plus any router alias in the env file's
    `*_EXTRA_HOSTS_RULE` values (for example ``API_EXTRA_HOSTS_RULE=" || Host(`api.weather.gd`)"``
-   at the weather.gd cutover, `docs/weather-gd-golive.md`) and in
+   at the weather.gd cutover, `docs/archive/weather-gd-golive.md`) and in
    `CLOUDFLARE_EXTRA_HOSTS` (comma-separated). **When such an alias goes live**
    and its record is proxied, re-run this step; if the alias is in another
    Cloudflare zone (weather.gd), run it once more with that zone's

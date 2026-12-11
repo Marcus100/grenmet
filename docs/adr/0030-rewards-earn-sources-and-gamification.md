@@ -20,7 +20,7 @@ Stamps come from one source only: Events admissions, through the dedicated job `
 **Facts:**
 - `program.qualifying_source_type` takes a single value, and earning is wired only for `events.admission` (`src/rewards/events_link.py`). (high)
 - Passport and trails (U5) are planned but not built. (high)
-- The original guardrails banned leaderboards, random prizes, rewards for opening the app, transfers, cash-out and buying points (`docs/strategy/loyalty-reference-study.md`). (high)
+- The original guardrails banned leaderboards, random prizes, rewards for opening the app, transfers, cash-out and buying points (`docs/strategy/barrels-product-strategy.md`, Loyalty and responsible gamification, before this record). (high)
 
 **Interpretation:**
 - Leaderboards and streaks lift engagement in reference products. They also create privacy exposure and engagement-farming incentives. (heuristic, medium)
