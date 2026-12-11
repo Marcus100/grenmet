@@ -129,6 +129,7 @@ def _view(subscription: AppSubscription, amount_minor: int) -> AppSubscriptionPu
         current_period_end=subscription.current_period_end,
         cancel_at_period_end=subscription.cancel_at_period_end,
         trial_end=subscription.trial_end,
+        premium=subscription.premium,
         created_at=subscription.created_at,
     )
 
@@ -714,6 +715,29 @@ async def _checkout_expired(
     return "applied"
 
 
+def _has_premium(obj: Mapping[str, Any]) -> bool:
+    """Whether a Stripe subscription object carries the Premium add-on (#2898).
+
+    True when one of its items is the configured Premium price, or, for a
+    subscription whose items the event did not expand, when the checkout's
+    ``premium`` metadata says so. A configured price id is the stronger signal, so
+    the owner's later move of old subscriptions to the new items is read correctly."""
+    premium_id = billing_settings.STRIPE_PRICES.get(
+        price_key(bookings_pricing.PREMIUM_PRICE_PLAN_KEY, bookings_pricing.CURRENCY)
+    )
+    items = obj.get("items")
+    data = items.get("data") if isinstance(items, Mapping) else None
+    if isinstance(data, list) and data:
+        for item in data:
+            price = item.get("price") if isinstance(item, Mapping) else None
+            price_id = price.get("id") if isinstance(price, Mapping) else None
+            if premium_id and price_id == premium_id:
+                return True
+        return False
+    metadata = obj.get("metadata")
+    return isinstance(metadata, Mapping) and metadata.get("premium") == "true"
+
+
 async def _subscription_event(
     session: AsyncSession,
     obj: Mapping[str, Any],
@@ -752,6 +776,7 @@ async def _subscription_event(
         subscription.current_period_end = period_end
     subscription.cancel_at_period_end = bool(obj.get("cancel_at_period_end"))
     subscription.trial_end = _optional_time(obj.get("trial_end"))
+    subscription.premium = _has_premium(obj)
     subscription.last_event_at = event_time
     await _tell_app(session, subscription)
     return "applied"

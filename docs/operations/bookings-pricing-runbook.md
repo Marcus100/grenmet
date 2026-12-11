@@ -55,4 +55,14 @@ or Jinja fallback yet, by design: a send is a decision, not a job. To send:
 ## Not built yet
 
 Changing the quantity of a running subscription when a business adds or removes a
-login (it is set at checkout), and the Premium entitlement on the new features.
+login (it is set at checkout).
+
+## Premium entitlement (built, nothing gated yet)
+
+`app_subscription.premium` is set from Stripe's subscription events: true when the
+subscription has the Premium price (`bookings-monthly-premium:XCD`) as an item. The
+new features (text and WhatsApp reminders, full branding, locations, marketing) do
+not exist yet; each must call `src.bookings.premium.require_premium` (402
+`PREMIUM_REQUIRED`) when built. Email reminders, brand colour and the waitlist stay
+in the base plan. When the owner moves old subscriptions to the new items, the next
+subscription event sets the flag correctly.

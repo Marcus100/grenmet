@@ -23,6 +23,11 @@ export type AppSubscriptionPublic = {
   cancel_at_period_end: boolean;
   trial_end: string | null;
   /**
+   * @default false
+   * @type boolean | undefined
+   */
+  premium?: boolean;
+  /**
    * @description
    * Format: `date-time`
    * @type string

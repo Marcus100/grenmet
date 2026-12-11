@@ -1902,3 +1902,96 @@ async def test_options_on_another_plan_are_refused_with_422(
 
     assert response.status_code == 422
     assert fake_gateway.calls == []
+
+
+PREMIUM_PRICE_ID = "price_test_bookings_premium_xcd"
+
+
+def _items(*price_ids: str) -> dict[str, Any]:
+    return {
+        "data": [
+            {"id": f"si_test_{n}", "price": {"id": price_id}}
+            for n, price_id in enumerate(price_ids)
+        ]
+    }
+
+
+@pytest.mark.usefixtures("plan_seed")
+@pytest.mark.parametrize(
+    ("items", "metadata_premium", "expected"),
+    [
+        (_items(PRICE_ID, PREMIUM_PRICE_ID), False, True),
+        (_items(PRICE_ID), False, False),
+        # Items are the stronger signal: stale checkout metadata does not grant Premium.
+        (_items(PRICE_ID), True, False),
+        # Not expanded: the checkout's metadata is the fallback.
+        (None, True, True),
+        (None, False, False),
+    ],
+)
+async def test_subscription_event_records_the_premium_add_on(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+    monkeypatch: pytest.MonkeyPatch,
+    items: dict[str, Any] | None,
+    metadata_premium: bool,
+    expected: bool,
+) -> None:
+    _ = real_gateway
+    monkeypatch.setattr(
+        billing_settings,
+        "STRIPE_PRICES",
+        {
+            f"{PLAN}:XCD": PRICE_ID,
+            f"{PLAN}-premium:XCD": PREMIUM_PRICE_ID,
+        },
+    )
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    obj = _subscription(row_id, sub_id="sub_premium_1", status="active")
+    if items is not None:
+        obj["items"] = items
+    if metadata_premium:
+        obj["metadata"]["premium"] = "true"
+
+    response = await _post_event(
+        async_client, _event("evt_premium_1", "customer.subscription.updated", obj)
+    )
+
+    assert response.status_code == 200
+    assert (await _fresh(db_async, row_id)).premium is expected
+
+
+@pytest.mark.usefixtures("plan_seed")
+async def test_dropping_the_premium_item_clears_the_flag(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    real_gateway: StripeSdkGateway,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = real_gateway
+    monkeypatch.setattr(
+        billing_settings,
+        "STRIPE_PRICES",
+        {f"{PLAN}-premium:XCD": PREMIUM_PRICE_ID},
+    )
+    _, org = await _org(db_async, MembershipRole.ADMIN)
+    row_id = await _row(db_async, org.id)
+    now = int(time.time())
+    for n, (price_ids, expected) in enumerate(
+        [((PRICE_ID, PREMIUM_PRICE_ID), True), ((PRICE_ID,), False)]
+    ):
+        obj = _subscription(row_id, sub_id="sub_premium_2", status="active")
+        obj["items"] = _items(*price_ids)
+        response = await _post_event(
+            async_client,
+            _event(
+                f"evt_premium_drop_{n}",
+                "customer.subscription.updated",
+                obj,
+                created=now + n * 10,
+            ),
+        )
+        assert response.status_code == 200
+        assert (await _fresh(db_async, row_id)).premium is expected
