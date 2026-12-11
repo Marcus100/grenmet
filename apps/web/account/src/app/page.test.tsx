@@ -21,7 +21,21 @@ vi.mock("./security/actions", () => ({
 vi.mock("@/components/account-launcher", () => ({
   AccountLauncher: () => null,
 }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+const { dismissed, redirect } = vi.hoisted(() => ({
+  dismissed: { value: true },
+  redirect: vi.fn((url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  }),
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      dismissed.value && name === "account_onboarding_done"
+        ? { name, value: "1" }
+        : undefined,
+  }),
+  headers: async () => new Headers(),
+}));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/session", () => ({
   requireSession: vi.fn(async () => ({
@@ -32,6 +46,7 @@ vi.mock("@/lib/session", () => ({
   })),
 }));
 vi.mock("next/navigation", () => ({
+  redirect,
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
 }));
 
@@ -132,6 +147,38 @@ describe("AccountHomePage", () => {
       "/profile#profile-photo"
     );
     expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("sends a new account to onboarding until it is skipped on this device", async () => {
+    serve(HttpResponse.json(PROFILE), NO_PHOTO());
+    dismissed.value = false;
+    try {
+      await expect(AccountHomePage()).rejects.toThrow("REDIRECT /welcome");
+    } finally {
+      dismissed.value = true;
+    }
+  });
+
+  it("does not send a named account to onboarding", async () => {
+    serve(HttpResponse.json(COMPLETE), PHOTO());
+    dismissed.value = false;
+    try {
+      render(await AccountHomePage());
+      expect(redirect).not.toHaveBeenCalled();
+    } finally {
+      dismissed.value = true;
+    }
+  });
+
+  it("shows the percent complete and a way into the steps", async () => {
+    serve(HttpResponse.json(PROFILE), NO_PHOTO());
+
+    render(await AccountHomePage());
+
+    expect(screen.getByText("Profile 40% complete")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Set up step by step" })
+    ).toHaveAttribute("href", "/welcome");
   });
 
   it("shows no checklist once the profile is complete", async () => {
