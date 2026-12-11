@@ -79,7 +79,7 @@ Compose service `web-bookings` with its own Traefik router and certificate (`boo
 
 ## Cloudflare Workers (ADR-0073, #2654)
 
-Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-bookings-workers.yml`; Docker `web-bookings` stays the live service until the owner cuts the domain over. Workers observability stays off because private booking links carry a token in the path. Runbook: `docs/operations/bookings-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`); server code must not use Node APIs workerd lacks.
+Additive and off: `wrangler.jsonc`, `open-next.config.ts` and `scripts/build-for-workers.mjs` build a Worker (`pnpm run build:cf`, `preview:cf`) deployed by `.github/workflows/deploy-bookings-workers.yml`; Docker `web-bookings` stays the live service until the owner cuts the domain over. Workers observability stays off because private booking links carry a token in the path. Runbook: `docs/operations/bookings-on-workers.md`. Detect Workers with `isCloudflareWorker()` (`src/lib/runtime.ts`; true on workerd's user agent or `BARRELS_RUNTIME=workers`); server code must not use Node APIs workerd lacks.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

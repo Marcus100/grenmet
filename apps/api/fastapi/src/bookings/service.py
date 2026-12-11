@@ -200,6 +200,9 @@ PAYMENT_SETTINGS_FIELDS: tuple[str, ...] = (
     "deposit_hold_minutes",
     "late_fee_minor",
     "late_grace_min",
+    "cancel_cutoff_hours",
+    "requires_confirmation",
+    "booking_policy",
 )
 
 

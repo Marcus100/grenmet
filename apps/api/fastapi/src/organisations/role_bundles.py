@@ -214,7 +214,8 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "bookings-payment-settings-update": (
             "Change the studio's payment settings",
             "Change how the studio takes money (deposit rules and payment link, late "
-            "fees, currency), the booking address, the manage link, the alert email and "
+            "fees, currency, cancellation cutoff, confirmation of requests, booking "
+            "policy), the booking address, the manage link, the alert email and "
             "the online booking switch. Works together with Edit the studio's public "
             "page.",
         ),
