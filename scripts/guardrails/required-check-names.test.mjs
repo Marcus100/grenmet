@@ -56,7 +56,10 @@ const NULL_NAME = /^(?:~|null|Null|NULL)$/u;
 // a required check name. Each was checked by hand; a new one needs review.
 // build-web-images.yml#build: "Build ${{ matrix.image }}", the matrix is the
 // built image names (select-images.mjs), never "Web Apps"; push-only workflow.
-const EXPRESSION_NAME_ALLOWED = new Set(["build-web-images.yml#build"]);
+// The entry pins the exact name text, so editing the name fails the file.
+const EXPRESSION_NAME_ALLOWED = new Set([
+  `build-web-images.yml#build#Build ${EXPRESSION_OPEN} matrix.image }}`,
+]);
 const JOBS_KEY_ANY = /^["']?jobs["']?[ \t]*:/u;
 const DOCUMENT_MARK = /^(?:---|\.\.\.)/u;
 const JOB_ID_LINE = /^( +)([A-Za-z0-9_-]+):[ \t]*(?:#.*)?$/u;
@@ -185,14 +188,16 @@ export function readJobs(file, text, contexts = requiredNames()) {
             i,
             "a job `name:` that is not a single plain or simply quoted scalar"
           );
-        } else if (value.trim() === "" || NULL_NAME.test(value.trim())) {
+        } else if (value !== value.trim()) {
+          fail(i, "a job name with leading or trailing whitespace");
+        } else if (value === "" || NULL_NAME.test(value)) {
           fail(
             i,
             "an empty or null job name (GitHub falls back to the job id)"
           );
         } else if (
           value.includes(EXPRESSION_OPEN) &&
-          !EXPRESSION_NAME_ALLOWED.has(`${file}#${jobs.at(-1).job}`) &&
+          !EXPRESSION_NAME_ALLOWED.has(`${file}#${jobs.at(-1).job}#${value}`) &&
           contexts.some((context) =>
             context.startsWith(value.slice(0, value.indexOf(EXPRESSION_OPEN)))
           )
@@ -646,4 +651,42 @@ test("empty and null job names fail the file", () => {
       .problems.length > 0
   );
   assert.deepEqual(readJobs("f.yml", wf("nullable"), []).problems, []);
+});
+
+test("whitespace around a job name fails, and the expression allow-list pins the text", () => {
+  const wf = (name) => `on:\n  pull_request:\njobs:\n  a:\n    name: ${name}\n`;
+  const contexts = ["CI Success"];
+  for (const name of [
+    '" CI Success"',
+    '"CI Success "',
+    "\" @{{ 'CI Success' }}\"",
+  ]) {
+    assert.ok(
+      readJobs("f.yml", wf(name.replaceAll("@{{", EXPRESSION_OPEN)), contexts)
+        .problems.length > 0,
+      name
+    );
+  }
+  const build = (name) =>
+    `on:\n  push:\njobs:\n  build:\n    name: ${name.replaceAll("@{{", EXPRESSION_OPEN)}\n`;
+  const contextsWithBuild = ["Build Web Apps"];
+  assert.deepEqual(
+    readJobs(
+      "build-web-images.yml",
+      build("Build @{{ matrix.image }}"),
+      contextsWithBuild
+    ).problems,
+    []
+  );
+  for (const name of [
+    "@{{ 'Build Web Apps' }}",
+    "Build @{{ matrix.other }}",
+    '"Build @{{ matrix.image }} "',
+  ]) {
+    assert.ok(
+      readJobs("build-web-images.yml", build(name), contextsWithBuild).problems
+        .length > 0,
+      name
+    );
+  }
 });
