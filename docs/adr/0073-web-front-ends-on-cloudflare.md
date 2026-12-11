@@ -5,7 +5,10 @@
 Accepted 4 December 2026 by the owner. Amends ADR-0036 (hosting split): rule 2
 no longer puts every Next.js app that signs people in on the droplets. Leaves
 ADR-0054 (the CAP desk stays on its own host on the droplets) and ADR-0061
-(browser-only sign-in) unchanged; this ADR builds on ADR-0061.
+(browser-only sign-in) unchanged; this ADR builds on ADR-0061. Amended 10 Dec
+2026 (last section) together with
+[ADR-0083](0083-cloudflare-configuration-as-code.md). Progress per phase is in
+the phase sections below.
 
 Owner decisions, 4 December 2026:
 
