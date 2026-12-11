@@ -173,6 +173,25 @@ describe("Shop Keeper screens", () => {
     });
   });
 
+  it("says the account has no access yet when the server refuses the sign-in", async () => {
+    routeFetch({
+      [START]: () => json(200, { ok: true }),
+      [VERIFY]: () => json(403, { detail: "No access to this app" }),
+    });
+    render(<ShopApp />);
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: EMAIL },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "doesn't have access to Shop Keeper yet"
+    );
+  });
+
   it("keeps everything out of localStorage and IndexedDB", async () => {
     routeFetch({
       [START]: () => json(200, { ok: true }),

@@ -239,6 +239,27 @@ describe("Salesbus two-step sign-in", () => {
   });
 });
 
+describe("Salesbus no-access sign-in", () => {
+  it("says the account has no access yet when the server refuses the sign-in", async () => {
+    routeFetch({
+      [AUTH_START]: () => json(200, { ok: true }),
+      [AUTH_VERIFY]: () => json(403, { detail: "No access to this app" }),
+    });
+    render(<VanApp />);
+    fireEvent.change(await screen.findByLabelText("Email"), {
+      target: { value: "driver@example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "doesn't have access to Salesbus yet"
+    );
+  });
+});
+
 describe("Salesbus day", () => {
   it("completes three stops and shows the end-of-day totals the API returns", async () => {
     signInAlready();
