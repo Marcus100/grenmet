@@ -35,7 +35,7 @@
 
 This runbook moves Babydoll Beauty Bar from its Acuity booking link to Barrels
 Bookings (`babydoll.barrels.gd/book`). It is the checklist for handoff items
-A1.3 and A1.4 in [product-and-hardening-handoff.md](../archive/product-and-hardening-handoff.md) (archived).
+A1.3 and A1.4 in [product-and-hardening-handoff.md](./product-and-hardening-handoff.md) (archived).
 Nothing here has been run. The switch stays off, the seed has not been run in
 any environment by this document, and no secret has been written.
 
