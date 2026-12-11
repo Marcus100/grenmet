@@ -4,30 +4,28 @@
 a superuser holds every global key, and an administrator can be given just this action.
 """
 
-from datetime import timedelta
-
 import httpx
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.config import auth_settings
-from src.auth.utils import create_access_token
+from tests.auth.test_sign_in_setup import encryption_keys as encryption_keys
+from tests.auth.test_sign_in_setup import mfa_headers
 from tests.factories import make_role_with_permission, make_user
 
 PATH = "/api/v1/hr/organisations"
 PAYLOAD = {"id": "keyed_employer", "code": "KEYEMP", "name": "Keyed Employer"}
 
 
-async def _headers(db: AsyncSession, *keys: str) -> dict[str, str]:
+async def _headers(
+    db: AsyncSession, *keys: str, verified: bool = True
+) -> dict[str, str]:
+    """A non-superuser holding ``keys`` through a role, on a session that passed MFA."""
     user = await make_user(db)
     if keys:
         role, _ = await make_role_with_permission(db, *keys)
         user.roles = [role]
         await db.commit()
-    token = create_access_token(
-        user.id,
-        expires_delta=timedelta(minutes=auth_settings.ACCESS_TOKEN_EXPIRE_MINUTES),
-    )
-    return {"Authorization": f"Bearer {token}"}
+    return await mfa_headers(db, user, verified=verified)
 
 
 async def test_a_superuser_still_registers_an_organisation(
@@ -39,6 +37,7 @@ async def test_a_superuser_still_registers_an_organisation(
     assert response.status_code == 201, response.text
 
 
+@pytest.mark.usefixtures("encryption_keys")
 async def test_a_user_without_the_key_is_refused(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -48,6 +47,7 @@ async def test_a_user_without_the_key_is_refused(
     assert response.status_code == 403
 
 
+@pytest.mark.usefixtures("encryption_keys")
 async def test_a_user_with_only_this_key_registers_one(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -59,3 +59,12 @@ async def test_a_user_with_only_this_key_registers_one(
         f"{PATH}/{PAYLOAD['id']}", headers=headers, json={"name": "Renamed"}
     )
     assert renamed.status_code == 403
+
+
+@pytest.mark.usefixtures("encryption_keys")
+async def test_a_holder_whose_session_did_not_pass_mfa_is_refused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers = await _headers(db_async, "hr.organisations.create", verified=False)
+    response = await async_client.post(PATH, headers=headers, json=PAYLOAD)
+    assert response.status_code == 403
