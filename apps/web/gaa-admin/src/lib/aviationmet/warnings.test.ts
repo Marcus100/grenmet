@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkRule,
   countdown,
+  deskAccess,
   EMPTY_FORM,
   issueRule,
   sectionOf,
@@ -242,5 +243,34 @@ describe("second-person rules and status", () => {
     expect(countdown(issued.valid_to, new Date("2026-12-10T17:00:00Z"))).toBe(
       "Expired"
     );
+  });
+});
+
+describe("deskAccess", () => {
+  it("shows nothing while access is unknown", () => {
+    expect(deskAccess(undefined)).toEqual({
+      canCancel: false,
+      canCheck: false,
+      canIssue: false,
+    });
+  });
+  it("needs the issue key to issue, and the issue key does not cancel", () => {
+    expect(deskAccess(["aviationmet.warnings.check"]).canIssue).toBe(false);
+    expect(deskAccess(["aviationmet.warnings.issue"])).toEqual({
+      canCancel: false,
+      canCheck: false,
+      canIssue: true,
+    });
+  });
+  it("needs the check key to check", () => {
+    expect(deskAccess(["aviationmet.warnings.issue"]).canCheck).toBe(false);
+    expect(deskAccess(["aviationmet.warnings.check"]).canCheck).toBe(true);
+  });
+  it("lets the cancel key cancel without issuing", () => {
+    expect(deskAccess(["aviationmet.warnings.cancel"])).toEqual({
+      canCancel: true,
+      canCheck: false,
+      canIssue: false,
+    });
   });
 });

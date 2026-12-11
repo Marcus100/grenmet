@@ -377,6 +377,10 @@ async def read_hr_profile_me(session: SessionDep, current_user: CurrentUser) -> 
             "model": ApiError,
             "description": "HR profile not found for this user",
         },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The account has been deleted",
+        },
     },
 )
 async def update_hr_profile_me(

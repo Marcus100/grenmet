@@ -67,7 +67,9 @@ CAP operations rely on permission keys:
 | `cap.alert.edit` | Edit draft, submitted, or approved alerts |
 | `cap.alert.submit` | Move draft alerts to submitted for approval (ADR-0023) |
 | `cap.alert.approve` | Approve submitted alerts; never the author (ADR-0023). Privileged MFA applies |
-| `cap.alert.publish` | Publish approved alerts, cancel, or expire alerts. Privileged MFA applies |
+| `cap.alert.publish` | Publish approved alerts (a Cancel message also needs `cap.alert.cancel`). Privileged MFA applies |
+| `cap.alert.cancel` | Cancel a published alert. Privileged MFA applies, like publish |
+| `cap.alert.expire` | Expire a published alert by hand. Privileged MFA applies, like publish |
 | `cap.alert.publish_emergency` | Duty supervisor only: publish without approval with a mandatory reason, always audited as `emergency_publish`. Privileged MFA applies |
 | `cap.settings.manage` | Manage CAP settings and predefined areas |
 | `cap.integrations.manage` | Read integration and job-event state |

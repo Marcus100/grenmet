@@ -383,7 +383,7 @@ organiser. Use your own staff session for the console.
 | O9 | Refund the Stripe order from the order page: first a **partial** refund, then the remainder. | Card refunds are queued, not instant: `refund_status` goes `queued` then `partial`/`refunded` after the worker sends them (outbox topic `events.order_refund_requested`); ticket stops working when fully refunded. | Stripe dashboard Payments → Refunds; Ledger `refund` entries; Outbox topic; webhook `charge.refunded` 200 (duplicate, no double count) |
 | O10 | Cancel one order with each choice: **follow policy** (refunded when the event is 48+ hours away, kept inside the window), **full**, **none**. | Matches the choice; outlet cash orders allow only `none`. | Ledger; activity |
 | O11 | Cancel the whole event with each refund choice on three separate events (follow policy [default], full, none). | Result counts show queued, refunded, released, kept, failed. Holders and savers are notified. Paid online orders are refunded in full for `follow_policy`. | Outbox `events.notify` rows; Stripe refunds; Ledger |
-| O12 | Invite a team member (`/dash/team`). | **Not available until PR #538 lands** and an API gap is closed (section 6). | n/a |
+| O12 | Invite a team member (`/dash/team`). | PR #538 merged 28 Oct 2026; check the API gap in section 6 before testing. | n/a |
 
 ### Staff journeys (host `admin.staging.barrels.gd`)
 
@@ -446,7 +446,7 @@ Facts from `docs/exec-plans/events-legacy-manage-routes.md` and PRs #510, #519,
   falls back to a manual intent (`checkout_url` is null; the organiser records
   the payment). T1 would then show "Reserved, awaiting payment". Confirm the
   key and URLs first.
-- **Team screen is not on dev.** `/dash/team` is PR #538 (open). Known API gaps
+- **Team screen.** `/dash/team` came with PR #538 (merged 28 Oct 2026; this note is from 22 Oct). Known API gaps
   there: bundles have no names or descriptions, the roster route is admin/owner
   only so a plain `events.team.manage` holder sees no member list, no bulk grants
   route, no "who am I" role endpoint. O12 is blocked until it merges and these

@@ -3,9 +3,11 @@ import type { DeskPermissions } from "@/lib/desk/permissions";
 
 export const ALL_PERMISSIONS: DeskPermissions = {
   approve: true,
+  cancel: true,
   create: true,
   edit: true,
   emergencyPublish: true,
+  expire: true,
   feedsManage: true,
   integrationsManage: true,
   libraryManage: true,
