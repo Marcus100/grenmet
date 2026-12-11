@@ -175,14 +175,20 @@ describe("bookings policy", () => {
   });
 
   it("is Report-Only in production and absent in development", () => {
+    // Bookings is a nonce app: the proxy sends the policy, not next.config.
     expect(
-      contentSecurityPolicyHeaders({
+      contentSecurityPolicyNonceHeaders({
         app: "bookings",
         isProduction: true,
+        nonce: "n",
       }).map((h) => h.key)
     ).toEqual(["Content-Security-Policy-Report-Only"]);
     expect(
-      contentSecurityPolicyHeaders({ app: "bookings", isProduction: false })
+      contentSecurityPolicyNonceHeaders({
+        app: "bookings",
+        isProduction: false,
+        nonce: "n",
+      })
     ).toEqual([]);
   });
 });
@@ -595,8 +601,38 @@ describe("nonce apps (admin, account, auth)", () => {
   const scriptSources = (policy: string) =>
     NONCE_SCRIPT.exec(policy)?.[1]?.split(" ") ?? [];
 
-  it("lists admin, account and auth in NONCE_APPS", () => {
-    expect([...NONCE_APPS].sort()).toEqual(["account", "admin", "auth"]);
+  it("lists admin, account, auth and bookings in NONCE_APPS", () => {
+    expect([...NONCE_APPS].sort()).toEqual([
+      "account",
+      "admin",
+      "auth",
+      "bookings",
+    ]);
+  });
+
+  it("sends bookings a nonced Report-Only policy only, until it is enforced", () => {
+    // Slice 4 of #2348: enforcing waits for a clean 7-day report window.
+    expect(ENFORCED_APPS.has("bookings")).toBe(false);
+    const headers = contentSecurityPolicyNonceHeaders({
+      app: "bookings",
+      dsn: DSN,
+      isProduction: true,
+      nonce: "abc123==",
+    });
+    expect(headers.map((h) => h.key)).toEqual([
+      "Content-Security-Policy-Report-Only",
+    ]);
+    const sources = scriptSources(headers[0]?.value ?? "");
+    expect(sources).toContain("'nonce-abc123=='");
+    expect(sources).toContain("'strict-dynamic'");
+    expect(sources).not.toContain("'unsafe-inline'");
+    expect(
+      contentSecurityPolicyHeaders({
+        app: "bookings",
+        dsn: DSN,
+        isProduction: true,
+      }).map((h) => h.key)
+    ).toEqual(["Reporting-Endpoints"]);
   });
 
   it.each(["admin", "account", "auth"] as const)(
@@ -973,12 +1009,19 @@ describe("the other apps stay Report-Only", () => {
   it.each(others)(
     "%s never sends an enforcing Content-Security-Policy",
     (app) => {
-      const keys = contentSecurityPolicyHeaders({
+      const options = {
         app,
         dsn: DSN,
         environment: "production",
         isProduction: true,
-      }).map((h) => h.key);
+      };
+      // A nonce app that is not enforced yet (bookings) sends its Report-Only
+      // policy from the proxy, not from next.config.
+      const keys = (
+        NONCE_APPS.has(app)
+          ? contentSecurityPolicyNonceHeaders({ ...options, nonce: "n" })
+          : contentSecurityPolicyHeaders(options)
+      ).map((h) => h.key);
       expect(keys).toContain("Content-Security-Policy-Report-Only");
       expect(keys).not.toContain("Content-Security-Policy");
     }
