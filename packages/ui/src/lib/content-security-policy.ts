@@ -329,6 +329,19 @@ export const NONCE_APPS: ReadonlySet<CspApp> = new Set<CspApp>([
   "bookings",
 ]);
 
+/**
+ * Same-origin address the nonce apps send violation reports to. The app's
+ * route handler (`createCspReportHandler`, csp-report.ts) strips the
+ * addresses down to origin and a path template and forwards to Sentry, so a
+ * manage-link token or a query string never leaves (ADR-0037, #3462).
+ */
+export const CSP_REPORT_PATH = "/csp-report";
+
+/** Where an app's browser sends violation reports. */
+function reportTarget(app: CspApp, sentry: SentryReporting): string {
+  return NONCE_APPS.has(app) ? CSP_REPORT_PATH : sentry.reportUrl;
+}
+
 export interface CspOptions {
   app: CspApp;
   /** Raw `NEXT_PUBLIC_SENTRY_DSN`; optional. */
@@ -392,7 +405,7 @@ export function buildContentSecurityPolicy({
     "worker-src": ["'self'"],
     ...(sentry && reporting
       ? {
-          "report-uri": [sentry.reportUrl],
+          "report-uri": [reportTarget(app, sentry)],
           "report-to": ["csp-endpoint"],
         }
       : {}),
@@ -436,7 +449,7 @@ export function contentSecurityPolicyHeaders(
   if (sentry) {
     headers.push({
       key: "Reporting-Endpoints",
-      value: `csp-endpoint="${sentry.reportUrl}"`,
+      value: `csp-endpoint="${reportTarget(options.app, sentry)}"`,
     });
   }
   return headers;
