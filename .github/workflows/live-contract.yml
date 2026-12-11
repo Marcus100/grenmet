@@ -122,7 +122,9 @@ jobs:
         run: |
           set -euo pipefail
           # The tag of the last successful production deployment, else the newest tag.
-          tag=$(python3 scripts/monitoring/contract_ref.py)
+          tag=$(python3 scripts/monitoring/contract_ref.py 2> "$RUNNER_TEMP/contract-ref.txt")
+          cat "$RUNNER_TEMP/contract-ref.txt"
+          cat "$RUNNER_TEMP/contract-ref.txt" >> "$GITHUB_STEP_SUMMARY"
           git fetch --no-tags --depth=1 origin "refs/tags/$tag"
           git show FETCH_HEAD:apps/api/fastapi/openapi.json > "$RUNNER_TEMP/openapi.json"
           echo "sha=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
