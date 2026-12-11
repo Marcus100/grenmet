@@ -169,9 +169,9 @@ GMS or GAA.
 | `docs/adr` | Durable architecture decisions | Active/historical by ADR status | Amend decisions explicitly; never let a roadmap silently override an accepted ADR |
 | `docs/internal` | GMS programme, catalogue, evidence, and reporting documents | Mixed draft/active/historical | Subordinate to the client programme view; retain specialist authority |
 | `docs/strategy` | Barrels product direction for engineering, AI engineering direction, IP boundary and integration opportunities | Active | Governs product direction for engineering, not client operational acceptance; business strategy is kept outside the repository |
+| `docs/archive` | Finished or superseded documents kept for history | Archived | Not maintained; describes the repository as it was on each document's date (`docs/archive/README.md`) |
 | `docs/exec-plans` | Repository transition/migration execution | Active plus superseded material | Governs approved implementation boundaries and records historical sequencing |
 | `docs/playbooks` | Engineering and agent playbooks | Active | End-to-end implementation recipes linked from `AGENTS.md`; follow the governing AGENTS.md rules |
-| `docs/archive` | Finished or superseded documents kept for reference | Historical | Read-only; each file names why it was archived and its current source |
 | `docs/portfolio` | Authoritative portfolio planning system | Active | Reconcile company priorities, client outcomes, and repository coverage |
 | `docs/agents` | Agent-facing engineering guidance | Active reference | Keep consistent with root guardrails and executable checks |
 | `docs/hr` | GAA staff-platform design evidence | Active/reference | Subordinate to the GAA client programme and productization gate |

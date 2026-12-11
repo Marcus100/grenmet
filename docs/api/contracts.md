@@ -34,7 +34,7 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 
 **Two-step setup in one step (#3084).** `POST /api/v1/auth/users/me/security/2fa/activate` answers `{enabled, recovery_codes}`: a correct code enables two-step and returns eight recovery codes, shown once and stored only as hashes (a wrong code returns none, and counts on the factor lockout as before). A session under ten minutes old on an ordinary account is also marked two-step verified. A privileged account keeps the emailed code unless its session was opened by an emailed code under ten minutes ago (ADR-0059 rules 2 and 4).
 
-**Step-up (ADR-0070 step 2).** `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>"}` on a `barrels-admin` session that already passed two-step sign-in and answers `{step_up_verified_at, expires_at}`. Recovery codes are refused (400 or 422); wrong codes count on the sign-in factor lockout (429 when locked). Each success and failure is audited (`step_up`, `step_up_failed`). For `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10) after that, these superuser actions are allowed; otherwise they answer 403 with body `{"detail": ..., "code": "step_up_required"}`: feature flag create, change and delete; superuser invitation create and revoke; `POST /organisations/admin/api-keys/{id}/revoke`; site create and update that set a Turnstile secret; `POST /payments/admin/payouts`; the platform fee route; WiPay live approval; the access rule (ADR-0070, 2 Dec 2026): `PUT /organisations/{id}/apps/{key}`, `PATCH /organisations/{id}` when it sends `status`, `POST /organisations/{id}/verify` and `/unverify`, the member writes under `/organisations/{id}/admin/members`, the two Printix member-access writes (`PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members`), and organiser approval (`POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}`); also `POST /printix/admin/events` when it sends an `organisation_id`, `POST /printix/admin/events/{id}/pairings` and `POST /printix/admin/events/{id}/organisation`, and, for a superuser, `PATCH /auth/users/{id}` beyond names and titles and `DELETE /auth/users/{id}` (delegated `user.manage` holders are never asked on the user routes; the GMS portal's own session is exempt only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names, and `DELETE` always needs a real step-up). Plain organisation edits (name, slug, kind), organisation create and organiser rejection stay ungated. Role definition writes (`/auth/roles` POST, PATCH, DELETE; `PUT /hr/setup/roles/{id}`) and role assignment create, update and revoke ask only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt until ADR-0070 step 6 (#2274), but only for a `PATCH` with no fields beyond `is_active`, `cms_access` and names; `DELETE` always needs a real step-up on a console session; a superuser on any other app's session or a sid-less token gets 403 `step_up_required`. Clients show a code form, call the step-up route, then repeat the action themselves.
+**Step-up (ADR-0070 step 2).** `POST /api/v1/auth/sessions/me/step-up` takes `{"code": "<authenticator code>"}` on a `barrels-admin` session that already passed two-step sign-in and answers `{step_up_verified_at, expires_at}`. Recovery codes are refused (400 or 422); wrong codes count on the sign-in factor lockout (429 when locked). Each success and failure is audited (`step_up`, `step_up_failed`). For `AUTH_STEP_UP_MAX_AGE_MINUTES` (default 10) after that, these superuser actions are allowed; otherwise they answer 403 with body `{"detail": ..., "code": "step_up_required"}`: feature flag create, change and delete; superuser invitation create and revoke; `POST /organisations/admin/api-keys/{id}/revoke`; site create and update that set a Turnstile secret; `POST /payments/admin/payouts`; the platform fee route; WiPay live approval; the access rule (ADR-0070, 2 Dec 2026): `PUT /organisations/{id}/apps/{key}`, `PATCH /organisations/{id}` when it sends `status`, `POST /organisations/{id}/verify` and `/unverify`, the member writes under `/organisations/{id}/admin/members`, the two Printix member-access writes (`PUT /printix/admin/organisations/{id}/members/{membership}/access`, `POST /printix/admin/organisations/{id}/members`), and organiser approval (`POST /admin/moderation/organisers/{id}/approve`, `PATCH /events/moderation/organisers/{id}`); also `POST /printix/admin/events` when it sends an `organisation_id`, `POST /printix/admin/events/{id}/pairings` and `POST /printix/admin/events/{id}/organisation`, and, for a superuser, `PATCH /auth/users/{id}` beyond names and titles and `DELETE /auth/users/{id}` (delegated `user.manage` holders are never asked on the user routes; the GMS portal's own session is exempt only for a `PATCH` that sends nothing but `is_active`, `cms_access` and names, and `DELETE` always needs a real step-up). Plain organisation edits (name, slug, kind), organisation create and organiser rejection stay ungated. Role definition writes (`/auth/roles` POST, PATCH, DELETE; `PUT /hr/setup/roles/{id}`) and role assignment create, update and revoke ask only superusers. A delegated non-superuser manager (`user.manage`) is never asked. A superuser on the GMS portal's own session (`gaa-admin`) is exempt until ADR-0070 step 6 (#2274), but only for a `PATCH` with no fields beyond `is_active`, `cms_access` and names; `DELETE` always needs a real step-up on a console session, and so does a `PATCH` that sets `is_active: true` on an inactive account holding a console role or being a superuser (assignment or plain link; deactivation leaves them in place, #3453); a superuser on any other app's session or a sid-less token gets 403 `step_up_required`. Clients show a code form, call the step-up route, then repeat the action themselves.
 
 Role assignment responses include `authority_assignment_id` (null for explicit grants) and `is_effective`, which list/get calculate from live authority and expiry. Revoking authority disables its dependent grants immediately. See [department authority](../hr/department-authority.md) for scope and audit rules.
 
@@ -1155,8 +1155,8 @@ admitted. The settlement report lists `refunds` and per-channel `refunded`/`refu
 `/events/org/*` acts for the organisation in `X-Barrels-Organisation` (account or Events app
 session, `events` entitlement). Each route needs an organisation-bound Events key (ADR-0044),
 held by owners and admins and by members through a grant: orders `events.settlement.view`,
-attendees `events.door.scan`, manual payment `events.tickets.sell`, refund and order cancel
-`events.refunds.issue`, event cancel `events.listings.manage`. Another organisation's event or
+attendees `events.door.scan`, manual payment `events.tickets.sell`, refund
+`events.refunds.issue`, order cancel `events.orders.cancel`, event cancel `events.listings.cancel` (plus `events.listings.cancel_refund` for members, or `events.ops.refunds` for staff, when the event has paid online sales, whatever `refund` says; #3505). Another organisation's event or
 order is 404. The order detail carries the buyer's account email (owner-approved); lists carry none and use `PaginatedResponse`.
 `GET /events/org/events/{id}/orders` (`status`, `page`, `size`), `GET .../attendees` (`status`,
 `tier_id`) and `GET /events/org/orders/{id}` (with `refund_status`) read the desk.
@@ -2145,7 +2145,7 @@ fails (owner decision 2026-11-15, `docs/operations/cloudflare-storm-cache.md`). 
 carry no cacheable header.
 
 CAP management routes are under `/api/v1/cap` and require authenticated users plus permission checks.
-`POST /alerts/{id}/publish` accepts only an `APPROVED` alert with a recorded approval, which the author may give (409 otherwise; owner decision 2026-10-23, ADR-0023 amendment). `POST /alerts/{id}/reviews` (`{"outcome": "reviewed" | "changes_requested", "note": "..."}`, permission `cap.alert.approve`) records an optional colleague review by someone other than the author (403 for the author, 409 unless the alert is Submitted or Approved); it never changes the alert's state. Asking for a review is the submit step; `POST /alerts/{id}/emergency-publish` (`{"reason": "..."}`, permission `cap.alert.publish_emergency`) publishes a Draft, Submitted or Approved alert without approval and records an `emergency_publish` audit event (ADR-0023). A failed duty-supervisor notice about a schema mismatch is logged and never stops the send, publish or cancel. Editing a Submitted or Approved alert returns it to `DRAFT`.
+`POST /alerts/{id}/publish` accepts only an `APPROVED` alert with a recorded approval, which the author may give (409 otherwise; owner decision 2026-10-23, ADR-0023 amendment). `POST /alerts/{id}/reviews` (`{"outcome": "reviewed" | "changes_requested", "note": "..."}`, permission `cap.alert.review`, split from `cap.alert.approve` in #3424) records an optional colleague review by someone other than the author (403 for the author, 409 unless the alert is Submitted or Approved); it never changes the alert's state. Asking for a review is the submit step; `POST /alerts/{id}/emergency-publish` (`{"reason": "..."}`, permission `cap.alert.publish_emergency`) publishes a Draft, Submitted or Approved alert without approval and records an `emergency_publish` audit event (ADR-0023). A failed duty-supervisor notice about a schema mismatch is logged and never stops the send, publish or cancel. Editing a Submitted or Approved alert returns it to `DRAFT`.
 
 `GET /api/v1/cap/gms-catalogue` (permission `cap.alert.read` or `app.weather.access`, either desk) returns the GMS warning catalogue: the hazard groups and event names, the category labels (`category_labels`: a list of `{key, label}` objects, one per CAP category), the parish geocodes (`ISO3166-2:GD`), and the product and colour rules (MeteoAlarm awareness code and CAP severity per colour). It is read-only; the desk reads it instead of keeping its own copy. The rules change only through a reviewed code change.
 
@@ -2153,7 +2153,7 @@ A normal publish checks the generated XML against the official OASIS CAP 1.2 sch
 
 `POST /api/v1/cap/alerts/{id}/updates` (permission `cap.alert.create`) starts an Update of a published Alert or Update: a Draft with `msg_type: Update` that copies the content, keeps the status, sender and scope, and references the original (its stored `sent`, exactly). It goes through the normal approval; publishing it supersedes the original. 201 for a new draft, 200 with the existing one when an Update of that alert is already being prepared (draft, submitted or approved). 409 when the alert is not published, is not an Alert or Update, or was imported; 422 when it does not follow the CAP 1.2 schema. The original's audit trail records `update_started`.
 
-CAP feed sources (`POST /api/v1/cap/feeds`, `PATCH /api/v1/cap/feeds/{id}`, permission `cap.feed.manage`) accept only an https URL on port 443 (an explicit `:443` is fine) with a host and no credentials, and no literal private or local host. `PATCH` checks the URL only when it changes. A feed saved on plain http earlier is flagged (`insecure_since`, `grace_ends_at`, `grace_expired` on `CapFeedImportPublic`), keeps being fetched for 14 days from the flag, then is skipped (`last_error` `plain http no longer allowed`) and not deleted. The check runs at save and does no DNS lookup. A refused URL is a 422 with one generic message that does not name the host. A feed's `last_error` is a generic class message (`host refused`, `could not fetch` or `ingest failed`); the detail is in the server log.
+CAP feed sources (`POST /api/v1/cap/feeds`, `PATCH /api/v1/cap/feeds/{id}`, permission `cap.feed.manage`; `DELETE /api/v1/cap/feeds/{id}` needs `cap.feed.delete`, split in #3424) accept only an https URL on port 443 (an explicit `:443` is fine) with a host and no credentials, and no literal private or local host. `PATCH` checks the URL only when it changes. A feed saved on plain http earlier is flagged (`insecure_since`, `grace_ends_at`, `grace_expired` on `CapFeedImportPublic`), keeps being fetched for 14 days from the flag, then is skipped (`last_error` `plain http no longer allowed`) and not deleted. The check runs at save and does no DNS lookup. A refused URL is a 422 with one generic message that does not name the host. A feed's `last_error` is a generic class message (`host refused`, `could not fetch` or `ingest failed`); the detail is in the server log.
 `PATCH /api/v1/cap/settings` accepts `web` only as one https address and `contact` only as plain text (no control characters, line breaks or angle brackets); other values are a 422. Settings changes are recorded in the CAP audit trail as changed field names with old and new values, except `signing_certificate_ref`, which is masked.
 
 An import (`POST /api/v1/cap/alerts/import`, feeds too) is refused only when it is malformed XML or contains a DTD (400). Any other problem is stored: `schema_conformant: false`, with every problem in `schema_error`. An import changed to be storable is flagged the same way and lists each change. `import_source` is `feed` or `manual`. Publishing an imported alert, normally or in an emergency, needs `confirm_imported: true` in the request body (409 without it). Save-time checks (422, naming the value): a `responseType` outside the nine CAP values, a `language` that is not an xs:language tag, a `web` address with spaces, quotes or angle brackets, a character XML cannot carry (vertical tab and form feed become newlines), and a non-finite altitude, ceiling or coordinate. The import body is capped at 5 MB.
@@ -2170,7 +2170,7 @@ Save-time checks (422, naming the value): `responseType` must be one of the nine
 
 The integrations response (`GET /api/v1/cap/integrations`) lists `publish_channels`: MQTT and WIS2 report `not_configured`, and no job is queued for them. Each MQTT broker row carries `delivery: not_configured`.
 
-CAP webhooks are staff routes, not public or unauthenticated ones: `POST /api/v1/cap/webhooks` (201) and `PATCH /api/v1/cap/webhooks/{id}`, both under `cap.integrations.manage`. The target URL must be https on a public host; the outbound-webhook guard checks it on create and on a changed URL, a refused URL is a 422 with one generic message, and `publish.webhooks` checks it again before each POST. Create returns the signing secret once (`signing_secret` on `CapWebhookCreated`); no read or update returns it. Disable with `status: INACTIVE`.
+CAP webhooks are staff routes, not public or unauthenticated ones: `POST /api/v1/cap/webhooks` (201) and `PATCH /api/v1/cap/webhooks/{id}`, both under `cap.webhooks.manage` (reading the integrations page, `GET /api/v1/cap/integrations`, is `cap.integrations.read`; both split from `cap.integrations.manage` in #3424). The target URL must be https on a public host; the outbound-webhook guard checks it on create and on a changed URL, a refused URL is a 422 with one generic message, and `publish.webhooks` checks it again before each POST. Create returns the signing secret once (`signing_secret` on `CapWebhookCreated`); no read or update returns it. Disable with `status: INACTIVE`.
 
 Only Public alerts with `status=Actual` create CAP publish side-effect jobs. The
 worker also skips previously queued jobs for any other status or scope, so an
@@ -2406,7 +2406,7 @@ revision, awareness_level: yellow|orange|red}` creates a CAP draft pre-filled
 from that saved alert revision (event, severity from the colour, certainty from
 likelihood, onset and expiry in UTC, synopsis, impacts and response) with
 `GMS:product` Warning, `awareness_level` and the three `GMS:source-bulletin-*`
-parameters. It requires `cap.alert.create` and product access to the alert's
+parameters. It requires `cap.alert.escalate` (split from `cap.alert.create`, #3424) and product access to the alert's
 kind, and only hazard alert kinds are accepted (422 otherwise; 404 for an
 unknown revision). It is idempotent per product: when a draft, submitted,
 approved or published (in force) CAP alert already links the product, it returns
@@ -3779,7 +3779,7 @@ private entry for a member without `opslog.entries.private`.
 
 Organisation zone only, under `/api/v1/incidents/org/`, acting for `X-Barrels-Organisation`.
 The organisation needs the `incidents` entitlement; each route names one organisation key
-(`incidents.incidents.read`, `.write`, `.private`, `.manage`, `incidents.settings.manage`;
+(`incidents.incidents.read`, `.write`, `.private`, `.close`, `.reopen`, `incidents.settings.manage`; the old `.manage` key is no longer checked by any route but bundles still hold it;
 bundles `incidents-responder` and `incidents-manager`; owners and admins hold all).
 Another organisation's records are 404.
 
@@ -3840,8 +3840,10 @@ Another organisation's records are 404.
 Organisation zone only, under `/api/v1/cases/org/{programme}/`, acting for
 `X-Barrels-Organisation`. Only `safety` exists; other programme values are 404. The
 organisation needs the `safety` entitlement and the caller a key: `safety.cases.read`,
-`safety.cases.write`, `safety.cases.approve` or `safety.settings.manage` (bundles
-`safety-officer` and `safety-manager`; owners and admins hold all).
+`safety.cases.write`, `safety.risk.accept`, `safety.investigation.approve`,
+`safety.cases.close`, `safety.actions.verify` or `safety.settings.manage` (bundles
+`safety-officer` and `safety-manager`; owners and admins hold all; `safety.cases.approve`
+is no longer checked by any route, bundles still hold it).
 
 - Risk grid: `GET|PUT /risk-grid`. The default is the ICAO Doc 9859 example grid
   (`custom: false`). A custom grid has 2 to 7 levels each way and one band
@@ -3850,16 +3852,16 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
   `SAF-<year>-<nnnn>`. `source` names the record a case came from; it must be visible to
   the reporter (422 otherwise) and is returned with `title` and `available`.
 - Stages: `POST /cases/{case_id}/status` (`status`, `no_risk`, `reason`): reported,
-  assessing, investigating, actions, monitoring, closed. Closing and reopening need the
-  approve key. Closing is 409 unless every action is verified and the latest residual
+  assessing, investigating, actions, monitoring, closed. Closing and reopening need
+  `safety.cases.close`. Closing is 409 unless every action is verified and the latest residual
   risk is acceptable, or tolerable and accepted; `no_risk` with a `reason` closes a
   report with no hazard. Closed cases refuse every write (409).
 - Risk: `POST /cases/{case_id}/risk-assessments` (`kind` initial or residual,
   `likelihood`, `severity`); `POST .../risk-assessments/{assessment_id}/acceptance`
-  (approve key, `note`; only the latest residual, only `tolerable`).
+  (`safety.risk.accept`, `note`; only the latest residual, only `tolerable`).
 - Corrective actions: `POST /cases/{case_id}/actions`, `PATCH .../actions/{action_id}`,
-  `POST .../actions/{action_id}/status` (open, done, verified; verifying needs the
-  approve key and someone other than the owner). The owner is notified
+  `POST .../actions/{action_id}/status` (open, done, verified; verifying needs
+  `safety.actions.verify` and someone other than the owner). The owner is notified
   (`cases.action_assigned`). `overdue` is true for an open action past its due date.
 - Contributing factors: `GET|POST /contributing-factors`,
   `PATCH /contributing-factors/{factor_id}` (`category`, `name`, `is_active`). Reading
@@ -3882,9 +3884,9 @@ organisation needs the `safety` entitlement and the caller a key: `safety.cases.
   fail.
   `POST .../investigation/submit` (`cases.write`) needs what happened, a root cause and
   at least one why with every answer. `POST .../investigation/approve` and
-  `.../return` (`reason`) need `cases.approve`. Neither may be done by anyone who
+  `.../return` (`reason`) need `investigation.approve`. Neither may be done by anyone who
   created, edited (at any point) or submitted the investigation (403). `POST
-  .../investigation/waiver` (`reason`, `cases.approve`) records that no investigation is
+  .../investigation/waiver` (`reason`, `investigation.approve`) records that no investigation is
   needed; it is 409 when the draft already has content, 403 for those parties, and it is
   allowed while the case is assessing or investigating. Approved and not-needed
   investigations are read-only (409). Their factor names and categories are as they were

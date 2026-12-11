@@ -201,4 +201,16 @@ describe("createCspReportHandler", () => {
     vi.useRealTimers();
     expect(forward).toHaveBeenCalledTimes(61);
   });
+
+  it("does not count junk bodies against the cap (#3489)", async () => {
+    const forward = vi.fn().mockResolvedValue(new Response(null));
+    const handler = createCspReportHandler({ dsn: DSN, forward });
+    for (let i = 0; i < 100; i += 1) {
+      expect((await handler(post("not json"))).status).toBe(204);
+      expect((await handler(post("[1,2]"))).status).toBe(204);
+    }
+    expect(forward).not.toHaveBeenCalled();
+    await handler(post(report));
+    expect(forward).toHaveBeenCalledTimes(1);
+  });
 });

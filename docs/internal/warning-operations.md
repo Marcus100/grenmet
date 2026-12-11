@@ -56,6 +56,8 @@ Supported actions:
 | Duplicate | `POST /api/v1/cap/alerts/{alert_id}/duplicate` | any readable alert | `DRAFT` copy | `cap.alert.create` |
 | Validate | `POST /api/v1/cap/alerts/{alert_id}/validate` | any readable alert | unchanged | `cap.alert.read` |
 | Submit for approval | `POST /api/v1/cap/alerts/{alert_id}/submit` | `DRAFT` | `SUBMITTED` | `cap.alert.submit` |
+| Review (optional colleague review) | `POST /api/v1/cap/alerts/{alert_id}/reviews` | `SUBMITTED` or `APPROVED` | unchanged | `cap.alert.review` |
+| Import | `POST /api/v1/cap/alerts/import` | N/A | `DRAFT` | `cap.alert.import` |
 | Approve | `POST /api/v1/cap/alerts/{alert_id}/approve` | `SUBMITTED` | `APPROVED` (the author may approve their own alert) | `cap.alert.approve` |
 | Publish | `POST /api/v1/cap/alerts/{alert_id}/publish` | `APPROVED` with an approval on record | `PUBLISHED` or `CANCELLED` for cancel messages | `cap.alert.publish` (a Cancel message also needs `cap.alert.cancel`) |
 | Emergency publish | `POST /api/v1/cap/alerts/{alert_id}/emergency-publish` (body `reason`, required) | `DRAFT`, `SUBMITTED`, or `APPROVED` | `PUBLISHED`; audited as `emergency_publish` | `cap.alert.publish_emergency` (duty supervisor) |
