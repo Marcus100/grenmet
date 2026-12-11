@@ -18,6 +18,14 @@ function account(): StagingOptions["account"] {
   return email && password ? { email, password, totpSecret } : undefined;
 }
 
+/** The admin console's superuser account (#2902); unset until the owner adds the secrets. */
+function adminAccount(): StagingOptions["adminAccount"] {
+  const email = process.env.STAGING_ADMIN_EMAIL;
+  const password = process.env.STAGING_ADMIN_PASSWORD;
+  const totpSecret = process.env.STAGING_ADMIN_TOTP_SECRET || undefined;
+  return email && password ? { email, password, totpSecret } : undefined;
+}
+
 function printixRehearsal(): StagingOptions["printixRehearsal"] {
   const emailCodeFile = process.env.PRINTIX_EMAIL_CODE_FILE;
   const totpFile = process.env.PRINTIX_TOTP_FILE;
@@ -87,6 +95,7 @@ export default defineConfig<StagingOptions>({
   forbidOnly: Boolean(process.env.CI),
   use: {
     account: account(),
+    adminAccount: adminAccount(),
     requireAccount: process.env.STAGING_REQUIRE_ACCOUNT === "1",
     stagingDomain,
     basicAuth: basicAuth(),

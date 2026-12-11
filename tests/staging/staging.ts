@@ -25,6 +25,12 @@ export interface StagingOptions {
    * on (#2899); never printed.
    */
   account: StagingAccount | undefined;
+  /**
+   * The admin console's superuser test account (#2902); undefined skips the
+   * admin journeys. Separate from `account`: the console admits superusers
+   * only. Never printed.
+   */
+  adminAccount: StagingAccount | undefined;
   /** The staging basic-auth gate, for browser contexts a spec opens itself. */
   basicAuth: { username: string; password: string } | undefined;
   /**
@@ -117,6 +123,7 @@ export const test = base.extend<StagingOptions & { slowNetwork: undefined }>({
     { auto: true },
   ],
   account: [undefined, { option: true }],
+  adminAccount: [undefined, { option: true }],
   requireAccount: [false, { option: true }],
   stagingDomain: ["staging.barrels.gd", { option: true }],
   basicAuth: [undefined, { option: true }],
