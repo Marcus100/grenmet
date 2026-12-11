@@ -1,0 +1,28 @@
+# opspicture AGENTS.md
+
+Ops picture: a per-organisation read model kept up to date by integration events
+(ADR-0079 decision 4, issue #2887). Notes: `__init__.py`.
+
+## Owners and scope
+
+- Platform module, tier `high`, schema `opspicture`, entitlement `opspicture`
+  (in `entitlements.NO_API_KEY_PRODUCTS`: no API keys). It imports no product module (ADR-0077);
+  it follows other modules only through `consumes` in `register.py`.
+- One route, `GET /opspicture/org/picture` (`opspicture.read`, role bundle `opspicture-reader`),
+  organisation from `X-Barrels-Organisation`. No write route: only handlers write.
+
+## Invariants
+
+- One row per `(organisation_id, section, source_id)`. A handler upserts on that key, never commits,
+  and is idempotent on its own as well as through the receipt.
+- An end event (cancelled, expired) sets `active` false; an issue never reopens it, so an end that
+  arrives first stays ended. The read also hides items past `valid_until`.
+- An unknown or new event name is ignored (logged at info), never an error.
+  `aviationmet.*_amended` (#2884) needs a handler and a `consumes` entry once it is declared.
+- A section whose product the organisation has not switched on is returned empty with
+  `enabled: false`. Rows hold titles and times only, no personal details.
+- Not yet: ops log and incident sections, pruning of old rows, catch-up replay (#2887 slices 2 to 4).
+
+## Tests
+
+`tests/opspicture/`, `tests/test_module_boundaries.py`, `tests/test_permission_manifests.py`.
