@@ -13,7 +13,10 @@ import { sentryReporting } from "./content-security-policy";
  */
 
 const MAX_BODY_BYTES = 16_384;
-const MAX_TEXT = 4000;
+const MAX_TEXT = 300;
+const MAX_POLICY = 4000;
+const MAX_REPORTS_PER_MINUTE = 60;
+const WINDOW_MS = 60_000;
 const FORWARD_TIMEOUT_MS = 3000;
 const SAFE_SEGMENT = /^[a-z][a-z-]{0,29}$/u;
 const MAX_KEPT_SEGMENTS = 2;
@@ -70,7 +73,7 @@ export function scrubReportUrl(value: unknown): string | undefined {
   if (typeof value !== "string") {
     return undefined;
   }
-  const text = value.trim();
+  const text = stripControl(value).trim();
   if (text === "" || KEYWORDS.has(text)) {
     return text;
   }
@@ -92,11 +95,25 @@ export function scrubReportUrl(value: unknown): string | undefined {
   return `${url.origin}/${path}`;
 }
 
-function scalar(value: unknown): string | number | undefined {
+function scalar(value: unknown, limit = MAX_TEXT): string | number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) {
     return value;
   }
-  return typeof value === "string" ? value.slice(0, MAX_TEXT) : undefined;
+  return typeof value === "string"
+    ? stripControl(value).slice(0, limit)
+    : undefined;
+}
+
+/** Text without control characters (they can forge lines in logs and UIs). */
+function stripControl(text: string): string {
+  let out = "";
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code >= 0x20 && code !== 0x7f && !(code >= 0x80 && code <= 0x9f)) {
+      out += char;
+    }
+  }
+  return out;
 }
 
 function pick(
@@ -112,7 +129,12 @@ function pick(
     }
   }
   for (const key of textKeys) {
-    const clean = scalar(source[key]);
+    const clean = scalar(
+      source[key],
+      key === "original-policy" || key === "originalPolicy"
+        ? MAX_POLICY
+        : MAX_TEXT
+    );
     if (clean !== undefined) {
       out[key] = clean;
     }
@@ -169,6 +191,38 @@ export interface CspReportHandlerOptions {
   forward?: typeof fetch;
 }
 
+/**
+ * The body as text, read as a stream and abandoned the moment it passes the
+ * byte cap, so an oversized or endless body is never buffered. Null when over.
+ */
+async function readCapped(request: Request): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) {
+    return "";
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 const NO_CONTENT = () => new Response(null, { status: 204 });
 
 /**
@@ -181,6 +235,19 @@ export function createCspReportHandler({
   environment,
   forward = fetch,
 }: CspReportHandlerOptions) {
+  // At most MAX_REPORTS_PER_MINUTE forwards per minute per isolate; the rest
+  // are dropped (sampling keeps a flood from filling Sentry's quota).
+  let windowStart = 0;
+  let sent = 0;
+  const allow = (): boolean => {
+    const now = Date.now();
+    if (now - windowStart >= WINDOW_MS) {
+      windowStart = now;
+      sent = 0;
+    }
+    sent += 1;
+    return sent <= MAX_REPORTS_PER_MINUTE;
+  };
   return async function POST(request: Request): Promise<Response> {
     const sentry = sentryReporting(dsn, environment);
     const contentType = (request.headers.get("content-type") ?? "")
@@ -194,8 +261,11 @@ export function createCspReportHandler({
     ) {
       return NO_CONTENT();
     }
-    const text = await request.text();
-    if (text.length > MAX_BODY_BYTES) {
+    if (!allow()) {
+      return NO_CONTENT();
+    }
+    const text = await readCapped(request);
+    if (text === null) {
       return NO_CONTENT();
     }
     let payload: unknown;

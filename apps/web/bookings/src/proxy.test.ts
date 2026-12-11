@@ -412,6 +412,26 @@ describe("proxy content security policy (nonce, #2348)", () => {
     }
   });
 
+  it("treats a dotted signed-token page and a business named ics as documents", async () => {
+    for (const path of [
+      "/reminders/stop/v1.0a1b2c.1790000000.tag9",
+      "/waitlist/leave/v1.0a1b2c.1790000000.tag9",
+      "/sea-salt/booking/v1.0a1b2c.1790000000.tag9",
+      "/ics",
+      "/ics/booking/tok",
+      "/sea-salt/booking/tok/ics/extra",
+    ]) {
+      const guest = await production(path);
+      expect(guest.headers.get("cache-control"), path).toContain(
+        "no-transform"
+      );
+      const signedIn = await production(path, "bookings_session=abc");
+      expect(signedIn.headers.get("cache-control"), path).toBe(
+        `${PRIVATE_NO_STORE}, no-transform`
+      );
+    }
+  });
+
   it("keeps a client fetch of sign-in a plain page, with the policy", async () => {
     const response = await production("/signin", undefined, { rsc: "1" });
     expect(response.headers.get("content-type")).toContain("text/plain");
