@@ -10,13 +10,16 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.organisations import grants
 from src.organisations import service as organisation_service
 from src.organisations.exceptions import GrantNotHeldError
 from src.organisations.models import Membership, MembershipRole
+from src.payments import schemas as payment_schemas
+from src.payments import service as payments_service
+from src.payments.models import Refund
 from tests.organisations.support import headers_for
 from tests.payments.test_org_action_keys import _grant, _setup
 
@@ -64,6 +67,18 @@ async def test_a_generic_key_cannot_reach_a_product_payment(
 ) -> None:
     setup = await _setup(db_async)
     intent_id = await _intent(async_client, db_async, setup, source)
+    if path == "refunds":
+        # Capture first, so only the reserved source stands between the call and a refund.
+        await payments_service.record_manual_payment(
+            db_async,
+            organisation_id=setup["org"].id,
+            intent_id=uuid.UUID(intent_id),
+            actor=setup["admin"],
+            payload=payment_schemas.ManualPaymentCreate(
+                method=payment_schemas.ManualMethod.CASH
+            ),
+        )
+        await db_async.commit()
     await _grant(db_async, setup["org"], setup["owner"], setup["member"], bundle)
     for user in (setup["member"], setup["admin"]):
         response = await async_client.post(
@@ -75,6 +90,15 @@ async def test_a_generic_key_cannot_reach_a_product_payment(
             json=body,
         )
         assert response.status_code == 409, (user.id, response.text)
+        assert source in response.json()["detail"]
+    assert (
+        await db_async.scalar(
+            select(func.count())
+            .select_from(Refund)
+            .where(Refund.intent_id == uuid.UUID(intent_id))
+        )
+        == 0
+    )
 
 
 async def test_a_generic_payment_is_still_reachable(

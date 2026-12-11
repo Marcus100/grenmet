@@ -257,7 +257,11 @@ async def get_intent(
     response_model=schemas.PaymentIntentPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Record a cash, bank or cheque payment",
-    description="Staff confirm money received outside the card rail; the payment succeeds now.",
+    description=(
+        "Staff confirm money received outside the card rail; the payment succeeds now. "
+        "A payment owned by a product (`bookings.deposit`, `events.order`) is refused "
+        "with 409: record it through that product."
+    ),
     operation_id="paymentsRecordManualPayment",
     responses={**WRITE_ERRORS},
 )
@@ -291,7 +295,9 @@ async def record_manual_payment(
         "and body replays the first answer with `Idempotency-Replayed: true`, the "
         "same key with another body is 409. The refund's id comes from the key, so "
         "a retry after a lost answer never refunds twice; after a provider refusal, "
-        "refund again with a new key."
+        "refund again with a new key. A payment owned by a product "
+        "(`bookings.deposit`, `events.order`) is refused with 409: refund it through "
+        "that product."
     ),
     operation_id="paymentsCreateRefund",
     responses={**WRITE_ERRORS, **_UNAVAILABLE, **_BAD_GATEWAY},

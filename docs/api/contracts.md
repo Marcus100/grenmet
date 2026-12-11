@@ -1083,7 +1083,7 @@ Issuing tickets writes a `ticket.issued` outbox row for the buyer's notification
 A paid tier makes the same call return an order with `status: "pending_payment"`,
 `payment_required: true`, `tickets: []`, `payment_expires_at` and `checkout_url`
 (Stripe test-mode Checkout; null when the organiser's staff record the payment by
-hand through `POST /payments/org/intents/{id}/manual-payments`). The stock is held
+hand through `POST /events/org/orders/{order_id}/payments`). The stock is held
 until the hold (`EVENTS_ORDER_HOLD_MINUTES`, default 30) ends. All five fields are
 additive and default to the free-order values (`confirmed`, false, null).
 An optional `Idempotency-Key` header makes a retry return the same order (same key,
@@ -1092,7 +1092,7 @@ returns the order for polling after checkout: `confirmed` with its tickets once 
 payment is captured, `expired` when the hold ran out, `refunded` after a full refund.
 A payment that arrives after expiry is refunded in full and issues nothing. Paid
 tickets cannot be self-cancelled (409); a refund through the payments core
-(`POST /payments/org/intents/{id}/refunds`) cancels them. The settlement report gains
+(`POST /events/org/orders/{order_id}/refunds`) cancels them. The settlement report gains
 `online_payments` (orders paid, pending, collected and refunded, next to the payments
 ledger's own totals and a `reconciled` flag), an `online_ledger_mismatch` discrepancy
 and `online_collected_minor` on the overview rows.
@@ -1295,8 +1295,9 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   `POST /rewards/me/gifts/{id}/reverse` (passport souvenirs, never ledger entries).
 - **Payments core** (PF4, ADR-0027, Stripe test mode only): organisation routes under
   `/payments/org/...` (intents, manual payments, refunds, balance; `payments`
-  entitlement and organisation admin; `POST /payments/org/intents` refuses `source_type`
-  values owned by another domain, `bookings.deposit` and `events.order`, with 422;
+  entitlement and one organisation key per action, held by owners and admins; `POST /payments/org/intents` refuses `source_type`
+  values owned by another domain, `bookings.deposit` and `events.order`, with 422, and the manual-payment and refund routes refuse an intent of those
+  source types with 409 (use that product's own routes);
   `POST /payments/org/intents/{intent_id}/refunds` requires an `Idempotency-Key` (400
   without): the same key and body replays the first answer with
   `Idempotency-Replayed: true`, the same key with another body or another payment is
