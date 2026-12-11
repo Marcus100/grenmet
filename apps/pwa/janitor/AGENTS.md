@@ -75,9 +75,9 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
   is full"), shrunk to 1600 px JPEG first; deleted after the server confirms, when a job is refused, is
   dismissed or expires, on sign-out, session end and a different person. The upload is `POST /storage/uploads`
   (header `X-Barrels-Organisation` from `GET /me/photo-upload`), a presigned PUT, `/complete`, then the
-  attach route (`photo-upload.ts`); a finished upload's file id is kept on the job so a retry only attaches.
+  attach route (`photo-upload.ts`); a finished upload's file id is kept on the job so a retry only attaches. A photo never holds the line (outbox outcome `skip`): scans, "Mark done" and reports behind it go out; failed tries wait 1, 2, 4, 8 minutes and the fifth gives the photo up ("The photo could not be sent after several tries", bytes deleted). After sign-out (`clear()`) a late `enqueue` writes nothing and the blob is removed.
   A photo for a report still waiting re-sends that report with its key (the API files it once). CSP
-  `connect-src` lists `https://*.digitaloceanspaces.com` for the PUT; the bucket's CORS rule must allow
+  `connect-src` lists `https://nyc3.digitaloceanspaces.com` for the PUT; the bucket's CORS rule must allow
   this app's origins (ops) and `contractors.organisation_id` must be set (#2926).
 - Everything stays static: no server actions, no route handlers, no API logic in
   the app. Backend logic goes in FastAPI (`src/janitorial/`).

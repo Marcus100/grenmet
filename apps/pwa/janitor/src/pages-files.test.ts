@@ -45,7 +45,7 @@ describe("Cloudflare Pages files", () => {
     const directives = policy.split(";").map((part) => part.trim());
     expect(directives).toContain("default-src 'self'");
     expect(directives).toContain(
-      "connect-src 'self' https://api.barrels.gd https://*.digitaloceanspaces.com"
+      "connect-src 'self' https://api.barrels.gd https://nyc3.digitaloceanspaces.com"
     );
     expect(directives).toContain("object-src 'none'");
     expect(directives).toContain("base-uri 'self'");
@@ -56,7 +56,7 @@ describe("Cloudflare Pages files", () => {
     expect(sent.join("\n")).not.toContain("staging");
     expect(policy.match(/https?:\/\/[^\s;]+/gu)).toEqual([
       "https://api.barrels.gd",
-      "https://*.digitaloceanspaces.com",
+      "https://nyc3.digitaloceanspaces.com",
     ]);
   });
 

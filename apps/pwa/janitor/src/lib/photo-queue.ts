@@ -63,6 +63,10 @@ export async function queuePhoto(
   if (!(await hasRoomFor(deps.store, blob.size).catch(() => false))) {
     return PHOTO_MESSAGES.full;
   }
+  if (deps.queue.isClosed()) {
+    // Signed out while the photo was being prepared: keep nothing.
+    return null;
+  }
   const blobId = crypto.randomUUID();
   try {
     await deps.store.put({
@@ -81,6 +85,10 @@ export async function queuePhoto(
     organisationId: deps.organisationId,
     target,
   });
+  if (deps.queue.isClosed()) {
+    // The wipe ran between the put and the job: the bytes must not outlive it.
+    await deps.store.remove(blobId).catch(() => undefined);
+  }
   return null;
 }
 

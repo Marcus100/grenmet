@@ -42,6 +42,10 @@ export type WorkPayload =
       readonly blobId: string;
       /** Set once the upload finished, so a retry only attaches. */
       readonly fileId?: string;
+      /** Failed tries so far; at `MAX_PHOTO_ATTEMPTS` the photo is given up (the cleaner is told). */
+      readonly attempts?: number;
+      /** Not tried again before this time (ISO 8601), so a broken upload is not hammered. */
+      readonly notBefore?: string;
       readonly organisationId: string;
       readonly target: PhotoTarget;
     };
@@ -206,7 +210,7 @@ export function workSender(
         : decide(outcome.problem, ["forbidden", "visit-gone"]);
     }
     if (payload.type === "photo") {
-      return await sendPhoto(session, photos, payload);
+      return await sendPhoto(session, photos, payload, new Date());
     }
     const outcome = await reportProblem(session, {
       areaId: payload.areaId,
@@ -231,22 +235,60 @@ const PHOTO_REFUSALS: readonly Problem["kind"][] = [
   "photo-unavailable",
   "photo-limit",
   "forbidden",
+  "not-on-shift",
+  "report-invalid",
 ];
+
+/** A photo is given up after this many failed tries (missing bucket CORS, a refused PUT, a busy store). */
+export const MAX_PHOTO_ATTEMPTS = 5;
+const BACKOFF_BASE_MS = 60_000;
+
+/**
+ * A photo that could not be sent now. It never holds the line (`skip`): scans,
+ * "Mark done" and reports behind it go out. Each failure waits twice as long
+ * (1, 2, 4, 8 minutes); the fifth gives the photo up and says so.
+ */
+async function photoLater(
+  photos: PhotoStore,
+  payload: PhotoPayload,
+  fileId: string | undefined,
+  problem: Problem,
+  now: Date
+): Promise<WorkResult<WorkPayload>> {
+  const attempts = (payload.attempts ?? 0) + 1;
+  if (PHOTO_REFUSALS.includes(problem.kind) || attempts >= MAX_PHOTO_ATTEMPTS) {
+    await photos.remove(payload.blobId).catch(() => undefined);
+    const code = PHOTO_REFUSALS.includes(problem.kind)
+      ? problem.kind
+      : "photo-failed";
+    return { outcome: "rejected", code };
+  }
+  const wait = BACKOFF_BASE_MS * 2 ** (attempts - 1);
+  return {
+    outcome: "skip",
+    payload: {
+      ...payload,
+      attempts,
+      fileId,
+      notBefore: new Date(now.getTime() + wait).toISOString(),
+    },
+  };
+}
 
 /** Sends one photo: find the record, upload, attach, then forget the bytes. */
 async function sendPhoto(
   session: JanitorSession,
   photos: PhotoStore,
-  payload: PhotoPayload
+  payload: PhotoPayload,
+  now: Date
 ): Promise<WorkResult<WorkPayload>> {
+  if (payload.notBefore !== undefined && new Date(payload.notBefore) > now) {
+    return { outcome: "skip" };
+  }
   const stored = await photos.get(payload.blobId).catch(() => undefined);
   if (!stored) {
     return { outcome: "rejected", code: "photo-refused" };
   }
-  const refuse = async (code: string) => {
-    await photos.remove(payload.blobId).catch(() => undefined);
-    return { outcome: "rejected", code } as const;
-  };
   let target: { kind: "visit" | "problem"; id: string };
   if (payload.target.kind === "problem-key") {
     const report = await reportProblem(session, {
@@ -254,12 +296,13 @@ async function sendPhoto(
       idempotencyKey: payload.target.key,
     });
     if (!report.ok) {
-      const result = decide(report.problem, [
-        "not-on-shift",
-        "report-invalid",
-        "forbidden",
-      ]);
-      return result.outcome === "rejected" ? await refuse(result.code) : result;
+      return await photoLater(
+        photos,
+        payload,
+        payload.fileId,
+        report.problem,
+        now
+      );
     }
     target = { kind: "problem", id: report.value.id };
   } else {
@@ -273,8 +316,13 @@ async function sendPhoto(
       stored.blob
     );
     if (!uploaded.ok) {
-      const result = decide(uploaded.problem, PHOTO_REFUSALS);
-      return result.outcome === "rejected" ? await refuse(result.code) : result;
+      return await photoLater(
+        photos,
+        payload,
+        undefined,
+        uploaded.problem,
+        now
+      );
     }
     fileId = uploaded.value;
   }
@@ -283,11 +331,8 @@ async function sendPhoto(
     await photos.remove(payload.blobId).catch(() => undefined);
     return { outcome: "sent" };
   }
-  const result = decide(attached.problem, PHOTO_REFUSALS);
-  // Remember the finished upload so the next try only attaches.
-  return result.outcome === "rejected"
-    ? await refuse(result.code)
-    : { outcome: "retry", payload: { ...payload, fileId } };
+  // A finished upload is remembered so the next try only attaches.
+  return await photoLater(photos, payload, fileId, attached.problem, now);
 }
 
 /** What a waiting job is, in words a cleaner reads. */
@@ -313,6 +358,8 @@ export function refusalMessage(code: string | undefined): string {
       return "The label was not recognised, so no visit was recorded.";
     case "not-on-shift":
       return "The area was not on your shift when this was sent.";
+    case "photo-failed":
+      return "The photo could not be sent after several tries. Take it again.";
     case "photo-refused":
       return "The photo could not be sent. Take it again.";
     case "photo-limit":
