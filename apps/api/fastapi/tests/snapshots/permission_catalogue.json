@@ -728,6 +728,14 @@
       "audit_reads": false,
       "description": "Salesbus office: set up van routes and read every run, visit and end-of-day summary of the organisation (organisation-bound, ADR-0063)"
     },
+    "contacts.admin.read": {
+      "binding": "global",
+      "entitlement": "contacts",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List contacts across all organisations"
+    },
     "contacts.consents.write": {
       "binding": "organisation",
       "entitlement": "contacts",
@@ -1472,6 +1480,14 @@
       "audit_reads": false,
       "description": "Read parking permits across a department"
     },
+    "payments.admin.read": {
+      "binding": "global",
+      "entitlement": "payments",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See every organisation's payments, ledger, balances and reconciliation"
+    },
     "payments.balance.read": {
       "binding": "organisation",
       "entitlement": "payments",
@@ -1551,6 +1567,14 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Start a WiPay test checkout for the organisation"
+    },
+    "payments.payouts.create": {
+      "binding": "global",
+      "entitlement": "payments",
+      "risk": "elevated",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Record a payout to an organisation (needs a fresh step-up)"
     },
     "payments.read": {
       "binding": "organisation",
@@ -2040,6 +2064,54 @@
       "audit_reads": false,
       "description": "List webhook endpoints across all organisations"
     },
+    "webhooks.deliveries.read": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "See what was sent to a webhook endpoint and how it answered."
+    },
+    "webhooks.endpoints.create": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Register a new webhook endpoint."
+    },
+    "webhooks.endpoints.delete": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Delete a webhook endpoint."
+    },
+    "webhooks.endpoints.read": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "List webhook endpoints and the event types they can listen to."
+    },
+    "webhooks.endpoints.test": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Send a test event to a webhook endpoint."
+    },
+    "webhooks.endpoints.update": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Change a webhook endpoint's URL, events or status."
+    },
     "webhooks.read": {
       "binding": "organisation",
       "entitlement": "webhooks",
@@ -2047,6 +2119,22 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "API key: read Barrels Webhooks data"
+    },
+    "webhooks.secret.rotate": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Replace a webhook endpoint's signing secret."
+    },
+    "webhooks.team.manage": {
+      "binding": "organisation",
+      "entitlement": "webhooks",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Give and remove Webhooks roles for others."
     },
     "webhooks.write": {
       "binding": "organisation",

@@ -39,6 +39,8 @@ vi.mock("@/lib/handoff", () => ({
     state,
   }),
 }));
+const agreeDestinationForSession = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/terms-api", () => ({ agreeDestinationForSession }));
 vi.mock("./actions", () => ({ joinApp: vi.fn(), signInAgain: vi.fn() }));
 vi.mock("@/app/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("@/components/auth-shell", () => ({
@@ -118,6 +120,36 @@ describe("/continue with prompt=login (a fresh credential, ADR-0086)", () => {
     expect(await redirectedTo({ app: "salesbus", state: STATE })).toBe(
       "https://salesbus.barrels.gd/?code=c&state=s"
     );
+  });
+});
+
+describe("/continue and a new Terms version (#3419)", () => {
+  it("shows the Agree screen first and hands off nothing until it is done", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    agreeDestinationForSession.mockResolvedValue("/agree?returnTo=x");
+    expect(await redirectedTo({ app: "bookings", state: STATE })).toBe(
+      "/agree?returnTo=x"
+    );
+    expect(startHandoff).not.toHaveBeenCalled();
+    expect(agreeDestinationForSession).toHaveBeenCalledWith(
+      "account-session",
+      `/continue?app=bookings&state=${STATE}`
+    );
+  });
+});
+
+describe("/continue for the account app (#3419)", () => {
+  it("is exempt from the Agree screen, so a person can delete their account or sign out", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    agreeDestinationForSession.mockResolvedValue("/agree?returnTo=x");
+    startHandoff.mockResolvedValue({
+      kind: "redirect",
+      url: "https://account.barrels.gd/cb?code=c",
+    });
+    expect(await redirectedTo({ app: "account", state: STATE })).toBe(
+      "https://account.barrels.gd/cb?code=c"
+    );
+    expect(agreeDestinationForSession).not.toHaveBeenCalled();
   });
 });
 
