@@ -548,7 +548,12 @@ async def offboard(
         raise AppException("Another administrator must offboard you", 400)
     # Row lock, user then employment: the same order as save_staff and the HR
     # employment PATCH, so two of them on one person cannot deadlock. The roles read
-    # below are the ones this offboarding removes (#3344).
+    # below are the ones this offboarding removes (#3344). The active superusers are
+    # locked first, in id order, then the account row: the one global order, so two
+    # offboardings of superusers cannot each hold their own row and wait for the other.
+    from src.auth import superuser_invitation
+
+    await superuser_invitation.lock_active_superusers(session)
     user = (
         await session.scalars(select(User).where(User.id == user_id).with_for_update())
     ).first()
@@ -558,8 +563,6 @@ async def offboard(
     await require_setup_organisation(
         session, actor, await staff_organisation_id(session, user_id)
     )
-    from src.auth import superuser_invitation
-
     if user.is_superuser:
         # Deactivating a superuser needs what PATCH /auth/users/{id} needs: a superuser
         # with an authenticator whose session passed two-step sign-in (#1491). Anyone
