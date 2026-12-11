@@ -11,6 +11,7 @@ import {
   excerpt,
   validPage,
   warmUp,
+  withAccessToken,
   withEdgeCredentials,
 } from "./smoke.mjs";
 
@@ -259,6 +260,60 @@ test("staging edge credentials reach web hosts of the domain only", async () => 
   assert.equal(seen.get("https://auth.example.org/"), null);
   assert.equal(withEdgeCredentials(fetcher, domain, ""), fetcher);
   assert.equal(withEdgeCredentials(fetcher, domain, undefined), fetcher);
+});
+
+test("Access token headers go to the events host only and never leak", async () => {
+  const domain = "staging.example.test";
+  const seen = new Map();
+  const fetcher = (url, init = {}) => {
+    const h = new Headers(init.headers);
+    seen.set(url, [
+      h.get("cf-access-client-id"),
+      h.get("cf-access-client-secret"),
+    ]);
+    return Promise.resolve(new Response("ok"));
+  };
+  const wrapped = withAccessToken(fetcher, domain, "id-01", "secret-01");
+  await wrapped(`https://events.${domain}/`, {
+    headers: { accept: "text/html" },
+  });
+  await wrapped(`https://api.${domain}/api/v1/utils/ready/`);
+  await wrapped(`https://weather.${domain}/`);
+  await wrapped(`https://events.${domain}.evil.test/`);
+  await wrapped("https://events.other.test/");
+  assert.deepEqual(seen.get(`https://events.${domain}/`), [
+    "id-01",
+    "secret-01",
+  ]);
+  for (const [url, value] of seen)
+    if (url !== `https://events.${domain}/`)
+      assert.deepEqual(value, [null, null], url);
+  assert.equal(withAccessToken(fetcher, domain, "", "secret-01"), fetcher);
+  assert.equal(withAccessToken(fetcher, domain, "id-01", undefined), fetcher);
+  assert.equal(withAccessToken(fetcher, domain, undefined, undefined), fetcher);
+});
+
+test("Access token secret is not logged", async () => {
+  const logged = [];
+  const spies = ["log", "error", "warn"].map((m) => {
+    const orig = console[m];
+    console[m] = (...a) => logged.push(a.join(" "));
+    return () => {
+      console[m] = orig;
+    };
+  });
+  try {
+    const wrapped = withAccessToken(
+      () => Promise.resolve(new Response("ok")),
+      "staging.example.test",
+      "id-01",
+      "secret-01"
+    );
+    await wrapped("https://events.staging.example.test/");
+  } finally {
+    for (const restore of spies) restore();
+  }
+  assert.ok(!logged.join("\n").includes("secret-01"));
 });
 
 test("CMS handoff requires a working auth sign-in form", async () => {

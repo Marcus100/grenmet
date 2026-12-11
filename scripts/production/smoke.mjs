@@ -177,11 +177,29 @@ export function withEdgeCredentials(fetcher, domain, credentials) {
   };
 }
 
+// Events sits behind Cloudflare Access on staging. With a service token set, its
+// two headers go to exactly events.<domain>: never to the API or any other host.
+export function withAccessToken(fetcher, domain, clientId, clientSecret) {
+  if (!(clientId && clientSecret)) return fetcher;
+  return (url, init = {}) => {
+    if (new URL(url).hostname !== `events.${domain}`) return fetcher(url, init);
+    const headers = new Headers(init.headers);
+    headers.set("CF-Access-Client-Id", clientId);
+    headers.set("CF-Access-Client-Secret", clientSecret);
+    return fetcher(url, { ...init, headers });
+  };
+}
+
 if (import.meta.main) {
   const domain = process.argv[2];
   await checkDeployment(
     domain,
-    withEdgeCredentials(fetch, domain, process.env.STAGING_PROBE_CREDENTIALS)
+    withAccessToken(
+      withEdgeCredentials(fetch, domain, process.env.STAGING_PROBE_CREDENTIALS),
+      domain,
+      process.env.CF_ACCESS_CLIENT_ID,
+      process.env.CF_ACCESS_CLIENT_SECRET
+    )
   );
   console.log("External functional smoke passed");
 }
