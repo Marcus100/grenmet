@@ -17,16 +17,15 @@ Parent link, parent approval and "Points off" are not built (ADR-0085 open point
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
-from zoneinfo import ZoneInfo
+from datetime import UTC, date, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit
 from src.auth.models import User
 from src.exceptions import AuthorizationError
+from src.utils.timezones import GRENADA
 
-GRENADA = ZoneInfo("America/Grenada")
 ADULT_AGE = 13
 
 REFUSE_EARLIER = (
@@ -57,7 +56,7 @@ def today_in_grenada(now: datetime | None = None) -> date:
     if now is None:
         return datetime.now(GRENADA).date()
     if now.tzinfo is None:
-        now = now.replace(tzinfo=ZoneInfo("UTC"))
+        now = now.replace(tzinfo=UTC)
     return now.astimezone(GRENADA).date()
 
 
