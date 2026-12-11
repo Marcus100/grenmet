@@ -4,8 +4,10 @@
 
 Accepted 8 Dec 2026 (owner decision; parent plan #1259). The owner chose to
 **gate releases**: a production release waits for green staging journeys on the
-exact commit being shipped. Nothing here is built beyond what "Where we are"
-says exists; the slices below build it.
+exact commit being shipped. "Where we are" is the 8 Dec 2026 baseline. Built
+since (checked 11 Dec 2026): every slice in the table below except `@smoke` per
+PR (#3067) and the nightly Schemathesis run (#3074), both still open; the release
+gate is `staging-smoke.yml` (`verify` job) and `pipeline-prod.yml`.
 
 ## What a full-journey test is
 

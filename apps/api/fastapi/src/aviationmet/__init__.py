@@ -18,9 +18,8 @@ transmission log. The airport forecast lifecycle follows.
   ``aviationmet.aerodrome_warning_issued``, ``…_cancelled``, ``…_expired`` and the
   same three for ``wind_shear_warning``), in the caller's transaction. Issue and
   cancel also write one transmission-log row. The event key is
-  ``<warning id>:<issue|cancel|expire>``, so a repeat adds nothing. No module
-  consumes them yet (the ops picture, #2887, will), and ``publish`` writes no
-  row until one does. The old plain ``met.*`` topics are gone; nothing read them.
+  ``<warning id>:<issue|cancel|expire>``, so a repeat adds nothing. The ops
+  picture (``opspicture``, #2887) consumes all six. The old plain ``met.*`` topics are gone; nothing read them.
 - Expiry: the worker job ``expire_warnings`` (every five minutes) calls
   ``service.expire_overdue``; listing active warnings also filters on the time.
 - Not built yet: amendment (``.amended``), recipients and real channels (GMS has

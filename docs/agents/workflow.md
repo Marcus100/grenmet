@@ -60,6 +60,13 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
 - Run `pnpm guardrails:fast` (about 3 s; `--all`, `--dry-run`): it runs only the
   checks the diff touches, the same ones CI runs (env reference, ADR index,
   API routes, portfolio map, AGENTS.md chain and Codex byte budget, blast radius).
+- Optional scope check before opening the PR: `node scripts/agents/scope-judge.mjs
+  <issue> [--branch <name>] [--allow <prefix>]` lists the changed paths that fall
+  outside the areas the issue names (another domain, app or package, or an
+  owner-merge path the issue does not cite) and exits 1 for those. It is advisory:
+  an issue that names no area gets `unknown` (exit 0), generated and shared files
+  never count, and `--allow` waives a prefix that is intended (#3274). Paste the
+  verdict line in the PR body. It does not judge missing acceptance.
 - The pre-push hook (`.husky/pre-push`) runs Biome on the files you push;
   `PRE_PUSH_FULL=1` adds `check:ci`, type-check and the tests of changed
   packages. CI is the gate that counts: on PRs into `dev` its type-check and
