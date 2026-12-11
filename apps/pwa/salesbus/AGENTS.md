@@ -19,6 +19,7 @@ API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
   emailed code through `/auth/apps/salesbus/email-code/*`, access token in memory,
   session token in `sessionStorage`. The business needs the Salesbus app switched
   on and the person the `salesbus-member` role.
+  Two-step accounts (#3608): the code screen also has an optional authenticator-code field; a 400 whose detail says "Two-factor" shows `authenticator-needed` (not `wrong-code`), focuses that field, and the retry sends `totp_code` with the same emailed code, as Janitor does.
 - **Today** (`today-screen.tsx`): the run's stops in order with Waiting, Done or
   Skipped; or the routes with "Start today's run" (the API returns the same run
   if it already exists).

@@ -15,6 +15,7 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
 - **Sign in** (`src/components/sign-in-screen.tsx`, `src/lib/shop-api.ts`): an
   emailed code through `/auth/apps/shopkeeper/email-code/start` and `/verify`.
   The app is browser-only with no client secret and no authenticator step.
+  Two-step accounts (#3608): the code screen also has an optional authenticator-code field; a 400 whose detail says "Two-factor" shows `authenticator-needed` (not `wrong-code`), focuses that field, and the retry sends `totp_code` with the same emailed code, as Janitor does.
 - **Session** (`src/lib/session.ts`, `ShopSession`): the same rules as the Printix
   organiser (`apps/pwa/printix/src/organiser/session.ts`, ADR-0061). The access
   token is in memory and renewed before it ends; the session token is in
