@@ -305,5 +305,5 @@ but are not presented as the history of a specific edition.
 
 The first real read-only preview processed four text products from saved run
 `20260905T123318776004Z-313e70ba`. The migration was then applied and those four
-products imported successfully (reported on 2026-09-05). This does not imply that every saved
+products imported successfully (September 2026). This does not imply that every saved
 manifest or newly collected product has been imported.
