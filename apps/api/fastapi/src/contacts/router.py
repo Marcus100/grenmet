@@ -219,7 +219,11 @@ async def get_org_contact_consents(
     response_model=ContactConsentPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Record a consent decision",
-    description="Appends a grant or revocation; earlier decisions are kept.",
+    description=(
+        "Appends a grant or revocation; earlier decisions are kept. A consent "
+        "recorded here is always sourced `manual` (staff-recorded); any `source` "
+        "in the body is ignored."
+    ),
     operation_id="contactsSetOrgContactConsent",
     responses=WRITE_ERRORS,
 )
@@ -232,7 +236,7 @@ async def set_org_contact_consent(
 ) -> Any:
     contact = await service.get_contact(session, org.organisation_id, contact_id)
     row = await service.set_consent(
-        session, contact, payload.purpose, payload.granted, source=payload.source
+        session, contact, payload.purpose, payload.granted, source="manual"
     )
     result = ContactConsentPublic.model_validate(row, from_attributes=True)
     await session.commit()
