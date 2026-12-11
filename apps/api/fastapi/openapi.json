@@ -23572,7 +23572,7 @@
           "hr"
         ],
         "summary": "Register an HR organisation",
-        "description": "Superuser-only registration of an employer identity. Does not grant membership, app access or enable other modules.",
+        "description": "Registration of an employer identity; needs `hr.organisations.create` (superusers hold it). Does not grant membership, app access or enable other modules.",
         "operationId": "hrCreateOrganisation",
         "requestBody": {
           "content": {
@@ -23606,7 +23606,7 @@
             }
           },
           "403": {
-            "description": "Superuser required",
+            "description": "`hr.organisations.create` required",
             "content": {
               "application/json": {
                 "schema": {

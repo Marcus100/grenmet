@@ -3451,7 +3451,7 @@ Target onboarding app status adds `mfa_enrolment` when enforce mode requires an 
 
 `POST /hr/organisations` registers an employer identity (permanent ID, unique code,
 display name); `PATCH /hr/organisations/{organisation_id}` changes only its name.
-Both are superuser-only and audited. Registration does not assign accounts,
+Registration needs `hr.organisations.create` (superusers hold every global key); the rename is superuser-only. Both are audited. Registration does not assign accounts,
 activate an app, or grant permissions. Existing organisation IDs remain stable.
 
 HR Setup selects an accessible organisation before loading its departments,
