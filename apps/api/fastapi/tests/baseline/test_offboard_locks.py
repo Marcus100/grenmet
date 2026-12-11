@@ -132,7 +132,9 @@ async def test_unknown_account_is_refused_before_any_superuser_lock(
     """A missing account is a 404 without waiting on the superuser locks, which
     another change holds here."""
     admin = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "hr.setup.manage")
+    role, _ = await make_role_with_permission(
+        db_async, "hr.setup.manage", "hr.staff.offboard"
+    )
     await assign_role(
         db_async,
         user=admin,
@@ -274,7 +276,9 @@ async def test_out_of_scope_account_is_refused_before_any_superuser_lock(
             )
         )
     admin = await make_user(db_async)
-    role, _ = await make_role_with_permission(db_async, "hr.setup.manage")
+    role, _ = await make_role_with_permission(
+        db_async, "hr.setup.manage", "hr.staff.offboard"
+    )
     await assign_role(
         db_async,
         user=admin,

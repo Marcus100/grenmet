@@ -175,12 +175,13 @@ function reportFailure(error: unknown) {
 /** Records a visit from a scanned label's token. */
 export async function startVisit(
   session: JanitorSession,
-  qrToken: string
+  qrToken: string,
+  idempotencyKey?: string
 ): Promise<Outcome<CleanerVisit>> {
   try {
     const data = await session.call(async () => {
       const response = await janitorialStartVisit({
-        body: { qrToken },
+        body: { qrToken, idempotencyKey },
         signal: signal(),
       });
       return response.data;
@@ -225,6 +226,8 @@ export async function reportProblem(
     readonly areaId: number;
     readonly category: CleanerProblemPropertiesCategoryEnum;
     readonly description: string;
+    /** The outbox job's key: a retry of the same report returns the first one. */
+    readonly idempotencyKey?: string;
   }
 ): Promise<Outcome<CleanerProblem>> {
   try {

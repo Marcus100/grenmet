@@ -101,7 +101,7 @@ async def test_issue_requires_an_mfa_verified_session(
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("db_async", "encryption_keys")
 async def test_issue_requires_an_enrolled_authenticator(async_client, db_async):
-    supervisor, employee, _, _ = await make_supervised_pair(db_async, MANAGE)
+    _supervisor, employee, _, _ = await make_supervised_pair(db_async, MANAGE)
     superuser = await make_user(db_async, superuser=True)
     superuser.totp_enabled = False
     await db_async.commit()
@@ -215,7 +215,7 @@ async def test_inactive_target_is_refused(async_client, db_async):
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("db_async", "encryption_keys")
 async def test_ended_employment_is_refused(async_client, db_async):
-    _, employee, dept, _ = await make_supervised_pair(db_async, MANAGE)
+    _, employee, _dept, _ = await make_supervised_pair(db_async, MANAGE)
     record = await db_async.scalar(
         select(EmploymentRecord).where(EmploymentRecord.user_id == employee.id)
     )
@@ -604,7 +604,7 @@ async def test_ordinary_staff_can_be_set_up_by_a_manager(async_client, db_async)
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("db_async", "encryption_keys")
 async def test_reason_required_when_the_person_email_works(async_client, db_async):
-    supervisor, employee, dept, _ = await make_supervised_pair(db_async, MANAGE)
+    supervisor, employee, _dept, _ = await make_supervised_pair(db_async, MANAGE)
     employee_id = employee.id
     headers = await mfa_headers(db_async, supervisor)
     no_reason = await issue_status(

@@ -109,7 +109,7 @@ regenerated accordingly. Real image scan and staging acceptance remain required.
 Live Google OAuth configuration and provider callback verification are pending;
 local auth tests use synthetic settings and do not contact Google.
 
-The [workspace dependency audit](../operations/dependency-audit-2026-09-08.md)
+The [workspace dependency audit](dependency-audit-2026-09-08.md)
 records available upgrades, intentional holds and package-manager version drift.
 
 Framework candidate local verification: Ruff passes; mypy passes all 142 source

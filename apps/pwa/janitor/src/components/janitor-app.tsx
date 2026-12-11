@@ -14,6 +14,8 @@ import {
   type Person,
 } from "@/lib/session";
 import { usePunchOutbox } from "@/lib/use-punch-outbox";
+import { useWorkQueue } from "@/lib/use-work-queue";
+import { clearQueuedWork } from "@/lib/work-queue";
 
 type Tab = "today" | "me";
 
@@ -66,10 +68,9 @@ export function JanitorApp() {
   const [tab, setTab] = useState<Tab>("today");
   const [signingOut, setSigningOut] = useState(false);
   const online = useOnline();
-  const outbox = usePunchOutbox(
-    session,
-    screen.name === "signed-in" ? screen.person.id : null
-  );
+  const personId = screen.name === "signed-in" ? screen.person.id : null;
+  const outbox = usePunchOutbox(session, personId);
+  const workQueue = useWorkQueue(session, personId);
 
   useEffect(() => {
     const origin = env.API_URL;
@@ -95,6 +96,8 @@ export function JanitorApp() {
 
   async function signOut() {
     setSigningOut(true);
+    workQueue?.clear();
+    clearQueuedWork();
     if (session) {
       await session.signOut();
     }
@@ -162,7 +165,7 @@ export function JanitorApp() {
         ) : null}
 
         {screen.name === "signed-in" && session && tab === "today" ? (
-          <TodayTab session={session} />
+          <TodayTab queue={workQueue} session={session} />
         ) : null}
         {screen.name === "signed-in" && session && outbox && tab === "me" ? (
           <MeTab

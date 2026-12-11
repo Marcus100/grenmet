@@ -1,0 +1,89 @@
+"""Integration event handlers of the ops picture (ADR-0078, ADR-0079 decision 6).
+
+A handler never commits (``src/integration_events.py``). Each one is idempotent
+on its own as well as through the receipt: it upserts on the item's unique key.
+An event it does not know is ignored, so a new step a publisher adds (such as
+``.amended``) never fails the worker; it just waits for a handler.
+"""
+
+import logging
+from datetime import datetime
+
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.integration_events import IntegrationEvent
+from src.utils.datetime import utc_now
+
+from .models import PictureItem
+
+logger = logging.getLogger(__name__)
+
+AVIATIONMET = "aviationmet"
+#: Step suffix to whether the warning is active afterwards. ``amended`` (#3492) needs
+#: more than an entry here: the superseded item (``supersedes_id``) must be ended too.
+_STEPS = {"issued": True, "cancelled": False, "expired": False}
+_KINDS = {
+    "aerodrome_warning": "Aerodrome warning",
+    "wind_shear_warning": "Wind shear warning",
+}
+
+
+def _naive(moment: datetime) -> datetime:
+    return moment.replace(tzinfo=None) if moment.tzinfo else moment
+
+
+def _parse(name: str) -> tuple[str, bool] | None:
+    """``(noun, active)`` of an ``aviationmet.<noun>_<step>`` name, else ``None``."""
+    publisher, _, rest = name.partition(".")
+    if publisher != AVIATIONMET:
+        return None
+    for noun in _KINDS:
+        step = rest.removeprefix(f"{noun}_")
+        if step != rest and step in _STEPS:
+            return noun, _STEPS[step]
+    return None
+
+
+_KEY = ["organisation_id", "section", "source_id"]
+
+
+async def on_aviationmet_warning(
+    session: AsyncSession, event: IntegrationEvent
+) -> None:
+    """Keep the active-warnings section: an issue adds the item, a cancel or an
+    expiry ends it. Anything else is ignored."""
+    parsed = _parse(event.name)
+    data = event.data.model_dump()
+    organisation_id = event.organisation_id
+    warning_id = data.get("warning_id")
+    valid_to = data.get("valid_to")
+    if parsed is None or not organisation_id or not warning_id:
+        logger.info(
+            "Ops picture ignored an event it has no handler for",
+            extra={"area": "opspicture"},
+        )
+        return
+    noun, active = parsed
+    phenomenon = str(data.get("phenomenon", "")).replace("_", " ")
+    title = f"{_KINDS[noun]} {data.get('aerodrome', '')}: {phenomenon}"
+    now = utc_now()
+    statement = pg_insert(PictureItem).values(
+        organisation_id=organisation_id,
+        section=AVIATIONMET,
+        source_id=str(warning_id),
+        title=title[:200],
+        severity="warning",
+        occurred_at=_naive(event.occurred_at),
+        valid_until=_naive(valid_to) if isinstance(valid_to, datetime) else None,
+        active=active,
+        updated_at=now,
+    )
+    if active:
+        # An issue never reopens an item an end event already closed.
+        statement = statement.on_conflict_do_nothing(index_elements=_KEY)
+    else:
+        statement = statement.on_conflict_do_update(
+            index_elements=_KEY, set_={"active": False, "updated_at": now}
+        )
+    await session.execute(statement)

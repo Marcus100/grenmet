@@ -419,6 +419,11 @@ export {
   useAuthListAccountApps,
 } from "./useAuthListAccountApps.js";
 export {
+  authListAssignableRolesQueryKey,
+  authListAssignableRolesQueryOptions,
+  useAuthListAssignableRoles,
+} from "./useAuthListAssignableRoles.js";
+export {
   authListPasskeysQueryKey,
   authListPasskeysQueryOptions,
   useAuthListPasskeys,
@@ -3868,6 +3873,11 @@ export {
   opslogUpdateLogMutationOptions,
   useOpslogUpdateLog,
 } from "./useOpslogUpdateLog.js";
+export {
+  opspictureGetPictureQueryKey,
+  opspictureGetPictureQueryOptions,
+  useOpspictureGetPicture,
+} from "./useOpspictureGetPicture.js";
 export {
   organisationsAcceptInvitationMutationKey,
   organisationsAcceptInvitationMutationOptions,

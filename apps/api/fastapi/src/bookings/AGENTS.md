@@ -98,6 +98,7 @@ Four optional profile columns (migration `bookingcontact20261115`): `contact_pho
 `GET /bookings/org/settings` returns profile (nullable), services, providers (with `service_ids` and `working_hours`, two queries) and `deposits_available` (payments entitlement) in one call. `PUT /bookings/org/services/order` and `/providers/order` set `sort_order` to list position (all ids must be the organisation's, else 404). Services are deactivated, never deleted (bookings reference them). Its router is registered separately in `main.py`; tests: `test_settings.py`.
 
 - Self sign-up (ADR-0066 slice 1): `listing_review.py` (review, approve, withdraw, staff queue `GET /admin/listing-reviews`) and `owner_leaves.py` hold the rules. Account deletion calls `owner_leaves.on_account_deleted`, Bookings' manifest `account_deletion` step (#2873).
+- Premium (#2898): `premium.py` `has_premium` and `require_premium(session, org, feature)` (402 `PREMIUM_REQUIRED`) gate only `PREMIUM_FEATURES`; never email reminders, brand colour or the waitlist.
 - Billing (#2873): `billing_hooks.py` (manifest `registrations`) gives billing the studio plan page for Checkout and Customer Portal returns, and re-evaluates the paused state when a webhook moves the business's subscription. Billing imports no Bookings code.
 
 ## Self sign-up (ADR-0066 slice 2: `signup.py`, `templates.py`)

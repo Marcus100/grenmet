@@ -445,6 +445,51 @@ async def redact_account_edit_audit(
     return count
 
 
+#: The account phone history the HR audit keeps under the employee entity (#3532):
+#: ``account_contact`` rows hold ``User.contact_phone``. The profile phone, emergency
+#: contact, date of birth and address history are redacted by HR's own deletion step
+#: (``src/hr/account_deletion.py``), which knows which of them the deletion cleared.
+PHONE_AUDIT_FIELDS = {
+    "account_contact": frozenset({"contact_phone"}),
+}
+
+
+async def redact_phone_audit(session: AsyncSession, *, user_id: uuid.UUID) -> int:
+    """Replace the old and new values of a deleted account's phone audit changes (#3532).
+
+    Same rule as the name rows: the rows, fields, actions, actors and times stay, only
+    the numbers become ``[redacted]``. Other changes inside the same row (a
+    row with other changes) are left as they are, and
+    other people's rows are never selected. Idempotent, and run in the deletion's
+    transaction."""
+    from src.audit.models import AuditEntry
+
+    rows = await session.execute(
+        select(AuditEntry.id, AuditEntry.record_type, AuditEntry.changes).where(
+            AuditEntry.entity_type == "employee",
+            AuditEntry.entity_id == str(user_id),
+            AuditEntry.record_type.in_(PHONE_AUDIT_FIELDS),
+        )
+    )
+    count = 0
+    for entry_id, record_type, changes in rows.all():
+        fields = PHONE_AUDIT_FIELDS[record_type]
+        redacted = [
+            {**c, "old": usernames.REDACTED, "new": usernames.REDACTED}
+            if c.get("field") in fields
+            else c
+            for c in changes
+        ]
+        if redacted != list(changes):
+            await session.execute(
+                update(AuditEntry)
+                .where(AuditEntry.id == entry_id)
+                .values(changes=redacted)
+            )
+            count += 1
+    return count
+
+
 async def update_user_me(
     *,
     session: AsyncSession,
@@ -987,6 +1032,8 @@ async def delete_user(
     # The audit rows of its username changes keep the names too: redact them (#2692).
     await usernames.redact_audit_names(session, user_id=user_id)
     await redact_account_edit_audit(session, user_id=user_id)
+    # Earlier phone numbers in the HR audit trail go the same way (#3532).
+    await redact_phone_audit(session, user_id=user_id)
     # A migration's log of this account's earlier name (#2680, #2693) names it too.
     await session.execute(
         delete(UsernameRename).where(UsernameRename.user_id == user_id)

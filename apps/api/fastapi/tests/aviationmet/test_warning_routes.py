@@ -155,10 +155,11 @@ async def test_full_lifecycle_writes_log_and_event_once_each(
     assert await _counts(db_async, str(draft["id"])) == (1, 1)
     event = await db_async.scalar(
         select(outbox.Outbox).where(
+            outbox.Outbox.topic.like("event:spy:%"),
             outbox.Outbox.dedupe_key
             == str(
                 event_id("aviationmet.aerodrome_warning_issued", f"{draft['id']}:issue")
-            )
+            ),
         )
     )
     assert event is not None
@@ -310,12 +311,13 @@ async def test_wind_shear_warning_uses_its_own_topic_and_numbering(
         assert issued.json()["sequence"] == 1
     event = await db_async.scalar(
         select(outbox.Outbox).where(
+            outbox.Outbox.topic.like("event:spy:%"),
             outbox.Outbox.dedupe_key
             == str(
                 event_id(
                     "aviationmet.wind_shear_warning_issued", f"{shear['id']}:issue"
                 )
-            )
+            ),
         )
     )
     assert event is not None

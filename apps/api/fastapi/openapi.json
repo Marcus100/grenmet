@@ -3116,6 +3116,76 @@
         }
       }
     },
+    "/api/v1/auth/org/roles": {
+      "get": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "List the roles you may assign in an organisation",
+        "description": "Needs `auth.roles.read` for the organisation (403 otherwise). Lists only ordinary roles within the caller's own delegation ceiling there, the same rule a role assignment is checked against, so it never shows a role the caller could not grant. Superusers see every ordinary role.",
+        "operationId": "authListAssignableRoles",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Roles returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolesPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/permissions": {
       "get": {
         "tags": [
@@ -67645,7 +67715,7 @@
           "janitorial"
         ],
         "summary": "Start an area visit",
-        "description": "Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409).",
+        "description": "Records a scan of the signed QR label of an area by the signed-in cleaner; a scan record, not proof of presence. The server sets the time. Refused when the code is not genuine (422), the area is not in a zone on a shift that is on now (15 minutes before the start to 30 after the end, Grenada time) (403), or an open visit exists there (409). Retrying with the same idempotencyKey and label returns the first visit even after the window closes; the key with another label is 409.",
         "operationId": "janitorialStartVisit",
         "requestBody": {
           "content": {
@@ -82866,7 +82936,7 @@
           "staff-setup"
         ],
         "summary": "Invalidate staff credential and revoke access",
-        "description": "Invalidate staff credential and revoke access. Needs hr.setup.manage for the organisation; superusers may act for any organisation. Offboarding a superuser needs a superuser whose session passed two-step sign-in (403 otherwise). The last active superuser cannot be offboarded (409, generic text). Offboarding someone who holds a console role needs a fresh console step-up (403).",
+        "description": "Invalidate staff credential and revoke access. Needs hr.staff.offboard for the organisation; superusers may act for any organisation. Offboarding a superuser needs a superuser whose session passed two-step sign-in (403 otherwise). The last active superuser cannot be offboarded (409, generic text). Offboarding someone who holds a console role needs a fresh console step-up (403).",
         "operationId": "hrOffboardStaff",
         "security": [
           {
@@ -83814,7 +83884,7 @@
           "staff-setup"
         ],
         "summary": "Approve a verified staff registration",
-        "description": "Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+        "description": "Administrator approves a registration after email verification or completed administrator-mediated activation and staff membership linkage. Grants only the staff role; elevated roles remain separately managed. Needs hr.staff.approve_registration for the organisation; superusers may act for any organisation.",
         "operationId": "hrApproveStaffRegistration",
         "security": [
           {
@@ -84342,7 +84412,7 @@
           "staff-setup"
         ],
         "summary": "Import missing GMS reference data",
-        "description": "Add only missing GMS reference data atomically; preserve existing records and reject conflicts. Needs hr.setup.manage for the organisation; superusers may act for any organisation.",
+        "description": "Add only missing GMS reference data atomically; preserve existing records and reject conflicts. Needs hr.catalogue.apply for the organisation; superusers may act for any organisation.",
         "operationId": "hrImportCatalogue",
         "security": [
           {
@@ -100539,6 +100609,93 @@
           }
         }
       }
+    },
+    "/api/v1/opspicture/org/picture": {
+      "get": {
+        "tags": [
+          "opspicture"
+        ],
+        "summary": "Current operations picture",
+        "description": "Every section of the organisation's operations picture in one call: the active aerodrome and wind-shear warnings today. A section whose product the organisation has not switched on is returned empty.",
+        "operationId": "opspictureGetPicture",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsPicture"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -103766,6 +103923,11 @@
               }
             ],
             "title": "Trial End"
+          },
+          "premium": {
+            "type": "boolean",
+            "title": "Premium",
+            "default": false
           },
           "created_at": {
             "type": "string",
@@ -136783,6 +136945,33 @@
         "title": "OpsLogUpdate",
         "description": "Only the fields sent change. ``archived: true`` hides the log from writers."
       },
+      "OpsPicture": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "title": "Organisation Id"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/PictureSection"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id",
+          "generated_at",
+          "sections"
+        ],
+        "title": "OpsPicture"
+      },
       "OrderCreate": {
         "properties": {
           "items": {
@@ -143427,6 +143616,75 @@
         ],
         "title": "PhotoUploadSetup"
       },
+      "PictureItemPublic": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "severity",
+          "occurred_at"
+        ],
+        "title": "PictureItemPublic",
+        "description": "One thing in a section: a title and times only, never personal details."
+      },
+      "PictureSection": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PictureItemPublic"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "enabled",
+          "items"
+        ],
+        "title": "PictureSection",
+        "description": "One section of the picture. ``enabled`` is false when the organisation\ndoes not hold the entitlement that feeds it; ``items`` is then empty."
+      },
       "PlansPublic": {
         "properties": {
           "going": {
@@ -144062,6 +144320,20 @@
             "maxLength": 1000,
             "minLength": 1,
             "title": "Description"
+          },
+          "idempotencyKey": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 8,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotencykey"
           }
         },
         "type": "object",
@@ -150229,6 +150501,27 @@
         },
         "type": "object",
         "title": "RoleUpdate"
+      },
+      "RolesPublic": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/RolePublic"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "RolesPublic"
       },
       "RosterAssignmentBulkCreate": {
         "properties": {
@@ -168057,6 +168350,20 @@
             "type": "string",
             "maxLength": 100,
             "title": "Qrtoken"
+          },
+          "idempotencyKey": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 8,
+                "pattern": "^[A-Za-z0-9._:-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotencykey"
           }
         },
         "type": "object",

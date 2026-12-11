@@ -9,7 +9,7 @@ const ERROR_BOUNDARY = /something went wrong/iu;
 const DESK_URL = /\/desk$/u;
 
 test("a staff member reads the warning board", {
-  tag: "@journey-cap-desk-board",
+  tag: ["@journey-cap-desk-board", "@smoke"],
 }, async ({ browser }) => {
   const context = await deskContext(browser);
   test.skip(!context, "Not the browser-journeys API.");
