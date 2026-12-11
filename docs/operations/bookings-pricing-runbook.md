@@ -60,7 +60,7 @@ login (it is set at checkout).
 ## Premium entitlement (built, nothing gated yet)
 
 `app_subscription.premium` is set from Stripe's subscription events: true when the
-subscription has the Premium price (`bookings-monthly-premium:XCD`) as an item and is `active` (a trial or a past_due that never paid has the base plan, not Premium, because Premium includes paid messages; past_due keeps an existing flag). Only `customer.subscription.*` events with items change it; an event without items, an older one, or a same-second tie keeps the stored flag. The
+subscription has the Premium price (`bookings-monthly-premium:XCD`) as an item, by this rule: **active only** grants it; **past_due keeps** a flag that was already on but never grants it (a trial whose first charge failed has no Premium); **trialing never** has it, and neither do unpaid or canceled. Premium includes paid messages, so it needs a paid status. Only `customer.subscription.*` events with items change it; an event without items, an older one, or a same-second tie keeps the stored flag. The
 new features (text and WhatsApp reminders, full branding, locations, marketing) do
 not exist yet; each must call `src.bookings.premium.require_premium` (402
 `PREMIUM_REQUIRED`) when built. Email reminders, brand colour and the waitlist stay
