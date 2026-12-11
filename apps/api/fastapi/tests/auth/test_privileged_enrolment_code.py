@@ -458,7 +458,7 @@ async def test_busy_send_slots_bound_the_lock_hold_and_count_nothing(
     sent: list[dict] = []
     monkeypatch.setattr(email_module, "send_email", lambda **kw: sent.append(kw))
     monkeypatch.setattr(
-        type(email_settings), "EMAILS_ENABLED", property(lambda self: True)
+        type(email_settings), "EMAILS_ENABLED", property(lambda _self: True)
     )
     user = await make_user(db_async, superuser=True)
     headers = await bearer(async_client, user)
@@ -524,7 +524,7 @@ async def test_enrolment_code_is_emailed_to_the_account(
 
     monkeypatch.setattr(email_module, "send_email", fake_send)
     monkeypatch.setattr(
-        type(email_settings), "EMAILS_ENABLED", property(lambda self: True)
+        type(email_settings), "EMAILS_ENABLED", property(lambda _self: True)
     )
     user = await make_user(db_async, superuser=True)
     headers = await bearer(async_client, user)
@@ -575,7 +575,7 @@ async def test_the_code_is_mailed_with_no_transaction_open(db_async, monkeypatch
 
         monkeypatch.setattr(src.email, "send_email", recording_send)
         monkeypatch.setattr(
-            type(email_settings), "EMAILS_ENABLED", property(lambda self: True)
+            type(email_settings), "EMAILS_ENABLED", property(lambda _self: True)
         )
         signed_in = await session.get(type(user), user.id)
         assert signed_in is not None

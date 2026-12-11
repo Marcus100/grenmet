@@ -14,6 +14,9 @@ _WARNING_EVENTS = tuple(
     for step in _STEPS
 )
 
+#: The incidents events the picture follows (``src.incidents.register``).
+_INCIDENT_EVENTS = ("incidents.incident_opened", "incidents.incident_closed")
+
 DOMAIN = Domain(
     name="opspicture",
     mounts=(Mount("opspicture.org", "src.opspicture.router:router"),),
@@ -22,6 +25,10 @@ DOMAIN = Domain(
     consumes=tuple(
         EventConsumer(event, "src.opspicture.handlers:on_aviationmet_warning")
         for event in _WARNING_EVENTS
+    )
+    + tuple(
+        EventConsumer(event, "src.opspicture.handlers:on_incident")
+        for event in _INCIDENT_EVENTS
     ),
     permissions=(
         PermissionDef(

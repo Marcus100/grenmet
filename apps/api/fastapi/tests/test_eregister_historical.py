@@ -26,6 +26,7 @@ from src.main import app
 from tests import test_eregister_cl1_import as cl1_tests
 from tests import test_eregister_public as public_tests
 from tests import test_eregister_send as send_tests
+from tests.naive_time import naive_utc
 from tests.test_eregister_send import (
     FULL_ROW,
     OBS_URL,
@@ -462,7 +463,7 @@ async def test_converter_dry_run_then_apply_is_idempotent_and_selective(
         ERegisterSend(
             observation_id=UUID(ids["03 12"]),
             station_id=STATION,
-            observed_at=datetime(2026, 10, 3, 12),
+            observed_at=naive_utc(2026, 10, 3, 12),
             target="email",
             status="sent",
             detail={},

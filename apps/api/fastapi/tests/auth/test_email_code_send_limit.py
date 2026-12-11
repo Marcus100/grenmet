@@ -32,7 +32,7 @@ async def test_send_cap_stops_new_codes_and_keeps_the_reply(
     async_client, db_async, monkeypatch
 ):
     _ = db_async
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
     limit = LoginLockout(
         redis_url=None,
         max_attempts=2,
@@ -208,7 +208,7 @@ async def test_code_sign_in_is_audited_without_secrets(
     from src.audit.models import AuditEntry
 
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
     email = "audited@example.com"
     await async_client.post(f"{BASE}/email-code/start", json={"email": email})
     response = await async_client.post(
@@ -236,7 +236,7 @@ async def test_privileged_code_sign_in_still_needs_the_authenticator(
     from src.auth.models import User
 
     monkeypatch.setattr(app_service, "new_code", lambda: "123456")
-    monkeypatch.setattr(app_service, "send_email", lambda **kwargs: None)
+    monkeypatch.setattr(app_service, "send_email", lambda **_kwargs: None)
     email = "admin-mfa@example.com"
     db_async.add(
         User(

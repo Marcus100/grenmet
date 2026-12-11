@@ -300,12 +300,12 @@ async def test_order_and_ticket_refunds_are_told_apart(
                 summary=summary,
             )
         await db.commit()
-    assert [r.action for r in await activity_rows(events_db, action="ticket.refunded")] == [
-        "ticket.refunded"
-    ]
-    assert [r.action for r in await activity_rows(events_db, action="order.refunded")] == [
-        "order.refunded"
-    ]
+    assert [
+        r.action for r in await activity_rows(events_db, action="ticket.refunded")
+    ] == ["ticket.refunded"]
+    assert [
+        r.action for r in await activity_rows(events_db, action="order.refunded")
+    ] == ["order.refunded"]
     async with events_db() as db:
         stored = (
             await db.scalars(
@@ -314,7 +314,9 @@ async def test_order_and_ticket_refunds_are_told_apart(
                 .order_by(AuditEntry.record_type)
             )
         ).all()
-    assert [(e.record_type, e.action, e.record_id, e.organisation_id) for e in stored] == [
+    assert [
+        (e.record_type, e.action, e.record_id, e.organisation_id) for e in stored
+    ] == [
         ("events.order", "refunded", str(order_id), "org-test-01"),
         ("events.ticket", "refunded", str(ticket_id), "org-test-01"),
     ]
